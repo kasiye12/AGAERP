@@ -22,7 +22,9 @@ import {
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'My Approvals', href: '/approvals', icon: LayoutDashboard },
   { name: 'Project Admin', href: '/projects', icon: Briefcase },
+  { name: 'Audit & Supervision', href: '/audit', icon: ShieldAlert },
   { name: 'Document Vault', href: '/documents', icon: FileText },
   { name: 'Material Mgmt', href: '/materials', icon: Package },
   { name: 'Import/Export', href: '/import-export', icon: Globe },
