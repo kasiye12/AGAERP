@@ -925,3 +925,12 @@ model PayrollRecord {
 
   @@unique([employeeId, month, year])
 }
+
+model ApiToken {
+  id          String   @id @default(uuid())
+  name        String   // e.g. "Biometric Scanner", "Mobile App"
+  token       String   @unique
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  lastUsedAt  DateTime?
+}
