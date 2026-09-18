@@ -160,6 +160,8 @@ function NavGroup({ group, pathname }: { group: any, pathname: string }) {
   );
 }
 
+import { GlobalSearch } from './GlobalSearch';
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
@@ -207,14 +209,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="flex items-center justify-between h-16 px-4 bg-white border-b border-gray-200 shadow-sm z-10">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="text-gray-500 hover:bg-gray-100 p-2 rounded-md md:hidden focus:outline-none transition-colors"
+            className="text-gray-500 hover:bg-gray-100 p-2 rounded-md md:hidden focus:outline-none transition-colors mr-4"
           >
             <Menu className="w-6 h-6" />
           </button>
           
-          <div className="flex-1 px-4 flex justify-between">
-            <div className="flex-1 flex items-center">
-              {/* Breadcrumbs could go here */}
+          <div className="flex-1 flex justify-between items-center">
+            <div className="flex-1 flex items-center max-w-2xl">
+              <GlobalSearch />
             </div>
             <div className="flex items-center gap-4">
               {session?.user && (
