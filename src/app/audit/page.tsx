@@ -7,9 +7,7 @@ export default async function AuditPage() {
     include: {
       findings: {
         include: {
-          paymentCert: {
-            include: { project: true }
-          }
+          paymentCert: true
         }
       }
     },

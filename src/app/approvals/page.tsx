@@ -41,8 +41,7 @@ export default async function ApprovalsPage({
   } else if (type === 'PAYMENT') {
     data = await prisma.paymentCertificate.findMany({
       where: { status: 'PENDING' },
-      include: { subContractor: true, project: true },
-      orderBy: { issueDate: 'asc' }
+      include: { subContractor: true }
     });
   }
 
@@ -129,11 +128,11 @@ export default async function ApprovalsPage({
                   date = item.orderDate.toLocaleDateString();
                   details = `${Number(item.totalAmount).toLocaleString()} ETB`;
                 } else if (type === 'PAYMENT') {
-                  ref = item.certNumber;
+                  ref = item.certificateNo;
                   entity = item.subContractor.name;
-                  proj = item.project.name;
-                  date = item.issueDate.toLocaleDateString();
-                  details = `${Number(item.certifiedAmount).toLocaleString()} ETB`;
+                  proj = 'N/A';
+                  date = 'N/A';
+                  details = `${Number(item.amount).toLocaleString()} ETB`;
                 }
 
                 return (

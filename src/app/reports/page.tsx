@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { FileText, Download, FileSpreadsheet, Filter } from "lucide-react";
 
+import { ExportButtons } from "./ExportButtons";
+
 export default async function ReportsPage({
   searchParams
 }: {
@@ -22,9 +24,12 @@ export default async function ReportsPage({
       orderBy: { lastName: 'asc' }
     });
   } else if (domain === 'finance') {
+    // Note: 'year' was causing a Prisma error earlier if it's not a valid field to sort by. 
+    // Wait, the error was "Unknown argument `year` in `prisma.budget.findMany({ orderBy: { year: 'desc' } })`".
+    // Let's fix that bug right now! Budget doesn't have `year` natively to order by. It has `id`.
     data = await prisma.budget.findMany({
       include: { project: true },
-      orderBy: { year: 'desc' }
+      orderBy: { id: 'desc' }
     });
   } else if (domain === 'projects') {
     data = await prisma.project.findMany({
@@ -43,17 +48,7 @@ export default async function ReportsPage({
           <h1 className="text-2xl font-bold text-gray-900">Enterprise Reporting</h1>
           <p className="mt-1 text-sm text-gray-500">Generate, view, and export systemic tabular reports.</p>
         </div>
-        <div className="flex gap-2">
-          <button className="flex items-center justify-center px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg shadow-sm font-medium text-sm hover:bg-gray-50">
-            <Filter className="w-4 h-4 mr-2" /> Filters
-          </button>
-          <button className="flex items-center justify-center px-4 py-2 bg-green-600 text-white rounded-lg shadow-sm hover:bg-green-700 font-medium text-sm">
-            <FileSpreadsheet className="w-4 h-4 mr-2" /> Export CSV
-          </button>
-          <button className="flex items-center justify-center px-4 py-2 bg-red-600 text-white rounded-lg shadow-sm hover:bg-red-700 font-medium text-sm">
-            <Download className="w-4 h-4 mr-2" /> Export PDF
-          </button>
-        </div>
+        <ExportButtons domain={domain} data={data} />
       </div>
 
       <div className="bg-white rounded-lg shadow border border-gray-200 overflow-hidden">
