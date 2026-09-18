@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { Users, FileSignature, CheckCircle } from "lucide-react";
+import { Users, FileSignature, CheckCircle, ExternalLink } from "lucide-react";
 
 export default async function SubContractorsPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
@@ -56,9 +56,12 @@ export default async function SubContractorsPage({ params }: { params: Promise<{
               <div className="p-4">
                 <div className="flex justify-between items-center mb-4">
                   <h4 className="text-sm font-medium text-gray-900 dark:text-white">Payment Certificates (Invoices)</h4>
-                  <button className="text-xs bg-green-50 text-green-700 border border-green-200 px-2 py-1 rounded">
+                  <Link
+                    href={`/projects/${project.id}/subcontractors/new-cert?subContractorId=${sc.id}`}
+                    className="text-xs bg-green-50 dark:bg-green-950/60 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-900 px-2.5 py-1 rounded hover:bg-green-100 dark:hover:bg-green-900/60 transition-colors font-medium"
+                  >
                     + Generate Certificate
-                  </button>
+                  </Link>
                 </div>
                 
                 {sc.paymentCertificates.length === 0 ? (
@@ -76,7 +79,16 @@ export default async function SubContractorsPage({ params }: { params: Promise<{
                     <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200">
                       {sc.paymentCertificates.map(pc => (
                         <tr key={pc.id}>
-                          <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-900 dark:text-white">{pc.certificateNo}</td>
+                          <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-900 dark:text-white">
+                            <Link
+                              href={`/contracts/certificates/${pc.id}`}
+                              className="text-blue-600 dark:text-blue-400 hover:underline font-medium inline-flex items-center gap-1"
+                              title="View & Print Official IPC"
+                            >
+                              {pc.certificateNo}
+                              <ExternalLink className="w-3 h-3 opacity-60" />
+                            </Link>
+                          </td>
                           <td className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{pc.description}</td>
                           <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-900 dark:text-white text-right">{Number(pc.amount).toLocaleString()} ETB</td>
                           <td className="px-3 py-2 whitespace-nowrap text-xs text-center">

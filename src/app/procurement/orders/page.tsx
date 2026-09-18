@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { FileText, CheckCircle, Clock, ShoppingCart } from "lucide-react";
+import { FileText, CheckCircle, Clock, ShoppingCart, Printer } from "lucide-react";
 
 export default async function PurchaseOrdersPage() {
   const purchaseOrders = await prisma.purchaseOrder.findMany({
@@ -60,13 +60,21 @@ export default async function PurchaseOrdersPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-col items-end">
+                  <div className="flex flex-col items-end gap-1.5">
                     <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${statusColor}`}>
                       {po.status}
                     </span>
-                    <span className="mt-2 text-lg font-bold text-gray-900 dark:text-white">
+                    <span className="text-base font-bold text-gray-900 dark:text-white">
                       {Number(po.totalAmount).toLocaleString()} ETB
                     </span>
+                    <Link
+                      href={`/procurement/orders/${po.id}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors shadow-xs"
+                      title="View & Print Official Purchase Order"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Official PO Document
+                    </Link>
                   </div>
                 </div>
                 
