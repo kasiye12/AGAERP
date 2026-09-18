@@ -12,8 +12,8 @@ export default function HelpCenterPage() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Help Center & Documentation</h1>
-        <p className="text-gray-500">Search for standard operating procedures (SOPs) and context-sensitive help (GR-GR-011).</p>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Help Center & Documentation</h1>
+        <p className="text-gray-500 dark:text-gray-400">Search for standard operating procedures (SOPs) and context-sensitive help (GR-GR-011).</p>
       </div>
 
       <div className="relative mb-8">
@@ -29,7 +29,7 @@ export default function HelpCenterPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {topics.map((topic, idx) => (
-          <div key={idx} className="bg-white rounded-lg shadow border border-gray-200 p-6 hover:shadow-md transition-shadow cursor-pointer">
+          <div key={idx} className="bg-white dark:bg-slate-900 rounded-lg shadow border border-gray-200 dark:border-slate-800 p-6 hover:shadow-md transition-shadow cursor-pointer">
             <div className="flex items-start">
               <div className="flex-shrink-0">
                 <div className="p-3 bg-blue-50 rounded-lg">
@@ -37,8 +37,8 @@ export default function HelpCenterPage() {
                 </div>
               </div>
               <div className="ml-4 flex-1">
-                <h3 className="text-lg font-bold text-gray-900">{topic.title}</h3>
-                <p className="mt-1 text-sm text-gray-500">{topic.desc}</p>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">{topic.title}</h3>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{topic.desc}</p>
                 <div className="mt-4 flex items-center text-sm font-medium text-blue-600">
                   Read Articles <ChevronRight className="w-4 h-4 ml-1" />
                 </div>
@@ -51,7 +51,7 @@ export default function HelpCenterPage() {
       <div className="mt-8 bg-indigo-50 border border-indigo-100 rounded-lg p-6 flex items-start">
         <HelpCircle className="w-6 h-6 text-indigo-600 mr-4 flex-shrink-0" />
         <div>
-          <h4 className="text-md font-bold text-gray-900">Need Administrator Support?</h4>
+          <h4 className="text-md font-bold text-gray-900 dark:text-white">Need Administrator Support?</h4>
           <p className="text-sm text-gray-600 mt-1">If you are encountering system errors or need password resets, please contact the IT Helpdesk via your enterprise Active Directory credentials.</p>
         </div>
       </div>

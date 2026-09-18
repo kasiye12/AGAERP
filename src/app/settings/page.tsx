@@ -14,24 +14,24 @@ export default async function SettingsPage() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">System Settings & Audit</h1>
-        <p className="mt-2 text-sm text-gray-700">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">System Settings & Audit</h1>
+        <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
           System configuration and recent audit trail.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-1">
-          <div className="bg-white shadow rounded-lg p-6">
-            <h2 className="text-lg font-medium text-gray-900 mb-4">Configuration</h2>
+          <div className="bg-white dark:bg-slate-900 shadow rounded-lg p-6">
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Configuration</h2>
             <div className="space-y-4 text-sm text-gray-600">
               <div className="flex justify-between border-b pb-2">
                 <span>System Version</span>
-                <span className="font-medium text-gray-900">v1.0.0-rc</span>
+                <span className="font-medium text-gray-900 dark:text-white">v1.0.0-rc</span>
               </div>
               <div className="flex justify-between border-b pb-2">
                 <span>Environment</span>
-                <span className="font-medium text-gray-900">Production</span>
+                <span className="font-medium text-gray-900 dark:text-white">Production</span>
               </div>
               <div className="flex justify-between border-b pb-2">
                 <span>Database Status</span>
@@ -39,7 +39,7 @@ export default async function SettingsPage() {
               </div>
             </div>
             <div className="mt-6">
-              <button className="w-full inline-flex justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50">
+              <button className="w-full inline-flex justify-center rounded-md border border-gray-300 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:bg-slate-950">
                 Manage Lookups
               </button>
             </div>
@@ -47,12 +47,12 @@ export default async function SettingsPage() {
         </div>
 
         <div className="lg:col-span-2">
-          <div className="bg-white shadow rounded-lg p-6">
-            <h2 className="text-lg font-medium text-gray-900 mb-4">Audit Trail</h2>
+          <div className="bg-white dark:bg-slate-900 shadow rounded-lg p-6">
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Audit Trail</h2>
             <div className="flow-root">
               <ul className="-mb-8">
                 {auditLogs.length === 0 ? (
-                  <li className="text-sm text-gray-500 py-4">No audit logs available.</li>
+                  <li className="text-sm text-gray-500 dark:text-gray-400 py-4">No audit logs available.</li>
                 ) : auditLogs.map((log, logIdx) => (
                   <li key={log.id}>
                     <div className="relative pb-8">
@@ -67,12 +67,12 @@ export default async function SettingsPage() {
                         </div>
                         <div className="min-w-0 flex-1 pt-1.5 flex justify-between space-x-4">
                           <div>
-                            <p className="text-sm text-gray-500">
-                              <span className="font-medium text-gray-900 mr-1">{log.user?.username || 'System'}</span>
-                              performed <span className="font-bold text-gray-900">{log.action}</span> on <span className="font-semibold text-gray-700">{log.entity}</span>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                              <span className="font-medium text-gray-900 dark:text-white mr-1">{log.user?.username || 'System'}</span>
+                              performed <span className="font-bold text-gray-900 dark:text-white">{log.action}</span> on <span className="font-semibold text-gray-700 dark:text-gray-300">{log.entity}</span>
                             </p>
                           </div>
-                          <div className="text-right text-sm whitespace-nowrap text-gray-500">
+                          <div className="text-right text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
                             <time dateTime={log.timestamp.toISOString()}>{log.timestamp.toLocaleString()}</time>
                           </div>
                         </div>

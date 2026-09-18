@@ -45,30 +45,30 @@ export default async function ReportsPage({
     <div>
       <div className="mb-6 flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Enterprise Reporting</h1>
-          <p className="mt-1 text-sm text-gray-500">Generate, view, and export systemic tabular reports.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Enterprise Reporting</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Generate, view, and export systemic tabular reports.</p>
         </div>
         <ExportButtons domain={domain} data={data} />
       </div>
 
-      <div className="bg-white rounded-lg shadow border border-gray-200 overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-lg shadow border border-gray-200 dark:border-slate-800 overflow-hidden">
         {/* Report Domain Tabs */}
-        <div className="border-b border-gray-200 bg-gray-50 px-4 flex space-x-6">
+        <div className="border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-950 px-4 flex space-x-6">
           <Link 
             href="?domain=hr" 
-            className={`py-4 px-2 border-b-2 font-medium text-sm ${domain === 'hr' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            className={`py-4 px-2 border-b-2 font-medium text-sm ${domain === 'hr' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
           >
             Human Resources
           </Link>
           <Link 
             href="?domain=finance" 
-            className={`py-4 px-2 border-b-2 font-medium text-sm ${domain === 'finance' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            className={`py-4 px-2 border-b-2 font-medium text-sm ${domain === 'finance' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
           >
             Finance & Budget
           </Link>
           <Link 
             href="?domain=projects" 
-            className={`py-4 px-2 border-b-2 font-medium text-sm ${domain === 'projects' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            className={`py-4 px-2 border-b-2 font-medium text-sm ${domain === 'projects' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
           >
             Project Status
           </Link>
@@ -76,12 +76,12 @@ export default async function ReportsPage({
 
         {/* Report Table */}
         <div className="overflow-x-auto p-4">
-          <table className="min-w-full text-sm text-left border border-gray-200">
+          <table className="min-w-full text-sm text-left border border-gray-200 dark:border-slate-800">
             
             {/* HR Report Columns */}
             {domain === 'hr' && (
               <>
-                <thead className="bg-gray-100 text-gray-700 border-b border-gray-200">
+                <thead className="bg-gray-100 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-slate-800">
                   <tr>
                     <th className="py-2 px-3 font-bold border-r">Emp Code</th>
                     <th className="py-2 px-3 font-bold border-r">Name</th>
@@ -92,15 +92,15 @@ export default async function ReportsPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {data.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-gray-500">No data found.</td></tr> : data.map((emp: any) => {
+                  {data.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-gray-500 dark:text-gray-400">No data found.</td></tr> : data.map((emp: any) => {
                     const approvedLeaves = emp.leaveRequests.filter((lr: any) => lr.status === 'APPROVED');
                     const leaveDays = approvedLeaves.reduce((acc: number, lr: any) => {
                       return acc + (Math.ceil((new Date(lr.endDate).getTime() - new Date(lr.startDate).getTime()) / (1000 * 3600 * 24)) + 1);
                     }, 0);
 
                     return (
-                      <tr key={emp.id} className="hover:bg-gray-50">
-                        <td className="py-2 px-3 border-r font-medium text-gray-900">{emp.employeeCode}</td>
+                      <tr key={emp.id} className="hover:bg-gray-50 dark:bg-slate-950">
+                        <td className="py-2 px-3 border-r font-medium text-gray-900 dark:text-white">{emp.employeeCode}</td>
                         <td className="py-2 px-3 border-r">{emp.firstName} {emp.lastName}</td>
                         <td className="py-2 px-3 border-r text-gray-600">{emp.department}</td>
                         <td className="py-2 px-3 border-r">
@@ -120,7 +120,7 @@ export default async function ReportsPage({
             {/* Finance Report Columns */}
             {domain === 'finance' && (
               <>
-                <thead className="bg-gray-100 text-gray-700 border-b border-gray-200">
+                <thead className="bg-gray-100 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-slate-800">
                   <tr>
                     <th className="py-2 px-3 font-bold border-r">Budget ID</th>
                     <th className="py-2 px-3 font-bold border-r">Project / Department</th>
@@ -131,15 +131,15 @@ export default async function ReportsPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {data.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-gray-500">No data found.</td></tr> : data.map((budget: any) => {
+                  {data.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-gray-500 dark:text-gray-400">No data found.</td></tr> : data.map((budget: any) => {
                     const allocated = Number(budget.totalAmount);
                     const spent = Number(budget.spentAmount);
                     const variance = allocated - spent;
 
                     return (
-                      <tr key={budget.id} className="hover:bg-gray-50">
+                      <tr key={budget.id} className="hover:bg-gray-50 dark:bg-slate-950">
                         <td className="py-2 px-3 border-r font-mono text-xs text-gray-600">{budget.id.split('-')[0]}</td>
-                        <td className="py-2 px-3 border-r font-medium text-gray-900">{budget.project ? budget.project.name : budget.department}</td>
+                        <td className="py-2 px-3 border-r font-medium text-gray-900 dark:text-white">{budget.project ? budget.project.name : budget.department}</td>
                         <td className="py-2 px-3 border-r text-gray-600">{budget.year}</td>
                         <td className="py-2 px-3 border-r text-right text-indigo-700 font-medium">{allocated.toLocaleString()} ETB</td>
                         <td className="py-2 px-3 border-r text-right text-red-700 font-medium">{spent.toLocaleString()} ETB</td>
@@ -156,7 +156,7 @@ export default async function ReportsPage({
             {/* Projects Report Columns */}
             {domain === 'projects' && (
               <>
-                <thead className="bg-gray-100 text-gray-700 border-b border-gray-200">
+                <thead className="bg-gray-100 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-slate-800">
                   <tr>
                     <th className="py-2 px-3 font-bold border-r">Project Code</th>
                     <th className="py-2 px-3 font-bold border-r">Project Name</th>
@@ -167,14 +167,14 @@ export default async function ReportsPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {data.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-gray-500">No data found.</td></tr> : data.map((project: any) => {
+                  {data.length === 0 ? <tr><td colSpan={6} className="p-4 text-center text-gray-500 dark:text-gray-400">No data found.</td></tr> : data.map((project: any) => {
                     const latestProgress = project.progressReports.length > 0 
                       ? project.progressReports.sort((a: any, b: any) => new Date(b.reportDate).getTime() - new Date(a.reportDate).getTime())[0]
                       : null;
 
                     return (
-                      <tr key={project.id} className="hover:bg-gray-50">
-                        <td className="py-2 px-3 border-r font-medium text-gray-900">{project.projectCode}</td>
+                      <tr key={project.id} className="hover:bg-gray-50 dark:bg-slate-950">
+                        <td className="py-2 px-3 border-r font-medium text-gray-900 dark:text-white">{project.projectCode}</td>
                         <td className="py-2 px-3 border-r font-bold">{project.name}</td>
                         <td className="py-2 px-3 border-r text-gray-600">{project.clientName}</td>
                         <td className="py-2 px-3 border-r">

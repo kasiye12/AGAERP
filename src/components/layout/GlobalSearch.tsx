@@ -82,14 +82,14 @@ export function GlobalSearch() {
         <input
           ref={inputRef}
           type="text"
-          className="block w-full pl-10 pr-16 py-2 border border-gray-300 rounded-md leading-5 bg-gray-50 placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-colors"
+          className="block w-full pl-10 pr-16 py-2 border border-gray-300 rounded-md leading-5 bg-gray-50 dark:bg-slate-950 placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-colors"
           placeholder="Search employees, projects, POs..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => { if (results.length > 0) setIsOpen(true) }}
         />
         <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-          <span className="text-gray-400 text-xs font-semibold border border-gray-200 rounded px-1.5 py-0.5 bg-white shadow-sm">
+          <span className="text-gray-400 text-xs font-semibold border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5 bg-white dark:bg-slate-900 shadow-sm">
             ⌘K
           </span>
         </div>
@@ -101,7 +101,7 @@ export function GlobalSearch() {
       </div>
 
       {isOpen && results.length > 0 && (
-        <div ref={dropdownRef} className="absolute z-50 mt-1 w-full bg-white shadow-lg max-h-96 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm">
+        <div ref={dropdownRef} className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-900 shadow-lg max-h-96 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm">
           {results.map((result, idx) => (
             <div
               key={idx}
@@ -110,10 +110,10 @@ export function GlobalSearch() {
             >
               <div className="flex justify-between items-start">
                 <div>
-                  <span className="block font-medium text-gray-900 truncate">
+                  <span className="block font-medium text-gray-900 dark:text-white truncate">
                     {result.title}
                   </span>
-                  <span className="block text-gray-500 text-xs truncate mt-0.5">
+                  <span className="block text-gray-500 dark:text-gray-400 text-xs truncate mt-0.5">
                     {result.subtitle}
                   </span>
                 </div>
@@ -126,7 +126,7 @@ export function GlobalSearch() {
         </div>
       )}
       {isOpen && query.length >= 2 && !loading && results.length === 0 && (
-        <div ref={dropdownRef} className="absolute z-50 mt-1 w-full bg-white shadow-lg rounded-md py-4 text-center text-sm text-gray-500 ring-1 ring-black ring-opacity-5">
+        <div ref={dropdownRef} className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-900 shadow-lg rounded-md py-4 text-center text-sm text-gray-500 dark:text-gray-400 ring-1 ring-black ring-opacity-5">
           No results found for "{query}"
         </div>
       )}

@@ -9,13 +9,13 @@ export function TaskList({ phaseId, projectId, tasks }: { phaseId: string, proje
   return (
     <div className="mt-4 space-y-3">
       {tasks.length === 0 ? (
-        <p className="text-xs text-gray-500 italic">No tasks yet.</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400 italic">No tasks yet.</p>
       ) : (
         tasks.map(task => (
-          <div key={task.id} className="bg-gray-50 border border-gray-200 rounded p-3 flex items-center justify-between">
+          <div key={task.id} className="bg-gray-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-800 rounded p-3 flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-sm font-medium text-gray-900">{task.name}</span>
-              <span className="text-xs text-gray-500">Progress: {task.progress}%</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">{task.name}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">Progress: {task.progress}%</span>
             </div>
             
             <div className="flex items-center gap-2">
@@ -50,7 +50,7 @@ export function TaskList({ phaseId, projectId, tasks }: { phaseId: string, proje
         <form action={(fd) => { addTask(phaseId, projectId, fd); setIsAdding(false); }} className="flex gap-2">
           <input type="text" name="name" required placeholder="Task name..." className="flex-1 text-sm border-gray-300 rounded px-2 py-1" />
           <button type="submit" className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">Add</button>
-          <button type="button" onClick={() => setIsAdding(false)} className="bg-gray-200 text-gray-700 px-3 py-1 rounded text-sm hover:bg-gray-300">Cancel</button>
+          <button type="button" onClick={() => setIsAdding(false)} className="bg-gray-200 text-gray-700 dark:text-gray-300 px-3 py-1 rounded text-sm hover:bg-gray-300">Cancel</button>
         </form>
       ) : (
         <button onClick={() => setIsAdding(true)} className="text-sm text-blue-600 hover:text-blue-800 font-medium">+ Add Task</button>

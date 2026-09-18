@@ -18,11 +18,11 @@ export default async function AuditPage() {
     <div>
       <div className="mb-6 flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Audit & Supervision (AS)</h1>
-          <p className="mt-1 text-sm text-gray-500">Manage technical audits, findings, and subcontract verifications.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Audit & Supervision (AS)</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage technical audits, findings, and subcontract verifications.</p>
         </div>
         <div className="flex gap-3">
-          <button className="flex items-center justify-center p-3 border border-gray-300 bg-white text-gray-700 rounded-lg shadow-sm hover:bg-gray-50 font-medium text-sm">
+          <button className="flex items-center justify-center p-3 border border-gray-300 bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300 rounded-lg shadow-sm hover:bg-gray-50 dark:bg-slate-950 font-medium text-sm">
             + Log Finding
           </button>
           <button className="flex items-center justify-center p-3 bg-red-600 text-white rounded-lg shadow-sm hover:bg-red-700 font-medium text-sm">
@@ -33,22 +33,22 @@ export default async function AuditPage() {
 
       <div className="space-y-6">
         {plans.length === 0 ? (
-          <div className="p-8 text-center text-gray-500 bg-white rounded-lg shadow">No audit plans found.</div>
+          <div className="p-8 text-center text-gray-500 dark:text-gray-400 bg-white dark:bg-slate-900 rounded-lg shadow">No audit plans found.</div>
         ) : plans.map(plan => {
           const totalFindings = plan.findings.length;
           const criticalFindings = plan.findings.filter(f => f.severity === 'CRITICAL').length;
           
           return (
-            <div key={plan.id} className="bg-white shadow rounded-lg overflow-hidden border border-gray-200">
-              <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 flex justify-between items-start">
+            <div key={plan.id} className="bg-white dark:bg-slate-900 shadow rounded-lg overflow-hidden border border-gray-200 dark:border-slate-800">
+              <div className="px-6 py-4 border-b border-gray-100 bg-gray-50 dark:bg-slate-950 flex justify-between items-start">
                 <div className="flex items-start">
                   <div className={`h-10 w-10 rounded-lg flex items-center justify-center mr-4 mt-1 ${criticalFindings > 0 ? 'bg-red-100' : 'bg-blue-100'}`}>
                     <ShieldAlert className={`h-5 w-5 ${criticalFindings > 0 ? 'text-red-600' : 'text-blue-600'}`} />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900">{plan.title}</h3>
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">{plan.title}</h3>
                     <div className="text-sm text-gray-600 mt-1 mb-2">{plan.purpose}</div>
-                    <div className="flex gap-4 text-xs font-medium text-gray-500">
+                    <div className="flex gap-4 text-xs font-medium text-gray-500 dark:text-gray-400">
                       <span className="flex items-center"><Calendar className="w-3 h-3 mr-1" /> {plan.startDate.toLocaleDateString()} - {plan.endDate.toLocaleDateString()}</span>
                       <span className="flex items-center">Target: {plan.targetDepartment}</span>
                     </div>
@@ -60,24 +60,24 @@ export default async function AuditPage() {
                   }`}>
                     {plan.status}
                   </span>
-                  <div className="mt-2 text-sm text-gray-500 font-medium">
+                  <div className="mt-2 text-sm text-gray-500 dark:text-gray-400 font-medium">
                     {totalFindings} Findings
                   </div>
                 </div>
               </div>
               
               <div className="p-6">
-                <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4 flex items-center">
+                <h4 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4 flex items-center">
                   <AlertTriangle className="w-4 h-4 mr-2" />
                   Audit Findings & Subcontract Verifications
                 </h4>
                 
                 {plan.findings.length === 0 ? (
-                  <p className="text-sm text-gray-500 italic">No findings reported for this audit.</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 italic">No findings reported for this audit.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="min-w-full text-sm text-left">
-                      <thead className="bg-gray-50 text-gray-600">
+                      <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600">
                         <tr>
                           <th className="py-2 px-3 font-medium rounded-l">Code</th>
                           <th className="py-2 px-3 font-medium">Description</th>
@@ -88,9 +88,9 @@ export default async function AuditPage() {
                       </thead>
                       <tbody className="divide-y divide-gray-100">
                         {plan.findings.map(finding => (
-                          <tr key={finding.id} className="hover:bg-gray-50">
-                            <td className="py-3 px-3 font-medium text-gray-900">{finding.findingCode}</td>
-                            <td className="py-3 px-3 text-gray-700 max-w-xs truncate" title={finding.description}>
+                          <tr key={finding.id} className="hover:bg-gray-50 dark:bg-slate-950">
+                            <td className="py-3 px-3 font-medium text-gray-900 dark:text-white">{finding.findingCode}</td>
+                            <td className="py-3 px-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={finding.description}>
                               {finding.description}
                             </td>
                             <td className="py-3 px-3">

@@ -161,6 +161,7 @@ function NavGroup({ group, pathname }: { group: any, pathname: string }) {
 }
 
 import { GlobalSearch } from './GlobalSearch';
+import { ThemeToggle } from '../providers/ThemeToggle';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -173,7 +174,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className="flex h-screen bg-gray-50 dark:bg-slate-950 transition-colors">
       {/* Mobile Sidebar overlay */}
       {sidebarOpen && (
         <div 
@@ -206,7 +207,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div className="flex flex-col flex-1 w-0 overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between h-16 px-4 bg-white border-b border-gray-200 shadow-sm z-10">
+        <div className="flex items-center justify-between h-16 px-4 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 shadow-sm z-10 transition-colors">
           <button
             onClick={() => setSidebarOpen(true)}
             className="text-gray-500 hover:bg-gray-100 p-2 rounded-md md:hidden focus:outline-none transition-colors mr-4"
@@ -221,18 +222,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-4">
               {session?.user && (
                 <div className="flex items-center space-x-4">
-                  <div className="flex flex-col text-right">
-                    <span className="text-sm font-bold text-gray-900">
+                  <div className="flex flex-col text-right hidden sm:flex">
+                    <span className="text-sm font-bold text-gray-900 dark:text-white">
                       {session.user.name} 
                     </span>
-                    <span className="text-xs text-blue-600 font-medium">
+                    <span className="text-xs text-blue-600 dark:text-blue-400 font-medium">
                       {(session.user as any).role}
                     </span>
                   </div>
                   <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold border border-blue-200">
                     {session.user.name?.charAt(0) || 'U'}
                   </div>
-                  <div className="h-6 w-px bg-gray-300 mx-2"></div>
+                  <div className="h-6 w-px bg-gray-300 dark:bg-slate-700 mx-2"></div>
+                  <ThemeToggle />
+                  <div className="h-6 w-px bg-gray-300 dark:bg-slate-700 mx-2"></div>
                   <button 
                     onClick={() => signOut()}
                     className="text-sm font-medium text-red-600 hover:text-red-800 hover:bg-red-50 px-3 py-1.5 rounded-md transition-colors"
@@ -246,7 +249,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Main Area */}
-        <main className="flex-1 relative overflow-y-auto focus:outline-none bg-gray-50">
+        <main className="flex-1 relative overflow-y-auto focus:outline-none bg-gray-50 dark:bg-slate-950 transition-colors">
           <div className="py-8 px-4 sm:px-6 md:px-8 max-w-7xl mx-auto">
             {children}
           </div>

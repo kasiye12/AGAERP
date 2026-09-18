@@ -32,15 +32,15 @@ export default async function FinancePage() {
     <div>
       <div className="sm:flex sm:items-center sm:justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Budget & Finance</h1>
-          <p className="mt-2 text-sm text-gray-700">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Budget & Finance</h1>
+          <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
             Chart of accounts, general ledger, and project budgets.
           </p>
         </div>
         <div className="mt-4 sm:mt-0 flex gap-4">
           <Link
             href="/finance/ledger"
-            className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50"
+            className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:bg-slate-950"
           >
             General Ledger
           </Link>
@@ -60,21 +60,21 @@ export default async function FinancePage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-green-500">
-          <h2 className="text-sm font-medium text-gray-500">Total Assets</h2>
-          <div className="mt-2 text-2xl font-semibold text-gray-900">
+        <div className="bg-white dark:bg-slate-900 rounded-lg shadow p-6 border-l-4 border-green-500">
+          <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Assets</h2>
+          <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
             {totalAssets.toLocaleString('en-US', { style: 'currency', currency: 'ETB' })}
           </div>
         </div>
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
-          <h2 className="text-sm font-medium text-gray-500">Total Revenue</h2>
-          <div className="mt-2 text-2xl font-semibold text-gray-900">
+        <div className="bg-white dark:bg-slate-900 rounded-lg shadow p-6 border-l-4 border-blue-500">
+          <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Revenue</h2>
+          <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
             {totalRevenue.toLocaleString('en-US', { style: 'currency', currency: 'ETB' })}
           </div>
         </div>
-        <div className="bg-white rounded-lg shadow p-6 border-l-4 border-gray-500">
-          <h2 className="text-sm font-medium text-gray-500">Active Accounts</h2>
-          <div className="mt-2 text-2xl font-semibold text-gray-900">
+        <div className="bg-white dark:bg-slate-900 rounded-lg shadow p-6 border-l-4 border-gray-500">
+          <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400">Active Accounts</h2>
+          <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
             {accounts.length}
           </div>
         </div>
@@ -83,32 +83,32 @@ export default async function FinancePage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Chart of Accounts */}
         <div>
-          <h2 className="text-lg font-medium text-gray-900 mb-4">Chart of Accounts</h2>
+          <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Chart of Accounts</h2>
           <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
             <table className="min-w-full divide-y divide-gray-300">
-              <thead className="bg-gray-50">
+              <thead className="bg-gray-50 dark:bg-slate-950">
                 <tr>
-                  <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900">Code</th>
-                  <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Name</th>
-                  <th scope="col" className="px-3 py-3.5 text-right text-sm font-semibold text-gray-900">Balance (ETB)</th>
+                  <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 dark:text-white">Code</th>
+                  <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Name</th>
+                  <th scope="col" className="px-3 py-3.5 text-right text-sm font-semibold text-gray-900 dark:text-white">Balance (ETB)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 bg-white">
+              <tbody className="divide-y divide-gray-200 bg-white dark:bg-slate-900">
                 {accounts.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="py-4 text-center text-sm text-gray-500">
+                    <td colSpan={3} className="py-4 text-center text-sm text-gray-500 dark:text-gray-400">
                       No accounts configured.
                     </td>
                   </tr>
                 ) : accounts.map((account) => (
                   <tr key={account.id}>
-                    <td className="whitespace-nowrap py-3 pl-4 pr-3 text-sm font-medium text-gray-900">
+                    <td className="whitespace-nowrap py-3 pl-4 pr-3 text-sm font-medium text-gray-900 dark:text-white">
                       {account.accountCode}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-500">
+                    <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-500 dark:text-gray-400">
                       {account.accountName} <span className="text-xs text-gray-400">({account.type})</span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-900 text-right font-medium">
+                    <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-900 dark:text-white text-right font-medium">
                       {Number(account.balance).toLocaleString()}
                     </td>
                   </tr>
@@ -120,16 +120,16 @@ export default async function FinancePage() {
 
         {/* Recent Transactions */}
         <div>
-          <h2 className="text-lg font-medium text-gray-900 mb-4">Recent Transactions</h2>
-          <div className="bg-white shadow overflow-hidden sm:rounded-md">
+          <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Recent Transactions</h2>
+          <div className="bg-white dark:bg-slate-900 shadow overflow-hidden sm:rounded-md">
             <ul className="divide-y divide-gray-200">
               {transactions.length === 0 ? (
-                <li className="px-4 py-4 sm:px-6 text-center text-sm text-gray-500">
+                <li className="px-4 py-4 sm:px-6 text-center text-sm text-gray-500 dark:text-gray-400">
                   No recent transactions.
                 </li>
               ) : transactions.map((t) => (
                 <li key={t.id}>
-                  <div className="px-4 py-4 sm:px-6 hover:bg-gray-50">
+                  <div className="px-4 py-4 sm:px-6 hover:bg-gray-50 dark:bg-slate-950">
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-medium text-blue-600 truncate">{t.description}</p>
                       <div className="ml-2 flex-shrink-0 flex">
@@ -143,11 +143,11 @@ export default async function FinancePage() {
                     </div>
                     <div className="mt-2 sm:flex sm:justify-between">
                       <div className="sm:flex">
-                        <p className="flex items-center text-sm text-gray-500">
+                        <p className="flex items-center text-sm text-gray-500 dark:text-gray-400">
                           {t.account.accountName}
                         </p>
                       </div>
-                      <div className="mt-2 flex items-center text-sm text-gray-500 sm:mt-0">
+                      <div className="mt-2 flex items-center text-sm text-gray-500 dark:text-gray-400 sm:mt-0">
                         <p>
                           {t.transactionDate.toLocaleDateString()}
                         </p>

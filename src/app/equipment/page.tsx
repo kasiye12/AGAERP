@@ -13,8 +13,8 @@ export default async function EquipmentPage() {
     <div>
       <div className="sm:flex sm:items-center sm:justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Equipment Administration</h1>
-          <p className="mt-2 text-sm text-gray-700">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Equipment Administration</h1>
+          <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">
             Manage heavy machinery, vehicles, and construction equipment.
           </p>
         </div>
@@ -42,31 +42,31 @@ export default async function EquipmentPage() {
 
       <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
         <table className="min-w-full divide-y divide-gray-300">
-          <thead className="bg-gray-50">
+          <thead className="bg-gray-50 dark:bg-slate-950">
             <tr>
-              <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-6">Code</th>
-              <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Name</th>
-              <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Category</th>
-              <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Plate Number</th>
-              <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">Status</th>
+              <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 dark:text-white sm:pl-6">Code</th>
+              <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Name</th>
+              <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Category</th>
+              <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Plate Number</th>
+              <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900 dark:text-white">Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200 bg-white">
+          <tbody className="divide-y divide-gray-200 bg-white dark:bg-slate-900">
             {equipments.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-sm text-gray-500">
+                <td colSpan={5} className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
                   No equipment found.
                 </td>
               </tr>
             ) : equipments.map((eq) => (
               <tr key={eq.id}>
-                <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-6">
+                <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-gray-900 dark:text-white sm:pl-6">
                   {eq.equipmentCode}
                 </td>
-                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{eq.name}</td>
-                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{eq.category}</td>
-                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500">{eq.plateNumber || "-"}</td>
-                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500">
+                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">{eq.name}</td>
+                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">{eq.category}</td>
+                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">{eq.plateNumber || "-"}</td>
+                <td className="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
                   <span className={`inline-flex rounded-full px-2 text-xs font-semibold leading-5 ${
                     eq.status === 'AVAILABLE' ? 'bg-green-100 text-green-800' : 
                     eq.status === 'DEPLOYED' ? 'bg-blue-100 text-blue-800' :

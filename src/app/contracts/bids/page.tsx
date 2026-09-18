@@ -14,40 +14,40 @@ export default async function BidsPage() {
           <Link href={`/contracts`} className="text-blue-600 hover:underline text-sm mb-4 inline-block">
             &larr; Back to Contracts Dashboard
           </Link>
-          <h1 className="text-2xl font-bold text-gray-900">Bid Preparation & Tenders (CA-BP)</h1>
-          <p className="mt-1 text-sm text-gray-500">Track financial proposals, bank guarantees, and bid outcomes.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Bid Preparation & Tenders (CA-BP)</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Track financial proposals, bank guarantees, and bid outcomes.</p>
         </div>
         <button className="flex items-center justify-center p-3 bg-blue-600 text-white rounded-lg shadow-sm hover:bg-blue-700 font-medium text-sm">
           + Draft New Bid
         </button>
       </div>
 
-      <div className="bg-white shadow overflow-hidden sm:rounded-lg">
+      <div className="bg-white dark:bg-slate-900 shadow overflow-hidden sm:rounded-lg">
         <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+          <thead className="bg-gray-50 dark:bg-slate-950">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tender / Project</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Client</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Submission Date</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Bid Amount (BOQ)</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Checklist</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Tender / Project</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Client</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Submission Date</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Bid Amount (BOQ)</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Checklist</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200">
             {bids.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-6 py-4 text-center text-sm text-gray-500">No active bids found.</td>
+                <td colSpan={6} className="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">No active bids found.</td>
               </tr>
             ) : bids.map(bid => (
-              <tr key={bid.id} className="hover:bg-gray-50">
+              <tr key={bid.id} className="hover:bg-gray-50 dark:bg-slate-950">
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm font-medium text-blue-600 hover:underline cursor-pointer">{bid.projectName}</div>
-                  <div className="text-xs text-gray-500">Code: {bid.bidCode}</div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400">Code: {bid.bidCode}</div>
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{bid.clientName}</td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{bid.submissionDate.toLocaleDateString()}</td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{bid.clientName}</td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{bid.submissionDate.toLocaleDateString()}</td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
                   {bid.boqAmount ? `${Number(bid.boqAmount).toLocaleString()} ETB` : 'Pending BOQ'}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">

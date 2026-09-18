@@ -93,7 +93,7 @@ export function ExportButtons({ domain, data }: { domain: string; data: any[] })
 
   return (
     <div className="flex gap-2">
-      <button className="flex items-center justify-center px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg shadow-sm font-medium text-sm hover:bg-gray-50 transition-colors">
+      <button className="flex items-center justify-center px-4 py-2 bg-white dark:bg-slate-900 border border-gray-300 text-gray-700 dark:text-gray-300 rounded-lg shadow-sm font-medium text-sm hover:bg-gray-50 dark:bg-slate-950 transition-colors">
         <Filter className="w-4 h-4 mr-2" /> Filters
       </button>
       <button 

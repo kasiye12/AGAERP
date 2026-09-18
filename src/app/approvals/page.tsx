@@ -48,37 +48,37 @@ export default async function ApprovalsPage({
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Unified Approvals Inbox</h1>
-        <p className="mt-1 text-sm text-gray-500">Review and authorize pending requests across all modules.</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Unified Approvals Inbox</h1>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Review and authorize pending requests across all modules.</p>
       </div>
 
-      <div className="bg-white rounded-lg shadow border border-gray-200 overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-lg shadow border border-gray-200 dark:border-slate-800 overflow-hidden">
         {/* Navigation Tabs */}
-        <div className="border-b border-gray-200 bg-gray-50 px-4 flex space-x-6 overflow-x-auto">
+        <div className="border-b border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-950 px-4 flex space-x-6 overflow-x-auto">
           <Link 
             href="?type=MATERIAL" 
-            className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap flex items-center ${type === 'MATERIAL' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap flex items-center ${type === 'MATERIAL' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
           >
             Material Requests
             {materialCount > 0 && <span className="ml-2 bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs">{materialCount}</span>}
           </Link>
           <Link 
             href="?type=LEAVE" 
-            className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap flex items-center ${type === 'LEAVE' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap flex items-center ${type === 'LEAVE' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
           >
             Leave Requests
             {leaveCount > 0 && <span className="ml-2 bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs">{leaveCount}</span>}
           </Link>
           <Link 
             href="?type=PO" 
-            className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap flex items-center ${type === 'PO' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap flex items-center ${type === 'PO' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
           >
             Purchase Orders
             {poCount > 0 && <span className="ml-2 bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs">{poCount}</span>}
           </Link>
           <Link 
             href="?type=PAYMENT" 
-            className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap flex items-center ${type === 'PAYMENT' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            className={`py-4 px-2 border-b-2 font-medium text-sm whitespace-nowrap flex items-center ${type === 'PAYMENT' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
           >
             Payment Certificates
             {paymentCount > 0 && <span className="ml-2 bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs">{paymentCount}</span>}
@@ -87,8 +87,8 @@ export default async function ApprovalsPage({
 
         {/* Content Table */}
         <div className="overflow-x-auto p-4">
-          <table className="min-w-full text-sm text-left border border-gray-200">
-            <thead className="bg-gray-100 text-gray-700 border-b border-gray-200">
+          <table className="min-w-full text-sm text-left border border-gray-200 dark:border-slate-800">
+            <thead className="bg-gray-100 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-slate-800">
               <tr>
                 <th className="py-2 px-3 font-bold border-r">Reference / ID</th>
                 <th className="py-2 px-3 font-bold border-r">Requested By / Entity</th>
@@ -101,7 +101,7 @@ export default async function ApprovalsPage({
             <tbody className="divide-y divide-gray-100">
               {data.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-gray-500">
+                  <td colSpan={6} className="p-8 text-center text-gray-500 dark:text-gray-400">
                     You're all caught up! No pending approvals in this category.
                   </td>
                 </tr>
@@ -136,8 +136,8 @@ export default async function ApprovalsPage({
                 }
 
                 return (
-                  <tr key={item.id} className="hover:bg-gray-50">
-                    <td className="py-2 px-3 border-r font-medium text-gray-900">{ref}</td>
+                  <tr key={item.id} className="hover:bg-gray-50 dark:bg-slate-950">
+                    <td className="py-2 px-3 border-r font-medium text-gray-900 dark:text-white">{ref}</td>
                     <td className="py-2 px-3 border-r">{entity}</td>
                     <td className="py-2 px-3 border-r text-gray-600">{proj}</td>
                     <td className="py-2 px-3 border-r text-gray-600">{date}</td>

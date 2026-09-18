@@ -11,22 +11,22 @@ export default async function DeveloperApiPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Developer API & Webhooks</h1>
-        <p className="mt-1 text-sm text-gray-500">Manage API keys and integrate external systems via REST.</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Developer API & Webhooks</h1>
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage API keys and integrate external systems via REST.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         {/* Token Management */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-lg shadow border border-gray-200 p-6">
-            <h2 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
+          <div className="bg-white dark:bg-slate-900 rounded-lg shadow border border-gray-200 dark:border-slate-800 p-6">
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4 flex items-center">
               <Key className="w-5 h-5 mr-2 text-blue-600" /> Active API Keys
             </h2>
             
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm text-left">
-                <thead className="text-gray-500 border-b pb-2">
+                <thead className="text-gray-500 dark:text-gray-400 border-b pb-2">
                   <tr>
                     <th className="pb-2 font-medium">Application Name</th>
                     <th className="pb-2 font-medium">Token</th>
@@ -38,13 +38,13 @@ export default async function DeveloperApiPage() {
                 <tbody className="divide-y divide-gray-100">
                   {tokens.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-4 text-center text-gray-500">No API keys generated yet.</td>
+                      <td colSpan={5} className="py-4 text-center text-gray-500 dark:text-gray-400">No API keys generated yet.</td>
                     </tr>
                   )}
                   {tokens.map(token => (
                     <tr key={token.id}>
-                      <td className="py-3 font-medium text-gray-900">{token.name}</td>
-                      <td className="py-3 font-mono text-xs text-gray-600 bg-gray-50 px-2 rounded">
+                      <td className="py-3 font-medium text-gray-900 dark:text-white">{token.name}</td>
+                      <td className="py-3 font-mono text-xs text-gray-600 bg-gray-50 dark:bg-slate-950 px-2 rounded">
                         {token.isActive ? `${token.token.substring(0, 10)}...${token.token.substring(token.token.length - 4)}` : "••••••••••••"}
                       </td>
                       <td className="py-3">
@@ -52,7 +52,7 @@ export default async function DeveloperApiPage() {
                           {token.isActive ? 'Active' : 'Revoked'}
                         </span>
                       </td>
-                      <td className="py-3 text-gray-500">
+                      <td className="py-3 text-gray-500 dark:text-gray-400">
                         {token.lastUsedAt ? token.lastUsedAt.toLocaleDateString() : 'Never'}
                       </td>
                       <td className="py-3">

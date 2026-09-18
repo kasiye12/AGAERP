@@ -65,8 +65,8 @@ export default async function PayrollPage() {
     <div>
       <div className="mb-6 flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Payroll Management</h1>
-          <p className="mt-1 text-sm text-gray-500">Calculate taxes, deductions, and generate payslips for {currentMonth}/{currentYear}</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Payroll Management</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Calculate taxes, deductions, and generate payslips for {currentMonth}/{currentYear}</p>
         </div>
         <form action={generatePayroll}>
           <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm font-medium">
@@ -75,9 +75,9 @@ export default async function PayrollPage() {
         </form>
       </div>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <table className="min-w-full text-sm text-left border border-gray-200">
-          <thead className="bg-gray-100 text-gray-700 border-b border-gray-200">
+      <div className="bg-white dark:bg-slate-900 rounded-lg shadow overflow-hidden">
+        <table className="min-w-full text-sm text-left border border-gray-200 dark:border-slate-800">
+          <thead className="bg-gray-100 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-slate-800">
             <tr>
               <th className="py-2 px-3 font-bold border-r">Employee</th>
               <th className="py-2 px-3 font-bold border-r text-right">Basic Salary</th>
@@ -90,14 +90,14 @@ export default async function PayrollPage() {
           <tbody className="divide-y divide-gray-100">
             {payrolls.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-4 text-center text-gray-500">
+                <td colSpan={6} className="p-4 text-center text-gray-500 dark:text-gray-400">
                   No payroll records generated for this month. Click "Generate Payroll".
                 </td>
               </tr>
             ) : (
               payrolls.map((pr: any) => (
-                <tr key={pr.id} className="hover:bg-gray-50">
-                  <td className="py-2 px-3 border-r font-medium text-gray-900">
+                <tr key={pr.id} className="hover:bg-gray-50 dark:bg-slate-950">
+                  <td className="py-2 px-3 border-r font-medium text-gray-900 dark:text-white">
                     {pr.employee.firstName} {pr.employee.lastName}
                   </td>
                   <td className="py-2 px-3 border-r text-right">{Number(pr.basicSalary).toLocaleString()} ETB</td>

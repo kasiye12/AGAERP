@@ -14,8 +14,8 @@ export default async function EmployeeDirectoryPage() {
           <Link href={`/hr`} className="text-blue-600 hover:underline text-sm mb-4 inline-block">
             &larr; Back to HR Dashboard
           </Link>
-          <h1 className="text-2xl font-bold text-gray-900">Employee Directory (HR-ER)</h1>
-          <p className="mt-1 text-sm text-gray-500">Search and manage comprehensive employee records.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Employee Directory (HR-ER)</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Search and manage comprehensive employee records.</p>
         </div>
         <button className="flex items-center justify-center p-3 bg-blue-600 text-white rounded-lg shadow-sm hover:bg-blue-700 font-medium text-sm">
           <UserPlus className="w-5 h-5 mr-2" />
@@ -24,7 +24,7 @@ export default async function EmployeeDirectoryPage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white shadow overflow-hidden sm:rounded-lg mb-6 p-4 flex gap-4">
+      <div className="bg-white dark:bg-slate-900 shadow overflow-hidden sm:rounded-lg mb-6 p-4 flex gap-4">
         <div className="flex-1 relative">
           <Search className="w-5 h-5 absolute left-3 top-2.5 text-gray-400" />
           <input 
@@ -48,38 +48,38 @@ export default async function EmployeeDirectoryPage() {
         </select>
       </div>
 
-      <div className="bg-white shadow overflow-hidden sm:rounded-lg">
+      <div className="bg-white dark:bg-slate-900 shadow overflow-hidden sm:rounded-lg">
         <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+          <thead className="bg-gray-50 dark:bg-slate-950">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Employee</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Role / Dept</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Employment Type</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Employee</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Role / Dept</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Employment Type</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
+              <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200">
             {employees.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-6 py-4 text-center text-sm text-gray-500">No employees found.</td>
+                <td colSpan={5} className="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">No employees found.</td>
               </tr>
             ) : employees.map(emp => (
-              <tr key={emp.id} className="hover:bg-gray-50 transition-colors">
+              <tr key={emp.id} className="hover:bg-gray-50 dark:bg-slate-950 transition-colors">
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">
                     <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
-                      <Users className="h-6 w-6 text-gray-500" />
+                      <Users className="h-6 w-6 text-gray-500 dark:text-gray-400" />
                     </div>
                     <div className="ml-4">
-                      <div className="text-sm font-medium text-gray-900">{emp.firstName} {emp.lastName}</div>
-                      <div className="text-xs text-gray-500">{emp.employeeCode} | TIN: {emp.tinNumber || 'N/A'}</div>
+                      <div className="text-sm font-medium text-gray-900 dark:text-white">{emp.firstName} {emp.lastName}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">{emp.employeeCode} | TIN: {emp.tinNumber || 'N/A'}</div>
                     </div>
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm text-gray-900">{emp.position}</div>
-                  <div className="text-xs text-gray-500">{emp.department}</div>
+                  <div className="text-sm text-gray-900 dark:text-white">{emp.position}</div>
+                  <div className="text-xs text-gray-500 dark:text-gray-400">{emp.department}</div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
