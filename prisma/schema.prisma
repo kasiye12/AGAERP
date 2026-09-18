@@ -1,0 +1,902 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// MODULE: SYSTEM ADMINISTRATION & RBAC
+// ==========================================
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  email        String?  @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id])
+
+  auditLogs AuditLog[]
+
+  // Relations to other modules
+  projectsManaged    Project[]              @relation("ProjectManager")
+  requestsMade       MaterialRequest[]      @relation("Requestor")
+  requestsApproved   MaterialRequest[]      @relation("Approver")
+  uploadedDocuments  Document[]             @relation("DocumentUploader")
+  facilityRequests   FacilityRequest[]      @relation("FacilityRequestor")
+  issuedTransactions InventoryTransaction[] @relation("IssuedBy")
+}
+
+model Role {
+  id          String       @id @default(uuid())
+  name        String       @unique // e.g., Admin, HR, ProjectManager, StoreKeeper
+  description String?
+  permissions Permission[]
+  users       User[]
+}
+
+model Permission {
+  id          String  @id @default(uuid())
+  name        String  @unique // e.g., CREATE_PROJECT, APPROVE_PO
+  description String?
+  roles       Role[]
+}
+
+// ==========================================
+// MODULE: AUDIT & SUPERVISION (AS)
+// ==========================================
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String // CREATE, UPDATE, DELETE, LOGIN
+  entity    String // Table name or module
+  entityId  String? // ID of the affected record
+  changes   Json? // JSON delta of changes
+  timestamp DateTime @default(now())
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id])
+}
+
+// ==========================================
+// MODULE 1: PROJECT ADMINISTRATION (PA) & MODULE 3: PROJECT PLAN MANAGEMENT (PPM)
+// ==========================================
+model Project {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  name        String
+  description String?
+  location    String?
+  status      String    @default("PLANNING") // PLANNING, ACTIVE, ON_HOLD, COMPLETED
+  startDate   DateTime?
+  endDate     DateTime?
+  budget      Decimal?  @db.Decimal(15, 2)
+
+  managerId String?
+  manager   User?   @relation("ProjectManager", fields: [managerId], references: [id])
+
+  phases                ProjectPhase[]
+  requests              MaterialRequest[]
+  contracts             Contract[]
+  equipmentDeployments  EquipmentDeployment[]
+  transactions          Transaction[]
+  tripLogs              TripLog[]
+  documents             Document[]
+  subContractors        SubContractor[]
+  progressReports       ProgressReport[]
+  qualityInspections    QualityInspection[]
+  closure               ProjectClosure?
+  inventoryTransactions InventoryTransaction[]
+  budgets               Budget[]
+  purchaseOrders        PurchaseOrder[]
+  systemAlerts          SystemAlert[]
+}
+
+model ProjectPhase {
+  id        String    @id @default(uuid())
+  name      String
+  startDate DateTime?
+  endDate   DateTime?
+  status    String    @default("PENDING")
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id])
+  tasks     Task[]
+}
+
+// ==========================================
+// MODULE 2: MATERIAL MANAGEMENT (MM) & MODULE 8: PROCUREMENT MANAGEMENT (PM)
+// ==========================================
+model MaterialItem {
+  id       String @id @default(uuid())
+  code     String @unique
+  name     String
+  category String // Construction, Consumable, Tools
+  uom      String // Unit of Measure (e.g., pcs, kg, lit)
+
+  inventory             Inventory[]
+  requestItems          MaterialRequestItem[]
+  inventoryTransactions InventoryTransaction[]
+  purchaseOrderLines    PurchaseOrderLine[]
+  serviceInputs         ServiceInput[]
+}
+
+model Inventory {
+  id             String   @id @default(uuid())
+  quantityOnHand Decimal  @db.Decimal(10, 2)
+  reorderLevel   Decimal? @db.Decimal(10, 2)
+
+  materialId String
+  material   MaterialItem @relation(fields: [materialId], references: [id])
+
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id])
+
+  @@unique([materialId, storeId])
+}
+
+model Store {
+  id       String  @id @default(uuid())
+  name     String  @unique
+  location String?
+
+  inventory Inventory[]
+}
+
+model MaterialRequest {
+  id          String   @id @default(uuid())
+  requestNo   String   @unique
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED, PARTIAL, COMPLETED
+  requestDate DateTime @default(now())
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+
+  requestorId String
+  requestor   User   @relation("Requestor", fields: [requestorId], references: [id])
+
+  approverId String?
+  approver   User?   @relation("Approver", fields: [approverId], references: [id])
+
+  items MaterialRequestItem[]
+}
+
+model MaterialRequestItem {
+  id       String  @id @default(uuid())
+  quantity Decimal @db.Decimal(10, 2)
+
+  requestId String
+  request   MaterialRequest @relation(fields: [requestId], references: [id])
+
+  materialId String
+  material   MaterialItem @relation(fields: [materialId], references: [id])
+}
+
+// ==========================================
+// MODULE 6: CONTRACT ADMINISTRATION (CAM)
+// ==========================================
+model Contract {
+  id             String    @id @default(uuid())
+  contractNo     String    @unique
+  title          String
+  clientName     String
+  contractValue  Decimal   @db.Decimal(15, 2)
+  signingDate    DateTime?
+  startDate      DateTime?
+  completionDate DateTime?
+  status         String    @default("ACTIVE") // ACTIVE, COMPLETED, TERMINATED
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+}
+
+// ==========================================
+// MODULE 7: HUMAN RESOURCE MANAGEMENT (HRM)
+// ==========================================
+model Employee {
+  id           String    @id @default(uuid())
+  employeeCode String    @unique
+  firstName    String
+  lastName     String
+  gender       String?
+  dateOfBirth  DateTime?
+  hireDate     DateTime
+  department   String
+  position     String
+  basicSalary  Decimal   @db.Decimal(10, 2)
+  status       String    @default("ACTIVE") // ACTIVE, ON_LEAVE, TERMINATED
+
+  // Phase 7 Additions (HR-ER & HR-OM)
+  grade              String?
+  scale              String?
+  tinNumber          String?
+  pensionId          String?
+  employmentType     String              @default("PERMANENT") // PERMANENT, TEMPORARY, APPRENTICE
+  maritalStatus      String?
+  emergencyContact   String?
+  educationLevel     String?
+  fieldOfStudy       String?
+  disciplinaryCount  Int                 @default(0)
+  transferCount      Int                 @default(0)
+  bankAccount        String?
+  medicalClaims      MedicalClaim[]
+  trainingSessions   TrainingSession[]   @relation("EmployeeTrainings")
+  leaveRequests      LeaveRequest[]
+  performanceReviews PerformanceReview[]
+}
+
+// ==========================================
+// MODULE 4: EQUIPMENT ADMINISTRATION (EQA/EA)
+// ==========================================
+model Equipment {
+  id            String    @id @default(uuid())
+  equipmentCode String    @unique
+  name          String
+  category      String // Heavy, Light, Surveying
+  plateNumber   String? // For vehicles/heavy machinery
+  purchaseDate  DateTime?
+  status        String    @default("AVAILABLE") // AVAILABLE, DEPLOYED, MAINTENANCE, DISPOSED
+
+  maintenanceLogs MaintenanceLog[]
+  deployments     EquipmentDeployment[]
+  jobCards        JobCard[]
+  fixedAsset      FixedAsset?
+}
+
+model EquipmentDeployment {
+  id         String    @id @default(uuid())
+  deployDate DateTime
+  returnDate DateTime?
+  status     String    @default("ACTIVE") // ACTIVE, RETURNED, TRANSFERRED
+
+  // Phase 6 Additions
+  transferDate DateTime?
+  rentalRate   Decimal?  @db.Decimal(10, 2)
+  meterReading Decimal?  @db.Decimal(10, 2)
+
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id])
+}
+
+// ==========================================
+// MODULE 9: MAINTENANCE MANAGEMENT (MaiM)
+// ==========================================
+model MaintenanceLog {
+  id              String   @id @default(uuid())
+  maintenanceDate DateTime @default(now())
+  description     String
+  cost            Decimal? @db.Decimal(10, 2)
+  type            String // ROUTINE, REPAIR, OVERHAUL
+
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+}
+
+// ==========================================
+// MODULE 13: FIXED ASSET MANAGEMENT (FA)
+// ==========================================
+model FixedAsset {
+  id          String  @id @default(uuid())
+  assetCode   String  @unique
+  name        String
+  category    String // Furniture, IT Equipment, Building, IMMOVABLE, MOVABLE, LEASED
+  subCategory String?
+
+  purchaseValue   Decimal  @db.Decimal(15, 2)
+  salvageValue    Decimal? @db.Decimal(15, 2)
+  usefulLifeYears Int?
+
+  purchaseDate     DateTime
+  serviceStart     DateTime?
+  depreciationRate Decimal   @db.Decimal(5, 2) // Percentage
+
+  location      String?
+  custodian     String?
+  ownershipType String  @default("TNT") // TNT, LEASED, CONTRACT
+
+  status String @default("IN_USE") // IN_USE, RETIRED, SOLD, IDLE, MAINTENANCE
+
+  equipmentId String?    @unique
+  equipment   Equipment? @relation(fields: [equipmentId], references: [id])
+}
+
+// ==========================================
+// MODULE 5: BUDGET AND FINANCE MANAGEMENT (BFM)
+// ==========================================
+model Account {
+  id          String  @id @default(uuid())
+  accountCode String  @unique
+  accountName String
+  type        String // ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE
+  balance     Decimal @default(0.00) @db.Decimal(15, 2)
+
+  transactions Transaction[]
+}
+
+model Transaction {
+  id              String   @id @default(uuid())
+  transactionDate DateTime @default(now())
+  reference       String?
+  description     String
+  amount          Decimal  @db.Decimal(15, 2)
+  type            String // DEBIT, CREDIT
+
+  accountId String
+  account   Account @relation(fields: [accountId], references: [id])
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+}
+
+// ==========================================
+// MODULE 3: PROJECT PLAN MANAGEMENT (PPM)
+// ==========================================
+model Task {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  startDate   DateTime?
+  endDate     DateTime?
+  progress    Int       @default(0) // 0 to 100 percentage
+  status      String    @default("TODO") // TODO, IN_PROGRESS, DONE
+
+  phaseId String
+  phase   ProjectPhase @relation(fields: [phaseId], references: [id])
+}
+
+// ==========================================
+// MODULE 15: FLEET MANAGEMENT (FM)
+// ==========================================
+model Vehicle {
+  id          String @id @default(uuid())
+  plateNumber String @unique
+  make        String
+  model       String
+  year        Int
+  status      String @default("AVAILABLE") // AVAILABLE, ON_TRIP, MAINTENANCE
+
+  trips    TripLog[]
+  jobCards JobCard[]
+}
+
+model Driver {
+  id            String @id @default(uuid())
+  licenseNumber String @unique
+  firstName     String
+  lastName      String
+  status        String @default("ACTIVE")
+
+  trips TripLog[]
+}
+
+model TripLog {
+  id            String    @id @default(uuid())
+  departureTime DateTime  @default(now())
+  arrivalTime   DateTime?
+  destination   String
+  purpose       String
+  fuelConsumed  Decimal?  @db.Decimal(10, 2)
+  mileage       Int?
+
+  vehicleId String
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id])
+
+  driverId String
+  driver   Driver @relation(fields: [driverId], references: [id])
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+}
+
+// ==========================================
+// MODULE 10: DOCUMENT MANAGEMENT (DAM)
+// ==========================================
+model Document {
+  id           String   @id @default(uuid())
+  title        String
+  documentType String // BLUEPRINT, CONTRACT, COMPLIANCE, INVOICE
+  fileUrl      String // Path or S3 URL
+  version      String   @default("1.0")
+  uploadedAt   DateTime @default(now())
+
+  uploaderId String
+  uploader   User   @relation("DocumentUploader", fields: [uploaderId], references: [id])
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+}
+
+// ==========================================
+// MODULE 11: IMPORT EXPORT MANAGEMENT (IEM)
+// ==========================================
+model LetterOfCredit {
+  id         String   @id @default(uuid())
+  lcNumber   String   @unique
+  bankName   String
+  amount     Decimal  @db.Decimal(15, 2)
+  currency   String   @default("USD")
+  issueDate  DateTime
+  expiryDate DateTime
+  status     String   @default("OPEN") // OPEN, NEGOTIATED, CLOSED
+
+  shipments Shipment[]
+}
+
+model Shipment {
+  id             String    @id @default(uuid())
+  trackingNumber String    @unique
+  origin         String
+  destination    String
+  eta            DateTime?
+  status         String    @default("IN_TRANSIT") // PREPARATION, IN_TRANSIT, CUSTOMS, DELIVERED
+
+  lcId String?
+  lc   LetterOfCredit? @relation(fields: [lcId], references: [id])
+}
+
+// ==========================================
+// MODULE 16: GENERAL SERVICE (GS)
+// ==========================================
+model FacilityRequest {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  category    String // IT_SUPPORT, OFFICE_MAINTENANCE, SUPPLIES
+  status      String   @default("OPEN") // OPEN, IN_PROGRESS, RESOLVED
+  createdAt   DateTime @default(now())
+
+  requestorId String
+  requestor   User   @relation("FacilityRequestor", fields: [requestorId], references: [id])
+}
+
+model UtilityBill {
+  id            String   @id @default(uuid())
+  utilityType   String // WATER, ELECTRICITY, INTERNET, TELEPHONE
+  billingPeriod String // e.g., "September 2023"
+  amount        Decimal  @db.Decimal(10, 2)
+  dueDate       DateTime
+  isPaid        Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+}
+
+// ==========================================
+// PHASE 5: PROJECT ADMINISTRATION SUB-MODULES
+// ==========================================
+
+model SubContractor {
+  id            String   @id @default(uuid())
+  name          String
+  trade         String // e.g., "Electrical", "Plumbing", "Earthworks"
+  agreementDate DateTime
+  status        String   @default("ACTIVE") // ACTIVE, TERMINATED, COMPLETED
+
+  performanceRating Int? // 1-5 Scale
+  adequateManpower  Boolean?
+  qualityOfWork     String?
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id])
+
+  paymentCertificates PaymentCertificate[]
+}
+
+model PaymentCertificate {
+  id            String  @id @default(uuid())
+  certificateNo String
+  description   String
+  unit          String
+  rate          Decimal @db.Decimal(10, 2)
+  previousQty   Decimal @db.Decimal(10, 2)
+  currentQty    Decimal @db.Decimal(10, 2)
+  amount        Decimal @db.Decimal(15, 2)
+  status        String  @default("PENDING") // PENDING, APPROVED, PAID
+
+  subContractorId String
+  subContractor   SubContractor  @relation(fields: [subContractorId], references: [id])
+  auditFindings   AuditFinding[]
+}
+
+model ProgressReport {
+  id              String   @id @default(uuid())
+  reportType      String // DAILY, WEEKLY, MONTHLY
+  reportDate      DateTime
+  activitiesDone  String
+  completionLevel Decimal  @db.Decimal(5, 2) // Percentage
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id])
+}
+
+model QualityInspection {
+  id             String   @id @default(uuid())
+  inspectionType String // MATERIAL_INSPECTION, CONCRETE_CUBE, PRE_CONCRETE
+  date           DateTime
+  inspector      String
+  result         String // PASS, FAIL, REWORK
+  remarks        String?
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id])
+}
+
+model ProjectClosure {
+  id                   String    @id @default(uuid())
+  handoverDate         DateTime?
+  asBuiltDrawingUrl    String?
+  clientAcceptance     Boolean   @default(false)
+  demobilizationStatus String    @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+
+  projectId String  @unique
+  project   Project @relation(fields: [projectId], references: [id])
+}
+
+// ==========================================
+// PHASE 6: SUPPLY CHAIN (MATERIAL & EQUIPMENT)
+// ==========================================
+
+model InventoryTransaction {
+  id          String   @id @default(uuid())
+  voucherType String // SIV, SRV, ISTV, MDV
+  voucherNo   String   @unique
+  date        DateTime @default(now())
+  quantity    Decimal  @db.Decimal(10, 2)
+  remarks     String?
+  status      String   @default("APPROVED") // DRAFT, PENDING, APPROVED
+
+  materialId String
+  material   MaterialItem @relation(fields: [materialId], references: [id])
+
+  projectId String? // The project receiving or returning the material
+  project   Project? @relation(fields: [projectId], references: [id])
+
+  issuedById String?
+  issuedBy   User?   @relation("IssuedBy", fields: [issuedById], references: [id])
+}
+
+// ==========================================
+// PHASE 7: CONTRACT ADMINISTRATION (Bids)
+// ==========================================
+
+model BidProposal {
+  id             String   @id @default(uuid())
+  bidCode        String   @unique
+  clientName     String
+  projectName    String
+  submissionDate DateTime
+  status         String   @default("PREPARATION") // PREPARATION, SUBMITTED, WON, LOST
+
+  boqAmount     Decimal? @db.Decimal(15, 2) // Financial Proposal
+  bankGuarantee Boolean  @default(false)
+  technicalPass Boolean  @default(false)
+  siteVisitDone Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+}
+
+// ==========================================
+// PHASE 8: BUDGET CONTROL (BF-BC)
+// ==========================================
+
+model Budget {
+  id              String  @id @default(uuid())
+  budgetCode      String  @unique
+  fiscalYear      String
+  department      String?
+  totalAmount     Decimal @db.Decimal(15, 2)
+  allocatedAmount Decimal @db.Decimal(15, 2)
+  utilizedAmount  Decimal @default(0.00) @db.Decimal(15, 2)
+  status          String  @default("DRAFT") // DRAFT, APPROVED, REVISED
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+}
+
+// ==========================================
+// PHASE 9: PROCUREMENT MANAGEMENT (PM)
+// ==========================================
+
+model Supplier {
+  id            String  @id @default(uuid())
+  supplierCode  String  @unique
+  name          String
+  contactPerson String?
+  phone         String?
+  email         String?
+  tinNumber     String?
+  address       String?
+  status        String  @default("ACTIVE") // ACTIVE, INACTIVE, BLACKLISTED
+
+  purchaseOrders PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id         String   @id @default(uuid())
+  poNumber   String   @unique
+  orderDate  DateTime @default(now())
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+
+  status      String  @default("DRAFT") // DRAFT, RFQ, APPROVED, RECEIVED, CANCELLED
+  totalAmount Decimal @default(0.00) @db.Decimal(15, 2)
+
+  lines PurchaseOrderLine[]
+}
+
+model PurchaseOrderLine {
+  id            String        @id @default(uuid())
+  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
+  poId          String
+
+  materialId String
+  material   MaterialItem @relation(fields: [materialId], references: [id])
+
+  quantity   Decimal @db.Decimal(10, 2)
+  unitPrice  Decimal @db.Decimal(10, 2)
+  totalPrice Decimal @db.Decimal(15, 2)
+}
+
+// ==========================================
+// PHASE 9: MAINTENANCE MANAGEMENT (MaiM)
+// ==========================================
+
+model JobCard {
+  id          String     @id @default(uuid())
+  jobNumber   String     @unique
+  equipmentId String?
+  equipment   Equipment? @relation(fields: [equipmentId], references: [id])
+  vehicleId   String?
+  vehicle     Vehicle?   @relation(fields: [vehicleId], references: [id])
+
+  issueDate    DateTime @default(now())
+  complaint    String
+  serviceType  String   @default("REGULAR") // REGULAR, BREAKDOWN
+  mechanicName String?
+
+  status         String    @default("OPEN") // OPEN, IN_PROGRESS, COMPLETED, CLOSED
+  completionDate DateTime?
+
+  serviceInputs ServiceInput[]
+}
+
+model ServiceInput {
+  id        String  @id @default(uuid())
+  jobCard   JobCard @relation(fields: [jobCardId], references: [id])
+  jobCardId String
+
+  materialId String?
+  material   MaterialItem? @relation(fields: [materialId], references: [id])
+
+  description  String
+  quantityUsed Decimal @db.Decimal(10, 2)
+}
+
+// ==========================================
+// PHASE 10: DOCUMENT MANAGEMENT (DAM)
+// ==========================================
+
+model DocumentRecord {
+  id              String   @id @default(uuid())
+  documentType    String // e.g., CONTRACT, MANUAL, DRAWING
+  classId         String
+  subClassId      String?
+  referenceNumber String   @unique
+  issueDate       DateTime
+
+  title      String
+  department String
+  tags       String? // Search terms
+
+  status    String   @default("ACTIVE") // ACTIVE, ARCHIVED
+  createdAt DateTime @default(now())
+}
+
+// ==========================================
+// PHASE 11: AUDIT & SUPERVISION (AS)
+// ==========================================
+
+model AuditPlan {
+  id               String @id @default(uuid())
+  title            String
+  purpose          String
+  scope            String
+  targetDepartment String
+
+  startDate DateTime
+  endDate   DateTime
+
+  status String @default("PLANNED") // PLANNED, IN_PROGRESS, COMPLETED
+
+  findings AuditFinding[]
+}
+
+model AuditFinding {
+  id          String    @id @default(uuid())
+  auditPlanId String
+  auditPlan   AuditPlan @relation(fields: [auditPlanId], references: [id])
+
+  findingCode String @unique
+  description String
+  severity    String @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+
+  correctiveAction String?
+  isResolved       Boolean @default(false)
+
+  // Link to Subcontract Payment if it's a financial audit finding
+  paymentCertId String?
+  paymentCert   PaymentCertificate? @relation(fields: [paymentCertId], references: [id])
+}
+
+// ==========================================
+// PHASE 12: BUSINESS INTELLIGENCE (BI)
+// ==========================================
+
+model SystemAlert {
+  id          String @id @default(uuid())
+  title       String
+  description String
+  severity    String @default("WARNING") // INFO, WARNING, CRITICAL
+  category    String // PROJECT_RISK, COST_OVERRUN, SCHEDULE_DELAY
+
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+}
+
+// ==========================================
+// PHASE 12: GENERAL SERVICE - HEALTH (GS-SH)
+// ==========================================
+
+model HealthFacility {
+  id            String  @id @default(uuid())
+  facilityCode  String  @unique
+  name          String
+  type          String // HOSPITAL, CLINIC, INSURER
+  location      String
+  contactNumber String?
+
+  status String @default("APPROVED") // APPROVED, SUSPENDED
+
+  medicalClaims MedicalClaim[]
+}
+
+model MedicalClaim {
+  id          String @id @default(uuid())
+  claimNumber String @unique
+
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  facilityId String
+  facility   HealthFacility @relation(fields: [facilityId], references: [id])
+
+  claimType      String // REIMBURSEMENT, WORKPLACE_ACCIDENT, REFERRAL
+  description    String
+  amountClaimed  Decimal  @db.Decimal(10, 2)
+  amountApproved Decimal? @db.Decimal(10, 2)
+
+  incidentDate DateTime
+  filingDate   DateTime @default(now())
+
+  status String @default("SUBMITTED") // SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED
+}
+
+// ==========================================
+// PHASE 14: HR DEEP DIVE (LM, TD, PM, RM)
+// ==========================================
+
+model LeaveRequest {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  leaveType String // ANNUAL, SICK, MATERNITY, UNPAID
+  startDate DateTime
+  endDate   DateTime
+  reason    String?
+
+  status    String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  appliedAt DateTime @default(now())
+}
+
+model TrainingSession {
+  id            String   @id @default(uuid())
+  title         String
+  description   String?
+  trainer       String
+  date          DateTime
+  durationHours Int
+
+  attendees Employee[] @relation("EmployeeTrainings")
+}
+
+model PerformanceReview {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  reviewPeriod String // e.g. "Q3 2023", "Annual 2023"
+  score        Decimal @db.Decimal(3, 1) // e.g. 4.5 out of 5
+  feedback     String
+  reviewerId   String // ID of the manager
+
+  dateConducted DateTime @default(now())
+}
+
+model JobPosting {
+  id           String @id @default(uuid())
+  title        String
+  department   String
+  location     String
+  description  String
+  requirements String
+
+  status      String    @default("OPEN") // OPEN, CLOSED, CANCELLED
+  postedDate  DateTime  @default(now())
+  closingDate DateTime?
+
+  applicants Applicant[]
+}
+
+model Applicant {
+  id           String     @id @default(uuid())
+  jobPostingId String
+  jobPosting   JobPosting @relation(fields: [jobPostingId], references: [id])
+
+  firstName String
+  lastName  String
+  email     String
+  phone     String?
+  resumeUrl String?
+
+  status    String   @default("NEW") // NEW, INTERVIEWING, OFFERED, HIRED, REJECTED
+  appliedAt DateTime @default(now())
+}
+
+// ==========================================
+// PHASE 15: GENERAL SERVICE - FACILITIES (SC)
+// ==========================================
+
+model ServiceStaff {
+  id             String  @id @default(uuid())
+  staffCode      String  @unique
+  firstName      String
+  lastName       String
+  role           String // SECURITY_GUARD, CLEANER
+  employmentType String // IN_HOUSE, OUTSOURCED
+  agencyName     String? // If outsourced
+
+  status String @default("ACTIVE")
+
+  shifts ShiftAssignment[]
+}
+
+model ShiftAssignment {
+  id      String       @id @default(uuid())
+  staffId String
+  staff   ServiceStaff @relation(fields: [staffId], references: [id])
+
+  location  String // e.g. "HQ Gate 1", "Project Site A"
+  shiftType String // DAY, NIGHT
+
+  startTime DateTime
+  endTime   DateTime
+
+  status String @default("SCHEDULED") // SCHEDULED, COMPLETED, MISSED
+}

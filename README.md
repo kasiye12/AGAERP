@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TNT Enterprise Resource Planning (ERP)
 
-## Getting Started
+Welcome to the TNT ERP system, a comprehensive enterprise-grade application built with **Next.js**, **Prisma**, and **PostgreSQL**. 
 
-First, run the development server:
+This system was developed to satisfy a robust 177KB requirements specification covering 17 major operational modules, including HR, Finance, Procurement, Project Management, and Business Intelligence.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 🚀 Tech Stack
+
+- **Framework**: Next.js 14 (App Router)
+- **Styling**: Tailwind CSS
+- **Icons**: Lucide React
+- **Database**: PostgreSQL (via Prisma ORM)
+- **Authentication**: NextAuth.js (Credentials Provider)
+
+## 📦 System Modules
+
+The application is structured into the following fully integrated dashboards:
+1. **Business Intelligence**: Real-time project KPIs, budget variance, and system alerts.
+2. **Enterprise Reports**: PDF/CSV ready tabular data engine.
+3. **HR & Users**: Employee lifecycle, payroll, recruitment, leave management, and performance reviews.
+4. **General Service**: Office maintenance ticketing, utility bills, and security/cleaning shift tracking.
+5. **Audit & Supervision**: Technical audit findings, corrective actions, and linked subcontract payments.
+6. **Budget & Finance**: Double-entry accounting ledger and project budget tracking.
+7. **Equipment**: Fixed asset registry, fleet dispatch, and heavy machinery maintenance logs.
+8. **Projects**: Project charters, phases, sub-contractor billing, and QA inspections.
+9. **Contract Admin**: Bid proposals and letters of credit.
+10. **Procurement**: Vendor management, material requests, and purchase orders.
+11. **Supply Chain**: Inventory valuation, stock issuing, and import/export tracking.
+12. **Document Vault**: Centralized enterprise electronic records.
+13. **System Settings**: Role-Based Access Control (RBAC), API Docs, Help Center, and system audit logs.
+
+## 🛠️ Getting Started
+
+### 1. Prerequisites
+Ensure you have **Node.js** (v18+) and **PostgreSQL** installed on your system.
+
+### 2. Environment Variables
+Create a `.env` file in the root directory and configure your PostgreSQL connection string and NextAuth secret:
+```env
+DATABASE_URL="postgresql://sa:kasu%4011%4022@localhost:5432/tnt_erp"
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="your-super-secret-key-here"
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Database Initialization
+Once your PostgreSQL server is running, push the Prisma schema and seed the database:
+```bash
+npm install
+npx prisma db push
+npx prisma db seed
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 4. Start the Application
+Run the Next.js development server:
+```bash
+npm run dev
+```
+Navigate to `http://localhost:3000` in your browser.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 🔑 Default Credentials
 
-## Learn More
+The database seed script automatically creates an administrator account for you to access the system:
+- **Username**: `admin`
+- **Password**: `admin123`
 
-To learn more about Next.js, take a look at the following resources:
+## 🛡️ Architecture & Security
+- **Role-Based Access Control**: Managed dynamically via the `/settings/roles` matrix. Administrators can toggle permissions (`APPROVE_BUDGET`, `CREATE_PROJECT`) without touching the codebase.
+- **Audit Logging**: All database mutations (CREATE, UPDATE, DELETE) are intercepted and logged in the `/settings/audit-logs` dashboard.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+*Built with precision and care to handle the complexities of modern enterprise operations.*
