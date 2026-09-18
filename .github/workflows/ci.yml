@@ -1,0 +1,43 @@
+name: TNT ERP CI Pipeline
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+  pull_request:
+    branches: [ "main", "develop" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        node-version: [18.x]
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v3
+
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+
+    - name: Install Dependencies
+      run: npm ci
+
+    - name: Validate Prisma Schema
+      run: npx prisma validate
+
+    - name: Generate Prisma Client
+      run: npx prisma generate
+
+    - name: Build Next.js Application
+      run: npm run build
+      env:
+        # Dummy env vars just for the build to succeed if it attempts static generation
+        DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy"
+        NEXTAUTH_URL: "http://localhost:3000"
+        NEXTAUTH_SECRET: "ci-dummy-secret"
+        NEXT_TELEMETRY_DISABLED: 1
