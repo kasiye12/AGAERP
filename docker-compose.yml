@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tnt_erp_db
+    environment:
+      POSTGRES_USER: sa
+      POSTGRES_PASSWORD: kasu@11@22
+      POSTGRES_DB: tnt_erp
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - erp_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sa -d tnt_erp"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tnt_erp_web
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://sa:kasu@11@22@postgres:5432/tnt_erp
+      - NEXTAUTH_URL=http://localhost:3000
+      - NEXTAUTH_SECRET=your-super-secret-key-here
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - erp_network
+    restart: unless-stopped
+    command: >
+      sh -c "npx prisma db push && npx prisma db seed && node server.js"
+
+volumes:
+  postgres_data:
+
+networks:
+  erp_network:
+    driver: bridge

@@ -1,0 +1,11 @@
+node_modules
+npm-debug.log
+.next
+out
+.git
+.env
+.env*.local
+pgdata/
+*.dump
+tnt_erp.dump
+*.js
