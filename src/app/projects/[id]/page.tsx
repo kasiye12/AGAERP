@@ -35,13 +35,16 @@ export default async function ProjectDetailsPage({ params }: { params: Promise<{
         <h3 className="text-lg font-medium text-gray-900 mb-4">Project Administration Modules</h3>
         <div className="flex gap-4 flex-wrap">
           <Link href={`/projects/${project.id}/subcontractors`} className="bg-gray-100 border border-gray-300 text-gray-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-200">
-            Sub-Contractors (PA-SQA/PP)
+            Subcontractors
           </Link>
           <Link href={`/projects/${project.id}/progress`} className="bg-gray-100 border border-gray-300 text-gray-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-200">
-            Progress Tracking (PA-PFC)
+            Progress Reports
+          </Link>
+          <Link href={`/projects/${project.id}/phases`} className="bg-gray-100 border border-gray-300 text-gray-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-200">
+            Phases & Tasks
           </Link>
           <Link href={`/projects/${project.id}/closure`} className="bg-gray-100 border border-gray-300 text-gray-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-200">
-            QA & Closure (PA-QA/PCM)
+            Closure
           </Link>
         </div>
       </div>
