@@ -231,6 +231,7 @@ model Employee {
   trainingSessions   TrainingSession[]   @relation("EmployeeTrainings")
   leaveRequests      LeaveRequest[]
   performanceReviews PerformanceReview[]
+  payrollRecords     PayrollRecord[]
 }
 
 // ==========================================
@@ -899,4 +900,28 @@ model ShiftAssignment {
   endTime   DateTime
 
   status String @default("SCHEDULED") // SCHEDULED, COMPLETED, MISSED
+}
+
+// ==========================================
+// MODULE: PAYROLL MANAGEMENT (HR)
+// ==========================================
+model PayrollRecord {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  month      Int // 1-12
+  year       Int // e.g. 2026
+
+  basicSalary Decimal @db.Decimal(15, 2)
+  allowances  Decimal @default(0) @db.Decimal(15, 2)
+  deductions  Decimal @default(0) @db.Decimal(15, 2)
+  taxAmount   Decimal @default(0) @db.Decimal(15, 2)
+  netPay      Decimal @db.Decimal(15, 2)
+
+  status String @default("DRAFT") // DRAFT, APPROVED, PAID
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, month, year])
 }

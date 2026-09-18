@@ -38,6 +38,7 @@ const navigation = [
   { name: 'Business Intelligence', href: '/analytics', icon: LineChart },
   { name: 'Enterprise Reports', href: '/reports', icon: FileText },
   { name: 'HR & Users', href: '/hr', icon: Users },
+  { name: 'HR - Payroll', href: '/hr/payroll', icon: Users },
   { name: 'HR - Leave', href: '/hr/leave', icon: Users },
   { name: 'HR - Recruitment', href: '/hr/recruitment', icon: Users },
   { name: 'System Settings', href: '/settings', icon: Settings },
