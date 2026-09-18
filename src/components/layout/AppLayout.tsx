@@ -29,7 +29,8 @@ import {
   ClipboardCheck,
   Building2,
   HardHat,
-  Bell
+  Bell,
+  Scale
 } from 'lucide-react';
 
 const navigationGroups = [
@@ -67,6 +68,7 @@ const navigationGroups = [
     title: 'Finance & Supply',
     icon: ShoppingCart,
     items: [
+      { name: 'Financial Statements', href: '/finance/statements', icon: Scale },
       { name: 'Budget & Ledger', href: '/finance', icon: FileText },
       { name: 'Procurement (POs)', href: '/procurement', icon: ShoppingCart },
       { name: 'Import/Export', href: '/import-export', icon: Globe },

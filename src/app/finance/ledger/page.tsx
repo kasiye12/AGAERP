@@ -13,6 +13,16 @@ export default async function LedgerPage() {
     }
   });
 
+  const totalAssets = accounts
+    .filter((a) => a.type === "ASSET")
+    .reduce((sum, a) => sum + Number(a.balance), 0);
+  const totalLiabilities = accounts
+    .filter((a) => a.type === "LIABILITY")
+    .reduce((sum, a) => sum + Number(a.balance), 0);
+  const totalEquity = accounts
+    .filter((a) => a.type === "EQUITY")
+    .reduce((sum, a) => sum + Number(a.balance), 0);
+
   return (
     <div>
       <div className="mb-6 flex justify-between items-center">
@@ -24,14 +34,20 @@ export default async function LedgerPage() {
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Segmented chart of accounts and double-entry transaction journals.</p>
         </div>
         <div className="flex space-x-3">
-          <button className="flex items-center justify-center p-3 border border-gray-300 bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300 rounded-lg shadow-sm hover:bg-gray-50 dark:bg-slate-950 font-medium text-sm">
-            <BookOpen className="w-4 h-4 mr-2" />
-            Chart of Accounts
-          </button>
-          <button className="flex items-center justify-center p-3 bg-blue-600 text-white rounded-lg shadow-sm hover:bg-blue-700 font-medium text-sm">
+          <Link
+            href="/finance/statements"
+            className="flex items-center justify-center p-2.5 px-4 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300 rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-slate-800 font-medium text-xs transition-colors"
+          >
+            <BookOpen className="w-4 h-4 mr-2 text-blue-600" />
+            Financial Statements (P&L / BS)
+          </Link>
+          <Link
+            href="/finance/ledger/new"
+            className="flex items-center justify-center p-2.5 px-4 bg-blue-600 text-white rounded-lg shadow-sm hover:bg-blue-700 font-medium text-xs transition-colors"
+          >
             <FileText className="w-4 h-4 mr-2" />
             New Journal Entry
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -40,17 +56,23 @@ export default async function LedgerPage() {
           <div className="bg-white dark:bg-slate-900 shadow rounded-lg p-6">
             <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-4">Account Summary</h3>
             <div className="space-y-4">
-              <div className="flex justify-between items-center pb-4 border-b">
-                <span className="text-gray-600">Assets</span>
-                <span className="font-bold text-gray-900 dark:text-white">14,250,000 ETB</span>
+              <div className="flex justify-between items-center pb-4 border-b dark:border-slate-800">
+                <span className="text-gray-600 dark:text-gray-400">Assets</span>
+                <span className="font-bold font-mono text-gray-900 dark:text-white">
+                  {totalAssets.toLocaleString()} ETB
+                </span>
               </div>
-              <div className="flex justify-between items-center pb-4 border-b">
-                <span className="text-gray-600">Liabilities</span>
-                <span className="font-bold text-gray-900 dark:text-white">4,100,000 ETB</span>
+              <div className="flex justify-between items-center pb-4 border-b dark:border-slate-800">
+                <span className="text-gray-600 dark:text-gray-400">Liabilities</span>
+                <span className="font-bold font-mono text-rose-600">
+                  {totalLiabilities.toLocaleString()} ETB
+                </span>
               </div>
-              <div className="flex justify-between items-center pb-4 border-b">
-                <span className="text-gray-600">Equity</span>
-                <span className="font-bold text-gray-900 dark:text-white">10,150,000 ETB</span>
+              <div className="flex justify-between items-center pb-4 border-b dark:border-slate-800">
+                <span className="text-gray-600 dark:text-gray-400">Equity</span>
+                <span className="font-bold font-mono text-indigo-600">
+                  {totalEquity.toLocaleString()} ETB
+                </span>
               </div>
             </div>
           </div>

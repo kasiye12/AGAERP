@@ -37,25 +37,32 @@ export default async function FinancePage() {
             Chart of accounts, general ledger, and project budgets.
           </p>
         </div>
-        <div className="mt-4 sm:mt-0 flex gap-4">
+        <div className="mt-4 sm:mt-0 flex flex-wrap gap-3">
+          <Link
+            href="/finance/statements"
+            className="inline-flex items-center justify-center rounded-md border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 px-4 py-2 text-sm font-semibold text-blue-700 dark:text-blue-300 shadow-xs hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors"
+          >
+            Financial Statements (P&L / BS)
+          </Link>
           <Link
             href="/finance/ledger"
-            className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:bg-slate-950"
+            className="inline-flex items-center justify-center rounded-md border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 shadow-xs hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
           >
             General Ledger
           </Link>
           <Link
             href="/finance/budget"
-            className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 shadow-sm hover:bg-indigo-100"
+            className="inline-flex items-center justify-center rounded-md border border-gray-300 dark:border-slate-700 bg-indigo-50 dark:bg-indigo-950/60 px-4 py-2 text-sm font-medium text-indigo-700 dark:text-indigo-300 shadow-xs hover:bg-indigo-100 transition-colors"
           >
             Budget Control
           </Link>
-          <button
-            className="inline-flex items-center justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 sm:w-auto"
+          <Link
+            href="/finance/ledger/new"
+            className="inline-flex items-center justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-blue-700 transition-colors"
           >
-            <Plus className="-ml-1 mr-2 h-5 w-5" />
+            <Plus className="-ml-1 mr-2 h-4 w-4" />
             New Transaction
-          </button>
+          </Link>
         </div>
       </div>
 
