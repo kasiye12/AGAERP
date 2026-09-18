@@ -759,12 +759,12 @@ async function main() {
 
   await prisma.auditLog.deleteMany({});
   
-  if (emp1 && emp1.userId) {
+  if (adminUser) {
     await prisma.auditLog.create({
       data: {
         action: 'LOGIN',
         entity: 'UserSession',
-        userId: emp1.userId,
+        userId: adminUser.id,
         changes: { ip: '192.168.1.45', client: 'Chrome 114' },
         timestamp: new Date()
       }
@@ -775,7 +775,7 @@ async function main() {
         action: 'CREATE',
         entity: 'MedicalClaim',
         entityId: 'CLM-2023-112',
-        userId: emp1.userId,
+        userId: adminUser.id,
         changes: { amountClaimed: 4500, facility: 'HOSP-001' },
         timestamp: new Date()
       }

@@ -4,9 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 
-export async function createToken(formData: FormData) {
+export async function createToken(formData: FormData): Promise<void> {
   const name = formData.get("name") as string;
-  if (!name) return { error: "Name is required" };
+  if (!name) return;
 
   // Generate a random 32 character token
   const rawToken = crypto.randomBytes(24).toString("hex");
@@ -17,7 +17,6 @@ export async function createToken(formData: FormData) {
   });
 
   revalidatePath("/developers/api");
-  return { success: true };
 }
 
 export async function revokeToken(id: string) {

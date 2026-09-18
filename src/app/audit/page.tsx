@@ -7,7 +7,9 @@ export default async function AuditPage() {
     include: {
       findings: {
         include: {
-          paymentCert: true
+          paymentCert: {
+            include: { subContractor: true }
+          }
         }
       }
     },
@@ -105,8 +107,8 @@ export default async function AuditPage() {
                             <td className="py-3 px-3 text-gray-600">
                               {finding.paymentCert ? (
                                 <div className="flex flex-col">
-                                  <span className="font-medium text-xs">Cert: {finding.paymentCert.certificateNumber}</span>
-                                  <span className="text-[10px] text-gray-400">Proj: {finding.paymentCert.project.name}</span>
+                                  <span className="font-medium text-xs">Cert: {finding.paymentCert.certificateNo}</span>
+                                  <span className="text-[10px] text-gray-400">Sub: {finding.paymentCert.subContractor?.name || 'N/A'}</span>
                                 </div>
                               ) : '-'}
                             </td>

@@ -35,7 +35,7 @@ export default async function ApprovalsPage({
   } else if (type === 'PO') {
     data = await prisma.purchaseOrder.findMany({
       where: { status: 'PENDING' },
-      include: { vendor: true, project: true },
+      include: { supplier: true, project: true },
       orderBy: { orderDate: 'asc' }
     });
   } else if (type === 'PAYMENT') {
@@ -123,7 +123,7 @@ export default async function ApprovalsPage({
                   details = item.leaveType;
                 } else if (type === 'PO') {
                   ref = item.poNumber;
-                  entity = item.vendor.name;
+                  entity = item.supplier?.name || 'Unknown';
                   proj = item.project?.name || 'N/A';
                   date = item.orderDate.toLocaleDateString();
                   details = `${Number(item.totalAmount).toLocaleString()} ETB`;

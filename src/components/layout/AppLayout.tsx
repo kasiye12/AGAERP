@@ -28,7 +28,8 @@ import {
   Wallet,
   ClipboardCheck,
   Building2,
-  HardHat
+  HardHat,
+  Bell
 } from 'lucide-react';
 
 const navigationGroups = [
@@ -37,6 +38,7 @@ const navigationGroups = [
     icon: LayoutDashboard,
     items: [
       { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+      { name: 'Alerts & Monitoring', href: '/notifications', icon: Bell },
       { name: 'My Approvals', href: '/approvals', icon: ClipboardCheck },
       { name: 'Business Intelligence', href: '/analytics', icon: LineChart },
       { name: 'Enterprise Reports', href: '/reports', icon: FileText },
@@ -162,6 +164,7 @@ function NavGroup({ group, pathname }: { group: any, pathname: string }) {
 
 import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from '../providers/ThemeToggle';
+import { NotificationsBell } from './NotificationsBell';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -234,6 +237,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     {session.user.name?.charAt(0) || 'U'}
                   </div>
                   <div className="h-6 w-px bg-gray-300 dark:bg-slate-700 mx-2"></div>
+                  <NotificationsBell />
                   <ThemeToggle />
                   <div className="h-6 w-px bg-gray-300 dark:bg-slate-700 mx-2"></div>
                   <button 

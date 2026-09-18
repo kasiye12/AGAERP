@@ -20,11 +20,10 @@ export async function createEmployee(formData: FormData) {
       firstName,
       lastName,
       employeeCode,
-      email: email || null,
-      phone: phone || null,
+      emergencyContact: phone || null,
       department,
       position,
-      basicSalary: basicSalary ? parseFloat(basicSalary) : null,
+      basicSalary: basicSalary ? parseFloat(basicSalary) : 0.00,
       hireDate: hireDate ? new Date(hireDate) : new Date(),
       status: "ACTIVE"
     }

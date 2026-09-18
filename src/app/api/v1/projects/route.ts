@@ -10,9 +10,9 @@ export async function GET(request: Request) {
       where: { status: "ACTIVE" },
       select: {
         id: true,
-        projectCode: true,
+        code: true,
         name: true,
-        clientName: true,
+        location: true,
         startDate: true,
         endDate: true,
         progressReports: {
@@ -25,11 +25,11 @@ export async function GET(request: Request) {
 
     const formatted = projects.map(p => ({
       id: p.id,
-      code: p.projectCode,
+      code: p.code,
       name: p.name,
-      client: p.clientName,
+      location: p.location,
       timeline: { start: p.startDate, end: p.endDate },
-      latestProgress: p.progressReports.length > 0 ? {
+      latestProgress: p.progressReports && p.progressReports.length > 0 ? {
         percentage: Number(p.progressReports[0].completionLevel),
         status: p.progressReports[0].activitiesDone
       } : null

@@ -49,7 +49,7 @@ export default async function AuditLogsPage() {
                     {log.user ? (
                       <div className="flex items-center text-gray-900 dark:text-white">
                         <User className="w-4 h-4 mr-2 text-indigo-500" />
-                        <span className="font-medium">{log.user.name}</span>
+                        <span className="font-medium">{log.user.firstName} {log.user.lastName}</span>
                       </div>
                     ) : (
                       <span className="text-gray-400 italic">System</span>

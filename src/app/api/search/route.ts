@@ -28,12 +28,12 @@ export async function GET(request: Request) {
         where: {
           OR: [
             { name: { contains: query, mode: 'insensitive' } },
-            { projectCode: { contains: query, mode: 'insensitive' } },
-            { clientName: { contains: query, mode: 'insensitive' } }
+            { code: { contains: query, mode: 'insensitive' } },
+            { description: { contains: query, mode: 'insensitive' } }
           ]
         },
         take: 5,
-        select: { id: true, name: true, projectCode: true, status: true }
+        select: { id: true, name: true, code: true, status: true }
       }),
       // Search Purchase Orders
       prisma.purchaseOrder.findMany({
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
           ]
         },
         take: 5,
-        select: { id: true, poNumber: true, status: true, vendor: { select: { name: true } } }
+        select: { id: true, poNumber: true, status: true, supplier: { select: { name: true } } }
       })
     ]);
 
@@ -57,13 +57,13 @@ export async function GET(request: Request) {
       ...projects.map(p => ({
         type: 'Project',
         title: p.name,
-        subtitle: `${p.projectCode} • ${p.status}`,
+        subtitle: `${p.code} • ${p.status}`,
         url: `/projects/${p.id}`
       })),
       ...pos.map(po => ({
         type: 'Purchase Order',
         title: po.poNumber,
-        subtitle: `${po.vendor.name} • ${po.status}`,
+        subtitle: `${po.supplier?.name || 'Unknown'} • ${po.status}`,
         url: `/procurement/orders`
       }))
     ];

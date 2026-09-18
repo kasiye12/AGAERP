@@ -3,9 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
-export async function addPhase(projectId: string, formData: FormData) {
+export async function addPhase(projectId: string, formData: FormData): Promise<void> {
   const name = formData.get("name") as string;
-  if (!name) return { error: "Phase name is required" };
+  if (!name) return;
 
   await prisma.projectPhase.create({
     data: {
@@ -16,12 +16,11 @@ export async function addPhase(projectId: string, formData: FormData) {
   });
 
   revalidatePath(`/projects/${projectId}/phases`);
-  return { success: true };
 }
 
-export async function addTask(phaseId: string, projectId: string, formData: FormData) {
+export async function addTask(phaseId: string, projectId: string, formData: FormData): Promise<void> {
   const name = formData.get("name") as string;
-  if (!name) return { error: "Task name is required" };
+  if (!name) return;
 
   await prisma.task.create({
     data: {
@@ -33,7 +32,6 @@ export async function addTask(phaseId: string, projectId: string, formData: Form
   });
 
   revalidatePath(`/projects/${projectId}/phases`);
-  return { success: true };
 }
 
 export async function updateTaskStatus(taskId: string, projectId: string, status: string, progress: number) {
