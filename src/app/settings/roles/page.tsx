@@ -1,108 +1,201 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { Shield, ShieldAlert, Key, Users, CheckSquare, Square } from "lucide-react";
+import {
+  Shield,
+  ShieldAlert,
+  Key,
+  Users,
+  Plus,
+  Lock,
+  FileKey,
+  CheckCircle2,
+  AlertTriangle
+} from "lucide-react";
+import PermissionMatrix from "./PermissionMatrix";
 
 export default async function RBACPage() {
-  const roles = await prisma.role.findMany({
-    include: {
-      permissions: true,
-      _count: { select: { users: true } }
-    },
-    orderBy: { name: 'asc' }
-  });
-
-  const allPermissions = await prisma.permission.findMany({
-    orderBy: { name: 'asc' }
-  });
+  const [roles, allPermissions, totalUsers] = await Promise.all([
+    prisma.role.findMany({
+      include: {
+        permissions: { select: { id: true, name: true } },
+        users: { select: { id: true, username: true, firstName: true, lastName: true }, take: 4 },
+        _count: { select: { users: true } },
+      },
+      orderBy: { name: "asc" },
+    }),
+    prisma.permission.findMany({
+      orderBy: { name: "asc" },
+    }),
+    prisma.user.count(),
+  ]);
 
   return (
-    <div>
-      <div className="mb-6 flex justify-between items-center">
+    <div className="space-y-8 pb-16">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Role-Based Access Control (RBAC)</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage organizational roles and system permissions.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
+            <Shield className="w-7 h-7 text-blue-600" />
+            Role-Based Access Control (RBAC) & Security Policies
+          </h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Define organizational roles, manage permission matrices, and enforce least-privilege security controls.
+          </p>
         </div>
-        <button className="flex items-center justify-center p-3 bg-blue-600 text-white rounded-lg shadow-sm hover:bg-blue-700 font-medium text-sm">
-          + Create New Role
-        </button>
+        <Link
+          href="/settings/roles/new"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm font-medium text-sm transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          Create New Role
+        </Link>
       </div>
 
       {/* Role Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {roles.map(role => (
-          <div key={role.id} className="bg-white dark:bg-slate-900 p-5 rounded-lg shadow border border-gray-200 dark:border-slate-800">
-            <div className="flex justify-between items-start mb-2">
-              <h3 className="font-bold text-gray-900 dark:text-white truncate pr-2" title={role.name}>{role.name}</h3>
-              <Shield className={`w-5 h-5 flex-shrink-0 ${role.name === 'System Administrator' ? 'text-red-500' : 'text-blue-500'}`} />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {roles.map((role) => {
+          const isAdmin =
+            role.name === "Admin" || role.name === "System Administrator";
+
+          return (
+            <div
+              key={role.id}
+              className="bg-white dark:bg-slate-900 p-5 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex justify-between items-start mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`p-2 rounded-lg ${
+                        isAdmin
+                          ? "bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400"
+                          : "bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400"
+                      }`}
+                    >
+                      <Shield className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h3
+                        className="font-bold text-gray-900 dark:text-white text-sm truncate max-w-[170px]"
+                        title={role.name}
+                      >
+                        {role.name}
+                      </h3>
+                      {isAdmin && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+                          Root Administrator
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                    {role._count.users} active
+                  </span>
+                </div>
+
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 line-clamp-2 min-h-[32px]">
+                  {role.description || "Enterprise authorization role."}
+                </p>
+
+                {/* Assigned Users list */}
+                {role.users.length > 0 && (
+                  <div className="mb-4">
+                    <p className="text-[11px] font-medium text-gray-400 mb-1.5">Assigned Members:</p>
+                    <div className="flex flex-wrap gap-1">
+                      {role.users.map((u) => (
+                        <span
+                          key={u.id}
+                          className="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300"
+                        >
+                          @{u.username}
+                        </span>
+                      ))}
+                      {role._count.users > role.users.length && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] text-gray-400">
+                          +{role._count.users - role.users.length} more
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-between items-center border-t border-gray-100 dark:border-slate-800 pt-3 text-xs text-gray-600 dark:text-gray-400">
+                <span className="flex items-center gap-1">
+                  <Users className="w-3.5 h-3.5 text-gray-400" />
+                  {role._count.users} Users
+                </span>
+                <span className="flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
+                  <Key className="w-3.5 h-3.5" />
+                  {role.permissions.length} Permissions
+                </span>
+              </div>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 line-clamp-2 min-h-[32px]">{role.description || 'No description provided.'}</p>
-            
-            <div className="flex justify-between items-center border-t border-gray-100 pt-3">
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300 flex items-center">
-                <Users className="w-3.5 h-3.5 mr-1" /> {role._count.users} Users
-              </span>
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300 flex items-center">
-                <Key className="w-3.5 h-3.5 mr-1" /> {role.permissions.length} Perms
-              </span>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* Permission Matrix */}
-      <div className="bg-white dark:bg-slate-900 shadow rounded-lg border border-gray-200 dark:border-slate-800 overflow-hidden">
-        <div className="p-5 border-b border-gray-200 dark:border-slate-800 flex justify-between items-center bg-gray-50 dark:bg-slate-950">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
-            <ShieldAlert className="w-5 h-5 mr-2 text-gray-600" /> Permission Matrix
-          </h3>
-          <span className="text-xs text-gray-500 dark:text-gray-400">Toggle checkboxes to update role access. Changes apply immediately on next login.</span>
+      {/* Permission Matrix Component with Live Toggles */}
+      <div>
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <ShieldAlert className="w-5 h-5 text-blue-600" />
+              Interactive Authorization Matrix
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              Click any checkbox to grant or revoke specific privileges in real time. Changes are written to the database audit trail immediately.
+            </p>
+          </div>
         </div>
-        
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm text-left">
-            <thead className="bg-gray-100 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-slate-800">
-              <tr>
-                <th className="py-3 px-4 font-bold sticky left-0 bg-gray-100 z-10 border-r border-gray-200 dark:border-slate-800 w-1/4">System Permission</th>
-                {roles.map(role => (
-                  <th key={role.id} className="py-3 px-4 font-medium text-center text-xs truncate max-w-[120px]" title={role.name}>
-                    {role.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {allPermissions.map(perm => (
-                <tr key={perm.id} className="hover:bg-gray-50 dark:bg-slate-950">
-                  <td className="py-3 px-4 sticky left-0 bg-white dark:bg-slate-900 border-r border-gray-100 hover:bg-gray-50 dark:bg-slate-950">
-                    <div className="font-bold text-gray-900 dark:text-white text-xs font-mono">{perm.name}</div>
-                    <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">{perm.description}</div>
-                  </td>
-                  
-                  {roles.map(role => {
-                    const hasPerm = role.permissions.some(p => p.id === perm.id);
-                    const isAdmin = role.name === 'System Administrator';
-                    return (
-                      <td key={role.id} className="py-3 px-4 text-center">
-                        <button 
-                          className={`inline-flex items-center justify-center rounded p-1 transition-colors ${
-                            isAdmin ? 'cursor-not-allowed opacity-50' : 'hover:bg-gray-200'
-                          }`}
-                          disabled={isAdmin}
-                          title={isAdmin ? "Admin permissions cannot be revoked" : `Toggle ${perm.name} for ${role.name}`}
-                        >
-                          {hasPerm ? (
-                            <CheckSquare className="w-5 h-5 text-blue-600" />
-                          ) : (
-                            <Square className="w-5 h-5 text-gray-300" />
-                          )}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+        <PermissionMatrix roles={roles} permissions={allPermissions} />
+      </div>
+
+      {/* Security Architecture & Password Policy Overview */}
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm">
+        <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2 mb-4">
+          <Lock className="w-4 h-4 text-emerald-600" />
+          Enterprise Security Policies & Enforcements
+        </h3>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <div className="p-3.5 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-800">
+            <span className="font-semibold text-gray-800 dark:text-gray-200 block mb-1">
+              Authentication Standard
+            </span>
+            <p className="text-gray-500 dark:text-gray-400">
+              NextAuth JWT Session tokens with HTTP-only cookies and cryptographic signatures.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-800">
+            <span className="font-semibold text-gray-800 dark:text-gray-200 block mb-1">
+              Password Hashing
+            </span>
+            <p className="text-gray-500 dark:text-gray-400">
+              Bcrypt algorithm with 10 salt rounds and constant-time comparison checks.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-800">
+            <span className="font-semibold text-gray-800 dark:text-gray-200 block mb-1">
+              Session Timeout
+            </span>
+            <p className="text-gray-500 dark:text-gray-400">
+              Automatic idle session termination after 30 minutes of inactivity.
+            </p>
+          </div>
+
+          <div className="p-3.5 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-800">
+            <span className="font-semibold text-gray-800 dark:text-gray-200 block mb-1">
+              Immutable Audit Logs
+            </span>
+            <p className="text-gray-500 dark:text-gray-400">
+              Every role and permission toggle is logged with operator identity, role delta, and timestamp.
+            </p>
+          </div>
         </div>
       </div>
     </div>
