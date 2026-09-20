@@ -521,6 +521,13 @@ model SubContractor {
   adequateManpower  Boolean?
   qualityOfWork     String?
 
+  // Phase 53 Enhanced Subcontractor Management
+  tinNumber         String?
+  contractSum       Decimal? @db.Decimal(15, 2)
+  contactPerson     String?
+  contactPhone      String?
+  evaluationNotes   String?
+
   projectId String
   project   Project @relation(fields: [projectId], references: [id])
 
