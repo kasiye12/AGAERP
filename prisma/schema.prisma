@@ -1016,7 +1016,34 @@ model ApiToken {
   id          String   @id @default(uuid())
   name        String   // e.g. "Biometric Scanner", "Mobile App"
   token       String   @unique
+  scopes      String[] @default(["read:all"])
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   lastUsedAt  DateTime?
 }
+
+model WebhookEndpoint {
+  id          String   @id @default(uuid())
+  name        String
+  url         String
+  secret      String   // HMAC signing secret e.g. "whsec_..."
+  events      String[] // e.g. ["project.created", "inventory.low_stock", "approval.requested"]
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deliveries  WebhookDelivery[]
+}
+
+model WebhookDelivery {
+  id          String   @id @default(uuid())
+  endpointId  String
+  endpoint    WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event       String
+  payload     Json
+  statusCode  Int?
+  response    String?
+  durationMs  Int?
+  status      String   @default("SUCCESS") // "SUCCESS", "FAILED", "PENDING"
+  createdAt   DateTime @default(now())
+}
+
