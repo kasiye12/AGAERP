@@ -1,156 +1,606 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { UserCircle, ShieldAlert, GraduationCap, ArrowRightLeft, CreditCard } from "lucide-react";
+import {
+  ArrowLeft,
+  UserCircle,
+  Briefcase,
+  Calendar,
+  CreditCard,
+  ShieldCheck,
+  ShieldAlert,
+  ArrowRightLeft,
+  GraduationCap,
+  Award,
+  Clock,
+  Printer,
+  Building2,
+  Phone,
+  FileText,
+  Activity,
+  CheckCircle2,
+  AlertTriangle,
+} from "lucide-react";
+import {
+  EditEmployeeModal,
+  EmployeeStatusButton,
+  TransferEmployeeModal,
+  DisciplinaryModal,
+  EmployeeModalData,
+} from "@/app/hr/directory/EmployeeModals";
 
-export default async function EmployeeFilePage({ params }: { params: Promise<{ id: string }> }) {
+export const dynamic = "force-dynamic";
+
+export default async function EmployeeFilePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const resolvedParams = await params;
-  
+
   const emp = await prisma.employee.findUnique({
     where: { id: resolvedParams.id },
     include: {
-      leaveRequests: true,
-      trainingSessions: true,
-      performanceReviews: true,
-      medicalClaims: true
-    }
+      leaveRequests: {
+        orderBy: { appliedAt: "desc" },
+      },
+      trainingSessions: {
+        orderBy: { date: "desc" },
+      },
+      performanceReviews: {
+        orderBy: { dateConducted: "desc" },
+      },
+      medicalClaims: {
+        include: { facility: true },
+        orderBy: { filingDate: "desc" },
+      },
+      payrollRecords: {
+        orderBy: [{ year: "desc" }, { month: "desc" }],
+      },
+    },
   });
 
-  if (!emp) notFound();
+  if (!emp) {
+    notFound();
+  }
+
+  const basicSalaryNum = Number(emp.basicSalary);
+  const hireDate = new Date(emp.hireDate);
+  const now = new Date();
+  const tenureYears = Math.floor(
+    (now.getTime() - hireDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25)
+  );
+  const tenureMonths = Math.floor(
+    ((now.getTime() - hireDate.getTime()) / (1000 * 60 * 60 * 24 * 30.4)) % 12
+  );
+
+  const modalData: EmployeeModalData = {
+    id: emp.id,
+    employeeCode: emp.employeeCode,
+    firstName: emp.firstName,
+    lastName: emp.lastName,
+    gender: emp.gender,
+    department: emp.department,
+    position: emp.position,
+    basicSalary: basicSalaryNum,
+    employmentType: emp.employmentType,
+    hireDate: emp.hireDate.toISOString(),
+    grade: emp.grade,
+    scale: emp.scale,
+    tinNumber: emp.tinNumber,
+    pensionId: emp.pensionId,
+    bankAccount: emp.bankAccount,
+    educationLevel: emp.educationLevel,
+    fieldOfStudy: emp.fieldOfStudy,
+    emergencyContact: emp.emergencyContact,
+    status: emp.status,
+  };
+
+  const avgPerfScore =
+    emp.performanceReviews.length > 0
+      ? (
+          emp.performanceReviews.reduce((acc, r) => acc + Number(r.score), 0) /
+          emp.performanceReviews.length
+        ).toFixed(1)
+      : "N/A";
 
   return (
-    <div>
-      <div className="mb-6">
-        <Link href={`/hr/directory`} className="text-blue-600 hover:underline text-sm mb-4 inline-block">
-          &larr; Back to Directory
+    <div className="space-y-6 max-w-7xl mx-auto pb-16">
+      {/* Top Breadcrumb Bar */}
+      <div>
+        <Link
+          href="/hr/directory"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline mb-2"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to Employee Directory
         </Link>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Employee Master File</h1>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Profile Summary */}
-        <div className="xl:col-span-1 bg-white dark:bg-slate-900 shadow rounded-lg p-6">
-          <div className="flex flex-col items-center border-b pb-6 mb-6">
-            <UserCircle className="w-24 h-24 text-gray-300 mb-4" />
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">{emp.firstName} {emp.lastName}</h2>
-            <p className="text-blue-600 font-medium text-sm">{emp.position}</p>
-            <p className="text-gray-500 dark:text-gray-400 text-xs mt-1">{emp.employeeCode} | {emp.department}</p>
-            <span className="mt-3 px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold uppercase tracking-wider">
-              {emp.status}
-            </span>
-          </div>
-          
-          <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider mb-4 border-l-4 border-blue-500 pl-2">Personal Data</h3>
-          <dl className="space-y-3 text-sm text-gray-600">
-            <div className="flex justify-between"><dt className="font-medium text-gray-500 dark:text-gray-400">Gender:</dt><dd>{emp.gender || 'N/A'}</dd></div>
-            <div className="flex justify-between"><dt className="font-medium text-gray-500 dark:text-gray-400">Date of Birth:</dt><dd>{emp.dateOfBirth?.toLocaleDateString() || 'N/A'}</dd></div>
-            <div className="flex justify-between"><dt className="font-medium text-gray-500 dark:text-gray-400">Marital Status:</dt><dd>{emp.maritalStatus || 'N/A'}</dd></div>
-            <div className="flex flex-col mt-2">
-              <dt className="font-medium text-gray-500 dark:text-gray-400 mb-1">Emergency Contact:</dt>
-              <dd className="bg-red-50 text-red-700 p-2 rounded text-xs">{emp.emergencyContact || 'Not Provided'}</dd>
+      {/* Master Profile Hero Card */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-black text-xl shadow-md shrink-0">
+              {emp.firstName[0]}
+              {emp.lastName[0]}
             </div>
-          </dl>
-        </div>
 
-        {/* Detailed Records */}
-        <div className="xl:col-span-2 space-y-6">
-          
-          {/* Employment & Payroll */}
-          <div className="bg-white dark:bg-slate-900 shadow rounded-lg p-6">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center border-b pb-3 mb-4">
-              <CreditCard className="w-5 h-5 mr-2 text-blue-500" /> Employment & Payroll
-            </h3>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div><span className="text-gray-500 dark:text-gray-400 block text-xs">Hire Date</span><span className="font-medium">{emp.hireDate.toLocaleDateString()}</span></div>
-              <div><span className="text-gray-500 dark:text-gray-400 block text-xs">Employment Type</span><span className="font-medium">{emp.employmentType}</span></div>
-              <div><span className="text-gray-500 dark:text-gray-400 block text-xs">Basic Salary</span><span className="font-medium">{Number(emp.basicSalary).toLocaleString()} ETB</span></div>
-              <div><span className="text-gray-500 dark:text-gray-400 block text-xs">Grade / Scale</span><span className="font-medium">{emp.grade || '-'} / {emp.scale || '-'}</span></div>
-              <div><span className="text-gray-500 dark:text-gray-400 block text-xs">TIN Number</span><span className="font-medium">{emp.tinNumber || '-'}</span></div>
-              <div><span className="text-gray-500 dark:text-gray-400 block text-xs">Pension ID</span><span className="font-medium">{emp.pensionId || '-'}</span></div>
-              <div className="col-span-2"><span className="text-gray-500 dark:text-gray-400 block text-xs">Bank Account</span><span className="font-medium bg-gray-100 px-2 py-1 rounded inline-block mt-1">{emp.bankAccount || 'No account registered'}</span></div>
-            </div>
-          </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-black text-gray-900 dark:text-white">
+                  {emp.firstName} {emp.lastName}
+                </h1>
+                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
+                  {emp.employeeCode}
+                </span>
+                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                  {emp.department}
+                </span>
+              </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Education & Qualifications */}
-            <div className="bg-white dark:bg-slate-900 shadow rounded-lg p-6">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center border-b pb-3 mb-4">
-                <GraduationCap className="w-5 h-5 mr-2 text-blue-500" /> Qualifications
-              </h3>
-              <div className="space-y-3">
-                <div>
-                  <span className="text-gray-500 dark:text-gray-400 block text-xs">Highest Education</span>
-                  <span className="font-medium text-sm text-gray-900 dark:text-white">{emp.educationLevel || 'Not Recorded'}</span>
-                </div>
-                <div>
-                  <span className="text-gray-500 dark:text-gray-400 block text-xs">Field of Study</span>
-                  <span className="font-medium text-sm text-gray-900 dark:text-white">{emp.fieldOfStudy || 'Not Recorded'}</span>
-                </div>
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                <span className="font-semibold text-gray-800 dark:text-slate-200">
+                  {emp.position}
+                </span>
+                <span>•</span>
+                <span>
+                  Grade: <strong>{emp.grade || "Unassigned"}</strong> / Scale:{" "}
+                  <strong>{emp.scale || "-"}</strong>
+                </span>
+                <span>•</span>
+                <span className="uppercase font-bold text-indigo-600 dark:text-indigo-400">
+                  {emp.employmentType}
+                </span>
+                <span>•</span>
+                <span>
+                  Tenure:{" "}
+                  <strong>
+                    {tenureYears > 0 ? `${tenureYears} yrs ` : ""}
+                    {tenureMonths} mos
+                  </strong>
+                </span>
               </div>
             </div>
+          </div>
 
-            {/* Disciplinary & Transfer History */}
-            <div className="bg-white dark:bg-slate-900 shadow rounded-lg p-6">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center border-b pb-3 mb-4">
-                <ShieldAlert className="w-5 h-5 mr-2 text-red-500" /> HR History
+          {/* Action Modals Group */}
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <EmployeeStatusButton
+              employeeId={emp.id}
+              currentStatus={emp.status}
+            />
+            <EditEmployeeModal employee={modalData} />
+            <TransferEmployeeModal
+              employeeId={emp.id}
+              employeeName={`${emp.firstName} ${emp.lastName}`}
+              currentDepartment={emp.department}
+            />
+            <DisciplinaryModal
+              employeeId={emp.id}
+              employeeName={`${emp.firstName} ${emp.lastName}`}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 4 Executive KPI Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Basic Monthly Salary */}
+        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
+              Basic Monthly Salary
+            </span>
+            <CreditCard className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <div className="mt-2 text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+            {basicSalaryNum.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+          </div>
+          <div className="mt-2 text-xs text-gray-500">
+            7% Pension: {(basicSalaryNum * 0.07).toFixed(2)} ETB / mo
+          </div>
+        </div>
+
+        {/* KPI 2: Service Tenure */}
+        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
+              Company Service
+            </span>
+            <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+          </div>
+          <div className="mt-2 text-2xl font-black text-gray-900 dark:text-white">
+            {tenureYears} Yrs {tenureMonths} Mos
+          </div>
+          <div className="mt-2 text-xs text-gray-500">
+            Hired on: {emp.hireDate.toISOString().split("T")[0]}
+          </div>
+        </div>
+
+        {/* KPI 3: Leaves Logged */}
+        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
+              Leave Applications
+            </span>
+            <Calendar className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+          </div>
+          <div className="mt-2 text-2xl font-black text-amber-600 dark:text-amber-400">
+            {emp.leaveRequests.length}{" "}
+            <span className="text-xs font-normal text-gray-500">Requests</span>
+          </div>
+          <div className="mt-2 text-xs text-gray-500">
+            {emp.leaveRequests.filter((l) => l.status === "APPROVED").length} Approved
+          </div>
+        </div>
+
+        {/* KPI 4: Mobility & Governance */}
+        <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
+              Mobility & Conduct
+            </span>
+            <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+          </div>
+          <div className="mt-2 text-2xl font-black text-indigo-600 dark:text-indigo-400">
+            {emp.transferCount} Transfers
+          </div>
+          <div className="mt-2 text-xs text-gray-500 flex items-center justify-between">
+            <span>Disciplinary Sanctions:</span>
+            <span
+              className={`font-bold ${
+                emp.disciplinaryCount > 0 ? "text-rose-600" : "text-emerald-600"
+              }`}
+            >
+              {emp.disciplinaryCount}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 2-Column Core Sections */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Card 1: Statutory Credentials & Commercial Banking */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-blue-600" />
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                Statutory & Banking Credentials
               </h3>
-              <ul className="space-y-3 text-sm">
-                <li className="flex justify-between items-center p-2 bg-gray-50 dark:bg-slate-950 rounded border border-gray-100">
-                  <span className="flex items-center text-gray-700 dark:text-gray-300"><ArrowRightLeft className="w-4 h-4 mr-2" /> Internal Transfers</span>
-                  <span className="font-bold bg-blue-100 text-blue-800 px-2 rounded-full">{emp.transferCount}</span>
-                </li>
-                <li className="flex justify-between items-center p-2 bg-gray-50 dark:bg-slate-950 rounded border border-gray-100">
-                  <span className="flex items-center text-gray-700 dark:text-gray-300"><ShieldAlert className="w-4 h-4 mr-2 text-red-500" /> Disciplinary Actions</span>
-                  <span className={`font-bold px-2 rounded-full ${emp.disciplinaryCount > 0 ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
-                    {emp.disciplinaryCount}
-                  </span>
-                </li>
-              </ul>
+            </div>
+            <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded">
+              Verified
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
+              <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                MoREV TIN Number
+              </span>
+              <span className="font-mono font-bold text-gray-800 dark:text-white mt-0.5 block">
+                {emp.tinNumber || "Not Registered"}
+              </span>
+            </div>
+
+            <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
+              <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                POEPA Pension ID
+              </span>
+              <span className="font-mono font-bold text-gray-800 dark:text-white mt-0.5 block">
+                {emp.pensionId || "Not Registered"}
+              </span>
+            </div>
+
+            <div className="col-span-2 p-3 bg-blue-50/50 dark:bg-blue-950/30 rounded-xl border border-blue-100 dark:border-blue-900">
+              <span className="text-blue-600 dark:text-blue-400 block text-[10px] uppercase font-bold">
+                Bank Disbursement Account
+              </span>
+              <span className="font-mono font-bold text-blue-950 dark:text-blue-200 text-sm mt-0.5 block">
+                {emp.bankAccount || "No Account Registered"}
+              </span>
+            </div>
+
+            <div className="col-span-2 p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
+              <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                Emergency Contact & Next of Kin
+              </span>
+              <span className="font-medium text-gray-800 dark:text-white mt-0.5 block">
+                {emp.emergencyContact || "No contact recorded"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Academic Qualifications & Professional Training */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <GraduationCap className="w-5 h-5 text-indigo-600" />
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                Academic Qualifications & Training
+              </h3>
+            </div>
+            <span className="text-[11px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded">
+              {emp.trainingSessions.length} Certifications
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
+              <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                Highest Degree
+              </span>
+              <span className="font-bold text-gray-800 dark:text-white mt-0.5 block">
+                {emp.educationLevel || "Not Documented"}
+              </span>
+            </div>
+
+            <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl">
+              <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                Field of Study
+              </span>
+              <span className="font-bold text-gray-800 dark:text-white mt-0.5 block">
+                {emp.fieldOfStudy || "Not Documented"}
+              </span>
             </div>
           </div>
 
+          {/* Trainings Sub-list */}
+          <div className="space-y-2 pt-2">
+            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
+              Professional & Safety Training Courses
+            </span>
+            {emp.trainingSessions.length === 0 ? (
+              <p className="text-xs text-gray-400 italic">No formal training records logged yet.</p>
+            ) : (
+              <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                {emp.trainingSessions.map((t) => (
+                  <div
+                    key={t.id}
+                    className="p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800/50 flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-gray-900 dark:text-white block">
+                        {t.title}
+                      </span>
+                      <span className="text-[10px] text-gray-400">
+                        Trainer: {t.trainer} • {t.durationHours} Hours
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono text-gray-500">
+                      {t.date.toISOString().split("T")[0]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
-      
-      {/* Additional Phase 14 Deep Dive Information */}
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-slate-900 shadow rounded-lg p-6">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white border-b pb-3 mb-4">Leave History</h3>
+
+      {/* Leave & Medical OSH History */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Leave Requests */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-amber-600" />
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                Leave Administration History
+              </h3>
+            </div>
+            <Link
+              href="/hr/leave"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              Apply Leave
+            </Link>
+          </div>
+
           {emp.leaveRequests.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400 italic">No leave requests found.</p>
+            <p className="text-xs text-gray-400 italic py-4 text-center">
+              No leave applications recorded for this employee.
+            </p>
           ) : (
-            <ul className="space-y-3">
-              {emp.leaveRequests.map(lr => (
-                <li key={lr.id} className="flex justify-between items-center text-sm p-3 bg-gray-50 dark:bg-slate-950 rounded border border-gray-100">
-                  <div>
-                    <div className="font-bold text-gray-900 dark:text-white">{lr.leaveType}</div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">{lr.startDate.toLocaleDateString()} to {lr.endDate.toLocaleDateString()}</div>
-                  </div>
-                  <span className={`text-[10px] px-2 py-1 rounded font-bold uppercase ${lr.status === 'APPROVED' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{lr.status}</span>
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs divide-y divide-gray-100 dark:divide-slate-800">
+                <thead className="text-gray-400 uppercase text-[10px]">
+                  <tr>
+                    <th className="py-2 text-left">Type</th>
+                    <th className="py-2 text-left">Duration</th>
+                    <th className="py-2 text-left">Reason</th>
+                    <th className="py-2 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {emp.leaveRequests.map((l) => (
+                    <tr key={l.id}>
+                      <td className="py-2 font-bold text-gray-900 dark:text-white">
+                        {l.leaveType}
+                      </td>
+                      <td className="py-2 font-mono text-gray-500">
+                        {l.startDate.toISOString().split("T")[0]} to{" "}
+                        {l.endDate.toISOString().split("T")[0]}
+                      </td>
+                      <td className="py-2 text-gray-600 dark:text-gray-400 truncate max-w-xs">
+                        {l.reason || "-"}
+                      </td>
+                      <td className="py-2 text-right">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            l.status === "APPROVED"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : l.status === "REJECTED"
+                              ? "bg-rose-100 text-rose-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {l.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 
-        <div className="bg-white dark:bg-slate-900 shadow rounded-lg p-6">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white border-b pb-3 mb-4">Performance Reviews</h3>
-          {emp.performanceReviews.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400 italic">No performance reviews found.</p>
+        {/* Medical & OSH Claims */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-5 h-5 text-rose-600" />
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                Occupational Health & Safety Claims
+              </h3>
+            </div>
+            <Link
+              href="/general-service/health"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              Health Center
+            </Link>
+          </div>
+
+          {emp.medicalClaims.length === 0 ? (
+            <p className="text-xs text-gray-400 italic py-4 text-center">
+              No OSH or medical reimbursement claims on file.
+            </p>
           ) : (
-            <ul className="space-y-3">
-              {emp.performanceReviews.map(pr => (
-                <li key={pr.id} className="flex flex-col text-sm p-3 bg-gray-50 dark:bg-slate-950 rounded border border-gray-100">
-                  <div className="flex justify-between items-center mb-1">
-                    <div className="font-bold text-gray-900 dark:text-white">{pr.reviewPeriod}</div>
-                    <span className="text-xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded font-bold">Score: {Number(pr.score)} / 5</span>
-                  </div>
-                  <div className="text-xs text-gray-600">{pr.feedback}</div>
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs divide-y divide-gray-100 dark:divide-slate-800">
+                <thead className="text-gray-400 uppercase text-[10px]">
+                  <tr>
+                    <th className="py-2 text-left">Claim Type</th>
+                    <th className="py-2 text-left">Facility</th>
+                    <th className="py-2 text-right">Claimed</th>
+                    <th className="py-2 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {emp.medicalClaims.map((c) => (
+                    <tr key={c.id}>
+                      <td className="py-2 font-bold text-gray-900 dark:text-white">
+                        {c.claimType}
+                      </td>
+                      <td className="py-2 text-gray-500">
+                        {c.facility.name}
+                      </td>
+                      <td className="py-2 text-right font-mono font-bold text-rose-600">
+                        {Number(c.amountClaimed).toLocaleString()} ETB
+                      </td>
+                      <td className="py-2 text-right">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            c.status === "APPROVED"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {c.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
+      </div>
+
+      {/* Master Payroll & Compensation History */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-gray-100 dark:border-slate-800">
+          <div>
+            <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-emerald-600" />
+              Monthly Remuneration & Payslip Audit Register
+            </h3>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Historical statutory tax withholding, POEPA 7% employee pension deductions, and net salary disbursement.
+            </p>
+          </div>
+          <Link
+            href="/hr/payroll"
+            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+          >
+            Payroll Engine
+          </Link>
+        </div>
+
+        {emp.payrollRecords.length === 0 ? (
+          <p className="text-xs text-gray-400 italic py-6 text-center">
+            No payroll runs logged for this employee yet. Generate monthly payroll in the Payroll module.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-xs text-left divide-y divide-gray-100 dark:divide-slate-800">
+              <thead className="bg-gray-50 dark:bg-slate-950 text-gray-500 uppercase text-[10px] font-semibold">
+                <tr>
+                  <th className="py-3 px-4">Pay Period</th>
+                  <th className="py-3 px-4 text-right">Basic Salary</th>
+                  <th className="py-3 px-4 text-right">Allowances</th>
+                  <th className="py-3 px-4 text-right text-rose-600">Income Tax</th>
+                  <th className="py-3 px-4 text-right text-amber-600">Pension (7%)</th>
+                  <th className="py-3 px-4 text-right text-emerald-600 font-bold">Net Salary</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Official Payslip</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-800 dark:text-gray-200">
+                {emp.payrollRecords.map((pr) => (
+                  <tr key={pr.id} className="hover:bg-gray-50/50 transition-colors">
+                    <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
+                      Month {pr.month} / {pr.year}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono font-medium">
+                      {Number(pr.basicSalary).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono text-gray-600 dark:text-gray-400">
+                      {Number(pr.allowances).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono font-semibold text-rose-600 dark:text-rose-400">
+                      {Number(pr.taxAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">
+                      {Number(pr.deductions).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
+                      {Number(pr.netPay).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          pr.status === "PAID"
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                            : pr.status === "APPROVED"
+                            ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                            : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                        }`}
+                      >
+                        {pr.status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <Link
+                        href={`/hr/payroll/payslip/${pr.id}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 hover:bg-blue-100 transition-colors"
+                      >
+                        <Printer className="w-3 h-3" />
+                        Official Payslip
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
