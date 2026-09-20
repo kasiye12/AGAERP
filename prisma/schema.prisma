@@ -101,11 +101,14 @@ model Project {
 }
 
 model ProjectPhase {
-  id        String    @id @default(uuid())
-  name      String
-  startDate DateTime?
-  endDate   DateTime?
-  status    String    @default("PENDING")
+  id              String    @id @default(uuid())
+  name            String
+  wbsCode         String?   // e.g. "WBS-1.0", "WBS-2.1"
+  startDate       DateTime?
+  endDate         DateTime?
+  allocatedBudget Decimal?  @db.Decimal(15, 2)
+  weightage       Decimal?  @default(10.00) @db.Decimal(5, 2) // % contribution to project
+  status          String    @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
 
   projectId String
   project   Project @relation(fields: [projectId], references: [id])
@@ -381,10 +384,12 @@ model Task {
   id          String    @id @default(uuid())
   name        String
   description String?
+  priority    String    @default("MEDIUM") // CRITICAL_PATH, HIGH, MEDIUM, LOW
+  assignedTo  String?
   startDate   DateTime?
   endDate     DateTime?
   progress    Int       @default(0) // 0 to 100 percentage
-  status      String    @default("TODO") // TODO, IN_PROGRESS, DONE
+  status      String    @default("TODO") // TODO, IN_PROGRESS, DONE, BLOCKED
 
   phaseId String
   phase   ProjectPhase @relation(fields: [phaseId], references: [id])
