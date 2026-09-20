@@ -2,46 +2,246 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { logAudit } from "@/lib/audit";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 
-export async function createProject(formData: FormData) {
-  const session = await getServerSession(authOptions);
-  
-  if (!session?.user) {
-    throw new Error("Unauthorized");
+export async function createProject(
+  formData: FormData
+): Promise<{ success: boolean; message?: string; projectId?: string }> {
+  try {
+    const code = (formData.get("code") as string)?.trim();
+    const name = (formData.get("name") as string)?.trim();
+    const description = (formData.get("description") as string)?.trim() || null;
+    const location = (formData.get("location") as string)?.trim() || null;
+    const status = (formData.get("status") as string) || "PLANNING";
+    const budgetStr = formData.get("budget") as string;
+    const startDateStr = formData.get("startDate") as string;
+    const endDateStr = formData.get("endDate") as string;
+    const managerId = (formData.get("managerId") as string)?.trim() || null;
+
+    if (!code || !name) {
+      return { success: false, message: "Project code and name are required." };
+    }
+
+    const existing = await prisma.project.findUnique({
+      where: { code },
+    });
+
+    if (existing) {
+      return {
+        success: false,
+        message: `Project with code "${code}" already exists (${existing.name}).`,
+      };
+    }
+
+    const budget = budgetStr ? parseFloat(budgetStr) : null;
+    const startDate = startDateStr ? new Date(startDateStr) : null;
+    const endDate = endDateStr ? new Date(endDateStr) : null;
+
+    const project = await prisma.project.create({
+      data: {
+        code,
+        name,
+        description,
+        location,
+        status,
+        budget,
+        startDate,
+        endDate,
+        managerId,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_PROJECT",
+        entity: "Project",
+        entityId: project.id,
+        changes: {
+          code,
+          name,
+          location,
+          status,
+          budget,
+        },
+      },
+    });
+
+    revalidatePath("/projects");
+    revalidatePath(`/projects/${project.id}`);
+    return {
+      success: true,
+      message: `Project "${code} - ${name}" created successfully.`,
+      projectId: project.id,
+    };
+  } catch (error: any) {
+    console.error("Error creating project:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to create project.",
+    };
   }
+}
 
-  const code = formData.get("code") as string;
-  const name = formData.get("name") as string;
-  const description = formData.get("description") as string;
-  const location = formData.get("location") as string;
-  const status = formData.get("status") as string;
-  const budget = formData.get("budget") as string;
-  const managerId = formData.get("managerId") as string;
+export async function updateProject(
+  id: string,
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const name = (formData.get("name") as string)?.trim();
+    const description = (formData.get("description") as string)?.trim() || null;
+    const location = (formData.get("location") as string)?.trim() || null;
+    const status = (formData.get("status") as string) || "PLANNING";
+    const budgetStr = formData.get("budget") as string;
+    const startDateStr = formData.get("startDate") as string;
+    const endDateStr = formData.get("endDate") as string;
+    const managerId = (formData.get("managerId") as string)?.trim() || null;
 
-  const project = await prisma.project.create({
-    data: {
-      code,
-      name,
-      description,
-      location,
-      status,
-      budget: budget ? parseFloat(budget) : null,
-      managerId: managerId || null,
-    },
-  });
+    if (!name) {
+      return { success: false, message: "Project name is required." };
+    }
 
-  await logAudit(
-    "CREATE",
-    "Project",
-    project.id,
-    (session.user as any).id,
-    { code, name }
-  );
+    const budget = budgetStr ? parseFloat(budgetStr) : null;
+    const startDate = startDateStr ? new Date(startDateStr) : null;
+    const endDate = endDateStr ? new Date(endDateStr) : null;
 
-  revalidatePath("/projects");
-  redirect("/projects");
+    const updated = await prisma.project.update({
+      where: { id },
+      data: {
+        name,
+        description,
+        location,
+        status,
+        budget,
+        startDate,
+        endDate,
+        managerId,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PROJECT",
+        entity: "Project",
+        entityId: id,
+        changes: {
+          name,
+          location,
+          status,
+          budget,
+        },
+      },
+    });
+
+    revalidatePath("/projects");
+    revalidatePath(`/projects/${id}`);
+    return {
+      success: true,
+      message: `Project "${updated.code}" updated successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error updating project:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to update project.",
+    };
+  }
+}
+
+export async function updateProjectStatus(
+  id: string,
+  newStatus: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const project = await prisma.project.findUnique({
+      where: { id },
+      select: { code: true, name: true, status: true },
+    });
+
+    if (!project) {
+      return { success: false, message: "Project not found." };
+    }
+
+    await prisma.project.update({
+      where: { id },
+      data: { status: newStatus },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PROJECT_STATUS",
+        entity: "Project",
+        entityId: id,
+        changes: {
+          previousStatus: project.status,
+          newStatus,
+        },
+      },
+    });
+
+    revalidatePath("/projects");
+    revalidatePath(`/projects/${id}`);
+    return {
+      success: true,
+      message: `Project ${project.code} status changed to ${newStatus}.`,
+    };
+  } catch (error: any) {
+    console.error("Error changing project status:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to update project status.",
+    };
+  }
+}
+
+export async function deleteProject(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const project = await prisma.project.findUnique({
+      where: { id },
+      include: {
+        contracts: true,
+        phases: true,
+        subContractors: true,
+      },
+    });
+
+    if (!project) {
+      return { success: false, message: "Project not found." };
+    }
+
+    if (project.contracts.length > 0 || project.subContractors.length > 0) {
+      return {
+        success: false,
+        message: `Cannot delete project ${project.code} with active contracts (${project.contracts.length}) or subcontractors (${project.subContractors.length}).`,
+      };
+    }
+
+    await prisma.project.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_PROJECT",
+        entity: "Project",
+        entityId: id,
+        changes: {
+          code: project.code,
+          name: project.name,
+        },
+      },
+    });
+
+    revalidatePath("/projects");
+    return {
+      success: true,
+      message: `Project ${project.code} deleted successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error deleting project:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to delete project.",
+    };
+  }
 }
