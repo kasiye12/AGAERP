@@ -124,6 +124,7 @@ model MaterialItem {
   name     String
   category String // Construction, Consumable, Tools
   uom      String // Unit of Measure (e.g., pcs, kg, lit)
+  unitCost Decimal? @default(0.00) @db.Decimal(15, 2) // Standard / Weighted Average Cost per unit in ETB
 
   inventory             Inventory[]
   requestItems          MaterialRequestItem[]
@@ -152,6 +153,7 @@ model Store {
   location String?
 
   inventory Inventory[]
+  inventoryTransactions InventoryTransaction[]
 }
 
 model MaterialRequest {
@@ -631,11 +633,17 @@ model InventoryTransaction {
   voucherNo   String   @unique
   date        DateTime @default(now())
   quantity    Decimal  @db.Decimal(10, 2)
+  unitPrice   Decimal? @db.Decimal(15, 2) // Transactional unit cost in ETB
   remarks     String?
   status      String   @default("APPROVED") // DRAFT, PENDING, APPROVED
 
   materialId String
   material   MaterialItem @relation(fields: [materialId], references: [id])
+
+  storeId    String?  // Source store or receiving store
+  store      Store?   @relation(fields: [storeId], references: [id])
+
+  destinationStoreId String? // Used for ISTV inter-store transfers
 
   projectId String? // The project receiving or returning the material
   project   Project? @relation(fields: [projectId], references: [id])

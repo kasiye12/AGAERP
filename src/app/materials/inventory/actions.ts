@@ -1,0 +1,434 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
+
+export async function receiveGoodsNote(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const materialId = formData.get("materialId") as string;
+    const storeId = formData.get("storeId") as string;
+    const quantityStr = formData.get("quantity") as string;
+    const unitPriceStr = formData.get("unitPrice") as string;
+    const remarks = (formData.get("remarks") as string)?.trim() || null;
+    const supplierInvoice = (formData.get("supplierInvoice") as string)?.trim() || "";
+
+    if (!materialId || !storeId || !quantityStr) {
+      return { success: false, message: "Material, Store, and Quantity are required." };
+    }
+
+    const quantity = parseFloat(quantityStr);
+    if (isNaN(quantity) || quantity <= 0) {
+      return { success: false, message: "Valid positive quantity is required." };
+    }
+
+    const unitPrice = unitPriceStr ? parseFloat(unitPriceStr) : null;
+    const voucherNo = `GRN-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
+
+    await prisma.$transaction(async (tx) => {
+      // Upsert inventory
+      const existing = await tx.inventory.findUnique({
+        where: {
+          materialId_storeId: {
+            materialId,
+            storeId,
+          },
+        },
+      });
+
+      if (existing) {
+        await tx.inventory.update({
+          where: { id: existing.id },
+          data: {
+            quantityOnHand: { increment: quantity },
+          },
+        });
+      } else {
+        await tx.inventory.create({
+          data: {
+            materialId,
+            storeId,
+            quantityOnHand: quantity,
+            reorderLevel: 10,
+          },
+        });
+      }
+
+      // If unit price provided, update standard cost
+      if (unitPrice && unitPrice > 0) {
+        await tx.materialItem.update({
+          where: { id: materialId },
+          data: { unitCost: unitPrice },
+        });
+      }
+
+      await tx.inventoryTransaction.create({
+        data: {
+          voucherType: "GRN",
+          voucherNo,
+          quantity,
+          unitPrice,
+          materialId,
+          storeId,
+          remarks: remarks ? `${remarks} (Inv: ${supplierInvoice})` : `Supplier Receipt ${supplierInvoice}`,
+          status: "APPROVED",
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "RECEIVE_GOODS_GRN",
+          entity: "InventoryTransaction",
+          entityId: voucherNo,
+          changes: {
+            voucherNo,
+            materialId,
+            storeId,
+            quantity,
+            unitPrice,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/materials/inventory");
+    revalidatePath("/materials");
+    return {
+      success: true,
+      message: `Goods Receiving Note ${voucherNo} posted successfully (+${quantity}).`,
+    };
+  } catch (error: any) {
+    console.error("Error receiving goods:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to receive goods.",
+    };
+  }
+}
+
+export async function issueStoreVoucher(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const materialId = formData.get("materialId") as string;
+    const storeId = formData.get("storeId") as string;
+    const projectId = (formData.get("projectId") as string) || null;
+    const quantityStr = formData.get("quantity") as string;
+    const remarks = (formData.get("remarks") as string)?.trim() || null;
+
+    if (!materialId || !storeId || !quantityStr) {
+      return { success: false, message: "Material, Store, and Quantity are required." };
+    }
+
+    const quantity = parseFloat(quantityStr);
+    if (isNaN(quantity) || quantity <= 0) {
+      return { success: false, message: "Valid positive quantity is required." };
+    }
+
+    const existing = await prisma.inventory.findUnique({
+      where: {
+        materialId_storeId: {
+          materialId,
+          storeId,
+        },
+      },
+      include: {
+        material: true,
+        store: true,
+      },
+    });
+
+    if (!existing || Number(existing.quantityOnHand) < quantity) {
+      const currentStock = existing ? Number(existing.quantityOnHand) : 0;
+      return {
+        success: false,
+        message: `Insufficient stock in ${existing?.store.name || "selected store"}! Available: ${currentStock}, Requested: ${quantity}.`,
+      };
+    }
+
+    const voucherNo = `SIV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.inventory.update({
+        where: { id: existing.id },
+        data: {
+          quantityOnHand: { decrement: quantity },
+        },
+      });
+
+      await tx.inventoryTransaction.create({
+        data: {
+          voucherType: "SIV",
+          voucherNo,
+          quantity,
+          unitPrice: existing.material.unitCost,
+          materialId,
+          storeId,
+          projectId,
+          remarks,
+          status: "APPROVED",
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "ISSUE_STORE_VOUCHER_SIV",
+          entity: "InventoryTransaction",
+          entityId: voucherNo,
+          changes: {
+            voucherNo,
+            materialId,
+            storeId,
+            projectId,
+            quantityIssued: quantity,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/materials/inventory");
+    revalidatePath("/materials");
+    return {
+      success: true,
+      message: `Store Issue Voucher ${voucherNo} issued successfully (-${quantity}).`,
+    };
+  } catch (error: any) {
+    console.error("Error issuing material:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to issue store voucher.",
+    };
+  }
+}
+
+export async function transferStoreVoucher(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const materialId = formData.get("materialId") as string;
+    const sourceStoreId = formData.get("sourceStoreId") as string;
+    const destinationStoreId = formData.get("destinationStoreId") as string;
+    const quantityStr = formData.get("quantity") as string;
+    const remarks = (formData.get("remarks") as string)?.trim() || null;
+
+    if (!materialId || !sourceStoreId || !destinationStoreId || !quantityStr) {
+      return {
+        success: false,
+        message: "Material, Source Store, Destination Store, and Quantity are required.",
+      };
+    }
+
+    if (sourceStoreId === destinationStoreId) {
+      return {
+        success: false,
+        message: "Source store and Destination store cannot be identical.",
+      };
+    }
+
+    const quantity = parseFloat(quantityStr);
+    if (isNaN(quantity) || quantity <= 0) {
+      return { success: false, message: "Valid positive quantity is required." };
+    }
+
+    const sourceInv = await prisma.inventory.findUnique({
+      where: {
+        materialId_storeId: {
+          materialId,
+          storeId: sourceStoreId,
+        },
+      },
+      include: {
+        material: true,
+        store: true,
+      },
+    });
+
+    if (!sourceInv || Number(sourceInv.quantityOnHand) < quantity) {
+      const available = sourceInv ? Number(sourceInv.quantityOnHand) : 0;
+      return {
+        success: false,
+        message: `Insufficient stock in ${sourceInv?.store.name || "source store"}! Available: ${available}, Transfer requested: ${quantity}.`,
+      };
+    }
+
+    const voucherNo = `ISTV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
+
+    await prisma.$transaction(async (tx) => {
+      // Decrement source store
+      await tx.inventory.update({
+        where: { id: sourceInv.id },
+        data: {
+          quantityOnHand: { decrement: quantity },
+        },
+      });
+
+      // Increment or create destination store inventory
+      const destInv = await tx.inventory.findUnique({
+        where: {
+          materialId_storeId: {
+            materialId,
+            storeId: destinationStoreId,
+          },
+        },
+      });
+
+      if (destInv) {
+        await tx.inventory.update({
+          where: { id: destInv.id },
+          data: {
+            quantityOnHand: { increment: quantity },
+          },
+        });
+      } else {
+        await tx.inventory.create({
+          data: {
+            materialId,
+            storeId: destinationStoreId,
+            quantityOnHand: quantity,
+            reorderLevel: 10,
+          },
+        });
+      }
+
+      await tx.inventoryTransaction.create({
+        data: {
+          voucherType: "ISTV",
+          voucherNo,
+          quantity,
+          unitPrice: sourceInv.material.unitCost,
+          materialId,
+          storeId: sourceStoreId,
+          destinationStoreId,
+          remarks,
+          status: "APPROVED",
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "INTER_STORE_TRANSFER_ISTV",
+          entity: "InventoryTransaction",
+          entityId: voucherNo,
+          changes: {
+            voucherNo,
+            materialId,
+            sourceStoreId,
+            destinationStoreId,
+            quantity,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/materials/inventory");
+    revalidatePath("/materials");
+    return {
+      success: true,
+      message: `Inter-Store Transfer Voucher ${voucherNo} posted successfully (${quantity} units transferred).`,
+    };
+  } catch (error: any) {
+    console.error("Error transferring material:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to process store transfer.",
+    };
+  }
+}
+
+export async function returnMaterialVoucher(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const materialId = formData.get("materialId") as string;
+    const storeId = formData.get("storeId") as string;
+    const projectId = (formData.get("projectId") as string) || null;
+    const quantityStr = formData.get("quantity") as string;
+    const remarks = (formData.get("remarks") as string)?.trim() || null;
+
+    if (!materialId || !storeId || !quantityStr) {
+      return { success: false, message: "Material, Store, and Quantity are required." };
+    }
+
+    const quantity = parseFloat(quantityStr);
+    if (isNaN(quantity) || quantity <= 0) {
+      return { success: false, message: "Valid positive quantity is required." };
+    }
+
+    const voucherNo = `SRV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
+
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.inventory.findUnique({
+        where: {
+          materialId_storeId: {
+            materialId,
+            storeId,
+          },
+        },
+      });
+
+      if (existing) {
+        await tx.inventory.update({
+          where: { id: existing.id },
+          data: {
+            quantityOnHand: { increment: quantity },
+          },
+        });
+      } else {
+        await tx.inventory.create({
+          data: {
+            materialId,
+            storeId,
+            quantityOnHand: quantity,
+            reorderLevel: 10,
+          },
+        });
+      }
+
+      await tx.inventoryTransaction.create({
+        data: {
+          voucherType: "SRV",
+          voucherNo,
+          quantity,
+          materialId,
+          storeId,
+          projectId,
+          remarks: remarks || "Site surplus material returned to store",
+          status: "APPROVED",
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "STORE_RETURN_VOUCHER_SRV",
+          entity: "InventoryTransaction",
+          entityId: voucherNo,
+          changes: {
+            voucherNo,
+            materialId,
+            storeId,
+            projectId,
+            quantityReturned: quantity,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/materials/inventory");
+    revalidatePath("/materials");
+    return {
+      success: true,
+      message: `Store Return Voucher ${voucherNo} posted successfully (+${quantity} returned).`,
+    };
+  } catch (error: any) {
+    console.error("Error returning material:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to return store goods.",
+    };
+  }
+}
