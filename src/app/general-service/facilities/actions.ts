@@ -3,6 +3,14 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
+function safeRevalidate(path: string) {
+  try {
+    revalidatePath(path);
+  } catch {
+    // Ignore outside request context
+  }
+}
+
 export async function logUtilityBill(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
     const utilityType = formData.get("utilityType") as string;
@@ -42,7 +50,8 @@ export async function logUtilityBill(formData: FormData): Promise<{ success: boo
       },
     });
 
-    revalidatePath("/general-service/facilities");
+    safeRevalidate("/general-service/facilities");
+    safeRevalidate("/general-service");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to log utility bill." };
@@ -76,7 +85,8 @@ export async function payUtilityBill(formData: FormData): Promise<{ success: boo
       },
     });
 
-    revalidatePath("/general-service/facilities");
+    safeRevalidate("/general-service/facilities");
+    safeRevalidate("/general-service");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to settle utility bill." };
@@ -126,7 +136,8 @@ export async function registerServiceStaff(formData: FormData): Promise<{ succes
       },
     });
 
-    revalidatePath("/general-service/facilities");
+    safeRevalidate("/general-service/facilities");
+    safeRevalidate("/general-service");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to register service staff." };
@@ -178,7 +189,8 @@ export async function assignShift(formData: FormData): Promise<{ success: boolea
       },
     });
 
-    revalidatePath("/general-service/facilities");
+    safeRevalidate("/general-service/facilities");
+    safeRevalidate("/general-service");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to assign shift." };
@@ -213,7 +225,8 @@ export async function completeShift(formData: FormData): Promise<{ success: bool
       },
     });
 
-    revalidatePath("/general-service/facilities");
+    safeRevalidate("/general-service/facilities");
+    safeRevalidate("/general-service");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to update shift status." };
@@ -266,7 +279,8 @@ export async function createFacilityRequest(formData: FormData): Promise<{ succe
       },
     });
 
-    revalidatePath("/general-service/facilities");
+    safeRevalidate("/general-service/facilities");
+    safeRevalidate("/general-service");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to create facility request." };
@@ -301,7 +315,8 @@ export async function updateFacilityRequestStatus(formData: FormData): Promise<{
       },
     });
 
-    revalidatePath("/general-service/facilities");
+    safeRevalidate("/general-service/facilities");
+    safeRevalidate("/general-service");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to update facility request." };
