@@ -12,7 +12,11 @@ export async function registerVendor(formData: FormData): Promise<{ success: boo
     const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
     const address = (formData.get("address") as string)?.trim() || null;
     let supplierCode = (formData.get("supplierCode") as string)?.trim();
-    const status = (formData.get("status") as string) || "ACTIVE";
+    const category = (formData.get("category") as string)?.trim() || "GENERAL_SUPPLIES";
+    const prequalificationTier = (formData.get("prequalificationTier") as string)?.trim() || "APPROVED";
+    const taxClearanceExpiryRaw = formData.get("taxClearanceExpiry") as string;
+    const taxClearanceExpiry = taxClearanceExpiryRaw ? new Date(taxClearanceExpiryRaw) : null;
+    const status = (formData.get("status") as string) || (prequalificationTier === "BLACKLISTED" ? "BLACKLISTED" : "ACTIVE");
 
     if (!name) {
       return { success: false, message: "Vendor commercial name is required." };
@@ -32,6 +36,10 @@ export async function registerVendor(formData: FormData): Promise<{ success: boo
         email,
         tinNumber,
         address,
+        category,
+        prequalificationTier,
+        rating: 4.0,
+        taxClearanceExpiry,
         status,
       },
     });
@@ -48,6 +56,9 @@ export async function registerVendor(formData: FormData): Promise<{ success: boo
           phone,
           email,
           tinNumber,
+          category,
+          prequalificationTier,
+          taxClearanceExpiry: taxClearanceExpiry ? taxClearanceExpiry.toISOString() : null,
           status,
         },
       },
@@ -70,7 +81,11 @@ export async function updateVendor(formData: FormData): Promise<{ success: boole
     const email = (formData.get("email") as string)?.trim() || null;
     const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
     const address = (formData.get("address") as string)?.trim() || null;
-    const status = (formData.get("status") as string) || "ACTIVE";
+    const category = (formData.get("category") as string)?.trim() || "GENERAL_SUPPLIES";
+    const prequalificationTier = (formData.get("prequalificationTier") as string)?.trim() || "APPROVED";
+    const taxClearanceExpiryRaw = formData.get("taxClearanceExpiry") as string;
+    const taxClearanceExpiry = taxClearanceExpiryRaw ? new Date(taxClearanceExpiryRaw) : null;
+    const status = (formData.get("status") as string) || (prequalificationTier === "BLACKLISTED" ? "BLACKLISTED" : "ACTIVE");
 
     if (!vendorId || !name) {
       return { success: false, message: "Vendor ID and commercial name are required." };
@@ -85,6 +100,9 @@ export async function updateVendor(formData: FormData): Promise<{ success: boole
         email,
         tinNumber,
         address,
+        category,
+        prequalificationTier,
+        taxClearanceExpiry,
         status,
       },
     });
@@ -101,6 +119,9 @@ export async function updateVendor(formData: FormData): Promise<{ success: boole
           phone,
           email,
           tinNumber,
+          category,
+          prequalificationTier,
+          taxClearanceExpiry: taxClearanceExpiry ? taxClearanceExpiry.toISOString() : null,
           status,
         },
       },
@@ -123,9 +144,14 @@ export async function toggleVendorStatus(formData: FormData): Promise<{ success:
       return { success: false, message: "Vendor ID and status are required." };
     }
 
+    const prequalificationTier = status === "BLACKLISTED" ? "BLACKLISTED" : "APPROVED";
+
     const supplier = await prisma.supplier.update({
       where: { id: vendorId },
-      data: { status },
+      data: {
+        status,
+        prequalificationTier: status === "BLACKLISTED" ? "BLACKLISTED" : undefined,
+      },
     });
 
     await prisma.auditLog.create({
@@ -137,6 +163,7 @@ export async function toggleVendorStatus(formData: FormData): Promise<{ success:
           supplierCode: supplier.supplierCode,
           name: supplier.name,
           newStatus: status,
+          prequalificationTier,
         },
       },
     });
@@ -146,5 +173,138 @@ export async function toggleVendorStatus(formData: FormData): Promise<{ success:
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to update vendor status." };
+  }
+}
+
+export async function submitVendorEvaluation(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const supplierId = formData.get("supplierId") as string;
+    const evaluatorName = (formData.get("evaluatorName") as string)?.trim() || "Procurement Committee";
+    const reviewPeriod = (formData.get("reviewPeriod") as string)?.trim() || "2024-Q3";
+    const deliveryScore = Math.max(1, Math.min(5, Number(formData.get("deliveryScore") || 4)));
+    const qualityScore = Math.max(1, Math.min(5, Number(formData.get("qualityScore") || 4)));
+    const pricingScore = Math.max(1, Math.min(5, Number(formData.get("pricingScore") || 4)));
+    const complianceScore = Math.max(1, Math.min(5, Number(formData.get("complianceScore") || 4)));
+    const findings = (formData.get("findings") as string)?.trim() || null;
+    const evalStatus = (formData.get("status") as string) || "APPROVED";
+
+    if (!supplierId) {
+      return { success: false, message: "Supplier identifier is required." };
+    }
+
+    // Weighted Score: Delivery (30%), Quality (35%), Pricing (15%), Compliance (20%)
+    const weightedScore = Number(
+      ((deliveryScore * 0.30) + (qualityScore * 0.35) + (pricingScore * 0.15) + (complianceScore * 0.20)).toFixed(2)
+    );
+
+    // Create Evaluation Record
+    const evaluation = await prisma.vendorEvaluation.create({
+      data: {
+        supplierId,
+        evaluatorName,
+        reviewPeriod,
+        deliveryScore,
+        qualityScore,
+        pricingScore,
+        complianceScore,
+        overallScore: weightedScore,
+        status: evalStatus,
+        findings,
+      },
+    });
+
+    // Recompute supplier overall rating
+    const allEvaluations = await prisma.vendorEvaluation.findMany({
+      where: { supplierId },
+      select: { overallScore: true },
+    });
+
+    const avgRating = Number(
+      (
+        allEvaluations.reduce((acc, ev) => acc + Number(ev.overallScore), 0) /
+        allEvaluations.length
+      ).toFixed(2)
+    );
+
+    // Determine tier recommendation if score is poor
+    let updatedTier: string | undefined = undefined;
+    if (avgRating < 2.5 && evalStatus === "REJECTED") {
+      updatedTier = "UNDER_REVIEW";
+    }
+
+    await prisma.supplier.update({
+      where: { id: supplierId },
+      data: {
+        rating: avgRating,
+        ...(updatedTier ? { prequalificationTier: updatedTier } : {}),
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "SUBMIT_VENDOR_EVALUATION",
+        entity: "VendorEvaluation",
+        entityId: evaluation.id,
+        changes: {
+          supplierId,
+          evaluatorName,
+          reviewPeriod,
+          deliveryScore,
+          qualityScore,
+          pricingScore,
+          complianceScore,
+          overallScore: weightedScore,
+          newAverageRating: avgRating,
+          status: evalStatus,
+        },
+      },
+    });
+
+    revalidatePath("/procurement/vendors");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to submit vendor evaluation." };
+  }
+}
+
+export async function updatePrequalificationTier(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const vendorId = formData.get("vendorId") as string;
+    const tier = formData.get("tier") as string;
+    const rationale = (formData.get("rationale") as string)?.trim() || "Prequalification review update";
+
+    if (!vendorId || !tier) {
+      return { success: false, message: "Vendor ID and tier are required." };
+    }
+
+    const isBlacklisted = tier === "BLACKLISTED";
+
+    const supplier = await prisma.supplier.update({
+      where: { id: vendorId },
+      data: {
+        prequalificationTier: tier,
+        status: isBlacklisted ? "BLACKLISTED" : "ACTIVE",
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PREQUALIFICATION_TIER",
+        entity: "Supplier",
+        entityId: supplier.id,
+        changes: {
+          supplierCode: supplier.supplierCode,
+          name: supplier.name,
+          newTier: tier,
+          newStatus: isBlacklisted ? "BLACKLISTED" : "ACTIVE",
+          rationale,
+        },
+      },
+    });
+
+    revalidatePath("/procurement/vendors");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to update prequalification tier." };
   }
 }

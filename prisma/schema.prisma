@@ -695,17 +695,38 @@ model Budget {
 // ==========================================
 
 model Supplier {
-  id            String  @id @default(uuid())
-  supplierCode  String  @unique
-  name          String
-  contactPerson String?
-  phone         String?
-  email         String?
-  tinNumber     String?
-  address       String?
-  status        String  @default("ACTIVE") // ACTIVE, INACTIVE, BLACKLISTED
+  id                  String   @id @default(uuid())
+  supplierCode        String   @unique
+  name                String
+  contactPerson       String?
+  phone               String?
+  email               String?
+  tinNumber           String?
+  address             String?
+  category            String?  @default("GENERAL_SUPPLIES") // CEMENT_AGGREGATES, REBAR_METALS, HEAVY_PLANT, ELECTRO_MECHANICAL, GENERAL_SUPPLIES
+  prequalificationTier String  @default("APPROVED") // STRATEGIC_PARTNER, APPROVED, PROVISIONAL, UNDER_REVIEW, BLACKLISTED
+  rating              Decimal? @default(4.20) @db.Decimal(3, 2)
+  taxClearanceExpiry  DateTime?
+  status              String   @default("ACTIVE") // ACTIVE, INACTIVE, BLACKLISTED
 
-  purchaseOrders PurchaseOrder[]
+  purchaseOrders      PurchaseOrder[]
+  evaluations         VendorEvaluation[]
+}
+
+model VendorEvaluation {
+  id              String   @id @default(uuid())
+  supplierId      String
+  supplier        Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  evaluatorName   String
+  reviewPeriod    String   // e.g. "2024-Q3", "2024-H1"
+  deliveryScore   Int      // 1 to 5
+  qualityScore    Int      // 1 to 5
+  pricingScore    Int      // 1 to 5
+  complianceScore Int      // 1 to 5
+  overallScore    Decimal  @db.Decimal(4, 2)
+  status          String   @default("APPROVED") // APPROVED, CONDITIONAL, REJECTED
+  findings        String?
+  createdAt       DateTime @default(now())
 }
 
 model PurchaseOrder {
