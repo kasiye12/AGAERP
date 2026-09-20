@@ -35,6 +35,21 @@ export async function createCertificate(
     }
   });
 
+  await prisma.auditLog.create({
+    data: {
+      action: "CREATE_PAYMENT_CERTIFICATE",
+      entity: "PaymentCertificate",
+      entityId: cert.id,
+      changes: {
+        certificateNo,
+        subContractorId,
+        projectId,
+        amount,
+        status: "PENDING"
+      }
+    }
+  });
+
   revalidatePath(`/projects/${projectId}/subcontractors`);
   redirect(`/contracts/certificates/${cert.id}`);
 }
