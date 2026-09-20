@@ -183,19 +183,53 @@ model MaterialRequestItem {
 // ==========================================
 // MODULE 6: CONTRACT ADMINISTRATION (CAM)
 // ==========================================
+// MODULE 6: CONTRACT ADMINISTRATION (CAM)
+// ==========================================
 model Contract {
-  id             String    @id @default(uuid())
-  contractNo     String    @unique
-  title          String
-  clientName     String
-  contractValue  Decimal   @db.Decimal(15, 2)
-  signingDate    DateTime?
-  startDate      DateTime?
-  completionDate DateTime?
-  status         String    @default("ACTIVE") // ACTIVE, COMPLETED, TERMINATED
+  id                    String           @id @default(uuid())
+  contractNo            String           @unique
+  title                 String
+  clientName            String
+  contractType          String           @default("PRIME_CONTRACT") // PRIME_CONTRACT, SUB_CONTRACT, FRAMEWORK, CONSULTING
+  contractValue         Decimal          @db.Decimal(15, 2)
+  signingDate           DateTime?
+  startDate             DateTime?
+  completionDate        DateTime?
+  status                String           @default("ACTIVE") // ACTIVE, PENDING_SIGNING, ON_HOLD, COMPLETED, TERMINATED
 
-  projectId String?
-  project   Project? @relation(fields: [projectId], references: [id])
+  // Phase 51 Enhanced Commercial & Contract Administration
+  clientTin             String?
+  clientContact         String?
+  consultantName        String?
+  advancePayment        Decimal?         @db.Decimal(15, 2)
+  advancePaymentCpo     String?
+  retentionPercent      Decimal?         @default(5.00) @db.Decimal(5, 2)
+  performanceBondNo     String?
+  performanceBondExpiry DateTime?
+  revisedValue          Decimal?         @db.Decimal(15, 2)
+  revisedCompletionDate DateTime?
+  scopeDescription      String?
+
+  projectId             String?
+  project               Project?         @relation(fields: [projectId], references: [id])
+  variationOrders       VariationOrder[]
+}
+
+model VariationOrder {
+  id            String    @id @default(uuid())
+  voNumber      String    // e.g. VO-001, VO-002
+  title         String
+  description   String
+  amount        Decimal   @db.Decimal(15, 2) // positive for additions, negative for omissions
+  eotDays       Int       @default(0) // Extension of Time in days
+  approvalDate  DateTime  @default(now())
+  approvedBy    String    // Engineer / Employer representative
+  status        String    @default("APPROVED") // PENDING, APPROVED, REJECTED
+  justification String?   // FIDIC Clause 13.1 justification
+
+  contractId    String
+  contract      Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
 }
 
 // ==========================================
