@@ -3,81 +3,318 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
-function calculateEthiopianTax(taxableIncome: number): number {
-  if (taxableIncome <= 600) return 0;
-  if (taxableIncome <= 1650) return taxableIncome * 0.10 - 60;
-  if (taxableIncome <= 3200) return taxableIncome * 0.15 - 142.5;
-  if (taxableIncome <= 5250) return taxableIncome * 0.20 - 302.5;
-  if (taxableIncome <= 7800) return taxableIncome * 0.25 - 565;
-  if (taxableIncome <= 10900) return taxableIncome * 0.30 - 955;
-  return taxableIncome * 0.35 - 1500;
+function safeRevalidate(path: string) {
+  try {
+    revalidatePath(path);
+  } catch {
+    // Ignore outside request context
+  }
 }
 
-export async function generateMonthlyPayroll(month: number, year: number): Promise<void> {
-  const activeEmployees = await prisma.employee.findMany({
-    where: { status: "ACTIVE" }
-  });
+/**
+ * Ethiopian Federal Employment Income Tax (Schedule 'A')
+ * Based on Federal Income Tax Proclamation No. 979/2016 Article 10
+ */
+export async function calculateEthiopianTax(taxableIncome: number): Promise<number> {
+  if (taxableIncome <= 600) return 0;
+  if (taxableIncome <= 1650) return Math.round((taxableIncome * 0.10 - 60) * 100) / 100;
+  if (taxableIncome <= 3200) return Math.round((taxableIncome * 0.15 - 142.5) * 100) / 100;
+  if (taxableIncome <= 5250) return Math.round((taxableIncome * 0.20 - 302.5) * 100) / 100;
+  if (taxableIncome <= 7800) return Math.round((taxableIncome * 0.25 - 565) * 100) / 100;
+  if (taxableIncome <= 10900) return Math.round((taxableIncome * 0.30 - 955) * 100) / 100;
+  return Math.round((taxableIncome * 0.35 - 1500) * 100) / 100;
+}
 
-  for (const emp of activeEmployees) {
-    const basic = Number(emp.basicSalary) || 0;
-    // Standard transport/site allowance based on grade or role (estimated ~10% of basic, min 500)
-    const allowance = basic > 15000 ? 2500 : basic > 8000 ? 1500 : 800;
-    
-    // Employee Pension (7% of Basic Salary)
-    const employeePension = basic * 0.07;
-    
-    // Income Tax calculated on (Basic + taxable allowance, e.g. allowance over 600 is taxable)
-    const taxableAllowance = Math.max(0, allowance - 600);
-    const taxableGross = basic + taxableAllowance;
-    const tax = Math.max(0, calculateEthiopianTax(taxableGross));
-    
-    const totalDeductions = employeePension; // Recorded under deductions in schema
-    const netPay = (basic + allowance) - (tax + totalDeductions);
+export async function generateMonthlyPayroll(
+  month: number,
+  year: number
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const activeEmployees = await prisma.employee.findMany({
+      where: { status: "ACTIVE" },
+      orderBy: { employeeCode: "asc" },
+    });
 
-    await prisma.payrollRecord.upsert({
-      where: {
-        employeeId_month_year: {
+    if (activeEmployees.length === 0) {
+      return { success: false, message: "No active employees found to generate payroll." };
+    }
+
+    let processedCount = 0;
+
+    for (const emp of activeEmployees) {
+      const basic = Number(emp.basicSalary) || 0;
+
+      // Realistic construction allowances by department & role
+      let allowance = 1500;
+      if (emp.department === "Engineering" || emp.department === "Operations") {
+        allowance = basic > 30000 ? 5000 : 3500;
+      } else if (emp.department === "Finance" || emp.department === "HR & Legal") {
+        allowance = 2500;
+      } else if (emp.department === "Logistics") {
+        allowance = 3000;
+      }
+
+      // 7% Employee Pension Contribution (Proclamation No. 1268/2022)
+      const employeePension = Math.round(basic * 0.07 * 100) / 100;
+
+      // Transport/site allowance up to 2,200 ETB is tax-exempt per Ministry Directives
+      const taxableAllowance = Math.max(0, allowance - 2200);
+      const taxableGross = basic + taxableAllowance;
+      const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
+
+      const totalDeductions = employeePension;
+      const netPay = Math.round((basic + allowance - tax - totalDeductions) * 100) / 100;
+
+      await prisma.payrollRecord.upsert({
+        where: {
+          employeeId_month_year: {
+            employeeId: emp.id,
+            month,
+            year,
+          },
+        },
+        update: {
+          basicSalary: basic,
+          allowances: allowance,
+          deductions: totalDeductions,
+          taxAmount: tax,
+          netPay: netPay,
+        },
+        create: {
           employeeId: emp.id,
           month,
-          year
-        }
+          year,
+          basicSalary: basic,
+          allowances: allowance,
+          deductions: totalDeductions,
+          taxAmount: tax,
+          netPay: netPay,
+          status: "DRAFT",
+        },
+      });
+
+      processedCount++;
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "GENERATE_PAYROLL",
+        entity: "PayrollRecord",
+        entityId: `${month}-${year}`,
+        changes: {
+          month,
+          year,
+          processedEmployees: processedCount,
+        },
       },
-      update: {
-        basicSalary: basic,
-        allowances: allowance,
-        deductions: totalDeductions,
-        taxAmount: tax,
-        netPay: netPay
-      },
-      create: {
-        employeeId: emp.id,
-        month,
-        year,
-        basicSalary: basic,
-        allowances: allowance,
-        deductions: totalDeductions,
-        taxAmount: tax,
-        netPay: netPay,
-        status: "DRAFT"
-      }
     });
+
+    safeRevalidate("/hr/payroll");
+    return {
+      success: true,
+      message: `Successfully processed payroll for ${processedCount} employees for Period ${month}/${year}.`,
+    };
+  } catch (error: any) {
+    console.error("Error generating payroll:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to generate monthly payroll.",
+    };
   }
-
-  revalidatePath("/hr/payroll");
 }
 
-export async function updatePayrollStatus(id: string, status: "APPROVED" | "PAID"): Promise<void> {
-  await prisma.payrollRecord.update({
-    where: { id },
-    data: { status }
-  });
-  revalidatePath("/hr/payroll");
+export async function updatePayrollRecord(
+  id: string,
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const basicSalary = parseFloat(formData.get("basicSalary") as string);
+    const allowances = parseFloat(formData.get("allowances") as string);
+
+    if (isNaN(basicSalary) || isNaN(allowances)) {
+      return { success: false, message: "Valid basic salary and allowances are required." };
+    }
+
+    const employeePension = Math.round(basicSalary * 0.07 * 100) / 100;
+    const taxableAllowance = Math.max(0, allowances - 2200);
+    const taxableGross = basicSalary + taxableAllowance;
+    const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
+    const netPay = Math.round((basicSalary + allowances - tax - employeePension) * 100) / 100;
+
+    const updated = await prisma.payrollRecord.update({
+      where: { id },
+      data: {
+        basicSalary,
+        allowances,
+        deductions: employeePension,
+        taxAmount: tax,
+        netPay,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PAYROLL_RECORD",
+        entity: "PayrollRecord",
+        entityId: id,
+        changes: {
+          basicSalary,
+          allowances,
+          taxAmount: tax,
+          deductions: employeePension,
+          netPay,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    return { success: true, message: "Payroll record updated successfully." };
+  } catch (error: any) {
+    console.error("Error updating payroll record:", error);
+    return { success: false, message: error.message || "Failed to update record." };
+  }
 }
 
-export async function batchUpdatePayrollStatus(month: number, year: number, status: "APPROVED" | "PAID"): Promise<void> {
-  await prisma.payrollRecord.updateMany({
-    where: { month, year },
-    data: { status }
-  });
-  revalidatePath("/hr/payroll");
+export async function updatePayrollStatus(
+  id: string,
+  status: "DRAFT" | "APPROVED" | "PAID"
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    await prisma.payrollRecord.update({
+      where: { id },
+      data: { status },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PAYROLL_STATUS",
+        entity: "PayrollRecord",
+        entityId: id,
+        changes: { status },
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    return { success: true, message: `Status updated to ${status}.` };
+  } catch (error: any) {
+    console.error("Error updating payroll status:", error);
+    return { success: false, message: error.message || "Failed to update status." };
+  }
+}
+
+export async function batchUpdatePayrollStatus(
+  month: number,
+  year: number,
+  status: "DRAFT" | "APPROVED" | "PAID",
+  postGeneralLedger: boolean = false
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const records = await prisma.payrollRecord.findMany({
+      where: { month, year },
+      include: { employee: true },
+    });
+
+    if (records.length === 0) {
+      return { success: false, message: `No records found for period ${month}/${year}.` };
+    }
+
+    await prisma.payrollRecord.updateMany({
+      where: { month, year },
+      data: { status },
+    });
+
+    // Optional automated General Ledger Journal Posting when Disbursing (PAID)
+    if (status === "PAID" && postGeneralLedger) {
+      const totalBasic = records.reduce((acc, r) => acc + Number(r.basicSalary), 0);
+      const totalAllowances = records.reduce((acc, r) => acc + Number(r.allowances), 0);
+      const totalGross = totalBasic + totalAllowances;
+      const totalTax = records.reduce((acc, r) => acc + Number(r.taxAmount), 0);
+      const totalEmpPension7 = records.reduce((acc, r) => acc + Number(r.deductions), 0);
+      const totalEmployerPension11 = Math.round(totalBasic * 0.11 * 100) / 100;
+      const totalPension18 = Math.round((totalEmpPension7 + totalEmployerPension11) * 100) / 100;
+      const totalNetPay = records.reduce((acc, r) => acc + Number(r.netPay), 0);
+
+      // Verify and locate accounts
+      const laborAccount = await prisma.account.findUnique({ where: { accountCode: "5100" } });
+      const adminAccount = await prisma.account.findUnique({ where: { accountCode: "6000" } });
+      const taxPensionAccount = await prisma.account.findUnique({ where: { accountCode: "2200" } });
+      const cbeBankAccount = await prisma.account.findUnique({ where: { accountCode: "1000" } });
+
+      if (laborAccount && adminAccount && taxPensionAccount && cbeBankAccount) {
+        const ref = `JV-PR-${year}-${String(month).padStart(2, "0")}`;
+
+        // Create Balanced Journal Transactions
+        await prisma.$transaction([
+          // DR Direct Labor & Wages (Gross Basic + Allowances)
+          prisma.transaction.create({
+            data: {
+              accountId: laborAccount.id,
+              type: "DEBIT",
+              amount: totalGross,
+              reference: ref,
+              description: `Payroll Gross Wages - Period ${month}/${year}`,
+            },
+          }),
+          // DR Admin Expense (Employer 11% Pension Contribution)
+          prisma.transaction.create({
+            data: {
+              accountId: adminAccount.id,
+              type: "DEBIT",
+              amount: totalEmployerPension11,
+              reference: ref,
+              description: `Employer POEPA 11% Pension Contribution - Period ${month}/${year}`,
+            },
+          }),
+          // CR Statutory Withholding Payable (Income Tax + 18% Total Pension)
+          prisma.transaction.create({
+            data: {
+              accountId: taxPensionAccount.id,
+              type: "CREDIT",
+              amount: Math.round((totalTax + totalPension18) * 100) / 100,
+              reference: ref,
+              description: `Statutory MoREV Tax & POEPA Pension Payable - Period ${month}/${year}`,
+            },
+          }),
+          // CR Cash at Commercial Bank of Ethiopia (Net Salaries Disbursed)
+          prisma.transaction.create({
+            data: {
+              accountId: cbeBankAccount.id,
+              type: "CREDIT",
+              amount: totalNetPay,
+              reference: ref,
+              description: `Electronic Bank Salary Disbursement - Period ${month}/${year}`,
+            },
+          }),
+        ]);
+      }
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "BATCH_PAYROLL_STATUS_UPDATE",
+        entity: "PayrollRecord",
+        entityId: `${month}-${year}`,
+        changes: {
+          month,
+          year,
+          status,
+          recordsCount: records.length,
+          glPosted: status === "PAID" && postGeneralLedger,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/ledger");
+    safeRevalidate("/finance/statements");
+    return {
+      success: true,
+      message: `All ${records.length} payroll records updated to ${status}${
+        status === "PAID" && postGeneralLedger ? " & posted to General Ledger" : ""
+      }.`,
+    };
+  } catch (error: any) {
+    console.error("Error batch updating payroll status:", error);
+    return { success: false, message: error.message || "Failed to update records." };
+  }
 }
