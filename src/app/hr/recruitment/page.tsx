@@ -1,58 +1,70 @@
 import { prisma } from "@/lib/prisma";
+import { RecruitmentClientView } from "./RecruitmentClientView";
+import { Briefcase, ChevronRight, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
-import { Briefcase, Users, MapPin, Clock } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 export default async function RecruitmentPage() {
-  const postings = await prisma.jobPosting.findMany({
-    include: { applicants: true },
-    orderBy: { postedDate: 'desc' }
-  });
+  const [postings, employees] = await Promise.all([
+    prisma.jobPosting.findMany({
+      include: {
+        applicants: {
+          orderBy: { appliedAt: "desc" },
+        },
+      },
+      orderBy: { postedDate: "desc" },
+    }),
+    prisma.employee.findMany({
+      select: { employeeCode: true },
+      orderBy: { employeeCode: "desc" },
+    }),
+  ]);
+
+  // Compute next suggested employee code (e.g., EMP-008)
+  let maxNum = 0;
+  for (const emp of employees) {
+    const match = emp.employeeCode.match(/EMP-(\d+)/i);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (num > maxNum) maxNum = num;
+    }
+  }
+  const nextNumber = maxNum > 0 ? maxNum + 1 : employees.length + 1;
+  const suggestedEmployeeCode = `EMP-${String(nextNumber).padStart(3, "0")}`;
 
   return (
-    <div>
-      <div className="mb-6 flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Recruitment & Hiring</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage job postings and track applicants.</p>
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      {/* Top Breadcrumb & Header */}
+      <div>
+        <div className="flex items-center text-xs text-slate-500 dark:text-slate-400 gap-1.5 mb-2">
+          <Link href="/hr/directory" className="hover:text-blue-600 transition-colors">
+            Human Resources
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200">
+            Recruitment & Talent Acquisition Hub
+          </span>
         </div>
-        <button className="flex items-center justify-center p-3 bg-blue-600 text-white rounded-lg shadow-sm hover:bg-blue-700 font-medium text-sm">
-          + New Job Posting
-        </button>
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+              <Briefcase className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+              Recruitment & Candidate Tracking Hub
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Authorized staff requisitions, candidate evaluation pipeline, and Ethiopian statutory onboarding under Labour Proclamation No. 1156/2019.
+            </p>
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {postings.length === 0 ? (
-          <div className="col-span-full p-8 text-center text-gray-500 dark:text-gray-400 bg-white dark:bg-slate-900 rounded-lg shadow border border-gray-200 dark:border-slate-800">No job postings found.</div>
-        ) : postings.map(job => (
-          <div key={job.id} className="bg-white dark:bg-slate-900 rounded-lg shadow border border-gray-200 dark:border-slate-800 p-6 flex flex-col">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">{job.title}</h3>
-                <div className="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-1 space-x-3">
-                  <span className="flex items-center"><Briefcase className="w-3 h-3 mr-1" /> {job.department}</span>
-                  <span className="flex items-center"><MapPin className="w-3 h-3 mr-1" /> {job.location}</span>
-                </div>
-              </div>
-              <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${
-                job.status === 'OPEN' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700 dark:text-gray-300'
-              }`}>
-                {job.status}
-              </span>
-            </div>
-            
-            <p className="text-sm text-gray-600 line-clamp-2 mb-4">{job.description}</p>
-            
-            <div className="mt-auto border-t border-gray-100 pt-4 flex justify-between items-center">
-              <div className="flex items-center text-sm font-medium text-indigo-600">
-                <Users className="w-4 h-4 mr-1.5" /> {job.applicants.length} Applicants
-              </div>
-              <div className="text-xs text-gray-400 flex items-center">
-                <Clock className="w-3 h-3 mr-1" /> Posted {job.postedDate.toLocaleDateString()}
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
+      {/* Main Client Hub Component */}
+      <RecruitmentClientView
+        postings={postings}
+        suggestedEmployeeCode={suggestedEmployeeCode}
+      />
     </div>
   );
 }
