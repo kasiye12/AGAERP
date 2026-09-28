@@ -32,6 +32,7 @@ import {
 } from "./PayrollModals";
 import { updatePayrollStatus } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
+import { StaffPayrollSheet, SheetPayrollRow } from "@/components/common/StaffPayrollSheet";
 
 export interface SerializedPayrollRecord {
   id: string;
@@ -84,10 +85,47 @@ export default function PayrollClientView({
   departments,
 }: PayrollClientViewProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"register" | "bank" | "statutory" | "gl">("register");
+  const [activeTab, setActiveTab] = useState<"register" | "sheet" | "bank" | "statutory" | "gl">("register");
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+
+  // Transform live payrolls to official sheet rows
+  const sheetRows: SheetPayrollRow[] = useMemo(() => {
+    return payrolls.map((p, idx) => {
+      const basic = p.basicSalary;
+      const transport = Math.min(p.allowances, 2200);
+      const respo = Math.max(0, p.allowances - 2200);
+      const taxable = basic + respo;
+      const gross = basic + p.allowances;
+      const tax = p.taxAmount;
+      const empPension = p.employeePension;
+      const coPension = p.employerPension;
+      const loan = 0;
+      const totalDeduction = tax + empPension + loan;
+      const net = p.netPay;
+
+      return {
+        no: idx + 1,
+        name: p.employeeName,
+        basicSalary: basic,
+        workingDays: 30.0,
+        monthlyPay: basic,
+        transportationAllowance: transport,
+        ot: 0,
+        respoAllowance: respo,
+        taxableEarning: taxable,
+        grossSalary: gross,
+        incomeTax: tax,
+        pensionEmployee7: empPension,
+        pensionCompany11: coPension,
+        loan: 0,
+        totalDeduction: totalDeduction,
+        netPay: net,
+        signature: p.employeeName.split(" ").map((n) => n[0]).join(".") + ".",
+      };
+    });
+  }, [payrolls]);
 
   // Executive KPI Totals
   const totals = useMemo(() => {
@@ -338,6 +376,7 @@ export default function PayrollClientView({
       <div className="border-b border-gray-200 dark:border-slate-800 flex items-center gap-4">
         {[
           { id: "register", label: "Staff Payroll Register", count: payrolls.length },
+          { id: "sheet", label: "STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)" },
           { id: "bank", label: "Electronic Bank Advice", count: Object.keys(bankGroups).length },
           { id: "statutory", label: "MoREV & POEPA Declarations" },
           { id: "gl", label: "General Ledger Journal Voucher" },
@@ -539,6 +578,15 @@ export default function PayrollClientView({
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB: Official TNT Staff Employee Payroll Form */}
+      {activeTab === "sheet" && (
+        <StaffPayrollSheet
+          initialRows={sheetRows}
+          currentMonth={month}
+          currentYear={year}
+        />
       )}
 
       {/* TAB 2: Commercial Bank Transfer Advice */}

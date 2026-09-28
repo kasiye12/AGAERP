@@ -13,16 +13,43 @@ function safeRevalidate(path: string) {
 
 /**
  * Ethiopian Federal Employment Income Tax (Schedule 'A')
- * Based on Federal Income Tax Proclamation No. 979/2016 Article 10
+ * Standard / Current TNT Construction & Trading Operational Scale:
+ * - 0 to 2,000 ETB: 0% (Deduction: 0)
+ * - 2,001 to 4,000 ETB: 15% (Deduction: 300 ETB)
+ * - 4,001 to 7,000 ETB: 20% (Deduction: 500 ETB)
+ * - 7,001 to 10,000 ETB: 25% (Deduction: 850 ETB)
+ * - 10,001 to 14,000 ETB: 30% (Deduction: 1,350 ETB)
+ * - Above 14,000 ETB: 35% (Deduction: 2,050 ETB)
+ *
+ * Proclamation No. 979/2016:
+ * - 0 to 600: 0%
+ * - 601 to 1650: 10% - 60
+ * - 1651 to 3200: 15% - 142.50
+ * - 3201 to 5250: 20% - 302.50
+ * - 5251 to 7800: 25% - 565.00
+ * - 7801 to 10900: 30% - 955.00
+ * - Above 10900: 35% - 1500.00
  */
-export async function calculateEthiopianTax(taxableIncome: number): Promise<number> {
-  if (taxableIncome <= 600) return 0;
-  if (taxableIncome <= 1650) return Math.round((taxableIncome * 0.10 - 60) * 100) / 100;
-  if (taxableIncome <= 3200) return Math.round((taxableIncome * 0.15 - 142.5) * 100) / 100;
-  if (taxableIncome <= 5250) return Math.round((taxableIncome * 0.20 - 302.5) * 100) / 100;
-  if (taxableIncome <= 7800) return Math.round((taxableIncome * 0.25 - 565) * 100) / 100;
-  if (taxableIncome <= 10900) return Math.round((taxableIncome * 0.30 - 955) * 100) / 100;
-  return Math.round((taxableIncome * 0.35 - 1500) * 100) / 100;
+export async function calculateEthiopianTax(
+  taxableIncome: number,
+  scale: "CURRENT_2023" | "PROCLAMATION_979_2016" = "CURRENT_2023"
+): Promise<number> {
+  if (scale === "CURRENT_2023") {
+    if (taxableIncome <= 2000) return 0;
+    if (taxableIncome <= 4000) return Math.round((taxableIncome * 0.15 - 300) * 100) / 100;
+    if (taxableIncome <= 7000) return Math.round((taxableIncome * 0.20 - 500) * 100) / 100;
+    if (taxableIncome <= 10000) return Math.round((taxableIncome * 0.25 - 850) * 100) / 100;
+    if (taxableIncome <= 14000) return Math.round((taxableIncome * 0.30 - 1350) * 100) / 100;
+    return Math.round((taxableIncome * 0.35 - 2050) * 100) / 100;
+  } else {
+    if (taxableIncome <= 600) return 0;
+    if (taxableIncome <= 1650) return Math.round((taxableIncome * 0.10 - 60) * 100) / 100;
+    if (taxableIncome <= 3200) return Math.round((taxableIncome * 0.15 - 142.5) * 100) / 100;
+    if (taxableIncome <= 5250) return Math.round((taxableIncome * 0.20 - 302.5) * 100) / 100;
+    if (taxableIncome <= 7800) return Math.round((taxableIncome * 0.25 - 565) * 100) / 100;
+    if (taxableIncome <= 10900) return Math.round((taxableIncome * 0.30 - 955) * 100) / 100;
+    return Math.round((taxableIncome * 0.35 - 1500) * 100) / 100;
+  }
 }
 
 export async function generateMonthlyPayroll(

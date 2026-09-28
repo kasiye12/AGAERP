@@ -1,0 +1,919 @@
+"use client";
+
+import React, { useState, useMemo } from "react";
+import Image from "next/image";
+import {
+  Printer,
+  Scale,
+  Calculator,
+  Download,
+  Info,
+  Calendar,
+  Building2,
+  CheckCircle2,
+  FileSpreadsheet,
+  HelpCircle,
+} from "lucide-react";
+import {
+  computeEthiopianTax,
+  TaxDrilldownModal,
+  TaxScaleVersion,
+} from "@/components/common/TaxDrilldownModal";
+import { formatBilingualPayrollPeriod } from "@/lib/ethiopianCalendar";
+
+export interface SheetPayrollRow {
+  no: number;
+  name: string;
+  basicSalary: number;
+  workingDays: number;
+  monthlyPay: number;
+  transportationAllowance: number;
+  ot: number;
+  respoAllowance: number;
+  taxableEarning: number;
+  grossSalary: number;
+  incomeTax: number;
+  pensionEmployee7: number;
+  pensionCompany11: number;
+  loan: number;
+  totalDeduction: number;
+  netPay: number;
+  signature: string;
+}
+
+interface StaffPayrollSheetProps {
+  initialRows?: SheetPayrollRow[];
+  currentMonth?: number;
+  currentYear?: number;
+  projectName?: string;
+}
+
+// Authentic TNT Sample Data from uploaded document (Ambo University Teaching & Referal Hospital Project - May 2023)
+const TNT_AMBO_SAMPLE_ROWS: SheetPayrollRow[] = [
+  {
+    no: 1,
+    name: "Gashaw Debela Dawa",
+    basicSalary: 85000.0,
+    workingDays: 30.0,
+    monthlyPay: 85000.0,
+    transportationAllowance: 2200.0,
+    ot: 0.0,
+    respoAllowance: 3700.0,
+    taxableEarning: 88700.0,
+    grossSalary: 90900.0,
+    incomeTax: 28995.0,
+    pensionEmployee7: 5950.0,
+    pensionCompany11: 9350.0,
+    loan: 0.0,
+    totalDeduction: 34945.0,
+    netPay: 55955.0,
+    signature: "G.D.",
+  },
+  {
+    no: 2,
+    name: "Kiros Gebremeskel",
+    basicSalary: 46000.0,
+    workingDays: 30.0,
+    monthlyPay: 46000.0,
+    transportationAllowance: 2200.0,
+    ot: 0.0,
+    respoAllowance: 4560.0,
+    taxableEarning: 50560.0,
+    grossSalary: 52760.0,
+    incomeTax: 15646.0,
+    pensionEmployee7: 3220.0,
+    pensionCompany11: 5060.0,
+    loan: 0.0,
+    totalDeduction: 18866.0,
+    netPay: 33894.0,
+    signature: "K.G.",
+  },
+  {
+    no: 3,
+    name: "Tadesse Assefa Wolde",
+    basicSalary: 85000.0,
+    workingDays: 30.0,
+    monthlyPay: 85000.0,
+    transportationAllowance: 2200.0,
+    ot: 0.0,
+    respoAllowance: 10770.0,
+    taxableEarning: 95770.0,
+    grossSalary: 97970.0,
+    incomeTax: 31469.5,
+    pensionEmployee7: 5950.0,
+    pensionCompany11: 9350.0,
+    loan: 0.0,
+    totalDeduction: 37419.5,
+    netPay: 60550.5,
+    signature: "T.A.",
+  },
+];
+
+export function StaffPayrollSheet({
+  initialRows,
+  currentMonth = 5,
+  currentYear = 2023,
+  projectName = "Ambo University Teaching & Referal Hospital Project",
+}: StaffPayrollSheetProps) {
+  const [dataSource, setDataSource] = useState<"tnt_sample" | "live_data">(
+    initialRows && initialRows.length > 0 ? "live_data" : "tnt_sample"
+  );
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [projectTitle, setProjectTitle] = useState(projectName);
+  const [taxScale, setTaxScale] = useState<TaxScaleVersion>("CURRENT_2023");
+  const [showTaxSchedule, setShowTaxSchedule] = useState(true);
+  const [selectedDrilldown, setSelectedDrilldown] = useState<SheetPayrollRow | null>(null);
+
+  const rows = useMemo(() => {
+    if (dataSource === "tnt_sample" || !initialRows || initialRows.length === 0) {
+      return TNT_AMBO_SAMPLE_ROWS;
+    }
+    return initialRows;
+  }, [dataSource, initialRows]);
+
+  // Recalculate row totals
+  const totals = useMemo(() => {
+    return rows.reduce(
+      (acc, r) => ({
+        basicSalary: acc.basicSalary + r.basicSalary,
+        workingDays: 30.0,
+        monthlyPay: acc.monthlyPay + r.monthlyPay,
+        transportationAllowance: acc.transportationAllowance + r.transportationAllowance,
+        ot: acc.ot + r.ot,
+        respoAllowance: acc.respoAllowance + r.respoAllowance,
+        taxableEarning: acc.taxableEarning + r.taxableEarning,
+        grossSalary: acc.grossSalary + r.grossSalary,
+        incomeTax: acc.incomeTax + r.incomeTax,
+        pensionEmployee7: acc.pensionEmployee7 + r.pensionEmployee7,
+        pensionCompany11: acc.pensionCompany11 + r.pensionCompany11,
+        loan: acc.loan + r.loan,
+        totalDeduction: acc.totalDeduction + r.totalDeduction,
+        netPay: acc.netPay + r.netPay,
+      }),
+      {
+        basicSalary: 0,
+        workingDays: 30.0,
+        monthlyPay: 0,
+        transportationAllowance: 0,
+        ot: 0,
+        respoAllowance: 0,
+        taxableEarning: 0,
+        grossSalary: 0,
+        incomeTax: 0,
+        pensionEmployee7: 0,
+        pensionCompany11: 0,
+        loan: 0,
+        totalDeduction: 0,
+        netPay: 0,
+      }
+    );
+  }, [rows]);
+
+  const periodInfo = useMemo(() => {
+    return formatBilingualPayrollPeriod(selectedMonth, selectedYear);
+  }, [selectedMonth, selectedYear]);
+
+  const handlePrint = () => {
+    if (typeof window !== "undefined") {
+      window.print();
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Non-Printing Interactive Toolbar */}
+      <div className="no-print p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                Official Company Form
+              </span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                Issue №: 1 • Page 1 of 1
+              </span>
+            </div>
+            <h2 className="text-xl font-black text-gray-900 dark:text-white mt-1">
+              STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Calibri Excel-styled report with authentic TNT construction deductions, progressive tax schedule, and 4-tier approval block.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Data Source Switcher */}
+            <div className="inline-flex rounded-xl p-1 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-xs">
+              <button
+                type="button"
+                onClick={() => setDataSource("tnt_sample")}
+                className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                  dataSource === "tnt_sample"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                TNT Ambo Project Sample
+              </button>
+              <button
+                type="button"
+                onClick={() => setDataSource("live_data")}
+                className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                  dataSource === "live_data"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                Active System Records ({initialRows?.length || 0})
+              </button>
+            </div>
+
+            {/* Toggle Tax Schedule View */}
+            <button
+              type="button"
+              onClick={() => setShowTaxSchedule(!showTaxSchedule)}
+              className="px-3 py-2 text-xs font-semibold rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Calculator className="w-3.5 h-3.5 text-blue-600" />
+              <span>{showTaxSchedule ? "Hide Tax Tiers" : "Show Tax Tiers"}</span>
+            </button>
+
+            {/* Print Button */}
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print Form (A4 Landscape)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Project & Period Settings Controls */}
+        <div className="pt-3 border-t border-gray-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+              Project Name (የፕሮጀክቱ ስም):
+            </label>
+            <input
+              type="text"
+              value={projectTitle}
+              onChange={(e) => setProjectTitle(e.target.value)}
+              className="w-full px-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+              Month & Year (የክፍያ ወርና ዓ.ም):
+            </label>
+            <div className="flex items-center gap-2">
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+                className="flex-1 px-2 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+              >
+                {[
+                  "January", "February", "March", "April", "May", "June",
+                  "July", "August", "September", "October", "November", "December"
+                ].map((name, idx) => (
+                  <option key={idx + 1} value={idx + 1}>
+                    {idx + 1} - {name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                className="w-24 px-2 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+              >
+                {[2022, 2023, 2024, 2025, 2026, 2027].map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+              Ethiopian Calendar Mapping:
+            </label>
+            <div className="px-3 py-1.5 text-xs rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-bold flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5" />
+              <span>{periodInfo.fullBilingual}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tax Tiers Analysis Table (Excel Upper Table From Uploaded Document) */}
+      {showTaxSchedule && (
+        <div className="p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <Scale className="w-4 h-4 text-blue-600" />
+              <h3 className="text-xs font-black uppercase tracking-wider text-gray-900 dark:text-white">
+                TNT Construction & Trading — Current Tax Rate & Deduction Schedule
+              </h3>
+            </div>
+            <span className="text-[11px] text-gray-500 font-mono">
+              Formula: (Taxable Earning × Tax Rate) - Deduction Constant
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse border border-gray-300 dark:border-slate-700 text-center text-xs font-mono">
+              <thead className="bg-gray-100 dark:bg-slate-800 text-[11px] font-bold text-gray-700 dark:text-gray-300">
+                <tr>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5">Tax Bracket (ETB)</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5">Rate</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5">Deduction Constant</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5">Example Basic</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5">Transport (Exempt)</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5">Per Diem (Exempt)</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5">Total Income</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5 text-rose-600 font-bold">Income Tax</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5 text-blue-600 font-bold">Pension (7%)</th>
+                  <th className="border border-gray-300 dark:border-slate-700 px-3 py-1.5 text-emerald-600 font-bold">Net Pay</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200 dark:divide-slate-800 text-[11px] text-gray-900 dark:text-gray-200">
+                <tr>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold">0 - 2,000</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">0%</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">0.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-rose-600 font-bold">0.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-blue-600 font-bold">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-emerald-600 font-bold">-</td>
+                </tr>
+                <tr className="bg-blue-50/20 dark:bg-blue-950/10">
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold">2,001 - 4,000</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">15%</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold text-blue-600">300.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">3,003.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">516.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">3,519.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-rose-600 font-bold">150.45</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-blue-600 font-bold">210.21</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-emerald-600 font-bold">3,158.34</td>
+                </tr>
+                <tr>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold">4,001 - 7,000</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">20%</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold text-blue-600">500.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">4,800.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">7,500.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">12,300.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-rose-600 font-bold">460.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-blue-600 font-bold">336.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-emerald-600 font-bold">11,504.00</td>
+                </tr>
+                <tr className="bg-blue-50/20 dark:bg-blue-950/10">
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold">7,001 - 10,000</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">25%</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold text-blue-600">850.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">6,500.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">115.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">3,900.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">10,515.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-rose-600 font-bold">775.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-blue-600 font-bold">455.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-emerald-600 font-bold">9,285.00</td>
+                </tr>
+                <tr>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold">10,001 - 14,000</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">30%</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 font-bold text-blue-600">1,350.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">6,500.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">7,500.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">14,000.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-rose-600 font-bold">600.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-blue-600 font-bold">455.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-emerald-600 font-bold">12,945.00</td>
+                </tr>
+                <tr className="bg-amber-50/30 dark:bg-amber-950/10 font-bold">
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">Above 14,001</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">35%</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-blue-600">2,050.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">46,000.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">1,820.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">-</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1">47,820.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-rose-600">14,050.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-blue-600">3,220.00</td>
+                  <td className="border border-gray-300 dark:border-slate-700 px-2 py-1 text-emerald-600">30,550.00</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* OFFICIAL EXCEL-STYLED STAFF EMPLOYEE PAYROLL FORM (PRINTABLE)             */}
+      {/* ========================================================================= */}
+      <div
+        id="tnt-official-payroll-form"
+        className="bg-white text-black p-4 border border-black shadow-sm print:border-none print:shadow-none print:p-0"
+        style={{
+          fontFamily: 'Calibri, "Segoe UI", Arial, sans-serif',
+          fontSize: "11px",
+        }}
+      >
+        {/* Custom CSS for Excel-like hover comments and printing */}
+        <style dangerouslySetInnerHTML={{ __html: `
+          @media print {
+            @page {
+              size: A4 landscape;
+              margin: 8mm;
+            }
+            body {
+              font-family: Calibri, sans-serif !important;
+              font-size: 9.5px !important;
+              background: #fff !important;
+              color: #000 !important;
+            }
+            .no-print {
+              display: none !important;
+            }
+            #tnt-official-payroll-form {
+              border: none !important;
+              box-shadow: none !important;
+              padding: 0 !important;
+              width: 100% !important;
+            }
+            table {
+              border-collapse: collapse !important;
+              width: 100% !important;
+            }
+            th, td {
+              border: 1px solid #000 !important;
+              padding: 2px 3px !important;
+            }
+          }
+          .excel-cell-comment-wrap {
+            position: relative;
+          }
+          .excel-comment-indicator {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 0 5px 5px 0;
+            border-color: transparent red transparent transparent;
+            cursor: help;
+          }
+          .excel-comment-box {
+            display: none;
+            position: absolute;
+            bottom: 100%;
+            right: 0;
+            z-index: 50;
+            width: 220px;
+            background: #ffffe1;
+            border: 1px solid #000;
+            padding: 4px 6px;
+            font-size: 10px;
+            color: #000;
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+            text-align: left;
+            pointer-events: none;
+          }
+          .excel-cell-comment-wrap:hover .excel-comment-box {
+            display: block;
+          }
+        ` }} />
+
+        {/* Authentic TNT Master Header Box */}
+        <div className="border border-black mb-1">
+          <div className="grid grid-cols-12 border-b border-black">
+            {/* Logo Section */}
+            <div className="col-span-2 border-r border-black flex items-center justify-center p-2 bg-gray-50/50">
+              <div className="w-14 h-14 relative flex items-center justify-center">
+                <Image
+                  src="/images/company/tnt-logo-icon.png"
+                  alt="TNT Logo"
+                  width={56}
+                  height={56}
+                  className="object-contain"
+                  onError={(e) => {
+                    // Fallback to text emblem if image path fails
+                    (e.target as HTMLElement).style.display = "none";
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Corporate Name Section */}
+            <div className="col-span-8 border-r border-black p-2 text-center flex flex-col justify-center">
+              <div className="text-[10px] text-gray-600 font-sans tracking-wide">
+                Company Name:
+              </div>
+              <div className="text-base font-bold tracking-wide" style={{ fontFamily: "Nyala, Calibri, sans-serif" }}>
+                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+              </div>
+              <div className="text-sm font-extrabold tracking-wider">
+                TNT CONSTRUCTION AND TRADING
+              </div>
+            </div>
+
+            {/* Document Indexing Info */}
+            <div className="col-span-2 p-2 flex flex-col justify-between text-[10px] font-sans">
+              <div className="text-right font-medium">Page №: Page 1 of 1</div>
+              <div className="text-right font-bold">Issue №: 1</div>
+            </div>
+          </div>
+
+          {/* Form Title Row */}
+          <div className="py-1 px-4 text-center border-b border-black bg-gray-100 font-extrabold text-sm uppercase tracking-wider">
+            STAFF EMPLOYEE PAYROLL FORM
+          </div>
+
+          {/* Project & Month Meta Row */}
+          <div className="grid grid-cols-12 text-xs">
+            <div className="col-span-8 p-1.5 border-r border-black flex items-center gap-2">
+              <span className="font-bold">Project:</span>
+              <span className="font-semibold italic text-blue-900 print:text-black">
+                {projectTitle}
+              </span>
+            </div>
+            <div className="col-span-4 p-1.5 flex items-center gap-2">
+              <span className="font-bold">For the month of:</span>
+              <span className="font-bold uppercase text-red-900 print:text-black">
+                {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም ({periodInfo.ethiopianMonthEnglish} {selectedYear} Salary Adjustment)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* 17-Column Staff Payroll Data Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse border border-black text-[10.5px]">
+            <thead>
+              <tr className="bg-gray-100 font-bold text-center border-b border-black">
+                <th className="border border-black px-1.5 py-1 w-8">NO</th>
+                <th className="border border-black px-2 py-1 text-left min-w-[130px]">Name</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[75px]">Basic Salary</th>
+                <th className="border border-black px-1 py-1 text-center w-14">Working Days</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[75px]">Monthly Pay</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[85px]">Transportation Allowance</th>
+                <th className="border border-black px-1 py-1 text-center w-10">OT</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[75px]">Respo. Allowance</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[80px] bg-blue-50/50">Taxable Earning</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[80px] bg-gray-50">Gross Salary</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[75px] bg-rose-50/50 text-rose-900 print:text-black">Income Tax</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[75px] bg-blue-50/50 text-blue-900 print:text-black">Pension From Employee (7%)</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[75px] text-gray-700 print:text-black">Pension From Company (11%)</th>
+                <th className="border border-black px-1 py-1 text-center w-12">Loan</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[80px] bg-amber-50/50">Total Deduction</th>
+                <th className="border border-black px-2 py-1 text-right min-w-[85px] bg-emerald-50/50 font-extrabold text-emerald-950 print:text-black">Net Pay</th>
+                <th className="border border-black px-2 py-1 text-center w-16">Sign.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, idx) => (
+                <tr key={idx} className="hover:bg-yellow-50/40 border-b border-black">
+                  <td className="border border-black px-1.5 py-1 text-center font-mono">
+                    {row.no}
+                  </td>
+                  <td className="border border-black px-2 py-1 font-semibold text-left">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDrilldown(row)}
+                      className="text-left hover:underline text-blue-950 print:text-black hover:text-blue-700 cursor-pointer"
+                      title="Click to view full statutory tax drilldown"
+                    >
+                      {row.name}
+                    </button>
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono">
+                    {row.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="border border-black px-1 py-1 text-center font-mono">
+                    {row.workingDays.toFixed(2)}
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono">
+                    {row.monthlyPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono excel-cell-comment-wrap">
+                    {row.transportationAllowance > 0
+                      ? row.transportationAllowance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                      : "-"}
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Transportation Allowance:</strong>
+                      <br />
+                      100% Tax & Pension Exempt per Ministry Directives.
+                    </span>
+                  </td>
+                  <td className="border border-black px-1 py-1 text-center font-mono">
+                    {row.ot > 0 ? row.ot.toFixed(2) : "0"}
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono">
+                    {row.respoAllowance > 0
+                      ? row.respoAllowance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                      : "-"}
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono font-semibold bg-blue-50/30 excel-cell-comment-wrap">
+                    {row.taxableEarning.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Taxable Earning Formula:</strong>
+                      <br />
+                      = Basic Salary ({row.basicSalary.toFixed(2)}) + Respo ({row.respoAllowance.toFixed(2)})
+                    </span>
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono font-semibold bg-gray-50/50 excel-cell-comment-wrap">
+                    {row.grossSalary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Gross Salary Formula:</strong>
+                      <br />
+                      = Taxable ({row.taxableEarning.toFixed(2)}) + Transport ({row.transportationAllowance.toFixed(2)})
+                    </span>
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono font-bold text-rose-900 print:text-black bg-rose-50/20 excel-cell-comment-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDrilldown(row)}
+                      className="hover:underline text-rose-900 print:text-black cursor-pointer"
+                      title="Click to view tax calculation breakdown"
+                    >
+                      {row.incomeTax.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </button>
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Income Tax (Schedule A):</strong>
+                      <br />
+                      Taxable: {row.taxableEarning.toLocaleString()} ETB
+                      <br />
+                      Bracket: Above 14,000 ETB (35%)
+                      <br />
+                      = ({row.taxableEarning.toFixed(2)} × 35%) - 2,050.00
+                      <br />
+                      = {row.incomeTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono text-blue-900 print:text-black bg-blue-50/20 excel-cell-comment-wrap">
+                    {row.pensionEmployee7.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Employee Pension (7%):</strong>
+                      <br />
+                      = Basic Salary ({row.basicSalary.toLocaleString()}) × 7%
+                      <br />
+                      = {row.pensionEmployee7.toFixed(2)} ETB
+                    </span>
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono text-gray-700 print:text-black excel-cell-comment-wrap">
+                    {row.pensionCompany11.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Employer Pension (11%):</strong>
+                      <br />
+                      = Basic Salary ({row.basicSalary.toLocaleString()}) × 11%
+                      <br />
+                      = {row.pensionCompany11.toFixed(2)} ETB
+                    </span>
+                  </td>
+                  <td className="border border-black px-1 py-1 text-center font-mono">
+                    {row.loan > 0 ? row.loan.toFixed(2) : "0.00"}
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono font-bold bg-amber-50/30 excel-cell-comment-wrap">
+                    {row.totalDeduction.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Total Deduction Formula:</strong>
+                      <br />
+                      = Tax ({row.incomeTax.toFixed(2)}) + Pension ({row.pensionEmployee7.toFixed(2)}) + Loan ({row.loan.toFixed(2)})
+                    </span>
+                  </td>
+                  <td className="border border-black px-2 py-1 text-right font-mono font-extrabold text-emerald-950 print:text-black bg-emerald-50/40 excel-cell-comment-wrap">
+                    {row.netPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Net Pay Formula:</strong>
+                      <br />
+                      = Gross ({row.grossSalary.toFixed(2)}) - Total Deductions ({row.totalDeduction.toFixed(2)})
+                    </span>
+                  </td>
+                  <td className="border border-black px-2 py-1 text-center italic font-serif text-[10px]">
+                    {row.signature}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {/* Totals Row */}
+            <tfoot className="bg-gray-100 font-extrabold border-t-2 border-b-2 border-black">
+              <tr>
+                <td colSpan={2} className="border border-black px-2 py-1.5 text-left italic">
+                  Total diff. to be paid
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono">
+                  {totals.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1 py-1.5 text-center font-mono">
+                  {totals.workingDays.toFixed(2)}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono">
+                  {totals.monthlyPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono">
+                  {totals.transportationAllowance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1 py-1.5 text-center font-mono">
+                  -
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono">
+                  {totals.respoAllowance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono">
+                  {totals.taxableEarning.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono">
+                  {totals.grossSalary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono text-rose-900 print:text-black">
+                  {totals.incomeTax.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono text-blue-900 print:text-black">
+                  {totals.pensionEmployee7.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono text-gray-700 print:text-black">
+                  {totals.pensionCompany11.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1 py-1.5 text-center font-mono">
+                  -
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono">
+                  {totals.totalDeduction.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-2 py-1.5 text-right font-mono text-emerald-950 print:text-black font-black">
+                  {totals.netPay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-2 py-1.5 text-center"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {/* 4-Signatory Approval Block */}
+        <div className="mt-4 pt-3 border-t border-black grid grid-cols-4 gap-4 text-xs font-sans">
+          <div>
+            <div className="font-bold">Prepared By: Hanna M.</div>
+            <div className="mt-4 border-b border-black w-3/4"></div>
+            <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
+            <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+          </div>
+          <div>
+            <div className="font-bold">Cheaked By: Menbere Fikadu</div>
+            <div className="mt-4 border-b border-black w-3/4"></div>
+            <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
+            <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+          </div>
+          <div>
+            <div className="font-bold">Authorized by: Samuel Amare</div>
+            <div className="mt-4 border-b border-black w-3/4"></div>
+            <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
+            <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+          </div>
+          <div>
+            <div className="font-bold">Approved by: Selam H/Michael</div>
+            <div className="mt-4 border-b border-black w-3/4"></div>
+            <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
+            <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Row Tax Drilldown Modal */}
+      {selectedDrilldown && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in no-print">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-blue-50 dark:bg-blue-950 text-blue-600 rounded-lg">
+                  <Calculator className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-gray-900 dark:text-white">
+                    Statutory Tax Drilldown & Verification
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {selectedDrilldown.name} • {projectTitle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDrilldown(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 bg-gray-50 dark:bg-slate-800 rounded-xl space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-600 dark:text-gray-400">Basic Salary:</span>
+                  <span className="font-mono font-bold text-gray-900 dark:text-white">
+                    {selectedDrilldown.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600 dark:text-gray-400">Responsibility Allowance (Taxable):</span>
+                  <span className="font-mono font-bold text-gray-900 dark:text-white">
+                    {selectedDrilldown.respoAllowance.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-gray-200 dark:border-slate-700 pt-1.5">
+                  <span className="font-bold text-blue-600">Total Taxable Earning:</span>
+                  <span className="font-mono font-bold text-blue-600">
+                    {selectedDrilldown.taxableEarning.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-emerald-600">Transportation Allowance (Exempt):</span>
+                  <span className="font-mono font-bold text-emerald-600">
+                    +{selectedDrilldown.transportationAllowance.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-gray-200 dark:border-slate-700 pt-1.5">
+                  <span className="font-bold text-gray-900 dark:text-white">Gross Salary:</span>
+                  <span className="font-mono font-extrabold text-gray-900 dark:text-white">
+                    {selectedDrilldown.grossSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+              </div>
+
+              {/* Progressive Tax Tiers Calculation */}
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-900/50 space-y-1.5">
+                <div className="font-bold text-rose-900 dark:text-rose-300">
+                  Employment Income Tax (Schedule A):
+                </div>
+                <div className="text-[11px] text-rose-800 dark:text-rose-400 font-mono">
+                  Tier: Above 14,000 ETB (Rate: 35%, Deduction Constant: 2,050.00 ETB)
+                  <br />
+                  Calculation: ({selectedDrilldown.taxableEarning.toLocaleString()} × 35%) - 2,050.00
+                  <br />
+                  Tax Amount = <strong>{selectedDrilldown.incomeTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB</strong>
+                </div>
+              </div>
+
+              {/* Pension */}
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-900/50 space-y-1">
+                <div className="font-bold text-blue-900 dark:text-blue-300">
+                  POEPA Pension Contribution (Proclamation No. 1268/2022):
+                </div>
+                <div className="text-[11px] text-blue-800 dark:text-blue-400 font-mono">
+                  Employee (7% of Basic): {selectedDrilldown.basicSalary.toLocaleString()} × 7% = <strong>{selectedDrilldown.pensionEmployee7.toFixed(2)} ETB</strong>
+                  <br />
+                  Employer (11% of Basic): {selectedDrilldown.basicSalary.toLocaleString()} × 11% = <strong>{selectedDrilldown.pensionCompany11.toFixed(2)} ETB</strong>
+                </div>
+              </div>
+
+              {/* Net Pay */}
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-900/50 flex items-center justify-between">
+                <div>
+                  <span className="font-bold text-emerald-900 dark:text-emerald-300 block">
+                    Net Take-Home Pay:
+                  </span>
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                    Gross ({selectedDrilldown.grossSalary.toFixed(2)}) - Deductions ({selectedDrilldown.totalDeduction.toFixed(2)})
+                  </span>
+                </div>
+                <span className="text-base font-black font-mono text-emerald-700 dark:text-emerald-300">
+                  {selectedDrilldown.netPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-gray-200 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedDrilldown(null)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                Close Drilldown
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

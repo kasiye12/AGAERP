@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import {
   Scale,
-  Percent,
   Calculator,
   ShieldCheck,
   ChevronRight,
@@ -11,7 +10,10 @@ import {
   X,
   Printer,
   DollarSign,
+  CheckCircle2,
 } from "lucide-react";
+
+export type TaxScaleVersion = "CURRENT_2023" | "PROCLAMATION_979_2016";
 
 export interface IncomeTaxBracket {
   range: string;
@@ -22,6 +24,7 @@ export interface IncomeTaxBracket {
 }
 
 export interface TaxCalculationResult {
+  scaleVersion: TaxScaleVersion;
   grossEarnings: number;
   basicSalary: number;
   taxableAllowances: number;
@@ -40,52 +43,34 @@ export interface TaxCalculationResult {
 export function computeEthiopianTax(
   basicSalary: number,
   allowances: number = 0,
-  exemptAllowances: number = 0
+  exemptAllowances: number = 0,
+  scale: TaxScaleVersion = "CURRENT_2023"
 ): TaxCalculationResult {
   const taxableAllowances = Math.max(0, allowances - exemptAllowances);
   const taxableIncome = basicSalary + taxableAllowances;
   const grossEarnings = basicSalary + allowances;
 
-  // Bracket definitions under Proclamation No. 979/2016
-  const tiers = [
-    { min: 0, max: 600, rate: 0.0, constant: 0, range: "0 - 600 ETB" },
-    { min: 600, max: 1650, rate: 0.1, constant: 60, range: "601 - 1,650 ETB" },
-    {
-      min: 1650,
-      max: 3200,
-      rate: 0.15,
-      constant: 142.5,
-      range: "1,651 - 3,200 ETB",
-    },
-    {
-      min: 3200,
-      max: 5250,
-      rate: 0.2,
-      constant: 302.5,
-      range: "3,201 - 5,250 ETB",
-    },
-    {
-      min: 5250,
-      max: 7800,
-      rate: 0.25,
-      constant: 565,
-      range: "5,251 - 7,800 ETB",
-    },
-    {
-      min: 7800,
-      max: 10900,
-      rate: 0.3,
-      constant: 955,
-      range: "7,801 - 10,900 ETB",
-    },
-    {
-      min: 10900,
-      max: Infinity,
-      rate: 0.35,
-      constant: 1500,
-      range: "Above 10,900 ETB",
-    },
+  // Bracket definitions
+  const current2023Tiers = [
+    { min: 0, max: 2000, rate: 0.0, constant: 0, range: "0 - 2,000 ETB (Exempt)" },
+    { min: 2000, max: 4000, rate: 0.15, constant: 300, range: "2,001 - 4,000 ETB (15%)" },
+    { min: 4000, max: 7000, rate: 0.20, constant: 500, range: "4,001 - 7,000 ETB (20%)" },
+    { min: 7000, max: 10000, rate: 0.25, constant: 850, range: "7,001 - 10,000 ETB (25%)" },
+    { min: 10000, max: 14000, rate: 0.30, constant: 1350, range: "10,001 - 14,000 ETB (30%)" },
+    { min: 14000, max: Infinity, rate: 0.35, constant: 2050, range: "Above 14,000 ETB (35%)" },
   ];
+
+  const proclamation2016Tiers = [
+    { min: 0, max: 600, rate: 0.0, constant: 0, range: "0 - 600 ETB (Exempt)" },
+    { min: 600, max: 1650, rate: 0.10, constant: 60, range: "601 - 1,650 ETB (10%)" },
+    { min: 1650, max: 3200, rate: 0.15, constant: 142.5, range: "1,651 - 3,200 ETB (15%)" },
+    { min: 3200, max: 5250, rate: 0.20, constant: 302.5, range: "3,201 - 5,250 ETB (20%)" },
+    { min: 5250, max: 7800, rate: 0.25, constant: 565, range: "5,251 - 7,800 ETB (25%)" },
+    { min: 7800, max: 10900, rate: 0.30, constant: 955, range: "7,801 - 10,900 ETB (30%)" },
+    { min: 10900, max: Infinity, rate: 0.35, constant: 1500, range: "Above 10,900 ETB (35%)" },
+  ];
+
+  const tiers = scale === "CURRENT_2023" ? current2023Tiers : proclamation2016Tiers;
 
   let totalIncomeTax = 0;
   const brackets: IncomeTaxBracket[] = [];
@@ -114,16 +99,19 @@ export function computeEthiopianTax(
   }
 
   // Statutory Pension contributions (POEPA Proclamation No. 1268/2022)
-  const employeePension7 = basicSalary * 0.07;
-  const employerPension11 = basicSalary * 0.11;
-  const totalPension18 = employeePension7 + employerPension11;
+  // Strictly calculated on Basic Salary (allowances excluded)
+  const employeePension7 = Math.round(basicSalary * 0.07 * 100) / 100;
+  const employerPension11 = Math.round(basicSalary * 0.11 * 100) / 100;
+  const totalPension18 = Math.round((employeePension7 + employerPension11) * 100) / 100;
 
-  const totalDeductions = totalIncomeTax + employeePension7;
-  const netPay = grossEarnings - totalDeductions;
+  totalIncomeTax = Math.round(totalIncomeTax * 100) / 100;
+  const totalDeductions = Math.round((totalIncomeTax + employeePension7) * 100) / 100;
+  const netPay = Math.round((grossEarnings - totalDeductions) * 100) / 100;
   const effectiveTaxRate =
     taxableIncome > 0 ? (totalIncomeTax / taxableIncome) * 100 : 0;
 
   return {
+    scaleVersion: scale,
     grossEarnings,
     basicSalary,
     taxableAllowances,
@@ -147,6 +135,7 @@ export interface TaxDrilldownViewProps {
   title?: string;
   showEmployerPension?: boolean;
   className?: string;
+  initialScale?: TaxScaleVersion;
 }
 
 export function TaxDrilldownView({
@@ -156,11 +145,47 @@ export function TaxDrilldownView({
   title = "FDRE Statutory Tax & Pension Breakdown",
   showEmployerPension = true,
   className = "",
+  initialScale = "CURRENT_2023",
 }: TaxDrilldownViewProps) {
-  const tax = computeEthiopianTax(basicSalary, allowances, exemptAllowances);
+  const [scale, setScale] = useState<TaxScaleVersion>(initialScale);
+  const tax = computeEthiopianTax(basicSalary, allowances, exemptAllowances, scale);
 
   return (
     <div className={`space-y-4 text-xs ${className}`}>
+      {/* Schedule Scale Switcher */}
+      <div className="flex items-center justify-between p-2.5 bg-gray-100 dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
+        <div className="flex items-center gap-2">
+          <Scale className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+          <span className="font-bold text-gray-800 dark:text-gray-200 text-xs">
+            Tax Bracket Schedule:
+          </span>
+        </div>
+        <div className="inline-flex rounded-lg p-0.5 bg-gray-200 dark:bg-slate-900 border border-gray-300 dark:border-slate-800 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setScale("CURRENT_2023")}
+            className={`px-3 py-1 rounded-md font-bold transition-all ${
+              scale === "CURRENT_2023"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+            }`}
+          >
+            Current Scale (TNT 2023 • 2,000 ETB Exemption)
+          </button>
+          <button
+            type="button"
+            onClick={() => setScale("PROCLAMATION_979_2016")}
+            className={`px-3 py-1 rounded-md font-bold transition-all ${
+              scale === "PROCLAMATION_979_2016"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+            }`}
+          >
+            Proclamation 979/2016 (600 ETB Exemption)
+          </button>
+        </div>
+      </div>
+
       {/* Overview Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div className="p-3 bg-gray-50 dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-700">
@@ -172,6 +197,9 @@ export function TaxDrilldownView({
             })}{" "}
             ETB
           </span>
+          <div className="text-[10px] text-gray-400 mt-0.5">
+            Taxable: {tax.taxableIncome.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+          </div>
         </div>
         <div className="p-3 bg-red-50 dark:bg-red-950/40 rounded-lg border border-red-200 dark:border-red-900/50">
           <span className="text-red-700 dark:text-red-400 block">
@@ -184,6 +212,9 @@ export function TaxDrilldownView({
             })}{" "}
             ETB
           </span>
+          <div className="text-[10px] text-red-500 mt-0.5 font-mono">
+            {scale === "CURRENT_2023" ? "35% max - 2,050" : "35% max - 1,500"}
+          </div>
         </div>
         <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-lg border border-blue-200 dark:border-blue-900/50">
           <span className="text-blue-700 dark:text-blue-400 block">
@@ -196,6 +227,9 @@ export function TaxDrilldownView({
             })}{" "}
             ETB
           </span>
+          <div className="text-[10px] text-blue-500 mt-0.5">
+            On Basic Salary
+          </div>
         </div>
         <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg border border-emerald-200 dark:border-emerald-900/50">
           <span className="text-emerald-700 dark:text-emerald-400 block">
@@ -208,6 +242,9 @@ export function TaxDrilldownView({
             })}{" "}
             ETB
           </span>
+          <div className="text-[10px] text-emerald-600 mt-0.5 font-bold">
+            Gross - Tax - Pension
+          </div>
         </div>
       </div>
 
@@ -217,10 +254,13 @@ export function TaxDrilldownView({
           <thead className="bg-gray-100 dark:bg-slate-850">
             <tr>
               <th className="py-2 px-3 text-left font-semibold text-gray-700 dark:text-gray-300">
-                Income Bracket (Proclamation No. 979/2016)
+                Income Bracket ({scale === "CURRENT_2023" ? "TNT Operational Scale" : "Proclamation No. 979/2016"})
               </th>
               <th className="py-2 px-2 text-center font-semibold text-gray-700 dark:text-gray-300">
                 Rate
+              </th>
+              <th className="py-2 px-2 text-center font-semibold text-gray-700 dark:text-gray-300">
+                Deduction Constant
               </th>
               <th className="py-2 px-3 text-right font-semibold text-gray-700 dark:text-gray-300">
                 Taxable Amount
@@ -242,6 +282,9 @@ export function TaxDrilldownView({
               >
                 <td className="py-1.5 px-3">{b.range}</td>
                 <td className="py-1.5 px-2 text-center">{b.rate}%</td>
+                <td className="py-1.5 px-2 text-center font-mono">
+                  {b.deductionConstant > 0 ? `${b.deductionConstant.toLocaleString()} ETB` : "0.00"}
+                </td>
                 <td className="py-1.5 px-3 text-right font-mono">
                   {b.taxableInBracket > 0
                     ? b.taxableInBracket.toLocaleString(undefined, {
@@ -263,7 +306,7 @@ export function TaxDrilldownView({
           </tbody>
           <tfoot className="bg-gray-50 dark:bg-slate-800/80 font-bold border-t border-gray-200 dark:border-slate-700">
             <tr>
-              <td colSpan={3} className="py-2 px-3 text-right">
+              <td colSpan={4} className="py-2 px-3 text-right">
                 Total Schedule &apos;A&apos; Income Tax:
               </td>
               <td className="py-2 px-3 text-right font-mono text-red-600 dark:text-red-400 text-xs">
@@ -304,11 +347,13 @@ export function TaxDrilldownModal({
   allowances = 0,
   exemptAllowances = 0,
   employeeName = "Employee",
+  initialScale = "CURRENT_2023",
 }: {
   basicSalary: number;
   allowances?: number;
   exemptAllowances?: number;
   employeeName?: string;
+  initialScale?: TaxScaleVersion;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -316,7 +361,7 @@ export function TaxDrilldownModal({
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline"
+        className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
         title="View progressive tax brackets & statutory pension drilldown"
       >
         <Calculator className="w-3.5 h-3.5" />
@@ -324,7 +369,7 @@ export function TaxDrilldownModal({
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-xl w-full p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -336,7 +381,7 @@ export function TaxDrilldownModal({
                     Statutory Tax Drilldown
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {employeeName} • FDRE Proclamation No. 979/2016
+                    {employeeName} • Ethiopian Employment Tax & Pension
                   </p>
                 </div>
               </div>
@@ -352,12 +397,13 @@ export function TaxDrilldownModal({
               basicSalary={basicSalary}
               allowances={allowances}
               exemptAllowances={exemptAllowances}
+              initialScale={initialScale}
             />
 
             <div className="pt-3 border-t border-gray-200 dark:border-slate-800 flex justify-end">
               <button
                 onClick={() => setIsOpen(false)}
-                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 rounded-lg text-xs font-semibold"
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 rounded-lg text-xs font-semibold cursor-pointer"
               >
                 Close
               </button>
