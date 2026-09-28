@@ -17,6 +17,7 @@ import {
   Building2,
   Calendar,
 } from "lucide-react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 import { NewAccountModal, BalancedJournalModal, AccountClassFilter } from "./LedgerModals";
 
 interface Transaction {
@@ -341,7 +342,7 @@ export function LedgerClientView({
                           {acc.transactions.map((tx) => (
                             <tr key={tx.id} className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40">
                               <td className="py-2 px-3 text-gray-600 dark:text-gray-300 font-mono">
-                                {new Date(tx.transactionDate).toLocaleDateString()}
+                                {formatDeterministicDate(tx.transactionDate)}
                               </td>
                               <td className="py-2 px-3 font-mono font-bold text-gray-900 dark:text-white">
                                 {tx.reference || "JV-AUTO"}

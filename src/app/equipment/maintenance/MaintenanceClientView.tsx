@@ -33,6 +33,7 @@ import {
   HardHat,
 } from "lucide-react";
 import { OpenJobCardButton, JobCardActions } from "./MaintenanceModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedJobCard {
   id: string;
@@ -262,8 +263,8 @@ export default function MaintenanceClientView({
         assetCode,
         `"${assetName}"`,
         c.serviceType,
-        new Date(c.issueDate).toLocaleDateString(),
-        c.completionDate ? new Date(c.completionDate).toLocaleDateString() : "",
+        formatDeterministicDate(c.issueDate),
+        c.completionDate ? formatDeterministicDate(c.completionDate) : "",
         c.status,
         `"${c.mechanicName || "Unassigned"}"`,
         `"${c.complaint.replace(/"/g, '""')}"`,
@@ -616,11 +617,11 @@ export default function MaintenanceClientView({
                             {card.jobNumber}
                           </div>
                           <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
-                            {new Date(card.issueDate).toLocaleDateString()}
+                            {formatDeterministicDate(card.issueDate)}
                           </div>
                           {card.completionDate && (
                             <div className="text-[9px] text-emerald-600 dark:text-emerald-400 mt-0.5">
-                              Done: {new Date(card.completionDate).toLocaleDateString()}
+                              Done: {formatDeterministicDate(card.completionDate)}
                             </div>
                           )}
                         </td>

@@ -44,6 +44,7 @@ import {
   AddVehicleModal,
   AddDriverModal,
 } from "./DispatchModals";
+import { formatDeterministicDate, formatDeterministicDateTime, formatDeterministicTime } from "@/lib/dateUtils";
 
 export interface SerializedTrip {
   id: string;
@@ -796,7 +797,7 @@ export default function FleetDispatchClientView({
                               Elapsed: ~{elapsedHrs} hrs
                             </span>
                             <span className="text-[10px] text-gray-400">
-                              Departed {depDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              Departed {formatDeterministicTime(depDate)}
                             </span>
                           </div>
                         </div>
@@ -806,7 +807,7 @@ export default function FleetDispatchClientView({
                           <CompleteTripButton
                             tripId={trip.id}
                             vehiclePlate={trip.vehicle.plateNumber}
-                            departureTime={new Date(trip.departureTime).toLocaleDateString()}
+                            departureTime={formatDeterministicDate(trip.departureTime)}
                           />
                         </div>
                       </div>
@@ -936,12 +937,12 @@ export default function FleetDispatchClientView({
                             <td className="px-5 py-4 space-y-1">
                               <div className="flex items-center gap-1 text-gray-700 dark:text-gray-300 text-[11px]">
                                 <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                                <span>Out: {depDate.toLocaleDateString()} {depDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                                <span>Out: {formatDeterministicDateTime(depDate)}</span>
                               </div>
                               {arrDate ? (
                                 <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-[11px]">
                                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                  <span>In: {arrDate.toLocaleDateString()} {arrDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                                  <span>In: {formatDeterministicDateTime(arrDate)}</span>
                                 </div>
                               ) : (
                                 <div className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1 text-[11px]">
@@ -1005,7 +1006,7 @@ export default function FleetDispatchClientView({
                                 <CompleteTripButton
                                   tripId={trip.id}
                                   vehiclePlate={trip.vehicle.plateNumber}
-                                  departureTime={new Date(trip.departureTime).toLocaleDateString()}
+                                  departureTime={formatDeterministicDate(trip.departureTime)}
                                 />
                               ) : (
                                 <span className="text-[11px] text-gray-400 dark:text-gray-500 font-medium">
@@ -1093,7 +1094,7 @@ export default function FleetDispatchClientView({
                           {trip.driver.firstName} {trip.driver.lastName}
                         </span>
                         <span className="text-[10px] text-gray-400">
-                          {depDate.toLocaleDateString()}
+                          {formatDeterministicDate(depDate)}
                         </span>
                       </div>
 
@@ -1101,7 +1102,7 @@ export default function FleetDispatchClientView({
                         <CompleteTripButton
                           tripId={trip.id}
                           vehiclePlate={trip.vehicle.plateNumber}
-                          departureTime={new Date(trip.departureTime).toLocaleDateString()}
+                          departureTime={formatDeterministicDate(trip.departureTime)}
                         />
                       ) : (
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${effRating.bg} ${effRating.color}`}>

@@ -25,6 +25,7 @@ import {
   Radio,
 } from "lucide-react";
 import { AuditDetailModal, AuditLogRecord } from "./AuditLogModals";
+import { formatDeterministicDate, formatDeterministicDateTime } from "@/lib/dateUtils";
 
 interface AuditLogsClientViewProps {
   initialLogs: AuditLogRecord[];
@@ -404,14 +405,7 @@ export function AuditLogsClientView({
                         <td className="px-6 py-3.5 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300 font-mono">
                           <div className="flex items-center gap-1.5 font-medium text-slate-900 dark:text-white">
                             <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            {new Date(log.timestamp).toLocaleDateString()}
-                          </div>
-                          <div className="text-[11px] text-slate-400 pl-5">
-                            {new Date(log.timestamp).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              second: "2-digit",
-                            })}
+                            {formatDeterministicDateTime(log.timestamp)}
                           </div>
                         </td>
 

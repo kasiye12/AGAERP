@@ -29,6 +29,7 @@ import {
   Landmark,
   Sparkles,
 } from "lucide-react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 import { NewAccountModal, BalancedJournalModal } from "./ledger/LedgerModals";
 
 export interface AccountData {
@@ -641,7 +642,7 @@ export function FinanceClientView({
                     className="hover:bg-gray-50/60 dark:hover:bg-slate-850/60 transition-colors"
                   >
                     <td className="py-3 px-4 font-mono text-gray-600 dark:text-gray-400">
-                      {new Date(tx.transactionDate).toLocaleDateString()}
+                      {formatDeterministicDate(tx.transactionDate)}
                     </td>
                     <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
                       {tx.description}

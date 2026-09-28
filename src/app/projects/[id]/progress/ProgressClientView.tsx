@@ -34,6 +34,7 @@ import {
   HelpCircle,
   FileCheck,
 } from "lucide-react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 import ProgressIntakeModals from "./ProgressIntakeModals";
 
 export interface SerializedProgressReport {
@@ -137,7 +138,7 @@ export default function ProgressClientView({
       const q = searchQuery.toLowerCase().trim();
       if (q) {
         const matchesDesc = r.activitiesDone.toLowerCase().includes(q);
-        const matchesDate = new Date(r.reportDate).toLocaleDateString().toLowerCase().includes(q);
+        const matchesDate = formatDeterministicDate(r.reportDate).toLowerCase().includes(q);
         const matchesType = r.reportType.toLowerCase().includes(q);
         if (!matchesDesc && !matchesDate && !matchesType) return false;
       }
@@ -646,12 +647,7 @@ export default function ProgressClientView({
                         </span>
                         <span className="text-xs font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                          {new Date(report.reportDate).toLocaleDateString("en-US", {
-                            weekday: "short",
-                            year: "numeric",
-                            month: "short",
-                            day: "numeric",
-                          })}
+                          {formatDeterministicDate(report.reportDate)}
                         </span>
                       </div>
 
@@ -687,7 +683,7 @@ export default function ProgressClientView({
                     {filteredReports.map((report) => (
                       <tr key={report.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="px-4 py-3.5 whitespace-nowrap font-medium text-gray-900 dark:text-white">
-                          {new Date(report.reportDate).toLocaleDateString()}
+                          {formatDeterministicDate(report.reportDate)}
                         </td>
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
@@ -755,7 +751,7 @@ export default function ProgressClientView({
                       return (
                         <tr key={insp.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
                           <td className="px-4 py-3.5 whitespace-nowrap font-medium text-gray-900 dark:text-white">
-                            {new Date(insp.date).toLocaleDateString()}
+                            {formatDeterministicDate(insp.date)}
                           </td>
                           <td className="px-4 py-3.5 whitespace-nowrap font-bold text-gray-900 dark:text-white">
                             {typeLabels[insp.inspectionType] || insp.inspectionType}
@@ -845,10 +841,10 @@ export default function ProgressClientView({
                           </div>
                           <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 mt-1 pl-8">
                             {phase.startDate && (
-                              <span>Start: {new Date(phase.startDate).toLocaleDateString()}</span>
+                              <span>Start: {formatDeterministicDate(phase.startDate)}</span>
                             )}
                             {phase.endDate && (
-                              <span>Target End: {new Date(phase.endDate).toLocaleDateString()}</span>
+                              <span>Target End: {formatDeterministicDate(phase.endDate)}</span>
                             )}
                             {phase.weightage && (
                               <span className="text-blue-600 dark:text-blue-400 font-semibold">

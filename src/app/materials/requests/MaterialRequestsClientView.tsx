@@ -37,6 +37,7 @@ import {
   GoodsReceiptModal,
   ApproveRejectButtons,
 } from "./RequestModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedMaterialRequestItem {
   id: string;
@@ -222,7 +223,7 @@ export default function MaterialRequestsClientView({
 
     const rows = filteredRequests.map((r) => [
       r.requestNo,
-      new Date(r.requestDate).toLocaleDateString(),
+      formatDeterministicDate(r.requestDate),
       r.status,
       r.project?.code || "N/A",
       `"${r.project?.name || "General Depot"}"`,
@@ -593,7 +594,7 @@ export default function MaterialRequestsClientView({
                                 {req.requestNo}
                               </div>
                               <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
-                                {new Date(req.requestDate).toLocaleDateString()}
+                                {formatDeterministicDate(req.requestDate)}
                               </div>
                             </td>
 
@@ -723,7 +724,7 @@ export default function MaterialRequestsClientView({
                               {req.project?.name || "General Central Inventory"}
                             </h4>
                             <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                              Date: {new Date(req.requestDate).toLocaleDateString()}
+                              Date: {formatDeterministicDate(req.requestDate)}
                             </p>
                           </div>
                           <span
@@ -831,7 +832,7 @@ export default function MaterialRequestsClientView({
                           {tx.voucherNo}
                         </div>
                         <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
-                          {new Date(tx.date).toLocaleDateString()}
+                          {formatDeterministicDate(tx.date)}
                         </div>
                       </td>
 
@@ -923,7 +924,7 @@ export default function MaterialRequestsClientView({
                           {tx.voucherNo}
                         </div>
                         <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
-                          {new Date(tx.date).toLocaleDateString()}
+                          {formatDeterministicDate(tx.date)}
                         </div>
                       </td>
 

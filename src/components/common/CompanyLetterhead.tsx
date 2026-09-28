@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface LetterheadSettings {
   companyNameEn?: string;
@@ -70,13 +71,7 @@ export function CompanyLetterhead({
   const fullLetterheadUrl =
     settings.fullLetterheadUrl || "/images/company/tnt-letterhead-full.png";
 
-  const formattedDate =
-    dateStr ||
-    new Date().toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+  const formattedDate = dateStr || formatDeterministicDate(new Date());
 
   // Reference & Date Block (Right Aligned per Official Ethiopian Letter Standard)
   const ReferenceAndDateBlock = (

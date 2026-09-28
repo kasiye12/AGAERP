@@ -40,6 +40,7 @@ import {
   ManageLifecycleModal,
   DepreciationScheduleModal,
 } from "./FixedAssetModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedFixedAsset {
   id: string;
@@ -227,8 +228,8 @@ export default function FixedAssetsClientView({
       `"${a.name}"`,
       a.category,
       `"${a.subCategory || "General"}"`,
-      new Date(a.purchaseDate).toLocaleDateString(),
-      a.serviceStart ? new Date(a.serviceStart).toLocaleDateString() : "",
+      formatDeterministicDate(a.purchaseDate),
+      a.serviceStart ? formatDeterministicDate(a.serviceStart) : "",
       a.cost,
       a.salvage,
       a.rate,
@@ -605,7 +606,7 @@ export default function FixedAssetsClientView({
                                 </div>
                                 <div className="text-[10px] text-gray-500 dark:text-gray-400 font-mono mt-0.5">
                                   {asset.assetCode} &bull; Acquired:{" "}
-                                  {new Date(asset.purchaseDate).toLocaleDateString()}
+                                  {formatDeterministicDate(asset.purchaseDate)}
                                 </div>
                               </div>
                             </div>

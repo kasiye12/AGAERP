@@ -39,6 +39,7 @@ import {
   UpdateShipmentModal,
   UpdateLCModal,
 } from "./ImportExportModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedShipment {
   id: string;
@@ -614,7 +615,7 @@ export function ImportExportClientView({
                             {lc.amount.toLocaleString()} {lc.currency}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
-                            {new Date(lc.issueDate).toLocaleDateString()}
+                            {formatDeterministicDate(lc.issueDate)}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
                             <span
@@ -624,7 +625,7 @@ export function ImportExportClientView({
                                   : ""
                               }
                             >
-                              {new Date(lc.expiryDate).toLocaleDateString()}
+                              {formatDeterministicDate(lc.expiryDate)}
                             </span>
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
@@ -703,13 +704,13 @@ export function ImportExportClientView({
                       <div className="flex justify-between">
                         <span>Issued:</span>
                         <span className="font-mono text-gray-800 dark:text-gray-200">
-                          {new Date(lc.issueDate).toLocaleDateString()}
+                          {formatDeterministicDate(lc.issueDate)}
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span>Expiry:</span>
                         <span className="font-mono text-gray-800 dark:text-gray-200 font-semibold">
-                          {new Date(lc.expiryDate).toLocaleDateString()}
+                          {formatDeterministicDate(lc.expiryDate)}
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -784,7 +785,7 @@ export function ImportExportClientView({
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
                           {shipment.eta
-                            ? new Date(shipment.eta).toLocaleDateString()
+                            ? formatDeterministicDate(shipment.eta)
                             : "—"}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
@@ -880,7 +881,7 @@ export function ImportExportClientView({
                       <span>Estimated Arrival:</span>
                       <span className="font-mono font-semibold text-gray-800 dark:text-gray-200">
                         {shipment.eta
-                          ? new Date(shipment.eta).toLocaleDateString()
+                          ? formatDeterministicDate(shipment.eta)
                           : "TBD"}
                       </span>
                     </div>

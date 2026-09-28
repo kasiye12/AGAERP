@@ -42,6 +42,7 @@ import {
   SubContractorStatusButton,
   DeleteSubContractorButton,
 } from "./SubContractorModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedPaymentCertificate {
   id: string;
@@ -734,7 +735,7 @@ export default function SubcontractorsClientView({
                           {sc.agreementDate && (
                             <span className="inline-flex items-center gap-1">
                               <Clock className="w-3.5 h-3.5 text-gray-400" />
-                              Executed: {new Date(sc.agreementDate).toLocaleDateString()}
+                              Executed: {formatDeterministicDate(sc.agreementDate)}
                             </span>
                           )}
                         </div>

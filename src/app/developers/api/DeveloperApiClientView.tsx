@@ -33,6 +33,7 @@ import {
   TestWebhookButton,
   EndpointTesterModal,
 } from "./DeveloperModals";
+import { formatDeterministicDate, formatDeterministicDateTime } from "@/lib/dateUtils";
 
 interface ApiTokenItem {
   id: string;
@@ -327,7 +328,7 @@ export function DeveloperApiClientView({
                           {t.name}
                         </div>
                         <div className="text-xs text-slate-400 font-mono">
-                          Created {new Date(t.createdAt).toLocaleDateString()}
+                          Created {formatDeterministicDate(t.createdAt)}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -367,11 +368,7 @@ export function DeveloperApiClientView({
                       <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
                         {t.lastUsedAt ? (
                           <span>
-                            {new Date(t.lastUsedAt).toLocaleDateString()} at{" "}
-                            {new Date(t.lastUsedAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                            {formatDeterministicDateTime(t.lastUsedAt)}
                           </span>
                         ) : (
                           <span className="text-slate-400 italic">Never</span>
@@ -466,7 +463,7 @@ export function DeveloperApiClientView({
                         </code>
                       </div>
                       <span className="font-mono text-[11px]">
-                        Registered {new Date(ep.createdAt).toLocaleDateString()}
+                        Registered {formatDeterministicDate(ep.createdAt)}
                       </span>
                     </div>
 

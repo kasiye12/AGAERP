@@ -37,6 +37,7 @@ import {
   QuickStatusButton,
   MilestoneToggle,
 } from "./BidModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface BidItemData {
   id: string;
@@ -534,7 +535,7 @@ export function BidsClientView({
                           </td>
                           <td className="py-3 px-4">
                             <span className="font-semibold text-gray-900 dark:text-white block">
-                              {deadline.toLocaleDateString()}
+                              {formatDeterministicDate(deadline)}
                             </span>
                             <span className="text-[10px] text-gray-500">
                               {bid.status === "WON" || bid.status === "LOST" ? (
@@ -648,7 +649,7 @@ export function BidsClientView({
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-gray-400" />
-                          <span>Deadline: {deadline.toLocaleDateString()}</span>
+                          <span>Deadline: {formatDeterministicDate(deadline)}</span>
                           <span className="text-[10px] text-amber-600 font-semibold ml-1">
                             ({daysDiff > 0 ? `${daysDiff}d left` : "Elapsed"})
                           </span>

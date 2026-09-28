@@ -31,6 +31,7 @@ import {
   DriverOption,
 } from "./FleetModals";
 import { AddVehicleModal, AddDriverModal } from "./dispatch/DispatchModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedVehicle {
   id: string;
@@ -482,7 +483,7 @@ export default function FleetClientView({
                                 {vehicle.lastTrip.destination}
                               </span>
                               <span className="text-[10px] text-gray-400 font-mono">
-                                {new Date(vehicle.lastTrip.departureTime).toLocaleDateString()}
+                                {formatDeterministicDate(vehicle.lastTrip.departureTime)}
                               </span>
                             </div>
                             <p className="text-gray-600 dark:text-gray-400 text-[11px] line-clamp-1">

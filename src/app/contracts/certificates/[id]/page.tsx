@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export default async function CertificateDetailPage({
   params,
@@ -73,7 +74,7 @@ export default async function CertificateDetailPage({
         const amt = Number(c.amount);
         return {
           no: idx + 1,
-          date: new Date().toLocaleDateString("en-GB"),
+          date: formatDeterministicDate(new Date()),
           withoutVat: amt,
           withVat: amt * 1.15,
         };

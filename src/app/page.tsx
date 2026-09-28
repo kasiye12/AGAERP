@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ProjectBudgetChart, EquipmentStatusChart } from "@/components/dashboard/Charts";
+import { formatDeterministicTime } from "@/lib/dateUtils";
 import Link from "next/link";
 import {
   Briefcase,
@@ -449,10 +450,7 @@ export default async function Dashboard() {
                   </div>
 
                   <span className="text-[11px] font-mono text-slate-400 shrink-0">
-                    {new Date(log.timestamp).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {formatDeterministicTime(log.timestamp)}
                   </span>
                 </div>
               ))

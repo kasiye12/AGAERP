@@ -37,6 +37,7 @@ import {
   DeleteApplicantButton,
 } from "./RecruitmentModals";
 import { updateJobPostingStatus } from "./actions";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 interface Applicant {
   id: string;
@@ -440,7 +441,7 @@ export function RecruitmentClientView({
                               </span>
                               <span className="flex items-center">
                                 <Calendar className="w-3.5 h-3.5 mr-1 text-slate-400" />
-                                Posted {new Date(job.postedDate).toLocaleDateString()}
+                                Posted {formatDeterministicDate(job.postedDate)}
                               </span>
                             </div>
                           </div>
@@ -549,7 +550,7 @@ export function RecruitmentClientView({
                         {job.applicants.length}
                       </td>
                       <td className="py-3 px-4 text-slate-500 dark:text-slate-400">
-                        {new Date(job.postedDate).toLocaleDateString()}
+                        {formatDeterministicDate(job.postedDate)}
                       </td>
                       <td className="py-3 px-4">
                         <span
@@ -734,7 +735,7 @@ export function RecruitmentClientView({
                       )}
                     </td>
                     <td className="py-3 px-4 text-slate-500 dark:text-slate-400">
-                      {new Date(app.appliedAt).toLocaleDateString()}
+                      {formatDeterministicDate(app.appliedAt)}
                     </td>
                     <td className="py-3 px-4">
                       <span

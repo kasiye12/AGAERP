@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ShieldCheck, Scale, Calculator } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export default async function PurchaseOrderDetailPage({
   params,
@@ -105,11 +106,7 @@ export default async function PurchaseOrderDetailPage({
       <div className="flex justify-center">
         <CompanyLetterhead
           referenceNo={po.poNumber}
-          dateStr={po.orderDate.toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })}
+          dateStr={formatDeterministicDate(po.orderDate)}
           settings={letterheadSettings}
           className="print:shadow-none print:border-none"
         >
@@ -168,11 +165,7 @@ export default async function PurchaseOrderDetailPage({
                 </p>
                 <p>
                   <span className="text-gray-500 font-medium">Order Date:</span>{" "}
-                  {po.orderDate.toLocaleDateString("en-US", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
+                  {formatDeterministicDate(po.orderDate)}
                 </p>
                 <p>
                   <span className="text-gray-500 font-medium">Destination Project:</span>{" "}

@@ -18,6 +18,7 @@ import {
   Send,
 } from "lucide-react";
 import { ApprovalButtons, BatchApproveButton } from "./ApprovalButtons";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export default async function ApprovalsPage({
   searchParams,
@@ -318,42 +319,42 @@ export default async function ApprovalsPage({
                     ref = item.certificateNo;
                     entity = item.subContractor?.name || "Subcontractor";
                     proj = item.subContractor?.project?.name || "Civil Project";
-                    date = new Date().toLocaleDateString();
+                    date = formatDeterministicDate(new Date());
                     details = item.description;
                     amountDisplay = `${Number(item.amount).toLocaleString()} ETB`;
                   } else if (type === "CLAIM") {
                     ref = item.claimNumber;
                     entity = `${item.employee.firstName} ${item.employee.lastName} (${item.employee.employeeCode})`;
                     proj = `${item.facility.name} • ${item.claimType.replace("_", " ")}`;
-                    date = new Date(item.filingDate).toLocaleDateString();
+                    date = formatDeterministicDate(item.filingDate);
                     details = item.description;
                     amountDisplay = `${Number(item.amountClaimed).toLocaleString()} ETB`;
                   } else if (type === "MATERIAL") {
                     ref = item.requestNo;
                     entity = `${item.requestor.firstName} ${item.requestor.lastName}`;
                     proj = item.project?.name || "Depot Stock";
-                    date = new Date(item.requestDate).toLocaleDateString();
+                    date = formatDeterministicDate(item.requestDate);
                     details = `${item.items?.length || 0} Material Items`;
                     amountDisplay = item.status;
                   } else if (type === "PO") {
                     ref = item.poNumber;
                     entity = item.supplier?.name || "Supplier";
                     proj = item.project?.name || "General Stock";
-                    date = new Date(item.orderDate).toLocaleDateString();
+                    date = formatDeterministicDate(item.orderDate);
                     details = "Material Purchase Order";
                     amountDisplay = `${Number(item.totalAmount).toLocaleString()} ETB`;
                   } else if (type === "LEAVE") {
                     ref = `LV-${item.id.slice(-6)}`;
                     entity = `${item.employee.firstName} ${item.employee.lastName}`;
                     proj = item.employee.department || "Corporate";
-                    date = `${new Date(item.startDate).toLocaleDateString()} - ${new Date(item.endDate).toLocaleDateString()}`;
+                    date = `${formatDeterministicDate(item.startDate)} - ${formatDeterministicDate(item.endDate)}`;
                     details = `${item.days} Days • ${item.leaveType}`;
                     amountDisplay = `${item.days} Workdays`;
                   } else if (type === "JOB_CARD") {
                     ref = item.jobNumber;
                     entity = item.equipment?.name || "Machinery";
                     proj = item.maintenanceType;
-                    date = new Date(item.openedDate).toLocaleDateString();
+                    date = formatDeterministicDate(item.openedDate);
                     details = item.description;
                     amountDisplay = "Maintenance Order";
                   }

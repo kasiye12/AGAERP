@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Lock,
 } from "lucide-react";
+import { formatDeterministicDateTime } from "@/lib/dateUtils";
 
 export interface AuditLogRecord {
   id: string;
@@ -106,7 +107,7 @@ export function AuditDetailModal({
             <div>
               <span className="text-slate-500 dark:text-slate-400 block font-medium">Timestamp</span>
               <span className="font-semibold text-slate-900 dark:text-white font-mono">
-                {new Date(log.timestamp).toLocaleDateString()} {new Date(log.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                {formatDeterministicDateTime(log.timestamp)}
               </span>
             </div>
 

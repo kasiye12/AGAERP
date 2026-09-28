@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { NewPOModal } from "./orders/POModals";
 import { RegisterVendorModal } from "./vendors/VendorModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SupplierData {
   id: string;
@@ -184,7 +185,7 @@ export function ProcurementClientView({
 
     const rows = filteredOrders.map((po) => [
       `"${po.poNumber}"`,
-      `"${new Date(po.orderDate).toLocaleDateString()}"`,
+      `"${formatDeterministicDate(po.orderDate)}"`,
       `"${po.supplierName.replace(/"/g, '""')}"`,
       `"${po.supplierTin || "N/A"}"`,
       `"${po.projectCode || "Central Logistics Depot"}"`,
@@ -550,7 +551,7 @@ export function ProcurementClientView({
                             {po.poNumber}
                           </span>
                           <span className="text-[10px] text-gray-400 font-mono">
-                            {new Date(po.orderDate).toLocaleDateString()}
+                            {formatDeterministicDate(po.orderDate)}
                           </span>
                         </td>
                         <td className="py-3 px-4">
@@ -642,7 +643,7 @@ export function ProcurementClientView({
                     </h3>
                     <p className="text-[10px] text-gray-400 mt-0.5">
                       Destination: {po.projectCode || "Central Logistics Depot"} • Date:{" "}
-                      {new Date(po.orderDate).toLocaleDateString()}
+                      {formatDeterministicDate(po.orderDate)}
                     </p>
 
                     <div className="mt-3 p-2.5 bg-gray-50 dark:bg-slate-850 rounded-lg text-xs">

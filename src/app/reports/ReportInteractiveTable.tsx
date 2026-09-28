@@ -18,6 +18,7 @@ import {
   Clock,
   ShieldCheck,
 } from "lucide-react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export function ReportInteractiveTable({
   domain,
@@ -541,7 +542,7 @@ export function ReportInteractiveTable({
                         </Link>
                       </td>
                       <td className="py-2.5 px-3.5 font-mono text-gray-500">
-                        {new Date(po.orderDate).toLocaleDateString()}
+                        {formatDeterministicDate(po.orderDate)}
                       </td>
                       <td className="py-2.5 px-3.5 font-medium text-gray-900 dark:text-white">
                         {po.supplier?.name || "Direct Supplier"}

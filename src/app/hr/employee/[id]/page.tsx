@@ -30,6 +30,7 @@ import {
   EmployeeModalData,
 } from "@/app/hr/directory/EmployeeModals";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -575,7 +576,7 @@ export default async function EmployeeFilePage({
                       {l.subject}
                     </td>
                     <td className="py-2.5 px-3 text-gray-500">
-                      {l.dateEt || new Date(l.date).toLocaleDateString()}
+                      {l.dateEt || formatDeterministicDate(l.date)}
                     </td>
                     <td className="py-2.5 px-3 text-gray-600 dark:text-gray-400">
                       {l.signatoryName}

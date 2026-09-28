@@ -22,6 +22,7 @@ import {
   FindingStatusActions,
   PlanStatusButton,
 } from "./AuditModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -258,8 +259,8 @@ export default async function AuditPage() {
                           <div className="flex items-center gap-1">
                             <Calendar className="w-3.5 h-3.5 text-gray-400" />
                             <span>
-                              {new Date(plan.startDate).toLocaleDateString()} &ndash;{" "}
-                              {new Date(plan.endDate).toLocaleDateString()}
+                              {formatDeterministicDate(plan.startDate)} &ndash;{" "}
+                              {formatDeterministicDate(plan.endDate)}
                             </span>
                           </div>
                           <span>&bull;</span>

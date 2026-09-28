@@ -20,6 +20,7 @@ import {
   dismissSystemAlert,
   clearAllSystemAlerts
 } from "@/app/notifications/actions";
+import { formatDeterministicTime } from "@/lib/dateUtils";
 
 export function NotificationsBell() {
   const [isOpen, setIsOpen] = useState(false);
@@ -241,10 +242,7 @@ export function NotificationsBell() {
                         Action item <ExternalLink className="w-2.5 h-2.5 ml-1" />
                       </Link>
                       <span className="text-[10px] text-gray-400">
-                        {new Date(item.timestamp).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit"
-                        })}
+                        {formatDeterministicTime(item.timestamp)}
                       </span>
                     </div>
                   </div>

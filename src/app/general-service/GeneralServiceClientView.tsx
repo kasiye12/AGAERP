@@ -45,6 +45,7 @@ import {
   NewFacilityRequestModal,
   UpdateTicketStatusButton,
 } from "./facilities/FacilitiesModals";
+import { formatDeterministicDate, formatDeterministicTime } from "@/lib/dateUtils";
 
 export interface FacilityRequest {
   id: string;
@@ -236,7 +237,7 @@ export function GeneralServiceClientView({
         `"${r.title.replace(/"/g, '""')}"`,
         `"${r.category}"`,
         `"N/A"`,
-        `"${new Date(r.createdAt).toLocaleDateString()}"`,
+        `"${formatDeterministicDate(r.createdAt)}"`,
         `"${r.status}"`,
       ]);
     });
@@ -248,7 +249,7 @@ export function GeneralServiceClientView({
         `"${b.utilityType} (${b.billingPeriod})"`,
         `"Municipal Utility"`,
         `"${b.amount.toFixed(2)} ETB"`,
-        `"${new Date(b.dueDate).toLocaleDateString()}"`,
+        `"${formatDeterministicDate(b.dueDate)}"`,
         `"${b.isPaid ? "PAID" : "UNPAID"}"`,
       ]);
     });
@@ -260,7 +261,7 @@ export function GeneralServiceClientView({
         `"${s.staff.firstName} ${s.staff.lastName} @ ${s.location}"`,
         `"${s.staff.role}"`,
         `"${s.shiftType}"`,
-        `"${new Date(s.startTime).toLocaleDateString()}"`,
+        `"${formatDeterministicDate(s.startTime)}"`,
         `"${s.status}"`,
       ]);
     });
@@ -614,7 +615,7 @@ export function GeneralServiceClientView({
                           {req.requestor.firstName} {req.requestor.lastName}
                         </td>
                         <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono">
-                          {new Date(req.createdAt).toLocaleDateString()}
+                          {formatDeterministicDate(req.createdAt)}
                         </td>
                         <td className="py-3 px-4">
                           <span
@@ -677,7 +678,7 @@ export function GeneralServiceClientView({
                       <span>
                         Req: {req.requestor.firstName} {req.requestor.lastName}
                       </span>
-                      <span>{new Date(req.createdAt).toLocaleDateString()}</span>
+                      <span>{formatDeterministicDate(req.createdAt)}</span>
                     </div>
                   </div>
 
@@ -767,7 +768,7 @@ export function GeneralServiceClientView({
                         {bill.billingPeriod}
                       </td>
                       <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono">
-                        {new Date(bill.dueDate).toLocaleDateString()}
+                        {formatDeterministicDate(bill.dueDate)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
                         {bill.amount.toLocaleString(undefined, {
@@ -865,15 +866,7 @@ export function GeneralServiceClientView({
                       </span>
                     </td>
                     <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono">
-                      {new Date(shift.startTime).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      -{" "}
-                      {new Date(shift.endTime).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatDeterministicTime(shift.startTime)} - {formatDeterministicTime(shift.endTime)}
                     </td>
                     <td className="py-3 px-4">
                       <span

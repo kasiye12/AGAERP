@@ -29,6 +29,7 @@ import {
   Gauge,
   Info,
 } from "lucide-react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedContract {
   id: string;
@@ -1275,8 +1276,8 @@ export default function AnalyticsClientView({
                           {t.assignedTo || "Unassigned"}
                         </td>
                         <td className="py-3 px-3 text-gray-600 dark:text-gray-400 font-mono text-[11px]">
-                          {t.startDate ? new Date(t.startDate).toLocaleDateString() : "TBD"} –{" "}
-                          {t.endDate ? new Date(t.endDate).toLocaleDateString() : "TBD"}
+                          {t.startDate ? formatDeterministicDate(t.startDate) : "TBD"} –{" "}
+                          {t.endDate ? formatDeterministicDate(t.endDate) : "TBD"}
                         </td>
                         <td className="py-3 px-3 text-center">
                           <span

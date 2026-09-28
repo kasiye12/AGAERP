@@ -39,6 +39,7 @@ import {
   AdjudicateClaimModal,
   AddFacilityModal,
 } from "./HealthModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedFacility {
   id: string;
@@ -578,7 +579,7 @@ export function HealthClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
-                          {new Date(claim.incidentDate).toLocaleDateString()}
+                          {formatDeterministicDate(claim.incidentDate)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
                           {claim.amountClaimed.toLocaleString()} ETB
@@ -690,7 +691,7 @@ export function HealthClientView({
 
                   <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs text-gray-500">
                     <span>
-                      Incident: {new Date(claim.incidentDate).toLocaleDateString()}
+                      Incident: {formatDeterministicDate(claim.incidentDate)}
                     </span>
                     <AdjudicateClaimModal
                       claimId={claim.id}

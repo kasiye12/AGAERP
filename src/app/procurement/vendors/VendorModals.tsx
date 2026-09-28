@@ -33,6 +33,7 @@ import {
   History,
   FileCheck,
 } from "lucide-react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface EvaluationItem {
   id: string;
@@ -883,7 +884,7 @@ export function VendorScorecardModal({ vendor }: { vendor: VendorModalData }) {
                 </div>
                 <span className="text-[10px] text-gray-400 block mt-1">
                   {vendor.taxClearanceExpiry
-                    ? `Exp: ${new Date(vendor.taxClearanceExpiry).toLocaleDateString()}`
+                    ? `Exp: ${formatDeterministicDate(vendor.taxClearanceExpiry)}`
                     : "No certificate uploaded"}
                 </span>
               </div>
@@ -916,7 +917,7 @@ export function VendorScorecardModal({ vendor }: { vendor: VendorModalData }) {
                             {ev.reviewPeriod} Performance Audit
                           </span>
                           <span className="block text-[11px] text-gray-500">
-                            Evaluated by {ev.evaluatorName} • {new Date(ev.createdAt).toLocaleDateString()}
+                            Evaluated by {ev.evaluatorName} • {formatDeterministicDate(ev.createdAt)}
                           </span>
                         </div>
                         <div className="text-right">

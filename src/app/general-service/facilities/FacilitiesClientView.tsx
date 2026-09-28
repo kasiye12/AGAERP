@@ -46,6 +46,7 @@ import {
   NewFacilityRequestModal,
   UpdateTicketStatusButton,
 } from "./FacilitiesModals";
+import { formatDeterministicDate, formatDeterministicTime } from "@/lib/dateUtils";
 
 export interface SerializedFacilityRequest {
   id: string;
@@ -721,7 +722,7 @@ export function FacilitiesClientView({
                             : "Staff Member"}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
-                          {new Date(ticket.createdAt).toLocaleDateString()}
+                          {formatDeterministicDate(ticket.createdAt)}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span
@@ -800,7 +801,7 @@ export function FacilitiesClientView({
                         </strong>
                       </span>
                       <span className="font-mono text-[11px]">
-                        {new Date(ticket.createdAt).toLocaleDateString()}
+                        {formatDeterministicDate(ticket.createdAt)}
                       </span>
                     </div>
                   </div>
@@ -852,7 +853,7 @@ export function FacilitiesClientView({
                         {bill.billingPeriod}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
-                        {new Date(bill.dueDate).toLocaleDateString()}
+                        {formatDeterministicDate(bill.dueDate)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
                         {bill.amount.toLocaleString()} ETB
@@ -1000,15 +1001,7 @@ export function FacilitiesClientView({
                         </span>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
-                        {new Date(shift.startTime).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}{" "}
-                        -{" "}
-                        {new Date(shift.endTime).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
+                        {formatDeterministicTime(shift.startTime)} - {formatDeterministicTime(shift.endTime)}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span

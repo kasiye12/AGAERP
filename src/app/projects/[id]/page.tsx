@@ -29,6 +29,7 @@ import {
   ProjectStatusButton,
   DeleteProjectButton,
 } from "../ProjectModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -201,11 +202,11 @@ export default async function ProjectDetailsPage({
                 <Calendar className="w-4 h-4 text-gray-400" />
                 <span>
                   {project.startDate
-                    ? new Date(project.startDate).toLocaleDateString()
+                    ? formatDeterministicDate(project.startDate)
                     : "TBD"}{" "}
                   &rarr;{" "}
                   {project.endDate
-                    ? new Date(project.endDate).toLocaleDateString()
+                    ? formatDeterministicDate(project.endDate)
                     : "TBD"}
                 </span>
               </div>
@@ -607,7 +608,7 @@ export default async function ProjectDetailsPage({
                   className="p-3 bg-gray-50 dark:bg-slate-850 rounded-lg border border-gray-100 dark:border-slate-800 text-xs"
                 >
                   <div className="flex justify-between items-center text-[11px] text-gray-400">
-                    <span>{new Date(pr.reportDate).toLocaleDateString()}</span>
+                    <span>{formatDeterministicDate(pr.reportDate)}</span>
                     <span className="font-mono font-bold text-emerald-600">
                       {pr.completionLevel ? `${pr.completionLevel}%` : "Recorded"}
                     </span>
@@ -654,7 +655,7 @@ export default async function ProjectDetailsPage({
                       {qi.inspectionType.replace(/_/g, " ")}
                     </span>
                     <span className="text-[10px] text-gray-400">
-                      {new Date(qi.date).toLocaleDateString()} • {qi.inspector}
+                      {formatDeterministicDate(qi.date)} • {qi.inspector}
                     </span>
                   </div>
                   <span

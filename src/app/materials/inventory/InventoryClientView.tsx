@@ -43,6 +43,7 @@ import {
   TransferMaterialModal,
   ReturnMaterialModal,
 } from "./InventoryModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface MaterialItemData {
   id: string;
@@ -982,7 +983,7 @@ export function InventoryClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-gray-600 dark:text-gray-400 font-mono">
-                          {new Date(tx.date).toLocaleDateString()}
+                          {formatDeterministicDate(tx.date)}
                         </td>
                         <td className="py-3 px-4">
                           <span className="font-semibold text-gray-900 dark:text-white block">

@@ -37,6 +37,7 @@ import {
   DeletePhaseButton,
   NewTaskModal,
 } from "./PhaseModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedTask {
   id: string;
@@ -701,7 +702,7 @@ export function PhasesClientView({ project }: PhasesClientViewProps) {
                           <span className="inline-flex items-center gap-1">
                             <Calendar className="w-3.5 h-3.5 text-gray-400" />
                             Start:{" "}
-                            {new Date(phase.startDate).toLocaleDateString()}
+                            {formatDeterministicDate(phase.startDate)}
                           </span>
                         )}
 
@@ -709,7 +710,7 @@ export function PhasesClientView({ project }: PhasesClientViewProps) {
                           <span className="inline-flex items-center gap-1">
                             <Clock className="w-3.5 h-3.5 text-gray-400" />
                             Target:{" "}
-                            {new Date(phase.endDate).toLocaleDateString()}
+                            {formatDeterministicDate(phase.endDate)}
                           </span>
                         )}
 
@@ -912,11 +913,11 @@ export function PhasesClientView({ project }: PhasesClientViewProps) {
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
                             {task.startDate
-                              ? new Date(task.startDate).toLocaleDateString()
+                              ? formatDeterministicDate(task.startDate)
                               : "—"}{" "}
                             {" → "}
                             {task.endDate
-                              ? new Date(task.endDate).toLocaleDateString()
+                              ? formatDeterministicDate(task.endDate)
                               : "—"}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">

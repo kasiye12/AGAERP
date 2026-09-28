@@ -36,6 +36,7 @@ import {
   LogRentalModal,
   DemobilizeButton,
 } from "./DeploymentModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedDeployment {
   id: string;
@@ -219,9 +220,9 @@ export default function DeploymentClientView({
       `"${d.project.name}"`,
       `"${d.project.location || "Addis Ababa"}"`,
       d.status,
-      new Date(d.deployDate).toLocaleDateString(),
-      d.transferDate ? new Date(d.transferDate).toLocaleDateString() : "",
-      d.returnDate ? new Date(d.returnDate).toLocaleDateString() : "",
+      formatDeterministicDate(d.deployDate),
+      d.transferDate ? formatDeterministicDate(d.transferDate) : "",
+      d.returnDate ? formatDeterministicDate(d.returnDate) : "",
       d.meterReading || "0",
       d.rentalRate || "0",
       d.rentalRate && Number(d.rentalRate) > 0 ? "Commercial Subcontract" : "Internal Cost Center",
@@ -639,7 +640,7 @@ export default function DeploymentClientView({
 
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <div className="font-medium text-gray-900 dark:text-white">
-                                {new Date(dep.deployDate).toLocaleDateString()}
+                                {formatDeterministicDate(dep.deployDate)}
                               </div>
                               <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5">
                                 {daysOnSite} days on site
@@ -752,7 +753,7 @@ export default function DeploymentClientView({
                               <Calendar className="w-3.5 h-3.5 text-blue-500" /> Mobilized:
                             </span>
                             <span className="font-medium text-gray-900 dark:text-white">
-                              {new Date(dep.deployDate).toLocaleDateString()} ({daysOnSite}d)
+                              {formatDeterministicDate(dep.deployDate)} ({daysOnSite}d)
                             </span>
                           </div>
 
@@ -875,17 +876,17 @@ export default function DeploymentClientView({
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap text-gray-700 dark:text-gray-300 font-medium">
-                        {new Date(dep.deployDate).toLocaleDateString()}
+                        {formatDeterministicDate(dep.deployDate)}
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {dep.transferDate ? (
                           <div className="text-orange-600 dark:text-orange-400 font-semibold">
-                            Transferred: {new Date(dep.transferDate).toLocaleDateString()}
+                            Transferred: {formatDeterministicDate(dep.transferDate)}
                           </div>
                         ) : dep.returnDate ? (
                           <div className="text-gray-600 dark:text-gray-300 font-medium">
-                            Returned: {new Date(dep.returnDate).toLocaleDateString()}
+                            Returned: {formatDeterministicDate(dep.returnDate)}
                           </div>
                         ) : (
                           <span className="text-gray-400 italic">&mdash;</span>

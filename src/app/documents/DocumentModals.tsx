@@ -28,6 +28,7 @@ import {
   Briefcase,
   FileCheck,
 } from "lucide-react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 const DOCUMENT_TYPES = [
   { value: "DRAWING", label: "Drawing / Blueprint (CAD)", icon: FileCode },
@@ -560,7 +561,7 @@ export function DocumentPreviewModal({
                 <div>
                   <span className="text-slate-400 block font-medium">Issue Date</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {new Date(document.issueDate).toLocaleDateString()}
+                    {formatDeterministicDate(document.issueDate)}
                   </span>
                 </div>
 

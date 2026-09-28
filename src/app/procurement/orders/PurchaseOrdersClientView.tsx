@@ -38,6 +38,7 @@ import {
   GenerateRFQModal,
   UpdatePOStatusButton,
 } from "./POModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedPOLine {
   id: string;
@@ -591,7 +592,7 @@ export function PurchaseOrdersClientView({
                           {po.projectName}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
-                          {new Date(po.orderDate).toLocaleDateString()}
+                          {formatDeterministicDate(po.orderDate)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
                           {po.totalAmount.toLocaleString()} ETB
@@ -689,7 +690,7 @@ export function PurchaseOrdersClientView({
                       <div className="flex justify-between">
                         <span className="text-gray-500">Order Date:</span>
                         <span className="font-mono text-gray-800 dark:text-gray-200">
-                          {new Date(po.orderDate).toLocaleDateString()}
+                          {formatDeterministicDate(po.orderDate)}
                         </span>
                       </div>
                     </div>
@@ -778,7 +779,7 @@ export function PurchaseOrdersClientView({
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">
-                        Project: {rfq.projectName} • Date: {new Date(rfq.orderDate).toLocaleDateString()}
+                        Project: {rfq.projectName} • Date: {formatDeterministicDate(rfq.orderDate)}
                       </p>
                     </div>
 

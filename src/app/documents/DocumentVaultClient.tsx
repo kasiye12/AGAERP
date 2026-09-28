@@ -34,6 +34,7 @@ import {
   DeleteDocumentButton,
   DocumentRecordData,
 } from "./DocumentModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 interface Props {
   documents: DocumentRecordData[];
@@ -403,7 +404,7 @@ export function DocumentVaultClient({ documents }: Props) {
                               <Calendar className="w-3.5 h-3.5" /> Issued:
                             </span>
                             <span className="font-semibold text-slate-800 dark:text-slate-200">
-                              {new Date(doc.issueDate).toLocaleDateString()}
+                              {formatDeterministicDate(doc.issueDate)}
                             </span>
                           </div>
                         </div>
@@ -484,7 +485,7 @@ export function DocumentVaultClient({ documents }: Props) {
                         {doc.department}
                       </td>
                       <td className="py-3 px-4 text-slate-500 dark:text-slate-400">
-                        {new Date(doc.issueDate).toLocaleDateString()}
+                        {formatDeterministicDate(doc.issueDate)}
                       </td>
                       <td className="py-3 px-4">
                         <span
@@ -568,7 +569,7 @@ export function DocumentVaultClient({ documents }: Props) {
                   <div>
                     <span className="text-slate-400 block">Registration Date:</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {new Date(c.issueDate).toLocaleDateString()}
+                      {formatDeterministicDate(c.issueDate)}
                     </span>
                   </div>
                 </div>

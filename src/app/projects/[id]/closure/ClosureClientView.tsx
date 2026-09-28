@@ -45,6 +45,7 @@ import {
   FinalAcceptanceModal,
   DemobilizationModal,
 } from "./ClosureModals";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedSnagItem {
   id: string;
@@ -772,7 +773,7 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                   </span>
                   <span className="font-semibold text-gray-800 dark:text-gray-200">
                     {closure?.substantialDate
-                      ? new Date(closure.substantialDate).toLocaleDateString()
+                      ? formatDeterministicDate(closure.substantialDate)
                       : "Not Certified"}
                   </span>
                 </div>
@@ -891,7 +892,7 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                           </span>
                           <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                             Inspector: <strong>{qa.inspector}</strong> •{" "}
-                            {new Date(qa.date).toLocaleDateString()}
+                            {formatDeterministicDate(qa.date)}
                           </p>
                         </div>
                         <span
@@ -1095,7 +1096,7 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
                           {snag.dueDate
-                            ? new Date(snag.dueDate).toLocaleDateString()
+                            ? formatDeterministicDate(snag.dueDate)
                             : "—"}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
@@ -1186,7 +1187,7 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                       {snag.dueDate && (
                         <p>
                           <strong>Due:</strong>{" "}
-                          {new Date(snag.dueDate).toLocaleDateString()}
+                          {formatDeterministicDate(snag.dueDate)}
                         </p>
                       )}
                     </div>

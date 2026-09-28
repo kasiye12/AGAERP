@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { CompanyLetterhead, LetterheadSettings } from "@/components/common/CompanyLetterhead";
 import { createOfficialLetter, deleteOfficialLetter } from "./actions";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedEmployee {
   id: string;
@@ -624,7 +625,7 @@ export function OfficialLettersClientView({
                         {l.subject}
                       </td>
                       <td className="py-3 px-3 font-mono text-gray-500 dark:text-gray-400">
-                        {l.dateEt || new Date(l.date).toLocaleDateString()}
+                        {l.dateEt || formatDeterministicDate(l.date)}
                       </td>
                       <td className="py-3 px-3 text-gray-600 dark:text-gray-400">
                         {l.signatoryName}

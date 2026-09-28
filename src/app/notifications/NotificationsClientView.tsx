@@ -30,6 +30,7 @@ import {
   DismissAlertButton,
   ClearAllAlertsButton,
 } from "./NotificationModals";
+import { formatDeterministicDateTime } from "@/lib/dateUtils";
 
 interface ProjectOption {
   id: string;
@@ -408,11 +409,7 @@ export function NotificationsClientView({
                             {alert.type}
                           </span>
                           <span className="text-xs text-slate-400 dark:text-slate-500">
-                            • {new Date(alert.timestamp).toLocaleDateString()} at{" "}
-                            {new Date(alert.timestamp).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                            • {formatDeterministicDateTime(alert.timestamp)}
                           </span>
                         </div>
                         <p className="text-sm text-slate-600 dark:text-slate-300">

@@ -13,6 +13,7 @@ import {
   Flag,
   Circle,
 } from "lucide-react";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 interface TaskItem {
   id: string;
@@ -123,8 +124,8 @@ export function TaskList({
                     {task.startDate && (
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="w-3 h-3 text-gray-400" />
-                        {new Date(task.startDate).toLocaleDateString()}
-                        {task.endDate && ` - ${new Date(task.endDate).toLocaleDateString()}`}
+                        {formatDeterministicDate(task.startDate)}
+                        {task.endDate && ` - ${formatDeterministicDate(task.endDate)}`}
                       </span>
                     )}
                   </div>
