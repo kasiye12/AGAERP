@@ -13,6 +13,10 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   HelpCircle,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
 } from "lucide-react";
 import {
   computeEthiopianTax,
@@ -118,6 +122,7 @@ export function StaffPayrollSheet({
   const [dataSource, setDataSource] = useState<"tnt_sample" | "live_data">(
     initialRows && initialRows.length > 0 ? "live_data" : "tnt_sample"
   );
+  const [sampleRows, setSampleRows] = useState<SheetPayrollRow[]>(TNT_AMBO_SAMPLE_ROWS);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [projectTitle, setProjectTitle] = useState(projectName);
@@ -125,12 +130,25 @@ export function StaffPayrollSheet({
   const [showTaxSchedule, setShowTaxSchedule] = useState(true);
   const [selectedDrilldown, setSelectedDrilldown] = useState<SheetPayrollRow | null>(null);
 
+  // Dynamic Add Staff State
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [newStaff, setNewStaff] = useState({
+    name: "",
+    basicSalary: 25000,
+    workingDays: 30,
+    transportationAllowance: 2200,
+    ot: 0,
+    respoAllowance: 3000,
+    loan: 0,
+    signature: "",
+  });
+
   const rows = useMemo(() => {
     if (dataSource === "tnt_sample" || !initialRows || initialRows.length === 0) {
-      return TNT_AMBO_SAMPLE_ROWS;
+      return sampleRows;
     }
     return initialRows;
-  }, [dataSource, initialRows]);
+  }, [dataSource, initialRows, sampleRows]);
 
   // Recalculate row totals
   const totals = useMemo(() => {
@@ -180,6 +198,137 @@ export function StaffPayrollSheet({
     }
   };
 
+  const handleAddStaff = (e: React.FormEvent) => {
+    e.preventDefault();
+    const monthlyPay = Math.round(((newStaff.basicSalary / 30) * newStaff.workingDays) * 100) / 100;
+    const taxableEarning = monthlyPay + newStaff.respoAllowance + newStaff.ot;
+    const grossSalary = taxableEarning + newStaff.transportationAllowance;
+    const taxResult = computeEthiopianTax(taxableEarning, 0, 0, taxScale);
+    const incomeTax = taxResult.incomeTax;
+    const pensionEmployee7 = Math.round(newStaff.basicSalary * 0.07 * 100) / 100;
+    const pensionCompany11 = Math.round(newStaff.basicSalary * 0.11 * 100) / 100;
+    const totalDeduction = Math.round((incomeTax + pensionEmployee7 + newStaff.loan) * 100) / 100;
+    const netPay = Math.round((grossSalary - totalDeduction) * 100) / 100;
+
+    const initials = newStaff.signature || (newStaff.name ? newStaff.name.split(" ").map((w) => w[0]).join(".") : "S.M.");
+
+    const newRow: SheetPayrollRow = {
+      no: rows.length + 1,
+      name: newStaff.name.trim() || `Staff Member #${rows.length + 1}`,
+      basicSalary: newStaff.basicSalary,
+      workingDays: newStaff.workingDays,
+      monthlyPay,
+      transportationAllowance: newStaff.transportationAllowance,
+      ot: newStaff.ot,
+      respoAllowance: newStaff.respoAllowance,
+      taxableEarning,
+      grossSalary,
+      incomeTax,
+      pensionEmployee7,
+      pensionCompany11,
+      loan: newStaff.loan,
+      totalDeduction,
+      netPay,
+      signature: initials,
+    };
+
+    setSampleRows((prev) => [...prev, newRow]);
+    setIsAddModalOpen(false);
+    setNewStaff({
+      name: "",
+      basicSalary: 25000,
+      workingDays: 30,
+      transportationAllowance: 2200,
+      ot: 0,
+      respoAllowance: 3000,
+      loan: 0,
+      signature: "",
+    });
+  };
+
+  const handleDeleteRow = (rowNo: number) => {
+    setSampleRows((prev) => {
+      const filtered = prev.filter((r) => r.no !== rowNo);
+      return filtered.map((r, idx) => ({ ...r, no: idx + 1 }));
+    });
+  };
+
+  const handleResetSample = () => {
+    setSampleRows(TNT_AMBO_SAMPLE_ROWS);
+  };
+
+  const handleExportCSV = () => {
+    const metaLines = [
+      `"Company Name:","ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች (TNT CONSTRUCTION AND TRADING)",,,,,,"Page №:","Page 1 of 1",,"Issue №:","1"`,
+      `"Title:","STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)"`,
+      `"Project:","${projectTitle.replace(/"/g, '""')}",,,,,"For the month of:","${periodInfo.ethiopianMonthAmharic} ${periodInfo.ethiopianYear} ዓ.ም (${periodInfo.ethiopianMonthEnglish} ${selectedYear} Salary Adjustment)"`,
+      ``,
+      `"NO","Name","Basic Salary","Working Days","Monthly Pay","Transportation Allowance","OT","Respo. Allowance","Taxable Earning","Gross Salary","Income Tax","Pension From Employee (7%)","Pension From Company (11%)","Loan","Total Deduction","Net Pay","Signature"`,
+    ];
+
+    const dataLines = rows.map((r) =>
+      [
+        r.no,
+        `"${r.name.replace(/"/g, '""')}"`,
+        r.basicSalary.toFixed(2),
+        r.workingDays.toFixed(2),
+        r.monthlyPay.toFixed(2),
+        r.transportationAllowance.toFixed(2),
+        r.ot.toFixed(2),
+        r.respoAllowance.toFixed(2),
+        r.taxableEarning.toFixed(2),
+        r.grossSalary.toFixed(2),
+        r.incomeTax.toFixed(2),
+        r.pensionEmployee7.toFixed(2),
+        r.pensionCompany11.toFixed(2),
+        r.loan.toFixed(2),
+        r.totalDeduction.toFixed(2),
+        r.netPay.toFixed(2),
+        `"${r.signature.replace(/"/g, '""')}"`,
+      ].join(",")
+    );
+
+    const totalsLine = [
+      `"Total diff. to be paid"`,
+      `""`,
+      totals.basicSalary.toFixed(2),
+      totals.workingDays.toFixed(2),
+      totals.monthlyPay.toFixed(2),
+      totals.transportationAllowance.toFixed(2),
+      `"-"`,
+      totals.respoAllowance.toFixed(2),
+      totals.taxableEarning.toFixed(2),
+      totals.grossSalary.toFixed(2),
+      totals.incomeTax.toFixed(2),
+      totals.pensionEmployee7.toFixed(2),
+      totals.pensionCompany11.toFixed(2),
+      `"-"`,
+      totals.totalDeduction.toFixed(2),
+      totals.netPay.toFixed(2),
+      `""`,
+    ].join(",");
+
+    const signatureLines = [
+      ``,
+      `"Corporate Approval Signatories:"`,
+      `"Prepared By:","Hanna M.","Sign: ___________________","Date: ___________________"`,
+      `"Checked By:","Menbere Fikadu","Sign: ___________________","Date: ___________________"`,
+      `"Authorized By:","Samuel Amare","Sign: ___________________","Date: ___________________"`,
+      `"Approved By:","Selam H/Michael","Sign: ___________________","Date: ___________________"`,
+    ];
+
+    const csvContent = "\uFEFF" + [...metaLines, ...dataLines, totalsLine, ...signatureLines].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `TNT_STAFF_EMPLOYEE_PAYROLL_${selectedYear}_${selectedMonth}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       {/* Non-Printing Interactive Toolbar */}
@@ -214,7 +363,7 @@ export function StaffPayrollSheet({
                     : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
-                TNT Ambo Project Sample
+                TNT Ambo Project Sample ({sampleRows.length})
               </button>
               <button
                 type="button"
@@ -229,6 +378,29 @@ export function StaffPayrollSheet({
               </button>
             </div>
 
+            {/* Reset Sample Button */}
+            {dataSource === "tnt_sample" && sampleRows.length !== TNT_AMBO_SAMPLE_ROWS.length && (
+              <button
+                type="button"
+                onClick={handleResetSample}
+                className="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 flex items-center gap-1 cursor-pointer"
+                title="Reset back to authentic 3 sample rows from May 2023 document"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-gray-500" />
+                <span>Reset</span>
+              </button>
+            )}
+
+            {/* Add Staff Row Button */}
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="px-3 py-2 text-xs font-semibold rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5 text-blue-600" />
+              <span>Add Staff Row</span>
+            </button>
+
             {/* Toggle Tax Schedule View */}
             <button
               type="button"
@@ -237,6 +409,17 @@ export function StaffPayrollSheet({
             >
               <Calculator className="w-3.5 h-3.5 text-blue-600" />
               <span>{showTaxSchedule ? "Hide Tax Tiers" : "Show Tax Tiers"}</span>
+            </button>
+
+            {/* Export Excel / CSV */}
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="px-3.5 py-2 text-xs font-bold rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+              title="Download official CSV with Ethiopian headers, calculation formulas & signatures"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+              <span>Export Excel / CSV</span>
             </button>
 
             {/* Print Button */}
@@ -590,14 +773,26 @@ export function StaffPayrollSheet({
                     {row.no}
                   </td>
                   <td className="border border-black px-2 py-1 font-semibold text-left">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDrilldown(row)}
-                      className="text-left hover:underline text-blue-950 print:text-black hover:text-blue-700 cursor-pointer"
-                      title="Click to view full statutory tax drilldown"
-                    >
-                      {row.name}
-                    </button>
+                    <div className="flex items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDrilldown(row)}
+                        className="text-left hover:underline text-blue-950 print:text-black hover:text-blue-700 cursor-pointer"
+                        title="Click to view full statutory tax drilldown"
+                      >
+                        {row.name}
+                      </button>
+                      {dataSource === "tnt_sample" && row.no > 3 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRow(row.no)}
+                          className="no-print text-gray-400 hover:text-rose-600 p-0.5 rounded cursor-pointer"
+                          title="Delete added row"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                   <td className="border border-black px-1.5 py-1 text-right font-mono">
                     {row.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -911,6 +1106,189 @@ export function StaffPayrollSheet({
                 Close Drilldown
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Staff Row Modal */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in no-print">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-blue-50 dark:bg-blue-950 text-blue-600 rounded-lg">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-gray-900 dark:text-white">
+                    Add Staff Member to Payroll Sheet
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Automatic Ethiopian tax proclamation & pension deduction calculation
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddStaff} className="space-y-4 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-gray-700 dark:text-gray-300">
+                  Full Employee Name (የሠራተኛው ሙሉ ስም):
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Alemayehu Bekele Mengistu"
+                  value={newStaff.name}
+                  onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Basic Salary (ETB):
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    required
+                    value={newStaff.basicSalary}
+                    onChange={(e) => setNewStaff({ ...newStaff, basicSalary: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-mono font-bold focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Working Days:
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="1"
+                    max="30"
+                    required
+                    value={newStaff.workingDays}
+                    onChange={(e) => setNewStaff({ ...newStaff, workingDays: parseFloat(e.target.value) || 30 })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Transport Allowance (Exempt):
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={newStaff.transportationAllowance}
+                    onChange={(e) => setNewStaff({ ...newStaff, transportationAllowance: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Responsibility Allowance (Taxable):
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={newStaff.respoAllowance}
+                    onChange={(e) => setNewStaff({ ...newStaff, respoAllowance: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Loan Deduction (ETB):
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={newStaff.loan}
+                    onChange={(e) => setNewStaff({ ...newStaff, loan: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Signatory Initials:
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. A.B."
+                    value={newStaff.signature}
+                    onChange={(e) => setNewStaff({ ...newStaff, signature: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* Instant Calculation Preview */}
+              {(() => {
+                const monthlyPay = Math.round(((newStaff.basicSalary / 30) * newStaff.workingDays) * 100) / 100;
+                const taxableEarning = monthlyPay + newStaff.respoAllowance + newStaff.ot;
+                const grossSalary = taxableEarning + newStaff.transportationAllowance;
+                const taxResult = computeEthiopianTax(taxableEarning, 0, 0, taxScale);
+                const incomeTax = taxResult.incomeTax;
+                const pension7 = Math.round(newStaff.basicSalary * 0.07 * 100) / 100;
+                const totalDed = Math.round((incomeTax + pension7 + newStaff.loan) * 100) / 100;
+                const net = Math.round((grossSalary - totalDed) * 100) / 100;
+
+                return (
+                  <div className="p-3 bg-gray-50 dark:bg-slate-800/80 rounded-xl border border-gray-200 dark:border-slate-700 space-y-1 text-[11px]">
+                    <div className="font-bold text-gray-800 dark:text-gray-200">
+                      Calculated Values:
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-gray-600 dark:text-gray-400">
+                      <div>Taxable: <strong className="font-mono text-gray-900 dark:text-white">{taxableEarning.toFixed(2)}</strong></div>
+                      <div>Tax: <strong className="font-mono text-rose-600">{incomeTax.toFixed(2)}</strong></div>
+                      <div>Pension 7%: <strong className="font-mono text-blue-600">{pension7.toFixed(2)}</strong></div>
+                    </div>
+                    <div className="pt-1 border-t border-gray-200 dark:border-slate-700 flex justify-between font-bold">
+                      <span className="text-gray-700 dark:text-gray-300">Estimated Net Pay:</span>
+                      <span className="font-mono text-emerald-600 text-xs">{net.toFixed(2)} ETB</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="pt-2 border-t border-gray-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-800 dark:text-gray-200 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+                >
+                  Add to Payroll Sheet
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
