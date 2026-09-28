@@ -53,6 +53,10 @@ export default async function OfficialLetterDetailPage({
     showWatermark: companySetting?.showWatermark ?? false,
     watermarkText: companySetting?.watermarkText || "OFFICIAL",
     headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
+    letterheadStyle: companySetting?.letterheadStyle || "GRAPHIC_BANNER",
+    headerImageUrl: companySetting?.headerImageUrl || "/images/company/tnt-header.png",
+    footerImageUrl: companySetting?.footerImageUrl || "/images/company/tnt-footer.png",
+    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/tnt-letterhead-full.png",
   };
 
   return (

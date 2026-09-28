@@ -1128,6 +1128,10 @@ model CompanySetting {
   hrSignatoryTitle      String   @default("የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ (HR Director)")
 
   // Print Template Configuration
+  letterheadStyle       String   @default("GRAPHIC_BANNER") // GRAPHIC_BANNER, FULL_STATIONERY, DIGITAL_VECTOR
+  headerImageUrl        String?  @default("/images/company/tnt-header.png")
+  footerImageUrl        String?  @default("/images/company/tnt-footer.png")
+  fullLetterheadUrl     String?  @default("/images/company/tnt-letterhead-full.png")
   showIsoBadges         Boolean  @default(true)
   showAmharicHeader     Boolean  @default(true)
   showFooterSwoosh      Boolean  @default(true)

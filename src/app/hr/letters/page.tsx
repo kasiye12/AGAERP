@@ -104,6 +104,10 @@ export default async function OfficialLettersPage({
     hrSignatoryName: companySetting?.hrSignatoryName || "አቶ አበበ ከበደ",
     hrSignatoryTitle:
       companySetting?.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ",
+    letterheadStyle: companySetting?.letterheadStyle || "GRAPHIC_BANNER",
+    headerImageUrl: companySetting?.headerImageUrl || "/images/company/tnt-header.png",
+    footerImageUrl: companySetting?.footerImageUrl || "/images/company/tnt-footer.png",
+    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/tnt-letterhead-full.png",
   };
 
   return (

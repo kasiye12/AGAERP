@@ -103,6 +103,10 @@ export default async function SettingsPage() {
     watermarkText: companySetting?.watermarkText || "OFFICIAL",
     headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
     refPrefix: companySetting?.refPrefix || "TNT/HR/",
+    letterheadStyle: companySetting?.letterheadStyle || "GRAPHIC_BANNER",
+    headerImageUrl: companySetting?.headerImageUrl || "/images/company/tnt-header.png",
+    footerImageUrl: companySetting?.footerImageUrl || "/images/company/tnt-footer.png",
+    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/tnt-letterhead-full.png",
   };
 
   return (

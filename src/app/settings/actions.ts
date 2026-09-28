@@ -74,6 +74,10 @@ export async function updateCompanySettings(data: {
   watermarkText?: string;
   headerAccentColor?: string;
   refPrefix?: string;
+  letterheadStyle?: string;
+  headerImageUrl?: string | null;
+  footerImageUrl?: string | null;
+  fullLetterheadUrl?: string | null;
 }) {
   try {
     const updated = await prisma.companySetting.upsert({

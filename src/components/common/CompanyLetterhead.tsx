@@ -23,6 +23,11 @@ export interface LetterheadSettings {
   headerAccentColor?: string;
   hrSignatoryName?: string;
   hrSignatoryTitle?: string;
+  // Graphic & Uploaded Assets
+  letterheadStyle?: "GRAPHIC_BANNER" | "FULL_STATIONERY" | "DIGITAL_VECTOR" | string;
+  headerImageUrl?: string | null;
+  footerImageUrl?: string | null;
+  fullLetterheadUrl?: string | null;
 }
 
 export interface CompanyLetterheadProps {
@@ -43,11 +48,9 @@ export function CompanyLetterhead({
   className = "",
 }: CompanyLetterheadProps) {
   const companyNameEn = settings.companyNameEn || "TNT CONSTRUCTION & TRADING";
-  const companyNameAm =
-    settings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች";
+  const companyNameAm = settings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች";
   const phone =
-    settings.phone ||
-    "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69";
+    settings.phone || "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69";
   const fax = settings.fax || "0116-63-12-63";
   const poBox = settings.poBox || "190038";
   const email =
@@ -60,6 +63,13 @@ export function CompanyLetterhead({
   const watermarkText = settings.watermarkText || "OFFICIAL";
   const headerAccentColor = settings.headerAccentColor || "#dc2626";
 
+  // Assets & Style
+  const letterheadStyle = settings.letterheadStyle || "GRAPHIC_BANNER";
+  const headerImageUrl = settings.headerImageUrl || "/images/company/tnt-header.png";
+  const footerImageUrl = settings.footerImageUrl || "/images/company/tnt-footer.png";
+  const fullLetterheadUrl =
+    settings.fullLetterheadUrl || "/images/company/tnt-letterhead-full.png";
+
   const formattedDate =
     dateStr ||
     new Date().toLocaleDateString("en-GB", {
@@ -68,6 +78,117 @@ export function CompanyLetterhead({
       year: "numeric",
     });
 
+  // Reference & Date Block (Right Aligned per Official Ethiopian Letter Standard)
+  const ReferenceAndDateBlock = (
+    <div className="flex justify-end mb-6 text-xs sm:text-sm print:mb-4">
+      <div className="space-y-1.5 text-right font-medium min-w-[240px]">
+        <div className="flex items-center justify-end gap-2">
+          <span className="font-bold text-blue-900">ቁጥር/Ref. No.:</span>
+          <span className="font-mono font-bold text-gray-900 border-b border-gray-400 min-w-[130px] inline-block text-left pl-1">
+            {referenceNo}
+          </span>
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <span className="font-bold text-blue-900">ቀን/Date:</span>
+          <span className="font-mono text-gray-900 border-b border-gray-400 min-w-[130px] inline-block text-left pl-1">
+            {dateEt ? `${dateEt} (${formattedDate})` : formattedDate}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  // MODE 1: Full Stationery Background
+  if (letterheadStyle === "FULL_STATIONERY") {
+    return (
+      <div
+        className={`relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
+        style={{
+          width: "100%",
+          maxWidth: "850px",
+          minHeight: "1100px",
+          boxSizing: "border-box",
+          backgroundImage: `url(${fullLetterheadUrl})`,
+          backgroundSize: "100% 100%",
+          backgroundRepeat: "no-repeat",
+        }}
+      >
+        {showWatermark && (
+          <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-[0.04] z-0 select-none">
+            <span className="text-9xl font-black rotate-[-35deg] tracking-widest text-gray-900 uppercase">
+              {watermarkText}
+            </span>
+          </div>
+        )}
+        <div className="relative z-10 flex flex-col justify-between min-h-[1100px] pt-32 pb-32 px-8 sm:px-12 print:pt-32 print:pb-32 print:px-8">
+          <div>{ReferenceAndDateBlock}</div>
+          <div className="flex-1 my-4 text-gray-800 leading-relaxed text-sm sm:text-base">
+            {children}
+          </div>
+          <div className="h-4" />
+        </div>
+      </div>
+    );
+  }
+
+  // MODE 2: Official Graphic Banner (Header & Footer Image - Default & Recommended)
+  if (letterheadStyle === "GRAPHIC_BANNER") {
+    return (
+      <div
+        className={`relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
+        style={{
+          width: "100%",
+          maxWidth: "850px",
+          minHeight: "1100px",
+          boxSizing: "border-box",
+        }}
+      >
+        {showWatermark && (
+          <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-[0.04] z-0 select-none">
+            <span className="text-9xl font-black rotate-[-35deg] tracking-widest text-gray-900 uppercase">
+              {watermarkText}
+            </span>
+          </div>
+        )}
+
+        <div className="relative z-10 flex flex-col justify-between min-h-[1100px] p-6 sm:p-10 print:p-6">
+          {/* Top Authentic Graphic Header Banner */}
+          <div>
+            <div className="w-full mb-3 overflow-hidden rounded-t">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={headerImageUrl}
+                alt="TNT Construction & Trading Official Letterhead"
+                className="w-full h-auto object-contain block select-none pointer-events-none"
+                style={{ maxHeight: "155px" }}
+              />
+            </div>
+            {ReferenceAndDateBlock}
+          </div>
+
+          {/* Letter Body Content */}
+          <div className="flex-1 my-4 text-gray-800 leading-relaxed text-sm sm:text-base">
+            {children}
+          </div>
+
+          {/* Bottom Authentic Graphic Footer Banner */}
+          {showFooterSwoosh && (
+            <div className="mt-8 pt-2 overflow-hidden rounded-b">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={footerImageUrl}
+                alt="TNT Construction & Trading Official Footer Banner"
+                className="w-full h-auto object-contain block select-none pointer-events-none"
+                style={{ maxHeight: "155px" }}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // MODE 3: Digital Vector & SVG Styled (Customizable CSS & Accent colors)
   return (
     <div
       className={`relative bg-white text-gray-900 shadow-xl rounded-lg border border-gray-200 overflow-hidden font-sans print:shadow-none print:border-none print:m-0 print:rounded-none ${className}`}
@@ -78,7 +199,6 @@ export function CompanyLetterhead({
         boxSizing: "border-box",
       }}
     >
-      {/* Optional Watermark */}
       {showWatermark && (
         <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-[0.04] z-0 select-none">
           <span className="text-9xl font-black rotate-[-35deg] tracking-widest text-gray-900 uppercase">
@@ -87,11 +207,7 @@ export function CompanyLetterhead({
         </div>
       )}
 
-      {/* Main Container */}
       <div className="relative z-10 flex flex-col justify-between min-h-[1100px] p-8 sm:p-12 print:p-8">
-        {/* ======================================================== */}
-        {/* HEADER SECTION (EXACT TNT CONSTRUCTION & TRADING STYLE) */}
-        {/* ======================================================== */}
         <div>
           <div className="flex items-center justify-between gap-4 pb-2">
             {/* Left: TNT Official Emblem SVG */}
@@ -102,7 +218,6 @@ export function CompanyLetterhead({
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
               >
-                {/* Outer Blue Circle */}
                 <circle
                   cx="60"
                   cy="60"
@@ -111,9 +226,7 @@ export function CompanyLetterhead({
                   strokeWidth="4"
                   fill="#ffffff"
                 />
-                {/* Inner Red Fill Circle */}
                 <circle cx="60" cy="60" r="48" fill="#DC2626" />
-                {/* Upper White Arc */}
                 <path
                   d="M18 52 C32 30, 88 30, 102 52"
                   stroke="#ffffff"
@@ -121,15 +234,12 @@ export function CompanyLetterhead({
                   strokeLinecap="round"
                   fill="none"
                 />
-                {/* Bridge Deck Horizon */}
                 <rect x="20" y="55" width="80" height="7" rx="2" fill="#ffffff" />
-                {/* Bridge Pillars */}
                 <rect x="30" y="62" width="6" height="30" rx="1" fill="#ffffff" />
                 <rect x="44" y="62" width="6" height="30" rx="1" fill="#ffffff" />
                 <rect x="57" y="62" width="6" height="30" rx="1" fill="#ffffff" />
                 <rect x="70" y="62" width="6" height="30" rx="1" fill="#ffffff" />
                 <rect x="84" y="62" width="6" height="30" rx="1" fill="#ffffff" />
-                {/* Bottom Baseline */}
                 <line
                   x1="22"
                   y1="92"
@@ -180,7 +290,6 @@ export function CompanyLetterhead({
                     strokeWidth="2"
                     fill="#ffffff"
                   />
-                  {/* Top curved text label */}
                   <text
                     x="50"
                     y="22"
@@ -192,7 +301,6 @@ export function CompanyLetterhead({
                   >
                     CERTIFIED
                   </text>
-                  {/* IQNet center logo representation */}
                   <rect
                     x="20"
                     y="32"
@@ -212,7 +320,6 @@ export function CompanyLetterhead({
                   >
                     IQNet
                   </text>
-                  {/* Subtext */}
                   <text
                     x="50"
                     y="72"
@@ -237,48 +344,25 @@ export function CompanyLetterhead({
             style={{ backgroundColor: headerAccentColor }}
           />
 
-          {/* Reference Number & Date Row (Right Aligned per Letter Style) */}
-          <div className="flex justify-end mb-8 text-xs sm:text-sm">
-            <div className="space-y-1.5 text-right font-medium min-w-[240px]">
-              <div className="flex items-center justify-end gap-2">
-                <span className="font-bold text-blue-900">ቁጥር/Ref. No.:</span>
-                <span className="font-mono font-bold text-gray-900 border-b border-gray-400 min-w-[130px] inline-block text-left pl-1">
-                  {referenceNo}
-                </span>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <span className="font-bold text-blue-900">ቀን/Date:</span>
-                <span className="font-mono text-gray-900 border-b border-gray-400 min-w-[130px] inline-block text-left pl-1">
-                  {dateEt ? `${dateEt} (${formattedDate})` : formattedDate}
-                </span>
-              </div>
-            </div>
-          </div>
+          {ReferenceAndDateBlock}
         </div>
 
-        {/* ======================================================== */}
-        {/* LETTER BODY CONTENT                                      */}
-        {/* ======================================================== */}
+        {/* Letter Body Content */}
         <div className="flex-1 my-4 text-gray-800 leading-relaxed text-sm sm:text-base">
           {children}
         </div>
 
-        {/* ======================================================== */}
-        {/* FOOTER SECTION (EXACT TNT SWOOSH & CERTIFICATION BADGES) */}
-        {/* ======================================================== */}
+        {/* Bottom Vector / CSS Footer */}
         <div className="mt-12 pt-4">
           {showFooterSwoosh ? (
             <div className="relative rounded-2xl overflow-hidden bg-gradient-to-r from-red-600 via-blue-800 to-blue-900 text-white shadow-md p-4 print:bg-blue-900 print:text-white">
-              {/* Top Banner Row */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-white/20">
-                {/* Motto */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs sm:text-sm font-black tracking-wide uppercase italic drop-shadow-sm">
                     {mottoEn}
                   </span>
                 </div>
 
-                {/* ISO Badges & Scopes */}
                 <div className="flex items-center gap-4 text-[10px] sm:text-xs">
                   <div className="bg-white/10 px-2.5 py-1 rounded backdrop-blur-sm border border-white/20 text-center font-mono font-bold">
                     ISO 9001:2015 CERTIFIED
@@ -292,7 +376,6 @@ export function CompanyLetterhead({
                 </div>
               </div>
 
-              {/* Bottom Contacts Row */}
               <div className="pt-2 flex flex-wrap items-center justify-between gap-y-1 gap-x-4 text-[10px] sm:text-[11px] text-white/90 font-medium">
                 <div>
                   <span className="font-bold mr-1">Tel:</span>
