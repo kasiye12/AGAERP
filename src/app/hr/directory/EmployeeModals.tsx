@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   createEmployee,
@@ -22,7 +23,10 @@ import {
   CreditCard,
   Building2,
   CheckCircle2,
+  Sparkles,
+  ExternalLink,
 } from "lucide-react";
+import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
 
 export interface EmployeeModalData {
   id: string;
@@ -103,6 +107,22 @@ export function AddEmployeeModal() {
               </button>
             </div>
 
+            {/* Quick vs Full Console Callout */}
+            <div className="mt-3 p-2.5 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-300 flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                Need full multi-card registration with live Ethiopian tax calculations?
+              </span>
+              <Link
+                href="/hr/directory/new"
+                onClick={() => setIsOpen(false)}
+                className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-2xs transition flex items-center gap-1"
+              >
+                <span>Full Wizard</span>
+                <ExternalLink className="w-3 h-3" />
+              </Link>
+            </div>
+
             {error && (
               <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -114,9 +134,9 @@ export function AddEmployeeModal() {
               {/* Section 1: Basic Identity */}
               <div>
                 <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">
-                  1. Personal Identity & Designation
+                  1. Personal Identity &amp; Designation
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       First Name *
@@ -145,6 +165,18 @@ export function AddEmployeeModal() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Full Name in Amharic
+                    </label>
+                    <input
+                      type="text"
+                      name="nameAmharic"
+                      placeholder="ምሳሌ፡ አልማዝ ተስፋዬ"
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Employee Code *
                     </label>
                     <input
@@ -152,7 +184,7 @@ export function AddEmployeeModal() {
                       name="employeeCode"
                       required
                       placeholder="e.g. EMP-008"
-                      className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 uppercase"
                     />
                   </div>
                 </div>
@@ -165,15 +197,18 @@ export function AddEmployeeModal() {
                     <select
                       name="department"
                       required
-                      defaultValue="Engineering"
+                      defaultValue="Engineering & Technical Services"
                       className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
                     >
-                      <option value="Engineering">Engineering</option>
-                      <option value="Operations">Operations & Plant</option>
-                      <option value="Quality & HSE">Quality & HSE</option>
-                      <option value="Finance">Finance & Accounting</option>
-                      <option value="Logistics">Logistics & Supply Chain</option>
-                      <option value="HR & Legal">HR & Legal</option>
+                      <option value="Engineering & Technical Services">Engineering &amp; Technical Services (ኢንጂነሪንግ)</option>
+                      <option value="Operations & Construction Management">Operations &amp; Construction Management (ኦፕሬሽንስ)</option>
+                      <option value="Plant & Equipment Maintenance">Plant &amp; Equipment Maintenance (ፕላንትና መሣሪያዎች)</option>
+                      <option value="Finance & Accounts Administration">Finance &amp; Accounts Administration (ፋይናንስ)</option>
+                      <option value="Supply Chain & Procurement">Supply Chain &amp; Procurement (አቅርቦትና ግዥ)</option>
+                      <option value="Human Resources & Administration">Human Resources &amp; Administration (ሰው ኃይል)</option>
+                      <option value="Health, Safety & Environment">Health, Safety &amp; Environment (HSE - ጤናና ደህንነት)</option>
+                      <option value="Quality Assurance & Testing">Quality Assurance &amp; Testing (የጥራት ቁጥጥር)</option>
+                      <option value="Legal & Contract Administration">Legal &amp; Contract Administration (ሕግና ኮንትራት)</option>
                     </select>
                   </div>
 
@@ -251,16 +286,12 @@ export function AddEmployeeModal() {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                      Hire Date *
-                    </label>
-                    <input
-                      type="date"
+                  <div className="col-span-1 sm:col-span-2">
+                    <EthiopianDatePicker
                       name="hireDate"
+                      label="Hire Date (የተቀጠረበት ቀን)"
                       required
                       defaultValue={new Date().toISOString().split("T")[0]}
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>

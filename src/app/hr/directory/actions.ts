@@ -33,6 +33,13 @@ export async function createEmployee(
     const fieldOfStudy = (formData.get("fieldOfStudy") as string)?.trim() || null;
     const emergencyContact = (formData.get("emergencyContact") as string)?.trim() || null;
 
+    const nameAmharic = (formData.get("nameAmharic") as string)?.trim() || null;
+    const positionAmharic = (formData.get("positionAmharic") as string)?.trim() || null;
+    const departmentAmharic = (formData.get("departmentAmharic") as string)?.trim() || null;
+    const maritalStatus = (formData.get("maritalStatus") as string)?.trim() || null;
+    const dateOfBirthStr = (formData.get("dateOfBirth") as string)?.trim() || null;
+    const dateOfBirth = dateOfBirthStr ? new Date(dateOfBirthStr) : null;
+
     if (!firstName || !lastName || !employeeCode || !department || !position) {
       return { success: false, message: "Required fields are missing." };
     }
@@ -56,10 +63,15 @@ export async function createEmployee(
         employeeCode,
         firstName,
         lastName,
+        nameAmharic,
         department,
+        departmentAmharic,
         position,
+        positionAmharic,
         basicSalary,
         hireDate,
+        dateOfBirth,
+        maritalStatus,
         employmentType,
         gender,
         grade,
@@ -127,6 +139,13 @@ export async function updateEmployee(
     const fieldOfStudy = (formData.get("fieldOfStudy") as string)?.trim() || null;
     const emergencyContact = (formData.get("emergencyContact") as string)?.trim() || null;
 
+    const nameAmharic = (formData.get("nameAmharic") as string)?.trim() || null;
+    const positionAmharic = (formData.get("positionAmharic") as string)?.trim() || null;
+    const departmentAmharic = (formData.get("departmentAmharic") as string)?.trim() || null;
+    const maritalStatus = (formData.get("maritalStatus") as string)?.trim() || null;
+    const dateOfBirthStr = (formData.get("dateOfBirth") as string)?.trim() || null;
+    const dateOfBirth = dateOfBirthStr ? new Date(dateOfBirthStr) : undefined;
+
     if (!firstName || !lastName || !department || !position) {
       return { success: false, message: "Required fields are missing." };
     }
@@ -139,10 +158,15 @@ export async function updateEmployee(
       data: {
         firstName,
         lastName,
+        nameAmharic,
         department,
+        departmentAmharic,
         position,
+        positionAmharic,
         basicSalary,
         ...(hireDate && { hireDate }),
+        ...(dateOfBirth && { dateOfBirth }),
+        maritalStatus,
         employmentType,
         gender,
         grade,

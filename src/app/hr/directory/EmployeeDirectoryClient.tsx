@@ -216,6 +216,13 @@ export default function EmployeeDirectoryClient({
         </div>
 
         <div className="flex items-center gap-2 self-end md:self-auto">
+          <Link
+            href="/hr/directory/new"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>New Employee Form (ሙሉ የምዝገባ ቅጽ) &rarr;</span>
+          </Link>
           <AddEmployeeModal />
         </div>
       </div>
