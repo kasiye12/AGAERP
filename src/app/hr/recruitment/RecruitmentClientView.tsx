@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Briefcase,
   Users,
@@ -651,14 +652,32 @@ export function RecruitmentClientView({
                           </div>
                         )}
 
-                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1.5">
                           <UpdateApplicantStageModal applicant={app} />
-                          {col.key !== "HIRED" && (
-                            <OnboardApplicantModal
-                              applicant={app}
-                              suggestedCode={suggestedEmployeeCode}
-                            />
-                          )}
+                          <div className="flex items-center gap-1.5">
+                            {(col.key === "OFFERED" || col.key === "HIRED") && (
+                              <Link
+                                href={`/hr/letters?template=OFFER_LETTER&name=${encodeURIComponent(
+                                  `${app.firstName} ${app.lastName}`
+                                )}&position=${encodeURIComponent(
+                                  app.jobPosting?.title || ""
+                                )}&dept=${encodeURIComponent(
+                                  app.jobPosting?.department || ""
+                                )}`}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 rounded border border-emerald-200 dark:border-emerald-800"
+                                title="Issue Official Employment Offer / Contract Letter"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span>Offer Letter</span>
+                              </Link>
+                            )}
+                            {col.key !== "HIRED" && (
+                              <OnboardApplicantModal
+                                applicant={app}
+                                suggestedCode={suggestedEmployeeCode}
+                              />
+                            )}
+                          </div>
                         </div>
                       </div>
                     ))
@@ -735,6 +754,22 @@ export function RecruitmentClientView({
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
+                      {(app.status === "OFFERED" || app.status === "HIRED") && (
+                        <Link
+                          href={`/hr/letters?template=OFFER_LETTER&name=${encodeURIComponent(
+                            `${app.firstName} ${app.lastName}`
+                          )}&position=${encodeURIComponent(
+                            app.jobPosting?.title || ""
+                          )}&dept=${encodeURIComponent(
+                            app.jobPosting?.department || ""
+                          )}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 rounded-lg border border-emerald-200 dark:border-emerald-800 transition-colors"
+                          title="Issue Official Employment Offer / Contract Letter"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Offer Letter</span>
+                        </Link>
+                      )}
                       <UpdateApplicantStageModal applicant={app} />
                       {app.status !== "HIRED" && (
                         <OnboardApplicantModal

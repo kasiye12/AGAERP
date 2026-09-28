@@ -16,6 +16,7 @@ import {
   Scale,
   Building2,
   FileSpreadsheet,
+  FileText,
   ArrowRight,
   ChevronRight,
   Users,
@@ -426,8 +427,18 @@ export default function LeaveClientView({
                                 />
                               </>
                             )}
-                            {leave.status !== "PENDING" && (
-                              <span className="text-[10px] text-gray-400">Archived</span>
+                            {leave.status === "APPROVED" && (
+                              <Link
+                                href={`/hr/letters?employeeId=${leave.employeeId}&template=LEAVE_APPROVAL`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 rounded-lg border border-blue-200 dark:border-blue-800 transition-colors shadow-xs"
+                                title="Generate Official Amharic Leave Approval Letter"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>Approval Letter</span>
+                              </Link>
+                            )}
+                            {leave.status === "REJECTED" && (
+                              <span className="text-[10px] text-gray-400">Rejected / Archived</span>
                             )}
                           </div>
                         </td>

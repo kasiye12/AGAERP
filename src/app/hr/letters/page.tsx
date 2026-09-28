@@ -6,9 +6,15 @@ export const dynamic = "force-dynamic";
 export default async function OfficialLettersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ employeeId?: string }>;
+  searchParams: Promise<{
+    employeeId?: string;
+    template?: string;
+    name?: string;
+    position?: string;
+    dept?: string;
+  }>;
 }) {
-  const { employeeId } = await searchParams;
+  const { employeeId, template, name, position, dept } = await searchParams;
 
   const [letters, employees, companySetting] = await Promise.all([
     prisma.officialLetter.findMany({
@@ -106,6 +112,10 @@ export default async function OfficialLettersPage({
       employees={serializedEmployees}
       settings={letterheadSettings}
       preselectedEmployeeId={employeeId || null}
+      preselectedTemplateId={template || null}
+      prefilledRecipientName={name || null}
+      prefilledPosition={position || null}
+      prefilledDepartment={dept || null}
     />
   );
 }

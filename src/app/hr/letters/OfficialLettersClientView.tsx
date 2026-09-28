@@ -67,6 +67,10 @@ export interface OfficialLettersClientViewProps {
   employees: SerializedEmployee[];
   settings: LetterheadSettings;
   preselectedEmployeeId?: string | null;
+  preselectedTemplateId?: string | null;
+  prefilledRecipientName?: string | null;
+  prefilledPosition?: string | null;
+  prefilledDepartment?: string | null;
 }
 
 // Pre-defined Amharic Templates
@@ -104,7 +108,7 @@ const TEMPLATES: LetterTemplate[] = [
       const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
       const position = emp.positionAmharic || emp.position;
       const dept = emp.departmentAmharic || emp.department;
-      const salary = emp.basicSalary.toLocaleString();
+      const salary = emp.basicSalary ? emp.basicSalary.toLocaleString() : "በውል መሰረት";
       return `ለማንኛውም የሚመለከተው ሁሉ፡
 
 ${name} በድርጅታችን በቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ውስጥ በ${dept} ስር በ${position} የስራ መደብ ላይ በወር የተጣራ ደመወዝ ብር ${salary} (የኢትዮጵያ ብር) እየተከፈላቸው በታማኝነትና በትጋት ሲያገለግሉ የቆዩ መሆናቸውን እየገለጽን፤ የሚፈለግባቸውን ማንኛውንም የመንግስት ግብርና የጡረታ መዋጮ ሙሉ በሙሉ የተቆረጠላቸው መሆኑን እናረጋግጣለን : :
@@ -122,12 +126,31 @@ ${name} በድርጅታችን በቲኤንቲ ኮንስትራክሽንና ንግ
       const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
       const position = emp.positionAmharic || emp.position;
       const dept = emp.departmentAmharic || emp.department;
-      const salary = emp.basicSalary.toLocaleString();
+      const salary = emp.basicSalary ? emp.basicSalary.toLocaleString() : "በውል መሰረት";
       return `የሚመለከተው የብድርና ቁጠባ / የባንክ ተቋም፡
 
 ${name} በድርጅታችን ውስጥ በ${dept} ስር በ${position} የስራ መደብ በቋሚነት ተቀጥረው በማገልገል ላይ የሚገኙ ሠራተኛችን መሆናቸውንና የወር መደበኛ ደመወዛቸው ብር ${salary} (የኢትዮጵያ ብር) መሆኑን እናረጋግጣለን : :`;
     },
     defaultCcs: ["ለፋይናንስ መምሪያ", "ለግል ማህደራቸው"],
+  },
+  {
+    id: "OFFER_LETTER",
+    nameAm: "የስራ ቅጥር የቅበላ ደብዳቤ (Offer Letter)",
+    nameEn: "Official Employment Offer Letter",
+    subject: "ጉዳዩ: የስራ ቅጥር አቅርቦት ማሳወቅን ይመለከታል ::",
+    generateBody: (emp, dateEt) => {
+      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
+      const position = emp.positionAmharic || emp.position;
+      const dept = emp.departmentAmharic || emp.department;
+      const salary = emp.basicSalary ? emp.basicSalary.toLocaleString() : "ስምምነት የተደረገበት";
+      return `ለ${name}፡
+አዲስ አበባ
+
+በድርጅታችን በቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ውስጥ በ${dept} ስር በ${position} የስራ መደብ ላይ የተጣራ የወር ደመወዝ ብር ${salary} (የኢትዮጵያ ብር) እየተከፈለዎት በቋሚነት/ኮንትራት ለመቅጠር ዝግጁ መሆናችንን በደስታ እንገልጻለን : :
+
+ይህንን የቅጥር አቅርቦት ተቀብለው ከ${dateEt || "ነሐሴ 1 ቀን 2018 ዓ.ም"} ጀምሮ በዋናው መስሪያ ቤት የሰው ኃይል አስተዳደር በመቅረብ ሪፖርት እንዲያደርጉና አስፈላጊውን የቅጥር ፎርማሊቲ እንዲያጠናቅቁ በአክብሮት እናሳስባለን : :`;
+    },
+    defaultCcs: ["ለዋናው ሥራ አስኪያጅ", "ለሰው ኃይል መምሪያ", "ለፋይናንስ መምሪያ", "ለግል ማህደራቸው"],
   },
   {
     id: "PROMOTION",
@@ -151,7 +174,6 @@ ${name} በድርጅታችን ውስጥ በ${dept} ስር በ${position} የስ�
     subject: "ጉዳዩ: የጽሁፍ ማስጠንቀቂያ መስጠትን ይመለከታል ::",
     generateBody: (emp) => {
       const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      const position = emp.positionAmharic || emp.position;
       return `በአሰሪና ሰራተኛ አዋጅ ቁጥር 1156/2011 እና በድርጅቱ የውስጥ የስራ ደንብ መሰረት የተሰጠዎትን የስራ መመሪያ ባለማክበርዎ ምክንያት ይህ የመጀመሪያ የጽሁፍ ማስጠንቀቂያ የተሰጠዎት መሆኑን እንገልጻለን : :
 
 ወደፊት መሰል የስራ ግድፈቶች እንዳይደገሙ በጥብቅ እያሳሰብን ድርጊቱ የሚደገም ከሆነ ህጋዊ እርምጃ የሚወሰድ መሆኑን እናሳስባለን : :`;
@@ -165,9 +187,26 @@ ${name} በድርጅታችን ውስጥ በ${dept} ስር በ${position} የስ�
     subject: "ጉዳዩ: የዓመት እረፍት ፈቃድ መፈቀዱን ይመለከታል ::",
     generateBody: (emp, dateEt) => {
       const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
-      return `ለ${name} ያመለከቱት የ16 (አስራ ስድስት) ቀናት የዓመት ፈቃድ ጥያቄ የተፈቀደ ስለሆነ ከ${dateEt || "ነሐሴ 1 ቀን 2018 ዓ.ም"} ጀምሮ ፈቃድዎን ተጠቅመው በተገቢው ቀን ወደ ስራ ገበታዎ እንዲመለሱ እናሳስባለን : :`;
+      return `ለ${name} ያመለከቱት የዓመት እረፍት ፈቃድ ጥያቄ የተፈቀደ ስለሆነ ከ${dateEt || "ነሐሴ 1 ቀን 2018 ዓ.ም"} ጀምሮ ፈቃድዎን ተጠቅመው በተገቢው ቀን ወደ ስራ ገበታዎ እንዲመለሱ እናሳስባለን : :`;
     },
     defaultCcs: ["ለቅርብ ኃላፊ", "ለግል ማህደራቸው"],
+  },
+  {
+    id: "CLEARANCE",
+    nameAm: "የስራ መልቀቂያና ንብረት ማስረከቢያ (Clearance)",
+    nameEn: "Staff Clearance & Handover Certificate",
+    subject: "ጉዳዩ: የስራ መልቀቂያና ንብረት ማስረከብ ማረጋገጫን ይመለከታል ::",
+    generateBody: (emp) => {
+      const name = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
+      const position = emp.positionAmharic || emp.position;
+      const dept = emp.departmentAmharic || emp.department;
+      return `ለማንኛውም የሚመለከተው አካል፡
+
+${name} በድርጅታችን በቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ውስጥ በ${dept} ስር በ${position} የስራ መደብ ሲያገለግሉ ቆይተው በፈቃዳቸው የስራ ውላቸውን ያቋረጡ መሆኑን እንገልጻለን : :
+
+በዚህ መሰረት በእጃቸው የነበረውን ማንኛውንም የድርጅቱን ንብረት፣ የፋይናንስ ሂሳብና የስራ ኃላፊነት ሙሉ በሙሉ አስረክበው የክሊራንስ (Clearance) ሂደታቸውን ያጠናቀቁ መሆናቸውን እናረጋግጣለን : :`;
+    },
+    defaultCcs: ["ለሰው ኃይል መምሪያ", "ለፋይናንስ መምሪያ", "ለንብረት ክፍል", "ለግል ማህደራቸው"],
   },
 ];
 
@@ -176,9 +215,16 @@ export function OfficialLettersClientView({
   employees,
   settings,
   preselectedEmployeeId,
+  preselectedTemplateId,
+  prefilledRecipientName,
+  prefilledPosition,
+  prefilledDepartment,
 }: OfficialLettersClientViewProps) {
   const [letters, setLetters] = useState<SerializedOfficialLetter[]>(initialLetters);
-  const [viewMode, setViewMode] = useState<"register" | "create" | "preview">("register");
+  const shouldOpenCreate = Boolean(preselectedEmployeeId || preselectedTemplateId || prefilledRecipientName);
+  const [viewMode, setViewMode] = useState<"register" | "create" | "preview">(
+    shouldOpenCreate ? "create" : "register"
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
 
@@ -190,40 +236,101 @@ export function OfficialLettersClientView({
   // Form State for Letter Generator
   const defaultEmp =
     employees.find((e) => e.id === preselectedEmployeeId) || employees[0];
-  const [selectedEmpId, setSelectedEmpId] = useState<string>(defaultEmp?.id || "");
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("CONTRACT_EXTENSION");
+  const [selectedEmpId, setSelectedEmpId] = useState<string>(
+    preselectedEmployeeId || (prefilledRecipientName ? "" : defaultEmp?.id || "")
+  );
+
+  const initialTmplId = preselectedTemplateId || "CONTRACT_EXTENSION";
+  const initialTmpl = TEMPLATES.find((t) => t.id === initialTmplId) || TEMPLATES[0];
+
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTmplId);
   const [customRefNo, setCustomRefNo] = useState<string>(
     `TNT/HR/2018/${Math.floor(1000 + Math.random() * 9000)}`
   );
   const [dateEt, setDateEt] = useState<string>("ነሐሴ 1 ቀን 2018 ዓ.ም");
-  const [recipientName, setRecipientName] = useState<string>(
-    defaultEmp?.nameAmharic || (defaultEmp ? `${defaultEmp.firstName} ${defaultEmp.lastName}` : "")
-  );
+
+  const initialRecipient =
+    prefilledRecipientName ||
+    (defaultEmp
+      ? defaultEmp.nameAmharic || `${defaultEmp.firstName} ${defaultEmp.lastName}`
+      : "");
+  const [recipientName, setRecipientName] = useState<string>(initialRecipient);
   const [recipientAddress, setRecipientAddress] = useState<string>("አዲስ አበባ");
-  const [subject, setSubject] = useState<string>(TEMPLATES[0].subject);
-  const [bodyText, setBodyText] = useState<string>(
-    defaultEmp ? TEMPLATES[0].generateBody(defaultEmp, "ነሐሴ 1 ቀን 2018 ዓ.ም") : ""
-  );
+  const [subject, setSubject] = useState<string>(initialTmpl.subject);
+
+  const getInitialBody = () => {
+    if (prefilledRecipientName && !selectedEmpId) {
+      const syntheticEmp: SerializedEmployee = {
+        id: "",
+        employeeCode: "",
+        firstName: prefilledRecipientName,
+        lastName: "",
+        nameAmharic: prefilledRecipientName,
+        department: prefilledDepartment || "የስራ መምሪያ",
+        departmentAmharic: prefilledDepartment || null,
+        position: prefilledPosition || "የስራ መደብ",
+        positionAmharic: prefilledPosition || null,
+        basicSalary: 0,
+        hireDate: new Date().toISOString(),
+        status: "ACTIVE",
+      };
+      return initialTmpl.generateBody(syntheticEmp, "ነሐሴ 1 ቀን 2018 ዓ.ም");
+    }
+    return defaultEmp ? initialTmpl.generateBody(defaultEmp, "ነሐሴ 1 ቀን 2018 ዓ.ም") : "";
+  };
+
+  const [bodyText, setBodyText] = useState<string>(getInitialBody());
   const [signatoryName, setSignatoryName] = useState<string>(
     settings.hrSignatoryName || "አቶ አበበ ከበደ"
   );
   const [signatoryTitle, setSignatoryTitle] = useState<string>(
     settings.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ"
   );
-  const [ccs, setCcs] = useState<string[]>(TEMPLATES[0].defaultCcs);
+  const [ccs, setCcs] = useState<string[]>(initialTmpl.defaultCcs);
   const [newCcInput, setNewCcInput] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  // Helper for generating body with fallback for non-employee recipient
+  const generateBodyWithFallback = (tmpl: LetterTemplate, empId: string, customName: string) => {
+    const emp = employees.find((e) => e.id === empId);
+    if (emp) {
+      return tmpl.generateBody(emp, dateEt);
+    }
+    const syntheticEmp: SerializedEmployee = {
+      id: "",
+      employeeCode: "",
+      firstName: customName || "ሠራተኛ",
+      lastName: "",
+      nameAmharic: customName || "ሠራተኛ",
+      department: prefilledDepartment || "የስራ መምሪያ",
+      departmentAmharic: prefilledDepartment || null,
+      position: prefilledPosition || "የስራ መደብ",
+      positionAmharic: prefilledPosition || null,
+      basicSalary: 0,
+      hireDate: new Date().toISOString(),
+      status: "ACTIVE",
+    };
+    return tmpl.generateBody(syntheticEmp, dateEt);
+  };
 
   // Handle Employee Change
   const handleEmployeeChange = (empId: string) => {
     setSelectedEmpId(empId);
+    const tmpl = TEMPLATES.find((t) => t.id === selectedTemplateId) || TEMPLATES[0];
+
+    if (!empId) {
+      if (prefilledRecipientName) {
+        setRecipientName(prefilledRecipientName);
+        setBodyText(generateBodyWithFallback(tmpl, "", prefilledRecipientName));
+      }
+      return;
+    }
+
     const emp = employees.find((e) => e.id === empId);
     if (!emp) return;
 
     const amharicName = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
     setRecipientName(amharicName);
-
-    const tmpl = TEMPLATES.find((t) => t.id === selectedTemplateId) || TEMPLATES[0];
     setBodyText(tmpl.generateBody(emp, dateEt));
   };
 
@@ -233,11 +340,7 @@ export function OfficialLettersClientView({
     const tmpl = TEMPLATES.find((t) => t.id === tmplId) || TEMPLATES[0];
     setSubject(tmpl.subject);
     setCcs(tmpl.defaultCcs);
-
-    const emp = employees.find((e) => e.id === selectedEmpId);
-    if (emp) {
-      setBodyText(tmpl.generateBody(emp, dateEt));
-    }
+    setBodyText(generateBodyWithFallback(tmpl, selectedEmpId, recipientName));
   };
 
   // Add CC
@@ -599,6 +702,7 @@ export function OfficialLettersClientView({
                 onChange={(e) => handleEmployeeChange(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
               >
+                <option value="">-- Non-Employee / Candidate / Manual Recipient --</option>
                 {employees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.employeeCode} - {emp.nameAmharic || `${emp.firstName} ${emp.lastName}`} (
