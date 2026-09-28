@@ -202,9 +202,11 @@ export async function updatePayrollRecord(
   }
 }
 
+export type PayrollBatchStatus = "DRAFT" | "CHECKED" | "VERIFIED" | "APPROVED" | "PAID";
+
 export async function updatePayrollStatus(
   id: string,
-  status: "DRAFT" | "APPROVED" | "PAID"
+  status: PayrollBatchStatus
 ): Promise<{ success: boolean; message?: string }> {
   try {
     await prisma.payrollRecord.update({
@@ -232,7 +234,7 @@ export async function updatePayrollStatus(
 export async function batchUpdatePayrollStatus(
   month: number,
   year: number,
-  status: "DRAFT" | "APPROVED" | "PAID",
+  status: PayrollBatchStatus,
   postGeneralLedger: boolean = false
 ): Promise<{ success: boolean; message?: string }> {
   try {
@@ -250,70 +252,112 @@ export async function batchUpdatePayrollStatus(
       data: { status },
     });
 
-    // Optional automated General Ledger Journal Posting when Disbursing (PAID)
+    // Automated General Ledger Journal Posting when Disbursing (PAID)
     if (status === "PAID" && postGeneralLedger) {
       const totalBasic = records.reduce((acc, r) => acc + Number(r.basicSalary), 0);
       const totalAllowances = records.reduce((acc, r) => acc + Number(r.allowances), 0);
-      const totalGross = totalBasic + totalAllowances;
-      const totalTax = records.reduce((acc, r) => acc + Number(r.taxAmount), 0);
-      const totalEmpPension7 = records.reduce((acc, r) => acc + Number(r.deductions), 0);
+      const totalGross = Math.round((totalBasic + totalAllowances) * 100) / 100;
+      const totalTax = Math.round(records.reduce((acc, r) => acc + Number(r.taxAmount), 0) * 100) / 100;
+      const totalEmpPension7 = Math.round(records.reduce((acc, r) => acc + Number(r.deductions), 0) * 100) / 100;
       const totalEmployerPension11 = Math.round(totalBasic * 0.11 * 100) / 100;
       const totalPension18 = Math.round((totalEmpPension7 + totalEmployerPension11) * 100) / 100;
-      const totalNetPay = records.reduce((acc, r) => acc + Number(r.netPay), 0);
+      const totalDebits = Math.round((totalGross + totalEmployerPension11) * 100) / 100;
 
-      // Verify and locate accounts
-      const laborAccount = await prisma.account.findUnique({ where: { accountCode: "5100" } });
-      const adminAccount = await prisma.account.findUnique({ where: { accountCode: "6000" } });
-      const taxPensionAccount = await prisma.account.findUnique({ where: { accountCode: "2200" } });
-      const cbeBankAccount = await prisma.account.findUnique({ where: { accountCode: "1000" } });
+      // Exact credit balancing
+      const creditTaxPension = Math.round((totalTax + totalPension18) * 100) / 100;
+      const creditBankNet = Math.round((totalDebits - creditTaxPension) * 100) / 100;
 
-      if (laborAccount && adminAccount && taxPensionAccount && cbeBankAccount) {
-        const ref = `JV-PR-${year}-${String(month).padStart(2, "0")}`;
+      // Ensure accounts exist with upsert
+      const laborAccount = await prisma.account.upsert({
+        where: { accountCode: "5100" },
+        update: {},
+        create: {
+          accountCode: "5100",
+          accountName: "Direct Construction Labor & Site Wages",
+          type: "EXPENSE",
+        },
+      });
 
-        // Create Balanced Journal Transactions
-        await prisma.$transaction([
-          // DR Direct Labor & Wages (Gross Basic + Allowances)
-          prisma.transaction.create({
-            data: {
-              accountId: laborAccount.id,
-              type: "DEBIT",
-              amount: totalGross,
-              reference: ref,
-              description: `Payroll Gross Wages - Period ${month}/${year}`,
-            },
-          }),
-          // DR Admin Expense (Employer 11% Pension Contribution)
-          prisma.transaction.create({
-            data: {
-              accountId: adminAccount.id,
-              type: "DEBIT",
-              amount: totalEmployerPension11,
-              reference: ref,
-              description: `Employer POEPA 11% Pension Contribution - Period ${month}/${year}`,
-            },
-          }),
-          // CR Statutory Withholding Payable (Income Tax + 18% Total Pension)
-          prisma.transaction.create({
-            data: {
-              accountId: taxPensionAccount.id,
-              type: "CREDIT",
-              amount: Math.round((totalTax + totalPension18) * 100) / 100,
-              reference: ref,
-              description: `Statutory MoREV Tax & POEPA Pension Payable - Period ${month}/${year}`,
-            },
-          }),
-          // CR Cash at Commercial Bank of Ethiopia (Net Salaries Disbursed)
-          prisma.transaction.create({
-            data: {
-              accountId: cbeBankAccount.id,
-              type: "CREDIT",
-              amount: totalNetPay,
-              reference: ref,
-              description: `Electronic Bank Salary Disbursement - Period ${month}/${year}`,
-            },
-          }),
-        ]);
-      }
+      const adminAccount = await prisma.account.upsert({
+        where: { accountCode: "6000" },
+        update: {},
+        create: {
+          accountCode: "6000",
+          accountName: "Head Office Administrative Expenses",
+          type: "EXPENSE",
+        },
+      });
+
+      const taxPensionAccount = await prisma.account.upsert({
+        where: { accountCode: "2200" },
+        update: {},
+        create: {
+          accountCode: "2200",
+          accountName: "Statutory Employment Tax & Pension Payable",
+          type: "LIABILITY",
+        },
+      });
+
+      const cbeBankAccount = await prisma.account.upsert({
+        where: { accountCode: "1000" },
+        update: {},
+        create: {
+          accountCode: "1000",
+          accountName: "Cash in Bank (Commercial Bank of Ethiopia)",
+          type: "ASSET",
+        },
+      });
+
+      const ref = `JV-PR-${year}-${String(month).padStart(2, "0")}`;
+
+      // Remove existing journal entries for this period to guarantee idempotency
+      await prisma.transaction.deleteMany({
+        where: { reference: ref },
+      });
+
+      // Create Balanced Double-Entry Journal Transactions (Total Debits == Total Credits)
+      await prisma.$transaction([
+        // DR 5100: Direct Labor & Wages (Gross Basic + Allowances)
+        prisma.transaction.create({
+          data: {
+            accountId: laborAccount.id,
+            type: "DEBIT",
+            amount: totalGross,
+            reference: ref,
+            description: `Payroll Direct Labor & Wages - Period ${month}/${year}`,
+          },
+        }),
+        // DR 6000: Admin Expense (Employer 11% POEPA Pension)
+        prisma.transaction.create({
+          data: {
+            accountId: adminAccount.id,
+            type: "DEBIT",
+            amount: totalEmployerPension11,
+            reference: ref,
+            description: `Employer POEPA 11% Pension Contribution - Period ${month}/${year}`,
+          },
+        }),
+        // CR 2200: Statutory Withholding Payable (Income Tax + 18% Total Pension)
+        prisma.transaction.create({
+          data: {
+            accountId: taxPensionAccount.id,
+            type: "CREDIT",
+            amount: creditTaxPension,
+            reference: ref,
+            description: `Statutory MoREV Tax & POEPA Pension Payable - Period ${month}/${year}`,
+          },
+        }),
+        // CR 1000: Cash at CBE (Net Salaries Disbursed)
+        prisma.transaction.create({
+          data: {
+            accountId: cbeBankAccount.id,
+            type: "CREDIT",
+            amount: creditBankNet,
+            reference: ref,
+            description: `Electronic Bank Salary Disbursement (CBE) - Period ${month}/${year}`,
+          },
+        }),
+      ]);
     }
 
     await prisma.auditLog.create({
@@ -334,11 +378,20 @@ export async function batchUpdatePayrollStatus(
     safeRevalidate("/hr/payroll");
     safeRevalidate("/finance/ledger");
     safeRevalidate("/finance/statements");
+
+    const statusLabels: Record<PayrollBatchStatus, string> = {
+      DRAFT: "Draft (የተዘጋጀ)",
+      CHECKED: "Checked by Sr. HR Officer (በከፍተኛ የሰው ኃይል ኦፊሰር የተመረመረ)",
+      VERIFIED: "Verified by Head of HR & Admin (በመምሪያ ኃላፊ የተረጋገጠ)",
+      APPROVED: "Approved by General Manager (በዋና ሥራ አስኪያጅ የጸደቀ)",
+      PAID: "Disbursed via Bank & Posted to General Ledger (የተከፈለ)",
+    };
+
     return {
       success: true,
-      message: `All ${records.length} payroll records updated to ${status}${
-        status === "PAID" && postGeneralLedger ? " & posted to General Ledger" : ""
-      }.`,
+      message: `Batch status updated to ${statusLabels[status]} for ${records.length} staff records${
+        status === "PAID" && postGeneralLedger ? " & balanced GL Journal Voucher posted." : "."
+      }`,
     };
   } catch (error: any) {
     console.error("Error batch updating payroll status:", error);

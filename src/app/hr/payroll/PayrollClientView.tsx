@@ -27,10 +27,13 @@ import {
 import {
   GeneratePayrollModal,
   EditPayrollRecordModal,
+  BatchCheckModal,
+  BatchVerifyModal,
   BatchApproveModal,
   BatchDisburseModal,
+  BatchRevertModal,
 } from "./PayrollModals";
-import { updatePayrollStatus } from "./actions";
+import { updatePayrollStatus, PayrollBatchStatus } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { StaffPayrollSheet, SheetPayrollRow } from "@/components/common/StaffPayrollSheet";
 
@@ -140,8 +143,19 @@ export default function PayrollClientView({
     const totalCompanyCost = totalGross + totalEmployerPension;
 
     const draftCount = payrolls.filter((p) => p.status === "DRAFT").length;
+    const checkedCount = payrolls.filter((p) => p.status === "CHECKED").length;
+    const verifiedCount = payrolls.filter((p) => p.status === "VERIFIED").length;
     const approvedCount = payrolls.filter((p) => p.status === "APPROVED").length;
     const paidCount = payrolls.filter((p) => p.status === "PAID").length;
+
+    let batchStatus: PayrollBatchStatus = "DRAFT";
+    if (payrolls.length > 0) {
+      if (paidCount === payrolls.length) batchStatus = "PAID";
+      else if (approvedCount + paidCount === payrolls.length) batchStatus = "APPROVED";
+      else if (verifiedCount + approvedCount + paidCount === payrolls.length) batchStatus = "VERIFIED";
+      else if (checkedCount + verifiedCount + approvedCount + paidCount === payrolls.length) batchStatus = "CHECKED";
+      else batchStatus = "DRAFT";
+    }
 
     return {
       totalBasic,
@@ -154,9 +168,12 @@ export default function PayrollClientView({
       totalNet,
       totalCompanyCost,
       draftCount,
+      checkedCount,
+      verifiedCount,
       approvedCount,
       paidCount,
-      allApproved: payrolls.length > 0 && draftCount === 0,
+      batchStatus,
+      allApproved: payrolls.length > 0 && approvedCount + paidCount === payrolls.length,
       allPaid: payrolls.length > 0 && paidCount === payrolls.length,
     };
   }, [payrolls]);
@@ -274,18 +291,189 @@ export default function PayrollClientView({
 
           <GeneratePayrollModal currentMonth={month} currentYear={year} />
 
-          {totals.draftCount > 0 && (
-            <BatchApproveModal month={month} year={year} count={totals.draftCount} />
+          {totals.batchStatus === "DRAFT" && totals.draftCount > 0 && (
+            <BatchCheckModal month={month} year={year} count={totals.draftCount} />
           )}
 
-          {totals.allApproved && !totals.allPaid && (
-            <BatchDisburseModal
-              month={month}
-              year={year}
-              count={payrolls.length}
-              totalNetPay={totals.totalNet}
-            />
+          {totals.batchStatus === "CHECKED" && (
+            <div className="flex items-center gap-1.5">
+              <BatchVerifyModal month={month} year={year} count={payrolls.length} />
+              <BatchRevertModal month={month} year={year} targetStatus="DRAFT" />
+            </div>
           )}
+
+          {totals.batchStatus === "VERIFIED" && (
+            <div className="flex items-center gap-1.5">
+              <BatchApproveModal month={month} year={year} count={payrolls.length} />
+              <BatchRevertModal month={month} year={year} targetStatus="CHECKED" />
+            </div>
+          )}
+
+          {totals.batchStatus === "APPROVED" && (
+            <div className="flex items-center gap-1.5">
+              <BatchDisburseModal
+                month={month}
+                year={year}
+                count={payrolls.length}
+                totalNetPay={totals.totalNet}
+              />
+              <BatchRevertModal month={month} year={year} targetStatus="VERIFIED" />
+            </div>
+          )}
+
+          {totals.batchStatus === "PAID" && (
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800">
+                <CheckCircle className="w-4 h-4 text-emerald-600" />
+                Disbursed & GL Posted
+              </span>
+              <BatchRevertModal month={month} year={year} targetStatus="APPROVED" />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Multi-Tier Batch Status Progression Banner */}
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-gray-100 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-blue-600" />
+            <div>
+              <span className="text-xs font-black uppercase tracking-wider text-gray-900 dark:text-white">
+                TNT Construction Batch Sign-off Workflow (የደመወዝ ማጽደቂያ ቅደም ተከተል)
+              </span>
+              <span className="text-[11px] text-gray-500 block">
+                Period {month}/{year} • {payrolls.length} Staff on Roll
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] uppercase font-bold text-gray-400">Batch Stage:</span>
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
+                totals.batchStatus === "PAID"
+                  ? "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800"
+                  : totals.batchStatus === "APPROVED"
+                  ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                  : totals.batchStatus === "VERIFIED"
+                  ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                  : totals.batchStatus === "CHECKED"
+                  ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800"
+                  : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-slate-700"
+              }`}
+            >
+              {totals.batchStatus === "PAID" && "PAID & GL POSTED (የተከፈለ)"}
+              {totals.batchStatus === "APPROVED" && "APPROVED (የጸደቀ)"}
+              {totals.batchStatus === "VERIFIED" && "VERIFIED (የተረጋገጠ)"}
+              {totals.batchStatus === "CHECKED" && "CHECKED (የተመረመረ)"}
+              {totals.batchStatus === "DRAFT" && "DRAFT (የተዘጋጀ)"}
+            </span>
+          </div>
+        </div>
+
+        {/* 5-Step Pipeline Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {/* Step 1 */}
+          <div
+            className={`p-2.5 rounded-xl border text-xs ${
+              totals.batchStatus !== "DRAFT"
+                ? "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-950 dark:text-emerald-300"
+                : "bg-blue-50/80 dark:bg-blue-950/40 border-blue-300 dark:border-blue-700 text-blue-950 dark:text-blue-200 ring-2 ring-blue-500/20"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold">
+              <span>1. Prepared</span>
+              <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+            </div>
+            <div className="text-[11px] font-semibold mt-0.5">Hanna M.</div>
+            <div className="text-[10px] text-gray-500">Jr. HR Officer</div>
+          </div>
+
+          {/* Step 2 */}
+          <div
+            className={`p-2.5 rounded-xl border text-xs ${
+              totals.batchStatus === "CHECKED" || totals.batchStatus === "VERIFIED" || totals.batchStatus === "APPROVED" || totals.batchStatus === "PAID"
+                ? totals.batchStatus === "CHECKED"
+                  ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-300 dark:border-blue-700 text-blue-950 dark:text-blue-200 ring-2 ring-blue-500/20"
+                  : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-950 dark:text-emerald-300"
+                : "bg-gray-50 dark:bg-slate-800/40 border-gray-200 dark:border-slate-800 text-gray-400"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold">
+              <span>2. Checked</span>
+              {totals.batchStatus !== "DRAFT" ? (
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <span className="text-[10px] text-gray-400">Step 2</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold mt-0.5">Menbere Fikadu</div>
+            <div className="text-[10px] text-gray-500">Sr. HR Officer</div>
+          </div>
+
+          {/* Step 3 */}
+          <div
+            className={`p-2.5 rounded-xl border text-xs ${
+              totals.batchStatus === "VERIFIED" || totals.batchStatus === "APPROVED" || totals.batchStatus === "PAID"
+                ? totals.batchStatus === "VERIFIED"
+                  ? "bg-amber-50/80 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 ring-2 ring-amber-500/20"
+                  : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-950 dark:text-emerald-300"
+                : "bg-gray-50 dark:bg-slate-800/40 border-gray-200 dark:border-slate-800 text-gray-400"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold">
+              <span>3. Verified</span>
+              {totals.batchStatus === "VERIFIED" || totals.batchStatus === "APPROVED" || totals.batchStatus === "PAID" ? (
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <span className="text-[10px] text-gray-400">Step 3</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold mt-0.5">Samuel Amare</div>
+            <div className="text-[10px] text-gray-500">Head, HR & Admin</div>
+          </div>
+
+          {/* Step 4 */}
+          <div
+            className={`p-2.5 rounded-xl border text-xs ${
+              totals.batchStatus === "APPROVED" || totals.batchStatus === "PAID"
+                ? totals.batchStatus === "APPROVED"
+                  ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-600 text-emerald-950 dark:text-emerald-200 ring-2 ring-emerald-500/20"
+                  : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-950 dark:text-emerald-300"
+                : "bg-gray-50 dark:bg-slate-800/40 border-gray-200 dark:border-slate-800 text-gray-400"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold">
+              <span>4. Approved</span>
+              {totals.batchStatus === "APPROVED" || totals.batchStatus === "PAID" ? (
+                <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <span className="text-[10px] text-gray-400">Step 4</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold mt-0.5">Selam H/Michael</div>
+            <div className="text-[10px] text-gray-500">General Manager</div>
+          </div>
+
+          {/* Step 5 */}
+          <div
+            className={`p-2.5 rounded-xl border text-xs ${
+              totals.batchStatus === "PAID"
+                ? "bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-600 text-indigo-950 dark:text-indigo-200 ring-2 ring-indigo-500/20"
+                : "bg-gray-50 dark:bg-slate-800/40 border-gray-200 dark:border-slate-800 text-gray-400"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold">
+              <span>5. Disbursed</span>
+              {totals.batchStatus === "PAID" ? (
+                <CheckCircle className="w-3.5 h-3.5 text-indigo-600" />
+              ) : (
+                <span className="text-[10px] text-gray-400">Step 5</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold mt-0.5">CBE Bank Release</div>
+            <div className="text-[10px] text-gray-500">GL Journal Posted</div>
+          </div>
         </div>
       </div>
 
@@ -444,9 +632,11 @@ export default function PayrollClientView({
                 className="px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
               >
                 <option value="ALL">All Statuses</option>
-                <option value="DRAFT">DRAFT</option>
-                <option value="APPROVED">APPROVED</option>
-                <option value="PAID">PAID</option>
+                <option value="DRAFT">DRAFT (የተዘጋጀ)</option>
+                <option value="CHECKED">CHECKED (የተመረመረ)</option>
+                <option value="VERIFIED">VERIFIED (የተረጋገጠ)</option>
+                <option value="APPROVED">APPROVED (የጸደቀ)</option>
+                <option value="PAID">PAID (የተከፈለ)</option>
               </select>
             </div>
           </div>
@@ -523,10 +713,14 @@ export default function PayrollClientView({
                           <span
                             className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                               pr.status === "PAID"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200"
                                 : pr.status === "APPROVED"
-                                ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200"
+                                : pr.status === "VERIFIED"
+                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-200"
+                                : pr.status === "CHECKED"
+                                ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-200"
+                                : "bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-gray-300 border border-gray-200"
                             }`}
                           >
                             {pr.status}
@@ -560,10 +754,37 @@ export default function PayrollClientView({
                             {pr.status === "DRAFT" && (
                               <button
                                 onClick={async () => {
+                                  await updatePayrollStatus(pr.id, "CHECKED");
+                                  router.refresh();
+                                }}
+                                className="px-2 py-1 rounded text-[11px] font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer"
+                                title="Mark checked by Sr. HR Officer"
+                              >
+                                Check
+                              </button>
+                            )}
+
+                            {pr.status === "CHECKED" && (
+                              <button
+                                onClick={async () => {
+                                  await updatePayrollStatus(pr.id, "VERIFIED");
+                                  router.refresh();
+                                }}
+                                className="px-2 py-1 rounded text-[11px] font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-pointer"
+                                title="Verify by Head of HR & Admin"
+                              >
+                                Verify
+                              </button>
+                            )}
+
+                            {pr.status === "VERIFIED" && (
+                              <button
+                                onClick={async () => {
                                   await updatePayrollStatus(pr.id, "APPROVED");
                                   router.refresh();
                                 }}
-                                className="px-2 py-1 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                className="px-2 py-1 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                                title="Executive GM Approval"
                               >
                                 Approve
                               </button>
@@ -586,6 +807,7 @@ export default function PayrollClientView({
           initialRows={sheetRows}
           currentMonth={month}
           currentYear={year}
+          batchStatus={totals.batchStatus}
         />
       )}
 

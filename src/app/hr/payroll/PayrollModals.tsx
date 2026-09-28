@@ -352,6 +352,175 @@ export function EditPayrollRecordModal({
   );
 }
 
+export function BatchCheckModal({
+  month,
+  year,
+  count,
+}: {
+  month: number;
+  year: number;
+  count: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+
+  const handleCheck = () => {
+    startTransition(async () => {
+      const res = await batchUpdatePayrollStatus(month, year, "CHECKED");
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        alert(res.message);
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+      >
+        <CheckCircle className="w-3.5 h-3.5" />
+        Mark Checked (የተመረመረ) ({count})
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600">
+                <CheckCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Step 2: HR Audit & Cross-Checking
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Signatory: Menbere Fikadu (Sr. HR Officer)
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+              Confirm that all <strong>{count}</strong> staff records for Period{" "}
+              <strong>{month}/{year}</strong> have been reviewed against project timesheets, site allowances, attendance logs, and statutory Ethiopian tax schedules.
+            </p>
+
+            <div className="mt-4 p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900 text-[11px] text-blue-900 dark:text-blue-300">
+              ✓ Moves batch status from <strong>DRAFT</strong> to <strong>CHECKED</strong>.
+              <br />
+              ✓ Enables verification review by Head of HR & Administration.
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                onClick={() => setIsOpen(false)}
+                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCheck}
+                disabled={isPending}
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+              >
+                {isPending ? "Checking..." : "Confirm HR Checking (አረጋግጥ)"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function BatchVerifyModal({
+  month,
+  year,
+  count,
+}: {
+  month: number;
+  year: number;
+  count: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+
+  const handleVerify = () => {
+    startTransition(async () => {
+      const res = await batchUpdatePayrollStatus(month, year, "VERIFIED");
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        alert(res.message);
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+      >
+        <CheckCircle className="w-3.5 h-3.5" />
+        Verify Batch (የተረጋገጠ) ({count})
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600">
+                <CheckCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Step 3: Departmental Verification & Authorization
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Signatory: Samuel Amare (Head, HR & Admin Dep.)
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+              Verify that the total payroll budget for <strong>{count}</strong> staff members conforms to departmental allocations, staff employment contracts, and POEPA social security compliance.
+            </p>
+
+            <div className="mt-4 p-3 bg-amber-50/60 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 text-[11px] text-amber-900 dark:text-amber-300">
+              ✓ Moves batch status from <strong>CHECKED</strong> to <strong>VERIFIED</strong>.
+              <br />
+              ✓ Escalates to General Manager for executive sign-off and disbursement order.
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                onClick={() => setIsOpen(false)}
+                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleVerify}
+                disabled={isPending}
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50"
+              >
+                {isPending ? "Verifying..." : "Confirm Verification (አረጋግጥ)"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function BatchApproveModal({
   month,
   year,
@@ -381,26 +550,44 @@ export function BatchApproveModal({
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
       >
-        <CheckCircle className="w-4 h-4" />
-        Approve All ({count})
+        <CheckCircle className="w-3.5 h-3.5" />
+        Approve Batch (የጸደቀ) ({count})
       </button>
 
       {isOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
-            <h3 className="text-base font-bold text-gray-900 dark:text-white">
-              Approve Payroll for Period {month}/{year}
-            </h3>
-            <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
-              Are you sure you want to approve all {count} employee payroll records? Once approved, the payroll will be authorized for bank disbursement.
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+                <CheckCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Step 4: Executive General Manager Approval
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Signatory: Selam H/Michael (General Manager)
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+              Are you sure you want to approve the payroll batch for Period{" "}
+              <strong>{month}/{year}</strong> covering <strong>{count}</strong> employees? Once approved, the payroll sheet is legally authorized for electronic bank disbursement through the Commercial Bank of Ethiopia.
             </p>
+
+            <div className="mt-4 p-3 bg-emerald-50/60 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-900 text-[11px] text-emerald-900 dark:text-emerald-300">
+              ✓ Moves batch status to <strong>APPROVED</strong>.
+              <br />
+              ✓ Enables Finance Department to execute bank transfer & post balanced General Ledger journal voucher.
+            </div>
 
             <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={() => setIsOpen(false)}
-                className="px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
+                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
               >
                 Cancel
               </button>
@@ -409,7 +596,7 @@ export function BatchApproveModal({
                 disabled={isPending}
                 className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
               >
-                {isPending ? "Approving..." : "Confirm Approval"}
+                {isPending ? "Approving..." : "Confirm Executive Approval (አጽድቅ)"}
               </button>
             </div>
           </div>
@@ -454,40 +641,140 @@ export function BatchDisburseModal({
         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
       >
         <CreditCard className="w-4 h-4" />
-        Disburse & Pay All
+        Disburse & Post GL (ክፍያ ፈጽም)
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
+                <CreditCard className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Step 5: Electronic Bank Salary Disbursement & GL Posting
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Commercial Bank of Ethiopia (CBE) & General Ledger Integration
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 space-y-3">
+              <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800 flex justify-between items-center text-xs">
+                <div>
+                  <span className="text-gray-500 block">Beneficiary Staff Count:</span>
+                  <strong className="text-gray-900 dark:text-white font-mono text-sm">
+                    {count} Employees
+                  </strong>
+                </div>
+                <div className="text-right">
+                  <span className="text-gray-500 block">Net Bank Transfer Amount:</span>
+                  <strong className="text-emerald-600 font-mono text-base">
+                    {totalNetPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </strong>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900">
+                <label className="flex items-start gap-2.5 text-xs text-indigo-900 dark:text-indigo-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={postGL}
+                    onChange={(e) => setPostGL(e.target.checked)}
+                    className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <div>
+                    <span className="font-bold block">
+                      Post Balanced General Ledger Journal Voucher (JV-PR-{year}-{String(month).padStart(2, "0")})
+                    </span>
+                    <span className="text-[11px] text-indigo-700 dark:text-indigo-300 block mt-1 leading-relaxed">
+                      Creates balanced double-entry accounting transactions:
+                      <br />
+                      • <strong>DR 5100</strong>: Direct Construction Labor & Site Wages (Gross Pay)
+                      <br />
+                      • <strong>DR 6000</strong>: Admin Expenses (Employer 11% POEPA Pension)
+                      <br />
+                      • <strong>CR 2200</strong>: Statutory Tax & Pension Payable (MoREV + 18% POEPA)
+                      <br />
+                      • <strong>CR 1000</strong>: Cash at Commercial Bank of Ethiopia (Net Salaries)
+                      <br />
+                      <em className="text-emerald-700 dark:text-emerald-400 font-semibold font-mono">
+                        Zero Imbalance Guaranteed: Total Debits == Total Credits
+                      </em>
+                    </span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                onClick={() => setIsOpen(false)}
+                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDisburse}
+                disabled={isPending}
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {isPending ? "Disbursing..." : "Confirm Electronic Disbursement & GL Post"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function BatchRevertModal({
+  month,
+  year,
+  targetStatus = "DRAFT",
+}: {
+  month: number;
+  year: number;
+  targetStatus?: "DRAFT" | "CHECKED" | "VERIFIED" | "APPROVED";
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+
+  const handleRevert = () => {
+    startTransition(async () => {
+      const res = await batchUpdatePayrollStatus(month, year, targetStatus);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        alert(res.message);
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="inline-flex items-center gap-1 px-2.5 py-1 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+        title="Revert status to previous stage for revisions"
+      >
+        Reopen / Revert to {targetStatus}
       </button>
 
       {isOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
             <h3 className="text-base font-bold text-gray-900 dark:text-white">
-              Electronic Salary Disbursement ({count} Staff)
+              Revert Batch Status
             </h3>
-            <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
-              Period: {month}/{year} • Total Net Pay:{" "}
-              <strong className="text-emerald-600 dark:text-emerald-400 font-mono">
-                {totalNetPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-              </strong>
+            <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+              Are you sure you want to reopen and revert the payroll records for Period {month}/{year} back to <strong>{targetStatus}</strong>? This allows HR to make further amendments to salaries, allowances, or attendance before re-submitting for approval.
             </p>
-
-            <div className="mt-4 p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900">
-              <label className="flex items-start gap-2.5 text-xs text-indigo-900 dark:text-indigo-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={postGL}
-                  onChange={(e) => setPostGL(e.target.checked)}
-                  className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500"
-                />
-                <div>
-                  <span className="font-bold block">
-                    Post Balanced General Ledger Journal Voucher
-                  </span>
-                  <span className="text-[11px] text-indigo-700 dark:text-indigo-300 block mt-0.5">
-                    DR 5100 Labor & 6000 Pension, CR 2200 Tax/Pension Payable, CR 1000 CBE Cash in Bank (Total Debits = Total Credits).
-                  </span>
-                </div>
-              </label>
-            </div>
 
             <div className="mt-6 flex justify-end gap-2">
               <button
@@ -497,11 +784,11 @@ export function BatchDisburseModal({
                 Cancel
               </button>
               <button
-                onClick={handleDisburse}
+                onClick={handleRevert}
                 disabled={isPending}
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50"
               >
-                {isPending ? "Disbursing..." : "Confirm Disbursement"}
+                {isPending ? "Reverting..." : `Confirm Revert to ${targetStatus}`}
               </button>
             </div>
           </div>

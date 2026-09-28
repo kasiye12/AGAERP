@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useTransition } from "react";
 import Image from "next/image";
 import {
   Printer,
@@ -17,6 +17,10 @@ import {
   RotateCcw,
   Trash2,
   X,
+  ShieldCheck,
+  CheckCheck,
+  Send,
+  FileCheck,
 } from "lucide-react";
 import {
   computeEthiopianTax,
@@ -24,6 +28,7 @@ import {
   TaxScaleVersion,
 } from "@/components/common/TaxDrilldownModal";
 import { formatBilingualPayrollPeriod } from "@/lib/ethiopianCalendar";
+import { batchUpdatePayrollStatus, PayrollBatchStatus } from "@/app/hr/payroll/actions";
 
 export interface SheetPayrollRow {
   no: number;
@@ -50,6 +55,7 @@ interface StaffPayrollSheetProps {
   currentMonth?: number;
   currentYear?: number;
   projectName?: string;
+  batchStatus?: PayrollBatchStatus;
 }
 
 // Authentic TNT Sample Data from uploaded document (Ambo University Teaching & Referal Hospital Project - May 2023)
@@ -118,6 +124,7 @@ export function StaffPayrollSheet({
   currentMonth = 5,
   currentYear = 2023,
   projectName = "Ambo University Teaching & Referal Hospital Project",
+  batchStatus = "DRAFT",
 }: StaffPayrollSheetProps) {
   const [dataSource, setDataSource] = useState<"tnt_sample" | "live_data">(
     initialRows && initialRows.length > 0 ? "live_data" : "tnt_sample"
@@ -129,6 +136,37 @@ export function StaffPayrollSheet({
   const [taxScale, setTaxScale] = useState<TaxScaleVersion>("CURRENT_2023");
   const [showTaxSchedule, setShowTaxSchedule] = useState(true);
   const [selectedDrilldown, setSelectedDrilldown] = useState<SheetPayrollRow | null>(null);
+
+  // 5-Tier Batch Status Progression
+  const [currentStatus, setCurrentStatus] = useState<PayrollBatchStatus>(batchStatus);
+  const [isPendingStatus, startStatusTransition] = useTransition();
+
+  useEffect(() => {
+    if (batchStatus) {
+      setCurrentStatus(batchStatus);
+    }
+  }, [batchStatus]);
+
+  const handleStatusStep = (nextStatus: PayrollBatchStatus) => {
+    if (dataSource === "live_data") {
+      startStatusTransition(async () => {
+        const res = await batchUpdatePayrollStatus(
+          selectedMonth,
+          selectedYear,
+          nextStatus,
+          nextStatus === "PAID"
+        );
+        if (res.success) {
+          setCurrentStatus(nextStatus);
+        } else {
+          alert(res.message);
+        }
+      });
+    } else {
+      // In preview/sample mode, update locally
+      setCurrentStatus(nextStatus);
+    }
+  };
 
   // Dynamic Add Staff State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -489,6 +527,262 @@ export function StaffPayrollSheet({
               <Calendar className="w-3.5 h-3.5" />
               <span>{periodInfo.fullBilingual}</span>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 5-Tier Authentic Payroll Batch Approval & Workflow Stepper */}
+      <div className="no-print p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-gray-100 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-blue-600" />
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-gray-900 dark:text-white">
+                TNT Construction Batch Sign-off Workflow (የደመወዝ ማጽደቂያ ቅደም ተከተል)
+              </h3>
+              <p className="text-[11px] text-gray-500">
+                Official 4-tier organizational signatory approval & CBE electronic disbursement release
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] uppercase font-bold text-gray-400">Current Status:</span>
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
+                currentStatus === "PAID"
+                  ? "bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800"
+                  : currentStatus === "APPROVED"
+                  ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                  : currentStatus === "VERIFIED"
+                  ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                  : currentStatus === "CHECKED"
+                  ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800"
+                  : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-slate-700"
+              }`}
+            >
+              {currentStatus === "PAID" && "PAID & GL POSTED (የተከፈለ)"}
+              {currentStatus === "APPROVED" && "APPROVED (የጸደቀ)"}
+              {currentStatus === "VERIFIED" && "VERIFIED (የተረጋገጠ)"}
+              {currentStatus === "CHECKED" && "CHECKED (የተመረመረ)"}
+              {currentStatus === "DRAFT" && "DRAFT (የተዘጋጀ)"}
+            </span>
+          </div>
+        </div>
+
+        {/* 5-Step Visual Pipeline */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {/* Step 1: Prepared */}
+          <div
+            className={`p-3 rounded-xl border text-xs transition-all ${
+              currentStatus !== "DRAFT"
+                ? "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-950 dark:text-emerald-300"
+                : "bg-blue-50/80 dark:bg-blue-950/40 border-blue-300 dark:border-blue-700 text-blue-950 dark:text-blue-200 ring-2 ring-blue-500/20"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold mb-1">
+              <span>1. Prepared (የተዘጋጀ)</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">Hanna M.</div>
+            <div className="text-[10px] text-gray-500">Jr. HR Officer</div>
+          </div>
+
+          {/* Step 2: Checked */}
+          <div
+            className={`p-3 rounded-xl border text-xs transition-all ${
+              currentStatus === "CHECKED" || currentStatus === "VERIFIED" || currentStatus === "APPROVED" || currentStatus === "PAID"
+                ? currentStatus === "CHECKED"
+                  ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-300 dark:border-blue-700 text-blue-950 dark:text-blue-200 ring-2 ring-blue-500/20"
+                  : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-950 dark:text-emerald-300"
+                : "bg-gray-50 dark:bg-slate-800/40 border-gray-200 dark:border-slate-800 text-gray-400"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold mb-1">
+              <span>2. Checked (የተመረመረ)</span>
+              {currentStatus !== "DRAFT" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              ) : (
+                <span className="text-[10px] font-mono text-gray-400">Step 2</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">Menbere Fikadu</div>
+            <div className="text-[10px] text-gray-500">Sr. HR Officer</div>
+          </div>
+
+          {/* Step 3: Verified */}
+          <div
+            className={`p-3 rounded-xl border text-xs transition-all ${
+              currentStatus === "VERIFIED" || currentStatus === "APPROVED" || currentStatus === "PAID"
+                ? currentStatus === "VERIFIED"
+                  ? "bg-amber-50/80 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200 ring-2 ring-amber-500/20"
+                  : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-950 dark:text-emerald-300"
+                : "bg-gray-50 dark:bg-slate-800/40 border-gray-200 dark:border-slate-800 text-gray-400"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold mb-1">
+              <span>3. Verified (የተረጋገጠ)</span>
+              {currentStatus === "VERIFIED" || currentStatus === "APPROVED" || currentStatus === "PAID" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              ) : (
+                <span className="text-[10px] font-mono text-gray-400">Step 3</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">Samuel Amare</div>
+            <div className="text-[10px] text-gray-500">Head, HR & Admin</div>
+          </div>
+
+          {/* Step 4: Approved */}
+          <div
+            className={`p-3 rounded-xl border text-xs transition-all ${
+              currentStatus === "APPROVED" || currentStatus === "PAID"
+                ? currentStatus === "APPROVED"
+                  ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-400 dark:border-emerald-600 text-emerald-950 dark:text-emerald-200 ring-2 ring-emerald-500/20"
+                  : "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-950 dark:text-emerald-300"
+                : "bg-gray-50 dark:bg-slate-800/40 border-gray-200 dark:border-slate-800 text-gray-400"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold mb-1">
+              <span>4. Approved (የጸደቀ)</span>
+              {currentStatus === "APPROVED" || currentStatus === "PAID" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              ) : (
+                <span className="text-[10px] font-mono text-gray-400">Step 4</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">Selam H/Michael</div>
+            <div className="text-[10px] text-gray-500">General Manager</div>
+          </div>
+
+          {/* Step 5: Disbursed & GL Posted */}
+          <div
+            className={`p-3 rounded-xl border text-xs transition-all ${
+              currentStatus === "PAID"
+                ? "bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-600 text-indigo-950 dark:text-indigo-200 ring-2 ring-indigo-500/20"
+                : "bg-gray-50 dark:bg-slate-800/40 border-gray-200 dark:border-slate-800 text-gray-400"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold mb-1">
+              <span>5. Paid & Posted</span>
+              {currentStatus === "PAID" ? (
+                <CheckCheck className="w-4 h-4 text-indigo-600" />
+              ) : (
+                <span className="text-[10px] font-mono text-gray-400">Step 5</span>
+              )}
+            </div>
+            <div className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">Commercial Bank</div>
+            <div className="text-[10px] text-gray-500">JV-PR Balanced Ledger</div>
+          </div>
+        </div>
+
+        {/* Action Controls for Status Transition */}
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+            <Info className="w-4 h-4 text-blue-600 shrink-0" />
+            <span>
+              {currentStatus === "DRAFT" && "Draft prepared. Ready for internal audit by Sr. HR Officer."}
+              {currentStatus === "CHECKED" && "Audited by Menbere Fikadu. Ready for Head of HR & Admin verification."}
+              {currentStatus === "VERIFIED" && "Verified by Samuel Amare. Ready for final executive sign-off by General Manager."}
+              {currentStatus === "APPROVED" && "Officially approved by Selam H/Michael. Ready for bank release and General Ledger posting."}
+              {currentStatus === "PAID" && "Disbursed via Commercial Bank of Ethiopia. Balanced Journal Voucher posted to General Ledger."}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {currentStatus === "DRAFT" && (
+              <button
+                type="button"
+                disabled={isPendingStatus}
+                onClick={() => handleStatusStep("CHECKED")}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {isPendingStatus ? "Processing..." : "Sign & Mark Checked (በከፍተኛ የሰው ኃይል ኦፊሰር የተመረመረ)"}
+              </button>
+            )}
+
+            {currentStatus === "CHECKED" && (
+              <>
+                <button
+                  type="button"
+                  disabled={isPendingStatus}
+                  onClick={() => handleStatusStep("DRAFT")}
+                  className="px-3 py-1.5 text-xs text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white cursor-pointer"
+                >
+                  Revert to Draft
+                </button>
+                <button
+                  type="button"
+                  disabled={isPendingStatus}
+                  onClick={() => handleStatusStep("VERIFIED")}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  {isPendingStatus ? "Processing..." : "Verify Batch (በመምሪያ ኃላፊ የተረጋገጠ)"}
+                </button>
+              </>
+            )}
+
+            {currentStatus === "VERIFIED" && (
+              <>
+                <button
+                  type="button"
+                  disabled={isPendingStatus}
+                  onClick={() => handleStatusStep("CHECKED")}
+                  className="px-3 py-1.5 text-xs text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white cursor-pointer"
+                >
+                  Revert to Checked
+                </button>
+                <button
+                  type="button"
+                  disabled={isPendingStatus}
+                  onClick={() => handleStatusStep("APPROVED")}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCheck className="w-4 h-4" />
+                  {isPendingStatus ? "Processing..." : "Executive GM Approval (በዋና ሥራ አስኪያጅ የጸደቀ)"}
+                </button>
+              </>
+            )}
+
+            {currentStatus === "APPROVED" && (
+              <>
+                <button
+                  type="button"
+                  disabled={isPendingStatus}
+                  onClick={() => handleStatusStep("VERIFIED")}
+                  className="px-3 py-1.5 text-xs text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white cursor-pointer"
+                >
+                  Revert to Verified
+                </button>
+                <button
+                  type="button"
+                  disabled={isPendingStatus}
+                  onClick={() => handleStatusStep("PAID")}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-4 h-4" />
+                  {isPendingStatus ? "Processing..." : "Disburse via CBE & Post GL (ክፍያ ፈጽም እና ቮውቸር መዝግብ)"}
+                </button>
+              </>
+            )}
+
+            {currentStatus === "PAID" && (
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-800 flex items-center gap-1.5">
+                  <CheckCheck className="w-4 h-4" />
+                  Disbursed & Posted: JV-PR-{selectedYear}-{String(selectedMonth).padStart(2, "0")}
+                </span>
+                <button
+                  type="button"
+                  disabled={isPendingStatus}
+                  onClick={() => handleStatusStep("APPROVED")}
+                  className="px-2.5 py-1 text-[11px] text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 cursor-pointer"
+                  title="Administrative override to reopen batch"
+                >
+                  Reopen
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -967,29 +1261,114 @@ export function StaffPayrollSheet({
 
         {/* 4-Signatory Approval Block */}
         <div className="mt-4 pt-3 border-t border-black grid grid-cols-4 gap-4 text-xs font-sans">
-          <div>
-            <div className="font-bold">Prepared By: Hanna M.</div>
-            <div className="mt-4 border-b border-black w-3/4"></div>
-            <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
-            <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+          {/* Signatory 1: Prepared By */}
+          <div className="p-2 border border-gray-300 rounded bg-gray-50/50 print:bg-transparent print:border-none">
+            <div className="font-bold flex items-center justify-between">
+              <span>Prepared By: Hanna M.</span>
+              <span className="text-[9px] px-1 py-0.2 bg-emerald-100 text-emerald-800 rounded font-mono uppercase">
+                Prepared
+              </span>
+            </div>
+            <div className="text-[10px] text-gray-500 italic mt-0.5">Junior HR Officer (ጀማሪ የሰው ኃይል ኦፊሰር)</div>
+            <div className="mt-2 text-xs font-serif italic text-blue-900 print:text-black">
+              Sign: <span className="font-bold underline decoration-blue-600">Hanna M.</span> (Digital Stamp)
+            </div>
+            <div className="text-[10px] text-gray-700 mt-1 font-mono">
+              Date: {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም
+            </div>
           </div>
-          <div>
-            <div className="font-bold">Cheaked By: Menbere Fikadu</div>
-            <div className="mt-4 border-b border-black w-3/4"></div>
-            <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
-            <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+
+          {/* Signatory 2: Checked By */}
+          <div className="p-2 border border-gray-300 rounded bg-gray-50/50 print:bg-transparent print:border-none">
+            <div className="font-bold flex items-center justify-between">
+              <span>Cheaked By: Menbere Fikadu</span>
+              {currentStatus !== "DRAFT" ? (
+                <span className="text-[9px] px-1 py-0.2 bg-blue-100 text-blue-800 rounded font-mono uppercase">
+                  Audited
+                </span>
+              ) : (
+                <span className="text-[9px] text-gray-400 font-mono">Pending</span>
+              )}
+            </div>
+            <div className="text-[10px] text-gray-500 italic mt-0.5">Senior HR Officer (ከፍተኛ የሰው ኃይል ኦፊሰር)</div>
+            {currentStatus !== "DRAFT" ? (
+              <>
+                <div className="mt-2 text-xs font-serif italic text-blue-900 print:text-black">
+                  Sign: <span className="font-bold underline decoration-blue-600">Menbere Fikadu</span> (Verified)
+                </div>
+                <div className="text-[10px] text-gray-700 mt-1 font-mono">
+                  Date: {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-4 border-b border-black w-3/4"></div>
+                <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
+                <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+              </>
+            )}
           </div>
-          <div>
-            <div className="font-bold">Authorized by: Samuel Amare</div>
-            <div className="mt-4 border-b border-black w-3/4"></div>
-            <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
-            <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+
+          {/* Signatory 3: Authorized By */}
+          <div className="p-2 border border-gray-300 rounded bg-gray-50/50 print:bg-transparent print:border-none">
+            <div className="font-bold flex items-center justify-between">
+              <span>Authorized by: Samuel Amare</span>
+              {currentStatus === "VERIFIED" || currentStatus === "APPROVED" || currentStatus === "PAID" ? (
+                <span className="text-[9px] px-1 py-0.2 bg-amber-100 text-amber-800 rounded font-mono uppercase">
+                  Verified
+                </span>
+              ) : (
+                <span className="text-[9px] text-gray-400 font-mono">Pending</span>
+              )}
+            </div>
+            <div className="text-[10px] text-gray-500 italic mt-0.5">Head, HR & Admin Dep. (መምሪያ ኃላፊ)</div>
+            {currentStatus === "VERIFIED" || currentStatus === "APPROVED" || currentStatus === "PAID" ? (
+              <>
+                <div className="mt-2 text-xs font-serif italic text-blue-900 print:text-black">
+                  Sign: <span className="font-bold underline decoration-blue-600">Samuel Amare</span> (Authorized)
+                </div>
+                <div className="text-[10px] text-gray-700 mt-1 font-mono">
+                  Date: {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-4 border-b border-black w-3/4"></div>
+                <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
+                <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+              </>
+            )}
           </div>
-          <div>
-            <div className="font-bold">Approved by: Selam H/Michael</div>
-            <div className="mt-4 border-b border-black w-3/4"></div>
-            <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
-            <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+
+          {/* Signatory 4: Approved By */}
+          <div className="p-2 border border-gray-300 rounded bg-gray-50/50 print:bg-transparent print:border-none">
+            <div className="font-bold flex items-center justify-between">
+              <span>Approved by: Selam H/Michael</span>
+              {currentStatus === "APPROVED" || currentStatus === "PAID" ? (
+                <span className="text-[9px] px-1 py-0.2 bg-emerald-100 text-emerald-800 rounded font-mono uppercase font-bold">
+                  Approved
+                </span>
+              ) : (
+                <span className="text-[9px] text-gray-400 font-mono">Pending</span>
+              )}
+            </div>
+            <div className="text-[10px] text-gray-500 italic mt-0.5">General Manager (ዋና ሥራ አስኪያጅ)</div>
+            {currentStatus === "APPROVED" || currentStatus === "PAID" ? (
+              <>
+                <div className="mt-2 text-xs font-serif italic text-emerald-950 print:text-black">
+                  Sign: <span className="font-bold underline decoration-emerald-600">Selam H/Michael</span> (Executive Seal)
+                </div>
+                <div className="text-[10px] text-gray-700 mt-1 font-mono">
+                  Date: {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-4 border-b border-black w-3/4"></div>
+                <div className="text-[10px] text-gray-700 mt-1">Sign: ___________________</div>
+                <div className="text-[10px] text-gray-700 mt-1">Date: ___________________</div>
+              </>
+            )}
           </div>
         </div>
       </div>
