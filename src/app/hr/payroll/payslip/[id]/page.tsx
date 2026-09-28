@@ -5,6 +5,7 @@ import { ArrowLeft, Wallet, Calculator, Building2 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { TaxDrilldownView } from "@/components/common/TaxDrilldownModal";
+import { formatBilingualPayrollPeriod } from "@/lib/ethiopianCalendar";
 
 const MONTH_NAMES = [
   "",
@@ -56,6 +57,7 @@ export default async function PayslipDetailPage({
   const employerPension11 = basic * 0.11;
 
   const monthName = MONTH_NAMES[record.month] || `Month ${record.month}`;
+  const periodInfo = formatBilingualPayrollPeriod(record.month, record.year);
 
   const letterheadSettings = {
     companyNameEn: companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
@@ -111,7 +113,7 @@ export default async function PayslipDetailPage({
       <div className="flex justify-center">
         <CompanyLetterhead
           referenceNo={`TNT/PAY/${record.year}/${String(record.month).padStart(2, "0")}/${emp.employeeCode}`}
-          dateStr={`Last Day of ${monthName} ${record.year}`}
+          dateStr={`${periodInfo.ethiopianMonthAmharic} ${periodInfo.ethiopianYear} ዓ.ም (${monthName} ${record.year})`}
           settings={letterheadSettings}
           className="print:shadow-none print:border-none"
         >
@@ -121,7 +123,7 @@ export default async function PayslipDetailPage({
               EMPLOYEE SALARY PAYSLIP (የሠራተኛ የደመወዝ ክፍያ ማረጋገጫ)
             </h2>
             <p className="text-xs text-blue-900 font-bold mt-1">
-              PAY PERIOD: {monthName.toUpperCase()} {record.year} • DISBURSEMENT VIA COMMERCIAL BANK OF ETHIOPIA (CBE)
+              PAY PERIOD: {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም ({monthName.toUpperCase()} {record.year}) • DISBURSEMENT VIA COMMERCIAL BANK OF ETHIOPIA (CBE)
             </p>
           </div>
 
@@ -298,29 +300,37 @@ export default async function PayslipDetailPage({
           </div>
 
           {/* Authorization & Employee Acknowledgment Sign-off */}
-          <div className="grid grid-cols-3 gap-6 pt-6 border-t-2 border-gray-300 text-center text-xs font-sans">
+          <div className="grid grid-cols-4 gap-4 pt-6 border-t-2 border-gray-300 text-center text-xs font-sans">
             <div>
-              <div className="h-14 border-b border-gray-400 flex items-end justify-center pb-1">
-                <span className="text-[10px] text-gray-400 italic">HR Prepared</span>
+              <div className="h-12 border-b border-gray-400 flex items-end justify-center pb-1">
+                <span className="text-[10px] text-gray-400 italic">Hanna M.</span>
               </div>
               <p className="font-bold text-gray-900 mt-1.5">Prepared By</p>
               <p className="text-[10px] text-gray-500">HR Personnel Officer</p>
             </div>
 
             <div>
-              <div className="h-14 border-b border-gray-400 flex items-end justify-center pb-1">
-                <span className="text-[10px] text-gray-400 italic">Finance Verified</span>
+              <div className="h-12 border-b border-gray-400 flex items-end justify-center pb-1">
+                <span className="text-[10px] text-gray-400 italic">Menbere Fikadu</span>
               </div>
-              <p className="font-bold text-gray-900 mt-1.5">Certified By</p>
-              <p className="text-[10px] text-gray-500">Payroll Accountant</p>
+              <p className="font-bold text-gray-900 mt-1.5">Checked By</p>
+              <p className="text-[10px] text-gray-500">Senior Accountant</p>
             </div>
 
             <div>
-              <div className="h-14 border-b border-gray-400 flex items-end justify-center pb-1">
+              <div className="h-12 border-b border-gray-400 flex items-end justify-center pb-1">
+                <span className="text-[10px] text-gray-400 italic">Selam H/Michael</span>
+              </div>
+              <p className="font-bold text-gray-900 mt-1.5">Approved By</p>
+              <p className="text-[10px] text-gray-500">General Manager</p>
+            </div>
+
+            <div>
+              <div className="h-12 border-b border-gray-400 flex items-end justify-center pb-1">
                 <span className="text-[10px] text-gray-400 italic">Employee Signature &amp; Date</span>
               </div>
               <p className="font-bold text-gray-900 mt-1.5">Received By</p>
-              <p className="text-[10px] text-gray-500">Employee Signature</p>
+              <p className="text-[10px] text-gray-500">{emp.firstName} {emp.lastName}</p>
             </div>
           </div>
         </CompanyLetterhead>

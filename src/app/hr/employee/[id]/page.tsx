@@ -202,8 +202,12 @@ export default async function EmployeeFilePage({
           <div className="mt-2 text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
             {basicSalaryNum.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
           </div>
-          <div className="mt-2 text-xs text-gray-500">
-            7% Pension: {(basicSalaryNum * 0.07).toFixed(2)} ETB / mo
+          <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
+            <span>7% Pension: {(basicSalaryNum * 0.07).toFixed(2)} ETB</span>
+            <TaxDrilldownModal
+              basicSalary={basicSalaryNum}
+              employeeName={`${emp.firstName} ${emp.lastName}`}
+            />
           </div>
         </div>
 

@@ -30,6 +30,7 @@ import {
   EmployeeStatusButton,
   EmployeeModalData,
 } from "./EmployeeModals";
+import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 
 export interface SerializedEmployee extends EmployeeModalData {
   disciplinaryCount: number;
@@ -412,11 +413,19 @@ export default function EmployeeDirectoryClient({
 
                 {/* Remuneration & Statutory Credentials */}
                 <div className="mt-3 space-y-1.5 text-[11px] pb-3 border-b border-gray-100 dark:border-slate-800">
-                  <div className="flex justify-between">
+                  <div className="flex items-center justify-between">
                     <span className="text-gray-400">Basic Monthly:</span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {emp.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                    </span>
+                    <div className="text-right">
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 block">
+                        {emp.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </span>
+                      <div className="mt-0.5">
+                        <TaxDrilldownModal
+                          basicSalary={emp.basicSalary}
+                          employeeName={`${emp.firstName} ${emp.lastName}`}
+                        />
+                      </div>
+                    </div>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-400">MoREV TIN:</span>
@@ -545,7 +554,13 @@ export default function EmployeeDirectoryClient({
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono font-bold text-emerald-600">
-                      {emp.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      <div>{emp.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB</div>
+                      <div className="mt-0.5 font-normal font-sans">
+                        <TaxDrilldownModal
+                          basicSalary={emp.basicSalary}
+                          employeeName={`${emp.firstName} ${emp.lastName}`}
+                        />
+                      </div>
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-3.5 font-mono text-[11px]">
