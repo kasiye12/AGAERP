@@ -50,6 +50,7 @@ const navigationGroups = [
     icon: Briefcase,
     items: [
       { name: 'Project Admin', href: '/projects', icon: HardHat },
+      { name: 'Bids & Tendering', href: '/contracts/bids', icon: Briefcase },
       { name: 'Contract Admin', href: '/contracts', icon: FileText },
       { name: 'Document Vault', href: '/documents', icon: FileText },
     ]
@@ -58,7 +59,8 @@ const navigationGroups = [
     title: 'Human Resources',
     icon: Users,
     items: [
-      { name: 'Directory & Profiles', href: '/hr', icon: Users },
+      { name: 'Workforce Operations', href: '/hr', icon: Users },
+      { name: 'Employee Directory', href: '/hr/directory', icon: Users },
       { name: 'Payroll Processing', href: '/hr/payroll', icon: Wallet },
       { name: 'Leave Management', href: '/hr/leave', icon: Users },
       { name: 'Recruitment', href: '/hr/recruitment', icon: Users },
@@ -69,16 +71,18 @@ const navigationGroups = [
     icon: ShoppingCart,
     items: [
       { name: 'Financial Statements', href: '/finance/statements', icon: Scale },
-      { name: 'Budget & Ledger', href: '/finance', icon: FileText },
+      { name: 'Treasury & Accounts', href: '/finance', icon: FileText },
       { name: 'Procurement (POs)', href: '/procurement', icon: ShoppingCart },
       { name: 'Import/Export', href: '/import-export', icon: Globe },
-      { name: 'Material Mgmt', href: '/materials', icon: Package },
+      { name: 'Material Requisitions', href: '/materials', icon: Package },
+      { name: 'Central Inventory', href: '/materials/inventory', icon: Package },
     ]
   },
   {
     title: 'Assets & Facilities',
     icon: Building2,
     items: [
+      { name: 'General Services Hub', href: '/general-service', icon: Building2 },
       { name: 'Equipment Admin', href: '/equipment', icon: Wrench },
       { name: 'Fleet Dispatch', href: '/fleet', icon: Truck },
       { name: 'Fixed Assets', href: '/fixed-assets', icon: Building },
