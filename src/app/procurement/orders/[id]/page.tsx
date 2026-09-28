@@ -1,26 +1,32 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Building2, CheckCircle2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ShieldCheck, Scale, Calculator } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
+import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 
 export default async function PurchaseOrderDetailPage({
-  params
+  params,
 }: {
-  params: Promise<{ id: string }>
+  params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
 
-  const po = await prisma.purchaseOrder.findUnique({
-    where: { id },
-    include: {
-      supplier: true,
-      project: true,
-      lines: {
-        include: { material: true }
-      }
-    }
-  });
+  const [po, companySetting] = await Promise.all([
+    prisma.purchaseOrder.findUnique({
+      where: { id },
+      include: {
+        supplier: true,
+        project: true,
+        lines: {
+          include: { material: true },
+        },
+      },
+    }),
+    prisma.companySetting.findUnique({
+      where: { id: "default" },
+    }),
+  ]);
 
   if (!po) {
     notFound();
@@ -30,8 +36,40 @@ export default async function PurchaseOrderDetailPage({
     (acc, line) => acc + Number(line.totalPrice),
     0
   );
-  const vat = subtotal * 0.15;
+
+  const vatRate = Number(companySetting?.vatRate || 15.0) / 100;
+  const whtRate = Number(companySetting?.whtRate || 2.0) / 100;
+  const whtNonTinRate = Number(companySetting?.whtNonTinRate || 30.0) / 100;
+
+  const hasTin = !!po.supplier.tinNumber;
+  const effectiveWhtRate = hasTin ? whtRate : whtNonTinRate;
+
+  const vat = subtotal * vatRate;
   const grandTotal = subtotal + vat;
+
+  // WHT applies on goods/services > 10,000 ETB under Proclamation 979/2016 Art. 92
+  const whtAmount = subtotal >= 10000 ? subtotal * effectiveWhtRate : 0;
+  const netPayableToSupplier = grandTotal - whtAmount;
+
+  const letterheadSettings = {
+    companyNameEn: companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
+    companyNameAm: companySetting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+    grade: companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)",
+    tinNumber: companySetting?.tinNumber || "0048192841",
+    vatNumber: companySetting?.vatNumber || "9812749102",
+    phone: companySetting?.phone || "+251 11-663-12-60 / +251 11-662-00-86",
+    fax: companySetting?.fax || "0116-63-12-63",
+    poBox: companySetting?.poBox || "190038",
+    email: companySetting?.email || "info@tntconstruction.et",
+    address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
+    mottoEn: companySetting?.mottoEn || "Striving for Building The Future",
+    showIsoBadges: companySetting?.showIsoBadges ?? true,
+    showAmharicHeader: companySetting?.showAmharicHeader ?? true,
+    showFooterSwoosh: companySetting?.showFooterSwoosh ?? true,
+    showWatermark: companySetting?.showWatermark ?? false,
+    watermarkText: companySetting?.watermarkText || "OFFICIAL",
+    headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
+  };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-16">
@@ -55,204 +93,248 @@ export default async function PurchaseOrderDetailPage({
           >
             Status: {po.status}
           </span>
-          <PrintButton label="Print Official PO" />
+          <PrintButton label="Print Official PO (ትዕዛዝ አትም)" />
         </div>
       </div>
 
-      {/* Official Printable Sheet */}
-      <div className="bg-white dark:bg-slate-900 shadow-xl rounded-xl border border-gray-200 dark:border-slate-800 p-8 sm:p-12 print:shadow-none print:border-none print:p-0 print:m-0 print:max-w-none print:text-black">
-        {/* Company Header / Letterhead */}
-        <div className="border-b-2 border-gray-900 dark:border-white pb-6 mb-6">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <Building2 className="w-8 h-8 text-blue-600 print:text-black" />
-                <span className="text-2xl font-black tracking-tight text-gray-900 dark:text-white print:text-black">
-                  TNT CONSTRUCTION & TRADING
-                </span>
-              </div>
-              <p className="text-xs text-gray-600 dark:text-gray-400 print:text-gray-600 font-medium tracking-wide mt-1">
-                GENERAL CONTRACTOR CATEGORY-1 | BUILDING & CIVIL WORKS
-              </p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 print:text-gray-600 mt-0.5">
-                Kirkos Subcity, Woreda 02, House No. 412, Addis Ababa, Ethiopia
-              </p>
-            </div>
-            <div className="text-left sm:text-right text-xs text-gray-600 dark:text-gray-400 print:text-gray-600 space-y-0.5">
-              <p>
-                <strong className="text-gray-900 dark:text-white print:text-black">TIN:</strong> 0048192841
-              </p>
-              <p>
-                <strong className="text-gray-900 dark:text-white print:text-black">VAT Reg:</strong> 8492049182
-              </p>
-              <p>
-                <strong className="text-gray-900 dark:text-white print:text-black">Tel:</strong> +251 11 552 4890
-              </p>
-              <p>
-                <strong className="text-gray-900 dark:text-white print:text-black">Email:</strong> procurement@tntconstruction.et
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-6 text-center">
-            <h2 className="text-lg font-bold tracking-wider text-gray-900 dark:text-white print:text-black uppercase border-y border-gray-200 dark:border-slate-800 print:border-gray-400 py-1.5 inline-block px-8">
-              OFFICIAL PURCHASE ORDER
+      {/* Official Printable Sheet with Authentic Company Letterhead */}
+      <div className="flex justify-center">
+        <CompanyLetterhead
+          referenceNo={po.poNumber}
+          dateStr={po.orderDate.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })}
+          settings={letterheadSettings}
+          className="print:shadow-none print:border-none"
+        >
+          {/* Document Title */}
+          <div className="text-center mb-6">
+            <h2 className="text-lg font-black tracking-wider text-gray-900 uppercase border-y-2 border-blue-900 py-1 inline-block px-8">
+              OFFICIAL LOCAL PURCHASE ORDER (LPO / የዕቃ ግዥ ማዘዣ)
             </h2>
+            <p className="text-xs text-blue-900 font-bold mt-1">
+              PPPA DIRECTIVE NO. 433/2021 &amp; ETHIOPIAN COMMERCIAL CODE 3-WAY MATCH COMPLIANT
+            </p>
           </div>
-        </div>
 
-        {/* PO & Supplier Metadata */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 text-xs">
-          {/* Supplier Info */}
-          <div className="bg-gray-50 dark:bg-slate-950/50 print:bg-transparent rounded-lg p-4 border border-gray-200 dark:border-slate-800 print:border-gray-300">
-            <h3 className="font-bold text-gray-900 dark:text-white print:text-black uppercase text-[11px] tracking-wider mb-2 text-blue-700 dark:text-blue-400 print:text-black">
-              Supplier Details
-            </h3>
-            <div className="space-y-1 text-gray-700 dark:text-gray-300 print:text-black">
-              <p className="font-semibold text-sm text-gray-900 dark:text-white print:text-black">
-                {po.supplier.name}
-              </p>
-              <p>
-                <span className="text-gray-500 print:text-gray-600">Vendor Code:</span> {po.supplier.supplierCode}
-              </p>
-              <p>
-                <span className="text-gray-500 print:text-gray-600">TIN Number:</span> {po.supplier.tinNumber || "0029418291"}
-              </p>
-              <p>
-                <span className="text-gray-500 print:text-gray-600">Contact:</span> {po.supplier.contactPerson || "Sales Manager"} ({po.supplier.phone || "+251 91 123 4567"})
-              </p>
-              <p>
-                <span className="text-gray-500 print:text-gray-600">Address:</span> {po.supplier.address || "Addis Ababa, Ethiopia"}
-              </p>
+          {/* PO & Supplier Metadata */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 text-xs font-sans">
+            {/* Supplier Info */}
+            <div className="bg-gray-50 rounded-lg p-3.5 border border-gray-200">
+              <h3 className="font-bold text-gray-900 uppercase text-[11px] tracking-wider mb-2 text-blue-700">
+                Supplier / Vendor Details (የአቅራቢው መረጃ)
+              </h3>
+              <div className="space-y-1 text-gray-700">
+                <p className="font-bold text-sm text-gray-900">
+                  {po.supplier.name}
+                </p>
+                <p>
+                  <span className="text-gray-500 font-medium">Vendor Code:</span>{" "}
+                  <span className="font-mono">{po.supplier.supplierCode}</span>
+                </p>
+                <p>
+                  <span className="text-gray-500 font-medium">TIN Number:</span>{" "}
+                  <span className="font-mono font-bold">
+                    {po.supplier.tinNumber || "Not Registered (30% WHT Applied)"}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-gray-500 font-medium">Contact:</span>{" "}
+                  {po.supplier.contactPerson || "Sales Office"} (
+                  {po.supplier.phone || "+251 91 123 4567"})
+                </p>
+                <p>
+                  <span className="text-gray-500 font-medium">Address:</span>{" "}
+                  {po.supplier.address || "Addis Ababa, Ethiopia"}
+                </p>
+              </div>
+            </div>
+
+            {/* PO Details */}
+            <div className="bg-gray-50 rounded-lg p-3.5 border border-gray-200">
+              <h3 className="font-bold text-gray-900 uppercase text-[11px] tracking-wider mb-2 text-blue-700">
+                Order Specifications (የትዕዛዝ ዝርዝር)
+              </h3>
+              <div className="space-y-1 text-gray-700">
+                <p>
+                  <span className="text-gray-500 font-medium">PO Number:</span>{" "}
+                  <strong className="font-mono text-gray-900">{po.poNumber}</strong>
+                </p>
+                <p>
+                  <span className="text-gray-500 font-medium">Order Date:</span>{" "}
+                  {po.orderDate.toLocaleDateString("en-US", {
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })}
+                </p>
+                <p>
+                  <span className="text-gray-500 font-medium">Destination Project:</span>{" "}
+                  <strong>
+                    {po.project
+                      ? `${po.project.name} (${po.project.code})`
+                      : "Central Logistics Warehouse"}
+                  </strong>
+                </p>
+                <p>
+                  <span className="text-gray-500 font-medium">Delivery Depot / Site:</span>{" "}
+                  {po.project?.location || "Kality Central Logistics Depot, Addis Ababa"}
+                </p>
+                <p>
+                  <span className="text-gray-500 font-medium">Commercial Terms:</span>{" "}
+                  Net 30 Days after Model 19 (Goods Receiving Note) &amp; Commercial Invoice
+                </p>
+              </div>
             </div>
           </div>
 
-          {/* PO Details */}
-          <div className="bg-gray-50 dark:bg-slate-950/50 print:bg-transparent rounded-lg p-4 border border-gray-200 dark:border-slate-800 print:border-gray-300">
-            <h3 className="font-bold text-gray-900 dark:text-white print:text-black uppercase text-[11px] tracking-wider mb-2 text-blue-700 dark:text-blue-400 print:text-black">
-              Order References
-            </h3>
-            <div className="space-y-1 text-gray-700 dark:text-gray-300 print:text-black">
-              <p>
-                <span className="text-gray-500 print:text-gray-600">PO Number:</span>{" "}
-                <strong className="text-gray-900 dark:text-white print:text-black">{po.poNumber}</strong>
-              </p>
-              <p>
-                <span className="text-gray-500 print:text-gray-600">Order Date:</span>{" "}
-                {po.orderDate.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
-              </p>
-              <p>
-                <span className="text-gray-500 print:text-gray-600">Destination Project:</span>{" "}
-                {po.project ? `${po.project.name} (${po.project.code})` : "Central Logistics Warehouse"}
-              </p>
-              <p>
-                <span className="text-gray-500 print:text-gray-600">Delivery Site:</span>{" "}
-                {po.project?.location || "Kality Central Logistics Yard"}
-              </p>
-              <p>
-                <span className="text-gray-500 print:text-gray-600">Payment Terms:</span> 30 Days Net upon verification of Goods Receipt Note (GRN)
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Itemized Line Items Table */}
-        <div className="mb-8 border border-gray-200 dark:border-slate-800 print:border-gray-400 rounded-lg overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800 print:divide-gray-400 text-xs">
-            <thead className="bg-gray-100 dark:bg-slate-950 print:bg-gray-100 text-gray-900 dark:text-white print:text-black">
-              <tr>
-                <th className="py-2.5 px-3 text-left font-bold w-12">#</th>
-                <th className="py-2.5 px-3 text-left font-bold">Item Code & Material Description</th>
-                <th className="py-2.5 px-3 text-center font-bold w-20">UOM</th>
-                <th className="py-2.5 px-3 text-right font-bold w-24">Quantity</th>
-                <th className="py-2.5 px-3 text-right font-bold w-32">Unit Price (ETB)</th>
-                <th className="py-2.5 px-3 text-right font-bold w-36">Total Amount (ETB)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-slate-800 print:divide-gray-300 text-gray-800 dark:text-gray-200 print:text-black">
-              {po.lines.length === 0 ? (
+          {/* Itemized Line Items Table */}
+          <div className="mb-6 border border-gray-200 rounded-lg overflow-hidden font-sans">
+            <table className="min-w-full divide-y divide-gray-200 text-xs">
+              <thead className="bg-gray-100 text-gray-900 font-bold">
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-gray-400 italic">
-                    No itemized lines recorded on this purchase order.
-                  </td>
+                  <th className="py-2 px-3 text-left w-10">#</th>
+                  <th className="py-2 px-3 text-left">Item Code &amp; Description</th>
+                  <th className="py-2 px-3 text-center w-16">UOM</th>
+                  <th className="py-2 px-3 text-right w-24">Quantity</th>
+                  <th className="py-2 px-3 text-right w-28">Unit Price (ETB)</th>
+                  <th className="py-2 px-3 text-right w-32">Total (ETB)</th>
                 </tr>
-              ) : (
-                po.lines.map((line, idx) => (
-                  <tr key={line.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/30">
-                    <td className="py-2.5 px-3">{idx + 1}</td>
-                    <td className="py-2.5 px-3">
-                      <span className="font-semibold">{line.material.name}</span>
-                      <span className="text-[10px] text-gray-400 block">{line.material.code}</span>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-gray-800">
+                {po.lines.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-6 text-center text-gray-400 italic">
+                      No itemized lines recorded on this purchase order.
                     </td>
-                    <td className="py-2.5 px-3 text-center uppercase">{line.material.uom}</td>
-                    <td className="py-2.5 px-3 text-right font-medium">{Number(line.quantity).toLocaleString()}</td>
-                    <td className="py-2.5 px-3 text-right font-mono">{Number(line.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                    <td className="py-2.5 px-3 text-right font-bold font-mono">{Number(line.totalPrice).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Financial Calculation Summary */}
-        <div className="flex justify-end mb-8 text-xs">
-          <div className="w-full sm:w-80 space-y-2 border-t border-gray-200 dark:border-slate-800 print:border-gray-300 pt-3">
-            <div className="flex justify-between text-gray-600 dark:text-gray-400 print:text-gray-600">
-              <span>Subtotal (Before Tax):</span>
-              <span className="font-mono font-medium text-gray-900 dark:text-white print:text-black">
-                {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-              </span>
-            </div>
-            <div className="flex justify-between text-gray-600 dark:text-gray-400 print:text-gray-600">
-              <span>Ethiopian VAT (15%):</span>
-              <span className="font-mono font-medium text-gray-900 dark:text-white print:text-black">
-                {vat.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-              </span>
-            </div>
-            <div className="flex justify-between text-sm font-bold border-t-2 border-gray-900 dark:border-white print:border-black pt-2 text-gray-900 dark:text-white print:text-black">
-              <span>Total Invoiced Value:</span>
-              <span className="font-mono text-blue-600 print:text-black">
-                {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Commercial Instructions & Terms */}
-        <div className="mb-10 p-3 bg-gray-50 dark:bg-slate-950/40 print:bg-transparent rounded-lg border border-gray-200 dark:border-slate-800 print:border-gray-300 text-[11px] text-gray-600 dark:text-gray-400 print:text-gray-600 space-y-1">
-          <p className="font-bold text-gray-800 dark:text-gray-200 print:text-black">Terms & Conditions of Procurement:</p>
-          <p>1. Delivery must be accompanied by an official Supplier Commercial Invoice and Delivery Ticket.</p>
-          <p>2. Acceptance is subject to on-site quality inspection and certification by the Resident Project Engineer.</p>
-          <p>3. Liquidated damages shall be levied at 0.1% per calendar day for unauthorized delivery delays.</p>
-        </div>
-
-        {/* Official Sign-off and Authorization Blocks */}
-        <div className="grid grid-cols-3 gap-6 pt-6 border-t-2 border-gray-300 dark:border-slate-700 print:border-gray-400 text-center text-xs">
-          <div>
-            <div className="h-16 border-b border-gray-400 dark:border-slate-600 print:border-black flex items-end justify-center pb-1">
-              <span className="text-[10px] text-gray-400 italic">Authorized Signature</span>
-            </div>
-            <p className="font-bold text-gray-900 dark:text-white print:text-black mt-1.5">Prepared By</p>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 print:text-gray-600">Procurement Officer</p>
+                ) : (
+                  po.lines.map((line, idx) => (
+                    <tr key={line.id} className="hover:bg-gray-50/50">
+                      <td className="py-2 px-3 font-mono text-gray-500">{idx + 1}</td>
+                      <td className="py-2 px-3">
+                        <span className="font-semibold">{line.material.name}</span>
+                        <span className="text-[10px] text-gray-400 block font-mono">
+                          {line.material.code}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-center uppercase font-mono">
+                        {line.material.uom}
+                      </td>
+                      <td className="py-2 px-3 text-right font-medium font-mono">
+                        {Number(line.quantity).toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono">
+                        {Number(line.unitPrice).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="py-2 px-3 text-right font-bold font-mono">
+                        {Number(line.totalPrice).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                        })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
 
-          <div>
-            <div className="h-16 border-b border-gray-400 dark:border-slate-600 print:border-black flex items-end justify-center pb-1">
-              <span className="text-[10px] text-gray-400 italic">Budget Certified</span>
+          {/* Drilldown Tax & Financial Valuation Breakdown */}
+          <div className="mb-6 border border-gray-200 rounded-xl p-4 bg-gray-50 font-sans">
+            <div className="flex items-center gap-2 mb-3">
+              <Calculator className="w-4 h-4 text-blue-600" />
+              <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                Statutory Commercial Tax &amp; Withholding Drilldown (FDRE Proclamation 979/2016 &amp; 285/2002)
+              </h3>
             </div>
-            <p className="font-bold text-gray-900 dark:text-white print:text-black mt-1.5">Verified By</p>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 print:text-gray-600">Financial Controller</p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="space-y-1.5 text-gray-600">
+                <div className="flex justify-between py-1 border-b border-gray-200">
+                  <span>Goods / Supplies Value (Before Tax):</span>
+                  <span className="font-mono font-bold text-gray-900">
+                    {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-200">
+                  <span>Value Added Tax (VAT 15%):</span>
+                  <span className="font-mono font-bold text-blue-700">
+                    +{vat.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 font-bold text-gray-900">
+                  <span>Total Invoiced Gross:</span>
+                  <span className="font-mono">
+                    {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-gray-600 bg-white p-3 rounded-lg border border-gray-200">
+                <div className="flex justify-between py-1 border-b border-gray-100">
+                  <span>
+                    Statutory WHT ({hasTin ? "2% TIN Verified" : "30% Non-TIN"}):
+                  </span>
+                  <span className="font-mono font-bold text-rose-600">
+                    -{whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="text-[10px] text-gray-400">
+                  {hasTin
+                    ? "Remitted to Ministry of Revenues by TNT Construction under WHT Receipt."
+                    : "Caution: 30% statutory penalty withheld due to unverified TIN."}
+                </div>
+                <div className="flex justify-between py-1 pt-2 border-t-2 border-blue-900 font-bold text-emerald-700 text-sm">
+                  <span>Net Payable to Vendor:</span>
+                  <span className="font-mono font-black">
+                    {netPayableToSupplier.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <div className="h-16 border-b border-gray-400 dark:border-slate-600 print:border-black flex items-end justify-center pb-1">
-              <span className="text-[10px] text-gray-400 italic">Company Stamp & Signature</span>
-            </div>
-            <p className="font-bold text-gray-900 dark:text-white print:text-black mt-1.5">Approved By</p>
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 print:text-gray-600">Managing Director</p>
+          {/* Commercial Instructions & Terms */}
+          <div className="mb-8 p-3 bg-gray-50 rounded-lg border border-gray-200 text-[11px] text-gray-600 font-sans space-y-1">
+            <p className="font-bold text-gray-900">Commercial &amp; Statutory Delivery Terms:</p>
+            <p>1. Delivery must be accompanied by an official Supplier Commercial Invoice and Delivery Ticket.</p>
+            <p>2. Acceptance is strictly subject to site quality verification and Model 19 (Goods Receiving Note) issuance.</p>
+            <p>3. Liquidated damages shall be levied at 0.1% per calendar day for unauthorized delivery delays.</p>
           </div>
-        </div>
+
+          {/* Official Sign-off and Authorization Blocks */}
+          <div className="grid grid-cols-3 gap-6 pt-6 border-t-2 border-gray-300 text-center text-xs font-sans">
+            <div>
+              <div className="h-14 border-b border-gray-400 flex items-end justify-center pb-1">
+                <span className="text-[10px] text-gray-400 italic">Authorized Signature</span>
+              </div>
+              <p className="font-bold text-gray-900 mt-1.5">Prepared By</p>
+              <p className="text-[10px] text-gray-500">Procurement Officer</p>
+            </div>
+
+            <div>
+              <div className="h-14 border-b border-gray-400 flex items-end justify-center pb-1">
+                <span className="text-[10px] text-gray-400 italic">Budget Certified</span>
+              </div>
+              <p className="font-bold text-gray-900 mt-1.5">Verified By</p>
+              <p className="text-[10px] text-gray-500">Financial Controller</p>
+            </div>
+
+            <div>
+              <div className="h-14 border-b border-gray-400 flex items-end justify-center pb-1">
+                <span className="text-[10px] text-gray-400 italic">Company Stamp &amp; Signature</span>
+              </div>
+              <p className="font-bold text-gray-900 mt-1.5">Approved By</p>
+              <p className="text-[10px] text-gray-500">
+                {companySetting?.defaultSignatoryTitle || "Managing Director"}
+              </p>
+            </div>
+          </div>
+        </CompanyLetterhead>
       </div>
     </div>
   );
