@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/prisma";
-import { InventoryClientView } from "./InventoryClientView";
+import { InventoryClientView, MaterialItemData, StoreData, ProjectData, TransactionData } from "./InventoryClientView";
 
 export const dynamic = "force-dynamic";
 
 export default async function InventoryDashboardPage() {
-  const [materials, stores, projects, transactions] = await Promise.all([
+  const [rawMaterials, rawStores, rawProjects, rawTransactions] = await Promise.all([
     prisma.materialItem.findMany({
       orderBy: { code: "asc" },
       include: {
@@ -24,7 +24,7 @@ export default async function InventoryDashboardPage() {
     }),
     prisma.inventoryTransaction.findMany({
       orderBy: { date: "desc" },
-      take: 30,
+      take: 50,
       include: {
         material: {
           select: { name: true, code: true, uom: true },
@@ -39,23 +39,77 @@ export default async function InventoryDashboardPage() {
     }),
   ]);
 
+  // Serialize materials with clean numbers for Client Components
+  const materials: MaterialItemData[] = rawMaterials.map((m) => ({
+    id: m.id,
+    code: m.code,
+    name: m.name,
+    category: m.category,
+    uom: m.uom,
+    unitCost: Number(m.unitCost || 0),
+    inventory: m.inventory.map((inv) => ({
+      id: inv.id,
+      quantityOnHand: Number(inv.quantityOnHand || 0),
+      reorderLevel: Number(inv.reorderLevel || 0),
+      store: {
+        id: inv.store.id,
+        name: inv.store.name,
+        location: inv.store.location,
+      },
+    })),
+  }));
+
+  const stores: StoreData[] = rawStores.map((s) => ({
+    id: s.id,
+    name: s.name,
+    location: s.location,
+  }));
+
+  const projects: ProjectData[] = rawProjects.map((p) => ({
+    id: p.id,
+    code: p.code,
+    name: p.name,
+  }));
+
+  const transactions: TransactionData[] = rawTransactions.map((tx) => ({
+    id: tx.id,
+    voucherType: tx.voucherType,
+    voucherNo: tx.voucherNo,
+    date: tx.date.toISOString(),
+    quantity: Number(tx.quantity || 0),
+    unitPrice: Number(tx.unitPrice || 0),
+    remarks: tx.remarks,
+    status: tx.status,
+    material: {
+      name: tx.material.name,
+      code: tx.material.code,
+      uom: tx.material.uom,
+    },
+    store: tx.store ? { name: tx.store.name } : null,
+    destinationStoreId: tx.destinationStoreId || null,
+    project: tx.project ? { code: tx.project.code, name: tx.project.name } : null,
+  }));
+
   // Compute total stock valuation across all materials and stores
   const totalStockValuation = materials.reduce((sum, m) => {
     const totalQty = m.inventory.reduce(
-      (acc, inv) => acc + Number(inv.quantityOnHand),
+      (acc, inv) => acc + inv.quantityOnHand,
       0
     );
-    const unitCost = Number(m.unitCost || 0);
-    return sum + totalQty * unitCost;
+    return sum + totalQty * m.unitCost;
   }, 0);
 
-  // Low stock alerts: total quantity on hand <= 20 or <= reorderLevel
+  // Low stock alerts: total quantity on hand <= cumulative reorderLevel or <= 20
   const lowStockCount = materials.filter((m) => {
     const totalQty = m.inventory.reduce(
-      (acc, inv) => acc + Number(inv.quantityOnHand),
+      (acc, inv) => acc + inv.quantityOnHand,
       0
     );
-    return totalQty <= 20;
+    const reorder = m.inventory.reduce(
+      (acc, inv) => acc + inv.reorderLevel,
+      0
+    ) || 20;
+    return totalQty <= reorder;
   }).length;
 
   return (

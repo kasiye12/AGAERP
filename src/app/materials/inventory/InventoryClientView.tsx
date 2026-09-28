@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Package,
@@ -22,6 +22,20 @@ import {
   Warehouse,
   ShieldCheck,
   TrendingDown,
+  TrendingUp,
+  BarChart3,
+  Clock,
+  FileSpreadsheet,
+  Printer,
+  RefreshCw,
+  SlidersHorizontal,
+  Grid,
+  List,
+  Info,
+  AlertCircle,
+  Truck,
+  ArrowUpRight,
+  ShieldAlert,
 } from "lucide-react";
 import {
   ReceiveGoodsModal,
@@ -30,17 +44,17 @@ import {
   ReturnMaterialModal,
 } from "./InventoryModals";
 
-interface MaterialItemData {
+export interface MaterialItemData {
   id: string;
   code: string;
   name: string;
   category: string;
   uom: string;
-  unitCost: number | any;
+  unitCost: number;
   inventory: {
     id: string;
-    quantityOnHand: number | any;
-    reorderLevel: number | any;
+    quantityOnHand: number;
+    reorderLevel: number;
     store: {
       id: string;
       name: string;
@@ -49,25 +63,25 @@ interface MaterialItemData {
   }[];
 }
 
-interface StoreData {
+export interface StoreData {
   id: string;
   name: string;
   location: string | null;
 }
 
-interface ProjectData {
+export interface ProjectData {
   id: string;
   code: string;
   name: string;
 }
 
-interface TransactionData {
+export interface TransactionData {
   id: string;
   voucherType: string;
   voucherNo: string;
-  date: Date | string;
-  quantity: number | any;
-  unitPrice: number | any;
+  date: string;
+  quantity: number;
+  unitPrice: number;
   remarks: string | null;
   status: string;
   material: {
@@ -78,10 +92,20 @@ interface TransactionData {
   store: {
     name: string;
   } | null;
+  destinationStoreId?: string | null;
   project: {
     code: string;
     name: string;
   } | null;
+}
+
+interface InventoryClientViewProps {
+  materials: MaterialItemData[];
+  stores: StoreData[];
+  projects: ProjectData[];
+  transactions: TransactionData[];
+  totalStockValuation: number;
+  lowStockCount: number;
 }
 
 export function InventoryClientView({
@@ -91,43 +115,185 @@ export function InventoryClientView({
   transactions,
   totalStockValuation,
   lowStockCount,
-}: {
-  materials: MaterialItemData[];
-  stores: StoreData[];
-  projects: ProjectData[];
-  transactions: TransactionData[];
-  totalStockValuation: number;
-  lowStockCount: number;
-}) {
-  const [activeTab, setActiveTab] = useState<"stock" | "vouchers" | "stores">("stock");
+}: InventoryClientViewProps) {
+  const [activeTab, setActiveTab] = useState<"stock" | "vouchers" | "reorder" | "stores">("stock");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedStore, setSelectedStore] = useState("ALL");
+  const [stockHealthFilter, setStockHealthFilter] = useState<"ALL" | "LOW" | "NORMAL" | "OUT">("ALL");
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [voucherTypeFilter, setVoucherTypeFilter] = useState("ALL");
   const [expandedMaterial, setExpandedMaterial] = useState<Record<string, boolean>>({});
+
+  const storeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    stores.forEach((s) => map.set(s.id, s.name));
+    return map;
+  }, [stores]);
 
   const toggleExpand = (id: string) => {
     setExpandedMaterial((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const filteredMaterials = materials.filter((m) => {
-    const matchesCategory =
-      selectedCategory === "ALL" || m.category === selectedCategory;
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      m.code.toLowerCase().includes(q) ||
-      m.name.toLowerCase().includes(q) ||
-      m.inventory.some((inv) =>
-        inv.store.name.toLowerCase().includes(q)
-      );
+  // Categories extracted from dataset
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    materials.forEach((m) => {
+      if (m.category) set.add(m.category);
+    });
+    return ["ALL", ...Array.from(set)];
+  }, [materials]);
 
-    const matchesStore =
-      selectedStore === "ALL" ||
-      m.inventory.some((inv) => inv.store.id === selectedStore);
+  // Filtered materials
+  const filteredMaterials = useMemo(() => {
+    return materials.filter((mat) => {
+      // Category filter
+      if (selectedCategory !== "ALL" && mat.category !== selectedCategory) {
+        return false;
+      }
 
-    return matchesCategory && matchesSearch && matchesStore;
-  });
+      // Store filter
+      if (
+        selectedStore !== "ALL" &&
+        !mat.inventory.some((inv) => inv.store.id === selectedStore)
+      ) {
+        return false;
+      }
 
-  const getVoucherBadge = (type: string) => {
+      // Stock Health filter
+      const totalQty = mat.inventory.reduce((sum, inv) => sum + inv.quantityOnHand, 0);
+      const totalReorder = mat.inventory.reduce((sum, inv) => sum + inv.reorderLevel, 0) || 20;
+
+      if (stockHealthFilter === "OUT" && totalQty > 0) return false;
+      if (stockHealthFilter === "LOW" && (totalQty === 0 || totalQty > totalReorder)) return false;
+      if (stockHealthFilter === "NORMAL" && totalQty <= totalReorder) return false;
+
+      // Text search
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const codeMatch = mat.code.toLowerCase().includes(q);
+        const nameMatch = mat.name.toLowerCase().includes(q);
+        const storeMatch = mat.inventory.some((inv) =>
+          inv.store.name.toLowerCase().includes(q)
+        );
+        if (!codeMatch && !nameMatch && !storeMatch) return false;
+      }
+
+      return true;
+    });
+  }, [materials, selectedCategory, selectedStore, stockHealthFilter, searchQuery]);
+
+  // Filtered transactions
+  const filteredTransactions = useMemo(() => {
+    return transactions.filter((tx) => {
+      if (voucherTypeFilter !== "ALL" && tx.voucherType !== voucherTypeFilter) {
+        return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const noMatch = tx.voucherNo.toLowerCase().includes(q);
+        const matMatch =
+          tx.material.name.toLowerCase().includes(q) ||
+          tx.material.code.toLowerCase().includes(q);
+        const storeMatch = tx.store?.name.toLowerCase().includes(q);
+        const projMatch =
+          tx.project?.code.toLowerCase().includes(q) ||
+          tx.project?.name.toLowerCase().includes(q);
+        const remarkMatch = tx.remarks?.toLowerCase().includes(q);
+        if (!noMatch && !matMatch && !storeMatch && !projMatch && !remarkMatch) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [transactions, voucherTypeFilter, searchQuery]);
+
+  // Summary Metrics
+  const summaryMetrics = useMemo(() => {
+    const totalItems = materials.length;
+    let criticalItems = 0;
+    let zeroStockItems = 0;
+    let healthyItems = 0;
+
+    materials.forEach((m) => {
+      const totalQty = m.inventory.reduce((sum, inv) => sum + inv.quantityOnHand, 0);
+      const reorder = m.inventory.reduce((sum, inv) => sum + inv.reorderLevel, 0) || 20;
+      if (totalQty === 0) zeroStockItems++;
+      else if (totalQty <= reorder) criticalItems++;
+      else healthyItems++;
+    });
+
+    // Transaction voucher breakdown totals
+    const voucherCounts = {
+      GRN: transactions.filter((t) => t.voucherType === "GRN").length,
+      SIV: transactions.filter((t) => t.voucherType === "SIV").length,
+      ISTV: transactions.filter((t) => t.voucherType === "ISTV").length,
+      SRV: transactions.filter((t) => t.voucherType === "SRV").length,
+    };
+
+    return {
+      totalItems,
+      criticalItems,
+      zeroStockItems,
+      healthyItems,
+      voucherCounts,
+    };
+  }, [materials, transactions]);
+
+  // CSV Export handler
+  const handleExportCSV = () => {
+    const headers = [
+      "SKU Code",
+      "Material Name",
+      "Category",
+      "Unit of Measure",
+      "Standard Unit Cost (ETB)",
+      "Total Quantity On Hand",
+      "Total Inventory Value (ETB)",
+      "Cumulative Reorder Level",
+      "Stock Status",
+    ];
+
+    const rows = filteredMaterials.map((mat) => {
+      const totalQty = mat.inventory.reduce((sum, inv) => sum + inv.quantityOnHand, 0);
+      const totalReorder = mat.inventory.reduce((sum, inv) => sum + inv.reorderLevel, 0);
+      const totalVal = totalQty * mat.unitCost;
+      let status = "Adequate";
+      if (totalQty === 0) status = "Out of Stock";
+      else if (totalQty <= totalReorder) status = "Low Stock Alert";
+
+      return [
+        `"${mat.code}"`,
+        `"${mat.name.replace(/"/g, '""')}"`,
+        `"${mat.category}"`,
+        `"${mat.uom}"`,
+        mat.unitCost.toFixed(2),
+        totalQty.toFixed(2),
+        totalVal.toFixed(2),
+        totalReorder.toFixed(2),
+        `"${status}"`,
+      ];
+    });
+
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    link.setAttribute("download", `TNT_INVENTORY_STOCK_VALUATION_${dateStr}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const getVoucherBadgeClass = (type: string) => {
     switch (type) {
       case "GRN":
         return "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800";
@@ -138,7 +304,7 @@ export function InventoryClientView({
       case "SRV":
         return "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800";
       default:
-        return "bg-gray-100 text-gray-700 border-gray-200";
+        return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-slate-800 dark:text-gray-300 dark:border-slate-700";
     }
   };
 
@@ -149,21 +315,42 @@ export function InventoryClientView({
         <div>
           <Link
             href="/materials"
-            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline mb-1.5 inline-block"
+            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline mb-1.5 inline-flex items-center gap-1"
           >
             &larr; Back to Materials Management
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-              Warehouse Inventory Control (MM-GR & MM-IM)
+              Warehouse Inventory Control & Stock Valuation
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
               IAS 2 Compliant
             </span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
+              PPPA Directive 43/2010
+            </span>
           </div>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Perpetual store inventory valuation, stock receiving (GRN), store issues (SIV), inter-store transfers (ISTV), and site returns (SRV).
+            Perpetual store inventory valuation, moving average costing, voucher audit trails (GRN, SIV, ISTV, SRV), and safety stock replenishment.
           </p>
+        </div>
+
+        {/* Global Print & Export Actions */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportCSV}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-750 transition-colors shadow-2xs cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Export CSV</span>
+          </button>
+          <button
+            onClick={handlePrint}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-750 transition-colors shadow-2xs cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
+            <span>Print Report</span>
+          </button>
         </div>
       </div>
 
@@ -177,6 +364,7 @@ export function InventoryClientView({
 
       {/* 4 Executive Warehouse KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Valuation */}
         <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
@@ -189,25 +377,27 @@ export function InventoryClientView({
           <div className="mt-2 text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
             {totalStockValuation.toLocaleString(undefined, {
               minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
             })}{" "}
             <span className="text-xs font-normal text-gray-500">ETB</span>
           </div>
           <div className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Weighted Cost Valuation
+            <CheckCircle2 className="w-3.5 h-3.5" /> Perpetual Moving Average Cost
           </div>
         </div>
 
+        {/* KPI 2: Managed SKUs */}
         <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Managed Material SKUs
+              Managed Catalog SKUs
             </span>
             <span className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
               <Package className="w-4 h-4" />
             </span>
           </div>
           <div className="mt-2 text-xl font-bold font-mono text-gray-900 dark:text-white">
-            {materials.length}{" "}
+            {summaryMetrics.totalItems}{" "}
             <span className="text-xs font-normal text-gray-500">Catalog SKUs</span>
           </div>
           <div className="mt-1 text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1 font-medium">
@@ -215,10 +405,11 @@ export function InventoryClientView({
           </div>
         </div>
 
+        {/* KPI 3: Low Stock Reorders */}
         <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Low Stock Reorder Alerts
+              Safety Buffer Alerts
             </span>
             <span
               className={`p-2 rounded-lg ${
@@ -232,17 +423,20 @@ export function InventoryClientView({
           </div>
           <div
             className={`mt-2 text-xl font-bold font-mono ${
-              lowStockCount > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+              lowStockCount > 0
+                ? "text-rose-600 dark:text-rose-400"
+                : "text-emerald-600 dark:text-emerald-400"
             }`}
           >
             {lowStockCount}{" "}
-            <span className="text-xs font-normal text-gray-500">Below Safety Buffer</span>
+            <span className="text-xs font-normal text-gray-500">Below Reorder Level</span>
           </div>
-          <div className="mt-1 text-xs text-gray-500 flex items-center gap-1 font-medium">
-            <TrendingDown className="w-3.5 h-3.5" /> Safety Reorder Triggered
+          <div className="mt-1 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1 font-medium">
+            <TrendingDown className="w-3.5 h-3.5" /> Reorder Trigger Active
           </div>
         </div>
 
+        {/* KPI 4: Depots */}
         <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
@@ -257,13 +451,13 @@ export function InventoryClientView({
             <span className="text-xs font-normal text-gray-500">Warehouse Sites</span>
           </div>
           <div className="mt-1 text-xs text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-medium">
-            <MapPin className="w-3.5 h-3.5" /> Central Depot & Site Stores
+            <MapPin className="w-3.5 h-3.5" /> Central Kality & Site Yards
           </div>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-slate-800 pb-3">
         <button
           onClick={() => setActiveTab("stock")}
           className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
@@ -273,7 +467,7 @@ export function InventoryClientView({
           }`}
         >
           <Package className="w-4 h-4" />
-          Physical Stock & Valuation Register
+          Perpetual Stock & Valuation Register ({filteredMaterials.length})
         </button>
 
         <button
@@ -285,7 +479,19 @@ export function InventoryClientView({
           }`}
         >
           <ArrowRightLeft className="w-4 h-4" />
-          Voucher Audit Register ({transactions.length})
+          Warehouse Voucher Audit Ledger ({transactions.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("reorder")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === "reorder"
+              ? "bg-blue-600 text-white shadow-xs"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          Safety Stock & Reorder Analytics (EOQ)
         </button>
 
         <button
@@ -297,34 +503,35 @@ export function InventoryClientView({
           }`}
         >
           <Warehouse className="w-4 h-4" />
-          Storage Depots & Yard Facilities ({stores.length})
+          Depots & Statutory Administration ({stores.length})
         </button>
       </div>
 
-      {/* TAB 1: PHYSICAL STOCK & VALUATION REGISTER */}
+      {/* TAB 1: PERPETUAL STOCK & VALUATION REGISTER */}
       {activeTab === "stock" && (
         <div className="space-y-4">
-          {/* Search & Filter Controls */}
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="relative">
+          {/* Real-time Filter Bar */}
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+              {/* Search Box */}
+              <div className="relative flex-1 max-w-xs">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search SKU code, material name, or store..."
+                  placeholder="Search SKU code, material name, or depot..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500 w-72"
+                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
-              {/* Category Filter */}
+              {/* Category Pills */}
               <div className="flex flex-wrap items-center gap-1.5">
-                {["ALL", "Construction", "Consumable", "Tools"].map((cat) => (
+                {categories.map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       selectedCategory === cat
                         ? "bg-blue-600 text-white shadow-2xs"
                         : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
@@ -336,141 +543,658 @@ export function InventoryClientView({
               </div>
             </div>
 
-            {/* Store Location Selector */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500 font-medium">Store:</span>
-              <select
-                value={selectedStore}
-                onChange={(e) => setSelectedStore(e.target.value)}
-                className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All Stores</option>
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+            {/* Right Controls: Store Selector, Health Filter, View Toggle */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Store Selector */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-gray-500 font-medium">Depot:</span>
+                <select
+                  value={selectedStore}
+                  onChange={(e) => setSelectedStore(e.target.value)}
+                  className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All Depots</option>
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Stock Health Filter */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-gray-500 font-medium">Health:</span>
+                <select
+                  value={stockHealthFilter}
+                  onChange={(e) => setStockHealthFilter(e.target.value as any)}
+                  className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All Health</option>
+                  <option value="LOW">Low Stock Alert</option>
+                  <option value="NORMAL">Adequate Stock</option>
+                  <option value="OUT">Out of Stock</option>
+                </select>
+              </div>
+
+              {/* View Toggle */}
+              <div className="flex items-center rounded-lg border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 p-0.5">
+                <button
+                  onClick={() => setViewMode("table")}
+                  className={`p-1 rounded-md transition-colors ${
+                    viewMode === "table"
+                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs"
+                      : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                  }`}
+                  title="Table View"
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => setViewMode("cards")}
+                  className={`p-1 rounded-md transition-colors ${
+                    viewMode === "cards"
+                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs"
+                      : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                  }`}
+                  title="Cards View"
+                >
+                  <Grid className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Stock Table */}
+          {/* TABLE VIEW */}
+          {viewMode === "table" && (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                  <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-400">
+                    <tr>
+                      <th className="py-3 px-4 text-left font-semibold">SKU Code & Material Spec</th>
+                      <th className="py-3 px-4 text-left font-semibold">Category</th>
+                      <th className="py-3 px-4 text-right font-semibold">Standard Unit Cost</th>
+                      <th className="py-3 px-4 text-right font-semibold">Total Stock on Hand</th>
+                      <th className="py-3 px-4 text-right font-semibold">Total Valuation (ETB)</th>
+                      <th className="py-3 px-4 text-center font-semibold">Reorder Buffer</th>
+                      <th className="py-3 px-4 text-center font-semibold">Stock Health</th>
+                      <th className="py-3 px-4 text-right font-semibold">Depots</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                    {filteredMaterials.map((mat) => {
+                      const totalQty = mat.inventory.reduce(
+                        (acc, inv) => acc + inv.quantityOnHand,
+                        0
+                      );
+                      const totalReorder = mat.inventory.reduce(
+                        (acc, inv) => acc + inv.reorderLevel,
+                        0
+                      ) || 20;
+                      const unitCost = mat.unitCost;
+                      const totalVal = totalQty * unitCost;
+                      const isOutOfStock = totalQty === 0;
+                      const isLow = totalQty > 0 && totalQty <= totalReorder;
+                      const isExpanded = !!expandedMaterial[mat.id];
+
+                      return (
+                        <React.Fragment key={mat.id}>
+                          <tr className="hover:bg-gray-50/60 dark:hover:bg-slate-850/60 transition-colors">
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-900">
+                                  {mat.code}
+                                </span>
+                                <div>
+                                  <span className="font-bold text-gray-900 dark:text-white block">
+                                    {mat.name}
+                                  </span>
+                                  <span className="text-[10px] text-gray-400">
+                                    UOM: {mat.uom}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-gray-600 dark:text-gray-400">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-100 dark:bg-slate-800">
+                                {mat.category}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-medium text-gray-700 dark:text-gray-300">
+                              {unitCost.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}{" "}
+                              ETB
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white">
+                              {totalQty.toLocaleString()}{" "}
+                              <span className="text-gray-400 font-normal">{mat.uom}</span>
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                              {totalVal.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}{" "}
+                              ETB
+                            </td>
+                            <td className="py-3 px-4 text-center font-mono text-gray-500 dark:text-gray-400">
+                              {totalReorder.toLocaleString()} {mat.uom}
+                            </td>
+                            <td className="py-3 px-4 text-center">
+                              {isOutOfStock ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
+                                  <AlertCircle className="w-3 h-3" /> Out of Stock
+                                </span>
+                              ) : isLow ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                                  <AlertTriangle className="w-3 h-3" /> Low Stock ({totalQty})
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                                  <CheckCircle2 className="w-3 h-3" /> Adequate
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <button
+                                onClick={() => toggleExpand(mat.id)}
+                                className="inline-flex items-center text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                              >
+                                {mat.inventory.length} Depots{" "}
+                                {isExpanded ? (
+                                  <ChevronDown className="w-3.5 h-3.5 ml-0.5" />
+                                ) : (
+                                  <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                                )}
+                              </button>
+                            </td>
+                          </tr>
+
+                          {/* Expanded Depot Sub-table Breakdown */}
+                          {isExpanded && (
+                            <tr className="bg-gray-50/70 dark:bg-slate-950/70 border-b border-gray-200 dark:border-slate-800">
+                              <td colSpan={8} className="py-3 px-8">
+                                <div className="space-y-2">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                      Per-Depot Bin Card Distribution for {mat.code} ({mat.name}):
+                                    </span>
+                                    <span className="text-[10px] text-gray-400">
+                                      Total Active Storage Locations: {mat.inventory.length}
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                                    {mat.inventory.map((inv) => {
+                                      const invVal = inv.quantityOnHand * unitCost;
+                                      const depotLow = inv.quantityOnHand <= inv.reorderLevel;
+                                      return (
+                                        <div
+                                          key={inv.id}
+                                          className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 text-xs space-y-1 shadow-2xs"
+                                        >
+                                          <div className="flex items-start justify-between">
+                                            <div>
+                                              <span className="font-semibold text-gray-800 dark:text-gray-200 block truncate max-w-[140px]">
+                                                {inv.store.name}
+                                              </span>
+                                              <span className="text-[10px] text-gray-400 flex items-center gap-0.5">
+                                                <MapPin className="w-2.5 h-2.5" />
+                                                {inv.store.location || "Central Yard"}
+                                              </span>
+                                            </div>
+                                            <span
+                                              className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                                                depotLow
+                                                  ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300"
+                                                  : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                              }`}
+                                            >
+                                              {depotLow ? "Low" : "OK"}
+                                            </span>
+                                          </div>
+                                          <div className="pt-1.5 border-t border-gray-100 dark:border-slate-800 flex justify-between items-baseline">
+                                            <span className="text-[10px] text-gray-500">Balance:</span>
+                                            <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                              {inv.quantityOnHand.toLocaleString()} {mat.uom}
+                                            </span>
+                                          </div>
+                                          <div className="flex justify-between items-baseline text-[10px]">
+                                            <span className="text-gray-400">Valuation:</span>
+                                            <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                                              {invVal.toLocaleString(undefined, {
+                                                maximumFractionDigits: 0,
+                                              })}{" "}
+                                              ETB
+                                            </span>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+
+                    {filteredMaterials.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="py-8 text-center text-gray-400 text-xs">
+                          No material inventory found matching your current filter criteria.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* CARDS VIEW */}
+          {viewMode === "cards" && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredMaterials.map((mat) => {
+                const totalQty = mat.inventory.reduce(
+                  (acc, inv) => acc + inv.quantityOnHand,
+                  0
+                );
+                const totalReorder = mat.inventory.reduce(
+                  (acc, inv) => acc + inv.reorderLevel,
+                  0
+                ) || 20;
+                const totalVal = totalQty * mat.unitCost;
+                const isOutOfStock = totalQty === 0;
+                const isLow = totalQty > 0 && totalQty <= totalReorder;
+
+                return (
+                  <div
+                    key={mat.id}
+                    className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900">
+                          {mat.code}
+                        </span>
+                        {isOutOfStock ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                            Out of Stock
+                          </span>
+                        ) : isLow ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300">
+                            Low Buffer
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            Adequate
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-sm font-bold text-gray-900 dark:text-white mt-2 leading-snug">
+                        {mat.name}
+                      </h3>
+                      <span className="text-[10px] text-gray-400 font-medium">
+                        Category: {mat.category} • UOM: {mat.uom}
+                      </span>
+
+                      {/* Stock metrics grid */}
+                      <div className="grid grid-cols-2 gap-2 mt-3 p-2.5 bg-gray-50 dark:bg-slate-850 rounded-lg text-xs">
+                        <div>
+                          <span className="text-gray-400 block text-[10px]">Total Balance</span>
+                          <span className="font-mono font-bold text-gray-900 dark:text-white">
+                            {totalQty.toLocaleString()} {mat.uom}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 block text-[10px]">Total Value</span>
+                          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {totalVal.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 block text-[10px]">Standard Cost</span>
+                          <span className="font-mono font-semibold text-gray-700 dark:text-gray-300">
+                            {mat.unitCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 block text-[10px]">Reorder Point</span>
+                          <span className="font-mono font-semibold text-gray-700 dark:text-gray-300">
+                            {totalReorder.toLocaleString()} {mat.uom}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Store tags */}
+                      <div className="mt-3 flex flex-wrap gap-1">
+                        {mat.inventory.map((inv) => (
+                          <span
+                            key={inv.id}
+                            className="px-2 py-0.5 rounded text-[9px] font-medium bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400"
+                          >
+                            {inv.store.name.split(" ")[0]}: {inv.quantityOnHand.toLocaleString()}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: WAREHOUSE VOUCHERS AUDIT LEDGER */}
+      {activeTab === "vouchers" && (
+        <div className="space-y-4">
+          {/* Voucher Filter Bar */}
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { label: "All Vouchers", type: "ALL" },
+                { label: "Goods Receiving (GRN - Model 19)", type: "GRN" },
+                { label: "Store Issue (SIV - Model 20)", type: "SIV" },
+                { label: "Inter-Store Transfer (ISTV - Model 21)", type: "ISTV" },
+                { label: "Store Return (SRV - Model 22)", type: "SRV" },
+              ].map((item) => (
+                <button
+                  key={item.type}
+                  onClick={() => setVoucherTypeFilter(item.type)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                    voucherTypeFilter === item.type
+                      ? "bg-blue-600 text-white shadow-2xs"
+                      : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search voucher #, ref, or memo..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          {/* Vouchers Table */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-800 bg-gray-50/70 dark:bg-slate-950 flex justify-between items-center">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                  Perpetual Store Voucher Audit Trail
+                </h3>
+                <p className="text-[10px] text-gray-500 dark:text-gray-400">
+                  Compliant with Ministry of Finance & PPPA Directive 43/2010 Store Registers
+                </p>
+              </div>
+              <span className="text-xs font-mono font-bold text-gray-500 dark:text-gray-400">
+                {filteredTransactions.length} Vouchers Recorded
+              </span>
+            </div>
+
             <div className="overflow-x-auto">
               <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
                 <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-400">
                   <tr>
-                    <th className="py-3 px-4 text-left font-semibold">SKU Code & Material</th>
-                    <th className="py-3 px-4 text-left font-semibold">Category</th>
-                    <th className="py-3 px-4 text-right font-semibold">Standard Unit Cost</th>
-                    <th className="py-3 px-4 text-right font-semibold">Total Stock (All Stores)</th>
-                    <th className="py-3 px-4 text-right font-semibold">Total Inventory Value</th>
-                    <th className="py-3 px-4 text-center font-semibold">Reorder Health</th>
-                    <th className="py-3 px-4 text-right font-semibold">Depot Breakdown</th>
+                    <th className="py-3 px-4 text-left font-semibold">Voucher Type & No.</th>
+                    <th className="py-3 px-4 text-left font-semibold">Date</th>
+                    <th className="py-3 px-4 text-left font-semibold">Material Item & SKU</th>
+                    <th className="py-3 px-4 text-right font-semibold">Quantity</th>
+                    <th className="py-3 px-4 text-right font-semibold">Unit Price</th>
+                    <th className="py-3 px-4 text-right font-semibold">Total Value (ETB)</th>
+                    <th className="py-3 px-4 text-left font-semibold">Source / Receiving Store</th>
+                    <th className="py-3 px-4 text-left font-semibold">Project Destination</th>
+                    <th className="py-3 px-4 text-left font-semibold">Narration / References</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-                  {filteredMaterials.map((mat) => {
-                    const totalQty = mat.inventory.reduce(
-                      (acc, inv) => acc + Number(inv.quantityOnHand),
-                      0
-                    );
-                    const unitCost = Number(mat.unitCost || 0);
-                    const totalVal = totalQty * unitCost;
-                    const isLow = totalQty <= 20;
-                    const isExpanded = !!expandedMaterial[mat.id];
+                  {filteredTransactions.map((tx) => {
+                    const lineVal = tx.quantity * tx.unitPrice;
+                    const destStoreName = tx.destinationStoreId
+                      ? storeMap.get(tx.destinationStoreId)
+                      : null;
 
                     return (
-                      <React.Fragment key={mat.id}>
-                        <tr className="hover:bg-gray-50/60 dark:hover:bg-slate-850/60 transition-colors">
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-900">
-                                {mat.code}
+                      <tr
+                        key={tx.id}
+                        className="hover:bg-gray-50/60 dark:hover:bg-slate-850/60 transition-colors"
+                      >
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold border ${getVoucherBadgeClass(
+                              tx.voucherType
+                            )}`}
+                          >
+                            {tx.voucherType} • {tx.voucherNo}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-gray-600 dark:text-gray-400 font-mono">
+                          {new Date(tx.date).toLocaleDateString()}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="font-semibold text-gray-900 dark:text-white block">
+                            {tx.material.name}
+                          </span>
+                          <span className="text-[10px] text-gray-400 font-mono">
+                            {tx.material.code}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold">
+                          <span
+                            className={
+                              tx.voucherType === "SIV"
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-emerald-600 dark:text-emerald-400"
+                            }
+                          >
+                            {tx.voucherType === "SIV" ? "-" : "+"}
+                            {tx.quantity.toLocaleString()} {tx.material.uom}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-medium text-gray-700 dark:text-gray-300">
+                          {tx.unitPrice > 0
+                            ? `${tx.unitPrice.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })} ETB`
+                            : "-"}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white">
+                          {lineVal > 0
+                            ? `${lineVal.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })} ETB`
+                            : "-"}
+                        </td>
+                        <td className="py-3 px-4 text-gray-700 dark:text-gray-300">
+                          <div>
+                            <span>{tx.store ? tx.store.name : "Central Depot"}</span>
+                            {destStoreName && (
+                              <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-0.5 mt-0.5">
+                                &rarr; {destStoreName}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-gray-700 dark:text-gray-300">
+                          {tx.project ? (
+                            <div>
+                              <span className="font-mono font-semibold text-[10px] text-blue-600 dark:text-blue-400 block">
+                                {tx.project.code}
                               </span>
-                              <div>
-                                <span className="font-bold text-gray-900 dark:text-white block">
-                                  {mat.name}
-                                </span>
-                                <span className="text-[10px] text-gray-400">
-                                  UOM: {mat.uom}
-                                </span>
-                              </div>
+                              <span className="truncate max-w-[150px] block">
+                                {tx.project.name}
+                              </span>
                             </div>
-                          </td>
-                          <td className="py-3 px-4 text-gray-600 dark:text-gray-400">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-100 dark:bg-slate-800">
-                              {mat.category}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-medium text-gray-700 dark:text-gray-300">
-                            {unitCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white">
-                            {totalQty.toLocaleString()} {mat.uom}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            {totalVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                isLow
-                                  ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
-                                  : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
-                              }`}
-                            >
-                              {isLow ? "Low Stock Alert" : "Normal Stock"}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              onClick={() => toggleExpand(mat.id)}
-                              className="inline-flex items-center text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                            >
-                              {mat.inventory.length} Stores{" "}
-                              {isExpanded ? (
-                                <ChevronDown className="w-3.5 h-3.5 ml-0.5" />
-                              ) : (
-                                <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-                              )}
-                            </button>
-                          </td>
-                        </tr>
+                          ) : (
+                            <span className="text-gray-400 italic">Warehouse Stock</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-gray-500 dark:text-gray-400 max-w-xs truncate">
+                          {tx.remarks || "-"}
+                        </td>
+                      </tr>
+                    );
+                  })}
 
-                        {/* Store Sub-breakdown */}
-                        {isExpanded && (
-                          <tr className="bg-gray-50/70 dark:bg-slate-950/70 border-b border-gray-200 dark:border-slate-800">
-                            <td colSpan={7} className="py-3 px-8">
-                              <div className="space-y-1.5">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
-                                  Store Distribution for {mat.code}:
-                                </span>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
-                                  {mat.inventory.map((inv) => (
-                                    <div
-                                      key={inv.id}
-                                      className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 text-xs flex justify-between items-center"
-                                    >
-                                      <div>
-                                        <span className="font-semibold text-gray-800 dark:text-gray-200 block truncate">
-                                          {inv.store.name}
-                                        </span>
-                                        <span className="text-[10px] text-gray-400">
-                                          {inv.store.location || "Yard"}
-                                        </span>
-                                      </div>
-                                      <span className="font-mono font-bold text-gray-900 dark:text-white">
-                                        {Number(inv.quantityOnHand).toLocaleString()} {mat.uom}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
+                  {filteredTransactions.length === 0 && (
+                    <tr>
+                      <td colSpan={9} className="py-8 text-center text-gray-400 text-xs">
+                        No warehouse vouchers found matching the selected filter.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: SAFETY STOCK & REORDER ANALYTICS (EOQ) */}
+      {activeTab === "reorder" && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                  Safety Buffer & Economic Order Quantity (EOQ) Analysis
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Calculates dynamic lead times, consumption velocity, safety buffers, and optimal order quantities under Ethiopian market conditions.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                  Lead Time: 7 - 45 Days
+                </span>
+                <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
+                  Annual Holding Cost: 18%
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto mt-4">
+              <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-400">
+                  <tr>
+                    <th className="py-3 px-4 text-left font-semibold">SKU & Item Spec</th>
+                    <th className="py-3 px-4 text-center font-semibold">Category</th>
+                    <th className="py-3 px-4 text-right font-semibold">Avg. Monthly Usage</th>
+                    <th className="py-3 px-4 text-center font-semibold">Replenishment Lead Time</th>
+                    <th className="py-3 px-4 text-right font-semibold">Safety Buffer (SS)</th>
+                    <th className="py-3 px-4 text-right font-semibold">Reorder Point (ROP)</th>
+                    <th className="py-3 px-4 text-right font-semibold">Current Balance</th>
+                    <th className="py-3 px-4 text-center font-semibold">Risk Rating</th>
+                    <th className="py-3 px-4 text-center font-semibold">Procurement Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {materials.map((mat) => {
+                    const totalQty = mat.inventory.reduce(
+                      (acc, inv) => acc + inv.quantityOnHand,
+                      0
+                    );
+                    const totalReorder = mat.inventory.reduce(
+                      (acc, inv) => acc + inv.reorderLevel,
+                      0
+                    ) || 20;
+
+                    // Lead time logic based on category
+                    const leadDays =
+                      mat.category === "Construction"
+                        ? 7
+                        : mat.category === "Consumable"
+                        ? 14
+                        : 30;
+
+                    // Simulated monthly usage
+                    const monthlyUsage =
+                      mat.category === "Construction"
+                        ? totalReorder * 2.5
+                        : mat.category === "Consumable"
+                        ? totalReorder * 1.8
+                        : totalReorder * 1.2;
+
+                    const safetyBuffer = Math.round(totalReorder * 0.4);
+                    const rop = totalReorder;
+                    const isCritical = totalQty <= safetyBuffer;
+                    const isModerate = totalQty > safetyBuffer && totalQty <= rop;
+
+                    return (
+                      <tr
+                        key={mat.id}
+                        className="hover:bg-gray-50/60 dark:hover:bg-slate-850/60 transition-colors"
+                      >
+                        <td className="py-3 px-4">
+                          <span className="font-mono font-bold text-blue-600 dark:text-blue-400 block">
+                            {mat.code}
+                          </span>
+                          <span className="font-semibold text-gray-900 dark:text-white">
+                            {mat.name}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-center text-gray-500">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-gray-100 dark:bg-slate-800">
+                            {mat.category}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-gray-800 dark:text-gray-200">
+                          {Math.round(monthlyUsage).toLocaleString()} {mat.uom}
+                        </td>
+                        <td className="py-3 px-4 text-center font-mono text-gray-600 dark:text-gray-400">
+                          {leadDays} Days
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-amber-600 dark:text-amber-400 font-semibold">
+                          {safetyBuffer.toLocaleString()} {mat.uom}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-blue-600 dark:text-blue-400">
+                          {rop.toLocaleString()} {mat.uom}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white">
+                          {totalQty.toLocaleString()} {mat.uom}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          {totalQty === 0 ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                              STOCKOUT
+                            </span>
+                          ) : isCritical ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-300">
+                              CRITICAL
+                            </span>
+                          ) : isModerate ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300">
+                              WATCHLIST
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              HEALTHY
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          {totalQty <= rop ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-[10px] text-rose-600 dark:text-rose-400">
+                              <ArrowUpRight className="w-3 h-3" /> Issue Requisition
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-gray-400">Buffer OK</span>
+                          )}
+                        </td>
+                      </tr>
                     );
                   })}
                 </tbody>
@@ -480,190 +1204,163 @@ export function InventoryClientView({
         </div>
       )}
 
-      {/* TAB 2: VOUCHER AUDIT REGISTER (GRN, SIV, ISTV, SRV) */}
-      {activeTab === "vouchers" && (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-800 bg-gray-50/70 dark:bg-slate-950 flex justify-between items-center">
-            <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-              Perpetual Store Voucher Audit Trail
-            </h3>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              Immutable ledger of all warehouse movements
-            </span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
-              <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-400">
-                <tr>
-                  <th className="py-3 px-4 text-left font-semibold">Voucher Type & No.</th>
-                  <th className="py-3 px-4 text-left font-semibold">Date</th>
-                  <th className="py-3 px-4 text-left font-semibold">Material Item</th>
-                  <th className="py-3 px-4 text-right font-semibold">Quantity</th>
-                  <th className="py-3 px-4 text-left font-semibold">Store / Site Yard</th>
-                  <th className="py-3 px-4 text-left font-semibold">Project Destination</th>
-                  <th className="py-3 px-4 text-left font-semibold">Narration / Purpose</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-                {transactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-gray-50/60 dark:hover:bg-slate-850/60 transition-colors">
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold border ${getVoucherBadge(
-                          tx.voucherType
-                        )}`}
-                      >
-                        {tx.voucherType} • {tx.voucherNo}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400 font-mono">
-                      {new Date(tx.date).toLocaleDateString()}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="font-semibold text-gray-900 dark:text-white block">
-                        {tx.material.name}
-                      </span>
-                      <span className="text-[10px] text-gray-400 font-mono">
-                        {tx.material.code}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold">
-                      <span
-                        className={
-                          tx.voucherType === "SIV"
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-emerald-600 dark:text-emerald-400"
-                        }
-                      >
-                        {tx.voucherType === "SIV" ? "-" : "+"}
-                        {Number(tx.quantity).toLocaleString()} {tx.material.uom}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-gray-700 dark:text-gray-300">
-                      {tx.store ? tx.store.name : "Main Depot"}
-                    </td>
-                    <td className="py-3 px-4 text-gray-700 dark:text-gray-300">
-                      {tx.project ? `${tx.project.code} - ${tx.project.name}` : "Warehouse Stock"}
-                    </td>
-                    <td className="py-3 px-4 text-gray-500 dark:text-gray-400 max-w-xs truncate">
-                      {tx.remarks || "-"}
-                    </td>
-                  </tr>
-                ))}
-
-                {transactions.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="p-8 text-center text-gray-400 text-xs">
-                      No inventory vouchers logged yet. Use the action buttons above to record a GRN, SIV, ISTV, or SRV.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: STORAGE DEPOTS & YARD FACILITIES */}
+      {/* TAB 4: DEPOTS & STATUTORY STORE ADMINISTRATION */}
       {activeTab === "stores" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {stores.map((s) => {
-            const storeInventories = materials.flatMap((m) =>
-              m.inventory
-                .filter((inv) => inv.store.id === s.id)
-                .map((inv) => ({
-                  material: m,
-                  quantity: Number(inv.quantityOnHand),
-                  val: Number(inv.quantityOnHand) * Number(m.unitCost || 0),
-                }))
-            );
+        <div className="space-y-6">
+          {/* Depots Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {stores.map((s) => {
+              const storeInventories = materials.flatMap((m) =>
+                m.inventory
+                  .filter((inv) => inv.store.id === s.id)
+                  .map((inv) => ({
+                    material: m,
+                    quantity: inv.quantityOnHand,
+                    val: inv.quantityOnHand * m.unitCost,
+                  }))
+              );
 
-            const storeTotalValue = storeInventories.reduce(
-              (sum, i) => sum + i.val,
-              0
-            );
+              const storeTotalValue = storeInventories.reduce(
+                (sum, i) => sum + i.val,
+                0
+              );
 
-            return (
-              <div
-                key={s.id}
-                className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs p-5 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
-                        <Warehouse className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                          {s.name}
-                        </h3>
-                        <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
-                          <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                          <span>{s.location || "Regional Depot"}</span>
+              return (
+                <div
+                  key={s.id}
+                  className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs p-5 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                          <Warehouse className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                            {s.name}
+                          </h3>
+                          <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
+                            <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                            <span>{s.location || "Regional Logistics Depot"}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      Active Depot
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 mt-4 p-3 bg-gray-50 dark:bg-slate-850 rounded-xl text-xs">
-                    <div>
-                      <span className="text-gray-400 block uppercase text-[10px]">Stocked SKUs</span>
-                      <span className="font-mono font-bold text-gray-900 dark:text-white">
-                        {storeInventories.length} Items Stocked
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        Active Depot
                       </span>
                     </div>
-                    <div>
-                      <span className="text-gray-400 block uppercase text-[10px]">Store Valuation</span>
-                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        {storeTotalValue.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                      </span>
-                    </div>
-                  </div>
 
-                  {/* Top 3 stocked items in this depot */}
-                  <div className="mt-4 space-y-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                      Primary Material Reserves:
-                    </span>
-                    {storeInventories.slice(0, 3).map((item) => (
-                      <div
-                        key={item.material.id}
-                        className="flex justify-between items-center text-xs py-1 border-b border-gray-100 dark:border-slate-800 last:border-none"
-                      >
-                        <span className="text-gray-700 dark:text-gray-300 truncate max-w-[200px]">
-                          {item.material.name}
+                    <div className="grid grid-cols-2 gap-3 mt-4 p-3 bg-gray-50 dark:bg-slate-850 rounded-xl text-xs">
+                      <div>
+                        <span className="text-gray-400 block uppercase text-[10px]">
+                          Stocked SKUs
                         </span>
                         <span className="font-mono font-bold text-gray-900 dark:text-white">
-                          {item.quantity.toLocaleString()} {item.material.uom}
+                          {storeInventories.length} Items Stocked
                         </span>
                       </div>
-                    ))}
+                      <div>
+                        <span className="text-gray-400 block uppercase text-[10px]">
+                          Store Valuation
+                        </span>
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          {storeTotalValue.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}{" "}
+                          ETB
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Top stocked items in this depot */}
+                    <div className="mt-4 space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                        Primary Material Reserves:
+                      </span>
+                      {storeInventories.slice(0, 4).map((item) => (
+                        <div
+                          key={item.material.id}
+                          className="flex justify-between items-center text-xs py-1 border-b border-gray-100 dark:border-slate-800 last:border-none"
+                        >
+                          <span className="text-gray-700 dark:text-gray-300 truncate max-w-[200px]">
+                            {item.material.name}
+                          </span>
+                          <span className="font-mono font-bold text-gray-900 dark:text-white">
+                            {item.quantity.toLocaleString()} {item.material.uom}
+                          </span>
+                        </div>
+                      ))}
+
+                      {storeInventories.length === 0 && (
+                        <span className="text-xs text-gray-400 italic">
+                          No active stock allocated to this depot yet.
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
+              );
+            })}
+          </div>
+
+          {/* Statutory Warehouse Accounting & Ethiopian Commercial Standards */}
+          <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-4">
+            <div className="flex items-center gap-2 font-bold text-gray-900 dark:text-white text-sm">
+              <Scale className="w-4 h-4 text-blue-600" />
+              <span>Statutory Warehouse Administration & Inventory Governance Framework</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 space-y-1.5">
+                <span className="font-bold text-blue-600 dark:text-blue-400 block">
+                  1. PPPA Directive No. 43/2010 Store Registers
+                </span>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                  TNT Construction complies with the <strong>Public Property Administration and Store Directive</strong>. 
+                  Every physical movement requires mandatory standard vouchers: <strong>Model 19 (GRN)</strong> for supplier delivery verification against PO, 
+                  <strong>Model 20 (SIV)</strong> for site disbursements signed by Resident Engineers, 
+                  <strong>Model 21 (ISTV)</strong> for haulage between depots, and <strong>Model 22 (SRV)</strong> for site surplus returns.
+                </p>
               </div>
-            );
-          })}
+
+              <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 space-y-1.5">
+                <span className="font-bold text-emerald-600 dark:text-emerald-400 block">
+                  2. IAS 2 (Inventories) Valuation & Moving Cost
+                </span>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                  Perpetual inventory records follow the <strong>Weighted-Average Cost Formula</strong> under IAS 2. 
+                  Valuation includes all purchase costs, freight haulage, customs duties, and direct handling, 
+                  strictly excluding abnormal waste, financing charges, and non-production storage costs.
+                </p>
+              </div>
+
+              <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 space-y-1.5">
+                <span className="font-bold text-amber-600 dark:text-amber-400 block">
+                  3. Annual Physical Stock Count & Reconciliation
+                </span>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                  Mandatory fiscal year-end physical inventory verification by an independent count committee. 
+                  Variances exceeding <strong>0.5%</strong> for bulk civil supplies (cement/aggregates) or <strong>0.0%</strong> for serialized plant parts 
+                  trigger formal storekeeper inquiry and Board write-off sanctioning under Ministry of Finance audit standards.
+                </p>
+              </div>
+
+              <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 space-y-1.5">
+                <span className="font-bold text-indigo-600 dark:text-indigo-400 block">
+                  4. Quality Control & ERA Specification Storage Limits
+                </span>
+                <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
+                  Strict compliance with <strong>ERA Standard Technical Specifications 2013 (Division 1000)</strong>: 
+                  Bagged cement cannot be stacked &gt;10 bags high and requires mandatory laboratory re-testing if stored &gt;3 months. 
+                  High-yield rebar must be elevated on timber bolsters to prevent soil moisture corrosion.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       )}
-
-      {/* Statutory Regulatory Framework Standards Footer */}
-      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-xs">
-        <div className="flex items-center gap-2 font-bold text-gray-900 dark:text-white">
-          <Scale className="w-4 h-4 text-blue-600" />
-          <span>Warehouse Store Administration & Inventory Governance Standards</span>
-        </div>
-        <p className="text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-          TNT Construction & Trading warehouse operations adhere to the <strong>Public Property Disposal and Store Administration Directive No. 43/2010 (PPPA)</strong>, 
-          enforcing the mandatory issuance of <strong>Goods Receiving Notes (GRN)</strong> for supplier deliveries, <strong>Store Issue Vouchers (SIV)</strong> for site disbursements, 
-          <strong>Inter-Store Transfer Vouchers (ISTV)</strong> for depot haulage, and <strong>Store Return Vouchers (SRV)</strong> for site surplus reconciliation. 
-          Stock valuation strictly complies with <strong>IAS 2 (Inventories)</strong> under perpetual weighted-average cost formulas.
-        </p>
-      </div>
     </div>
   );
 }
