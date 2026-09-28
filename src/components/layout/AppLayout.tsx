@@ -30,7 +30,8 @@ import {
   Building2,
   HardHat,
   Bell,
-  Scale
+  Scale,
+  Layers
 } from 'lucide-react';
 
 const navigationGroups = [
@@ -60,6 +61,7 @@ const navigationGroups = [
     icon: Users,
     items: [
       { name: 'Workforce Operations', href: '/hr', icon: Users },
+      { name: 'HR Cards & Master Data', href: '/hr/master-data', icon: Layers },
       { name: 'Official Letters (Amharic)', href: '/hr/letters', icon: FileText },
       { name: 'Employee Directory', href: '/hr/directory', icon: Users },
       { name: 'Payroll Processing', href: '/hr/payroll', icon: Wallet },
