@@ -24,38 +24,54 @@ export default async function MasterDataPage() {
     disciplinaryRaw,
     skillsRaw,
   ] = await Promise.all([
-    prisma.department.findMany({
-      include: {
-        _count: {
-          select: { positions: true },
-        },
-      },
-      orderBy: { code: "asc" },
-    }),
-    prisma.jobPosition.findMany({
-      include: {
-        department: true,
-      },
-      orderBy: { code: "asc" },
-    }),
-    prisma.salaryGrade.findMany({
-      orderBy: { code: "asc" },
-    }),
-    prisma.workLocation.findMany({
-      orderBy: { code: "asc" },
-    }),
-    prisma.employeeGroup.findMany({
-      orderBy: { code: "asc" },
-    }),
-    prisma.employeeDocType.findMany({
-      orderBy: { code: "asc" },
-    }),
-    prisma.disciplinaryType.findMany({
-      orderBy: { code: "asc" },
-    }),
-    prisma.masterSkill.findMany({
-      orderBy: { code: "asc" },
-    }),
+    prisma.department?.findMany
+      ? prisma.department.findMany({
+          include: {
+            _count: {
+              select: { positions: true },
+            },
+          },
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.jobPosition?.findMany
+      ? prisma.jobPosition.findMany({
+          include: {
+            department: true,
+          },
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.salaryGrade?.findMany
+      ? prisma.salaryGrade.findMany({
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.workLocation?.findMany
+      ? prisma.workLocation.findMany({
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.employeeGroup?.findMany
+      ? prisma.employeeGroup.findMany({
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.employeeDocType?.findMany
+      ? prisma.employeeDocType.findMany({
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.disciplinaryType?.findMany
+      ? prisma.disciplinaryType.findMany({
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.masterSkill?.findMany
+      ? prisma.masterSkill.findMany({
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   const departments: SerializedDepartment[] = departmentsRaw.map((d) => ({
