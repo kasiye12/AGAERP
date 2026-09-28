@@ -33,8 +33,11 @@ import {
   Sliders,
   Globe,
   Award,
+  Save,
 } from "lucide-react";
 import DiagnosticButton from "./DiagnosticButton";
+import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
+import { updateCompanySettings } from "./actions";
 
 export interface SerializedAuditLog {
   id: string;
@@ -60,18 +63,108 @@ export interface SettingsMetrics {
   roleCount: number;
 }
 
+export interface CompanySettingsData {
+  companyNameEn: string;
+  companyNameAm: string;
+  grade: string;
+  tinNumber: string;
+  vatNumber: string;
+  phone: string;
+  fax: string;
+  poBox: string;
+  email: string;
+  address: string;
+  mottoEn: string;
+  mottoAm: string;
+  vatRate: number;
+  whtRate: number;
+  whtNonTinRate: number;
+  pensionEmpRate: number;
+  pensionOrgRate: number;
+  retentionRate: number;
+  defaultSignatoryName: string;
+  defaultSignatoryTitle: string;
+  hrSignatoryName: string;
+  hrSignatoryTitle: string;
+  showIsoBadges: boolean;
+  showAmharicHeader: boolean;
+  showFooterSwoosh: boolean;
+  showWatermark: boolean;
+  watermarkText: string;
+  headerAccentColor: string;
+  refPrefix: string;
+}
+
 export interface SettingsClientViewProps {
   auditLogs: SerializedAuditLog[];
   metrics: SettingsMetrics;
+  initialSettings?: CompanySettingsData;
 }
 
 export function SettingsClientView({
   auditLogs,
   metrics,
+  initialSettings,
 }: SettingsClientViewProps) {
   const [activeTab, setActiveTab] = useState<
-    "company" | "statutory" | "security" | "telemetry" | "audit"
+    "company" | "statutory" | "security" | "telemetry" | "audit" | "printTemplate"
   >("company");
+
+  const [formSettings, setFormSettings] = useState<CompanySettingsData>(
+    initialSettings || {
+      companyNameEn: "TNT CONSTRUCTION & TRADING",
+      companyNameAm: "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+      grade: "Grade 1 General Contractor (GC-1 / BC-1)",
+      tinNumber: "0048192841",
+      vatNumber: "9812749102",
+      phone: "+251 11-663-12-60 / +251 11-662-00-86",
+      fax: "0116-63-12-63",
+      poBox: "190038",
+      email: "info@tntconstruction.et",
+      address: "Bole Sub-City, Addis Ababa, Ethiopia",
+      mottoEn: "Striving for Building The Future",
+      mottoAm: "የጥራት ሥራ አመራረት የተከበረ",
+      vatRate: 15.0,
+      whtRate: 2.0,
+      whtNonTinRate: 30.0,
+      pensionEmpRate: 7.0,
+      pensionOrgRate: 11.0,
+      retentionRate: 5.0,
+      defaultSignatoryName: "ኢንጂነር ተስፋዬ ወልዴ",
+      defaultSignatoryTitle: "ዋና ሥራ አስኪያጅ (General Manager)",
+      hrSignatoryName: "አቶ አበበ ከበደ",
+      hrSignatoryTitle: "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ",
+      showIsoBadges: true,
+      showAmharicHeader: true,
+      showFooterSwoosh: true,
+      showWatermark: false,
+      watermarkText: "OFFICIAL",
+      headerAccentColor: "#dc2626",
+      refPrefix: "TNT/HR/",
+    }
+  );
+
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState("");
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingSettings(true);
+    setSaveSuccessMsg("");
+    try {
+      const res = await updateCompanySettings(formSettings);
+      if (res.success) {
+        setSaveSuccessMsg("Corporate settings & print template saved successfully!");
+        setTimeout(() => setSaveSuccessMsg(""), 5000);
+      } else {
+        alert(res.error || "Failed to update settings");
+      }
+    } catch (err: any) {
+      alert(err?.message || "Failed to update settings");
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("ALL");
   const [entityFilter, setEntityFilter] = useState("ALL");
@@ -343,6 +436,18 @@ export function SettingsClientView({
         >
           <Clock className="w-3.5 h-3.5" />
           Audit Event Stream ({filteredAuditLogs.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("printTemplate")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === "printTemplate"
+              ? "bg-blue-600 text-white shadow-sm"
+              : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800"
+          }`}
+        >
+          <Printer className="w-3.5 h-3.5 text-amber-500" />
+          Letterhead &amp; Print Template Studio
         </button>
       </div>
 
@@ -988,6 +1093,566 @@ export function SettingsClientView({
                 })
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 6: Letterhead & Print Template Studio */}
+      {activeTab === "printTemplate" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* Left Form: Administration & Configuration (6 cols) */}
+          <div className="lg:col-span-6 bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm space-y-6 text-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800">
+              <div>
+                <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
+                  <Printer className="w-4 h-4 text-blue-600" />
+                  Corporate Master &amp; Print Template Studio
+                </h3>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Configure corporate profile, official letterhead headers/footers, and statutory tax parameters.
+                </p>
+              </div>
+              <span className="text-[11px] font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded">
+                Admin Console
+              </span>
+            </div>
+
+            {saveSuccessMsg && (
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-lg font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <span>{saveSuccessMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveSettings} className="space-y-5">
+              {/* 1. Corporate Identity */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[11px] border-b pb-1 border-gray-100 dark:border-slate-800">
+                  1. Corporate Identity &amp; Licensing
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Company Name (English)
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.companyNameEn}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          companyNameEn: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Company Name (Amharic)
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.companyNameAm}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          companyNameAm: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Contractor Grade
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.grade}
+                      onChange={(e) =>
+                        setFormSettings({ ...formSettings, grade: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      TIN Number
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.tinNumber}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          tinNumber: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 font-mono rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      VAT Registration No.
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.vatNumber}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          vatNumber: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 font-mono rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Official Contact Information */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[11px] border-b pb-1 border-gray-100 dark:border-slate-800">
+                  2. Official Contact Information &amp; Footer
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Telephone Numbers
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.phone}
+                      onChange={(e) =>
+                        setFormSettings({ ...formSettings, phone: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Fax Number
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.fax}
+                      onChange={(e) =>
+                        setFormSettings({ ...formSettings, fax: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      P.O. Box
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.poBox}
+                      onChange={(e) =>
+                        setFormSettings({ ...formSettings, poBox: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      value={formSettings.email}
+                      onChange={(e) =>
+                        setFormSettings({ ...formSettings, email: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Ref Prefix
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.refPrefix}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          refPrefix: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 font-mono rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Corporate Motto (Footer Banner)
+                  </label>
+                  <input
+                    type="text"
+                    value={formSettings.mottoEn}
+                    onChange={(e) =>
+                      setFormSettings({ ...formSettings, mottoEn: e.target.value })
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-semibold"
+                  />
+                </div>
+              </div>
+
+              {/* 3. Statutory Fiscal Tax & Pension Rates */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[11px] border-b pb-1 border-gray-100 dark:border-slate-800">
+                  3. Statutory Tax &amp; Pension Rates
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      VAT Rate (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={formSettings.vatRate}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          vatRate: parseFloat(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      WHT Rate (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={formSettings.whtRate}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          whtRate: parseFloat(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Employee Pension (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={formSettings.pensionEmpRate}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          pensionEmpRate: parseFloat(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Employer Pension (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={formSettings.pensionOrgRate}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          pensionOrgRate: parseFloat(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Authorized Signatories */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[11px] border-b pb-1 border-gray-100 dark:border-slate-800">
+                  4. Authorized Company Signatories
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Default Signatory Name
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.defaultSignatoryName}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          defaultSignatoryName: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Default Signatory Title
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.defaultSignatoryTitle}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          defaultSignatoryTitle: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      HR Director Signatory Name
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.hrSignatoryName}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          hrSignatoryName: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      HR Director Signatory Title
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.hrSignatoryTitle}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          hrSignatoryTitle: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. Print Template Visual Controls */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-[11px] border-b pb-1 border-gray-100 dark:border-slate-800">
+                  5. Configurable Print Template Features
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formSettings.showIsoBadges}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          showIsoBadges: e.target.checked,
+                        })
+                      }
+                      className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                    />
+                    <span className="font-medium text-gray-800 dark:text-gray-200">
+                      Show IQNet / ISO 9001:2015 Emblem
+                    </span>
+                  </label>
+
+                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formSettings.showAmharicHeader}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          showAmharicHeader: e.target.checked,
+                        })
+                      }
+                      className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                    />
+                    <span className="font-medium text-gray-800 dark:text-gray-200">
+                      Show Amharic Corporate Header
+                    </span>
+                  </label>
+
+                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formSettings.showFooterSwoosh}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          showFooterSwoosh: e.target.checked,
+                        })
+                      }
+                      className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                    />
+                    <span className="font-medium text-gray-800 dark:text-gray-200">
+                      Show TNT Fluid Footer Wave Ribbon
+                    </span>
+                  </label>
+
+                  <label className="flex items-center gap-2 p-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formSettings.showWatermark}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          showWatermark: e.target.checked,
+                        })
+                      }
+                      className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                    />
+                    <span className="font-medium text-gray-800 dark:text-gray-200">
+                      Show Document Watermark
+                    </span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Header Accent Divider Color
+                    </label>
+                    <select
+                      value={formSettings.headerAccentColor}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          headerAccentColor: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    >
+                      <option value="#dc2626">TNT Crimson Red (#dc2626)</option>
+                      <option value="#1e40af">TNT Royal Blue (#1e40af)</option>
+                      <option value="#059669">Emerald Green (#059669)</option>
+                      <option value="#d97706">Amber Gold (#d97706)</option>
+                      <option value="#0f172a">Dark Slate (#0f172a)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                      Watermark Text
+                    </label>
+                    <input
+                      type="text"
+                      value={formSettings.watermarkText}
+                      onChange={(e) =>
+                        setFormSettings({
+                          ...formSettings,
+                          watermarkText: e.target.value,
+                        })
+                      }
+                      placeholder="e.g. OFFICIAL / CONFIDENTIAL"
+                      className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Submit Button */}
+              <div className="pt-4 border-t border-gray-200 dark:border-slate-800 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSavingSettings}
+                  className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-md flex items-center gap-2 disabled:opacity-50 text-xs"
+                >
+                  <Save className="w-4 h-4" />
+                  {isSavingSettings ? "Saving Settings..." : "Save Corporate Settings & Print Template"}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Right Column: Real-Time Dynamic Live Letterhead Preview (6 cols) */}
+          <div className="lg:col-span-6 flex flex-col items-center">
+            <div className="w-full flex justify-between items-center mb-2 px-2 text-xs text-gray-500">
+              <span className="font-semibold text-gray-700 dark:text-gray-300">
+                Live Letterhead Preview (ቅጽበታዊ ማሳያ)
+              </span>
+              <span>Updates dynamically as you configure settings</span>
+            </div>
+
+            <CompanyLetterhead
+              referenceNo={`${formSettings.refPrefix}2018/0921`}
+              dateEt="ነሐሴ 1 ቀን 2018 ዓ.ም"
+              settings={formSettings}
+              className="transform origin-top scale-[0.80] sm:scale-90 transition-all shadow-xl"
+            >
+              {/* Sample Preview Content */}
+              <div className="mb-6 space-y-1">
+                <p className="font-bold text-base text-gray-900 border-b-2 border-blue-900 inline-block pb-0.5">
+                  አቶ ተሾመ አበበ
+                </p>
+                <p className="font-bold text-gray-800 underline">አዲስ አበባ</p>
+              </div>
+
+              <div className="text-center my-6">
+                <span className="font-bold text-base text-gray-900 underline decoration-2 inline-block">
+                  ጉዳዩ: የኮንትራት የስራ ቅጥር ማራዘምን ይመለከታል ::
+                </span>
+              </div>
+
+              <div className="space-y-4 text-justify leading-relaxed text-sm font-serif">
+                <p>
+                  እርስዎ በድርጅታችን ውስጥ በሰው ኃይል አስተዳደርና ልማት መምሪያ ስር በጣቢያ ሹፌት ኃላፊ የስራ መደብ ከግንቦት 01 ቀን 2012 ዓ.ም ጀምሮ ለ1(አንድ) ዓመት ኮንትራት ቅጥር በዋናው መ/ቤት የተቀጠሩ መሆኑ ይታወቃል : :
+                </p>
+                <p>
+                  በዚህ መሰረት የስራ ውልዎ ለ1(አንድ) ዓመት የስራ ቀናት እንዲራዘም የተወሰነ ስለሆነ ከነሐሴ 1 ቀን 2018 እስከ ነሐሴ 30 ቀን 2019 ዓ.ም ጀምሮ የተራዘመ መሆኑን እየገለጽን የስራ ውልዎ የሚያበቃው ጳጉሜ 1 ቀን 2019 ዓ.ም መሆኑን አሳስባለሁ : :
+                </p>
+              </div>
+
+              <div className="mt-8 text-right font-serif">
+                <p className="mb-8">ከሰላምታ ጋር</p>
+                <div className="inline-block text-center border-t border-gray-400 pt-2 min-w-[200px]">
+                  <p className="font-bold text-gray-900">
+                    {formSettings.hrSignatoryName || "አቶ አበበ ከበደ"}
+                  </p>
+                  <p className="text-xs text-gray-700">
+                    {formSettings.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ"}
+                  </p>
+                  <p className="text-[10px] text-gray-500">
+                    {formSettings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-8 pt-4 border-t border-gray-200 text-xs font-serif text-gray-800">
+                <p className="font-bold mb-1">እንዲያውቁት / ግልባጭ፡</p>
+                <ul className="space-y-0.5 pl-4 list-disc text-[11px] text-gray-700">
+                  <li>ለዋናው ሥራ አስኪያጅ</li>
+                  <li>ለፋይናንስ መምሪያ</li>
+                  <li>ለግል ማህደራቸው</li>
+                  <li>ቲኤንቲ</li>
+                </ul>
+              </div>
+            </CompanyLetterhead>
           </div>
         </div>
       )}

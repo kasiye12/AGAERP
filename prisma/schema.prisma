@@ -266,11 +266,15 @@ model Employee {
   disciplinaryCount  Int                 @default(0)
   transferCount      Int                 @default(0)
   bankAccount        String?
+  nameAmharic        String?
+  positionAmharic    String?
+  departmentAmharic  String?
   medicalClaims      MedicalClaim[]
   trainingSessions   TrainingSession[]   @relation("EmployeeTrainings")
   leaveRequests      LeaveRequest[]
   performanceReviews PerformanceReview[]
   payrollRecords     PayrollRecord[]
+  officialLetters    OfficialLetter[]
 }
 
 // ==========================================
@@ -1067,4 +1071,73 @@ model WebhookDelivery {
   status      String   @default("SUCCESS") // "SUCCESS", "FAILED", "PENDING"
   createdAt   DateTime @default(now())
 }
+
+// ==========================================
+// OFFICIAL HR LETTERS & COMMUNICATIONS
+// ==========================================
+model OfficialLetter {
+  id               String    @id @default(uuid())
+  referenceNo      String    @unique
+  date             DateTime  @default(now())
+  dateEt           String?   // e.g. "ነሐሴ 1 ቀን 2018 ዓ.ም"
+  employeeId       String?
+  employee         Employee? @relation(fields: [employeeId], references: [id])
+  recipientName    String    // e.g. "አቶ ተሾመ አበበ"
+  recipientAddress String?   // e.g. "አዲስ አበባ"
+  letterType       String    // CONTRACT_EXTENSION, EXPERIENCE, EMPLOYMENT_CONFIRMATION, PROMOTION, WARNING, CLEARANCE, LEAVE_APPROVAL
+  subject          String    // e.g. "ጉዳዩ: የኮንትራት የስራ ቅጥር ማራዘምን ይመለከታል ::"
+  bodyText         String    @db.Text
+  signatoryName    String    @default("አቶ አበበ ከበደ")
+  signatoryTitle   String    @default("የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ")
+  ccRecipients     String?   // JSON string of CCs e.g. ["ለዋናው ሥራ አስኪያጅ", "ለፋይናንስ መምሪያ", "ለግል ማህደራቸው", "ቲኤንቲ"]
+  status           String    @default("ISSUED") // DRAFT, ISSUED, ARCHIVED
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+// ==========================================
+// ENTERPRISE & PRINT TEMPLATE SETTINGS
+// ==========================================
+model CompanySetting {
+  id                    String   @id @default("default")
+  companyNameEn         String   @default("TNT CONSTRUCTION & TRADING")
+  companyNameAm         String   @default("ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች")
+  grade                 String   @default("Grade 1 General Contractor (GC-1 / BC-1)")
+  tinNumber             String   @default("0048192841")
+  vatNumber             String   @default("9812749102")
+  phone                 String   @default("+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69")
+  fax                   String   @default("0116-63-12-63")
+  poBox                 String   @default("190038")
+  email                 String   @default("info@tntconstruction.et")
+  address               String   @default("Bole Sub-City, Addis Ababa, Ethiopia")
+  mottoEn               String   @default("Striving for Building The Future")
+  mottoAm               String   @default("የጥራት ሥራ አመራረት የተከበረ")
+  
+  // Statutory Rates
+  vatRate               Decimal  @default(15.0) @db.Decimal(5, 2)
+  whtRate               Decimal  @default(2.0) @db.Decimal(5, 2)
+  whtNonTinRate         Decimal  @default(30.0) @db.Decimal(5, 2)
+  pensionEmpRate        Decimal  @default(7.0) @db.Decimal(5, 2)
+  pensionOrgRate        Decimal  @default(11.0) @db.Decimal(5, 2)
+  retentionRate         Decimal  @default(5.0) @db.Decimal(5, 2)
+
+  // Signatories
+  defaultSignatoryName  String   @default("ኢንጂነር ተስፋዬ ወልዴ")
+  defaultSignatoryTitle String   @default("ዋና ሥራ አስኪያጅ (General Manager)")
+  hrSignatoryName       String   @default("አቶ አበበ ከበደ")
+  hrSignatoryTitle      String   @default("የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ (HR Director)")
+
+  // Print Template Configuration
+  showIsoBadges         Boolean  @default(true)
+  showAmharicHeader     Boolean  @default(true)
+  showFooterSwoosh      Boolean  @default(true)
+  showWatermark         Boolean  @default(false)
+  watermarkText         String   @default("CONFIDENTIAL")
+  headerAccentColor     String   @default("#dc2626") // Red #dc2626
+  refPrefix             String   @default("TNT/HR/")
+
+  updatedAt             DateTime @updatedAt
+  createdAt             DateTime @default(now())
+}
+
 

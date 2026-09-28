@@ -28,6 +28,7 @@ import {
   GraduationCap,
   CheckCircle2,
   AlertTriangle,
+  FileText,
 } from "lucide-react";
 import { AddEmployeeModal } from "./directory/EmployeeModals";
 
@@ -258,6 +259,12 @@ export function HRClientView({
             className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-purple-700 dark:text-purple-400 hover:text-purple-800 dark:hover:text-purple-300 transition flex items-center gap-1"
           >
             <Briefcase className="w-3.5 h-3.5" /> Recruitment & Openings &rarr;
+          </Link>
+          <Link
+            href="/hr/letters"
+            className="px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-300 hover:text-amber-900 transition flex items-center gap-1"
+          >
+            <FileText className="w-3.5 h-3.5 text-amber-600" /> Official Letters &amp; Amharic Hub &rarr;
           </Link>
         </div>
 

@@ -16,6 +16,7 @@ export default async function SettingsPage() {
     totalAuditCount,
     userCount,
     roleCount,
+    companySetting,
   ] = await Promise.all([
     prisma.auditLog.findMany({
       take: 50,
@@ -36,6 +37,9 @@ export default async function SettingsPage() {
     prisma.auditLog.count(),
     prisma.user.count(),
     prisma.role.count(),
+    prisma.companySetting.findUnique({
+      where: { id: "default" },
+    }),
   ]);
 
   const serializedLogs = auditLogs.map((l) => ({
@@ -64,5 +68,48 @@ export default async function SettingsPage() {
     roleCount,
   };
 
-  return <SettingsClientView auditLogs={serializedLogs} metrics={metrics} />;
+  const serializedSettings = {
+    companyNameEn: companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
+    companyNameAm: companySetting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+    grade: companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)",
+    tinNumber: companySetting?.tinNumber || "0048192841",
+    vatNumber: companySetting?.vatNumber || "9812749102",
+    phone:
+      companySetting?.phone ||
+      "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69",
+    fax: companySetting?.fax || "0116-63-12-63",
+    poBox: companySetting?.poBox || "190038",
+    email: companySetting?.email || "info@tntconstruction.et",
+    address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
+    mottoEn: companySetting?.mottoEn || "Striving for Building The Future",
+    mottoAm: companySetting?.mottoAm || "የጥራት ሥራ አመራረት የተከበረ",
+    vatRate: Number(companySetting?.vatRate || 15.0),
+    whtRate: Number(companySetting?.whtRate || 2.0),
+    whtNonTinRate: Number(companySetting?.whtNonTinRate || 30.0),
+    pensionEmpRate: Number(companySetting?.pensionEmpRate || 7.0),
+    pensionOrgRate: Number(companySetting?.pensionOrgRate || 11.0),
+    retentionRate: Number(companySetting?.retentionRate || 5.0),
+    defaultSignatoryName:
+      companySetting?.defaultSignatoryName || "ኢንጂነር ተስፋዬ ወልዴ",
+    defaultSignatoryTitle:
+      companySetting?.defaultSignatoryTitle || "ዋና ሥራ አስኪያጅ (General Manager)",
+    hrSignatoryName: companySetting?.hrSignatoryName || "አቶ አበበ ከበደ",
+    hrSignatoryTitle:
+      companySetting?.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ",
+    showIsoBadges: companySetting?.showIsoBadges ?? true,
+    showAmharicHeader: companySetting?.showAmharicHeader ?? true,
+    showFooterSwoosh: companySetting?.showFooterSwoosh ?? true,
+    showWatermark: companySetting?.showWatermark ?? false,
+    watermarkText: companySetting?.watermarkText || "OFFICIAL",
+    headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
+    refPrefix: companySetting?.refPrefix || "TNT/HR/",
+  };
+
+  return (
+    <SettingsClientView
+      auditLogs={serializedLogs}
+      metrics={metrics}
+      initialSettings={serializedSettings}
+    />
+  );
 }

@@ -43,3 +43,68 @@ export async function runSystemDiagnostic(): Promise<{
     };
   }
 }
+
+export async function updateCompanySettings(data: {
+  companyNameEn?: string;
+  companyNameAm?: string;
+  grade?: string;
+  tinNumber?: string;
+  vatNumber?: string;
+  phone?: string;
+  fax?: string;
+  poBox?: string;
+  email?: string;
+  address?: string;
+  mottoEn?: string;
+  mottoAm?: string;
+  vatRate?: number;
+  whtRate?: number;
+  whtNonTinRate?: number;
+  pensionEmpRate?: number;
+  pensionOrgRate?: number;
+  retentionRate?: number;
+  defaultSignatoryName?: string;
+  defaultSignatoryTitle?: string;
+  hrSignatoryName?: string;
+  hrSignatoryTitle?: string;
+  showIsoBadges?: boolean;
+  showAmharicHeader?: boolean;
+  showFooterSwoosh?: boolean;
+  showWatermark?: boolean;
+  watermarkText?: string;
+  headerAccentColor?: string;
+  refPrefix?: string;
+}) {
+  try {
+    const updated = await prisma.companySetting.upsert({
+      where: { id: "default" },
+      update: {
+        ...data,
+      },
+      create: {
+        id: "default",
+        ...data,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_COMPANY_SETTINGS",
+        entity: "CompanySetting",
+        entityId: "default",
+        changes: data,
+      },
+    });
+
+    revalidatePath("/settings");
+    revalidatePath("/hr/letters");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Failed to update company settings:", error);
+    return {
+      success: false,
+      error: error?.message || "Failed to update company settings.",
+    };
+  }
+}
+

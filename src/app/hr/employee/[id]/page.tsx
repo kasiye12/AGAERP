@@ -20,6 +20,7 @@ import {
   Activity,
   CheckCircle2,
   AlertTriangle,
+  Plus,
 } from "lucide-react";
 import {
   EditEmployeeModal,
@@ -28,6 +29,7 @@ import {
   DisciplinaryModal,
   EmployeeModalData,
 } from "@/app/hr/directory/EmployeeModals";
+import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +58,9 @@ export default async function EmployeeFilePage({
       },
       payrollRecords: {
         orderBy: [{ year: "desc" }, { month: "desc" }],
+      },
+      officialLetters: {
+        orderBy: { createdAt: "desc" },
       },
     },
   });
@@ -513,6 +518,81 @@ export default async function EmployeeFilePage({
         </div>
       </div>
 
+      {/* Official Letters & Statutory Communications */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-gray-100 dark:border-slate-800">
+          <div>
+            <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <FileText className="w-5 h-5 text-blue-600" />
+              Official Company Letters &amp; Contracts (የስራ ደብዳቤዎች)
+            </h3>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Official company letterhead letters, contract extensions, experience certificates, and legal labor notices.
+            </p>
+          </div>
+          <Link
+            href={`/hr/letters?employeeId=${emp.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Generate Official Letter (ደብዳቤ አዘጋጅ)</span>
+          </Link>
+        </div>
+
+        {emp.officialLetters.length === 0 ? (
+          <div className="p-6 text-center text-xs text-gray-400">
+            <p>No official company letters issued to this employee yet.</p>
+            <Link
+              href={`/hr/letters?employeeId=${emp.id}`}
+              className="mt-2 inline-block text-blue-600 font-semibold hover:underline"
+            >
+              + Create First Official Letter
+            </Link>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-xs text-left divide-y divide-gray-100 dark:divide-slate-800">
+              <thead className="bg-gray-50 dark:bg-slate-950 text-gray-500 uppercase text-[10px] font-semibold">
+                <tr>
+                  <th className="py-2.5 px-3">Ref. No.</th>
+                  <th className="py-2.5 px-3">Letter Subject (ጉዳዩ)</th>
+                  <th className="py-2.5 px-3">Date (ቀን)</th>
+                  <th className="py-2.5 px-3">Signatory</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                {emp.officialLetters.map((l) => (
+                  <tr key={l.id} className="hover:bg-gray-50/50">
+                    <td className="py-2.5 px-3 font-mono font-bold text-blue-600">
+                      {l.referenceNo}
+                    </td>
+                    <td className="py-2.5 px-3 font-medium text-gray-900 dark:text-white max-w-sm truncate">
+                      {l.subject}
+                    </td>
+                    <td className="py-2.5 px-3 text-gray-500">
+                      {l.dateEt || new Date(l.date).toLocaleDateString()}
+                    </td>
+                    <td className="py-2.5 px-3 text-gray-600 dark:text-gray-400">
+                      {l.signatoryName}
+                    </td>
+                    <td className="py-2.5 px-3 text-right space-x-2">
+                      <Link
+                        href={`/hr/letters/${l.id}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold hover:bg-blue-100 text-[11px]"
+                      >
+                        <Printer className="w-3 h-3" />
+                        View / Print
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {/* Master Payroll & Compensation History */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-gray-100 dark:border-slate-800">
@@ -565,7 +645,14 @@ export default async function EmployeeFilePage({
                       {Number(pr.allowances).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-semibold text-rose-600 dark:text-rose-400">
-                      {Number(pr.taxAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      <div>{Number(pr.taxAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB</div>
+                      <div className="mt-0.5">
+                        <TaxDrilldownModal
+                          basicSalary={Number(pr.basicSalary)}
+                          allowances={Number(pr.allowances)}
+                          employeeName={`${emp.firstName} ${emp.lastName}`}
+                        />
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">
                       {Number(pr.deductions).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB

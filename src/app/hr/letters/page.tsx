@@ -1,0 +1,111 @@
+import { prisma } from "@/lib/prisma";
+import { OfficialLettersClientView } from "./OfficialLettersClientView";
+
+export const dynamic = "force-dynamic";
+
+export default async function OfficialLettersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ employeeId?: string }>;
+}) {
+  const { employeeId } = await searchParams;
+
+  const [letters, employees, companySetting] = await Promise.all([
+    prisma.officialLetter.findMany({
+      include: {
+        employee: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    }),
+    prisma.employee.findMany({
+      orderBy: {
+        firstName: "asc",
+      },
+    }),
+    prisma.companySetting.findUnique({
+      where: { id: "default" },
+    }),
+  ]);
+
+  const serializedLetters = letters.map((l) => {
+    let ccs: string[] = [];
+    if (l.ccRecipients) {
+      try {
+        ccs = JSON.parse(l.ccRecipients);
+      } catch {
+        ccs = [l.ccRecipients];
+      }
+    }
+
+    return {
+      id: l.id,
+      referenceNo: l.referenceNo,
+      date: l.date.toISOString(),
+      dateEt: l.dateEt,
+      employeeId: l.employeeId,
+      employeeName: l.employee
+        ? `${l.employee.firstName} ${l.employee.lastName}`
+        : l.recipientName,
+      employeeCode: l.employee?.employeeCode || null,
+      recipientName: l.recipientName,
+      recipientAddress: l.recipientAddress,
+      letterType: l.letterType,
+      subject: l.subject,
+      bodyText: l.bodyText,
+      signatoryName: l.signatoryName,
+      signatoryTitle: l.signatoryTitle,
+      ccRecipients: ccs,
+      status: l.status,
+      createdAt: l.createdAt.toISOString(),
+    };
+  });
+
+  const serializedEmployees = employees.map((e) => ({
+    id: e.id,
+    employeeCode: e.employeeCode,
+    firstName: e.firstName,
+    lastName: e.lastName,
+    nameAmharic: e.nameAmharic || null,
+    department: e.department,
+    departmentAmharic: e.departmentAmharic || null,
+    position: e.position,
+    positionAmharic: e.positionAmharic || null,
+    basicSalary: Number(e.basicSalary || 0),
+    hireDate: e.hireDate.toISOString(),
+    status: e.status,
+  }));
+
+  const letterheadSettings = {
+    companyNameEn: companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
+    companyNameAm: companySetting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+    grade: companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)",
+    tinNumber: companySetting?.tinNumber || "0048192841",
+    vatNumber: companySetting?.vatNumber || "9812749102",
+    phone: companySetting?.phone || "+251 11-663-12-60 / +251 11-662-00-86",
+    fax: companySetting?.fax || "0116-63-12-63",
+    poBox: companySetting?.poBox || "190038",
+    email: companySetting?.email || "info@tntconstruction.et",
+    address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
+    mottoEn: companySetting?.mottoEn || "Striving for Building The Future",
+    showIsoBadges: companySetting?.showIsoBadges ?? true,
+    showAmharicHeader: companySetting?.showAmharicHeader ?? true,
+    showFooterSwoosh: companySetting?.showFooterSwoosh ?? true,
+    showWatermark: companySetting?.showWatermark ?? false,
+    watermarkText: companySetting?.watermarkText || "OFFICIAL",
+    headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
+    hrSignatoryName: companySetting?.hrSignatoryName || "አቶ አበበ ከበደ",
+    hrSignatoryTitle:
+      companySetting?.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ",
+  };
+
+  return (
+    <OfficialLettersClientView
+      initialLetters={serializedLetters}
+      employees={serializedEmployees}
+      settings={letterheadSettings}
+      preselectedEmployeeId={employeeId || null}
+    />
+  );
+}

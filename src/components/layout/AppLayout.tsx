@@ -60,6 +60,7 @@ const navigationGroups = [
     icon: Users,
     items: [
       { name: 'Workforce Operations', href: '/hr', icon: Users },
+      { name: 'Official Letters (Amharic)', href: '/hr/letters', icon: FileText },
       { name: 'Employee Directory', href: '/hr/directory', icon: Users },
       { name: 'Payroll Processing', href: '/hr/payroll', icon: Wallet },
       { name: 'Leave Management', href: '/hr/leave', icon: Users },

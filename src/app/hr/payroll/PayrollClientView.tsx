@@ -31,6 +31,7 @@ import {
   BatchDisburseModal,
 } from "./PayrollModals";
 import { updatePayrollStatus } from "./actions";
+import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 
 export interface SerializedPayrollRecord {
   id: string;
@@ -464,7 +465,14 @@ export default function PayrollClientView({
                           {pr.grossEarnings.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-3 text-right font-mono text-rose-600 dark:text-rose-400 font-semibold">
-                          {pr.taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          <div>{pr.taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                          <div className="mt-0.5">
+                            <TaxDrilldownModal
+                              basicSalary={pr.basicSalary}
+                              allowances={pr.allowances}
+                              employeeName={pr.employeeName}
+                            />
+                          </div>
                         </td>
                         <td className="py-3 px-3 text-right font-mono text-amber-600 dark:text-amber-400 font-semibold">
                           {pr.employeePension.toLocaleString(undefined, { minimumFractionDigits: 2 })}
