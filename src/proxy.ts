@@ -21,11 +21,13 @@ export const config = {
      * Match all request paths except for the ones starting with:
      * - api/auth (NextAuth API routes)
      * - api/v1 (External API routes)
+     * - api/upload (Asset upload routes)
+     * - images (Public company images & letterhead assets)
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - login (login page)
      */
-    "/((?!api/auth|api/v1|_next/static|_next/image|favicon.ico|login).*)",
+    "/((?!api/auth|api/v1|api/upload|images|_next/static|_next/image|favicon.ico|login).*)",
   ],
 }
