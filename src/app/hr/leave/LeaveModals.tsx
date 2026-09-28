@@ -20,6 +20,7 @@ import {
   FileText,
   ShieldCheck,
 } from "lucide-react";
+import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
 
 interface EmployeeOption {
   id: string;
@@ -148,34 +149,21 @@ export function ApplyLeaveModal({
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                    Start Date *
-                  </label>
-                  <input
-                    type="date"
-                    name="startDate"
-                    required
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                    End Date *
-                  </label>
-                  <input
-                    type="date"
-                    name="endDate"
-                    required
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <EthiopianDatePicker
+                  name="startDate"
+                  label="Start Date (መጀመሪያ ቀን)"
+                  required
+                  value={startDate}
+                  onChange={(iso) => setStartDate(iso)}
+                />
+                <EthiopianDatePicker
+                  name="endDate"
+                  label="End Date (መጨረሻ ቀን)"
+                  required
+                  value={endDate}
+                  onChange={(iso) => setEndDate(iso)}
+                />
               </div>
 
               {/* Dynamic Duration Badge */}

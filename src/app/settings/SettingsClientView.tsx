@@ -40,6 +40,15 @@ import {
 import DiagnosticButton from "./DiagnosticButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { updateCompanySettings } from "./actions";
+import {
+  ETHIOPIAN_MONTHS,
+  STATUTORY_ETHIOPIAN_HOLIDAYS,
+  formatEthiopianDate,
+  formatEthiopianDateTime,
+  getEthiopianTime,
+  toGeezNumeral,
+  ethiopianToGregorian,
+} from "@/lib/ethiopianCalendar";
 
 export interface SerializedAuditLog {
   id: string;
@@ -113,7 +122,7 @@ export function SettingsClientView({
   initialSettings,
 }: SettingsClientViewProps) {
   const [activeTab, setActiveTab] = useState<
-    "company" | "statutory" | "security" | "telemetry" | "audit" | "printTemplate"
+    "company" | "statutory" | "security" | "telemetry" | "audit" | "printTemplate" | "calendar"
   >("company");
 
   const [formSettings, setFormSettings] = useState<CompanySettingsData>(
@@ -501,6 +510,18 @@ export function SettingsClientView({
         >
           <Printer className="w-3.5 h-3.5 text-amber-500" />
           Letterhead &amp; Print Template Studio
+        </button>
+
+        <button
+          onClick={() => setActiveTab("calendar")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === "calendar"
+              ? "bg-emerald-600 text-white shadow-sm"
+              : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800"
+          }`}
+        >
+          <Calendar className="w-3.5 h-3.5 text-emerald-400" />
+          የኢትዮጵያ ዘመን እና ሰዓት አቆጣጠር (Calendar &amp; Time)
         </button>
       </div>
 
@@ -1857,6 +1878,268 @@ export function SettingsClientView({
           </div>
         </div>
       )}
+
+      {/* Tab 7: Ethiopian Calendar & Time Architecture */}
+      {activeTab === "calendar" && (
+        <div className="space-y-6">
+          {/* Header Card */}
+          <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-slate-900 rounded-2xl p-6 text-white shadow-md">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="p-2 rounded-xl bg-white/10 backdrop-blur-xs border border-white/20">
+                    <Calendar className="w-5 h-5 text-emerald-300" />
+                  </span>
+                  <h2 className="text-xl font-bold tracking-tight">
+                    የኢትዮጵያ ዘመን እና ሰዓት አቆጣጠር ሥርዓት
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-400 text-emerald-950">
+                    13 Months of Sunshine
+                  </span>
+                </div>
+                <p className="text-xs text-emerald-100/90 max-w-2xl leading-relaxed">
+                  Native Ethiopian Calendar (ዓመተ ምሕረት / Geez Calendar) and East African Sunrise Time (የኢትዮጵያ ሰዓት) architecture. Automatically synchronizes statutory construction schedules, labor contracts, equipment rentals, official letters, and payroll.
+                </p>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-xs border border-white/20 rounded-xl p-4 text-right">
+                <div className="text-[10px] uppercase font-semibold text-emerald-300 tracking-wider">
+                  Live System Standard
+                </div>
+                <div className="text-lg font-bold">
+                  {formatEthiopianDate(new Date(), "long")}
+                </div>
+                <div className="text-xs text-emerald-200 flex items-center justify-end gap-1.5 mt-0.5 font-medium">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>{getEthiopianTime(new Date()).formattedAm}</span>
+                  <span>•</span>
+                  <span>East Africa Time (UTC+3)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Metrics */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800">
+              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Calendar Engine</span>
+              <div className="text-base font-bold text-emerald-700 dark:text-emerald-400 mt-1">
+                Bilingual Dual-Engine
+              </div>
+              <p className="text-[11px] text-gray-500 mt-0.5">ዓ.ም (E.C.) ↔ Gregorian (G.C.)</p>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800">
+              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Time Offset Formula</span>
+              <div className="text-base font-bold text-blue-700 dark:text-blue-400 mt-1">
+                6-Hour Sunrise Shift
+              </div>
+              <p className="text-[11px] text-gray-500 mt-0.5">06:00 GC = 12:00 ሰዓት (ጠዋት)</p>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800">
+              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Timezone Context</span>
+              <div className="text-base font-bold text-purple-700 dark:text-purple-400 mt-1">
+                EAT (UTC+03:00)
+              </div>
+              <p className="text-[11px] text-gray-500 mt-0.5">Africa/Addis_Ababa deterministic</p>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800">
+              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Labour Proclamation</span>
+              <div className="text-base font-bold text-amber-700 dark:text-amber-400 mt-1">
+                Proc. No. 1156/2019
+              </div>
+              <p className="text-[11px] text-gray-500 mt-0.5">Statutory Leave &amp; Holidays</p>
+            </div>
+          </div>
+
+          {/* Section: The 13 Months of the Ethiopian Year */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                  <Calendar className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                    የኢትዮጵያ 13ቱ ወራት (The 13 Months of the Ethiopian Calendar)
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Twelve 30-day standard months and the 13th month of Pagume (5 or 6 days in leap years).
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
+              {ETHIOPIAN_MONTHS.map((m) => (
+                <div
+                  key={m.id}
+                  className="p-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-850 hover:border-emerald-400 dark:hover:border-emerald-600 transition"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                      {m.id}
+                    </span>
+                    <span className="text-xs font-serif text-gray-400">{m.geezNumeral}</span>
+                  </div>
+                  <div className="mt-1 font-bold text-sm text-gray-900 dark:text-white">
+                    {m.nameAm}
+                  </div>
+                  <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                    {m.nameEn}
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-gray-200 dark:border-slate-800 flex justify-between text-[10px] text-gray-500">
+                    <span>{m.gregStart}</span>
+                    <span className="font-semibold">{m.days} ቀናት</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Section: Ethiopian 12-Hour Sunrise Time Standard */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
+                  <Clock className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                    የኢትዮጵያ ሰዓት አቆጣጠር (12-Hour Cultural Sunrise Time System)
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    In Ethiopian cultural and statutory business practices, 1:00 starts at sunrise (07:00 GC).
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-amber-900 dark:text-amber-300">ጠዋት (Morning)</span>
+                  <span className="text-[10px] bg-amber-200 dark:bg-amber-900 px-1.5 py-0.5 rounded font-semibold text-amber-950 dark:text-amber-200">
+                    Q1
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-gray-900 dark:text-white">
+                  12:00 - 5:59 ሰዓት
+                </div>
+                <div className="text-[11px] text-gray-600 dark:text-gray-400">
+                  GC: 06:00 AM - 11:59 AM
+                </div>
+                <p className="text-[10px] text-gray-500 pt-1">Construction site morning shifts and equipment mobilization.</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-orange-900 dark:text-orange-300">ከሰዓት / ቀን (Afternoon)</span>
+                  <span className="text-[10px] bg-orange-200 dark:bg-orange-900 px-1.5 py-0.5 rounded font-semibold text-orange-950 dark:text-orange-200">
+                    Q2
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-gray-900 dark:text-white">
+                  6:00 - 11:59 ሰዓት
+                </div>
+                <div className="text-[11px] text-gray-600 dark:text-gray-400">
+                  GC: 12:00 PM - 05:59 PM
+                </div>
+                <p className="text-[10px] text-gray-500 pt-1">Midday concrete pouring, material inspections, and dispatch.</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-indigo-900 dark:text-indigo-300">ምሽት (Evening)</span>
+                  <span className="text-[10px] bg-indigo-200 dark:bg-indigo-900 px-1.5 py-0.5 rounded font-semibold text-indigo-950 dark:text-indigo-200">
+                    Q3
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-gray-900 dark:text-white">
+                  12:00 - 5:59 ሰዓት
+                </div>
+                <div className="text-[11px] text-gray-600 dark:text-gray-400">
+                  GC: 06:00 PM - 11:59 PM
+                </div>
+                <p className="text-[10px] text-gray-500 pt-1">Yard security handover and evening warehouse tallying.</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-purple-900 dark:text-purple-300">ሌሊት (Night)</span>
+                  <span className="text-[10px] bg-purple-200 dark:bg-purple-900 px-1.5 py-0.5 rounded font-semibold text-purple-950 dark:text-purple-200">
+                    Q4
+                  </span>
+                </div>
+                <div className="text-sm font-bold text-gray-900 dark:text-white">
+                  6:00 - 11:59 ሰዓት
+                </div>
+                <div className="text-[11px] text-gray-600 dark:text-gray-400">
+                  GC: 12:00 AM - 05:59 AM
+                </div>
+                <p className="text-[10px] text-gray-500 pt-1">Overnight road corridor paving and security surveillance.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Section: Statutory Ethiopian Public Holidays */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                  <Calendar className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                    ሕጋዊ የበዓላት ቀናት (Statutory Public Holidays Proclamation)
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Official paid non-working days for TNT workforce under Ethiopian Labour Proclamation No. 1156/2019.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {STATUTORY_ETHIOPIAN_HOLIDAYS.map((h, i) => {
+                const mInfo = ETHIOPIAN_MONTHS[h.ethMonth - 1];
+                const gcDate = ethiopianToGregorian({
+                  year: 2019,
+                  month: h.ethMonth,
+                  day: h.ethDay,
+                });
+                const gcEat = new Date(gcDate.getTime() + 3 * 3600 * 1000);
+                const gcFormatted = `${String(gcEat.getUTCDate()).padStart(2, "0")}/${String(
+                  gcEat.getUTCMonth() + 1
+                ).padStart(2, "0")}/${gcEat.getUTCFullYear()}`;
+
+                return (
+                  <div
+                    key={i}
+                    className="p-3 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-850 flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="font-bold text-xs text-gray-900 dark:text-white">
+                        {h.nameAm}
+                      </div>
+                      <div className="text-[11px] text-gray-500">{h.nameEn}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        {mInfo?.nameAm} {h.ethDay} ቀን
+                      </div>
+                      <div className="text-[10px] text-gray-400 font-mono">{gcFormatted} GC</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

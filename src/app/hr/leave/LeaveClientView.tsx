@@ -27,6 +27,7 @@ import {
   ReviewLeaveModal,
   CancelLeaveButton,
 } from "./LeaveModals";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
 export interface SerializedLeave {
   id: string;
@@ -394,8 +395,13 @@ export default function LeaveClientView({
                           </span>
                         </td>
 
-                        <td className="py-3 px-3 font-mono text-[11px] text-gray-700 dark:text-gray-300">
-                          {leave.startDate} to {leave.endDate}
+                        <td className="py-3 px-3">
+                          <div className="font-mono text-[11px] text-gray-700 dark:text-gray-300">
+                            {leave.startDate} to {leave.endDate}
+                          </div>
+                          <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {formatEthiopianDate(leave.startDate, "short")} - {formatEthiopianDate(leave.endDate, "short")}
+                          </div>
                         </td>
 
                         <td className="py-3 px-3 text-center font-bold">
@@ -573,11 +579,19 @@ export default function LeaveClientView({
                     </span>
                   </div>
 
-                  <div className="p-2.5 bg-gray-50 dark:bg-slate-800/50 rounded-lg text-xs flex justify-between font-mono">
-                    <span className="text-gray-500">Dates:</span>
-                    <span className="font-bold text-gray-900 dark:text-white">
-                      {l.startDate} to {l.endDate} ({l.durationDays} Days)
-                    </span>
+                  <div className="p-2.5 bg-gray-50 dark:bg-slate-800/50 rounded-lg text-xs space-y-1">
+                    <div className="flex justify-between font-mono">
+                      <span className="text-gray-500">Dates:</span>
+                      <span className="font-bold text-gray-900 dark:text-white">
+                        {l.startDate} to {l.endDate} ({l.durationDays} Days)
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                      <span>ዓ.ም (E.C.):</span>
+                      <span>
+                        {formatEthiopianDate(l.startDate, "short")} - {formatEthiopianDate(l.endDate, "short")}
+                      </span>
+                    </div>
                   </div>
 
                   {l.reason && (

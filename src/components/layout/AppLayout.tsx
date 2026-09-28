@@ -174,6 +174,7 @@ function NavGroup({ group, pathname }: { group: any, pathname: string }) {
 import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from '../providers/ThemeToggle';
 import { NotificationsBell } from './NotificationsBell';
+import { EthiopianDateTimeWidget } from '../common/EthiopianDateTimeWidget';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -231,7 +232,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex-1 flex items-center max-w-2xl">
               <GlobalSearch />
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              <EthiopianDateTimeWidget />
               {session?.user && (
                 <div className="flex items-center space-x-4">
                   <div className="flex flex-col text-right hidden sm:flex">
