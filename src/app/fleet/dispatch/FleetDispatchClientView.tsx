@@ -45,6 +45,10 @@ import {
   AddDriverModal,
 } from "./DispatchModals";
 import { formatDeterministicDate, formatDeterministicDateTime, formatDeterministicTime } from "@/lib/dateUtils";
+import {
+  FleetWaybillModal,
+  FleetWaybillData,
+} from "@/components/common/FleetWaybillModal";
 
 export interface SerializedTrip {
   id: string;
@@ -177,6 +181,66 @@ export default function FleetDispatchClientView({
       default:
         return { status: "STANDARD", text: "Standard Range", color: "text-gray-700 dark:text-gray-300", bg: "bg-gray-50 dark:bg-slate-800" };
     }
+  };
+
+  const [selectedTripForModal, setSelectedTripForModal] = useState<{
+    trip: FleetWaybillData;
+    mode: "waybill" | "fuel";
+  } | null>(null);
+
+  const openWaybillModal = (
+    trip: SerializedTrip,
+    mode: "waybill" | "fuel" = "waybill"
+  ) => {
+    const waybillData: FleetWaybillData = {
+      id: trip.id,
+      departureTime: trip.departureTime,
+      arrivalTime: trip.arrivalTime,
+      destination: trip.destination,
+      purpose: trip.purpose,
+      fuelConsumed: trip.fuelConsumed,
+      mileage: trip.mileage,
+      vehicle: {
+        id: trip.vehicle.id,
+        plateNumber: trip.vehicle.plateNumber,
+        make: trip.vehicle.make,
+        model: trip.vehicle.model,
+        year: trip.vehicle.year,
+        category: getVehicleCategory(trip.vehicle.make, trip.vehicle.model),
+      },
+      driver: {
+        id: trip.driver.id,
+        firstName: trip.driver.firstName,
+        lastName: trip.driver.lastName,
+        licenseNumber: trip.driver.licenseNumber,
+      },
+      project: trip.project
+        ? {
+            id: trip.project.id,
+            name: trip.project.name,
+            code: trip.project.code,
+            location: trip.project.location,
+          }
+        : null,
+      dispatcher: {
+        name: "Tadesse Assefa",
+        title: "Senior Fleet Logistics Controller",
+        date: formatDeterministicDate(new Date(trip.departureTime)),
+      },
+      gateSecurity: {
+        name: "Kebede Haile",
+        title: "Yard Gate Security Clearance Guard",
+        date: formatDeterministicDate(new Date(trip.departureTime)),
+      },
+      receiver: {
+        name: "Biruk Hailu",
+        title: "Project Site Storekeeper & Consignee",
+        date: trip.arrivalTime
+          ? formatDeterministicDate(new Date(trip.arrivalTime))
+          : undefined,
+      },
+    };
+    setSelectedTripForModal({ trip: waybillData, mode });
   };
 
   // Filtered trips computation
@@ -737,9 +801,14 @@ export default function FleetDispatchClientView({
                         {/* Header: Plate & Category */}
                         <div className="flex justify-between items-start">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/80 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800">
+                            <button
+                              type="button"
+                              onClick={() => openWaybillModal(trip, "waybill")}
+                              className="font-mono text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/80 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 hover:bg-blue-100 transition cursor-pointer"
+                              title="Click to view & print Waybill (Model TR-01)"
+                            >
                               {trip.vehicle.plateNumber}
-                            </span>
+                            </button>
                             <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800">
                               {cat}
                             </span>
@@ -802,13 +871,24 @@ export default function FleetDispatchClientView({
                           </div>
                         </div>
 
-                        {/* Return Confirmation Button */}
-                        <div className="w-full pt-1">
-                          <CompleteTripButton
-                            tripId={trip.id}
-                            vehiclePlate={trip.vehicle.plateNumber}
-                            departureTime={formatDeterministicDate(trip.departureTime)}
-                          />
+                        {/* Return Confirmation Button & Waybill Button */}
+                        <div className="w-full pt-1 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openWaybillModal(trip, "waybill")}
+                            className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition"
+                            title="Print Official Freight Waybill & Gate Pass (Model TR-01)"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Waybill (TR-01)</span>
+                          </button>
+                          <div className="flex-1">
+                            <CompleteTripButton
+                              tripId={trip.id}
+                              vehiclePlate={trip.vehicle.plateNumber}
+                              departureTime={formatDeterministicDate(trip.departureTime)}
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -899,9 +979,14 @@ export default function FleetDispatchClientView({
                                   <Truck className="w-4 h-4" />
                                 </div>
                                 <div>
-                                  <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                  <button
+                                    type="button"
+                                    onClick={() => openWaybillModal(trip, "waybill")}
+                                    className="font-mono font-bold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 hover:underline text-left block"
+                                    title="Click to view & print Waybill (Model TR-01)"
+                                  >
                                     {trip.vehicle.plateNumber}
-                                  </span>
+                                  </button>
                                   <div className="text-[11px] text-gray-500 dark:text-gray-400">
                                     {trip.vehicle.make} {trip.vehicle.model}
                                   </div>
@@ -1002,17 +1087,33 @@ export default function FleetDispatchClientView({
 
                             {/* Action */}
                             <td className="px-5 py-4 text-right">
-                              {!isCompleted ? (
-                                <CompleteTripButton
-                                  tripId={trip.id}
-                                  vehiclePlate={trip.vehicle.plateNumber}
-                                  departureTime={formatDeterministicDate(trip.departureTime)}
-                                />
-                              ) : (
-                                <span className="text-[11px] text-gray-400 dark:text-gray-500 font-medium">
-                                  Archived Log
-                                </span>
-                              )}
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openWaybillModal(trip, "waybill")}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition"
+                                  title="Print Freight Waybill (Model TR-01)"
+                                >
+                                  <FileText className="w-3 h-3 text-blue-600" />
+                                  <span>Waybill</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openWaybillModal(trip, "fuel")}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60 border border-amber-200 dark:border-amber-800 transition"
+                                  title="Print Fuel Voucher (Model FL-01)"
+                                >
+                                  <Fuel className="w-3 h-3 text-amber-600" />
+                                  <span>Fuel</span>
+                                </button>
+                                {!isCompleted && (
+                                  <CompleteTripButton
+                                    tripId={trip.id}
+                                    vehiclePlate={trip.vehicle.plateNumber}
+                                    departureTime={formatDeterministicDate(trip.departureTime)}
+                                  />
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -1042,9 +1143,14 @@ export default function FleetDispatchClientView({
                     <div>
                       <div className="flex justify-between items-start">
                         <div>
-                          <span className="font-mono text-xs font-bold text-gray-900 dark:text-white">
+                          <button
+                            type="button"
+                            onClick={() => openWaybillModal(trip, "waybill")}
+                            className="font-mono text-xs font-bold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 hover:underline text-left block"
+                            title="Click to view & print Waybill (Model TR-01)"
+                          >
                             {trip.vehicle.plateNumber}
-                          </span>
+                          </button>
                           <p className="text-[11px] text-gray-500 dark:text-gray-400">
                             {trip.vehicle.make} {trip.vehicle.model}
                           </p>
@@ -1098,17 +1204,37 @@ export default function FleetDispatchClientView({
                         </span>
                       </div>
 
-                      {!isCompleted ? (
-                        <CompleteTripButton
-                          tripId={trip.id}
-                          vehiclePlate={trip.vehicle.plateNumber}
-                          departureTime={formatDeterministicDate(trip.departureTime)}
-                        />
-                      ) : (
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${effRating.bg} ${effRating.color}`}>
-                          {effRating.text}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openWaybillModal(trip, "waybill")}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition"
+                          title="Print Freight Waybill (Model TR-01)"
+                        >
+                          <FileText className="w-3 h-3 text-blue-600" />
+                          <span>Waybill</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openWaybillModal(trip, "fuel")}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition"
+                          title="Print Fuel Voucher (Model FL-01)"
+                        >
+                          <Fuel className="w-3 h-3 text-amber-600" />
+                          <span>Fuel</span>
+                        </button>
+                        {!isCompleted ? (
+                          <CompleteTripButton
+                            tripId={trip.id}
+                            vehiclePlate={trip.vehicle.plateNumber}
+                            departureTime={formatDeterministicDate(trip.departureTime)}
+                          />
+                        ) : (
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${effRating.bg} ${effRating.color}`}>
+                            {effRating.text}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -1384,6 +1510,14 @@ export default function FleetDispatchClientView({
           </div>
         </div>
       )}
+
+      {/* Official Commercial Fleet Waybill & Fuel Voucher Modal (Models TR-01 & FL-01) */}
+      <FleetWaybillModal
+        trip={selectedTripForModal?.trip || null}
+        isOpen={!!selectedTripForModal}
+        onClose={() => setSelectedTripForModal(null)}
+        defaultMode={selectedTripForModal?.mode || "waybill"}
+      />
     </div>
   );
 }
