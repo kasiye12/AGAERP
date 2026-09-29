@@ -85,6 +85,18 @@ export function ReportInteractiveTable({
           item.category?.toLowerCase().includes(lower) ||
           item.plateNumber?.toLowerCase().includes(lower)
         );
+      } else if (domain === "rent-activity") {
+        return (
+          item.equipment?.equipmentCode?.toLowerCase().includes(lower) ||
+          item.equipment?.name?.toLowerCase().includes(lower) ||
+          item.equipment?.plateNumber?.toLowerCase().includes(lower) ||
+          item.customerName?.toLowerCase().includes(lower) ||
+          item.customerTin?.toLowerCase().includes(lower) ||
+          item.licenseNumber?.toLowerCase().includes(lower) ||
+          item.operatorName?.toLowerCase().includes(lower) ||
+          item.location?.toLowerCase().includes(lower) ||
+          item.project?.name?.toLowerCase().includes(lower)
+        );
       }
       return true;
     });
@@ -735,6 +747,216 @@ export function ReportInteractiveTable({
                             className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                           >
                             Manage
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </>
+          )}
+
+          {/* VEHICLE & EQUIPMENT RENT & ACTIVITY REPORT */}
+          {domain === "rent-activity" && (
+            <>
+              <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-300 font-semibold uppercase text-[10px] tracking-wider">
+                <tr>
+                  <th className="py-3 px-3.5 text-left">Machinery / Asset</th>
+                  <th className="py-3 px-3.5 text-left">Lessee & Contract</th>
+                  <th className="py-3 px-3.5 text-left">Work Location & Operator</th>
+                  <th className="py-3 px-3.5 text-right">Agreed Rate</th>
+                  <th className="py-3 px-3.5 text-center">Operating SMU (Hrs)</th>
+                  <th className="py-3 px-3.5 text-center">Fuel & Distance</th>
+                  <th className="py-3 px-3.5 text-right">Net Certified (ETB)</th>
+                  <th className="py-3 px-3.5 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-slate-800/80">
+                {filteredData.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-8 text-center text-gray-400">
+                      No matching equipment rent or activity records found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredData.map((d: any) => {
+                    const workingHrs = Number(d.totalWorkingHours || 160);
+                    const idleHrs = Number(d.idleHours || 0);
+                    const breakdownHrs = Number(d.breakdownHours || 0);
+                    const rate = Number(d.hourlyRate || d.rentalRate || 0);
+                    const gross = workingHrs * rate;
+                    const vat = gross * (Number(d.vatPercent || 15) / 100);
+                    const wht = gross * (Number(d.whtPercent || 2) / 100);
+                    const netCertified = gross + vat - wht;
+                    const fuelLiters = Number(d.fuelSuppliedLiters || 0);
+                    const burnRate = Number(d.fuelBurnRate || 0);
+                    const trips = d.totalTrips || 0;
+                    const km = Number(d.totalKm || 0);
+
+                    return (
+                      <tr
+                        key={d.id}
+                        className="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="py-3 px-3.5">
+                          <div className="font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
+                            <Truck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                            <span>{d.equipment?.name || "Equipment"}</span>
+                          </div>
+                          <div className="text-[10px] text-gray-500 font-mono flex items-center gap-2 mt-0.5">
+                            <span className="text-blue-600 dark:text-blue-400 font-bold">
+                              {d.equipment?.equipmentCode}
+                            </span>
+                            {d.equipment?.plateNumber && (
+                              <span className="bg-gray-100 dark:bg-slate-800 px-1 py-0.2 rounded border border-gray-200 dark:border-slate-700">
+                                {d.equipment.plateNumber}
+                              </span>
+                            )}
+                            <span className="text-gray-400">{d.equipment?.category}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5">
+                          {d.customerName ? (
+                            <div>
+                              <div className="font-medium text-gray-900 dark:text-white">
+                                {d.customerName}
+                              </div>
+                              <div className="text-[10px] text-gray-500 flex flex-wrap gap-x-2 mt-0.5">
+                                {d.customerTin && (
+                                  <span>
+                                    TIN:{" "}
+                                    <strong className="font-mono text-gray-700 dark:text-gray-300">
+                                      {d.customerTin}
+                                    </strong>
+                                  </span>
+                                )}
+                                {d.licenseNumber && (
+                                  <span>
+                                    Lic:{" "}
+                                    <strong className="font-mono text-gray-700 dark:text-gray-300">
+                                      {d.licenseNumber}
+                                    </strong>
+                                  </span>
+                                )}
+                              </div>
+                              {d.agreementDate && (
+                                <div className="text-[10px] text-gray-400 mt-0.5">
+                                  Signed: {formatDeterministicDate(d.agreementDate)}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-gray-500">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-gray-300">
+                                Internal Project Lease
+                              </span>
+                              <div className="text-[11px] text-gray-700 dark:text-gray-300 font-medium mt-0.5">
+                                {d.project?.name || "Central Staging"}
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5">
+                          <div className="text-gray-800 dark:text-gray-200 font-medium">
+                            {d.location || d.project?.name || "Operational Site"}
+                          </div>
+                          {d.operatorName && (
+                            <div className="text-[10px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1 mt-0.5">
+                              <Users className="w-3 h-3" />
+                              <span>Op: {d.operatorName}</span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5 text-right font-mono">
+                          {rate > 0 ? (
+                            <>
+                              <div className="font-bold text-gray-900 dark:text-white">
+                                {rate.toLocaleString()} ETB/hr
+                              </div>
+                              {d.dailyRate && Number(d.dailyRate) > 0 && (
+                                <div className="text-[10px] text-gray-400">
+                                  {Number(d.dailyRate).toLocaleString()} ETB/day
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-gray-400 italic">Inter-Project</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5 text-center">
+                          <div className="inline-flex flex-col items-center">
+                            <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 text-xs">
+                              {workingHrs} hrs
+                            </span>
+                            {(idleHrs > 0 || breakdownHrs > 0) && (
+                              <span className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5">
+                                {idleHrs > 0 && (
+                                  <span className="text-amber-600 dark:text-amber-400">
+                                    Idle: {idleHrs}h
+                                  </span>
+                                )}
+                                {breakdownHrs > 0 && (
+                                  <span className="text-red-600 dark:text-red-400">
+                                    BD: {breakdownHrs}h
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                            {d.openingSmu !== null && d.closingSmu !== null && (
+                              <span className="text-[9px] text-gray-400 font-mono mt-0.5">
+                                SMU: {Number(d.openingSmu)} → {Number(d.closingSmu)}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 text-center">
+                          <div className="font-mono text-xs text-gray-800 dark:text-gray-200">
+                            {fuelLiters > 0 ? (
+                              <span className="font-semibold text-blue-600 dark:text-blue-400">
+                                {fuelLiters.toLocaleString()} L
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">-</span>
+                            )}
+                            {burnRate > 0 && (
+                              <div className="text-[10px] text-gray-500">
+                                {burnRate} L/hr
+                              </div>
+                            )}
+                            {(trips > 0 || km > 0) && (
+                              <div className="text-[10px] text-purple-600 dark:text-purple-400 font-semibold mt-0.5">
+                                {trips > 0 && `${trips} trips `}
+                                {km > 0 && `(${km.toLocaleString()} km)`}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 text-right font-mono">
+                          {rate > 0 ? (
+                            <>
+                              <div className="font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+                                {netCertified.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })} ETB
+                              </div>
+                              <div className="text-[9px] text-gray-400">
+                                Gross: {gross.toLocaleString(undefined, { maximumFractionDigits: 0 })} | VAT: +{vat.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-gray-400 italic">Inter-Project</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5 text-center">
+                          <Link
+                            href="/equipment/deployment"
+                            className="px-2 py-1 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[10px] font-bold hover:bg-blue-100 transition-colors inline-flex items-center gap-1"
+                            title="Open in Equipment & Fleet Deployment to generate Model ERA-01 or Model EPC-01"
+                          >
+                            <span>ERA/EPC</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
                           </Link>
                         </td>
                       </tr>

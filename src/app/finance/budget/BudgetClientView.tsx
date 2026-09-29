@@ -39,6 +39,7 @@ import {
   ReviseBudgetModal,
   TransferFundsModal,
 } from "./BudgetModals";
+import { BudgetReportModal } from "@/components/common/BudgetReportModal";
 
 export interface SerializedBudget {
   id: string;
@@ -81,6 +82,7 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
   const [classificationFilter, setClassificationFilter] = useState("ALL");
   const [burnSeverityFilter, setBurnSeverityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   // Unique fiscal years for filter
   const fiscalYears = useMemo(() => {
@@ -243,6 +245,14 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => setIsReportModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer"
+            title="Preview & Print Official Budget Performance Report (Model BPR-01)"
+          >
+            <FileCheck className="w-3.5 h-3.5" />
+            <span>Preview Report (BPR-01)</span>
+          </button>
           <button
             onClick={handleExportCSV}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700/60 shadow-xs transition-colors"
@@ -948,6 +958,14 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
           </div>
         </div>
       )}
+
+      {/* Official Budget Performance Report Modal (Model BPR-01) */}
+      <BudgetReportModal
+        budgets={budgets}
+        isOpen={isReportModalOpen}
+        onClose={() => setIsReportModalOpen(false)}
+        fiscalYear={fiscalYearFilter !== "ALL" ? fiscalYearFilter : "2024"}
+      />
     </div>
   );
 }

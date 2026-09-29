@@ -207,3 +207,190 @@ export async function demobilizeEquipment(formData: FormData): Promise<{ success
     return { success: false, message: error?.message || "Failed to demobilize equipment." };
   }
 }
+
+export async function recordCommercialRental(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const deploymentId = formData.get("deploymentId") as string;
+    const equipmentId = formData.get("equipmentId") as string;
+    const projectId = formData.get("projectId") as string;
+    const customerName = formData.get("customerName") as string;
+    const customerTin = formData.get("customerTin") as string;
+    const licenseNumber = formData.get("licenseNumber") as string;
+    const agreementDateStr = formData.get("agreementDate") as string;
+    const agreementCostStr = formData.get("agreementCost") as string;
+    const hourlyRateStr = formData.get("hourlyRate") as string;
+    const dailyRateStr = formData.get("dailyRate") as string;
+    const durationDaysStr = formData.get("durationDays") as string;
+    const location = formData.get("location") as string;
+    const operatorName = formData.get("operatorName") as string;
+    const openingSmuStr = formData.get("openingSmu") as string;
+    const vatPercentStr = formData.get("vatPercent") as string;
+    const whtPercentStr = formData.get("whtPercent") as string;
+
+    const agreementDate = agreementDateStr ? new Date(agreementDateStr) : new Date();
+    const agreementCost = agreementCostStr ? parseFloat(agreementCostStr) : null;
+    const hourlyRate = hourlyRateStr ? parseFloat(hourlyRateStr) : null;
+    const dailyRate = dailyRateStr ? parseFloat(dailyRateStr) : null;
+    const durationDays = durationDaysStr ? parseInt(durationDaysStr) : 30;
+    const openingSmu = openingSmuStr ? parseFloat(openingSmuStr) : null;
+    const vatPercent = vatPercentStr ? parseFloat(vatPercentStr) : 15.0;
+    const whtPercent = whtPercentStr ? parseFloat(whtPercentStr) : 2.0;
+
+    let targetDeploymentId = deploymentId;
+
+    if (!targetDeploymentId) {
+      if (!equipmentId || !projectId) {
+        return { success: false, message: "Please specify equipment and site/project for the rental agreement." };
+      }
+      const dep = await prisma.equipmentDeployment.create({
+        data: {
+          equipmentId,
+          projectId,
+          deployDate: agreementDate,
+          rentalRate: hourlyRate,
+          meterReading: openingSmu,
+          status: "ACTIVE",
+          customerName,
+          customerTin,
+          licenseNumber,
+          agreementDate,
+          agreementCost,
+          hourlyRate,
+          dailyRate,
+          durationDays,
+          vatPercent,
+          whtPercent,
+          location,
+          operatorName,
+          openingSmu,
+        },
+      });
+      targetDeploymentId = dep.id;
+      await prisma.equipment.update({
+        where: { id: equipmentId },
+        data: { status: "DEPLOYED" },
+      });
+    } else {
+      await prisma.equipmentDeployment.update({
+        where: { id: targetDeploymentId },
+        data: {
+          customerName,
+          customerTin,
+          licenseNumber,
+          agreementDate,
+          agreementCost,
+          hourlyRate,
+          dailyRate,
+          durationDays,
+          vatPercent,
+          whtPercent,
+          location,
+          operatorName,
+          openingSmu,
+          rentalRate: hourlyRate,
+        },
+      });
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "RECORD_COMMERCIAL_AGREEMENT",
+        entity: "EquipmentDeployment",
+        entityId: targetDeploymentId,
+        changes: {
+          customerName,
+          customerTin,
+          licenseNumber,
+          agreementDate: agreementDate.toISOString(),
+          hourlyRate,
+          agreementCost,
+          location,
+        },
+      },
+    });
+
+    revalidatePath("/equipment/deployment");
+    revalidatePath("/equipment");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to record rental agreement." };
+  }
+}
+
+export async function logEquipmentTimeSheet(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const deploymentId = formData.get("deploymentId") as string;
+    const openingSmuStr = formData.get("openingSmu") as string;
+    const closingSmuStr = formData.get("closingSmu") as string;
+    const totalWorkingHoursStr = formData.get("totalWorkingHours") as string;
+    const idleHoursStr = formData.get("idleHours") as string;
+    const breakdownHoursStr = formData.get("breakdownHours") as string;
+    const fuelSuppliedLitersStr = formData.get("fuelSuppliedLiters") as string;
+    const fuelBurnRateStr = formData.get("fuelBurnRate") as string;
+    const totalTripsStr = formData.get("totalTrips") as string;
+    const totalKmStr = formData.get("totalKm") as string;
+
+    if (!deploymentId) {
+      return { success: false, message: "Deployment record ID is required." };
+    }
+
+    const openingSmu = openingSmuStr ? parseFloat(openingSmuStr) : null;
+    const closingSmu = closingSmuStr ? parseFloat(closingSmuStr) : null;
+    const totalWorkingHours = totalWorkingHoursStr
+      ? parseFloat(totalWorkingHoursStr)
+      : closingSmu && openingSmu
+      ? closingSmu - openingSmu
+      : null;
+    const idleHours = idleHoursStr ? parseFloat(idleHoursStr) : null;
+    const breakdownHours = breakdownHoursStr ? parseFloat(breakdownHoursStr) : null;
+    const fuelSuppliedLiters = fuelSuppliedLitersStr ? parseFloat(fuelSuppliedLitersStr) : null;
+    const fuelBurnRate = fuelBurnRateStr
+      ? parseFloat(fuelBurnRateStr)
+      : fuelSuppliedLiters && totalWorkingHours && totalWorkingHours > 0
+      ? parseFloat((fuelSuppliedLiters / totalWorkingHours).toFixed(2))
+      : null;
+    const totalTrips = totalTripsStr ? parseInt(totalTripsStr) : null;
+    const totalKm = totalKmStr ? parseFloat(totalKmStr) : null;
+
+    const dep = await prisma.equipmentDeployment.update({
+      where: { id: deploymentId },
+      data: {
+        openingSmu,
+        closingSmu,
+        totalWorkingHours,
+        idleHours,
+        breakdownHours,
+        fuelSuppliedLiters,
+        fuelBurnRate,
+        totalTrips,
+        totalKm,
+        meterReading: closingSmu ?? undefined,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "LOG_EQUIPMENT_TIMESHEET",
+        entity: "EquipmentDeployment",
+        entityId: dep.id,
+        changes: {
+          openingSmu,
+          closingSmu,
+          totalWorkingHours,
+          idleHours,
+          breakdownHours,
+          fuelSuppliedLiters,
+          fuelBurnRate,
+          totalTrips,
+          totalKm,
+        },
+      },
+    });
+
+    revalidatePath("/equipment/deployment");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to log equipment timesheet." };
+  }
+}
+

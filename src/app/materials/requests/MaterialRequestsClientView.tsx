@@ -50,6 +50,8 @@ export interface SerializedMaterialRequestItem {
     category: string;
     uom: string;
     unitCost: number;
+    partNumber?: string | null;
+    compatibleModels?: string | null;
   };
 }
 
@@ -58,6 +60,12 @@ export interface SerializedMaterialRequest {
   requestNo: string;
   status: string;
   requestDate: string;
+  requestType?: string | null;
+  chassisNo?: string | null;
+  modelNo?: string | null;
+  plateNumber?: string | null;
+  currentSmu?: number | null;
+  purposeDescription?: string | null;
   projectId: string | null;
   requestorId: string;
   approverId: string | null;
@@ -146,6 +154,7 @@ export default function MaterialRequestsClientView({
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [projectFilter, setProjectFilter] = useState("ALL");
+  const [typeFilter, setTypeFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [activeTab, setActiveTab] = useState<"requests" | "siv" | "grn" | "standards">("requests");
 
@@ -156,10 +165,15 @@ export default function MaterialRequestsClientView({
         req.requestNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (req.project?.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
         (req.project?.code || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (req.chassisNo || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (req.modelNo || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (req.plateNumber || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
         req.items.some(
           (item) =>
             item.material.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            item.material.code.toLowerCase().includes(searchTerm.toLowerCase())
+            item.material.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (item.material.partNumber || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (item.material.compatibleModels || "").toLowerCase().includes(searchTerm.toLowerCase())
         ) ||
         `${req.requestor.firstName} ${req.requestor.lastName}`.toLowerCase().includes(searchTerm.toLowerCase());
 
@@ -171,9 +185,14 @@ export default function MaterialRequestsClientView({
       const matchesProject =
         projectFilter === "ALL" || req.projectId === projectFilter;
 
-      return matchesSearch && matchesStatus && matchesProject;
+      const matchesType =
+        typeFilter === "ALL" ||
+        (typeFilter === "MR_EQ" && req.requestType === "MR_EQ") ||
+        (typeFilter === "GENERAL" && req.requestType !== "MR_EQ");
+
+      return matchesSearch && matchesStatus && matchesProject && matchesType;
     });
-  }, [initialRequests, searchTerm, statusFilter, projectFilter]);
+  }, [initialRequests, searchTerm, statusFilter, projectFilter, typeFilter]);
 
   // Filtered Transactions
   const sivTransactions = useMemo(
@@ -504,6 +523,17 @@ export default function MaterialRequestsClientView({
               <option value="REJECTED">Rejected</option>
             </select>
 
+            {/* Category / Type Filter (MR-EQ vs General) */}
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+            >
+              <option value="ALL">All Categories</option>
+              <option value="MR_EQ">Equipment Spare Parts (MR-EQ)</option>
+              <option value="GENERAL">General Civil Materials</option>
+            </select>
+
             {/* Project Filter */}
             <select
               value={projectFilter}
@@ -590,15 +620,22 @@ export default function MaterialRequestsClientView({
                           >
                             {/* Requisition No & Date */}
                             <td className="py-3.5 px-4 whitespace-nowrap">
-                              <div className="font-mono font-bold text-gray-900 dark:text-white text-xs">
-                                {req.requestNo}
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono font-bold text-gray-900 dark:text-white text-xs">
+                                  {req.requestNo}
+                                </span>
+                                {req.requestType === "MR_EQ" && (
+                                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                    MR-EQ
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
                                 {formatDeterministicDate(req.requestDate)}
                               </div>
                             </td>
 
-                            {/* Project Site */}
+                            {/* Project Site & Equipment/Vehicle Identity (Points 5, 11) */}
                             <td className="py-3.5 px-4">
                               <div className="font-bold text-gray-900 dark:text-white">
                                 {req.project?.name || "General Central Inventory"}
@@ -606,6 +643,30 @@ export default function MaterialRequestsClientView({
                               {req.project && (
                                 <div className="text-[10px] text-gray-500 dark:text-gray-400 font-mono mt-0.5">
                                   {req.project.code} {req.project.location ? `• ${req.project.location}` : ""}
+                                </div>
+                              )}
+                              {(req.requestType === "MR_EQ" || req.plateNumber || req.modelNo) && (
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                                  {req.plateNumber && (
+                                    <span className="bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 rounded font-bold text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                                      {req.plateNumber}
+                                    </span>
+                                  )}
+                                  {req.modelNo && (
+                                    <span className="font-semibold text-gray-800 dark:text-gray-200">
+                                      {req.modelNo}
+                                    </span>
+                                  )}
+                                  {req.chassisNo && (
+                                    <span className="text-gray-500 dark:text-gray-400">
+                                      Chassis: {req.chassisNo}
+                                    </span>
+                                  )}
+                                  {req.currentSmu && (
+                                    <span className="text-blue-600 dark:text-blue-400 font-bold">
+                                      {req.currentSmu} hrs
+                                    </span>
+                                  )}
                                 </div>
                               )}
                             </td>
@@ -623,19 +684,35 @@ export default function MaterialRequestsClientView({
                               </div>
                             </td>
 
-                            {/* Line Items */}
+                            {/* Line Items with Disambiguation & Part Numbers (Points 6, 10) */}
                             <td className="py-3.5 px-4">
                               <div className="space-y-1">
                                 {req.items.slice(0, 3).map((item) => (
                                   <div
                                     key={item.id}
-                                    className="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300"
+                                    className="text-xs text-gray-700 dark:text-gray-300"
                                   >
-                                    <span className="font-bold font-mono text-blue-600 dark:text-blue-400">
-                                      {item.quantity} {item.material.uom}
-                                    </span>
-                                    <span>&bull;</span>
-                                    <span className="truncate max-w-[200px]">{item.material.name}</span>
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="font-bold font-mono text-blue-600 dark:text-blue-400">
+                                        {item.quantity} {item.material.uom}
+                                      </span>
+                                      <span>&bull;</span>
+                                      <span className="truncate max-w-[200px] font-medium">{item.material.name}</span>
+                                    </div>
+                                    {(item.material.partNumber || item.material.compatibleModels) && (
+                                      <div className="text-[10px] font-mono text-gray-500 pl-3">
+                                        {item.material.partNumber && (
+                                          <span className="text-purple-600 dark:text-purple-400">
+                                            Part: {item.material.partNumber}{" "}
+                                          </span>
+                                        )}
+                                        {item.material.compatibleModels && (
+                                          <span className="text-amber-700 dark:text-amber-400">
+                                            ({item.material.compatibleModels})
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
                                 ))}
                                 {req.items.length > 3 && (
@@ -717,15 +794,34 @@ export default function MaterialRequestsClientView({
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="text-[10px] font-mono font-bold bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded">
-                              {req.requestNo}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-mono font-bold bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded">
+                                {req.requestNo}
+                              </span>
+                              {req.requestType === "MR_EQ" && (
+                                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                                  MR-EQ
+                                </span>
+                              )}
+                            </div>
                             <h4 className="text-base font-black text-gray-900 dark:text-white mt-1">
                               {req.project?.name || "General Central Inventory"}
                             </h4>
                             <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
                               Date: {formatDeterministicDate(req.requestDate)}
                             </p>
+                            {(req.requestType === "MR_EQ" || req.plateNumber || req.modelNo) && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10px] font-mono text-amber-800 dark:text-amber-300">
+                                {req.plateNumber && (
+                                  <span className="bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 rounded font-bold border border-amber-300 dark:border-amber-800">
+                                    {req.plateNumber}
+                                  </span>
+                                )}
+                                {req.modelNo && <span className="font-semibold text-gray-900 dark:text-gray-100">{req.modelNo}</span>}
+                                {req.chassisNo && <span className="text-gray-500">Chassis: {req.chassisNo}</span>}
+                                {req.currentSmu && <span className="text-blue-600 font-bold">{req.currentSmu} hrs</span>}
+                              </div>
+                            )}
                           </div>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
@@ -740,18 +836,29 @@ export default function MaterialRequestsClientView({
                           </span>
                         </div>
 
-                        <div className="mt-4 p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-1.5 border border-gray-100 dark:border-slate-800 text-xs">
-                          <div className="font-semibold text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-slate-700 pb-1">
-                            Requisition Items ({req.items.length})
+                        <div className="mt-4 p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-2 border border-gray-100 dark:border-slate-800 text-xs">
+                          <div className="font-semibold text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-slate-700 pb-1 flex justify-between items-center">
+                            <span>Requisition Items ({req.items.length})</span>
+                            <span className="text-[10px] text-gray-500 font-mono">
+                              Est: {req.items.reduce((s, it) => s + (it.material.unitCost * it.quantity), 0).toLocaleString()} ETB
+                            </span>
                           </div>
                           {req.items.map((i) => (
-                            <div key={i.id} className="flex justify-between items-center text-[11px]">
-                              <span className="text-gray-600 dark:text-gray-400 truncate max-w-[180px]">
-                                {i.material.name}
-                              </span>
-                              <span className="font-mono font-bold text-gray-900 dark:text-white">
-                                {i.quantity} {i.material.uom}
-                              </span>
+                            <div key={i.id} className="space-y-0.5 text-[11px]">
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-700 dark:text-gray-300 font-medium truncate max-w-[200px]">
+                                  {i.material.name}
+                                </span>
+                                <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                  {i.quantity} {i.material.uom}
+                                </span>
+                              </div>
+                              {(i.material.partNumber || i.material.compatibleModels) && (
+                                <div className="text-[10px] font-mono text-gray-500">
+                                  {i.material.partNumber && <span className="text-purple-600 dark:text-purple-400">Part: {i.material.partNumber} </span>}
+                                  {i.material.compatibleModels && <span className="text-amber-700 dark:text-amber-400">({i.material.compatibleModels})</span>}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>

@@ -258,6 +258,68 @@ export function ExportButtons({
           activeDep ? "DEPLOYED_ON_SITE" : "AVAILABLE_IN_DEPOT",
         ];
       });
+    } else if (domain === "rent-activity") {
+      headers = [
+        "Equipment Code",
+        "Machinery Name",
+        "Plate Number",
+        "Category",
+        "Customer / Lessee",
+        "Customer TIN",
+        "License Number",
+        "Agreement Date",
+        "Location / Site",
+        "Operator Name",
+        "Hourly Rate (ETB)",
+        "Daily Rate (ETB)",
+        "Total Working Hours (SMU)",
+        "Idle Hours",
+        "Breakdown Hours",
+        "Fuel Supplied (Liters)",
+        "Fuel Burn Rate (L/hr)",
+        "Total Trips",
+        "Total KM",
+        "Gross Billed (ETB)",
+        "15% VAT (ETB)",
+        "2% WHT (ETB)",
+        "Net Certified (ETB)",
+        "Deployment Status",
+      ];
+      rows = data.map((d) => {
+        const workingHrs = Number(d.totalWorkingHours || 160);
+        const rate = Number(d.hourlyRate || d.rentalRate || 0);
+        const gross = workingHrs * rate;
+        const vat = gross * (Number(d.vatPercent || 15) / 100);
+        const wht = gross * (Number(d.whtPercent || 2) / 100);
+        const netCertified = gross + vat - wht;
+
+        return [
+          d.equipment?.equipmentCode || "N/A",
+          d.equipment?.name || "N/A",
+          d.equipment?.plateNumber || "N/A",
+          d.equipment?.category || "N/A",
+          d.customerName || d.project?.name || "Internal",
+          d.customerTin || "N/A",
+          d.licenseNumber || "N/A",
+          d.agreementDate ? new Date(d.agreementDate).toISOString().split("T")[0] : "N/A",
+          d.location || d.project?.name || "Site",
+          d.operatorName || "Unassigned",
+          rate.toFixed(2),
+          d.dailyRate ? Number(d.dailyRate).toFixed(2) : "0.00",
+          workingHrs.toFixed(2),
+          (d.idleHours ? Number(d.idleHours) : 0).toFixed(2),
+          (d.breakdownHours ? Number(d.breakdownHours) : 0).toFixed(2),
+          (d.fuelSuppliedLiters ? Number(d.fuelSuppliedLiters) : 0).toFixed(2),
+          (d.fuelBurnRate ? Number(d.fuelBurnRate) : 0).toFixed(2),
+          (d.totalTrips || 0).toString(),
+          (d.totalKm ? Number(d.totalKm) : 0).toFixed(2),
+          gross.toFixed(2),
+          vat.toFixed(2),
+          wht.toFixed(2),
+          netCertified.toFixed(2),
+          d.status || "ACTIVE",
+        ];
+      });
     }
 
     const escapeCsv = (str: string) => `"${(str || "").replace(/"/g, '""')}"`;

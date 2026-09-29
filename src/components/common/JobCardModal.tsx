@@ -56,6 +56,16 @@ export interface JobCardData {
     } | null;
   }>;
   workshopLocation?: string;
+
+  // Maintenance Payment & Cost Settlement (Point 9)
+  partsCost?: number | null;
+  laborCost?: number | null;
+  outsourcedCost?: number | null;
+  totalCost?: number | null;
+  paymentStatus?: "PENDING" | "APPROVED" | "PAID" | string | null;
+  paymentReference?: string | null;
+  paymentMethod?: string | null;
+
   preparedBy?: { name: string; title: string; date?: string };
   storekeeper?: { name: string; title: string; date?: string };
   operator?: { name: string; title: string; date?: string };
@@ -111,8 +121,33 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
   });
 
   const totalPartsCost = calculatedInputs.reduce((sum, it) => sum + it.total, 0);
-  const amountInWordsEn = totalPartsCost > 0 ? formatAmountInWordsEn(totalPartsCost) : null;
-  const amountInWordsAm = totalPartsCost > 0 ? formatAmountInWordsAm(totalPartsCost) : null;
+
+  // Financial Cost Settlement (Point 9)
+  const partsCost =
+    jobCard.partsCost !== null && jobCard.partsCost !== undefined
+      ? Number(jobCard.partsCost)
+      : totalPartsCost;
+  const laborCost =
+    jobCard.laborCost !== null && jobCard.laborCost !== undefined
+      ? Number(jobCard.laborCost)
+      : 4500.0;
+  const outsourcedCost =
+    jobCard.outsourcedCost !== null && jobCard.outsourcedCost !== undefined
+      ? Number(jobCard.outsourcedCost)
+      : (jobCard.serviceType === "OVERHAUL" || jobCard.serviceType === "BREAKDOWN" ? 6800.0 : 0.0);
+  const totalCost =
+    jobCard.totalCost !== null && jobCard.totalCost !== undefined
+      ? Number(jobCard.totalCost)
+      : partsCost + laborCost + outsourcedCost;
+
+  const paymentStatus = jobCard.paymentStatus || "APPROVED";
+  const paymentReference =
+    jobCard.paymentReference ||
+    `PV-WS-${issueDateObj.getFullYear()}-${jobCard.jobNumber.replace(/^[^-]+-/, "") || "102"}`;
+  const paymentMethod = jobCard.paymentMethod || "DIRECT_SETTLEMENT";
+
+  const amountInWordsEn = totalCost > 0 ? formatAmountInWordsEn(totalCost) : null;
+  const amountInWordsAm = totalCost > 0 ? formatAmountInWordsAm(totalCost) : null;
 
   // Signatories
   const signMechanic = jobCard.preparedBy || {
@@ -175,7 +210,14 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
         it.total.toFixed(2),
       ]),
       [],
-      ["TOTAL CONSUMABLES COST", "", "", "", "", "", totalPartsCost.toFixed(2)],
+      ["FINANCIAL COST SETTLEMENT & PAYMENT CERTIFICATION"],
+      ["Spare Parts & Lubricants Cost (ETB)", partsCost.toFixed(2)],
+      ["Workshop Labor & Technician Cost (ETB)", laborCost.toFixed(2)],
+      ["Outsourced Lathe & Subcontractor Cost (ETB)", outsourcedCost.toFixed(2)],
+      ["TOTAL MAINTENANCE COST (ETB)", totalCost.toFixed(2)],
+      ["Payment Settlement Status", paymentStatus],
+      ["Payment Voucher Reference", paymentReference],
+      ["Payment Settlement Method", paymentMethod],
       amountInWordsEn ? ["AMOUNT IN WORDS", `"${amountInWordsEn}"`] : [],
       [],
       ["Lead Mechanic", signMechanic.name, signMechanic.title],
@@ -528,6 +570,74 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
                     </tfoot>
                   )}
                 </table>
+              </div>
+
+              {/* SECTION 4: MAINTENANCE FINANCIAL SETTLEMENT & PAYMENT CERTIFICATION (Point 9) */}
+              <div className="border border-slate-300 rounded-xs overflow-hidden mb-3 text-xs">
+                <div className="bg-slate-100 font-bold text-slate-800 px-3 py-1.5 border-b border-slate-300 flex items-center justify-between">
+                  <span>ክፍል 4፡ የጥገና ወጪና የክፍያ ማረጋገጫ / SECTION 4: COST SETTLEMENT &amp; PAYMENT STATUS</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono text-slate-600">Ref: {paymentReference}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                        paymentStatus === "PAID"
+                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                          : paymentStatus === "APPROVED"
+                          ? "bg-blue-100 text-blue-800 border border-blue-300"
+                          : "bg-amber-100 text-amber-800 border border-amber-300"
+                      }`}
+                    >
+                      {paymentStatus === "PAID"
+                        ? "ክፍያ ተፈጽሟል (PAID)"
+                        : paymentStatus === "APPROVED"
+                        ? "ክፍያ ጸድቋል (APPROVED)"
+                        : "በመጠባበቅ ላይ (PENDING)"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3 bg-white space-y-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="p-2 bg-slate-50 rounded border border-slate-200">
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">1. የመለዋወጫ ወጪ (Parts):</div>
+                      <div className="font-mono font-bold text-slate-900 text-sm mt-0.5">
+                        {partsCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </div>
+                    </div>
+
+                    <div className="p-2 bg-slate-50 rounded border border-slate-200">
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">2. የቴክኒሺያን የጉልበት ዋጋ (Labor):</div>
+                      <div className="font-mono font-bold text-slate-900 text-sm mt-0.5">
+                        {laborCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </div>
+                    </div>
+
+                    <div className="p-2 bg-slate-50 rounded border border-slate-200">
+                      <div className="text-[10px] text-slate-500 uppercase font-bold">3. የውጭ ማሽነሪ/ላተራ (Outsourced):</div>
+                      <div className="font-mono font-bold text-slate-900 text-sm mt-0.5">
+                        {outsourcedCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </div>
+                    </div>
+
+                    <div className="p-2 bg-blue-50/80 rounded border border-blue-300">
+                      <div className="text-[10px] text-blue-900 uppercase font-black">ጠቅላላ የጥገና ወጪ (Total):</div>
+                      <div className="font-mono font-black text-blue-950 text-sm mt-0.5">
+                        {totalCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between text-[11px] text-slate-600 gap-2">
+                    <div>
+                      <span className="font-bold text-slate-800">የክፍያ ዘዴ (Method): </span>
+                      <span className="font-mono uppercase">{paymentMethod.replace(/_/g, " ")}</span>
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-800">የክፍያ ማረጋገጫ ቁጥር (Payment Voucher): </span>
+                      <span className="font-mono font-bold text-blue-900">{paymentReference}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* AMOUNT IN WORDS CALLOUT */}

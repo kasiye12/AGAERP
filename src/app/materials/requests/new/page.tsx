@@ -6,7 +6,7 @@ import { MultiItemRequestForm } from "./MultiItemRequestForm";
 export const dynamic = "force-dynamic";
 
 export default async function NewMaterialRequestPage() {
-  const [projects, materials] = await Promise.all([
+  const [projects, rawMaterials, equipmentList, vehicleList] = await Promise.all([
     prisma.project.findMany({
       where: { status: "ACTIVE" },
       orderBy: { name: "asc" },
@@ -17,15 +17,61 @@ export default async function NewMaterialRequestPage() {
       },
     }),
     prisma.materialItem.findMany({
-      orderBy: { name: "asc" },
+      orderBy: [{ category: "asc" }, { name: "asc" }],
       select: {
         id: true,
         name: true,
         code: true,
         uom: true,
+        category: true,
+        partNumber: true,
+        compatibleModels: true,
+        unitCost: true,
+        inventory: {
+          select: {
+            quantityOnHand: true,
+          },
+        },
+      },
+    }),
+    prisma.equipment.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        equipmentCode: true,
+        plateNumber: true,
+        category: true,
+      },
+    }),
+    prisma.vehicle.findMany({
+      orderBy: { plateNumber: "asc" },
+      select: {
+        id: true,
+        plateNumber: true,
+        make: true,
+        model: true,
       },
     }),
   ]);
+
+  const materials = rawMaterials.map((m) => {
+    const totalStock = m.inventory.reduce(
+      (sum, inv) => sum + Number(inv.quantityOnHand || 0),
+      0
+    );
+    return {
+      id: m.id,
+      name: m.name,
+      code: m.code,
+      uom: m.uom,
+      category: m.category,
+      partNumber: m.partNumber,
+      compatibleModels: m.compatibleModels,
+      unitCost: m.unitCost ? Number(m.unitCost) : 0,
+      stockOnHand: totalStock,
+    };
+  });
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
@@ -48,7 +94,12 @@ export default async function NewMaterialRequestPage() {
         </p>
       </div>
 
-      <MultiItemRequestForm projects={projects} materials={materials} />
+      <MultiItemRequestForm
+        projects={projects}
+        materials={materials}
+        equipment={equipmentList}
+        vehicles={vehicleList}
+      />
     </div>
   );
 }

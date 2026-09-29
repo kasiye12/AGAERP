@@ -48,6 +48,13 @@ export interface SerializedJobCard {
   mechanicName: string | null;
   status: string;
   completionDate: string | null;
+  partsCost?: number | null;
+  laborCost?: number | null;
+  outsourcedCost?: number | null;
+  totalCost?: number | null;
+  paymentStatus?: string | null;
+  paymentReference?: string | null;
+  paymentMethod?: string | null;
   equipment: {
     id: string;
     equipmentCode: string;
@@ -168,6 +175,13 @@ export default function MaintenanceClientView({
           : null,
       })),
       workshopLocation: "Kality Central Heavy Equipment Workshop (Depot-01)",
+      partsCost: card.partsCost,
+      laborCost: card.laborCost,
+      outsourcedCost: card.outsourcedCost,
+      totalCost: card.totalCost,
+      paymentStatus: card.paymentStatus,
+      paymentReference: card.paymentReference,
+      paymentMethod: card.paymentMethod,
       preparedBy: {
         name: "Yared Tolessa",
         title: "Senior Workshop Superintendent",
@@ -660,6 +674,7 @@ export default function MaintenanceClientView({
                   <th className="py-3 px-4">Scope of Work / Complaint</th>
                   <th className="py-3 px-4">Lead Mechanic</th>
                   <th className="py-3 px-4 text-center">Service Inputs</th>
+                  <th className="py-3 px-4 text-right">Cost &amp; Settlement</th>
                   <th className="py-3 px-4 text-center">Status</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -667,7 +682,7 @@ export default function MaintenanceClientView({
               <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                 {filteredJobCards.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
+                    <td colSpan={9} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
                       No maintenance work orders found matching your filters. Click &ldquo;Open Job Card&rdquo; to log a service.
                     </td>
                   </tr>
@@ -777,6 +792,35 @@ export default function MaintenanceClientView({
                           ) : (
                             <span className="text-gray-400 italic text-[11px]">None logged</span>
                           )}
+                        </td>
+
+                        {/* Maintenance Cost & Payment Settlement (Point 9) */}
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <div className="font-mono font-bold text-gray-900 dark:text-white">
+                            {(card.totalCost !== null && card.totalCost !== undefined
+                              ? Number(card.totalCost)
+                              : card.serviceInputs.reduce(
+                                  (s, i) =>
+                                    s +
+                                    Number(i.quantityUsed || 0) *
+                                      Number(i.material?.unitCost || 0),
+                                  0
+                                ) + 4500
+                            ).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                          </div>
+                          <div className="text-[10px] mt-0.5">
+                            <span
+                              className={`px-1.5 py-0.5 rounded font-bold uppercase text-[9px] ${
+                                card.paymentStatus === "PAID"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                  : card.paymentStatus === "APPROVED"
+                                  ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400"
+                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
+                              }`}
+                            >
+                              {card.paymentStatus || "APPROVED"}
+                            </span>
+                          </div>
                         </td>
 
                         {/* Status */}

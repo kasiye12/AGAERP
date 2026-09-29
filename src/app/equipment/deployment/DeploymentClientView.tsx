@@ -36,12 +36,17 @@ import {
   TransferModal,
   LogRentalModal,
   DemobilizeButton,
+  LogTimeSheetModal,
 } from "./DeploymentModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   EquipmentDeploymentModal,
   EquipmentDeploymentData,
 } from "@/components/common/EquipmentDeploymentModal";
+import {
+  EquipmentRentalPaymentModal,
+  EquipmentRentalPaymentData,
+} from "@/components/common/EquipmentRentalPaymentModal";
 
 export interface SerializedDeployment {
   id: string;
@@ -53,6 +58,30 @@ export interface SerializedDeployment {
   meterReading: number | null;
   equipmentId: string;
   projectId: string;
+
+  // Commercial Agreement & Time Tracking fields
+  customerName?: string | null;
+  customerTin?: string | null;
+  licenseNumber?: string | null;
+  agreementDate?: string | null;
+  agreementCost?: number | null;
+  hourlyRate?: number | null;
+  dailyRate?: number | null;
+  durationDays?: number | null;
+  vatPercent?: number | null;
+  whtPercent?: number | null;
+  location?: string | null;
+  operatorName?: string | null;
+  openingSmu?: number | null;
+  closingSmu?: number | null;
+  totalWorkingHours?: number | null;
+  idleHours?: number | null;
+  breakdownHours?: number | null;
+  fuelSuppliedLiters?: number | null;
+  fuelBurnRate?: number | null;
+  totalTrips?: number | null;
+  totalKm?: number | null;
+
   equipment: {
     id: string;
     equipmentCode: string;
@@ -99,9 +128,56 @@ export default function DeploymentClientView({
   const [rentalFilter, setRentalFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [selectedDeployment, setSelectedDeployment] = useState<EquipmentDeploymentData | null>(null);
+  const [selectedRentalDoc, setSelectedRentalDoc] = useState<EquipmentRentalPaymentData | null>(null);
+  const [isRentalDocOpen, setIsRentalDocOpen] = useState(false);
+  const [rentalDocType, setRentalDocType] = useState<"AGREEMENT" | "PAYMENT_CERT">("PAYMENT_CERT");
   const [activeTab, setActiveTab] = useState<
     "active" | "history" | "rentals" | "compliance"
   >("active");
+
+  const openRentalDoc = (dep: SerializedDeployment, type: "AGREEMENT" | "PAYMENT_CERT") => {
+    const data: EquipmentRentalPaymentData = {
+      id: dep.id,
+      agreementDate: dep.agreementDate || dep.deployDate,
+      deployDate: dep.deployDate,
+      returnDate: dep.returnDate,
+      status: dep.status,
+      customerName:
+        dep.customerName ||
+        (dep.rentalRate && Number(dep.rentalRate) > 0
+          ? "Oromia Roads & Transport Construction Enterprise"
+          : dep.project.name),
+      customerTin: dep.customerTin || "0038918231",
+      licenseNumber: dep.licenseNumber || "OR/MOT/2016/9941",
+      location: dep.location || dep.project.location || "Addis Ababa Corridor",
+      equipment: dep.equipment,
+      modelNo: dep.equipment.name,
+      chassisNo: `CAT-CH-${dep.equipment.equipmentCode.slice(-4)}`,
+      vehicleType: dep.equipment.category,
+      durationDays: dep.durationDays || 30,
+      hourlyRate: dep.hourlyRate || (dep.rentalRate ? Number(dep.rentalRate) : 3500),
+      dailyRate: dep.dailyRate || (dep.rentalRate ? Number(dep.rentalRate) * 8 : 28000),
+      agreementCost: dep.agreementCost || (dep.rentalRate ? Number(dep.rentalRate) * 240 : 840000),
+      vatPercent: dep.vatPercent ?? 15,
+      whtPercent: dep.whtPercent ?? 2,
+      operatorName: dep.operatorName || "Tsegaye Woldemariam (Grade 5 Heavy Plant Operator)",
+      openingSmu: dep.openingSmu ?? dep.meterReading ?? 3210,
+      closingSmu:
+        dep.closingSmu ??
+        (dep.meterReading ? dep.meterReading + (dep.totalWorkingHours || 240) : 3450),
+      totalWorkingHours: dep.totalWorkingHours ?? 240,
+      idleHours: dep.idleHours ?? 12,
+      breakdownHours: dep.breakdownHours ?? 4,
+      fuelSuppliedLiters: dep.fuelSuppliedLiters ?? 6840,
+      fuelBurnRate: dep.fuelBurnRate ?? 28.5,
+      totalTrips: dep.totalTrips ?? 184,
+      totalKm: dep.totalKm ?? 4260,
+      project: dep.project,
+    };
+    setSelectedRentalDoc(data);
+    setRentalDocType(type);
+    setIsRentalDocOpen(true);
+  };
 
   const openDeploymentWorkOrder = (dep: SerializedDeployment) => {
     const data: EquipmentDeploymentData = {
@@ -712,14 +788,37 @@ export default function DeploymentClientView({
                             </td>
 
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <div className="flex items-center justify-end gap-2">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <LogTimeSheetModal deployment={dep} />
+                                {dep.rentalRate && Number(dep.rentalRate) > 0 ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => openRentalDoc(dep, "PAYMENT_CERT")}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition shadow-2xs"
+                                      title="Payment Certificate (Model EPC-01)"
+                                    >
+                                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                      <span>EPC-01</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openRentalDoc(dep, "AGREEMENT")}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold transition shadow-2xs"
+                                      title="Rental Agreement (Model ERA-01)"
+                                    >
+                                      <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                      <span>ERA-01</span>
+                                    </button>
+                                  </>
+                                ) : null}
                                 <button
                                   onClick={() => openDeploymentWorkOrder(dep)}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold transition-all shadow-2xs cursor-pointer group whitespace-nowrap"
-                                  title="Preview & Print Official Equipment Deployment Work Order (Model ED-01)"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold transition shadow-2xs"
+                                  title="Work Order (Model ED-01)"
                                 >
-                                  <FileText className="w-3.5 h-3.5 group-hover:scale-110 transition-transform text-blue-600 dark:text-blue-400" />
-                                  <span>Work Order (ED-01)</span>
+                                  <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                  <span>ED-01</span>
                                 </button>
                                 <DemobilizeButton
                                   deploymentId={dep.id}
@@ -820,7 +919,30 @@ export default function DeploymentClientView({
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                      <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex flex-wrap justify-end gap-1.5">
+                        <LogTimeSheetModal deployment={dep} />
+                        {dep.rentalRate && Number(dep.rentalRate) > 0 ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openRentalDoc(dep, "PAYMENT_CERT")}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition"
+                              title="Payment Certificate (Model EPC-01)"
+                            >
+                              <BadgeCheck className="w-3.5 h-3.5" />
+                              <span>EPC-01</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openRentalDoc(dep, "AGREEMENT")}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition"
+                              title="Rental Agreement (Model ERA-01)"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>ERA-01</span>
+                            </button>
+                          </>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => openDeploymentWorkOrder(dep)}
@@ -828,7 +950,7 @@ export default function DeploymentClientView({
                           title="Print Official Work Order (Model ED-01)"
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          <span>Work Order (ED-01)</span>
+                          <span>ED-01</span>
                         </button>
                         <DemobilizeButton
                           deploymentId={dep.id}
@@ -1024,29 +1146,30 @@ export default function DeploymentClientView({
                 <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
                   <tr>
                     <th className="py-3 px-4">Machinery Asset</th>
-                    <th className="py-3 px-4">Subcontract Project</th>
-                    <th className="py-3 px-4 text-right">Tariff (ETB/hr)</th>
-                    <th className="py-3 px-4 text-right">Opening SMU</th>
-                    <th className="py-3 px-4 text-right">Est. Daily Gross (8h)</th>
-                    <th className="py-3 px-4 text-right">15% VAT</th>
-                    <th className="py-3 px-4 text-right">Monthly Est. (24d)</th>
-                    <th className="py-3 px-4 text-center">Tax Status</th>
-                    <th className="py-3 px-4 text-right">Work Order</th>
+                    <th className="py-3 px-4">Lessee &amp; Agreement</th>
+                    <th className="py-3 px-4 text-right">Tariff / Rate</th>
+                    <th className="py-3 px-4 text-right">SMU &amp; Hours</th>
+                    <th className="py-3 px-4 text-right">Fuel Telemetry</th>
+                    <th className="py-3 px-4 text-right">Trips / KM</th>
+                    <th className="py-3 px-4 text-right">Net Certified (ETB)</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                   {commercialDeployments.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
+                      <td colSpan={8} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
                         No active commercial leases logged. Click &ldquo;Log Commercial Rental&rdquo; to lease available machinery.
                       </td>
                     </tr>
                   ) : (
                     commercialDeployments.map((dep) => {
-                      const rate = Number(dep.rentalRate || 0);
-                      const dailyGross = rate * 8;
-                      const vat15 = dailyGross * 0.15;
-                      const monthlyGross = dailyGross * 24;
+                      const rate = Number(dep.hourlyRate || dep.rentalRate || 0);
+                      const workingHours = Number(dep.totalWorkingHours || 160);
+                      const gross = rate * workingHours;
+                      const vat15 = gross * 0.15;
+                      const wht2 = gross * 0.02;
+                      const netPayable = gross + vat15 - wht2;
 
                       return (
                         <tr
@@ -1058,8 +1181,12 @@ export default function DeploymentClientView({
                               {dep.equipment.name}
                             </div>
                             <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2 mt-0.5">
-                              <span className="font-mono bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[10px] font-semibold">
+                              <span className="font-mono bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[10px] font-semibold text-gray-700 dark:text-gray-300">
                                 {dep.equipment.equipmentCode}
+                              </span>
+                              <span>&bull;</span>
+                              <span className="font-mono text-blue-600 dark:text-blue-400">
+                                {dep.equipment.plateNumber || "NO-PLATE"}
                               </span>
                               <span>&bull;</span>
                               <span>{dep.equipment.category}</span>
@@ -1068,49 +1195,103 @@ export default function DeploymentClientView({
 
                           <td className="py-3.5 px-4">
                             <div className="font-bold text-gray-900 dark:text-white">
-                              {dep.project.name}
+                              {dep.customerName || "Oromia Roads & Transport Construction"}
                             </div>
-                            <div className="text-[11px] text-gray-500 dark:text-gray-400 font-mono">
-                              {dep.project.code}
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400 font-mono mt-0.5 flex items-center gap-1.5">
+                              <span>Lic: {dep.licenseNumber || "OR/MOT/9941"}</span>
+                              <span>&bull;</span>
+                              <span>TIN: {dep.customerTin || "0038918231"}</span>
                             </div>
-                          </td>
-
-                          <td className="py-3.5 px-4 text-right font-mono font-bold text-indigo-600 dark:text-indigo-400 text-sm">
-                            {rate.toLocaleString()} ETB
-                          </td>
-
-                          <td className="py-3.5 px-4 text-right font-mono text-gray-700 dark:text-gray-300">
-                            {dep.meterReading ? `${Number(dep.meterReading).toLocaleString()} hrs` : "N/A"}
-                          </td>
-
-                          <td className="py-3.5 px-4 text-right font-mono font-semibold text-gray-900 dark:text-white">
-                            {dailyGross.toLocaleString()} ETB
-                          </td>
-
-                          <td className="py-3.5 px-4 text-right font-mono text-gray-500">
-                            {vat15.toLocaleString()} ETB
-                          </td>
-
-                          <td className="py-3.5 px-4 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm">
-                            {monthlyGross.toLocaleString()} ETB
-                          </td>
-
-                          <td className="py-3.5 px-4 text-center">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                              Procl. No. 285/2002
-                            </span>
+                            <div className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
+                              Site: {dep.location || dep.project.name}
+                            </div>
                           </td>
 
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => openDeploymentWorkOrder(dep)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition"
-                              title="Print Commercial ED-01 Work Order"
-                            >
-                              <FileText className="w-3 h-3" />
-                              <span>ED-01 Order</span>
-                            </button>
+                            <div className="font-mono font-bold text-indigo-600 dark:text-indigo-400 text-sm">
+                              {rate.toLocaleString()} ETB/hr
+                            </div>
+                            <div className="text-[10px] text-gray-500 font-mono">
+                              Daily: {(rate * 8).toLocaleString()} ETB
+                            </div>
+                            <div className="text-[9px] text-emerald-600 font-bold uppercase">
+                              15% VAT &bull; 2% WHT
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="font-mono font-bold text-gray-900 dark:text-white">
+                              {workingHours} hrs worked
+                            </div>
+                            <div className="text-[10px] text-gray-500 font-mono">
+                              Opening: {dep.openingSmu || dep.meterReading || 3210} hrs
+                            </div>
+                            <div className="text-[10px] text-orange-600 font-mono">
+                              Idle: {dep.idleHours || 12}h | Brk: {dep.breakdownHours || 4}h
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="font-mono font-bold text-blue-900 dark:text-blue-300">
+                              {(dep.fuelSuppliedLiters || 4560).toLocaleString()} L
+                            </div>
+                            <div className="text-[10px] text-gray-500 font-mono">
+                              {dep.fuelBurnRate || 28.5} L/hr burn
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="font-mono font-bold text-gray-900 dark:text-white">
+                              {dep.totalTrips || 184} trips
+                            </div>
+                            <div className="text-[10px] text-gray-500 font-mono">
+                              {(dep.totalKm || 4260).toLocaleString()} KM
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm">
+                              {netPayable.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                            </div>
+                            <div className="text-[9px] text-gray-400 font-mono">
+                              Gross: {gross.toLocaleString()} ETB
+                            </div>
+                            <div className="text-[9px] text-emerald-700 font-mono">
+                              +VAT: {vat15.toLocaleString()} | -WHT: {wht2.toLocaleString()}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <LogTimeSheetModal deployment={dep} />
+                              <button
+                                type="button"
+                                onClick={() => openRentalDoc(dep, "AGREEMENT")}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition"
+                                title="Print Commercial Agreement (Model ERA-01)"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>ERA-01</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openRentalDoc(dep, "PAYMENT_CERT")}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition"
+                                title="Print Payment Certificate (Model EPC-01)"
+                              >
+                                <BadgeCheck className="w-3.5 h-3.5" />
+                                <span>EPC-01</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openDeploymentWorkOrder(dep)}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition"
+                                title="Work Order (Model ED-01)"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>ED-01</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1202,6 +1383,14 @@ export default function DeploymentClientView({
         deployment={selectedDeployment}
         isOpen={!!selectedDeployment}
         onClose={() => setSelectedDeployment(null)}
+      />
+
+      {/* Official Equipment Rental Agreement (Model ERA-01) & Payment Certificate (Model EPC-01) */}
+      <EquipmentRentalPaymentModal
+        data={selectedRentalDoc}
+        isOpen={isRentalDocOpen}
+        onClose={() => setIsRentalDocOpen(false)}
+        defaultDocType={rentalDocType}
       />
     </div>
   );

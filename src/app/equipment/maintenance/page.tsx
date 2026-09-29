@@ -77,6 +77,13 @@ export default async function JobCardsPage() {
     mechanicName: c.mechanicName,
     status: c.status,
     completionDate: c.completionDate ? c.completionDate.toISOString() : null,
+    partsCost: c.partsCost !== null ? Number(c.partsCost) : null,
+    laborCost: c.laborCost !== null ? Number(c.laborCost) : null,
+    outsourcedCost: c.outsourcedCost !== null ? Number(c.outsourcedCost) : null,
+    totalCost: c.totalCost !== null ? Number(c.totalCost) : null,
+    paymentStatus: c.paymentStatus,
+    paymentReference: c.paymentReference,
+    paymentMethod: c.paymentMethod,
     equipment: c.equipment
       ? {
           id: c.equipment.id,

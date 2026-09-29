@@ -31,23 +31,24 @@ import {
   HardHat,
   Bell,
   Scale,
-  Layers
+  Layers,
+  DollarSign
 } from 'lucide-react';
 
 const navigationGroups = [
   {
-    title: 'Overview',
+    title: 'Overview & Command',
     icon: LayoutDashboard,
     items: [
       { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+      { name: 'Executive Approvals', href: '/approvals', icon: ClipboardCheck },
       { name: 'Alerts & Monitoring', href: '/notifications', icon: Bell },
-      { name: 'My Approvals', href: '/approvals', icon: ClipboardCheck },
       { name: 'Business Intelligence', href: '/analytics', icon: LineChart },
       { name: 'Enterprise Reports', href: '/reports', icon: FileText },
     ]
   },
   {
-    title: 'Core Operations',
+    title: 'Projects & Contracts',
     icon: Briefcase,
     items: [
       { name: 'Project Admin', href: '/projects', icon: HardHat },
@@ -57,40 +58,59 @@ const navigationGroups = [
     ]
   },
   {
+    title: 'Equipment & Fleet',
+    icon: Truck,
+    items: [
+      { name: 'Heavy Equipment Master', href: '/equipment', icon: Wrench },
+      { name: 'Time Tracking & Deployment', href: '/equipment/deployment', icon: Layers },
+      { name: 'Maintenance & Job Cards', href: '/equipment/maintenance', icon: Wrench },
+      { name: 'Fleet Dispatch & Waybills', href: '/fleet/dispatch', icon: Truck },
+      { name: 'Fleet Overview', href: '/fleet', icon: Truck },
+    ]
+  },
+  {
+    title: 'Materials & Supply Chain',
+    icon: ShoppingCart,
+    items: [
+      { name: 'Material Requisitions (MR/SIV)', href: '/materials/requests', icon: Package },
+      { name: 'Material Master Catalog', href: '/materials', icon: Package },
+      { name: 'Central Inventory & Vouchers', href: '/materials/inventory', icon: Package },
+      { name: 'Procurement (POs)', href: '/procurement/orders', icon: ShoppingCart },
+      { name: 'Approved Vendors', href: '/procurement/vendors', icon: Building2 },
+      { name: 'Import/Export & LC', href: '/import-export', icon: Globe },
+    ]
+  },
+  {
+    title: 'Finance & Accounting',
+    icon: Scale,
+    items: [
+      { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign },
+      { name: 'Financial Statements (P&L/BS)', href: '/finance/statements', icon: Scale },
+      { name: 'General Ledger & Trial Balance', href: '/finance/ledger', icon: Wallet },
+      { name: 'Treasury & Accounts', href: '/finance', icon: FileText },
+    ]
+  },
+  {
     title: 'Human Resources',
     icon: Users,
     items: [
       { name: 'Workforce Operations', href: '/hr', icon: Users },
-      { name: 'HR Cards & Master Data', href: '/hr/master-data', icon: Layers },
-      { name: 'Official Letters (Amharic)', href: '/hr/letters', icon: FileText },
       { name: 'Employee Directory', href: '/hr/directory', icon: Users },
       { name: 'Payroll Processing', href: '/hr/payroll', icon: Wallet },
       { name: 'Leave Management', href: '/hr/leave', icon: Users },
-      { name: 'Recruitment', href: '/hr/recruitment', icon: Users },
+      { name: 'Recruitment & Onboarding', href: '/hr/recruitment', icon: Users },
+      { name: 'HR Cards & Master Data', href: '/hr/master-data', icon: Layers },
+      { name: 'Official Letters (Amharic)', href: '/hr/letters', icon: FileText },
     ]
   },
   {
-    title: 'Finance & Supply',
-    icon: ShoppingCart,
-    items: [
-      { name: 'Financial Statements', href: '/finance/statements', icon: Scale },
-      { name: 'Treasury & Accounts', href: '/finance', icon: FileText },
-      { name: 'Procurement (POs)', href: '/procurement', icon: ShoppingCart },
-      { name: 'Import/Export', href: '/import-export', icon: Globe },
-      { name: 'Material Requisitions', href: '/materials', icon: Package },
-      { name: 'Central Inventory', href: '/materials/inventory', icon: Package },
-    ]
-  },
-  {
-    title: 'Assets & Facilities',
+    title: 'General Services & Facilities',
     icon: Building2,
     items: [
       { name: 'General Services Hub', href: '/general-service', icon: Building2 },
-      { name: 'Equipment Admin', href: '/equipment', icon: Wrench },
-      { name: 'Fleet Dispatch', href: '/fleet', icon: Truck },
-      { name: 'Fixed Assets', href: '/fixed-assets', icon: Building },
+      { name: 'Fixed Assets Register', href: '/fixed-assets', icon: Building },
       { name: 'Facilities & Utilities', href: '/general-service/facilities', icon: Building },
-      { name: 'Health & Safety', href: '/general-service/health', icon: ShieldAlert },
+      { name: 'Health & Safety (OSH)', href: '/general-service/health', icon: ShieldAlert },
     ]
   },
   {
@@ -111,7 +131,7 @@ function NavGroup({ group, pathname }: { group: any, pathname: string }) {
   const isActiveGroup = group.items.some((item: any) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   
   // Dashboard is a special case because it's '/'
-  const isSpecialDashboardMatch = group.title === 'Overview' && pathname === '/';
+  const isSpecialDashboardMatch = (group.title === 'Overview' || group.title === 'Overview & Command') && pathname === '/';
   
   const [isOpen, setIsOpen] = useState(isActiveGroup || isSpecialDashboardMatch);
 

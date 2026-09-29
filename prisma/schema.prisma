@@ -123,9 +123,13 @@ model MaterialItem {
   id       String @id @default(uuid())
   code     String @unique
   name     String
-  category String // Construction, Consumable, Tools
+  category String // Construction, Consumable, Tools, MR-EQ (Equipment Spare Parts)
   uom      String // Unit of Measure (e.g., pcs, kg, lit)
   unitCost Decimal? @default(0.00) @db.Decimal(15, 2) // Standard / Weighted Average Cost per unit in ETB
+
+  // Disambiguation for vehicles & machinery
+  partNumber       String? // OEM / Manufacturer Part Number (e.g. 1R-0716, 6732-71-6112)
+  compatibleModels String? // Model compatibility (e.g. CAT 320D, Komatsu PC200, Sinotruk HOWO 371)
 
   inventory             Inventory[]
   requestItems          MaterialRequestItem[]
@@ -162,6 +166,14 @@ model MaterialRequest {
   requestNo   String   @unique
   status      String   @default("PENDING") // PENDING, APPROVED, REJECTED, PARTIAL, COMPLETED
   requestDate DateTime @default(now())
+
+  // MR-EQ & Vehicle Requisition Fields
+  requestType        String?  @default("GENERAL") // GENERAL, MR_EQ
+  chassisNo          String?  // Chassis / Frame Number ("Chancy Number")
+  modelNo            String?  // Equipment Model Number (e.g. CAT 320D, Komatsu PC200)
+  plateNumber        String?  // Equipment Plate / Asset Code
+  currentSmu         Decimal? @db.Decimal(10, 2) // Hour Meter / Odometer reading
+  purposeDescription String?
 
   projectId String?
   project   Project? @relation(fields: [projectId], references: [id])
@@ -305,10 +317,33 @@ model EquipmentDeployment {
   returnDate DateTime?
   status     String    @default("ACTIVE") // ACTIVE, RETURNED, TRANSFERRED
 
-  // Phase 6 Additions
+  // Operational SMU & Rate
   transferDate DateTime?
   rentalRate   Decimal?  @db.Decimal(10, 2)
   meterReading Decimal?  @db.Decimal(10, 2)
+
+  // Phase 118: Commercial Agreement & Time Tracking Engine
+  customerName       String?   // Lessee / Customer Name (e.g. Oromia Roads Authority, Defense Construction)
+  customerTin        String?   // Customer TIN (Tax Identification Number)
+  licenseNumber      String?   // Customer Trade/Business License Number
+  agreementDate      DateTime? // Agreement Signing Date
+  agreementCost      Decimal?  @db.Decimal(15, 2) // Total Contract/Agreement Ceiling Amount in ETB
+  dailyRate          Decimal?  @db.Decimal(10, 2) // Daily agreed rate
+  hourlyRate         Decimal?  @db.Decimal(10, 2) // Hourly agreed rate
+  durationDays       Int?      @default(30)      // Agreed lease duration in days
+  vatPercent         Decimal?  @default(15.00) @db.Decimal(5, 2) // Statutory 15% VAT
+  whtPercent         Decimal?  @default(2.00) @db.Decimal(5, 2)  // Statutory 2% Withholding Tax
+  operatorName       String?   // Assigned Equipment Operator / HR Name
+  location           String?   // Site / Work Location (e.g. Megenagna Bus Terminal, Modjo-Hawassa)
+  openingSmu         Decimal?  @db.Decimal(10, 2) // Opening Hour Meter (SMU)
+  closingSmu         Decimal?  @db.Decimal(10, 2) // Closing Hour Meter (SMU)
+  totalWorkingHours  Decimal?  @db.Decimal(10, 2) // Total working billable hours
+  idleHours          Decimal?  @db.Decimal(10, 2) // Idle hours
+  breakdownHours     Decimal?  @db.Decimal(10, 2) // Breakdown hours
+  fuelSuppliedLiters Decimal?  @db.Decimal(10, 2) // Fuel (Gas Oil / Diesel) Liters supplied
+  fuelBurnRate       Decimal?  @db.Decimal(10, 2) // Fuel consumption telemetry (Liters/Hour or KM/L)
+  totalTrips         Int?      @default(0)       // Haulage / Dump truck trips
+  totalKm            Decimal?  @db.Decimal(10, 2) // Total kilometers travelled
 
   equipmentId String
   equipment   Equipment @relation(fields: [equipmentId], references: [id])
@@ -785,6 +820,15 @@ model JobCard {
 
   status         String    @default("OPEN") // OPEN, IN_PROGRESS, COMPLETED, CLOSED
   completionDate DateTime?
+
+  // Financial Cost Settlement & Payment Tracking
+  laborCost        Decimal?  @default(0.00) @db.Decimal(12, 2)
+  partsCost        Decimal?  @default(0.00) @db.Decimal(12, 2)
+  outsourcedCost   Decimal?  @default(0.00) @db.Decimal(12, 2)
+  totalCost        Decimal?  @default(0.00) @db.Decimal(12, 2)
+  paymentStatus    String?   @default("PENDING") // PENDING, APPROVED, PAID
+  paymentReference String?
+  paymentMethod    String?   @default("DIRECT_STORE") // DIRECT_STORE, PETTY_CASH, BANK_TRANSFER, INTER_PROJECT
 
   serviceInputs ServiceInput[]
 }

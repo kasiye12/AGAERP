@@ -19,6 +19,13 @@ export async function submitMultiItemRequest(formData: FormData): Promise<{ succ
     }
 
     const projectId = (formData.get("projectId") as string) || null;
+    const requestType = (formData.get("requestType") as string) || "GENERAL";
+    const chassisNo = (formData.get("chassisNo") as string) || null;
+    const modelNo = (formData.get("modelNo") as string) || null;
+    const plateNumber = (formData.get("plateNumber") as string) || null;
+    const currentSmuStr = formData.get("currentSmu") as string;
+    const currentSmu = currentSmuStr ? parseFloat(currentSmuStr) : null;
+    const purposeDescription = (formData.get("purposeDescription") as string) || null;
     const itemsJson = formData.get("items") as string;
 
     if (!itemsJson) {
@@ -30,12 +37,19 @@ export async function submitMultiItemRequest(formData: FormData): Promise<{ succ
       return { success: false, message: "Invalid materials list." };
     }
 
-    const requestNo = `REQ-${Date.now().toString().slice(-6)}`;
+    const prefix = requestType === "MR_EQ" ? "MREQ" : "REQ";
+    const requestNo = `${prefix}-${Date.now().toString().slice(-6)}`;
 
     const req = await prisma.materialRequest.create({
       data: {
         requestNo,
         status: "PENDING_PM",
+        requestType,
+        chassisNo,
+        modelNo,
+        plateNumber,
+        currentSmu,
+        purposeDescription,
         projectId: projectId && projectId !== "NONE" ? projectId : null,
         requestorId,
         items: {
@@ -54,8 +68,12 @@ export async function submitMultiItemRequest(formData: FormData): Promise<{ succ
         entityId: req.id,
         changes: {
           requestNo,
+          requestType,
           itemCount: items.length,
           projectId,
+          chassisNo,
+          modelNo,
+          plateNumber,
         },
       },
     });

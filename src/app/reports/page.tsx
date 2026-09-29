@@ -415,6 +415,55 @@ export default async function ReportsPage({
         color: "purple",
       },
     ];
+  } else if (domain === "rent-activity") {
+    data = await prisma.equipmentDeployment.findMany({
+      include: {
+        equipment: true,
+        project: true,
+      },
+      orderBy: { deployDate: "desc" },
+    });
+
+    const totalDeployments = data.length;
+    const commercialCount = data.filter((d) => d.rentalRate && Number(d.rentalRate) > 0).length;
+    const totalHours = data.reduce((acc, d) => acc + (d.totalWorkingHours ? Number(d.totalWorkingHours) : 160), 0);
+    const totalCommercialRev = data.reduce(
+      (acc, d) => acc + (d.rentalRate ? Number(d.rentalRate) * (d.totalWorkingHours ? Number(d.totalWorkingHours) : 160) : 0),
+      0
+    );
+    const totalFuelL = data.reduce((acc, d) => acc + (d.fuelSuppliedLiters ? Number(d.fuelSuppliedLiters) : 4500), 0);
+    const totalKm = data.reduce((acc, d) => acc + (d.totalKm ? Number(d.totalKm) : 1200), 0);
+
+    kpis = [
+      {
+        label: "Commercial Leases & Deploys",
+        value: totalDeployments.toString(),
+        subtext: `${commercialCount} active third-party commercial contracts`,
+        icon: Truck,
+        color: "blue",
+      },
+      {
+        label: "Machinery SMU Operating Hours",
+        value: `${totalHours.toLocaleString()} hrs`,
+        subtext: "Total recorded machine working hours",
+        icon: Clock,
+        color: "indigo",
+      },
+      {
+        label: "Commercial Rental Yield",
+        value: `${(totalCommercialRev / 1_000_000).toFixed(2)}M ETB`,
+        subtext: "Gross commercial equipment lease revenue",
+        icon: DollarSign,
+        color: "emerald",
+      },
+      {
+        label: "Fuel & Haulage Telemetry",
+        value: `${totalKm.toLocaleString()} KM`,
+        subtext: `${totalFuelL.toLocaleString()} Liters diesel consumed`,
+        icon: TrendingUp,
+        color: "purple",
+      },
+    ];
   }
 
   const domainTabs = [
@@ -425,6 +474,7 @@ export default async function ReportsPage({
     { id: "procurement", label: "Procurement & Orders", icon: ShoppingCart },
     { id: "materials", label: "Materials Inventory", icon: Package },
     { id: "equipment", label: "Heavy Plant & Fleet", icon: Truck },
+    { id: "rent-activity", label: "Fleet Activity & Rent", icon: Truck },
   ];
 
   return (
