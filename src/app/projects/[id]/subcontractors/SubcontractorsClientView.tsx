@@ -43,6 +43,10 @@ import {
   DeleteSubContractorButton,
 } from "./SubContractorModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import {
+  SubcontractorIPCModal,
+  SubcontractorIPCData,
+} from "@/components/common/SubcontractorIPCModal";
 
 export interface SerializedPaymentCertificate {
   id: string;
@@ -104,6 +108,83 @@ export default function SubcontractorsClientView({
   const [ipcStatusFilter, setIpcStatusFilter] = useState<"ALL" | "PAID" | "APPROVED" | "PENDING">("ALL");
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [expandedSubIds, setExpandedSubIds] = useState<Record<string, boolean>>({});
+  const [selectedIpc, setSelectedIpc] = useState<SubcontractorIPCData | null>(null);
+
+  const openIpcModal = (cert: any, sc?: SerializedSubcontractor) => {
+    const subContractor =
+      sc ||
+      subContractors.find((s) => s.id === cert.subContractorId) || {
+        id: cert.subContractorId,
+        name: cert.subContractorName || "Subcontractor Partner",
+        trade: cert.subContractorTrade || "Specialist Trade",
+        tinNumber: "0048192841",
+        vatNumber: "9812749102",
+        contractSum: Number(cert.amount) * 3,
+        agreementDate: null,
+        contactPerson: null,
+        contactPhone: null,
+      };
+
+    const ipcData: SubcontractorIPCData = {
+      id: cert.id,
+      certificateNo: cert.certificateNo,
+      issueDate: new Date(),
+      status: cert.status,
+      project: {
+        id: project.id,
+        name: project.name,
+        code: project.code,
+        location: project.location || "Addis Ababa, Ethiopia",
+        client: "Addis Ababa City Administration Road & Transport Bureau",
+        consultant: "CORE Consulting Engineers PLC",
+        budget: project.budget || undefined,
+      },
+      subContractor: {
+        id: subContractor.id,
+        name: subContractor.name,
+        trade: subContractor.trade,
+        tinNumber: subContractor.tinNumber || "0048192841",
+        vatNumber: (subContractor as any).vatNumber || "9812749102",
+        contractSum: subContractor.contractSum || Number(cert.amount) * 3,
+        agreementDate: subContractor.agreementDate,
+        contactPerson: subContractor.contactPerson,
+        contactPhone: subContractor.contactPhone,
+      },
+      scopeOfWork:
+        cert.description ||
+        "Subcontract physical works execution per approved BoQ specifications",
+      unit: cert.unit || "LS",
+      rate: Number(cert.rate) || Number(cert.amount),
+      currentQty: Number(cert.currentQty) || 1,
+      previousQty: Number(cert.previousQty) || 0,
+      executedAmount: Number(cert.amount),
+      mainContractSum:
+        Number(subContractor.contractSum) || Number(cert.amount) * 3,
+      variationOrderSum: 0,
+      preparedBy: {
+        name: "Kiros Gebremeskel",
+        title: "Senior Site Quantity Surveyor",
+        date: formatDeterministicDate(new Date()),
+      },
+      checkedBy: {
+        name: "Eng. Gashaw Debela",
+        title: "Project Resident Engineer",
+        date: formatDeterministicDate(new Date()),
+      },
+      verifiedBy: {
+        name: "Samuel Amare",
+        title: "Commercial & Contracts Director",
+        date: formatDeterministicDate(new Date()),
+      },
+      approvedBy: {
+        name: "Selam H/Michael",
+        title: "General Manager / CEO",
+        date: formatDeterministicDate(new Date()),
+      },
+    };
+
+    setSelectedIpc(ipcData);
+  };
 
   // Toggle expansion of subcontractor IPC list
   const toggleExpand = (subId: string) => {
@@ -890,7 +971,15 @@ export default function SubcontractorsClientView({
                                   className="hover:bg-gray-50/80 dark:hover:bg-slate-800/50 transition-colors"
                                 >
                                   <td className="px-3.5 py-2.5 whitespace-nowrap font-mono font-bold text-gray-900 dark:text-white">
-                                    {pc.certificateNo}
+                                    <button
+                                      type="button"
+                                      onClick={() => openIpcModal(pc, sc)}
+                                      className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 group text-left"
+                                      title="View & Print Official IPC Modal"
+                                    >
+                                      <FileText className="w-3 h-3 text-blue-500 group-hover:text-blue-700" />
+                                      <span>{pc.certificateNo}</span>
+                                    </button>
                                   </td>
                                   <td className="px-3.5 py-2.5 text-gray-600 dark:text-gray-300 max-w-xs truncate">
                                     {pc.description}
@@ -918,14 +1007,24 @@ export default function SubcontractorsClientView({
                                     </span>
                                   </td>
                                   <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
-                                    <Link
-                                      href={`/contracts/certificates/${pc.id}`}
-                                      className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline font-semibold"
-                                      title="View & Print Official IPC"
-                                    >
-                                      View IPC
-                                      <ExternalLink className="w-3 h-3 opacity-60" />
-                                    </Link>
+                                    <div className="flex items-center justify-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => openIpcModal(pc, sc)}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition"
+                                        title="Print Official Certificate (Model IPC-01)"
+                                      >
+                                        <FileText className="w-3 h-3 text-blue-600" />
+                                        <span>Print</span>
+                                      </button>
+                                      <Link
+                                        href={`/contracts/certificates/${pc.id}`}
+                                        className="inline-flex items-center text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                                        title="Full page view"
+                                      >
+                                        <ExternalLink className="w-3 h-3" />
+                                      </Link>
+                                    </div>
                                   </td>
                                 </tr>
                               ))}
@@ -1149,7 +1248,15 @@ export default function SubcontractorsClientView({
                       return (
                         <tr key={cert.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
                           <td className="px-4 py-3.5 font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                            {cert.certificateNo}
+                            <button
+                              type="button"
+                              onClick={() => openIpcModal(cert)}
+                              className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 group text-left"
+                              title="Click to view & print official Model IPC-01"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-blue-500 group-hover:text-blue-700" />
+                              <span>{cert.certificateNo}</span>
+                            </button>
                           </td>
                           <td className="px-4 py-3.5 whitespace-nowrap">
                             <span className="font-semibold text-gray-900 dark:text-white block">
@@ -1193,13 +1300,24 @@ export default function SubcontractorsClientView({
                             </span>
                           </td>
                           <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                            <Link
-                              href={`/contracts/certificates/${cert.id}`}
-                              className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline font-semibold"
-                            >
-                              View IPC
-                              <ExternalLink className="w-3 h-3 opacity-60" />
-                            </Link>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openIpcModal(cert)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition"
+                                title="Print Official Payment Certificate (Model IPC-01)"
+                              >
+                                <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                <span>IPC Doc</span>
+                              </button>
+                              <Link
+                                href={`/contracts/certificates/${cert.id}`}
+                                className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-900 dark:hover:text-gray-200 text-xs font-medium"
+                                title="Full page certificate"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 opacity-60" />
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1432,6 +1550,13 @@ export default function SubcontractorsClientView({
           </div>
         </div>
       )}
+
+      {/* Official Subcontractor Interim Payment Certificate Modal (Model IPC-01) */}
+      <SubcontractorIPCModal
+        ipc={selectedIpc}
+        isOpen={!!selectedIpc}
+        onClose={() => setSelectedIpc(null)}
+      />
     </div>
   );
 }
