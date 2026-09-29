@@ -13,6 +13,7 @@ export default async function ClosurePage({
     where: { id: resolvedParams.id },
     include: {
       contracts: {
+        include: { variationOrders: true },
         orderBy: { signingDate: "desc" },
       },
       qualityInspections: {
@@ -38,12 +39,28 @@ export default async function ClosurePage({
     id: project.id,
     code: project.code,
     name: project.name,
+    location: project.location || null,
     budget: project.budget ? Number(project.budget) : null,
     contracts: project.contracts.map((c) => ({
       id: c.id,
       contractNo: c.contractNo,
+      title: c.title,
       clientName: c.clientName,
+      consultantName: c.consultantName || null,
+      contractValue: c.contractValue ? Number(c.contractValue) : null,
       signingDate: c.signingDate ? c.signingDate.toISOString() : null,
+      startDate: c.startDate ? c.startDate.toISOString() : null,
+      completionDate: c.completionDate ? c.completionDate.toISOString() : null,
+      revisedValue: c.revisedValue ? Number(c.revisedValue) : null,
+      revisedCompletionDate: c.revisedCompletionDate ? c.revisedCompletionDate.toISOString() : null,
+      advancePaymentCpo: c.advancePaymentCpo || null,
+      performanceBondNo: c.performanceBondNo || null,
+      variationOrders: c.variationOrders.map((vo) => ({
+        id: vo.id,
+        voNumber: vo.voNumber,
+        title: vo.title,
+        amount: Number(vo.amount),
+      })),
     })),
     qualityInspections: project.qualityInspections.map((q) => ({
       id: q.id,

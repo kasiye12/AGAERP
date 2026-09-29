@@ -46,6 +46,10 @@ import {
   DemobilizationModal,
 } from "./ClosureModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import {
+  TakingOverCertificateModal,
+  TakingOverCertificateData,
+} from "@/components/common/TakingOverCertificateModal";
 
 export interface SerializedSnagItem {
   id: string;
@@ -95,14 +99,30 @@ export interface SerializedQualityInspection {
 export interface SerializedContract {
   id: string;
   contractNo: string;
+  title?: string;
   clientName: string;
+  consultantName?: string | null;
+  contractValue?: number | null;
   signingDate: string | null;
+  startDate?: string | null;
+  completionDate?: string | null;
+  revisedValue?: number | null;
+  revisedCompletionDate?: string | null;
+  advancePaymentCpo?: string | null;
+  performanceBondNo?: string | null;
+  variationOrders?: {
+    id: string;
+    voNumber: string;
+    title: string;
+    amount: number;
+  }[];
 }
 
 export interface SerializedProjectForClosure {
   id: string;
   code: string;
   name: string;
+  location?: string | null;
   budget: number | null;
   contracts: SerializedContract[];
   qualityInspections: SerializedQualityInspection[];
@@ -163,6 +183,70 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
   const isSubstantialIssued = !!closure?.takingOverCertNo;
   const isFinalAccepted =
     closure?.clientAcceptance || closureStatus === "CLOSED";
+
+  // Certificate Modal State (Model TOC-01 / TOC-02)
+  const [isCertModalOpen, setIsCertModalOpen] = useState(false);
+  const [certModalMode, setCertModalMode] = useState<"TOC-01" | "TOC-02">("TOC-01");
+
+  const openCertModal = (mode: "TOC-01" | "TOC-02") => {
+    setCertModalMode(mode);
+    setIsCertModalOpen(true);
+  };
+
+  // Memoized Data for Official Certificate Modal
+  const takingOverCertData = useMemo<TakingOverCertificateData>(() => {
+    return {
+      project: {
+        id: project.id,
+        code: project.code,
+        name: project.name,
+        location: project.location,
+        budget: project.budget,
+      },
+      contract: activeContract,
+      closure: {
+        id: closure?.id,
+        takingOverCertNo: closure?.takingOverCertNo,
+        substantialDate: closure?.substantialDate,
+        finalAcceptanceDate: closure?.finalAcceptanceDate,
+        dlpDurationMonths: closure?.dlpDurationMonths,
+        retentionTotalAmount: retentionTotal,
+        retentionFirstHalf: tranche1Released,
+        retentionSecondHalf: tranche2Released,
+        demobilizationStatus: closure?.demobilizationStatus,
+        asBuiltDrawingUrl: closure?.asBuiltDrawingUrl,
+        snagRemarks: closure?.snagRemarks,
+        engineerSignOff: closure?.engineerSignOff,
+        clientSignOff: closure?.clientSignOff,
+        contractorSignOff: closure?.contractorSignOff,
+        closureStatus: closureStatus,
+      },
+      snagStats: {
+        total: totalSnags,
+        verified: verifiedSnags,
+        rectified: rectifiedSnags,
+        open: unresolvedSnags,
+        clearanceRate: snagClearanceRate,
+      },
+      qaStats: {
+        totalInspections: project.qualityInspections.length,
+        passCount: project.qualityInspections.filter((q) => q.result === "PASS").length,
+      },
+    };
+  }, [
+    project,
+    activeContract,
+    closure,
+    retentionTotal,
+    tranche1Released,
+    tranche2Released,
+    closureStatus,
+    totalSnags,
+    verifiedSnags,
+    rectifiedSnags,
+    unresolvedSnags,
+    snagClearanceRate,
+  ]);
 
   // Unique parties for filter
   const uniqueParties = useMemo(() => {
@@ -323,6 +407,26 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
 
         {/* Global Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
+          {/* Official Certificates Quick Preview */}
+          <button
+            type="button"
+            onClick={() => openCertModal("TOC-01")}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/60 shadow-xs transition-colors"
+            title="View & Print Official Taking-Over Certificate (Model TOC-01)"
+          >
+            <FileCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Taking-Over (TOC-01)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openCertModal("TOC-02")}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-purple-800 dark:text-purple-200 bg-purple-50 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-800 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-900/60 shadow-xs transition-colors"
+            title="View & Print Official Final Acceptance Certificate (Model TOC-02)"
+          >
+            <Award className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+            <span>Final Acceptance (TOC-02)</span>
+          </button>
+
           <button
             onClick={handleExportCSV}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700/60 shadow-xs transition-colors"
@@ -433,31 +537,41 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
 
           {/* Step 2 */}
           <div
-            className={`flex items-center space-x-3 p-3 rounded-xl border ${
+            className={`flex items-center justify-between p-3 rounded-xl border ${
               isSubstantialIssued
                 ? "bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800"
                 : "bg-gray-50 dark:bg-slate-800/40 border-gray-200/60 dark:border-slate-800"
             }`}
           >
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-xs ${
-                isSubstantialIssued
-                  ? "bg-emerald-600 text-white"
-                  : "bg-gray-300 dark:bg-slate-700 text-gray-600 dark:text-gray-300"
-              }`}
+            <div className="flex items-center space-x-3">
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-xs ${
+                  isSubstantialIssued
+                    ? "bg-emerald-600 text-white"
+                    : "bg-gray-300 dark:bg-slate-700 text-gray-600 dark:text-gray-300"
+                }`}
+              >
+                2
+              </div>
+              <div>
+                <p className="text-xs font-bold text-gray-900 dark:text-white">
+                  2. Taking-Over (TOC)
+                </p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  {isSubstantialIssued
+                    ? `Cert: ${closure?.takingOverCertNo}`
+                    : "FIDIC Clause 10.1 Handover"}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openCertModal("TOC-01")}
+              className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 rounded bg-emerald-100/60 dark:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800"
+              title="Preview Taking-Over Certificate (Model TOC-01)"
             >
-              2
-            </div>
-            <div>
-              <p className="text-xs font-bold text-gray-900 dark:text-white">
-                2. Taking-Over (TOC)
-              </p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                {isSubstantialIssued
-                  ? `Cert: ${closure?.takingOverCertNo}`
-                  : "FIDIC Clause 10.1 Handover"}
-              </p>
-            </div>
+              TOC-01
+            </button>
           </div>
 
           {/* Step 3 */}
@@ -493,31 +607,41 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
 
           {/* Step 4 */}
           <div
-            className={`flex items-center space-x-3 p-3 rounded-xl border ${
+            className={`flex items-center justify-between p-3 rounded-xl border ${
               isFinalAccepted
                 ? "bg-purple-50/50 dark:bg-purple-950/20 border-purple-300 dark:border-purple-800"
                 : "bg-gray-50 dark:bg-slate-800/40 border-gray-200/60 dark:border-slate-800"
             }`}
           >
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-xs ${
-                isFinalAccepted
-                  ? "bg-purple-600 text-white"
-                  : "bg-gray-300 dark:bg-slate-700 text-gray-600 dark:text-gray-300"
-              }`}
+            <div className="flex items-center space-x-3">
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 shadow-xs ${
+                  isFinalAccepted
+                    ? "bg-purple-600 text-white"
+                    : "bg-gray-300 dark:bg-slate-700 text-gray-600 dark:text-gray-300"
+                }`}
+              >
+                4
+              </div>
+              <div>
+                <p className="text-xs font-bold text-gray-900 dark:text-white">
+                  4. Final Acceptance (DLC)
+                </p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                  {isFinalAccepted
+                    ? "Performance Cert Released"
+                    : "FIDIC Clause 11.9 Closure"}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openCertModal("TOC-02")}
+              className="text-[10px] font-bold text-purple-700 dark:text-purple-300 hover:underline px-2 py-1 rounded bg-purple-100/60 dark:bg-purple-900/40 border border-purple-200 dark:border-purple-800"
+              title="Preview Final Acceptance Certificate (Model TOC-02)"
             >
-              4
-            </div>
-            <div>
-              <p className="text-xs font-bold text-gray-900 dark:text-white">
-                4. Final Acceptance (DLC)
-              </p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                {isFinalAccepted
-                  ? "Performance Cert Released"
-                  : "FIDIC Clause 11.9 Closure"}
-              </p>
-            </div>
+              TOC-02
+            </button>
           </div>
         </div>
       </div>
@@ -745,7 +869,27 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => openCertModal("TOC-01")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition shadow-xs"
+                  title="View Official Taking-Over Certificate (Model TOC-01)"
+                >
+                  <FileCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Taking-Over Doc (TOC-01)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openCertModal("TOC-02")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-purple-800 dark:text-purple-200 bg-purple-50 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900/60 transition shadow-xs"
+                  title="View Official Final Acceptance Certificate (Model TOC-02)"
+                >
+                  <Award className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>Final Acceptance Doc (TOC-02)</span>
+                </button>
+
                 {closure && (
                   <DemobilizationModal
                     closureId={closure.id}
@@ -763,9 +907,22 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                   <span className="text-gray-500 dark:text-gray-400 block font-medium">
                     Taking-Over Certificate (TOC):
                   </span>
-                  <span className="font-mono text-sm font-bold text-gray-900 dark:text-white">
-                    {closure?.takingOverCertNo || "Pending Issuance"}
-                  </span>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => openCertModal("TOC-01")}
+                      className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 text-left"
+                      title="Click to preview official Model TOC-01 certificate"
+                    >
+                      <FileCheck className="w-3.5 h-3.5 shrink-0" />
+                      <span>{closure?.takingOverCertNo || "Pending Issuance"}</span>
+                    </button>
+                    {closure?.takingOverCertNo && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-bold uppercase">
+                        TOC-01
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <span className="text-gray-500 dark:text-gray-400 block font-medium">
@@ -1289,15 +1446,26 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                   Triggered upon the issuance of the Taking-Over Certificate (TOC) by the Engineer under FIDIC Clause 10.1. Reimburses 50% of the cumulative retention held across all Interim Payment Certificates (IPCs).
                 </p>
 
-                {closure && (
-                  <ReleaseRetentionButton
-                    closureId={closure.id}
-                    half={1}
-                    projectId={project.id}
-                    amount={tranche1Amount}
-                    disabled={tranche1Released || !isSubstantialIssued}
-                  />
-                )}
+                <div className="flex items-center gap-2 pt-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => openCertModal("TOC-01")}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-100/70 dark:bg-emerald-950/70 hover:bg-emerald-200 border border-emerald-300 dark:border-emerald-800 transition shadow-xs"
+                    title="View & Print Model TOC-01 Taking-Over Certificate"
+                  >
+                    <FileCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                    <span>View TOC-01 Doc</span>
+                  </button>
+                  {closure && (
+                    <ReleaseRetentionButton
+                      closureId={closure.id}
+                      half={1}
+                      projectId={project.id}
+                      amount={tranche1Amount}
+                      disabled={tranche1Released || !isSubstantialIssued}
+                    />
+                  )}
+                </div>
               </div>
 
               {/* Tranche 2: 50% on Final Acceptance Certificate */}
@@ -1333,15 +1501,26 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                   Released upon the expiration of the Defects Liability Period (DLP) and issuance of the Performance Certificate (Clause 11.9) once all snag list defects are 100% verified.
                 </p>
 
-                {closure && (
-                  <ReleaseRetentionButton
-                    closureId={closure.id}
-                    half={2}
-                    projectId={project.id}
-                    amount={tranche2Amount}
-                    disabled={tranche2Released || !isFinalAccepted}
-                  />
-                )}
+                <div className="flex items-center gap-2 pt-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => openCertModal("TOC-02")}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-purple-800 dark:text-purple-200 bg-purple-100/70 dark:bg-purple-950/70 hover:bg-purple-200 border border-purple-300 dark:border-purple-800 transition shadow-xs"
+                    title="View & Print Model TOC-02 Final Acceptance Certificate"
+                  >
+                    <Award className="w-3.5 h-3.5 text-purple-700 dark:text-purple-400" />
+                    <span>View TOC-02 Doc</span>
+                  </button>
+                  {closure && (
+                    <ReleaseRetentionButton
+                      closureId={closure.id}
+                      half={2}
+                      projectId={project.id}
+                      amount={tranche2Amount}
+                      disabled={tranche2Released || !isFinalAccepted}
+                    />
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1408,6 +1587,14 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
           </div>
         </div>
       )}
+
+      {/* Official Taking-Over (TOC-01) & Final Acceptance (TOC-02) Certificate Print Modal */}
+      <TakingOverCertificateModal
+        data={takingOverCertData}
+        isOpen={isCertModalOpen}
+        onClose={() => setIsCertModalOpen(false)}
+        defaultMode={certModalMode}
+      />
     </div>
   );
 }
