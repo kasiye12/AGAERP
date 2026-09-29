@@ -31,9 +31,11 @@ import {
   Fuel,
   Droplets,
   HardHat,
+  FileText,
 } from "lucide-react";
 import { OpenJobCardButton, JobCardActions } from "./MaintenanceModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { JobCardModal, JobCardData } from "@/components/common/JobCardModal";
 
 export interface SerializedJobCard {
   id: string;
@@ -121,6 +123,74 @@ export default function MaintenanceClientView({
   const [activeTab, setActiveTab] = useState<
     "orders" | "intervals" | "parts" | "crew"
   >("orders");
+  const [selectedJobCard, setSelectedJobCard] = useState<JobCardData | null>(null);
+
+  const openJobCardDocument = (card: SerializedJobCard) => {
+    const jobCardData: JobCardData = {
+      id: card.id,
+      jobNumber: card.jobNumber,
+      issueDate: card.issueDate,
+      completionDate: card.completionDate,
+      serviceType: card.serviceType,
+      complaint: card.complaint,
+      mechanicName: card.mechanicName,
+      status: card.status,
+      equipment: card.equipment
+        ? {
+            id: card.equipment.id,
+            equipmentCode: card.equipment.equipmentCode,
+            name: card.equipment.name,
+            category: card.equipment.category,
+            plateNumber: card.equipment.plateNumber,
+          }
+        : null,
+      vehicle: card.vehicle
+        ? {
+            id: card.vehicle.id,
+            plateNumber: card.vehicle.plateNumber,
+            make: card.vehicle.make,
+            model: card.vehicle.model,
+          }
+        : null,
+      serviceInputs: (card.serviceInputs || []).map((input) => ({
+        id: input.id,
+        description: input.description,
+        quantityUsed: Number(input.quantityUsed),
+        material: input.material
+          ? {
+              id: input.material.id,
+              code: input.material.code,
+              name: input.material.name,
+              category: input.material.category,
+              uom: input.material.uom,
+              unitCost: Number(input.material.unitCost),
+            }
+          : null,
+      })),
+      workshopLocation: "Kality Central Heavy Equipment Workshop (Depot-01)",
+      preparedBy: {
+        name: "Yared Tolessa",
+        title: "Senior Workshop Superintendent",
+        date: card.issueDate ? String(card.issueDate).substring(0, 10) : undefined,
+      },
+      storekeeper: {
+        name: "Biruk Hailu",
+        title: "Central Spare Parts Storekeeper",
+        date: card.issueDate ? String(card.issueDate).substring(0, 10) : undefined,
+      },
+      operator: {
+        name: card.mechanicName || "Assigned Heavy Duty Mechanic",
+        title: "Lead Mechanic / Diagnostician",
+        date: card.completionDate ? String(card.completionDate).substring(0, 10) : undefined,
+      },
+      approvedBy: {
+        name: "Eng. Dawit Haile",
+        title: "Chief Plant & Fleet Logistics Manager",
+        date: card.completionDate ? String(card.completionDate).substring(0, 10) : undefined,
+      },
+    };
+    setSelectedJobCard(jobCardData);
+  };
 
   // Filtering
   const filteredJobCards = useMemo(() => {
@@ -613,9 +683,15 @@ export default function MaintenanceClientView({
                       >
                         {/* Job Number & Date */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="font-mono font-bold text-gray-900 dark:text-white text-xs">
-                            {card.jobNumber}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openJobCardDocument(card)}
+                            className="font-mono font-bold text-blue-600 dark:text-blue-400 text-xs hover:underline flex items-center gap-1 group text-left"
+                            title="Click to view & print Model JC-02 Job Card"
+                          >
+                            <FileText className="w-3 h-3 text-blue-500 group-hover:text-blue-700" />
+                            <span>{card.jobNumber}</span>
+                          </button>
                           <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
                             {formatDeterministicDate(card.issueDate)}
                           </div>
@@ -720,11 +796,22 @@ export default function MaintenanceClientView({
 
                         {/* Actions */}
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <JobCardActions
-                            jobCardId={card.id}
-                            status={card.status}
-                            materialList={materialList}
-                          />
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openJobCardDocument(card)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition"
+                              title="Print Official Workshop Job Card (Model JC-02)"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                              <span>Job Card (JC-02)</span>
+                            </button>
+                            <JobCardActions
+                              jobCardId={card.id}
+                              status={card.status}
+                              materialList={materialList}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1125,6 +1212,13 @@ export default function MaintenanceClientView({
           </div>
         </div>
       )}
+
+      {/* Official Heavy Duty Workshop Job Card Modal (Model JC-02) */}
+      <JobCardModal
+        jobCard={selectedJobCard}
+        isOpen={!!selectedJobCard}
+        onClose={() => setSelectedJobCard(null)}
+      />
     </div>
   );
 }

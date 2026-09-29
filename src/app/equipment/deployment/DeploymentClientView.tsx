@@ -29,6 +29,7 @@ import {
   ArrowRight,
   Sparkles,
   Zap,
+  FileText,
 } from "lucide-react";
 import {
   DispatchModal,
@@ -37,6 +38,10 @@ import {
   DemobilizeButton,
 } from "./DeploymentModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import {
+  EquipmentDeploymentModal,
+  EquipmentDeploymentData,
+} from "@/components/common/EquipmentDeploymentModal";
 
 export interface SerializedDeployment {
   id: string;
@@ -93,9 +98,33 @@ export default function DeploymentClientView({
   const [projectFilter, setProjectFilter] = useState("ALL");
   const [rentalFilter, setRentalFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [selectedDeployment, setSelectedDeployment] = useState<EquipmentDeploymentData | null>(null);
   const [activeTab, setActiveTab] = useState<
     "active" | "history" | "rentals" | "compliance"
   >("active");
+
+  const openDeploymentWorkOrder = (dep: SerializedDeployment) => {
+    const data: EquipmentDeploymentData = {
+      id: dep.id,
+      orderNo: `ED-${new Date(dep.deployDate).getFullYear()}-${dep.equipment.equipmentCode.replace(/^[^-]+-/, "")}`,
+      deployDate: dep.deployDate,
+      returnDate: dep.returnDate,
+      transferDate: dep.transferDate,
+      status: dep.status,
+      rentalRate: dep.rentalRate,
+      meterReading: dep.meterReading,
+      equipment: dep.equipment,
+      project: dep.project,
+      originDepot: "Central Logistics & Equipment Depot - Kality",
+      carrierTruckPlate: "ET-3-4921 AA (Heavy Duty Low-Bed Trailer)",
+      carrierDriverName: "Mulatu Kebede (Heavy Haulage Driver)",
+      assignedOperatorName: "Tsegaye Woldemariam (Grade 5 Heavy Plant Operator)",
+      fuelQuantityLiters: 380,
+      expectedFuelBurnRate: 28.5,
+      purposeOrActivity: `Site mobilization for ${dep.project.name} construction activities`,
+    };
+    setSelectedDeployment(data);
+  };
 
   // Filtering
   const filteredDeployments = useMemo(() => {
@@ -683,10 +712,20 @@ export default function DeploymentClientView({
                             </td>
 
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <DemobilizeButton
-                                deploymentId={dep.id}
-                                equipmentName={dep.equipment.name}
-                              />
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => openDeploymentWorkOrder(dep)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold transition-all shadow-2xs cursor-pointer group whitespace-nowrap"
+                                  title="Preview & Print Official Equipment Deployment Work Order (Model ED-01)"
+                                >
+                                  <FileText className="w-3.5 h-3.5 group-hover:scale-110 transition-transform text-blue-600 dark:text-blue-400" />
+                                  <span>Work Order (ED-01)</span>
+                                </button>
+                                <DemobilizeButton
+                                  deploymentId={dep.id}
+                                  equipmentName={dep.equipment.name}
+                                />
+                              </div>
                             </td>
                           </tr>
                         );
@@ -781,7 +820,16 @@ export default function DeploymentClientView({
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+                      <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openDeploymentWorkOrder(dep)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition"
+                          title="Print Official Work Order (Model ED-01)"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Work Order (ED-01)</span>
+                        </button>
                         <DemobilizeButton
                           deploymentId={dep.id}
                           equipmentName={dep.equipment.name}
@@ -825,12 +873,13 @@ export default function DeploymentClientView({
                   <th className="py-3 px-4">Transfer / Return Date</th>
                   <th className="py-3 px-4 text-right">Handover SMU</th>
                   <th className="py-3 px-4 text-right">Settlement Rate</th>
+                  <th className="py-3 px-4 text-right">Dispatch Doc</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                 {filteredDeployments.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
+                    <td colSpan={8} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
                       No historical deployment or transfer records found matching your filters.
                     </td>
                   </tr>
@@ -912,6 +961,18 @@ export default function DeploymentClientView({
                           </span>
                         )}
                       </td>
+
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openDeploymentWorkOrder(dep)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md bg-gray-100 hover:bg-blue-50 text-gray-700 hover:text-blue-700 dark:bg-slate-800 dark:hover:bg-blue-950/40 dark:text-gray-300 dark:hover:text-blue-300 border border-gray-200 dark:border-slate-700 transition"
+                          title="Print ED-01 Work Order"
+                        >
+                          <FileText className="w-3 h-3 text-blue-600" />
+                          <span>ED-01 Doc</span>
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -970,12 +1031,13 @@ export default function DeploymentClientView({
                     <th className="py-3 px-4 text-right">15% VAT</th>
                     <th className="py-3 px-4 text-right">Monthly Est. (24d)</th>
                     <th className="py-3 px-4 text-center">Tax Status</th>
+                    <th className="py-3 px-4 text-right">Work Order</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                   {commercialDeployments.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
+                      <td colSpan={9} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
                         No active commercial leases logged. Click &ldquo;Log Commercial Rental&rdquo; to lease available machinery.
                       </td>
                     </tr>
@@ -1037,6 +1099,18 @@ export default function DeploymentClientView({
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                               Procl. No. 285/2002
                             </span>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openDeploymentWorkOrder(dep)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition"
+                              title="Print Commercial ED-01 Work Order"
+                            >
+                              <FileText className="w-3 h-3" />
+                              <span>ED-01 Order</span>
+                            </button>
                           </td>
                         </tr>
                       );
@@ -1122,6 +1196,13 @@ export default function DeploymentClientView({
           </div>
         </div>
       )}
+
+      {/* Official Heavy Equipment Deployment Work Order Modal (Model ED-01) */}
+      <EquipmentDeploymentModal
+        deployment={selectedDeployment}
+        isOpen={!!selectedDeployment}
+        onClose={() => setSelectedDeployment(null)}
+      />
     </div>
   );
 }
