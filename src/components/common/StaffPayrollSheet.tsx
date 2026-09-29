@@ -48,18 +48,28 @@ export interface SheetPayrollRow {
   totalDeduction: number;
   netPay: number;
   signature: string;
+  employmentType?: "PERMANENT" | "CONTRACT" | "DAILY_LABOR" | "CASUAL" | string;
+  project?: string;
+  location?: string;
+  position?: string;
 }
 
-interface StaffPayrollSheetProps {
+export interface StaffPayrollSheetProps {
   initialRows?: SheetPayrollRow[];
   currentMonth?: number;
   currentYear?: number;
   projectName?: string;
   batchStatus?: PayrollBatchStatus;
+  availableProjects?: Array<{ id: string; name: string; code: string; location?: string | null }>;
+  availableLocations?: string[];
+  initialEmploymentType?: string;
+  initialProject?: string;
+  initialLocation?: string;
 }
 
-// Authentic TNT Sample Data from uploaded document (Ambo University Teaching & Referal Hospital Project - May 2023)
+// Authentic TNT Sample Data from uploaded document & Project sites (Ambo University Teaching & Referral Hospital Project, Corridor Dev, Awash Bridge)
 const TNT_AMBO_SAMPLE_ROWS: SheetPayrollRow[] = [
+  // 1. PERMANENT EMPLOYEES (ቋሚ ሠራተኞች)
   {
     no: 1,
     name: "Gashaw Debela Dawa",
@@ -78,6 +88,10 @@ const TNT_AMBO_SAMPLE_ROWS: SheetPayrollRow[] = [
     totalDeduction: 34945.0,
     netPay: 55955.0,
     signature: "G.D.",
+    employmentType: "PERMANENT",
+    position: "Senior Project Manager",
+    project: "Ambo University Teaching & Referal Hospital Project",
+    location: "Ambo University Referral Hospital Site",
   },
   {
     no: 2,
@@ -97,6 +111,10 @@ const TNT_AMBO_SAMPLE_ROWS: SheetPayrollRow[] = [
     totalDeduction: 18866.0,
     netPay: 33894.0,
     signature: "K.G.",
+    employmentType: "PERMANENT",
+    position: "Senior Site Civil Engineer",
+    project: "Ambo University Teaching & Referal Hospital Project",
+    location: "Ambo University Referral Hospital Site",
   },
   {
     no: 3,
@@ -116,6 +134,127 @@ const TNT_AMBO_SAMPLE_ROWS: SheetPayrollRow[] = [
     totalDeduction: 37419.5,
     netPay: 60550.5,
     signature: "T.A.",
+    employmentType: "PERMANENT",
+    position: "Senior Project Administrator",
+    project: "Ambo University Teaching & Referal Hospital Project",
+    location: "Ambo University Referral Hospital Site",
+  },
+  // 2. CONTRACT EMPLOYEES (ውል ሠራተኞች)
+  {
+    no: 4,
+    name: "Getachew Tadesse Mengistu",
+    basicSalary: 28000.0,
+    workingDays: 30.0,
+    monthlyPay: 28000.0,
+    transportationAllowance: 2200.0,
+    ot: 0.0,
+    respoAllowance: 2500.0,
+    taxableEarning: 30500.0,
+    grossSalary: 32700.0,
+    incomeTax: 8625.0,
+    pensionEmployee7: 1960.0,
+    pensionCompany11: 3080.0,
+    loan: 0.0,
+    totalDeduction: 10585.0,
+    netPay: 22115.0,
+    signature: "G.T.",
+    employmentType: "CONTRACT",
+    position: "Contract Site Surveyor",
+    project: "Ambo University Teaching & Referal Hospital Project",
+    location: "Ambo University Referral Hospital Site",
+  },
+  {
+    no: 5,
+    name: "Almaz Bekele Haile",
+    basicSalary: 32000.0,
+    workingDays: 30.0,
+    monthlyPay: 32000.0,
+    transportationAllowance: 2200.0,
+    ot: 0.0,
+    respoAllowance: 1800.0,
+    taxableEarning: 33800.0,
+    grossSalary: 36000.0,
+    incomeTax: 9780.0,
+    pensionEmployee7: 2240.0,
+    pensionCompany11: 3520.0,
+    loan: 0.0,
+    totalDeduction: 12020.0,
+    netPay: 23980.0,
+    signature: "A.B.",
+    employmentType: "CONTRACT",
+    position: "Contract QA/QC Lead Inspector",
+    project: "Addis Ababa Corridor Development – Megenagna Bus & Taxi Terminal",
+    location: "Bole Road Expansion Corridor Project Site",
+  },
+  // 3. DAILY LABORERS & CASUAL WORKERS (የቀን ሠራተኞች)
+  {
+    no: 6,
+    name: "Chala Tolera Gudeta",
+    basicSalary: 9100.0,
+    workingDays: 26.0,
+    monthlyPay: 9100.0,
+    transportationAllowance: 0.0,
+    ot: 650.0,
+    respoAllowance: 0.0,
+    taxableEarning: 9750.0,
+    grossSalary: 9750.0,
+    incomeTax: 1872.5,
+    pensionEmployee7: 0.0,
+    pensionCompany11: 0.0,
+    loan: 0.0,
+    totalDeduction: 1872.5,
+    netPay: 7877.5,
+    signature: "C.T.",
+    employmentType: "DAILY_LABOR",
+    position: "Daily Concrete Finisher & Mason",
+    project: "Ambo University Teaching & Referal Hospital Project",
+    location: "Ambo University Referral Hospital Site",
+  },
+  {
+    no: 7,
+    name: "Teshome Abebe Deressa",
+    basicSalary: 8320.0,
+    workingDays: 26.0,
+    monthlyPay: 8320.0,
+    transportationAllowance: 0.0,
+    ot: 0.0,
+    respoAllowance: 0.0,
+    taxableEarning: 8320.0,
+    grossSalary: 8320.0,
+    incomeTax: 1515.0,
+    pensionEmployee7: 0.0,
+    pensionCompany11: 0.0,
+    loan: 0.0,
+    totalDeduction: 1515.0,
+    netPay: 6805.0,
+    signature: "T.A.",
+    employmentType: "DAILY_LABOR",
+    position: "Daily Heavy Rebar Fabricator",
+    project: "Awash Bridge Construction",
+    location: "Awash River Basin Bridge Construction Site",
+  },
+  {
+    no: 8,
+    name: "Birhanu Legesse Gudeta",
+    basicSalary: 7200.0,
+    workingDays: 24.0,
+    monthlyPay: 7200.0,
+    transportationAllowance: 0.0,
+    ot: 0.0,
+    respoAllowance: 0.0,
+    taxableEarning: 7200.0,
+    grossSalary: 7200.0,
+    incomeTax: 1235.0,
+    pensionEmployee7: 0.0,
+    pensionCompany11: 0.0,
+    loan: 0.0,
+    totalDeduction: 1235.0,
+    netPay: 5965.0,
+    signature: "B.L.",
+    employmentType: "DAILY_LABOR",
+    position: "Daily Excavation Site Assistant",
+    project: "Ambo University Teaching & Referal Hospital Project",
+    location: "Ambo University Referral Hospital Site",
   },
 ];
 
@@ -125,6 +264,11 @@ export function StaffPayrollSheet({
   currentYear = 2023,
   projectName = "Ambo University Teaching & Referal Hospital Project",
   batchStatus = "DRAFT",
+  availableProjects,
+  availableLocations,
+  initialEmploymentType = "ALL",
+  initialProject = "ALL",
+  initialLocation = "ALL",
 }: StaffPayrollSheetProps) {
   const [dataSource, setDataSource] = useState<"tnt_sample" | "live_data">(
     initialRows && initialRows.length > 0 ? "live_data" : "tnt_sample"
@@ -136,6 +280,11 @@ export function StaffPayrollSheet({
   const [taxScale, setTaxScale] = useState<TaxScaleVersion>("CURRENT_2023");
   const [showTaxSchedule, setShowTaxSchedule] = useState(true);
   const [selectedDrilldown, setSelectedDrilldown] = useState<SheetPayrollRow | null>(null);
+
+  // Filter States: Employment Classification, Project, Location
+  const [selectedEmploymentType, setSelectedEmploymentType] = useState<string>(initialEmploymentType);
+  const [selectedProjectFilter, setSelectedProjectFilter] = useState<string>(initialProject);
+  const [selectedLocationFilter, setSelectedLocationFilter] = useState<string>(initialLocation);
 
   // 5-Tier Batch Status Progression
   const [currentStatus, setCurrentStatus] = useState<PayrollBatchStatus>(batchStatus);
@@ -179,18 +328,106 @@ export function StaffPayrollSheet({
     respoAllowance: 3000,
     loan: 0,
     signature: "",
+    employmentType: "PERMANENT",
+    position: "Civil Site Engineer",
+    project: projectName,
+    location: "Ambo University Referral Hospital Site",
   });
 
-  const rows = useMemo(() => {
+  const baseRows = useMemo(() => {
     if (dataSource === "tnt_sample" || !initialRows || initialRows.length === 0) {
       return sampleRows;
     }
     return initialRows;
   }, [dataSource, initialRows, sampleRows]);
 
-  // Recalculate row totals
+  // Derived unique lists for Project and Location dropdowns
+  const projectsList = useMemo(() => {
+    if (availableProjects && availableProjects.length > 0) {
+      return availableProjects.map((p) => p.name);
+    }
+    const fromRows = Array.from(new Set(baseRows.map((r) => r.project).filter(Boolean) as string[]));
+    if (fromRows.length > 0) return fromRows;
+    return [
+      "Ambo University Teaching & Referal Hospital Project",
+      "Addis Ababa Corridor Development – Megenagna Bus & Taxi Terminal",
+      "Awash Bridge Construction",
+      "Hawassa Industrial Park Internal Logistics & Drainage Infrastructure",
+      "Jimma - Agaro Asphalt Concrete Road Rehabilitation",
+      "Bole Road Expansion",
+    ];
+  }, [availableProjects, baseRows]);
+
+  const locationsList = useMemo(() => {
+    if (availableLocations && availableLocations.length > 0) {
+      return availableLocations;
+    }
+    const fromRows = Array.from(new Set(baseRows.map((r) => r.location).filter(Boolean) as string[]));
+    if (fromRows.length > 0) return fromRows;
+    return [
+      "Ambo University Referral Hospital Site",
+      "Awash River Basin Bridge Construction Site",
+      "Bole Road Expansion Corridor Project Site",
+      "Kaliti Central Plant & Equipment Depot",
+      "TNT Head Office - Addis Ababa",
+    ];
+  }, [availableLocations, baseRows]);
+
+  // Classification Headcounts
+  const classificationCounts = useMemo(() => {
+    const perm = baseRows.filter((r) => (r.employmentType || "PERMANENT").toUpperCase() === "PERMANENT").length;
+    const cont = baseRows.filter((r) => (r.employmentType || "PERMANENT").toUpperCase() === "CONTRACT").length;
+    const daily = baseRows.filter((r) => {
+      const t = (r.employmentType || "PERMANENT").toUpperCase();
+      return t === "DAILY_LABOR" || t === "CASUAL";
+    }).length;
+    return {
+      all: baseRows.length,
+      perm,
+      cont,
+      daily,
+    };
+  }, [baseRows]);
+
+  // Filtered Rows for Official Sheet Presentation
+  const filteredRows = useMemo(() => {
+    return baseRows
+      .filter((r) => {
+        // 1. Employment Classification Filter
+        if (selectedEmploymentType !== "ALL") {
+          const empType = (r.employmentType || "PERMANENT").toUpperCase();
+          if (selectedEmploymentType === "DAILY_LABOR") {
+            if (empType !== "DAILY_LABOR" && empType !== "CASUAL") return false;
+          } else if (empType !== selectedEmploymentType) {
+            return false;
+          }
+        }
+
+        // 2. Project Filter
+        if (selectedProjectFilter !== "ALL") {
+          if (!r.project || !r.project.toLowerCase().includes(selectedProjectFilter.toLowerCase())) {
+            return false;
+          }
+        }
+
+        // 3. Location Filter
+        if (selectedLocationFilter !== "ALL") {
+          if (!r.location || !r.location.toLowerCase().includes(selectedLocationFilter.toLowerCase())) {
+            return false;
+          }
+        }
+
+        return true;
+      })
+      .map((r, idx) => ({
+        ...r,
+        no: idx + 1, // Sequential numbering for official display and printing
+      }));
+  }, [baseRows, selectedEmploymentType, selectedProjectFilter, selectedLocationFilter]);
+
+  // Recalculate row totals dynamically based on filteredRows
   const totals = useMemo(() => {
-    return rows.reduce(
+    return filteredRows.reduce(
       (acc, r) => ({
         basicSalary: acc.basicSalary + r.basicSalary,
         workingDays: 30.0,
@@ -224,7 +461,7 @@ export function StaffPayrollSheet({
         netPay: 0,
       }
     );
-  }, [rows]);
+  }, [filteredRows]);
 
   const periodInfo = useMemo(() => {
     return formatBilingualPayrollPeriod(selectedMonth, selectedYear);
@@ -251,8 +488,8 @@ export function StaffPayrollSheet({
     const initials = newStaff.signature || (newStaff.name ? newStaff.name.split(" ").map((w) => w[0]).join(".") : "S.M.");
 
     const newRow: SheetPayrollRow = {
-      no: rows.length + 1,
-      name: newStaff.name.trim() || `Staff Member #${rows.length + 1}`,
+      no: baseRows.length + 1,
+      name: newStaff.name.trim() || `Staff Member #${baseRows.length + 1}`,
       basicSalary: newStaff.basicSalary,
       workingDays: newStaff.workingDays,
       monthlyPay,
@@ -268,6 +505,10 @@ export function StaffPayrollSheet({
       totalDeduction,
       netPay,
       signature: initials,
+      employmentType: newStaff.employmentType,
+      position: newStaff.position,
+      project: newStaff.project,
+      location: newStaff.location,
     };
 
     setSampleRows((prev) => [...prev, newRow]);
@@ -281,6 +522,10 @@ export function StaffPayrollSheet({
       respoAllowance: 3000,
       loan: 0,
       signature: "",
+      employmentType: "PERMANENT",
+      position: "Civil Site Engineer",
+      project: projectTitle,
+      location: "Ambo University Referral Hospital Site",
     });
   };
 
@@ -296,18 +541,37 @@ export function StaffPayrollSheet({
   };
 
   const handleExportCSV = () => {
+    const classificationTitle =
+      selectedEmploymentType === "ALL"
+        ? "All Staff (ጠቅላላ ሠራተኞች)"
+        : selectedEmploymentType === "PERMANENT"
+        ? "Permanent Staff (ቋሚ ሠራተኞች)"
+        : selectedEmploymentType === "CONTRACT"
+        ? "Contract Employees (ውል ሠራተኞች)"
+        : "Daily Laborers (የቀን ሠራተኞች)";
+
+    const effectiveProject =
+      selectedProjectFilter !== "ALL"
+        ? selectedProjectFilter
+        : selectedLocationFilter !== "ALL"
+        ? selectedLocationFilter
+        : projectTitle;
+
     const metaLines = [
       `"Company Name:","ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች (TNT CONSTRUCTION AND TRADING)",,,,,,"Page №:","Page 1 of 1",,"Issue №:","1"`,
       `"Title:","STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)"`,
-      `"Project:","${projectTitle.replace(/"/g, '""')}",,,,,"For the month of:","${periodInfo.ethiopianMonthAmharic} ${periodInfo.ethiopianYear} ዓ.ም (${periodInfo.ethiopianMonthEnglish} ${selectedYear} Salary Adjustment)"`,
+      `"Project / Site:","${effectiveProject.replace(/"/g, '""')}${selectedLocationFilter !== "ALL" && selectedProjectFilter !== "ALL" ? " - " + selectedLocationFilter.replace(/"/g, '""') : ""}",,,,,"For the month of:","${periodInfo.ethiopianMonthAmharic} ${periodInfo.ethiopianYear} ዓ.ም (${periodInfo.ethiopianMonthEnglish} ${selectedYear} Salary Adjustment)"`,
+      `"Classification:","${classificationTitle.replace(/"/g, '""')}",,,,,"Headcount:","${filteredRows.length} Staff (Filtered from ${baseRows.length})"`,
       ``,
-      `"NO","Name","Basic Salary","Working Days","Monthly Pay","Transportation Allowance","OT","Respo. Allowance","Taxable Earning","Gross Salary","Income Tax","Pension From Employee (7%)","Pension From Company (11%)","Loan","Total Deduction","Net Pay","Signature"`,
+      `"NO","Name","Role / Position","Classification","Basic Salary","Working Days","Monthly Pay","Transportation Allowance","OT","Respo. Allowance","Taxable Earning","Gross Salary","Income Tax","Pension From Employee (7%)","Pension From Company (11%)","Loan","Total Deduction","Net Pay","Signature"`,
     ];
 
-    const dataLines = rows.map((r) =>
+    const dataLines = filteredRows.map((r) =>
       [
         r.no,
         `"${r.name.replace(/"/g, '""')}"`,
+        `"${(r.position || "Staff").replace(/"/g, '""')}"`,
+        `"${((r.employmentType || "PERMANENT") === "PERMANENT" ? "Permanent (ቋሚ)" : (r.employmentType || "PERMANENT") === "CONTRACT" ? "Contract (ውል)" : "Daily Labor (የቀን)").replace(/"/g, '""')}"`,
         r.basicSalary.toFixed(2),
         r.workingDays.toFixed(2),
         r.monthlyPay.toFixed(2),
@@ -328,6 +592,8 @@ export function StaffPayrollSheet({
 
     const totalsLine = [
       `"Total diff. to be paid"`,
+      `""`,
+      `""`,
       `""`,
       totals.basicSalary.toFixed(2),
       totals.workingDays.toFixed(2),
@@ -469,6 +735,125 @@ export function StaffPayrollSheet({
               <Printer className="w-4 h-4" />
               <span>Print Form (A4 Landscape)</span>
             </button>
+          </div>
+        </div>
+
+        {/* Project, Location, and Employment Classification Filters */}
+        <div className="pt-3 border-t border-gray-100 dark:border-slate-800 space-y-3">
+          {/* Classification Quick Filter Segmented Buttons */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+                Filter by Employment Classification (የሠራተኛ ምድብ ማጣሪያ):
+              </label>
+              <div className="inline-flex flex-wrap rounded-xl p-1 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setSelectedEmploymentType("ALL")}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                    selectedEmploymentType === "ALL"
+                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                  }`}
+                >
+                  All Staff (ጠቅላላ) <span className="ml-1 opacity-70">({classificationCounts.all})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEmploymentType("PERMANENT")}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                    selectedEmploymentType === "PERMANENT"
+                      ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                  }`}
+                >
+                  Permanent (ቋሚ) <span className="ml-1 opacity-70">({classificationCounts.perm})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEmploymentType("CONTRACT")}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                    selectedEmploymentType === "CONTRACT"
+                      ? "bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                  }`}
+                >
+                  Contract (ውል) <span className="ml-1 opacity-70">({classificationCounts.cont})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEmploymentType("DAILY_LABOR")}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                    selectedEmploymentType === "DAILY_LABOR"
+                      ? "bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                  }`}
+                >
+                  Daily Labor (የቀን ሠራተኛ) <span className="ml-1 opacity-70">({classificationCounts.daily})</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Quick reset if filtered */}
+            {(selectedEmploymentType !== "ALL" || selectedProjectFilter !== "ALL" || selectedLocationFilter !== "ALL") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedEmploymentType("ALL");
+                  setSelectedProjectFilter("ALL");
+                  setSelectedLocationFilter("ALL");
+                }}
+                className="self-start sm:self-end px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 dark:bg-rose-950/40 rounded-lg border border-rose-200 dark:border-rose-900 cursor-pointer flex items-center gap-1"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Filters ({filteredRows.length}/{baseRows.length})
+              </button>
+            )}
+          </div>
+
+          {/* Project & Location Filter Dropdowns */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+                Filter by Construction Project (የግንባታ ፕሮጀክት):
+              </label>
+              <select
+                value={selectedProjectFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedProjectFilter(val);
+                  if (val !== "ALL") {
+                    setProjectTitle(val);
+                  }
+                }}
+                className="w-full px-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+              >
+                <option value="ALL">All Projects (ሁሉም የግንባታ ፕሮጀክቶች)</option>
+                {projectsList.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+                Filter by Work Location / Site (የሥራ ቦታ / ሳይት):
+              </label>
+              <select
+                value={selectedLocationFilter}
+                onChange={(e) => setSelectedLocationFilter(e.target.value)}
+                className="w-full px-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+              >
+                <option value="ALL">All Work Locations (ሁሉም የሥራ ቦታዎች)</option>
+                {locationsList.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -1020,18 +1405,50 @@ export function StaffPayrollSheet({
           </div>
 
           {/* Project & Month Meta Row */}
-          <div className="grid grid-cols-12 text-xs">
-            <div className="col-span-8 p-1.5 border-r border-black flex items-center gap-2">
-              <span className="font-bold">Project:</span>
-              <span className="font-semibold italic text-blue-900 print:text-black">
-                {projectTitle}
+          <div className="grid grid-cols-12 text-xs border-b border-black">
+            <div className="col-span-7 p-1.5 border-r border-black flex items-center gap-2">
+              <span className="font-bold">Project / Location:</span>
+              <span className="font-semibold italic text-blue-900 print:text-black truncate">
+                {selectedProjectFilter !== "ALL"
+                  ? selectedProjectFilter
+                  : selectedLocationFilter !== "ALL"
+                  ? selectedLocationFilter
+                  : projectTitle}
+                {selectedLocationFilter !== "ALL" && selectedProjectFilter !== "ALL"
+                  ? ` (${selectedLocationFilter})`
+                  : ""}
               </span>
             </div>
-            <div className="col-span-4 p-1.5 flex items-center gap-2">
+            <div className="col-span-5 p-1.5 flex items-center gap-2">
               <span className="font-bold">For the month of:</span>
               <span className="font-bold uppercase text-red-900 print:text-black">
-                {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም ({periodInfo.ethiopianMonthEnglish} {selectedYear} Salary Adjustment)
+                {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም ({periodInfo.ethiopianMonthEnglish} {selectedYear})
               </span>
+            </div>
+          </div>
+          <div className="grid grid-cols-12 text-xs bg-gray-50/70">
+            <div className="col-span-7 p-1.5 border-r border-black flex items-center gap-2">
+              <span className="font-bold">Employment Classification:</span>
+              <span className="font-black text-indigo-950 print:text-black">
+                {selectedEmploymentType === "ALL" && "All Classifications (ጠቅላላ ሠራተኞች - ቋሚ፣ ውል እና የቀን)"}
+                {selectedEmploymentType === "PERMANENT" && "Permanent Employees (ቋሚ ሠራተኞች - POEPA Pensionable)"}
+                {selectedEmploymentType === "CONTRACT" && "Contract Staff (የውል ሠራተኞች - Specified Duration / Fixed Term)"}
+                {selectedEmploymentType === "DAILY_LABOR" && "Daily Laborers & Casual Workers (የቀንና ጊዜያዊ ሠራተኞች)"}
+              </span>
+            </div>
+            <div className="col-span-5 p-1.5 flex items-center justify-between text-[11px]">
+              <div>
+                <span className="font-bold">Sheet Headcount:</span>{" "}
+                <span className="font-mono font-bold text-blue-700 print:text-black">
+                  {filteredRows.length} Staff
+                </span>{" "}
+                <span className="text-gray-500 print:hidden text-[10px]">
+                  (out of {baseRows.length} total)
+                </span>
+              </div>
+              <div className="text-[10px] text-gray-500 font-mono">
+                Currency: <span className="font-bold text-gray-800 print:text-black">ETB (የኢትዮጵያ ብር)</span>
+              </div>
             </div>
           </div>
         </div>
@@ -1061,21 +1478,39 @@ export function StaffPayrollSheet({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, idx) => (
+              {filteredRows.map((row, idx) => (
                 <tr key={idx} className="hover:bg-yellow-50/40 border-b border-black">
                   <td className="border border-black px-1.5 py-1 text-center font-mono">
                     {row.no}
                   </td>
                   <td className="border border-black px-2 py-1 font-semibold text-left">
                     <div className="flex items-center justify-between gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDrilldown(row)}
-                        className="text-left hover:underline text-blue-950 print:text-black hover:text-blue-700 cursor-pointer"
-                        title="Click to view full statutory tax drilldown"
-                      >
-                        {row.name}
-                      </button>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDrilldown(row)}
+                          className="text-left hover:underline text-blue-950 print:text-black hover:text-blue-700 cursor-pointer block"
+                          title="Click to view full statutory tax drilldown"
+                        >
+                          {row.name}
+                        </button>
+                        <div className="flex items-center gap-1.5 text-[9.5px] text-gray-600 print:text-black font-sans font-normal mt-0.5">
+                          {row.position && <span className="truncate max-w-[130px]">{row.position}</span>}
+                          <span
+                            className={`px-1 rounded text-[9px] font-bold border print:border-none ${
+                              (row.employmentType || "PERMANENT") === "PERMANENT"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-300 print:bg-transparent print:text-black"
+                                : (row.employmentType || "PERMANENT") === "CONTRACT"
+                                ? "bg-sky-50 text-sky-800 border-sky-300 print:bg-transparent print:text-black"
+                                : "bg-amber-50 text-amber-800 border-amber-300 print:bg-transparent print:text-black"
+                            }`}
+                          >
+                            {(row.employmentType || "PERMANENT") === "PERMANENT" && "ቋሚ"}
+                            {(row.employmentType || "PERMANENT") === "CONTRACT" && "ውል"}
+                            {((row.employmentType || "PERMANENT") === "DAILY_LABOR" || (row.employmentType || "PERMANENT") === "CASUAL") && "የቀን"}
+                          </span>
+                        </div>
+                      </div>
                       {dataSource === "tnt_sample" && row.no > 3 && (
                         <button
                           type="button"
@@ -1517,18 +1952,85 @@ export function StaffPayrollSheet({
             </div>
 
             <form onSubmit={handleAddStaff} className="space-y-4 text-xs">
-              <div className="space-y-1">
-                <label className="font-bold text-gray-700 dark:text-gray-300">
-                  Full Employee Name (የሠራተኛው ሙሉ ስም):
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Alemayehu Bekele Mengistu"
-                  value={newStaff.name}
-                  onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Full Employee Name (የሠራተኛው ሙሉ ስም):
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Alemayehu Bekele Mengistu"
+                    value={newStaff.name}
+                    onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Position / Role (የሥራ መደብ):
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Senior Site Civil Engineer"
+                    value={newStaff.position}
+                    onChange={(e) => setNewStaff({ ...newStaff, position: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Classification (ምድብ):
+                  </label>
+                  <select
+                    value={newStaff.employmentType}
+                    onChange={(e) => setNewStaff({ ...newStaff, employmentType: e.target.value })}
+                    className="w-full px-2.5 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-semibold focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="PERMANENT">Permanent (ቋሚ)</option>
+                    <option value="CONTRACT">Contract (ውል)</option>
+                    <option value="DAILY_LABOR">Daily Labor (የቀን)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Project (ፕሮጀክት):
+                  </label>
+                  <select
+                    value={newStaff.project}
+                    onChange={(e) => setNewStaff({ ...newStaff, project: e.target.value })}
+                    className="w-full px-2.5 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500"
+                  >
+                    {projectsList.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-gray-700 dark:text-gray-300">
+                    Location / Site (ሳይት):
+                  </label>
+                  <select
+                    value={newStaff.location}
+                    onChange={(e) => setNewStaff({ ...newStaff, location: e.target.value })}
+                    className="w-full px-2.5 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium focus:ring-2 focus:ring-blue-500"
+                  >
+                    {locationsList.map((l) => (
+                      <option key={l} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -56,6 +56,10 @@ export interface SerializedPayrollRecord {
   totalPension: number;
   netPay: number;
   status: string;
+  employmentType?: string;
+  location?: string | null;
+  projectId?: string | null;
+  projectName?: string | null;
 }
 
 interface PayrollClientViewProps {
@@ -63,6 +67,8 @@ interface PayrollClientViewProps {
   year: number;
   payrolls: SerializedPayrollRecord[];
   departments: string[];
+  projects?: Array<{ id: string; name: string; code: string; location?: string | null }>;
+  locations?: string[];
 }
 
 const MONTH_NAMES = [
@@ -86,12 +92,17 @@ export default function PayrollClientView({
   year,
   payrolls,
   departments,
+  projects = [],
+  locations = [],
 }: PayrollClientViewProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"register" | "sheet" | "bank" | "statutory" | "gl">("register");
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [projectFilter, setProjectFilter] = useState("ALL");
+  const [locationFilter, setLocationFilter] = useState("ALL");
+  const [employmentTypeFilter, setEmploymentTypeFilter] = useState<"ALL" | "PERMANENT" | "CONTRACT" | "DAILY_LABOR">("ALL");
 
   // Transform live payrolls to official sheet rows
   const sheetRows: SheetPayrollRow[] = useMemo(() => {
@@ -112,7 +123,7 @@ export default function PayrollClientView({
         no: idx + 1,
         name: p.employeeName,
         basicSalary: basic,
-        workingDays: 30.0,
+        workingDays: p.employmentType === "DAILY_LABOR" ? 26.0 : 30.0,
         monthlyPay: basic,
         transportationAllowance: transport,
         ot: 0,
@@ -126,8 +137,28 @@ export default function PayrollClientView({
         totalDeduction: totalDeduction,
         netPay: net,
         signature: p.employeeName.split(" ").map((n) => n[0]).join(".") + ".",
+        employmentType: p.employmentType || "PERMANENT",
+        position: p.position,
+        project: p.projectName || (p.location?.includes("Ambo") ? "Ambo University Teaching & Referal Hospital Project" : undefined),
+        location: p.location || undefined,
       };
     });
+  }, [payrolls]);
+
+  // Classification Headcounts
+  const classificationCounts = useMemo(() => {
+    const perm = payrolls.filter((p) => (p.employmentType || "PERMANENT").toUpperCase() === "PERMANENT").length;
+    const cont = payrolls.filter((p) => (p.employmentType || "PERMANENT").toUpperCase() === "CONTRACT").length;
+    const daily = payrolls.filter((p) => {
+      const t = (p.employmentType || "PERMANENT").toUpperCase();
+      return t === "DAILY_LABOR" || t === "CASUAL";
+    }).length;
+    return {
+      all: payrolls.length,
+      perm,
+      cont,
+      daily,
+    };
   }, [payrolls]);
 
   // Executive KPI Totals
@@ -186,14 +217,38 @@ export default function PayrollClientView({
         p.employeeCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (p.tinNumber && p.tinNumber.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (p.bankAccount && p.bankAccount.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        p.department.toLowerCase().includes(searchQuery.toLowerCase());
+        p.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (p.projectName && p.projectName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (p.location && p.location.toLowerCase().includes(searchQuery.toLowerCase()));
 
       const matchesDept = departmentFilter === "ALL" || p.department === departmentFilter;
       const matchesStatus = statusFilter === "ALL" || p.status === statusFilter;
 
-      return matchesSearch && matchesDept && matchesStatus;
+      // Project filter
+      const matchesProject =
+        projectFilter === "ALL" ||
+        (p.projectName && p.projectName.toLowerCase().includes(projectFilter.toLowerCase())) ||
+        p.projectId === projectFilter;
+
+      // Location filter
+      const matchesLocation =
+        locationFilter === "ALL" ||
+        (p.location && p.location.toLowerCase().includes(locationFilter.toLowerCase()));
+
+      // Employment classification filter
+      let matchesType = true;
+      if (employmentTypeFilter !== "ALL") {
+        const type = (p.employmentType || "PERMANENT").toUpperCase();
+        if (employmentTypeFilter === "DAILY_LABOR") {
+          matchesType = type === "DAILY_LABOR" || type === "CASUAL";
+        } else {
+          matchesType = type === employmentTypeFilter;
+        }
+      }
+
+      return matchesSearch && matchesDept && matchesStatus && matchesProject && matchesLocation && matchesType;
     });
-  }, [payrolls, searchQuery, departmentFilter, statusFilter]);
+  }, [payrolls, searchQuery, departmentFilter, statusFilter, projectFilter, locationFilter, employmentTypeFilter]);
 
   // Bank grouping for electronic advice
   const bankGroups = useMemo(() => {
@@ -592,52 +647,184 @@ export default function PayrollClientView({
       {activeTab === "register" && (
         <div className="space-y-4">
           {/* Search, Department & Status Filters */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search employee name, code, TIN, or bank account..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              />
-              {searchQuery && (
+          {/* Search, Classification, Project, Location, Department & Status Filters */}
+          <div className="space-y-3 p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+            {/* Top row: Search bar & Reset */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search employee name, code, TIN, bank account, project, or location..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-2.5 text-xs text-gray-400 hover:text-gray-600"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {(searchQuery || departmentFilter !== "ALL" || statusFilter !== "ALL" || projectFilter !== "ALL" || locationFilter !== "ALL" || employmentTypeFilter !== "ALL") && (
                 <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-2.5 text-xs text-gray-400 hover:text-gray-600"
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDepartmentFilter("ALL");
+                    setStatusFilter("ALL");
+                    setProjectFilter("ALL");
+                    setLocationFilter("ALL");
+                    setEmploymentTypeFilter("ALL");
+                  }}
+                  className="px-3 py-2 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-900 cursor-pointer flex items-center gap-1.5 shrink-0"
                 >
-                  Clear
+                  <Filter className="w-3.5 h-3.5" />
+                  Reset Filters ({filteredPayrolls.length}/{payrolls.length})
                 </button>
               )}
             </div>
 
-            <div className="flex gap-2">
-              <select
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All Departments ({departments.length})</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+            {/* Middle row: Employment Classification Segmented Filter Pills */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400">
+                  Classification (የሠራተኛ ምድብ):
+                </span>
+                <div className="inline-flex flex-wrap rounded-xl p-1 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setEmploymentTypeFilter("ALL")}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                      employmentTypeFilter === "ALL"
+                        ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs"
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                    }`}
+                  >
+                    All Staff (ጠቅላላ) <span className="ml-1 opacity-70">({classificationCounts.all})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEmploymentTypeFilter("PERMANENT")}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                      employmentTypeFilter === "PERMANENT"
+                        ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-xs"
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                    }`}
+                  >
+                    Permanent (ቋሚ) <span className="ml-1 opacity-70">({classificationCounts.perm})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEmploymentTypeFilter("CONTRACT")}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                      employmentTypeFilter === "CONTRACT"
+                        ? "bg-white dark:bg-slate-700 text-sky-600 dark:text-sky-400 shadow-xs"
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                    }`}
+                  >
+                    Contract (ውል) <span className="ml-1 opacity-70">({classificationCounts.cont})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEmploymentTypeFilter("DAILY_LABOR")}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                      employmentTypeFilter === "DAILY_LABOR"
+                        ? "bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-xs"
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                    }`}
+                  >
+                    Daily Labor (የቀን ሠራተኛ) <span className="ml-1 opacity-70">({classificationCounts.daily})</span>
+                  </button>
+                </div>
+              </div>
 
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="DRAFT">DRAFT (የተዘጋጀ)</option>
-                <option value="CHECKED">CHECKED (የተመረመረ)</option>
-                <option value="VERIFIED">VERIFIED (የተረጋገጠ)</option>
-                <option value="APPROVED">APPROVED (የጸደቀ)</option>
-                <option value="PAID">PAID (የተከፈለ)</option>
-              </select>
+              <div className="text-[11px] text-gray-500 font-mono">
+                Showing <strong>{filteredPayrolls.length}</strong> of {payrolls.length} Records
+              </div>
+            </div>
+
+            {/* Bottom row: Project, Location, Department & Status Dropdowns */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-gray-100 dark:border-slate-800">
+              {/* Project Filter */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
+                  Project (ፕሮጀክት):
+                </label>
+                <select
+                  value={projectFilter}
+                  onChange={(e) => setProjectFilter(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All Projects ({projects.length})</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Location Filter */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
+                  Location / Site (ሳይት):
+                </label>
+                <select
+                  value={locationFilter}
+                  onChange={(e) => setLocationFilter(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All Work Locations ({locations.length})</option>
+                  {locations.map((loc) => (
+                    <option key={loc} value={loc}>
+                      {loc}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Department Filter */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
+                  Department (የሥራ ክፍል):
+                </label>
+                <select
+                  value={departmentFilter}
+                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All Departments ({departments.length})</option>
+                  {departments.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Status Filter */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">
+                  Status (የክፍያ ሁኔታ):
+                </label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="DRAFT">DRAFT (የተዘጋጀ)</option>
+                  <option value="CHECKED">CHECKED (የተመረመረ)</option>
+                  <option value="VERIFIED">VERIFIED (የተረጋገጠ)</option>
+                  <option value="APPROVED">APPROVED (የጸደቀ)</option>
+                  <option value="PAID">PAID (የተከፈለ)</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -673,16 +860,38 @@ export default function PayrollClientView({
                         className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40 transition-colors"
                       >
                         <td className="py-3 px-4">
-                          <span className="font-bold text-gray-900 dark:text-white block">
-                            {pr.employeeName}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-gray-900 dark:text-white block">
+                              {pr.employeeName}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                                (pr.employmentType || "PERMANENT") === "PERMANENT"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800"
+                                  : (pr.employmentType || "PERMANENT") === "CONTRACT"
+                                  ? "bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 border-sky-300 dark:border-sky-800"
+                                  : "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800"
+                              }`}
+                            >
+                              {(pr.employmentType || "PERMANENT") === "PERMANENT" && "ቋሚ / Perm"}
+                              {(pr.employmentType || "PERMANENT") === "CONTRACT" && "ውል / Contract"}
+                              {((pr.employmentType || "PERMANENT") === "DAILY_LABOR" || (pr.employmentType || "PERMANENT") === "CASUAL") && "የቀን / Daily Labor"}
+                            </span>
+                          </div>
                           <span className="text-[10px] text-gray-400 font-mono">
                             {pr.employeeCode} • TIN: {pr.tinNumber || "N/A"}
                           </span>
                         </td>
                         <td className="py-3 px-3">
                           <span className="font-medium block">{pr.department}</span>
-                          <span className="text-[10px] text-gray-400">{pr.position}</span>
+                          <div className="flex items-center gap-1 text-[10px] text-gray-400 flex-wrap">
+                            <span>{pr.position}</span>
+                            {(pr.projectName || pr.location) && (
+                              <span className="inline-flex items-center gap-0.5 text-blue-600 dark:text-blue-400 font-medium truncate max-w-[180px]">
+                                • 📍 {pr.projectName || pr.location}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-medium">
                           {pr.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -808,6 +1017,11 @@ export default function PayrollClientView({
           currentMonth={month}
           currentYear={year}
           batchStatus={totals.batchStatus}
+          availableProjects={projects}
+          availableLocations={locations}
+          initialEmploymentType={employmentTypeFilter}
+          initialProject={projectFilter}
+          initialLocation={locationFilter}
         />
       )}
 

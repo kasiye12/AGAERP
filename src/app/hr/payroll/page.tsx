@@ -19,14 +19,18 @@ export default async function PayrollPage(props: PayrollPageProps) {
     ? parseInt(searchParams.year)
     : new Date().getFullYear();
 
-  const [payrolls, employees] = await Promise.all([
+  const [payrolls, employees, projects, workLocations] = await Promise.all([
     prisma.payrollRecord.findMany({
       where: {
         month: currentMonth,
         year: currentYear,
       },
       include: {
-        employee: true,
+        employee: {
+          include: {
+            project: true,
+          },
+        },
       },
       orderBy: {
         employee: { employeeCode: "asc" },
@@ -34,11 +38,31 @@ export default async function PayrollPage(props: PayrollPageProps) {
     }),
     prisma.employee.findMany({
       where: { status: "ACTIVE" },
-      select: { department: true },
+      select: { department: true, location: true, employmentType: true },
+    }),
+    prisma.project.findMany({
+      select: { id: true, code: true, name: true, location: true },
+      orderBy: { code: "asc" },
+    }),
+    prisma.workLocation.findMany({
+      select: { id: true, code: true, name: true, locationType: true },
+      orderBy: { name: "asc" },
     }),
   ]);
 
   const departments = Array.from(new Set(employees.map((e) => e.department))).sort();
+  const availableProjects = projects.map((p) => ({
+    id: p.id,
+    name: p.name,
+    code: p.code,
+    location: p.location,
+  }));
+  const availableLocations = Array.from(
+    new Set([
+      ...workLocations.map((w) => w.name),
+      ...employees.map((e) => e.location).filter(Boolean) as string[],
+    ])
+  ).sort();
 
   const serialized: SerializedPayrollRecord[] = payrolls.map((pr) => {
     const basic = Number(pr.basicSalary);
@@ -69,6 +93,10 @@ export default async function PayrollPage(props: PayrollPageProps) {
       totalPension,
       netPay,
       status: pr.status,
+      employmentType: pr.employee.employmentType || "PERMANENT",
+      location: pr.employee.location || "TNT Head Office - Addis Ababa",
+      projectId: pr.employee.projectId,
+      projectName: pr.employee.project?.name || null,
     };
   });
 
@@ -79,6 +107,8 @@ export default async function PayrollPage(props: PayrollPageProps) {
         year={currentYear}
         payrolls={serialized}
         departments={departments}
+        projects={availableProjects}
+        locations={availableLocations}
       />
     </div>
   );
