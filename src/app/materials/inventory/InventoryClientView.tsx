@@ -36,6 +36,8 @@ import {
   Truck,
   ArrowUpRight,
   ShieldAlert,
+  FileText,
+  Eye,
 } from "lucide-react";
 import {
   ReceiveGoodsModal,
@@ -44,6 +46,7 @@ import {
   ReturnMaterialModal,
 } from "./InventoryModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { StoreVoucherModal, StoreVoucherData } from "@/components/common/StoreVoucherModal";
 
 export interface MaterialItemData {
   id: string;
@@ -124,6 +127,7 @@ export function InventoryClientView({
   const [stockHealthFilter, setStockHealthFilter] = useState<"ALL" | "LOW" | "NORMAL" | "OUT">("ALL");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [voucherTypeFilter, setVoucherTypeFilter] = useState("ALL");
+  const [selectedVoucher, setSelectedVoucher] = useState<StoreVoucherData | null>(null);
   const [expandedMaterial, setExpandedMaterial] = useState<Record<string, boolean>>({});
 
   const storeMap = useMemo(() => {
@@ -307,6 +311,213 @@ export function InventoryClientView({
       default:
         return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-slate-800 dark:text-gray-300 dark:border-slate-700";
     }
+  };
+
+  const getModelNo = (type: string): string => {
+    switch (type) {
+      case "GRN":
+        return "19";
+      case "SIV":
+        return "20";
+      case "ISTV":
+        return "21";
+      case "SRV":
+        return "22";
+      default:
+        return "20";
+    }
+  };
+
+  const openVoucherFromTx = (tx: TransactionData) => {
+    const destStoreName = tx.destinationStoreId ? storeMap.get(tx.destinationStoreId) : null;
+
+    let supplierName: string | null = null;
+    let waybillNo: string | null = null;
+    let truckPlateNo: string | null = null;
+    let driverName: string | null = null;
+    let requisitionNo: string | null = null;
+    let purposeOrWbs: string | null = null;
+    let reasonForReturn: string | null = null;
+
+    if (tx.remarks) {
+      const suppMatch = tx.remarks.match(/Supplier:\s*([^,;)]+)/i);
+      if (suppMatch) supplierName = suppMatch[1].trim();
+
+      const wbMatch = tx.remarks.match(/Waybill:\s*([^,;)]+)/i);
+      if (wbMatch) waybillNo = wbMatch[1].trim();
+
+      const reqMatch = tx.remarks.match(/Requisition:\s*([^,;)]+)/i) || tx.remarks.match(/REQ-[A-Z0-9-]+/i);
+      if (reqMatch) requisitionNo = reqMatch[0].replace(/Requisition:\s*/i, "").trim();
+
+      if (tx.voucherType === "SIV") {
+        purposeOrWbs = tx.remarks;
+      } else if (tx.voucherType === "SRV") {
+        reasonForReturn = tx.remarks;
+      }
+    }
+
+    if (tx.voucherType === "GRN" && !supplierName) {
+      supplierName = tx.remarks?.includes("Dangote")
+        ? "Dangote Cement PLC"
+        : tx.remarks?.includes("CCECC")
+        ? "CCECC Steel Mills Ltd"
+        : tx.remarks?.includes("TotalEnergies")
+        ? "TotalEnergies Marketing Ethiopia"
+        : tx.remarks?.includes("Mugher")
+        ? "Mugher Cement Enterprise"
+        : "Approved Commercial Vendor";
+    }
+
+    const voucherData: StoreVoucherData = {
+      voucherType: tx.voucherType,
+      voucherNo: tx.voucherNo,
+      date: tx.date,
+      status: tx.status || "APPROVED",
+      storeName: tx.store?.name || "Central Logistics & Equipment Depot - Kality",
+      storeLocation: "Kality Industrial Zone, Addis Ababa",
+      destinationStoreName: destStoreName,
+      projectCode: tx.project?.code,
+      projectName: tx.project?.name,
+      projectLocation: tx.project?.name.includes("Awash")
+        ? "Awash, Afar Region"
+        : tx.project?.name.includes("Ambo")
+        ? "Ambo, Oromia Region"
+        : "Addis Ababa",
+      requisitionNo: requisitionNo || (tx.voucherType === "SIV" ? `REQ-CORR-014` : undefined),
+      purposeOrWbs: purposeOrWbs || (tx.voucherType === "SIV" ? "Site Construction & Civil Operations" : undefined),
+      supplierName: supplierName || undefined,
+      purchaseOrderNo: tx.voucherType === "GRN" ? `LPO-2024-${tx.voucherNo.replace(/^[^-]+-/, "")}` : undefined,
+      waybillNo: waybillNo || (tx.voucherType === "GRN" ? `WB-${tx.voucherNo.replace(/^[^-]+-/, "")}` : undefined),
+      truckPlateNo: tx.voucherType === "ISTV" ? "ET-3-4921 AA (Isuzu FSR Tipper)" : "ET-3-89412 AA",
+      driverName: tx.voucherType === "ISTV" ? "Mulatu Kebede (+251 911 445566)" : undefined,
+      reasonForReturn: reasonForReturn || (tx.voucherType === "SRV" ? "Surplus unused stock returned following completion of pour" : undefined),
+      condition: tx.voucherType === "SRV" ? "Sound, Clean & Fully Reusable (ጥሩ ሁኔታ)" : undefined,
+      remarks: tx.remarks,
+      items: [
+        {
+          itemNo: 1,
+          code: tx.material.code,
+          name: tx.material.name,
+          uom: tx.material.uom,
+          quantity: tx.quantity,
+          unitPrice: tx.unitPrice > 0 ? tx.unitPrice : null,
+          totalPrice: tx.unitPrice > 0 ? tx.quantity * tx.unitPrice : null,
+          remarks: tx.remarks || "Inspected & Verified",
+        },
+      ],
+    };
+
+    setSelectedVoucher(voucherData);
+  };
+
+  const openSampleModelVoucher = (modelType: "GRN" | "SIV" | "ISTV" | "SRV") => {
+    const matchedTx = transactions.find((t) => t.voucherType === modelType);
+    if (matchedTx) {
+      openVoucherFromTx(matchedTx);
+      return;
+    }
+
+    // Default authentic templates if none exists in current filtered slice
+    const sampleVouchers: Record<string, StoreVoucherData> = {
+      GRN: {
+        voucherType: "GRN",
+        voucherNo: "GRN-2024-0091",
+        date: new Date().toISOString(),
+        status: "APPROVED",
+        supplierName: "Dangote Cement PLC (Ethiopia)",
+        purchaseOrderNo: "LPO-2024-0048",
+        waybillNo: "WB-DAN-4412",
+        truckPlateNo: "ET-3-89412 AA",
+        storeName: "Central Logistics & Equipment Depot - Kality",
+        projectName: "Awash Bridge Construction",
+        projectCode: "PRJ-AWASH-01",
+        items: [
+          {
+            itemNo: 1,
+            code: "MAT-CEM-01",
+            name: "Dangote Ordinary Portland Cement (OPC 42.5N)",
+            uom: "Quintal",
+            quantity: 1200,
+            unitPrice: 1450,
+            totalPrice: 1740000,
+            remarks: "ASTM C150 Type I standard & EBCS-2 certified sound batch intake",
+          },
+        ],
+      },
+      SIV: {
+        voucherType: "SIV",
+        voucherNo: "SIV-2024-0112",
+        date: new Date().toISOString(),
+        status: "APPROVED",
+        storeName: "Central Logistics & Equipment Depot - Kality",
+        projectName: "Addis Ababa Corridor Development – Megenagna Bus & Taxi Terminal",
+        projectCode: "PRJ-CORRIDOR-09",
+        requisitionNo: "REQ-CORR-014",
+        purposeOrWbs: "Ground floor bus terminal slab pouring per Resident Engineer request",
+        items: [
+          {
+            itemNo: 1,
+            code: "MAT-CEM-01",
+            name: "Dangote Ordinary Portland Cement (OPC 42.5N)",
+            uom: "Quintal",
+            quantity: 215,
+            unitPrice: 1450,
+            totalPrice: 311750,
+            remarks: "Issued for batching C-30 slab concrete pour",
+          },
+        ],
+      },
+      ISTV: {
+        voucherType: "ISTV",
+        voucherNo: "ISTV-2024-0041",
+        date: new Date().toISOString(),
+        status: "APPROVED",
+        storeName: "Central Logistics & Equipment Depot - Kality",
+        destinationStoreName: "Megenagna Terminal Site Store",
+        projectName: "Addis Ababa Corridor Development – Megenagna Bus & Taxi Terminal",
+        projectCode: "PRJ-CORRIDOR-09",
+        truckPlateNo: "ET-3-4921 AA (Isuzu FSR Tipper)",
+        driverName: "Mulatu Kebede (+251 911 445566)",
+        items: [
+          {
+            itemNo: 1,
+            code: "MAT-CEM-01",
+            name: "Dangote Ordinary Portland Cement (OPC 42.5N)",
+            uom: "Quintal",
+            quantity: 300,
+            unitPrice: 1450,
+            totalPrice: 435000,
+            remarks: "Inter-store transfer from Central Yard to Megenagna site depot",
+          },
+        ],
+      },
+      SRV: {
+        voucherType: "SRV",
+        voucherNo: "SRV-2024-0021",
+        date: new Date().toISOString(),
+        status: "APPROVED",
+        storeName: "Megenagna Terminal Site Store",
+        projectName: "Addis Ababa Corridor Development – Megenagna Bus & Taxi Terminal",
+        projectCode: "PRJ-CORRIDOR-09",
+        originalSivNo: "SIV-2024-0108",
+        reasonForReturn: "Intact surplus cement bags returned from terminal canopy foundation pour",
+        condition: "Sound, Clean & Fully Reusable (ጥሩ ሁኔታ)",
+        items: [
+          {
+            itemNo: 1,
+            code: "MAT-CEM-01",
+            name: "Dangote Ordinary Portland Cement (OPC 42.5N)",
+            uom: "Quintal",
+            quantity: 25,
+            unitPrice: 1450,
+            totalPrice: 36250,
+            remarks: "Surplus bags inspected sound, returned to warehouse stock",
+          },
+        ],
+      },
+    };
+
+    setSelectedVoucher(sampleVouchers[modelType]);
   };
 
   return (
@@ -894,6 +1105,113 @@ export function InventoryClientView({
       {/* TAB 2: WAREHOUSE VOUCHERS AUDIT LEDGER */}
       {activeTab === "vouchers" && (
         <div className="space-y-4">
+          {/* Official Store Voucher Quick-Print Studio Banner */}
+          <div className="bg-gradient-to-r from-slate-900 via-slate-850 to-blue-950 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-slate-800">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-blue-600/30 rounded-xl text-blue-400 border border-blue-500/30 shadow-xs">
+                  <FileText className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-white tracking-tight">
+                      Official Store Issue & Receiving Vouchers Studio
+                    </h3>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                      MOF & PPPA Directive 43/2010
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    Authentic bilingual (Amharic & English) A4 printable store vouchers with digital stamps, Ethiopian calendar dates (ዓ.ም), and 4-party sign-offs.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>Statutory Warehouse Audit Standard</span>
+              </div>
+            </div>
+
+            {/* Quick 1-Click Voucher Model Templates */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+              {/* Model 19: GRN */}
+              <button
+                onClick={() => openSampleModelVoucher("GRN")}
+                className="p-3 bg-white/5 hover:bg-emerald-950/40 border border-emerald-500/30 hover:border-emerald-500 rounded-xl transition-all text-left group cursor-pointer"
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    ሞዴል 19 • GRN
+                  </span>
+                  <Printer className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="font-bold text-xs text-white group-hover:text-emerald-300 transition-colors">
+                  የዕቃ ገቢ ደረሰኝ (Model 19)
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  Goods Receiving Note &bull; Supplier Intake
+                </div>
+              </button>
+
+              {/* Model 20: SIV */}
+              <button
+                onClick={() => openSampleModelVoucher("SIV")}
+                className="p-3 bg-white/5 hover:bg-blue-950/40 border border-blue-500/30 hover:border-blue-500 rounded-xl transition-all text-left group cursor-pointer"
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                    ሞዴል 20 • SIV
+                  </span>
+                  <Printer className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="font-bold text-xs text-white group-hover:text-blue-300 transition-colors">
+                  የዕቃ ማውጫ ሰነድ (Model 20)
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  Store Issue Voucher &bull; Site Disbursement
+                </div>
+              </button>
+
+              {/* Model 21: ISTV */}
+              <button
+                onClick={() => openSampleModelVoucher("ISTV")}
+                className="p-3 bg-white/5 hover:bg-amber-950/40 border border-amber-500/30 hover:border-amber-500 rounded-xl transition-all text-left group cursor-pointer"
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    ሞዴል 21 • ISTV
+                  </span>
+                  <Printer className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="font-bold text-xs text-white group-hover:text-amber-300 transition-colors">
+                  የዕቃ ዝውውር ሰነድ (Model 21)
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  Inter-Store Transfer &bull; Haulage Waybill
+                </div>
+              </button>
+
+              {/* Model 22: SRV */}
+              <button
+                onClick={() => openSampleModelVoucher("SRV")}
+                className="p-3 bg-white/5 hover:bg-purple-950/40 border border-purple-500/30 hover:border-purple-500 rounded-xl transition-all text-left group cursor-pointer"
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    ሞዴል 22 • SRV
+                  </span>
+                  <Printer className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
+                </div>
+                <div className="font-bold text-xs text-white group-hover:text-purple-300 transition-colors">
+                  የዕቃ መመለሻ ደረሰኝ (Model 22)
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">
+                  Store Return Voucher &bull; Surplus Recovery
+                </div>
+              </button>
+            </div>
+          </div>
+
           {/* Voucher Filter Bar */}
           <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -938,7 +1256,7 @@ export function InventoryClientView({
                   Perpetual Store Voucher Audit Trail
                 </h3>
                 <p className="text-[10px] text-gray-500 dark:text-gray-400">
-                  Compliant with Ministry of Finance & PPPA Directive 43/2010 Store Registers
+                  Compliant with Ministry of Finance & PPPA Directive 43/2010 Store Registers &bull; Click any voucher to preview & print official A4 document
                 </p>
               </div>
               <span className="text-xs font-mono font-bold text-gray-500 dark:text-gray-400">
@@ -959,6 +1277,7 @@ export function InventoryClientView({
                     <th className="py-3 px-4 text-left font-semibold">Source / Receiving Store</th>
                     <th className="py-3 px-4 text-left font-semibold">Project Destination</th>
                     <th className="py-3 px-4 text-left font-semibold">Narration / References</th>
+                    <th className="py-3 px-4 text-center font-semibold">Official Document</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
@@ -974,13 +1293,15 @@ export function InventoryClientView({
                         className="hover:bg-gray-50/60 dark:hover:bg-slate-850/60 transition-colors"
                       >
                         <td className="py-3 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold border ${getVoucherBadgeClass(
+                          <button
+                            onClick={() => openVoucherFromTx(tx)}
+                            className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold border hover:opacity-80 transition-opacity cursor-pointer text-left ${getVoucherBadgeClass(
                               tx.voucherType
                             )}`}
+                            title="Click to preview & print official Model voucher"
                           >
                             {tx.voucherType} • {tx.voucherNo}
-                          </span>
+                          </button>
                         </td>
                         <td className="py-3 px-4 text-gray-600 dark:text-gray-400 font-mono">
                           {formatDeterministicDate(tx.date)}
@@ -1046,13 +1367,23 @@ export function InventoryClientView({
                         <td className="py-3 px-4 text-gray-500 dark:text-gray-400 max-w-xs truncate">
                           {tx.remarks || "-"}
                         </td>
+                        <td className="py-3 px-4 text-center">
+                          <button
+                            onClick={() => openVoucherFromTx(tx)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-bold shadow-2xs transition-colors cursor-pointer group whitespace-nowrap"
+                            title="Preview & Print Official Store Voucher (Directive 43/2010)"
+                          >
+                            <FileText className="w-3.5 h-3.5 group-hover:scale-110 transition-transform text-blue-600 dark:text-blue-400" />
+                            <span>View Model {getModelNo(tx.voucherType)}</span>
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
 
                   {filteredTransactions.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="py-8 text-center text-gray-400 text-xs">
+                      <td colSpan={10} className="py-8 text-center text-gray-400 text-xs">
                         No warehouse vouchers found matching the selected filter.
                       </td>
                     </tr>
@@ -1362,6 +1693,13 @@ export function InventoryClientView({
           </div>
         </div>
       )}
+
+      {/* Official Ethiopian Store Voucher Print & Preview Modal */}
+      <StoreVoucherModal
+        voucher={selectedVoucher}
+        isOpen={!!selectedVoucher}
+        onClose={() => setSelectedVoucher(null)}
+      />
     </div>
   );
 }

@@ -21,6 +21,17 @@ export default async function MaterialsPage() {
     }),
   ]);
 
+  // Cleanly serialize Decimals for Client Components
+  const serializedMaterials = materials.map((m) => ({
+    ...m,
+    unitCost: Number(m.unitCost || 0),
+    inventory: m.inventory.map((inv) => ({
+      ...inv,
+      quantityOnHand: Number(inv.quantityOnHand || 0),
+      reorderLevel: Number(inv.reorderLevel || 0),
+    })),
+  }));
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header and Breadcrumbs */}
@@ -49,7 +60,7 @@ export default async function MaterialsPage() {
       </div>
 
       {/* Client Catalog Hub */}
-      <MaterialsCatalogClient materials={materials} stores={stores} />
+      <MaterialsCatalogClient materials={serializedMaterials} stores={stores} />
     </div>
   );
 }
