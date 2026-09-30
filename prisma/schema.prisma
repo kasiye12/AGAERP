@@ -101,6 +101,7 @@ model Project {
   employees             Employee[]
   equipmentShiftLogs    EquipmentShiftLog[]
   timesheets            TimeSheet[]
+  disciplinaryRecords   DisciplinaryRecord[]
 }
 
 model ProjectPhase {
@@ -319,6 +320,7 @@ model Employee {
   payrollRecords     PayrollRecord[]
   officialLetters    OfficialLetter[]
   timesheets         TimeSheet[]
+  disciplinaryRecords DisciplinaryRecord[]
 }
 
 // ==========================================
@@ -1460,6 +1462,45 @@ model DisciplinaryType {
   description      String?
   isActive         Boolean  @default(true)
   createdAt        DateTime @default(now())
+}
+
+model DisciplinaryRecord {
+  id               String    @id @default(uuid())
+  recordNo         String    @unique // e.g. DC-2026-0001
+  employeeId       String
+  employee         Employee  @relation(fields: [employeeId], references: [id])
+  projectId        String?
+  project          Project?  @relation(fields: [projectId], references: [id])
+
+  incidentDate     DateTime
+  incidentDateEth  String?   // e.g. "መስከረም 15 ቀን 2017 ዓ.ም"
+  location         String    // e.g. "Awash Project Site - Batching Plant"
+  
+  offenseCategory  String    // e.g. "ABSENTEEISM", "INSUBORDINATION", "SAFETY_VIOLATION", "EQUIPMENT_DAMAGE", "INTOXICATION", "FRAUD_THEFT", "NEGLIGENCE", "WORKPLACE_BRAWL"
+  statutoryArticle String    // e.g. "Article 27(1)(b)", "Article 27(1)(h)", "Article 30"
+  offenseDetails   String    @db.Text
+  witnesses        String?   @db.Text
+
+  employeeStatement String?  @db.Text
+  plea             String    @default("DENIED") // ADMITTED, DENIED, NO_RESPONSE
+  
+  sanctionType     String    // VERBAL_WARNING, WRITTEN_WARNING, FINAL_WARNING, FINE_DEDUCTION, SUSPENSION, SUMMARY_DISMISSAL
+  fineAmount       Decimal?  @db.Decimal(10, 2)
+  suspensionDays   Int?      @default(0)
+  
+  committeeChair   String    // e.g. "Ato Solomon Girma"
+  unionRepName     String?   // Employee / Trade Union Representative
+  status           String    @default("ACTIVE") // PENDING_HEARING, SANCTION_APPROVED, APPEALED, CLEARED_EXONERATED
+  
+  hearingDate      DateTime?
+  effectiveDate    DateTime  @default(now())
+  appealDeadline   DateTime? // Statutory 30 days appeal window
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
 }
 
 model MasterSkill {

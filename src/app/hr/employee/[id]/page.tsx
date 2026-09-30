@@ -33,6 +33,7 @@ import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { EmployeePerformanceCard } from "./EmployeePerformanceCard";
 import { EmployeeTimesheetCard } from "./EmployeeTimesheetCard";
+import { EmployeeDisciplineCard } from "./EmployeeDisciplineCard";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,10 @@ export default async function EmployeeFilePage({
       timesheets: {
         include: { project: true },
         orderBy: [{ year: "desc" }, { month: "desc" }],
+      },
+      disciplinaryRecords: {
+        include: { project: true },
+        orderBy: { effectiveDate: "desc" },
       },
     },
   });
@@ -604,6 +609,47 @@ export default async function EmployeeFilePage({
           status: ts.status,
           syncedToPayroll: ts.syncedToPayroll,
           dateGenerated: ts.createdAt.toISOString(),
+        }))}
+      />
+
+      {/* Statutory Disciplinary History & Orders (Model DC-01) */}
+      <EmployeeDisciplineCard
+        employee={{
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          nameAmharic: emp.nameAmharic,
+          department: emp.department,
+          departmentAmharic: emp.departmentAmharic,
+          position: emp.position,
+          positionAmharic: emp.positionAmharic,
+          basicSalary: basicSalaryNum,
+          disciplinaryCount: emp.disciplinaryCount,
+        }}
+        disciplinaryRecords={emp.disciplinaryRecords.map((dr) => ({
+          id: dr.id,
+          recordNo: dr.recordNo,
+          projectName: dr.project?.name || null,
+          location: dr.location,
+          incidentDate: dr.incidentDate.toISOString(),
+          incidentDateEth: dr.incidentDateEth,
+          offenseCategory: dr.offenseCategory,
+          statutoryArticle: dr.statutoryArticle,
+          offenseDetails: dr.offenseDetails,
+          witnesses: dr.witnesses,
+          employeeStatement: dr.employeeStatement,
+          plea: dr.plea,
+          sanctionType: dr.sanctionType,
+          fineAmount: dr.fineAmount ? Number(dr.fineAmount) : null,
+          suspensionDays: dr.suspensionDays,
+          committeeChair: dr.committeeChair,
+          unionRepName: dr.unionRepName,
+          status: dr.status,
+          hearingDate: dr.hearingDate ? dr.hearingDate.toISOString() : null,
+          effectiveDate: dr.effectiveDate.toISOString(),
+          appealDeadline: dr.appealDeadline ? dr.appealDeadline.toISOString() : null,
+          createdAt: dr.createdAt.toISOString(),
         }))}
       />
 

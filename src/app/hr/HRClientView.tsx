@@ -30,6 +30,7 @@ import {
   AlertTriangle,
   FileText,
   Layers,
+  Gavel,
 } from "lucide-react";
 import { AddEmployeeModal } from "./directory/EmployeeModals";
 
@@ -272,6 +273,12 @@ export function HRClientView({
             className="px-2.5 py-1 rounded-md bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 font-bold text-purple-800 dark:text-purple-300 hover:text-purple-900 transition flex items-center gap-1"
           >
             <Award className="w-3.5 h-3.5 text-purple-600" /> Performance &amp; Merit (Model PR-01) &rarr;
+          </Link>
+          <Link
+            href="/hr/discipline"
+            className="px-2.5 py-1 rounded-md bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 font-bold text-red-800 dark:text-red-300 hover:text-red-900 transition flex items-center gap-1"
+          >
+            <Gavel className="w-3.5 h-3.5 text-red-600" /> Disciplinary &amp; Conduct (Model DC-01) &rarr;
           </Link>
           <Link
             href="/hr/letters"
