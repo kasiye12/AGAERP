@@ -105,6 +105,7 @@ model Project {
   clearanceRecords      ClearanceRecord[]
   safetyIncidents       SafetyIncident[]
   annualLeaveRosters    AnnualLeaveRoster[]
+  paymentVouchers       PaymentVoucher[]
 }
 
 model ProjectPhase {
@@ -666,6 +667,7 @@ model SubContractor {
   project   Project @relation(fields: [projectId], references: [id])
 
   paymentCertificates PaymentCertificate[]
+  paymentVouchers     PaymentVoucher[]
 }
 
 model PaymentCertificate {
@@ -838,6 +840,7 @@ model Supplier {
 
   purchaseOrders      PurchaseOrder[]
   evaluations         VendorEvaluation[]
+  paymentVouchers     PaymentVoucher[]
 }
 
 model VendorEvaluation {
@@ -1701,6 +1704,115 @@ model AnnualLeaveRoster {
   @@index([staggeredBatch])
   @@index([status])
 }
+
+// ==========================================
+// MODULE 20: ACCOUNTS PAYABLE & STATUTORY WITHHOLDING TAX
+// Under Ethiopian Income Tax Proclamation No. 979/2016 (Art. 92)
+// and Value Added Tax (VAT) Proclamation No. 285/2002
+// ==========================================
+model PaymentVoucher {
+  id                    String    @id @default(uuid())
+  voucherNo             String    @unique // Official Model PV-01 Identifier: PV-YYYY-XXXX
+  voucherDate           DateTime
+  voucherDateEth        String    // e.g. "12/04/2016 ዓ.ም"
+
+  payeeType             String    @default("SUPPLIER") // SUPPLIER, SUBCONTRACTOR, EMPLOYEE, UTILITY, OTHER
+  payeeName             String
+  payeeNameAmharic      String?
+  payeeTin              String?   // 10-digit TIN
+  payeeVatNo            String?
+  bankName              String?   // e.g. "Commercial Bank of Ethiopia"
+  bankAccountNo         String?
+  paymentMethod         String    @default("BANK_TRANSFER") // BANK_TRANSFER, CHECK, CPO, CASH
+  checkOrReferenceNo    String?
+
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+  supplierId            String?
+  supplier              Supplier? @relation(fields: [supplierId], references: [id])
+  subContractorId       String?
+  subContractor         SubContractor? @relation(fields: [subContractorId], references: [id])
+
+  invoiceRef            String?   // Commercial Tax Invoice No.
+  poNumber              String?   // Linked PO
+  ipcNumber             String?   // Linked IPC
+  description           String    @db.Text
+  category              String    @default("MATERIAL_SUPPLY") // MATERIAL_SUPPLY, SUBCONTRACT_WORK, EQUIPMENT_RENTAL, SITE_OPERATIONS, PROFESSIONAL_FEES
+
+  // Financial Breakdown
+  grossAmount           Decimal   @db.Decimal(15, 2)
+  vatRate               Decimal   @default(15.00) @db.Decimal(5, 2)
+  vatAmount             Decimal   @default(0.00) @db.Decimal(15, 2)
+  totalInvoiceAmount    Decimal   @db.Decimal(15, 2)
+
+  // Statutory Deductions
+  whtRate               Decimal   @default(2.00) @db.Decimal(5, 2) // 2.00% or 30.00%
+  whtAmount             Decimal   @default(0.00) @db.Decimal(15, 2)
+  whtReceiptNo          String?
+  retentionRate         Decimal   @default(0.00) @db.Decimal(5, 2) // e.g. 5.00%
+  retentionAmount       Decimal   @default(0.00) @db.Decimal(15, 2)
+  advanceRecovery       Decimal   @default(0.00) @db.Decimal(15, 2)
+  otherDeductions       Decimal   @default(0.00) @db.Decimal(15, 2)
+  netPayable            Decimal   @db.Decimal(15, 2)
+  currency              String    @default("ETB")
+
+  // Workflow & Authorizations
+  status                String    @default("DRAFT") // DRAFT, AUDITED, APPROVED, DISBURSED, CANCELLED
+  preparedBy            String
+  auditedBy             String?
+  approvedBy            String?
+  disbursedBy           String?
+  disbursedAt           DateTime?
+  glJournalPosted       Boolean   @default(false)
+  glJournalRef          String?
+  remarks               String?   @db.Text
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  withholdingReceipt    WithholdingTaxReceipt?
+
+  @@index([projectId])
+  @@index([supplierId])
+  @@index([subContractorId])
+  @@index([status])
+  @@index([voucherDate])
+}
+
+model WithholdingTaxReceipt {
+  id                    String         @id @default(uuid())
+  receiptNo             String         @unique // Official Model WHT-01 Identifier: WHT-YYYY-XXXX
+  receiptDate           DateTime
+  receiptDateEth        String         // e.g. "12/04/2016 ዓ.ም"
+
+  paymentVoucherId      String         @unique
+  paymentVoucher        PaymentVoucher @relation(fields: [paymentVoucherId], references: [id], onDelete: Cascade)
+
+  withholdingAgentName  String         @default("TNT Construction & Trading")
+  withholdingAgentTin   String         @default("0004589211")
+
+  payeeName             String
+  payeeNameAmharic      String?
+  payeeTin              String?
+  taxReason             String         @default("SUPPLY_OF_GOODS") // SUPPLY_OF_GOODS, SUPPLY_OF_SERVICES, RENTAL, NON_TIN_PENALTY
+  statutoryArticle      String         @default("Proclamation No. 979/2016 Art. 92")
+
+  grossBase             Decimal        @db.Decimal(15, 2)
+  taxRate               Decimal        @db.Decimal(5, 2) // 2.00% or 30.00%
+  taxWithheld           Decimal        @db.Decimal(15, 2)
+
+  remittedToMoREV       Boolean        @default(false)
+  remittanceDate        DateTime?
+  morevBatchRef         String?
+  certifiedBy           String
+
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@index([receiptDate])
+  @@index([remittedToMoREV])
+}
+
 
 
 

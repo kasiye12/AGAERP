@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   Landmark,
   Sparkles,
+  Receipt,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { NewAccountModal, BalancedJournalModal } from "./ledger/LedgerModals";
@@ -238,6 +239,12 @@ export function FinanceClientView({
           <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
             Financial Modules:
           </span>
+          <Link
+            href="/finance/payables"
+            className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 font-bold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200 transition flex items-center gap-1 shadow-2xs"
+          >
+            <Receipt className="w-3.5 h-3.5" /> Accounts Payable &amp; WHT (PV-01) &rarr;
+          </Link>
           <Link
             href="/finance/statements"
             className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-blue-700 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 transition flex items-center gap-1"

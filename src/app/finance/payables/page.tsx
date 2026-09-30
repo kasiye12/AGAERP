@@ -1,0 +1,142 @@
+import { prisma } from "@/lib/prisma";
+import PayablesClientView, { SerializedPaymentVoucher } from "./PayablesClientView";
+import {
+  PayableSupplierOption,
+  PayableSubcontractorOption,
+  PayableProjectOption,
+} from "./PayableModals";
+
+export const dynamic = "force-dynamic";
+
+export default async function AccountsPayablePage() {
+  const [vouchers, suppliers, subcontractors, projects] = await Promise.all([
+    prisma.paymentVoucher.findMany({
+      include: {
+        project: true,
+        supplier: true,
+        subContractor: true,
+        withholdingReceipt: true,
+      },
+      orderBy: { voucherDate: "desc" },
+    }),
+    prisma.supplier.findMany({
+      where: { status: "ACTIVE" },
+      select: {
+        id: true,
+        name: true,
+        tinNumber: true,
+        category: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+    prisma.subContractor.findMany({
+      where: { status: "ACTIVE" },
+      include: { project: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.project.findMany({
+      select: { id: true, name: true, code: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+
+  const payableSuppliers: PayableSupplierOption[] = suppliers.map((s) => ({
+    id: s.id,
+    name: s.name,
+    tinNumber: s.tinNumber,
+    category: s.category,
+  }));
+
+  const payableSubcontractors: PayableSubcontractorOption[] = subcontractors.map((sub) => ({
+    id: sub.id,
+    name: sub.name,
+    trade: sub.trade,
+    tinNumber: sub.tinNumber,
+    projectId: sub.projectId,
+    projectName: sub.project?.name,
+  }));
+
+  const payableProjects: PayableProjectOption[] = projects.map((p) => ({
+    id: p.id,
+    name: p.name,
+    code: p.code,
+  }));
+
+  const serializedVouchers: SerializedPaymentVoucher[] = vouchers.map((v) => ({
+    id: v.id,
+    voucherNo: v.voucherNo,
+    voucherDate: v.voucherDate.toISOString(),
+    voucherDateEth: v.voucherDateEth,
+    payeeType: v.payeeType,
+    payeeName: v.payeeName,
+    payeeNameAmharic: v.payeeNameAmharic,
+    payeeTin: v.payeeTin,
+    payeeVatNo: v.payeeVatNo,
+    bankName: v.bankName,
+    bankAccountNo: v.bankAccountNo,
+    paymentMethod: v.paymentMethod,
+    checkOrReferenceNo: v.checkOrReferenceNo,
+    projectName: v.project?.name || null,
+    projectCode: v.project?.code || null,
+    supplierName: v.supplier?.name || null,
+    subContractorName: v.subContractor?.name || null,
+    invoiceRef: v.invoiceRef,
+    poNumber: v.poNumber,
+    ipcNumber: v.ipcNumber,
+    description: v.description,
+    category: v.category,
+    grossAmount: Number(v.grossAmount),
+    vatRate: Number(v.vatRate),
+    vatAmount: Number(v.vatAmount),
+    totalInvoiceAmount: Number(v.totalInvoiceAmount),
+    whtRate: Number(v.whtRate),
+    whtAmount: Number(v.whtAmount),
+    whtReceiptNo: v.whtReceiptNo,
+    retentionRate: Number(v.retentionRate),
+    retentionAmount: Number(v.retentionAmount),
+    advanceRecovery: Number(v.advanceRecovery),
+    otherDeductions: Number(v.otherDeductions),
+    netPayable: Number(v.netPayable),
+    currency: v.currency,
+    status: v.status,
+    preparedBy: v.preparedBy,
+    auditedBy: v.auditedBy,
+    approvedBy: v.approvedBy,
+    disbursedBy: v.disbursedBy,
+    disbursedAt: v.disbursedAt ? v.disbursedAt.toISOString() : null,
+    glJournalPosted: v.glJournalPosted,
+    glJournalRef: v.glJournalRef,
+    remarks: v.remarks,
+    createdAt: v.createdAt.toISOString(),
+    withholdingReceipt: v.withholdingReceipt
+      ? {
+          id: v.withholdingReceipt.id,
+          receiptNo: v.withholdingReceipt.receiptNo,
+          receiptDate: v.withholdingReceipt.receiptDate.toISOString(),
+          receiptDateEth: v.withholdingReceipt.receiptDateEth,
+          taxReason: v.withholdingReceipt.taxReason,
+          statutoryArticle: v.withholdingReceipt.statutoryArticle,
+          grossBase: Number(v.withholdingReceipt.grossBase),
+          taxRate: Number(v.withholdingReceipt.taxRate),
+          taxWithheld: Number(v.withholdingReceipt.taxWithheld),
+          remittedToMoREV: v.withholdingReceipt.remittedToMoREV,
+          remittanceDate: v.withholdingReceipt.remittanceDate
+            ? v.withholdingReceipt.remittanceDate.toISOString()
+            : null,
+          morevBatchRef: v.withholdingReceipt.morevBatchRef,
+          certifiedBy: v.withholdingReceipt.certifiedBy,
+        }
+      : null,
+  }));
+
+  return (
+    <div className="container mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <PayablesClientView
+        vouchers={serializedVouchers}
+        suppliers={payableSuppliers}
+        subcontractors={payableSubcontractors}
+        projects={payableProjects}
+      />
+    </div>
+  );
+}
