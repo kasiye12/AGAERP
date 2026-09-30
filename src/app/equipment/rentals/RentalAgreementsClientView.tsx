@@ -508,7 +508,7 @@ export default function RentalAgreementsClientView({
                             {agreement.agreementNo}
                           </span>
                           <span className="text-[10px] text-slate-400 block">
-                            {agreement.agreementDateEth} ({new Date(agreement.agreementDate).toLocaleDateString()})
+                            {agreement.agreementDateEth} ({agreement.agreementDate.slice(0, 10)})
                           </span>
                           <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 inline-block mt-0.5 font-bold">
                             {agreement.agreementType === "HIRED_IN" ? "Hired-In" : "Hired-Out"}
@@ -684,8 +684,8 @@ export default function RentalAgreementsClientView({
                         </span>
                       </td>
 
-                      <td className="p-3 text-[10px] text-slate-600 dark:text-slate-400">
-                        {new Date(cert.periodStart).toLocaleDateString()} - {new Date(cert.periodEnd).toLocaleDateString()}
+                      <td className="p-3 text-[10px] text-slate-600 dark:text-slate-400 font-mono">
+                        {cert.periodStart.slice(0, 10)} - {cert.periodEnd.slice(0, 10)}
                       </td>
 
                       <td className="p-3 text-right">
