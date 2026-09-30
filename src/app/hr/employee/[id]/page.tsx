@@ -34,6 +34,7 @@ import { formatDeterministicDate } from "@/lib/dateUtils";
 import { EmployeePerformanceCard } from "./EmployeePerformanceCard";
 import { EmployeeTimesheetCard } from "./EmployeeTimesheetCard";
 import { EmployeeDisciplineCard } from "./EmployeeDisciplineCard";
+import { EmployeeClearanceCard } from "./EmployeeClearanceCard";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,10 @@ export default async function EmployeeFilePage({
       disciplinaryRecords: {
         include: { project: true },
         orderBy: { effectiveDate: "desc" },
+      },
+      clearanceRecords: {
+        include: { project: true },
+        orderBy: { terminationDate: "desc" },
       },
     },
   });
@@ -650,6 +655,62 @@ export default async function EmployeeFilePage({
           effectiveDate: dr.effectiveDate.toISOString(),
           appealDeadline: dr.appealDeadline ? dr.appealDeadline.toISOString() : null,
           createdAt: dr.createdAt.toISOString(),
+        }))}
+      />
+
+      {/* Statutory Severance & Service Clearance (Model TC-01) */}
+      <EmployeeClearanceCard
+        employee={{
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          nameAmharic: emp.nameAmharic,
+          department: emp.department,
+          departmentAmharic: emp.departmentAmharic,
+          position: emp.position,
+          positionAmharic: emp.positionAmharic,
+          basicSalary: basicSalaryNum,
+        }}
+        clearanceRecords={emp.clearanceRecords.map((cr) => ({
+          id: cr.id,
+          clearanceNo: cr.clearanceNo,
+          projectName: cr.project?.name || null,
+          hireDate: cr.hireDateSnapshot.toISOString(),
+          terminationDate: cr.terminationDate.toISOString(),
+          terminationDateEth: cr.terminationDateEth,
+          terminationType: cr.terminationType,
+          reasonDescription: cr.reasonDescription,
+          tenureYears: Number(cr.tenureYears),
+          tenureMonths: cr.tenureMonths,
+          dailyWage: Number(cr.dailyWage),
+          severanceDays: Number(cr.severanceDays),
+          severancePay: Number(cr.severancePay),
+          unusedLeaveDays: Number(cr.unusedLeaveDays),
+          unusedLeavePayout: Number(cr.unusedLeavePayout),
+          noticePay: Number(cr.noticePay),
+          grossTerminalBenefit: Number(cr.grossTerminalBenefit),
+          deductions: Number(cr.deductions),
+          netTerminalPay: Number(cr.netTerminalPay),
+          siteToolsCleared: cr.siteToolsCleared,
+          siteToolsOfficer: cr.siteToolsOfficer,
+          storeInventoryCleared: cr.storeInventoryCleared,
+          storeKeeperOfficer: cr.storeKeeperOfficer,
+          fleetTransportCleared: cr.fleetTransportCleared,
+          fleetOfficer: cr.fleetOfficer,
+          financeSettled: cr.financeSettled,
+          financeOfficer: cr.financeOfficer,
+          itAccessRevoked: cr.itAccessRevoked,
+          itOfficer: cr.itOfficer,
+          securityPassReturned: cr.securityPassReturned,
+          securityOfficer: cr.securityOfficer,
+          jobSummary: cr.jobSummary,
+          conductGrade: cr.conductGrade,
+          certificateNotes: cr.certificateNotes,
+          status: cr.status,
+          disbursedAt: cr.disbursedAt ? cr.disbursedAt.toISOString() : null,
+          approvedBy: cr.approvedBy,
+          createdAt: cr.createdAt.toISOString(),
         }))}
       />
 

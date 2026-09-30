@@ -102,6 +102,7 @@ model Project {
   equipmentShiftLogs    EquipmentShiftLog[]
   timesheets            TimeSheet[]
   disciplinaryRecords   DisciplinaryRecord[]
+  clearanceRecords      ClearanceRecord[]
 }
 
 model ProjectPhase {
@@ -321,6 +322,7 @@ model Employee {
   officialLetters    OfficialLetter[]
   timesheets         TimeSheet[]
   disciplinaryRecords DisciplinaryRecord[]
+  clearanceRecords    ClearanceRecord[]
 }
 
 // ==========================================
@@ -1498,6 +1500,74 @@ model DisciplinaryRecord {
 
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+model ClearanceRecord {
+  id                    String    @id @default(uuid())
+  clearanceNo           String    @unique // e.g., TC-2026-0001
+  employeeId            String
+  employee              Employee  @relation(fields: [employeeId], references: [id])
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+
+  terminationDate       DateTime
+  terminationDateEth    String?   // e.g., "ነሐሴ 25 ቀን 2016 ዓ.ም"
+  terminationType       String    // RESIGNATION, EXPIRY_OF_CONTRACT, REDUCTION_OF_WORKFORCE, RETIREMENT, DISMISSAL_WITHOUT_NOTICE, TERMINATION_WITH_NOTICE, MEDICAL_INCAPACITY, DEATH
+  reasonDescription     String?   @db.Text
+  
+  hireDateSnapshot      DateTime
+  tenureYears           Decimal   @default(0.0) @db.Decimal(5, 2)
+  tenureMonths          Int       @default(0)
+  
+  dailyWage             Decimal   @db.Decimal(10, 2)
+  severanceDays         Decimal   @default(0.0) @db.Decimal(6, 2)
+  severancePay          Decimal   @default(0.0) @db.Decimal(12, 2)
+  unusedLeaveDays       Decimal   @default(0.0) @db.Decimal(5, 2)
+  unusedLeavePayout     Decimal   @default(0.0) @db.Decimal(12, 2)
+  noticePay             Decimal   @default(0.0) @db.Decimal(12, 2)
+  grossTerminalBenefit  Decimal   @default(0.0) @db.Decimal(12, 2)
+  deductions            Decimal   @default(0.0) @db.Decimal(12, 2)
+  netTerminalPay        Decimal   @default(0.0) @db.Decimal(12, 2)
+
+  // 6-Department Handover Checklist
+  siteToolsCleared      Boolean   @default(false)
+  siteToolsOfficer      String?
+  siteToolsDate         DateTime?
+
+  storeInventoryCleared Boolean   @default(false)
+  storeKeeperOfficer    String?
+  storeKeeperDate       DateTime?
+
+  fleetTransportCleared Boolean   @default(false)
+  fleetOfficer          String?
+  fleetDate             DateTime?
+
+  financeSettled        Boolean   @default(false)
+  financeOfficer        String?
+  financeDate           DateTime?
+
+  itAccessRevoked       Boolean   @default(false)
+  itOfficer             String?
+  itDate                DateTime?
+
+  securityPassReturned  Boolean   @default(false)
+  securityOfficer       String?
+  securityDate          DateTime?
+
+  // Art. 45 Certificate of Service fields
+  jobSummary            String?   @db.Text
+  conductGrade          String    @default("EXCELLENT") // EXCELLENT, VERY_GOOD, GOOD
+  certificateNotes      String?   @db.Text
+
+  status                String    @default("CLEARANCE_IN_PROGRESS") // CLEARANCE_IN_PROGRESS, DEPARTMENTALLY_CLEARED, TERMINAL_PAY_DISBURSED, CERTIFICATE_ISSUED
+  disbursedAt           DateTime?
+  approvedBy            String?
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   @@index([employeeId])
   @@index([status])
