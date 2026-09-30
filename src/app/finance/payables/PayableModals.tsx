@@ -18,6 +18,7 @@ import {
   Trash2,
   Calendar,
   Send,
+  Truck,
 } from "lucide-react";
 import {
   createPaymentVoucher,
@@ -88,23 +89,54 @@ export interface PayableProjectOption {
   code: string;
 }
 
+export interface PayableEPCOption {
+  id: string;
+  certificateNo: string;
+  certificateDateEth: string;
+  agreementId: string;
+  agreementNo: string;
+  lessorName: string;
+  lessorTin?: string | null;
+  equipmentName: string;
+  equipmentCode?: string | null;
+  plateNumber?: string | null;
+  projectId?: string | null;
+  projectName?: string | null;
+  workingHours: number;
+  agreedHourlyRate: number;
+  grossAmount: number;
+  advanceRecoveryAmount: number;
+  fuelDeductions: number;
+  otherDeductions: number;
+  netBeforeTax: number;
+  vatRate: number;
+  vatAmount: number;
+  whtRate: number;
+  whtAmount: number;
+  netPayable: number;
+  status: string;
+}
+
 export function NewPaymentVoucherModal({
   suppliers,
   subcontractors,
   projects,
+  equipmentPaymentCertificates = [],
 }: {
   suppliers: PayableSupplierOption[];
   subcontractors: PayableSubcontractorOption[];
   projects: PayableProjectOption[];
+  equipmentPaymentCertificates?: PayableEPCOption[];
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Form states
-  const [payeeType, setPayeeType] = useState<"SUPPLIER" | "SUBCONTRACTOR" | "OTHER">("SUPPLIER");
+  const [payeeType, setPayeeType] = useState<"SUPPLIER" | "SUBCONTRACTOR" | "EQUIPMENT_LESSOR" | "OTHER">("SUPPLIER");
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [selectedSubcontractorId, setSelectedSubcontractorId] = useState("");
+  const [selectedEpcId, setSelectedEpcId] = useState("");
   const [payeeName, setPayeeName] = useState("");
   const [payeeNameAmharic, setPayeeNameAmharic] = useState("");
   const [payeeTin, setPayeeTin] = useState("");
@@ -155,6 +187,28 @@ export function NewPaymentVoucherModal({
     }
   };
 
+  // Handle equipment payment certificate select
+  const handleEpcChange = (epcId: string) => {
+    setSelectedEpcId(epcId);
+    const epc = equipmentPaymentCertificates.find((e) => e.id === epcId);
+    if (epc) {
+      setPayeeName(epc.lessorName);
+      setPayeeTin(epc.lessorTin || "");
+      if (epc.projectId) setProjectId(epc.projectId);
+      setCategory("EQUIPMENT_RENTAL");
+      setDescription(
+        `Commercial Lease Settlement for ${epc.equipmentName} (${epc.equipmentCode}) under Agreement ${epc.agreementNo} - EPC ${epc.certificateNo} (${epc.workingHours} billable hrs @ ${epc.agreedHourlyRate.toLocaleString()} ETB/hr)`
+      );
+      setIpcNumber(epc.certificateNo);
+      setInvoiceRef(epc.certificateNo);
+      setGrossAmount(epc.grossAmount);
+      setApplyVat(epc.vatAmount > 0);
+      setAdvanceRecovery(epc.advanceRecoveryAmount);
+      setOtherDeductions(epc.fuelDeductions + epc.otherDeductions);
+      setRetentionRate(0); // Plant equipment leases do not carry defect retention
+    }
+  };
+
   // Live financial computation
   const liveCalc = useMemo(() => {
     return calculatePaymentVoucherFinancials({
@@ -196,6 +250,7 @@ export function NewPaymentVoucherModal({
     if (projectId) formData.append("projectId", projectId);
     if (selectedSupplierId && payeeType === "SUPPLIER") formData.append("supplierId", selectedSupplierId);
     if (selectedSubcontractorId && payeeType === "SUBCONTRACTOR") formData.append("subContractorId", selectedSubcontractorId);
+    if (selectedEpcId && payeeType === "EQUIPMENT_LESSOR") formData.append("equipmentPaymentCertificateId", selectedEpcId);
     formData.append("invoiceRef", invoiceRef);
     formData.append("poNumber", poNumber);
     formData.append("ipcNumber", ipcNumber);
@@ -276,17 +331,18 @@ export function NewPaymentVoucherModal({
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   1. Payee Beneficiary Classification (የተከፋይ ዓይነት) *
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { id: "SUPPLIER", label: "Approved Supplier / Vendor" },
+                    { id: "SUPPLIER", label: "Approved Supplier" },
                     { id: "SUBCONTRACTOR", label: "Trade Subcontractor" },
+                    { id: "EQUIPMENT_LESSOR", label: "Equipment Lessor (EPC)" },
                     { id: "OTHER", label: "Direct Expense / Other" },
                   ].map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setPayeeType(t.id as any)}
-                      className={`py-2 px-3 text-xs font-semibold rounded-lg border transition-all ${
+                      className={`py-2 px-2.5 text-xs font-semibold rounded-lg border transition-all text-center ${
                         payeeType === t.id
                           ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300 ring-1 ring-emerald-500"
                           : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50"
@@ -336,6 +392,38 @@ export function NewPaymentVoucherModal({
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+
+              {payeeType === "EQUIPMENT_LESSOR" && (
+                <div className="p-3 bg-purple-50/70 dark:bg-purple-950/40 rounded-xl border border-purple-200 dark:border-purple-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-purple-950 dark:text-purple-300 flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                      <span>Select Certified Equipment Payment Certificate (Model EPC-01)</span>
+                    </label>
+                    <span className="text-[10px] text-purple-700 dark:text-purple-300 font-semibold">
+                      {equipmentPaymentCertificates.length} pending settlement
+                    </span>
+                  </div>
+                  {equipmentPaymentCertificates.length === 0 ? (
+                    <div className="text-xs text-purple-700 dark:text-purple-400 italic">
+                      No pending equipment payment certificates found. You can enter commercial rental particulars manually below.
+                    </div>
+                  ) : (
+                    <select
+                      value={selectedEpcId}
+                      onChange={(e) => handleEpcChange(e.target.value)}
+                      className="w-full text-xs p-2.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    >
+                      <option value="">-- Choose Approved EPC to Settle --</option>
+                      {equipmentPaymentCertificates.map((epc) => (
+                        <option key={epc.id} value={epc.id}>
+                          {epc.certificateNo} &bull; {epc.agreementNo} &bull; {epc.lessorName} &bull; {epc.equipmentName} ({epc.workingHours} hrs @ {epc.agreedHourlyRate.toLocaleString()} ETB - Net {epc.netPayable.toLocaleString()} ETB)
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               )}
 

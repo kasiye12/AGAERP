@@ -32,6 +32,7 @@ export async function createPaymentVoucher(formData: FormData) {
     const supplierId = (formData.get("supplierId") as string) || null;
     const subContractorId = (formData.get("subContractorId") as string) || null;
     const purchaseOrderId = (formData.get("purchaseOrderId") as string) || null;
+    const equipmentPaymentCertificateId = (formData.get("equipmentPaymentCertificateId") as string) || null;
 
     const invoiceRef = (formData.get("invoiceRef") as string)?.trim() || null;
     const poNumber = (formData.get("poNumber") as string)?.trim() || null;
@@ -169,6 +170,14 @@ export async function createPaymentVoucher(formData: FormData) {
       },
     });
 
+    if (equipmentPaymentCertificateId) {
+      await prisma.equipmentPaymentCertificate.update({
+        where: { id: equipmentPaymentCertificateId },
+        data: { paymentVoucherId: voucher.id },
+      });
+      safeRevalidate("/equipment/rentals");
+    }
+
     safeRevalidate("/finance/payables");
     safeRevalidate("/finance");
     safeRevalidate("/approvals");
@@ -303,14 +312,21 @@ export async function disbursePaymentVoucher(formData: FormData) {
       const advance = Number(voucher.advanceRecovery);
       const netPayable = Number(voucher.netPayable);
 
+      const otherDeductions = Number(voucher.otherDeductions);
+      const isEquipmentRental = voucher.category === "EQUIPMENT_RENTAL";
+      const costCode = isEquipmentRental ? "5200" : "5000";
+      const costName = isEquipmentRental
+        ? "Heavy Plant & Equipment Commercial Rental Charges"
+        : "Direct Construction Materials & Subcontract Cost";
+
       // Ensure standard Chart of Accounts exist
       await Promise.all([
         prisma.account.upsert({
-          where: { accountCode: "5000" },
+          where: { accountCode: costCode },
           update: {},
           create: {
-            accountCode: "5000",
-            accountName: "Direct Construction Materials & Subcontract Cost",
+            accountCode: costCode,
+            accountName: costName,
             type: "EXPENSE",
           },
         }),
@@ -320,6 +336,15 @@ export async function disbursePaymentVoucher(formData: FormData) {
           create: {
             accountCode: "1150",
             accountName: "Input Value Added Tax (VAT 15%) Recoverable",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1300" },
+          update: {},
+          create: {
+            accountCode: "1300",
+            accountName: "Advance Payments to Suppliers, Lessors & Subcontractors",
             type: "ASSET",
           },
         }),
@@ -342,6 +367,15 @@ export async function disbursePaymentVoucher(formData: FormData) {
           },
         }),
         prisma.account.upsert({
+          where: { accountCode: "5050" },
+          update: {},
+          create: {
+            accountCode: "5050",
+            accountName: "Site Operational Contra-Charges & Fuel Deductions",
+            type: "EXPENSE",
+          },
+        }),
+        prisma.account.upsert({
           where: { accountCode: "1000" },
           update: {},
           create: {
@@ -352,10 +386,12 @@ export async function disbursePaymentVoucher(formData: FormData) {
         }),
       ]);
 
-      const costAccount = await prisma.account.findUnique({ where: { accountCode: "5000" } });
+      const costAccount = await prisma.account.findUnique({ where: { accountCode: costCode } });
       const vatAccount = await prisma.account.findUnique({ where: { accountCode: "1150" } });
+      const advanceAccount = await prisma.account.findUnique({ where: { accountCode: "1300" } });
       const whtAccount = await prisma.account.findUnique({ where: { accountCode: "2120" } });
       const retentionAccount = await prisma.account.findUnique({ where: { accountCode: "2130" } });
+      const contraAccount = await prisma.account.findUnique({ where: { accountCode: "5050" } });
       const bankAccount = await prisma.account.findUnique({ where: { accountCode: "1000" } });
 
       glJournalRef = `JV-${voucher.voucherNo}`;
@@ -367,7 +403,7 @@ export async function disbursePaymentVoucher(formData: FormData) {
 
       const journalTransactions: any[] = [];
 
-      // DR: Direct Project Cost (Gross Amount)
+      // DR: Direct Cost / Equipment Rental (Gross Amount)
       if (costAccount && gross > 0) {
         journalTransactions.push(
           prisma.transaction.create({
@@ -395,6 +431,40 @@ export async function disbursePaymentVoucher(formData: FormData) {
               type: "DEBIT",
               amount: vat,
               description: `VAT 15% on ${voucher.voucherNo} (${voucher.payeeName})`,
+              reference: glJournalRef,
+            },
+          })
+        );
+      }
+
+      // CR: Advance Payment Amortization
+      if (advanceAccount && advance > 0) {
+        journalTransactions.push(
+          prisma.transaction.create({
+            data: {
+              accountId: advanceAccount.id,
+              projectId: voucher.projectId || undefined,
+              transactionDate: disbursedAt,
+              type: "CREDIT",
+              amount: advance,
+              description: `Advance Recovery on ${voucher.voucherNo} (${voucher.payeeName})`,
+              reference: glJournalRef,
+            },
+          })
+        );
+      }
+
+      // CR: Operational Contra-Charges & Site Fuel Deductions
+      if (contraAccount && otherDeductions > 0) {
+        journalTransactions.push(
+          prisma.transaction.create({
+            data: {
+              accountId: contraAccount.id,
+              projectId: voucher.projectId || undefined,
+              transactionDate: disbursedAt,
+              type: "CREDIT",
+              amount: otherDeductions,
+              description: `Operational Contra-Charges/Fuel Deductions on ${voucher.voucherNo}`,
               reference: glJournalRef,
             },
           })
@@ -435,7 +505,7 @@ export async function disbursePaymentVoucher(formData: FormData) {
         );
       }
 
-      // CR: Bank Disbursement (Net Payable)
+      // CR: Bank Disbursement (Net Payable Disbursed from CBE)
       if (bankAccount && netPayable > 0) {
         journalTransactions.push(
           prisma.transaction.create({
@@ -444,7 +514,7 @@ export async function disbursePaymentVoucher(formData: FormData) {
               projectId: voucher.projectId || undefined,
               transactionDate: disbursedAt,
               type: "CREDIT",
-              amount: netPayable + advance, // Net + advance recovery balances total
+              amount: netPayable,
               description: `Payment Disbursement for ${voucher.voucherNo} (${voucher.payeeName})`,
               reference: glJournalRef,
             },
@@ -484,11 +554,18 @@ export async function disbursePaymentVoucher(formData: FormData) {
       },
     });
 
+    // Mark any linked Equipment Payment Certificates as PAID
+    await prisma.equipmentPaymentCertificate.updateMany({
+      where: { paymentVoucherId: voucherId },
+      data: { status: "PAID" },
+    });
+
     safeRevalidate("/finance/payables");
     safeRevalidate("/finance/ledger");
     safeRevalidate("/finance/statements");
     safeRevalidate("/finance");
     safeRevalidate("/approvals");
+    safeRevalidate("/equipment/rentals");
 
     return {
       success: true,

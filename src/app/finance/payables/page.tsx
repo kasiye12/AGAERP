@@ -5,12 +5,13 @@ import {
   PayableSubcontractorOption,
   PayableProjectOption,
   PayablePOOption,
+  PayableEPCOption,
 } from "./PayableModals";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountsPayablePage() {
-  const [vouchers, suppliers, subcontractors, projects, purchaseOrders] = await Promise.all([
+  const [vouchers, suppliers, subcontractors, projects, purchaseOrders, unsettledEPCs] = await Promise.all([
     prisma.paymentVoucher.findMany({
       include: {
         project: true,
@@ -63,6 +64,19 @@ export default async function AccountsPayablePage() {
         inventoryTransactions: { where: { voucherType: "GRN" } },
       },
       orderBy: { orderDate: "desc" },
+    }),
+    prisma.equipmentPaymentCertificate.findMany({
+      where: {
+        paymentVoucherId: null,
+      },
+      include: {
+        agreement: {
+          include: {
+            project: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
+      orderBy: { certificateDate: "desc" },
     }),
   ]);
 
@@ -201,6 +215,34 @@ export default async function AccountsPayablePage() {
     })),
   }));
 
+  const payableEPCs: PayableEPCOption[] = unsettledEPCs.map((epc) => ({
+    id: epc.id,
+    certificateNo: epc.certificateNo,
+    certificateDateEth: epc.certificateDateEth,
+    agreementId: epc.agreementId,
+    agreementNo: epc.agreement.agreementNo,
+    lessorName: epc.agreement.vendorOrCustomerName,
+    lessorTin: epc.agreement.vendorOrCustomerTin,
+    equipmentName: epc.agreement.equipmentName,
+    equipmentCode: epc.agreement.equipmentCode,
+    plateNumber: epc.agreement.plateNumber,
+    projectId: epc.agreement.projectId,
+    projectName: epc.agreement.project?.name || null,
+    workingHours: Number(epc.workingHours),
+    agreedHourlyRate: Number(epc.agreedHourlyRate),
+    grossAmount: Number(epc.grossAmount),
+    advanceRecoveryAmount: Number(epc.advanceRecoveryAmount),
+    fuelDeductions: Number(epc.fuelDeductions),
+    otherDeductions: Number(epc.otherDeductions),
+    netBeforeTax: Number(epc.netBeforeTax),
+    vatRate: Number(epc.vatRate),
+    vatAmount: Number(epc.vatAmount),
+    whtRate: Number(epc.whtRate),
+    whtAmount: Number(epc.whtAmount),
+    netPayable: Number(epc.netPayable),
+    status: epc.status,
+  }));
+
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       <PayablesClientView
@@ -209,6 +251,7 @@ export default async function AccountsPayablePage() {
         subcontractors={payableSubcontractors}
         projects={payableProjects}
         purchaseOrders={payablePOs}
+        equipmentPaymentCertificates={payableEPCs}
       />
     </div>
   );
