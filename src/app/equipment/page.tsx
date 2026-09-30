@@ -18,10 +18,21 @@ export default async function EquipmentPage() {
         orderBy: { issueDate: "desc" },
         take: 1,
       },
+      rentalAgreements: {
+        where: { status: "ACTIVE" },
+        orderBy: { agreementDate: "desc" },
+        take: 1,
+        include: {
+          project: {
+            select: { id: true, code: true, name: true, location: true },
+          },
+        },
+      },
       _count: {
         select: {
           deployments: true,
           jobCards: true,
+          rentalAgreements: true,
         },
       },
     },
@@ -58,6 +69,33 @@ export default async function EquipmentPage() {
         }
       : null;
 
+    const activeAg = eq.rentalAgreements[0] || null;
+    const ownershipRole: "OWNED" | "HIRED_IN" | "HIRED_OUT" = activeAg
+      ? (activeAg.agreementType as "HIRED_IN" | "HIRED_OUT")
+      : "OWNED";
+
+    const activeRentalAgreement = activeAg
+      ? {
+          id: activeAg.id,
+          agreementNo: activeAg.agreementNo,
+          agreementType: activeAg.agreementType as "HIRED_IN" | "HIRED_OUT",
+          vendorOrCustomerName: activeAg.vendorOrCustomerName,
+          vendorOrCustomerTin: activeAg.vendorOrCustomerTin,
+          agreedHourlyRate: Number(activeAg.agreedHourlyRate),
+          agreedDailyRate: activeAg.agreedDailyRate ? Number(activeAg.agreedDailyRate) : null,
+          minMonthlyHours: activeAg.minMonthlyHours ? Number(activeAg.minMonthlyHours) : null,
+          advancePaymentAmount: Number(activeAg.advancePaymentAmount),
+          advanceRecoveredAmount: Number(activeAg.advanceRecoveredAmount),
+          advanceRecoveryRatePercent: Number(activeAg.advanceRecoveryRatePercent),
+          fuelMode: activeAg.fuelMode,
+          status: activeAg.status,
+          startDate: activeAg.startDate.toISOString(),
+          endDate: activeAg.endDate ? activeAg.endDate.toISOString() : null,
+          projectName: activeAg.project?.name || null,
+          projectCode: activeAg.project?.code || null,
+        }
+      : null;
+
     return {
       id: eq.id,
       equipmentCode: eq.equipmentCode,
@@ -68,6 +106,8 @@ export default async function EquipmentPage() {
       status: eq.status,
       latestDeployment,
       latestJobCard,
+      activeRentalAgreement,
+      ownershipRole,
       deploymentsCount: eq._count.deployments,
       jobCardsCount: eq._count.jobCards,
     };

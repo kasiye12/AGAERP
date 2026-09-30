@@ -2,9 +2,9 @@ import { prisma } from "../src/lib/prisma";
 import { formatEthiopianDate } from "../src/lib/ethiopianCalendar";
 
 async function main() {
-  console.log("Seeding canonical Equipment Rental Agreement and Payment Certificate...");
+  console.log("Seeding canonical Equipment Rental Agreements and Machines...");
 
-  // 1. Get or create a sample project
+  // 1. Get or create sample project
   let project = await prisma.project.findFirst({
     where: { code: "PRJ-AWASH-01" },
   });
@@ -23,16 +23,45 @@ async function main() {
     });
   }
 
-  // 2. Check if agreement already exists
-  let agreement = await prisma.equipmentRentalAgreement.findUnique({
-    where: { agreementNo: "ERA-2026-0001" },
-  });
-
   const now = new Date();
   const ethDateStr = formatEthiopianDate(now, "short");
 
-  if (!agreement) {
-    agreement = await prisma.equipmentRentalAgreement.create({
+  // 2. Ensure EQ-EXC-RENT-001 (HIRED_IN from Afro-Tsion) exists in Equipment Master
+  let hiredInEq = await prisma.equipment.findUnique({
+    where: { equipmentCode: "EQ-EXC-RENT-001" },
+  });
+
+  if (!hiredInEq) {
+    hiredInEq = await prisma.equipment.create({
+      data: {
+        equipmentCode: "EQ-EXC-RENT-001",
+        name: "Caterpillar 336D Hydraulic Heavy Excavator",
+        category: "Heavy Earthmoving",
+        plateNumber: "3-ET-A48291",
+        status: "DEPLOYED",
+      },
+    });
+    console.log("Created Equipment Asset:", hiredInEq.equipmentCode);
+
+    await prisma.equipmentDeployment.create({
+      data: {
+        equipmentId: hiredInEq.id,
+        projectId: project.id,
+        deployDate: new Date("2026-03-01"),
+        status: "ACTIVE",
+        rentalRate: 2800.0,
+        meterReading: 1365.0,
+      },
+    });
+  }
+
+  // 3. Ensure ERA-2026-0001 (HIRED_IN) is linked to hiredInEq
+  let agreement1 = await prisma.equipmentRentalAgreement.findUnique({
+    where: { agreementNo: "ERA-2026-0001" },
+  });
+
+  if (!agreement1) {
+    agreement1 = await prisma.equipmentRentalAgreement.create({
       data: {
         agreementNo: "ERA-2026-0001",
         agreementDate: now,
@@ -47,25 +76,26 @@ async function main() {
         bankAccount: "1000188923451",
         location: "Awash River Bridge Site, Km 42",
         projectId: project.id,
+        equipmentId: hiredInEq.id,
         equipmentName: "Caterpillar 336D Hydraulic Heavy Excavator",
         equipmentCode: "EQ-EXC-RENT-001",
         plateNumber: "3-ET-A48291",
         chassisNo: "CAT0336DJPR01982",
-        category: "Excavator",
+        category: "Heavy Earthmoving",
         fuelMode: "DRY_LEASE",
         operatorIncluded: true,
         operatorName: "Bekele Megersa (Licensed Heavy Operator)",
-        agreedHourlyRate: 2800.0, // LOCKED CONTRACT RATE
+        agreedHourlyRate: 2800.0,
         agreedDailyRate: 22400.0,
         minMonthlyHours: 150.0,
         overtimeMultiplier: 1.25,
-        advancePaymentAmount: 250000.0, // Total advance paid
-        advanceRecoveryRatePercent: 20.0, // 20% recovered per certificate
-        advanceRecoveredAmount: 61600.0, // 1st certificate amortized 61,600 ETB
+        advancePaymentAmount: 250000.0,
+        advanceRecoveryRatePercent: 20.0,
+        advanceRecoveredAmount: 61600.0,
         mobilizationFee: 45000.0,
         demobilizationFee: 45000.0,
         vatRate: 15.0,
-        whtRate: 2.0, // MoREV Proclamation No. 979/2016 Art. 92
+        whtRate: 2.0,
         status: "ACTIVE",
         startDate: new Date("2026-03-01"),
         endDate: new Date("2026-12-31"),
@@ -75,16 +105,21 @@ async function main() {
         approvedBy: "Solomon Tadesse (General Manager)",
       },
     });
-    console.log("Created Equipment Rental Agreement:", agreement.agreementNo);
+    console.log("Created Agreement:", agreement1.agreementNo);
+  } else if (!agreement1.equipmentId) {
+    await prisma.equipmentRentalAgreement.update({
+      where: { id: agreement1.id },
+      data: { equipmentId: hiredInEq.id },
+    });
+    console.log("Linked ERA-2026-0001 to Equipment ID:", hiredInEq.id);
   }
 
-  // 3. Check if payment certificate exists
+  // 4. Ensure Payment Certificate EPC-2026-0001 exists
   const existingCert = await prisma.equipmentPaymentCertificate.findUnique({
     where: { certificateNo: "EPC-2026-0001" },
   });
 
   if (!existingCert) {
-    // Also create linked Payment Voucher in Accounts Payable
     const voucher = await prisma.paymentVoucher.create({
       data: {
         voucherNo: "PV-2026-0002",
@@ -102,14 +137,14 @@ async function main() {
         description:
           "Equipment Payment Certificate EPC-2026-0001 for CAT 336D Excavator (3-ET-A48291) - Advance Amortized: ETB 61,600.00",
         category: "EQUIPMENT_RENTAL",
-        grossAmount: 308000.0, // 110 hrs * 2,800
+        grossAmount: 308000.0,
         vatRate: 15.0,
         vatAmount: 30660.0,
         totalInvoiceAmount: 338660.0,
-        whtRate: 2.0, // 2% under Proclamation No. 979/2016 Art. 92
+        whtRate: 2.0,
         whtAmount: 4088.0,
         advanceRecovery: 61600.0,
-        otherDeductions: 42000.0, // Fuel deduction (350 L * 120 ETB)
+        otherDeductions: 42000.0,
         netPayable: 230972.0,
         currency: "ETB",
         status: "APPROVED",
@@ -126,7 +161,7 @@ async function main() {
         certificateNo: "EPC-2026-0001",
         certificateDate: now,
         certificateDateEth: ethDateStr,
-        agreementId: agreement.id,
+        agreementId: agreement1.id,
         periodStart: new Date("2026-03-01"),
         periodEnd: new Date("2026-03-15"),
         openingSmu: 1250.0,
@@ -135,7 +170,7 @@ async function main() {
         workingHours: 110.0,
         idleHours: 3.0,
         breakdownHours: 2.0,
-        agreedHourlyRate: 2800.0, // LOCKED CONTRACT RATE
+        agreedHourlyRate: 2800.0,
         grossAmount: 308000.0,
         advanceBalanceBefore: 250000.0,
         advanceRecoveryRatePercent: 20.0,
@@ -145,12 +180,12 @@ async function main() {
         fuelLitersSupplied: 350.0,
         otherDeductions: 0.0,
         deductionRemarks: "350 Liters of Diesel supplied from Awash Site Depot (Coupon #38491)",
-        netBeforeTax: 204400.0, // 308000 - 61600 - 42000
+        netBeforeTax: 204400.0,
         vatRate: 15.0,
         vatAmount: 30660.0,
         whtRate: 2.0,
         whtAmount: 4088.0,
-        netPayable: 230972.0, // 204400 + 30660 - 4088
+        netPayable: 230972.0,
         status: "APPROVED",
         timekeeperName: "Ato Yonas Bekele (Plant Timekeeper)",
         residentEngineerName: "Eng. Dawit Haile (Resident Engineer)",
@@ -159,10 +194,68 @@ async function main() {
         paymentVoucherId: voucher.id,
       },
     });
-    console.log("Created Equipment Payment Certificate:", cert.certificateNo);
+    console.log("Created Payment Certificate:", cert.certificateNo);
   }
 
-  console.log("Seeding completed successfully!");
+  // 5. Ensure ERA-2026-0002 (HIRED_OUT: Commercial Rental to Client Alsam Earthworks) exists for EQ-EXC-001
+  const ownedExcavator = await prisma.equipment.findUnique({
+    where: { equipmentCode: "EQ-EXC-001" },
+  });
+
+  if (ownedExcavator) {
+    let agreement2 = await prisma.equipmentRentalAgreement.findUnique({
+      where: { agreementNo: "ERA-2026-0002" },
+    });
+
+    if (!agreement2) {
+      agreement2 = await prisma.equipmentRentalAgreement.create({
+        data: {
+          agreementNo: "ERA-2026-0002",
+          agreementDate: now,
+          agreementDateEth: ethDateStr,
+          agreementType: "HIRED_OUT",
+          vendorOrCustomerName: "Alsam Earthworks & Paving PLC",
+          vendorOrCustomerTin: "0039182741",
+          licenseNumber: "AA/B/12/991/14",
+          contactPhone: "+251 92 334 1122",
+          contactPerson: "Ato Mulugeta Assefa",
+          bankName: "Dashen Bank SC",
+          bankAccount: "5109823412011",
+          location: "Modjo-Batu Expressway Package 2",
+          projectId: project.id,
+          equipmentId: ownedExcavator.id,
+          equipmentName: ownedExcavator.name,
+          equipmentCode: ownedExcavator.equipmentCode,
+          plateNumber: ownedExcavator.plateNumber,
+          category: "Heavy Earthmoving",
+          fuelMode: "DRY_LEASE",
+          operatorIncluded: true,
+          operatorName: "Teshale Desta (TNT Senior Operator)",
+          agreedHourlyRate: 2400.0,
+          agreedDailyRate: 19200.0,
+          minMonthlyHours: 160.0,
+          overtimeMultiplier: 1.25,
+          advancePaymentAmount: 180000.0,
+          advanceRecoveryRatePercent: 20.0,
+          advanceRecoveredAmount: 36000.0,
+          mobilizationFee: 35000.0,
+          demobilizationFee: 35000.0,
+          vatRate: 15.0,
+          whtRate: 2.0,
+          status: "ACTIVE",
+          startDate: new Date("2026-02-15"),
+          endDate: new Date("2026-11-30"),
+          termsAndConditions:
+            "TNT Machinery Commercial Out-Rental Agreement. Hirer provides dry lease fuel; TNT provides certified operator and preventative maintenance.",
+          preparedBy: "Plant & Equipment Commercial Directorate",
+          approvedBy: "Solomon Tadesse (General Manager)",
+        },
+      });
+      console.log("Created HIRED_OUT Agreement:", agreement2.agreementNo);
+    }
+  }
+
+  console.log("Seeding verified successfully!");
 }
 
 main()

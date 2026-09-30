@@ -157,6 +157,53 @@ export async function createRentalAgreement(
     const now = new Date();
     const ethDateStr = formatEthiopianDate(now, "short");
 
+    let equipmentId = input.equipmentId || null;
+    let equipmentCode = input.equipmentCode?.trim() || null;
+
+    // Automatically resolve or register the machinery in Equipment Master so all rented machines are managed by agreement role
+    if (!equipmentId) {
+      if (equipmentCode) {
+        const existingEq = await prisma.equipment.findUnique({
+          where: { equipmentCode },
+        });
+        if (existingEq) {
+          equipmentId = existingEq.id;
+        }
+      }
+
+      if (!equipmentId) {
+        if (!equipmentCode) {
+          const count = await prisma.equipment.count({
+            where: { equipmentCode: { startsWith: "EQ-RENT-" } },
+          });
+          equipmentCode = `EQ-RENT-${String(count + 1).padStart(3, "0")}`;
+        }
+
+        const newEq = await prisma.equipment.create({
+          data: {
+            equipmentCode,
+            name: input.equipmentName.trim(),
+            category: input.category || "Heavy Machinery",
+            plateNumber: input.plateNumber?.trim() || null,
+            status: input.projectId ? "DEPLOYED" : "AVAILABLE",
+          },
+        });
+        equipmentId = newEq.id;
+
+        if (input.projectId) {
+          await prisma.equipmentDeployment.create({
+            data: {
+              equipmentId: newEq.id,
+              projectId: input.projectId,
+              deployDate: new Date(input.startDate),
+              status: "ACTIVE",
+              rentalRate: input.agreedHourlyRate,
+            },
+          });
+        }
+      }
+    }
+
     const agreement = await prisma.equipmentRentalAgreement.create({
       data: {
         agreementNo,
@@ -172,9 +219,9 @@ export async function createRentalAgreement(
         bankAccount: input.bankAccount?.trim() || null,
         location: input.location?.trim() || null,
         projectId: input.projectId || null,
-        equipmentId: input.equipmentId || null,
+        equipmentId,
         equipmentName: input.equipmentName.trim(),
-        equipmentCode: input.equipmentCode?.trim() || null,
+        equipmentCode,
         plateNumber: input.plateNumber?.trim() || null,
         chassisNo: input.chassisNo?.trim() || null,
         category: input.category || "Heavy Machinery",
@@ -204,6 +251,7 @@ export async function createRentalAgreement(
       },
     });
 
+    revalidatePath("/equipment");
     revalidatePath("/equipment/rentals");
     revalidatePath("/equipment/deployment");
     return { success: true, agreement };

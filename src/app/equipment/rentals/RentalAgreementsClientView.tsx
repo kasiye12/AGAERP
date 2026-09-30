@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Truck,
   FileText,
@@ -48,6 +49,7 @@ export default function RentalAgreementsClientView({
   projects,
   availableEquipment,
 }: RentalAgreementsClientViewProps) {
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<"agreements" | "certificates">("agreements");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -59,6 +61,19 @@ export default function RentalAgreementsClientView({
   const [isIssueCertModalOpen, setIsIssueCertModalOpen] = useState(false);
   const [selectedAgreementForCert, setSelectedAgreementForCert] = useState<string | undefined>(undefined);
   const [viewingCertificate, setViewingCertificate] = useState<SerializedPaymentCertificate | null>(null);
+
+  // Sync from URL search params on mount or param change
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (q) setSearchQuery(q);
+
+    const action = searchParams.get("action");
+    const agreementId = searchParams.get("agreementId");
+    if (action === "new-cert" || agreementId) {
+      if (agreementId) setSelectedAgreementForCert(agreementId);
+      setIsIssueCertModalOpen(true);
+    }
+  }, [searchParams]);
 
   // Executive KPI Aggregations
   const metrics = useMemo(() => {
@@ -83,7 +98,7 @@ export default function RentalAgreementsClientView({
     };
   }, [agreements, certificates]);
 
-  // Filtered Agreements
+  // Filtered Agreements: Universal Multi-Field Search across all properties
   const filteredAgreements = useMemo(() => {
     return agreements.filter((a) => {
       if (statusFilter !== "ALL" && a.status !== statusFilter) return false;
@@ -94,14 +109,47 @@ export default function RentalAgreementsClientView({
         const q = searchQuery.toLowerCase().trim();
         const noMatch = a.agreementNo.toLowerCase().includes(q);
         const nameMatch = a.equipmentName.toLowerCase().includes(q);
+        const codeMatch = (a.equipmentCode || "").toLowerCase().includes(q);
         const plateMatch = (a.plateNumber || "").toLowerCase().includes(q);
+        const chassisMatch = (a.chassisNo || "").toLowerCase().includes(q);
+        const catMatch = (a.category || "").toLowerCase().includes(q);
         const vendorMatch = a.vendorOrCustomerName.toLowerCase().includes(q);
         const tinMatch = (a.vendorOrCustomerTin || "").toLowerCase().includes(q);
+        const licMatch = (a.licenseNumber || "").toLowerCase().includes(q);
+        const contactMatch = (a.contactPerson || "").toLowerCase().includes(q);
+        const phoneMatch = (a.contactPhone || "").toLowerCase().includes(q);
+        const bankMatch = (a.bankName || "").toLowerCase().includes(q) || (a.bankAccount || "").toLowerCase().includes(q);
+        const fuelMatch = (a.fuelMode || "").toLowerCase().includes(q);
+        const typeMatch = (a.agreementType || "").toLowerCase().includes(q);
+        const statusMatch = (a.status || "").toLowerCase().includes(q);
+        const operatorMatch = (a.operatorName || "").toLowerCase().includes(q);
+        const termsMatch = (a.termsAndConditions || "").toLowerCase().includes(q);
         const projMatch = a.project
-          ? a.project.name.toLowerCase().includes(q) || a.project.code.toLowerCase().includes(q)
+          ? a.project.name.toLowerCase().includes(q) ||
+            a.project.code.toLowerCase().includes(q) ||
+            (a.project.location || "").toLowerCase().includes(q)
           : false;
 
-        if (!noMatch && !nameMatch && !plateMatch && !vendorMatch && !tinMatch && !projMatch) {
+        if (
+          !noMatch &&
+          !nameMatch &&
+          !codeMatch &&
+          !plateMatch &&
+          !chassisMatch &&
+          !catMatch &&
+          !vendorMatch &&
+          !tinMatch &&
+          !licMatch &&
+          !contactMatch &&
+          !phoneMatch &&
+          !bankMatch &&
+          !fuelMatch &&
+          !typeMatch &&
+          !statusMatch &&
+          !operatorMatch &&
+          !termsMatch &&
+          !projMatch
+        ) {
           return false;
         }
       }
@@ -110,7 +158,7 @@ export default function RentalAgreementsClientView({
     });
   }, [agreements, statusFilter, fuelModeFilter, agreementTypeFilter, searchQuery]);
 
-  // Filtered Payment Certificates
+  // Filtered Payment Certificates: Universal Multi-Field Search
   const filteredCertificates = useMemo(() => {
     return certificates.filter((c) => {
       if (searchQuery.trim()) {
@@ -118,10 +166,35 @@ export default function RentalAgreementsClientView({
         const certMatch = c.certificateNo.toLowerCase().includes(q);
         const agMatch = (c.agreement?.agreementNo || "").toLowerCase().includes(q);
         const eqMatch = (c.agreement?.equipmentName || "").toLowerCase().includes(q);
+        const codeMatch = (c.agreement?.equipmentCode || "").toLowerCase().includes(q);
         const plateMatch = (c.agreement?.plateNumber || "").toLowerCase().includes(q);
         const vendorMatch = (c.agreement?.vendorOrCustomerName || "").toLowerCase().includes(q);
+        const voucherMatch = (c.paymentVoucherId || "").toLowerCase().includes(q);
+        const timekeeperMatch = (c.timekeeperName || "").toLowerCase().includes(q);
+        const residentEngMatch = (c.residentEngineerName || "").toLowerCase().includes(q);
+        const remarksMatch = (c.remarks || "").toLowerCase().includes(q);
+        const deductionRemarksMatch = (c.deductionRemarks || "").toLowerCase().includes(q);
+        const statusMatch = (c.status || "").toLowerCase().includes(q);
+        const projMatch = c.agreement?.project
+          ? c.agreement.project.name.toLowerCase().includes(q) ||
+            c.agreement.project.code.toLowerCase().includes(q)
+          : false;
 
-        if (!certMatch && !agMatch && !eqMatch && !plateMatch && !vendorMatch) {
+        if (
+          !certMatch &&
+          !agMatch &&
+          !eqMatch &&
+          !codeMatch &&
+          !plateMatch &&
+          !vendorMatch &&
+          !voucherMatch &&
+          !timekeeperMatch &&
+          !residentEngMatch &&
+          !remarksMatch &&
+          !deductionRemarksMatch &&
+          !statusMatch &&
+          !projMatch
+        ) {
           return false;
         }
       }
