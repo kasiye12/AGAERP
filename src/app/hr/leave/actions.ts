@@ -2,6 +2,15 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  LEAVE_REGULATIONS_PROCLAMATION_1156,
+  calculateAnnualLeaveEntitlement,
+  calculateSickLeavePayTiers,
+  calculateTerminationLeavePayout,
+  calculateInpatientAnnualLeaveSuspension,
+  generateLeaveCertificateNumber,
+  validateLeaveApplication,
+} from "@/lib/statutoryLeave";
 
 function safeRevalidate(path: string) {
   try {
@@ -13,13 +22,17 @@ function safeRevalidate(path: string) {
 
 export async function submitLeaveRequest(
   formData: FormData
-): Promise<{ success: boolean; message?: string }> {
+): Promise<{ success: boolean; message?: string; certificateNo?: string }> {
   try {
     const employeeId = (formData.get("employeeId") as string)?.trim();
     const leaveType = (formData.get("leaveType") as string)?.trim() || "ANNUAL";
     const startDateStr = formData.get("startDate") as string;
     const endDateStr = formData.get("endDate") as string;
     const reason = (formData.get("reason") as string)?.trim() || null;
+
+    // Statutory Fields
+    const medicalCertNo = (formData.get("medicalCertNo") as string)?.trim() || null;
+    const hospitalName = (formData.get("hospitalName") as string)?.trim() || null;
 
     if (!employeeId || !startDateStr || !endDateStr) {
       return { success: false, message: "Employee, start date, and end date are required." };
@@ -38,11 +51,75 @@ export async function submitLeaveRequest(
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
-      select: { employeeCode: true, firstName: true, lastName: true, department: true },
+      include: {
+        leaveRequests: {
+          where: { status: "APPROVED" },
+        },
+      },
     });
 
     if (!employee) {
       return { success: false, message: "Selected employee does not exist." };
+    }
+
+    // Compute prior sick days in last 12 months for sick leave tier calculation
+    const oneYearAgo = new Date();
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    let priorSickDays = 0;
+    let priorAnnualDays = 0;
+
+    employee.leaveRequests.forEach((req) => {
+      const s = new Date(req.startDate);
+      const e = new Date(req.endDate);
+      const days = Math.ceil((e.getTime() - s.getTime()) / (1000 * 3600 * 24)) + 1;
+      if (req.leaveType === "SICK" && e >= oneYearAgo) {
+        priorSickDays += days;
+      }
+      if (req.leaveType === "ANNUAL") {
+        priorAnnualDays += days;
+      }
+    });
+
+    const tenure = calculateAnnualLeaveEntitlement(employee.hireDate, startDate);
+    const annualBalanceRemaining = Math.max(0, tenure.statutoryDays - priorAnnualDays);
+
+    // Statutory Validation
+    const validation = validateLeaveApplication(
+      {
+        id: employee.id,
+        gender: employee.gender,
+        hireDate: employee.hireDate,
+        basicSalary: Number(employee.basicSalary),
+      },
+      leaveType,
+      startDate,
+      endDate,
+      {
+        medicalCertNo,
+        hospitalName,
+        priorSickDaysInLast12Months: priorSickDays,
+        annualLeaveBalanceRemaining: annualBalanceRemaining,
+      }
+    );
+
+    if (!validation.isValid) {
+      return {
+        success: false,
+        message: validation.errors.join(" "),
+      };
+    }
+
+    // Sequence for Certificate Number
+    const count = await prisma.leaveRequest.count();
+    const certificateNo = generateLeaveCertificateNumber(count + 1);
+
+    const category = LEAVE_REGULATIONS_PROCLAMATION_1156[leaveType];
+    let payTierBreakdown: string | null = null;
+    if (leaveType === "SICK") {
+      const sickTiers = calculateSickLeavePayTiers(priorSickDays, validation.durationDays, Number(employee.basicSalary));
+      payTierBreakdown = sickTiers.explanation;
+    } else {
+      payTierBreakdown = `${category?.payPercentage || 100}% Statutory Remuneration`;
     }
 
     const leave = await prisma.leaveRequest.create({
@@ -53,6 +130,11 @@ export async function submitLeaveRequest(
         endDate,
         reason,
         status: "PENDING",
+        certificateNo,
+        medicalCertNo,
+        hospitalName,
+        payTierBreakdown,
+        statutoryArticle: category?.legalArticle || "Labour Proclamation No. 1156/2019",
       },
     });
 
@@ -62,12 +144,18 @@ export async function submitLeaveRequest(
         entity: "LeaveRequest",
         entityId: leave.id,
         changes: {
+          certificateNo,
           employee: `${employee.firstName} ${employee.lastName} (${employee.employeeCode})`,
           department: employee.department,
           leaveType,
           startDate: startDateStr,
           endDate: endDateStr,
+          durationDays: validation.durationDays,
           reason,
+          medicalCertNo,
+          hospitalName,
+          payTierBreakdown,
+          warnings: validation.warnings,
         },
       },
     });
@@ -79,7 +167,10 @@ export async function submitLeaveRequest(
 
     return {
       success: true,
-      message: `Leave request submitted successfully for ${employee.firstName} ${employee.lastName}.`,
+      certificateNo,
+      message: `Statutory leave request (${certificateNo}) submitted for ${employee.firstName} ${employee.lastName}.${
+        validation.warnings.length > 0 ? " Note: " + validation.warnings.join(" ") : ""
+      }`,
     };
   } catch (error: any) {
     console.error("Error submitting leave request:", error);
@@ -90,7 +181,8 @@ export async function submitLeaveRequest(
 export async function reviewLeaveRequest(
   id: string,
   status: "APPROVED" | "REJECTED",
-  remarks?: string
+  remarks?: string,
+  reviewerName: string = "HR Manager"
 ): Promise<{ success: boolean; message?: string }> {
   try {
     const leave = await prisma.leaveRequest.findUnique({
@@ -104,7 +196,12 @@ export async function reviewLeaveRequest(
 
     await prisma.leaveRequest.update({
       where: { id },
-      data: { status },
+      data: {
+        status,
+        reviewedBy: reviewerName,
+        reviewedAt: new Date(),
+        remarks: remarks || null,
+      },
     });
 
     // If approved and current date is within the leave range, update employee status to ON_LEAVE
@@ -122,8 +219,10 @@ export async function reviewLeaveRequest(
         entity: "LeaveRequest",
         entityId: id,
         changes: {
+          certificateNo: leave.certificateNo,
           employee: `${leave.employee.firstName} ${leave.employee.lastName}`,
           status,
+          reviewedBy: reviewerName,
           remarks: remarks || null,
         },
       },
@@ -136,11 +235,191 @@ export async function reviewLeaveRequest(
 
     return {
       success: true,
-      message: `Leave request ${status.toLowerCase()} for ${leave.employee.firstName} ${leave.employee.lastName}.`,
+      message: `Leave request ${leave.certificateNo || id} ${status.toLowerCase()} for ${leave.employee.firstName} ${leave.employee.lastName}.`,
     };
   } catch (error: any) {
     console.error("Error reviewing leave request:", error);
     return { success: false, message: error.message || "Failed to review leave request." };
+  }
+}
+
+/**
+ * Suspends an active Annual Leave due to Inpatient Sickness under Ethiopian Labour Proclamation No. 1156/2019 Article 84.
+ * Converts the overlapping hospitalization days to Sick Leave and restores remaining annual leave.
+ */
+export async function suspendAnnualLeaveForInpatientSickness(
+  leaveId: string,
+  hospitalizationStartDateStr: string,
+  hospitalizationEndDateStr: string,
+  medicalCertNo: string,
+  hospitalName: string,
+  justificationNotes?: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const leave = await prisma.leaveRequest.findUnique({
+      where: { id: leaveId },
+      include: { employee: true },
+    });
+
+    if (!leave) {
+      return { success: false, message: "Leave request not found." };
+    }
+
+    if (leave.leaveType !== "ANNUAL") {
+      return { success: false, message: "Article 84 suspension applies strictly to Annual Vacation Leave." };
+    }
+
+    if (leave.status !== "APPROVED") {
+      return { success: false, message: "Only approved annual leaves can be suspended for inpatient hospitalization." };
+    }
+
+    const suspension = calculateInpatientAnnualLeaveSuspension(
+      leave.startDate,
+      leave.endDate,
+      hospitalizationStartDateStr,
+      hospitalizationEndDateStr
+    );
+
+    if (!suspension.isValidSuspension) {
+      return { success: false, message: suspension.explanation };
+    }
+
+    const hospStart = new Date(hospitalizationStartDateStr);
+    const hospEnd = new Date(hospitalizationEndDateStr);
+
+    // Update current annual leave as suspended
+    await prisma.leaveRequest.update({
+      where: { id: leaveId },
+      data: {
+        isSuspended: true,
+        suspendedDate: hospStart,
+        suspensionRemarks: `Article 84 Inpatient Suspension: Hospitalized at ${hospitalName} (Cert #${medicalCertNo}). ${justificationNotes || ""}`,
+      },
+    });
+
+    // Create converted SICK leave for the hospitalization window
+    const count = await prisma.leaveRequest.count();
+    const sickCertNo = generateLeaveCertificateNumber(count + 1);
+
+    await prisma.leaveRequest.create({
+      data: {
+        employeeId: leave.employeeId,
+        leaveType: "SICK",
+        startDate: hospStart,
+        endDate: hospEnd,
+        reason: `Article 84 Inpatient Hospitalization conversion from Annual Leave ${leave.certificateNo || leave.id}. Facility: ${hospitalName}`,
+        status: "APPROVED",
+        certificateNo: sickCertNo,
+        medicalCertNo,
+        hospitalName,
+        payTierBreakdown: "100% Full Wages (Article 86(2)(a) Inpatient)",
+        statutoryArticle: "Article 84 & 85–86",
+        reviewedBy: "Chief Medical Officer / HR Director",
+        reviewedAt: new Date(),
+        remarks: "Approved under Labour Proclamation No. 1156/2019 Article 84.",
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "SUSPEND_ANNUAL_LEAVE_ARTICLE_84",
+        entity: "LeaveRequest",
+        entityId: leaveId,
+        changes: {
+          employee: `${leave.employee.firstName} ${leave.employee.lastName}`,
+          hospitalName,
+          medicalCertNo,
+          hospitalizationDates: `${hospitalizationStartDateStr} to ${hospitalizationEndDateStr}`,
+          convertedSickLeaveCertNo: sickCertNo,
+          suspensionAnalysis: suspension.explanation,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/leave");
+    safeRevalidate("/hr");
+    safeRevalidate(`/hr/employee/${leave.employeeId}`);
+
+    return {
+      success: true,
+      message: `Annual leave successfully suspended under Article 84. ${suspension.explanation} New Sick Leave certificate: ${sickCertNo}.`,
+    };
+  } catch (error: any) {
+    console.error("Error suspending annual leave:", error);
+    return { success: false, message: error.message || "Failed to suspend annual leave." };
+  }
+}
+
+/**
+ * Calculates statutory payout in lieu of unused annual leave upon final employment contract termination under Article 80(2).
+ */
+export async function calculateTerminationLeavePayoutAction(
+  employeeId: string,
+  asOfDateStr?: string
+): Promise<{
+  success: boolean;
+  message?: string;
+  data?: {
+    employeeName: string;
+    employeeCode: string;
+    basicSalary: number;
+    dailyWage: number;
+    tenureYears: number;
+    statutoryQuotaDays: number;
+    annualLeaveTakenDays: number;
+    unusedAccruedDays: number;
+    grossPayout: number;
+    formula: string;
+    legalNotice: string;
+  };
+}> {
+  try {
+    const employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+      include: {
+        leaveRequests: {
+          where: { status: "APPROVED", leaveType: "ANNUAL" },
+        },
+      },
+    });
+
+    if (!employee) {
+      return { success: false, message: "Employee not found." };
+    }
+
+    const asOfDate = asOfDateStr ? new Date(asOfDateStr) : new Date();
+    const tenure = calculateAnnualLeaveEntitlement(employee.hireDate, asOfDate);
+
+    let annualLeaveTakenDays = 0;
+    employee.leaveRequests.forEach((req) => {
+      const s = new Date(req.startDate);
+      const e = new Date(req.endDate);
+      const days = Math.ceil((e.getTime() - s.getTime()) / (1000 * 3600 * 24)) + 1;
+      annualLeaveTakenDays += days;
+    });
+
+    const unusedAccruedDays = Math.max(0, tenure.statutoryDays - annualLeaveTakenDays);
+    const payout = calculateTerminationLeavePayout(Number(employee.basicSalary), unusedAccruedDays);
+
+    return {
+      success: true,
+      data: {
+        employeeName: `${employee.firstName} ${employee.lastName}`,
+        employeeCode: employee.employeeCode,
+        basicSalary: Number(employee.basicSalary),
+        dailyWage: payout.dailyWage,
+        tenureYears: tenure.tenureYears,
+        statutoryQuotaDays: tenure.statutoryDays,
+        annualLeaveTakenDays,
+        unusedAccruedDays,
+        grossPayout: payout.grossPayout,
+        formula: payout.formula,
+        legalNotice: payout.legalCondition,
+      },
+    };
+  } catch (error: any) {
+    console.error("Error calculating termination payout:", error);
+    return { success: false, message: error.message || "Failed to calculate termination payout." };
   }
 }
 
@@ -171,6 +450,7 @@ export async function deleteLeaveRequest(
         entity: "LeaveRequest",
         entityId: id,
         changes: {
+          certificateNo: leave.certificateNo,
           employee: `${leave.employee.firstName} ${leave.employee.lastName}`,
           leaveType: leave.leaveType,
         },

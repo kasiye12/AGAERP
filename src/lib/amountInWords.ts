@@ -226,3 +226,6 @@ export function formatAmountInWordsAm(amount: number): string {
 
   return parts.join(" ") + " ብር ብቻ";
 }
+
+export const formatBirrInWordsEn = formatAmountInWordsEn;
+export const formatBirrInWordsAm = formatAmountInWordsAm;

@@ -21,20 +21,42 @@ import {
   ChevronRight,
   Users,
   Activity,
+  Award,
+  HeartPulse,
+  Baby,
+  Briefcase,
+  DollarSign,
+  Printer,
+  CalendarPlus,
+  BookOpen,
 } from "lucide-react";
 import {
   ApplyLeaveModal,
   ReviewLeaveModal,
   CancelLeaveButton,
+  SuspendAnnualLeaveModal,
+  TerminationPayoutModal,
+  EmployeeOption,
 } from "./LeaveModals";
+import { LeaveRequestCertificateModal, LeaveCertificateData } from "@/components/common/LeaveRequestCertificateModal";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { formatDeterministicDate } from "@/lib/dateUtils";
+import { LEAVE_REGULATIONS_PROCLAMATION_1156 } from "@/lib/statutoryLeave";
 
 export interface SerializedLeave {
   id: string;
+  certificateNo: string;
   employeeId: string;
   employeeCode: string;
   employeeName: string;
+  employeeNameAmharic?: string | null;
   department: string;
+  departmentAmharic?: string | null;
+  position: string;
+  positionAmharic?: string | null;
+  gender?: string | null;
+  hireDate: string;
+  basicSalary: number;
   leaveType: string;
   startDate: string;
   endDate: string;
@@ -42,19 +64,39 @@ export interface SerializedLeave {
   reason: string | null;
   status: string;
   appliedAt: string;
+  // Statutory Fields
+  medicalCertNo?: string | null;
+  hospitalName?: string | null;
+  isSuspended?: boolean;
+  suspendedDate?: string | null;
+  suspensionRemarks?: string | null;
+  payTierBreakdown?: string | null;
+  statutoryArticle?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  remarks?: string | null;
+  annualLeaveDaysTaken: number;
+  sickLeaveDaysTaken: number;
 }
 
 export interface EmployeeLeaveBalance {
   id: string;
   employeeCode: string;
   name: string;
+  nameAmharic?: string | null;
   department: string;
+  departmentAmharic?: string | null;
   position: string;
+  positionAmharic?: string | null;
+  gender?: string | null;
   hireDate: string;
+  basicSalary: number;
   tenureYears: number;
+  completedMonths: number;
   statutoryEntitlement: number;
   annualLeaveDaysTaken: number;
   sickLeaveDaysTaken: number;
+  maternityDaysTaken?: number;
   remainingBalance: number;
 }
 
@@ -69,11 +111,15 @@ export default function LeaveClientView({
   employees,
   departments,
 }: LeaveClientViewProps) {
-  const [activeTab, setActiveTab] = useState<"register" | "ledger" | "roster">("register");
+  const [activeTab, setActiveTab] = useState<"register" | "ledger" | "roster" | "regulations">("register");
   const [searchQuery, setSearchQuery] = useState("");
   const [leaveTypeFilter, setLeaveTypeFilter] = useState("ALL");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+
+  // Certificate Modal State
+  const [selectedCertLeave, setSelectedCertLeave] = useState<LeaveCertificateData | null>(null);
+  const [isCertModalOpen, setIsCertModalOpen] = useState(false);
 
   // KPI Calculations
   const stats = useMemo(() => {
@@ -108,7 +154,9 @@ export default function LeaveClientView({
         l.employeeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
         l.employeeCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
         l.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (l.reason && l.reason.toLowerCase().includes(searchQuery.toLowerCase()));
+        (l.certificateNo && l.certificateNo.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (l.reason && l.reason.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (l.hospitalName && l.hospitalName.toLowerCase().includes(searchQuery.toLowerCase()));
 
       const matchesType = leaveTypeFilter === "ALL" || l.leaveType === leaveTypeFilter;
       const matchesDept = departmentFilter === "ALL" || l.department === departmentFilter;
@@ -128,14 +176,22 @@ export default function LeaveClientView({
         return "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border-purple-300 dark:border-purple-800";
       case "PATERNITY":
         return "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border-teal-300 dark:border-teal-800";
+      case "FAMILY_EVENT":
       case "COMPASSIONATE":
         return "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300 dark:border-amber-800";
+      case "CIVIC_DUTY":
+        return "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800";
+      case "TRAINING":
+        return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800";
       default:
         return "bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-gray-300 border-gray-300 dark:border-slate-700";
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, isSuspended?: boolean) => {
+    if (isSuspended) {
+      return "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-400";
+    }
     switch (status) {
       case "APPROVED":
         return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800";
@@ -146,14 +202,61 @@ export default function LeaveClientView({
     }
   };
 
-  const employeeOptions = useMemo(() => {
+  const employeeOptions: EmployeeOption[] = useMemo(() => {
     return employees.map((e) => ({
       id: e.id,
       employeeCode: e.employeeCode,
       name: e.name,
+      nameAmharic: e.nameAmharic,
       department: e.department,
+      position: e.position,
+      gender: e.gender,
+      hireDate: e.hireDate,
+      basicSalary: e.basicSalary,
+      statutoryQuota: e.statutoryEntitlement,
+      annualLeaveDaysTaken: e.annualLeaveDaysTaken,
+      sickLeaveDaysTaken: e.sickLeaveDaysTaken,
+      remainingAnnualBalance: e.remainingBalance,
     }));
   }, [employees]);
+
+  const handleOpenCertificate = (leave: SerializedLeave) => {
+    setSelectedCertLeave({
+      id: leave.id,
+      certificateNo: leave.certificateNo,
+      appliedAt: leave.appliedAt,
+      employeeId: leave.employeeId,
+      employeeCode: leave.employeeCode,
+      employeeName: leave.employeeName,
+      employeeNameAmharic: leave.employeeNameAmharic,
+      department: leave.department,
+      departmentAmharic: leave.departmentAmharic,
+      position: leave.position,
+      positionAmharic: leave.positionAmharic,
+      gender: leave.gender,
+      hireDate: leave.hireDate,
+      basicSalary: leave.basicSalary,
+      leaveType: leave.leaveType,
+      startDate: leave.startDate,
+      endDate: leave.endDate,
+      durationDays: leave.durationDays,
+      reason: leave.reason,
+      status: leave.status,
+      medicalCertNo: leave.medicalCertNo,
+      hospitalName: leave.hospitalName,
+      isSuspended: leave.isSuspended,
+      suspendedDate: leave.suspendedDate,
+      suspensionRemarks: leave.suspensionRemarks,
+      payTierBreakdown: leave.payTierBreakdown,
+      statutoryArticle: leave.statutoryArticle,
+      reviewedBy: leave.reviewedBy,
+      reviewedAt: leave.reviewedAt,
+      remarks: leave.remarks,
+      annualLeaveDaysTaken: leave.annualLeaveDaysTaken,
+      sickLeaveDaysTaken: leave.sickLeaveDaysTaken,
+    });
+    setIsCertModalOpen(true);
+  };
 
   return (
     <div className="space-y-6">
@@ -164,12 +267,15 @@ export default function LeaveClientView({
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
               Labour Proclamation No. 1156/2019 Articles 76–88
             </span>
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+              MODEL LR-01
+            </span>
           </div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white">
             Statutory Leave & Attendance Administration
           </h1>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Annual vacation accrual calculations, certified medical leaves, 120-day maternity provisions, and absence approvals.
+            Art. 77 tenure quotas (16+ days), Art. 85/86 medical 3-tier pay, Art. 84 inpatient hospital suspension, Art. 88 maternity (120 days), and Art. 80 termination compensation.
           </p>
         </div>
 
@@ -195,7 +301,7 @@ export default function LeaveClientView({
             </span>
           </div>
           <div className="mt-2 text-xs text-gray-500">
-            Site workforce availability: <strong>{stats.availabilityRate}%</strong>
+            Active workforce availability: <strong>{stats.availabilityRate}%</strong>
           </div>
         </div>
 
@@ -211,7 +317,7 @@ export default function LeaveClientView({
             {stats.pendingCount}
           </div>
           <div className="mt-2 text-xs text-gray-500">
-            Requires Project Manager / HR action
+            Requires PM / HR statutory sign-off
           </div>
         </div>
 
@@ -228,11 +334,11 @@ export default function LeaveClientView({
             <span className="text-xs font-normal text-gray-500">Days</span>
           </div>
           <div className="mt-2 text-xs text-gray-500">
-            Cumulatively approved across all sites
+            Authorized across construction sites
           </div>
         </div>
 
-        {/* KPI 4: Compliance Matrix */}
+        {/* KPI 4: Compliance Quotas */}
         <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-teal-600">
@@ -241,7 +347,7 @@ export default function LeaveClientView({
             <ShieldCheck className="w-5 h-5 text-teal-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-teal-600">
-            16+ Days
+            16+ Working Days
           </div>
           <div className="mt-2 text-xs text-gray-500">
             Base 16d + 1d per 2 yrs tenure (Art. 77)
@@ -250,16 +356,17 @@ export default function LeaveClientView({
       </div>
 
       {/* Navigation Tabs */}
-      <div className="border-b border-gray-200 dark:border-slate-800 flex items-center gap-4">
+      <div className="border-b border-gray-200 dark:border-slate-800 flex items-center gap-4 overflow-x-auto">
         {[
-          { id: "register", label: "Active Leave Applications", count: leaves.length },
-          { id: "ledger", label: "Statutory Leave Balances & Accrual", count: employees.length },
-          { id: "roster", label: "Site Duty Handover & Schedule" },
+          { id: "register", label: "Active Leave Applications (የፈቃድ ማመልከቻዎች)", count: leaves.length },
+          { id: "ledger", label: "Statutory Leave Accrual & Balance Ledger (የዓመት ፈቃድ ስሌት)", count: employees.length },
+          { id: "roster", label: "Site Handover & Annual Leave Roster (የጊዜ ሠሌዳ)" },
+          { id: "regulations", label: "Proclamation 1156/2019 Regulatory Hub (ሕጋዊ ማዕቀፍ)" },
         ].map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
-            className={`pb-3 text-xs font-bold transition-colors cursor-pointer border-b-2 flex items-center gap-1.5 ${
+            className={`pb-3 text-xs font-bold transition-colors cursor-pointer border-b-2 flex items-center gap-1.5 whitespace-nowrap ${
               activeTab === tab.id
                 ? "border-blue-600 text-blue-600 dark:text-blue-400"
                 : "border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-white"
@@ -284,7 +391,7 @@ export default function LeaveClientView({
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search by employee name, code, department, or reason..."
+                placeholder="Search by certificate #, employee name, code, hospital, or reason..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -305,13 +412,15 @@ export default function LeaveClientView({
                 onChange={(e) => setLeaveTypeFilter(e.target.value)}
                 className="px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
               >
-                <option value="ALL">All Leave Types</option>
-                <option value="ANNUAL">ANNUAL (Vacation)</option>
-                <option value="SICK">SICK (Medical)</option>
-                <option value="MATERNITY">MATERNITY</option>
-                <option value="PATERNITY">PATERNITY</option>
-                <option value="COMPASSIONATE">COMPASSIONATE</option>
-                <option value="UNPAID">UNPAID</option>
+                <option value="ALL">All Leave Classifications</option>
+                <option value="ANNUAL">ANNUAL (Art. 77: 16+ Days)</option>
+                <option value="SICK">SICK (Art. 85-86: Medical)</option>
+                <option value="MATERNITY">MATERNITY (Art. 88: 120 Days)</option>
+                <option value="PATERNITY">PATERNITY (Art. 81(2): 3 Days)</option>
+                <option value="FAMILY_EVENT">FAMILY_EVENT (Art. 81(1): 3 Days)</option>
+                <option value="CIVIC_DUTY">CIVIC_DUTY (Art. 82: Court/Civic)</option>
+                <option value="TRAINING">TRAINING (Art. 83: Approved)</option>
+                <option value="UNPAID">UNPAID (Art. 81(3))</option>
               </select>
 
               <select
@@ -340,18 +449,18 @@ export default function LeaveClientView({
             </div>
           </div>
 
-          {/* Master Table */}
+          {/* Master Applications Table */}
           <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xs border border-gray-200 dark:border-slate-800 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="min-w-full text-xs text-left divide-y divide-gray-100 dark:divide-slate-800">
                 <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-400 font-semibold uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-4">Applicant Employee</th>
+                    <th className="py-3 px-4">Certificate # & Applicant</th>
                     <th className="py-3 px-3">Department</th>
-                    <th className="py-3 px-3">Leave Classification</th>
+                    <th className="py-3 px-3">Classification</th>
                     <th className="py-3 px-3">Date Range</th>
                     <th className="py-3 px-3 text-center">Duration</th>
-                    <th className="py-3 px-3">Reason / Handover</th>
+                    <th className="py-3 px-3">Reason / Medical Certification</th>
                     <th className="py-3 px-3 text-center">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -360,7 +469,7 @@ export default function LeaveClientView({
                   {filteredLeaves.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-gray-400 italic">
-                        No leave requests found matching your search. Click &quot;Apply for Leave&quot; above.
+                        No leave requests found matching your filter criteria. Click &quot;Apply for Leave&quot; above.
                       </td>
                     </tr>
                   ) : (
@@ -370,19 +479,23 @@ export default function LeaveClientView({
                         className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40 transition-colors"
                       >
                         <td className="py-3 px-4">
+                          <span className="font-mono text-[10px] text-blue-700 dark:text-blue-400 block font-bold">
+                            {leave.certificateNo}
+                          </span>
                           <Link
                             href={`/hr/employee/${leave.employeeId}`}
-                            className="font-bold text-gray-900 dark:text-white hover:text-blue-600 block"
+                            className="font-bold text-gray-900 dark:text-white hover:text-blue-600 block text-xs"
                           >
                             {leave.employeeName}
                           </Link>
                           <span className="text-[10px] text-gray-400 font-mono">
-                            {leave.employeeCode}
+                            {leave.employeeCode} • {leave.gender || "Staff"}
                           </span>
                         </td>
 
                         <td className="py-3 px-3 text-gray-600 dark:text-gray-300">
-                          {leave.department}
+                          <span className="font-semibold block">{leave.department}</span>
+                          <span className="text-[10px] text-gray-400">{leave.position}</span>
                         </td>
 
                         <td className="py-3 px-3">
@@ -392,6 +505,9 @@ export default function LeaveClientView({
                             )}`}
                           >
                             {leave.leaveType}
+                          </span>
+                          <span className="text-[9px] text-slate-400 block mt-0.5 font-mono">
+                            {leave.statutoryArticle || "Proc. 1156/2019"}
                           </span>
                         </td>
 
@@ -405,46 +521,105 @@ export default function LeaveClientView({
                         </td>
 
                         <td className="py-3 px-3 text-center font-bold">
-                          {leave.durationDays} {leave.durationDays === 1 ? "Day" : "Days"}
+                          <span className="text-xs text-slate-900 dark:text-white">
+                            {leave.durationDays} {leave.durationDays === 1 ? "Day" : "Days"}
+                          </span>
                         </td>
 
-                        <td className="py-3 px-3 text-gray-500 max-w-xs truncate">
-                          {leave.reason || "-"}
+                        <td className="py-3 px-3 max-w-xs">
+                          {leave.isSuspended && (
+                            <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-100 text-amber-900 border border-amber-300 mr-1">
+                              Art. 84 Suspended
+                            </span>
+                          )}
+                          <span className="text-gray-600 dark:text-gray-300 text-xs block truncate">
+                            {leave.reason || "-"}
+                          </span>
+                          {leave.medicalCertNo && (
+                            <span className="text-[10px] text-rose-700 dark:text-rose-400 font-mono block">
+                              Cert: {leave.medicalCertNo} ({leave.hospitalName || "Hospital"})
+                            </span>
+                          )}
+                          {leave.payTierBreakdown && (
+                            <span className="text-[9px] text-slate-500 block truncate">
+                              Pay: {leave.payTierBreakdown}
+                            </span>
+                          )}
                         </td>
 
                         <td className="py-3 px-3 text-center">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(
-                              leave.status
+                              leave.status,
+                              leave.isSuspended
                             )}`}
                           >
-                            {leave.status}
+                            {leave.isSuspended ? "SUSPENDED" : leave.status}
                           </span>
                         </td>
 
                         <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            {/* Certificate (Model LR-01) Preview Button */}
+                            <button
+                              onClick={() => handleOpenCertificate(leave)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 rounded-lg border border-blue-200 dark:border-blue-800 transition-colors shadow-xs cursor-pointer"
+                              title="View & Print Official Model LR-01 Certificate"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>Model LR-01</span>
+                            </button>
+
+                            {/* Sickness During Annual Leave Suspension (Art. 84) */}
+                            {leave.status === "APPROVED" && leave.leaveType === "ANNUAL" && !leave.isSuspended && (
+                              <SuspendAnnualLeaveModal
+                                leave={{
+                                  id: leave.id,
+                                  certificateNo: leave.certificateNo,
+                                  employeeName: leave.employeeName,
+                                  startDate: leave.startDate,
+                                  endDate: leave.endDate,
+                                }}
+                              />
+                            )}
+
+                            {/* Review Action for PENDING */}
                             {leave.status === "PENDING" && (
                               <>
-                                <ReviewLeaveModal leave={leave} />
+                                <ReviewLeaveModal
+                                  leave={{
+                                    id: leave.id,
+                                    certificateNo: leave.certificateNo,
+                                    employeeName: leave.employeeName,
+                                    employeeCode: leave.employeeCode,
+                                    department: leave.department,
+                                    leaveType: leave.leaveType,
+                                    startDate: leave.startDate,
+                                    endDate: leave.endDate,
+                                    durationDays: leave.durationDays,
+                                    reason: leave.reason,
+                                    medicalCertNo: leave.medicalCertNo,
+                                    hospitalName: leave.hospitalName,
+                                    payTierBreakdown: leave.payTierBreakdown,
+                                  }}
+                                />
                                 <CancelLeaveButton
                                   leaveId={leave.id}
                                   employeeName={leave.employeeName}
                                 />
                               </>
                             )}
+
+                            {/* Official Amharic Approval Letter Link */}
                             {leave.status === "APPROVED" && (
                               <Link
                                 href={`/hr/letters?employeeId=${leave.employeeId}&template=LEAVE_APPROVAL`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 rounded-lg border border-blue-200 dark:border-blue-800 transition-colors shadow-xs"
-                                title="Generate Official Amharic Leave Approval Letter"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 rounded-lg transition-colors"
+                                title="Amharic Letter"
                               >
-                                <FileText className="w-3.5 h-3.5" />
-                                <span>Approval Letter</span>
+                                <FileText className="w-3 h-3" />
+                                <span>Letter</span>
                               </Link>
-                            )}
-                            {leave.status === "REJECTED" && (
-                              <span className="text-[10px] text-gray-400">Rejected / Archived</span>
                             )}
                           </div>
                         </td>
@@ -465,10 +640,10 @@ export default function LeaveClientView({
             <div>
               <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-blue-600" />
-                Staff Annual Vacation Accrual & Balance Register
+                Staff Annual Vacation Accrual & Balance Register (የዓመት ፈቃድ ስሌትና ቀሪ ሂሳብ)
               </h3>
               <p className="text-xs text-gray-500 mt-0.5">
-                Computed strictly under Ethiopian Labour Proclamation No. 1156/2019 Article 77 (16 Base Days + 1 additional day per 2 years tenure).
+                Computed strictly under Ethiopian Labour Proclamation No. 1156/2019 Article 77: 16 working days after 1st year of service, +1 working day for every additional 2 years of service.
               </p>
             </div>
           </div>
@@ -479,13 +654,14 @@ export default function LeaveClientView({
                 <thead className="bg-gray-50 dark:bg-slate-950 font-semibold uppercase text-gray-600 dark:text-gray-400">
                   <tr>
                     <th className="py-3 px-4">Employee</th>
-                    <th className="py-3 px-3">Dept & Role</th>
+                    <th className="py-3 px-3">Dept & Position</th>
                     <th className="py-3 px-3">Hire Date</th>
                     <th className="py-3 px-3 text-center">Tenure (Yrs)</th>
                     <th className="py-3 px-3 text-center text-blue-600">Statutory Quota (Art. 77)</th>
                     <th className="py-3 px-3 text-center text-amber-600">Annual Taken</th>
-                    <th className="py-3 px-3 text-center text-rose-600">Sick Taken</th>
-                    <th className="py-3 px-4 text-right text-emerald-600 font-bold">Remaining Vacation</th>
+                    <th className="py-3 px-3 text-center text-rose-600">Sick Days (12M)</th>
+                    <th className="py-3 px-3 text-center text-emerald-600 font-bold">Remaining Balance</th>
+                    <th className="py-3 px-4 text-right">Termination Payout</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-800 dark:text-gray-200">
@@ -494,22 +670,25 @@ export default function LeaveClientView({
                       <td className="py-3 px-4">
                         <Link
                           href={`/hr/employee/${emp.id}`}
-                          className="font-bold text-gray-900 dark:text-white hover:text-blue-600"
+                          className="font-bold text-gray-900 dark:text-white hover:text-blue-600 block text-xs"
                         >
                           {emp.name}
                         </Link>
                         <span className="text-[10px] text-gray-400 block font-mono">
-                          {emp.employeeCode}
+                          {emp.employeeCode} • {emp.gender || "Staff"}
                         </span>
                       </td>
 
                       <td className="py-3 px-3">
-                        <span className="font-medium block">{emp.position}</span>
+                        <span className="font-semibold block">{emp.position}</span>
                         <span className="text-[10px] text-gray-400">{emp.department}</span>
                       </td>
 
                       <td className="py-3 px-3 font-mono text-gray-600 dark:text-gray-400">
-                        {emp.hireDate.split("T")[0]}
+                        <div>{emp.hireDate}</div>
+                        <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          {formatEthiopianDate(emp.hireDate, "short")} ዓ.ም
+                        </div>
                       </td>
 
                       <td className="py-3 px-3 text-center font-bold">
@@ -517,7 +696,7 @@ export default function LeaveClientView({
                       </td>
 
                       <td className="py-3 px-3 text-center font-bold text-blue-600 dark:text-blue-400">
-                        {emp.statutoryEntitlement} Days
+                        {emp.statutoryEntitlement} Working Days
                       </td>
 
                       <td className="py-3 px-3 text-center font-semibold text-amber-600 dark:text-amber-400">
@@ -528,8 +707,28 @@ export default function LeaveClientView({
                         {emp.sickLeaveDaysTaken} Days
                       </td>
 
-                      <td className="py-3 px-4 text-right font-black text-sm text-emerald-600 dark:text-emerald-400 font-mono">
+                      <td className="py-3 px-3 text-center font-black text-sm text-emerald-600 dark:text-emerald-400 font-mono">
                         {emp.remainingBalance} Days
+                      </td>
+
+                      <td className="py-3 px-4 text-right">
+                        <TerminationPayoutModal
+                          employee={{
+                            id: emp.id,
+                            employeeCode: emp.employeeCode,
+                            name: emp.name,
+                            nameAmharic: emp.nameAmharic,
+                            department: emp.department,
+                            position: emp.position,
+                            gender: emp.gender,
+                            hireDate: emp.hireDate,
+                            basicSalary: emp.basicSalary,
+                            statutoryQuota: emp.statutoryEntitlement,
+                            annualLeaveDaysTaken: emp.annualLeaveDaysTaken,
+                            sickLeaveDaysTaken: emp.sickLeaveDaysTaken,
+                            remainingAnnualBalance: emp.remainingBalance,
+                          }}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -540,16 +739,16 @@ export default function LeaveClientView({
         </div>
       )}
 
-      {/* TAB 3: Absence Calendar & Handover Roster */}
+      {/* TAB 3: Absence Calendar & Duty Handover Roster */}
       {activeTab === "roster" && (
         <div className="space-y-4">
           <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <Activity className="w-4 h-4 text-indigo-600" />
-              Site Duty Handover & Absence Coverage Roster
+              Annual Leave Schedule & Duty Handover Roster (Articles 78 & 79)
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              Chronological schedule of approved absences to ensure uninterrupted construction project delivery.
+              Statutory annual leave schedule drawn up by employer taking operational site requirements and worker preferences into account. Postponement capped at 2 years maximum.
             </p>
           </div>
 
@@ -559,15 +758,18 @@ export default function LeaveClientView({
               .map((l) => (
                 <div
                   key={l.id}
-                  className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs space-y-2.5"
+                  className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs space-y-3"
                 >
                   <div className="flex items-start justify-between">
                     <div>
+                      <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400 font-bold block">
+                        {l.certificateNo}
+                      </span>
                       <h4 className="text-sm font-bold text-gray-900 dark:text-white">
                         {l.employeeName}
                       </h4>
                       <p className="text-xs text-gray-500">
-                        {l.employeeCode} • {l.department}
+                        {l.employeeCode} • {l.department} ({l.position})
                       </p>
                     </div>
                     <span
@@ -581,7 +783,7 @@ export default function LeaveClientView({
 
                   <div className="p-2.5 bg-gray-50 dark:bg-slate-800/50 rounded-lg text-xs space-y-1">
                     <div className="flex justify-between font-mono">
-                      <span className="text-gray-500">Dates:</span>
+                      <span className="text-gray-500">Scheduled Dates:</span>
                       <span className="font-bold text-gray-900 dark:text-white">
                         {l.startDate} to {l.endDate} ({l.durationDays} Days)
                       </span>
@@ -599,47 +801,94 @@ export default function LeaveClientView({
                       &ldquo;{l.reason}&rdquo;
                     </p>
                   )}
+
+                  <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      Approved By: {l.reviewedBy || "HR Directorate"}
+                    </span>
+                    <button
+                      onClick={() => handleOpenCertificate(l)}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Model LR-01 Certificate</span>
+                    </button>
+                  </div>
                 </div>
               ))}
           </div>
         </div>
       )}
 
-      {/* Statutory Ethiopian Labour Proclamation Matrix Footer */}
-      <div className="rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
-        <div className="flex items-center gap-2 mb-3">
-          <Scale className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900 dark:text-white">
-            Ethiopian Statutory Leave Provisions & Labour Code Framework
-          </h4>
+      {/* TAB 4: Proclamation 1156/2019 Regulatory Hub */}
+      {activeTab === "regulations" && (
+        <div className="space-y-4">
+          <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                  Ethiopian Labour Proclamation No. 1156/2019 Statutory Leave Framework
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Comprehensive legal codified standards governing annual leave, sick leave, maternity protection, and employee paid rest rights.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {Object.values(LEAVE_REGULATIONS_PROCLAMATION_1156).map((reg) => (
+              <div
+                key={reg.code}
+                className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs space-y-2.5"
+              >
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                      {reg.legalArticle}
+                    </span>
+                    <h4 className="text-sm font-black text-gray-900 dark:text-white">
+                      {reg.nameEn}
+                    </h4>
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 font-serif">
+                      {reg.nameAm}
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono">
+                    {reg.payPercentage}% Pay
+                  </span>
+                </div>
+
+                <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  {reg.descriptionEn}
+                </p>
+
+                <div className="p-2.5 bg-slate-50 dark:bg-slate-800/50 rounded-lg text-xs space-y-1">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Statutory Rules & Safeguards:
+                  </span>
+                  <ul className="list-disc list-inside space-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                    {reg.statutoryRules.map((rule, idx) => (
+                      <li key={idx} className="leading-tight">{rule}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-gray-600 dark:text-gray-300">
-          <div className="p-3 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800">
-            <span className="font-bold text-gray-900 dark:text-white block mb-1">
-              Annual Leave Accrual (Art. 77)
-            </span>
-            <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
-              An employee is entitled to an uninterrupted paid annual leave of not less than 16 working days for the first year of service, plus 1 additional working day for every additional 2 years of service.
-            </p>
-          </div>
-          <div className="p-3 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800">
-            <span className="font-bold text-gray-900 dark:text-white block mb-1">
-              Maternity Leave (Art. 88)
-            </span>
-            <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
-              Pregnant employees are entitled to a total of 120 consecutive days of paid maternity leave (30 days pre-natal and 90 days post-natal) with 100% full remuneration.
-            </p>
-          </div>
-          <div className="p-3 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800">
-            <span className="font-bold text-gray-900 dark:text-white block mb-1">
-              Sick & Special Leaves (Art. 81 & 85)
-            </span>
-            <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
-              Certified sick leave up to 6 months: 1st month 100% pay, next 2 months 50% pay, next 3 months unpaid. Bereavement and marriage leaves are granted for 3 consecutive days with pay.
-            </p>
-          </div>
-        </div>
-      </div>
+      )}
+
+      {/* Model LR-01 Certificate Modal Mount */}
+      <LeaveRequestCertificateModal
+        data={selectedCertLeave}
+        isOpen={isCertModalOpen}
+        onClose={() => {
+          setIsCertModalOpen(false);
+          setSelectedCertLeave(null);
+        }}
+      />
     </div>
   );
 }

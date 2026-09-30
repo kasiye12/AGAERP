@@ -1040,13 +1040,26 @@ model LeaveRequest {
   employeeId String
   employee   Employee @relation(fields: [employeeId], references: [id])
 
-  leaveType String // ANNUAL, SICK, MATERNITY, UNPAID
+  leaveType String // ANNUAL, SICK, MATERNITY, PATERNITY, FAMILY_EVENT, CIVIC_DUTY, TRAINING, UNPAID
   startDate DateTime
   endDate   DateTime
   reason    String?
 
-  status    String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  status    String   @default("PENDING") // PENDING, APPROVED, REJECTED, SUSPENDED
   appliedAt DateTime @default(now())
+
+  // Ethiopian Labour Proclamation No. 1156/2019 Statutory Fields
+  certificateNo     String?   // Official Model LR-01 Certificate Number (e.g. LR-2024-001)
+  medicalCertNo     String?   // Certified Doctor/Hospital Certificate No. (Art. 85)
+  hospitalName      String?   // Treating Inpatient Facility (Art. 84 & 85)
+  isSuspended       Boolean   @default(false) // Art. 84 Inpatient Hospitalization suspension
+  suspendedDate     DateTime? // Date annual leave suspended to sick leave
+  suspensionRemarks String?   // Art. 84 Medical Inpatient justification
+  payTierBreakdown  String?   // Exact statutory pay split (100% / 50% / Unpaid)
+  statutoryArticle  String?   // e.g. "Art. 77", "Art. 85-86", "Art. 88", "Art. 81"
+  reviewedBy        String?   // Approving Officer / HR Manager
+  reviewedAt        DateTime? // Decision timestamp
+  remarks           String?   // Management approval/rejection remarks
 }
 
 model TrainingSession {
