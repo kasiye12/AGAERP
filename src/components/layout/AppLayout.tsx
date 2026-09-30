@@ -68,6 +68,7 @@ const navigationGroups = [
     items: [
       { name: 'Heavy Equipment Master', href: '/equipment', icon: Wrench },
       { name: 'Time Tracking & Deployment', href: '/equipment/deployment', icon: Layers },
+      { name: 'Rental Agreements & EPCs', href: '/equipment/rentals', icon: FileText },
       { name: 'Maintenance & Job Cards', href: '/equipment/maintenance', icon: Wrench },
       { name: 'Fleet Dispatch & Waybills', href: '/fleet/dispatch', icon: Truck },
       { name: 'Fleet Overview', href: '/fleet', icon: Truck },

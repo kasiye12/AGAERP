@@ -109,6 +109,7 @@ model Project {
   annualLeaveRosters    AnnualLeaveRoster[]
   paymentVouchers       PaymentVoucher[]
   purchaseRequisitions  PurchaseRequisition[]
+  equipmentRentalAgreements EquipmentRentalAgreement[]
 }
 
 model ProjectPhase {
@@ -353,6 +354,7 @@ model Equipment {
   shiftLogs       EquipmentShiftLog[]
   jobCards        JobCard[]
   fixedAsset      FixedAsset?
+  rentalAgreements EquipmentRentalAgreement[]
 }
 
 model EquipmentDeployment {
@@ -1939,6 +1941,7 @@ model PaymentVoucher {
   updatedAt             DateTime  @updatedAt
 
   withholdingReceipt    WithholdingTaxReceipt?
+  equipmentPaymentCertificates EquipmentPaymentCertificate[]
 
   @@index([projectId])
   @@index([supplierId])
@@ -1981,6 +1984,147 @@ model WithholdingTaxReceipt {
   @@index([receiptDate])
   @@index([remittedToMoREV])
 }
+
+// ==========================================
+// MODULE 16: EQUIPMENT RENTAL AGREEMENTS & PAYMENT CERTIFICATES (ERA / EPC)
+// ==========================================
+model EquipmentRentalAgreement {
+  id                         String    @id @default(uuid())
+  agreementNo                String    @unique // ERA-YYYY-XXXX (Model ERA-01 / የማሽነሪ ኪራይ ውል ስምምነት)
+  agreementDate              DateTime
+  agreementDateEth           String    // e.g. "12/04/2016 ዓ.ም"
+  agreementType              String    @default("HIRED_IN") // HIRED_IN (Rented from Vendor), HIRED_OUT (Rented to Client/Subcontractor)
+
+  // Counterparty Details
+  vendorOrCustomerName       String
+  vendorOrCustomerTin        String?   // 10-digit TIN
+  licenseNumber              String?   // Business/Trade License
+  contactPhone               String?
+  contactPerson              String?
+  bankName                   String?
+  bankAccount                String?
+  location                   String?
+
+  // Project Association
+  projectId                  String?
+  project                    Project?  @relation(fields: [projectId], references: [id])
+
+  // Equipment / Machinery Details
+  equipmentId                String?
+  equipment                  Equipment? @relation(fields: [equipmentId], references: [id])
+  equipmentName              String    // e.g. "Caterpillar 336D Excavator"
+  equipmentCode              String?   // e.g. "EQ-EXC-004"
+  plateNumber                String?   // e.g. "3-ET-A41890"
+  chassisNo                  String?
+  category                   String?   // Excavator, Wheel Loader, Bulldozer, Dump Truck, Grader, Crane
+
+  // Contract Terms & Commercial Conditions
+  fuelMode                   String    @default("DRY_LEASE") // DRY_LEASE (Hirer provides fuel), WET_LEASE (Lessor provides fuel)
+  operatorIncluded           Boolean   @default(true)
+  operatorName               String?
+
+  // Financial Rates (LOCKED on Payment Certificates)
+  agreedHourlyRate           Decimal   @db.Decimal(15, 2) // Contractual rate per hour in ETB
+  agreedDailyRate            Decimal?  @db.Decimal(15, 2) // Optional daily flat rate
+  minMonthlyHours            Decimal?  @default(0.00) @db.Decimal(10, 2) // Minimum guaranteed monthly hours
+  overtimeMultiplier         Decimal?  @default(1.00) @db.Decimal(5, 2) // Multiplier for hours beyond normal shift
+
+  // Advance Payment (የቅድሚያ ክፍያ) & Recovery Tracking
+  advancePaymentAmount       Decimal   @default(0.00) @db.Decimal(15, 2) // Total initial advance paid
+  advanceRecoveryRatePercent Decimal   @default(20.00) @db.Decimal(5, 2) // Deduction percentage per certificate (e.g. 20.00%)
+  advanceRecoveredAmount     Decimal   @default(0.00) @db.Decimal(15, 2) // Cumulative recovered to date
+  mobilizationFee            Decimal?  @default(0.00) @db.Decimal(15, 2)
+  demobilizationFee          Decimal?  @default(0.00) @db.Decimal(15, 2)
+
+  // Tax Configurations
+  vatRate                    Decimal   @default(15.00) @db.Decimal(5, 2)
+  whtRate                    Decimal   @default(2.00) @db.Decimal(5, 2) // MoREV 2% WHT for rental
+
+  status                     String    @default("ACTIVE") // DRAFT, ACTIVE, SUSPENDED, TERMINATED, COMPLETED
+  startDate                  DateTime
+  endDate                    DateTime?
+  termsAndConditions         String?   @db.Text
+  preparedBy                 String
+  approvedBy                 String?
+
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  paymentCertificates        EquipmentPaymentCertificate[]
+
+  @@index([agreementNo])
+  @@index([projectId])
+  @@index([status])
+}
+
+model EquipmentPaymentCertificate {
+  id                         String    @id @default(uuid())
+  certificateNo              String    @unique // EPC-YYYY-XXXX (Model EPC-01 / የማሽነሪ ኪራይ ክፍያ ማረጋገጫ ሰነድ)
+  certificateDate            DateTime
+  certificateDateEth         String    // e.g. "18/04/2016 ዓ.ም"
+
+  agreementId                String
+  agreement                  EquipmentRentalAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+
+  periodStart                DateTime
+  periodEnd                  DateTime
+
+  // SMU / Hour Meter Readings
+  openingSmu                 Decimal   @default(0.00) @db.Decimal(12, 2) // Service Meter Unit at start
+  closingSmu                 Decimal   @default(0.00) @db.Decimal(12, 2) // Service Meter Unit at end
+  totalHours                 Decimal   @default(0.00) @db.Decimal(10, 2) // closing - opening
+  workingHours               Decimal   @default(0.00) @db.Decimal(10, 2) // Billable working hours
+  idleHours                  Decimal   @default(0.00) @db.Decimal(10, 2) // Standby / client idle hours
+  breakdownHours             Decimal   @default(0.00) @db.Decimal(10, 2) // Non-billable breakdown hours
+
+  // Locked Contract Rate (Selected automatically from Agreement)
+  agreedHourlyRate           Decimal   @db.Decimal(15, 2) // Locked from EquipmentRentalAgreement.agreedHourlyRate
+
+  // Gross Earnings
+  grossAmount                Decimal   @db.Decimal(15, 2) // workingHours * agreedHourlyRate
+
+  // Advance Payment Amortization
+  advanceBalanceBefore       Decimal   @default(0.00) @db.Decimal(15, 2) // Remaining advance before this certificate
+  advanceRecoveryRatePercent Decimal   @default(20.00) @db.Decimal(5, 2) // Recovery % applied
+  advanceRecoveryAmount      Decimal   @default(0.00) @db.Decimal(15, 2) // Min(grossAmount * recoveryRate%, advanceBalanceBefore)
+  advanceBalanceAfter        Decimal   @default(0.00) @db.Decimal(15, 2) // Remaining advance after this certificate
+
+  // Operational Deductions
+  fuelDeductions             Decimal   @default(0.00) @db.Decimal(15, 2) // Fuel supplied by hirer to dry-lease equipment
+  fuelLitersSupplied         Decimal?  @default(0.00) @db.Decimal(10, 2)
+  otherDeductions            Decimal   @default(0.00) @db.Decimal(15, 2)
+  deductionRemarks           String?
+
+  // Subtotal Net Before Tax
+  netBeforeTax               Decimal   @db.Decimal(15, 2) // grossAmount - advanceRecoveryAmount - fuelDeductions - otherDeductions
+
+  // Statutory Taxes (Proclamation No. 979/2016 Art. 92 & VAT Proclamation No. 285/2002)
+  vatRate                    Decimal   @default(15.00) @db.Decimal(5, 2)
+  vatAmount                  Decimal   @default(0.00) @db.Decimal(15, 2)
+  whtRate                    Decimal   @default(2.00) @db.Decimal(5, 2)
+  whtAmount                  Decimal   @default(0.00) @db.Decimal(15, 2)
+
+  // Net Disbursable Amount
+  netPayable                 Decimal   @db.Decimal(15, 2) // netBeforeTax + vatAmount - whtAmount
+
+  status                     String    @default("APPROVED") // DRAFT, SUBMITTED, CERTIFIED, APPROVED, PAID, CANCELLED
+  timekeeperName             String?
+  residentEngineerName       String?
+  approvedByName             String?
+  remarks                    String?   @db.Text
+
+  // Automatic Link to Accounts Payable Payment Voucher
+  paymentVoucherId           String?
+  paymentVoucher             PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id])
+
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  @@index([agreementId])
+  @@index([certificateNo])
+  @@index([status])
+}
+
 
 
 

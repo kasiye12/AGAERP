@@ -131,6 +131,7 @@ export function InventoryClientView({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedStore, setSelectedStore] = useState("ALL");
+  const [selectedUom, setSelectedUom] = useState("ALL");
   const [stockHealthFilter, setStockHealthFilter] = useState<"ALL" | "LOW" | "NORMAL" | "OUT">("ALL");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [voucherTypeFilter, setVoucherTypeFilter] = useState("ALL");
@@ -161,11 +162,25 @@ export function InventoryClientView({
     return ["ALL", ...Array.from(set)];
   }, [materials]);
 
+  // Unit of Measures extracted from dataset
+  const uoms = useMemo(() => {
+    const set = new Set<string>();
+    materials.forEach((m) => {
+      if (m.uom) set.add(m.uom);
+    });
+    return ["ALL", ...Array.from(set).sort()];
+  }, [materials]);
+
   // Filtered materials
   const filteredMaterials = useMemo(() => {
     return materials.filter((mat) => {
       // Category filter
       if (selectedCategory !== "ALL" && mat.category !== selectedCategory) {
+        return false;
+      }
+
+      // UoM filter
+      if (selectedUom !== "ALL" && mat.uom !== selectedUom) {
         return false;
       }
 
@@ -185,20 +200,23 @@ export function InventoryClientView({
       if (stockHealthFilter === "LOW" && (totalQty === 0 || totalQty > totalReorder)) return false;
       if (stockHealthFilter === "NORMAL" && totalQty <= totalReorder) return false;
 
-      // Text search
+      // Text search across all fields (code, name, category, uom, depot names)
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const codeMatch = mat.code.toLowerCase().includes(q);
-        const nameMatch = mat.name.toLowerCase().includes(q);
-        const storeMatch = mat.inventory.some((inv) =>
-          inv.store.name.toLowerCase().includes(q)
-        );
-        if (!codeMatch && !nameMatch && !storeMatch) return false;
+        const queryTokens = searchQuery.toLowerCase().trim().split(/\s+/);
+        const code = mat.code.toLowerCase();
+        const name = mat.name.toLowerCase();
+        const category = mat.category.toLowerCase();
+        const uom = mat.uom.toLowerCase();
+        const storeNames = mat.inventory.map((inv) => inv.store.name.toLowerCase()).join(" ");
+
+        const combinedText = `${code} ${name} ${category} ${uom} ${storeNames}`;
+        const allTokensMatch = queryTokens.every((token) => combinedText.includes(token));
+        if (!allTokensMatch) return false;
       }
 
       return true;
     });
-  }, [materials, selectedCategory, selectedStore, stockHealthFilter, searchQuery]);
+  }, [materials, selectedCategory, selectedUom, selectedStore, stockHealthFilter, searchQuery]);
 
   // Filtered transactions
   const filteredTransactions = useMemo(() => {
@@ -856,6 +874,39 @@ export function InventoryClientView({
                   <option value="OUT">Out of Stock</option>
                 </select>
               </div>
+
+              {/* UOM Selector */}
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-gray-500 font-medium">UoM:</span>
+                <select
+                  value={selectedUom}
+                  onChange={(e) => setSelectedUom(e.target.value)}
+                  className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All UoMs</option>
+                  {uoms.filter((u) => u !== "ALL").map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Reset Filters (when any active) */}
+              {(selectedCategory !== "ALL" || selectedStore !== "ALL" || selectedUom !== "ALL" || stockHealthFilter !== "ALL" || searchQuery.trim() !== "") && (
+                <button
+                  onClick={() => {
+                    setSelectedCategory("ALL");
+                    setSelectedStore("ALL");
+                    setSelectedUom("ALL");
+                    setStockHealthFilter("ALL");
+                    setSearchQuery("");
+                  }}
+                  className="px-2.5 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg border border-rose-200 dark:border-rose-900/50 transition-colors"
+                >
+                  Reset Filters
+                </button>
+              )}
 
               {/* View Toggle */}
               <div className="flex items-center rounded-lg border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 p-0.5">

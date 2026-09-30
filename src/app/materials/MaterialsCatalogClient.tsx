@@ -39,6 +39,7 @@ export function MaterialsCatalogClient({ materials, stores }: Props) {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [stockStatusFilter, setStockStatusFilter] = useState("ALL");
+  const [uomFilter, setUomFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
 
   // Executive KPI Calculations
@@ -80,20 +81,23 @@ export function MaterialsCatalogClient({ materials, stores }: Props) {
     }).length;
   }, [materials]);
 
-  const categories = Array.from(new Set(materials.map((m) => m.category)));
+  const categories = Array.from(new Set(materials.map((m) => m.category))).sort();
+  const uoms = Array.from(new Set(materials.map((m) => m.uom))).sort();
 
-  // Filtered Materials
+  // Filtered Materials with all filter dimensions + multi-token text search
   const filteredMaterials = useMemo(() => {
     return materials.filter((mat) => {
-      const q = searchTerm.toLowerCase();
+      const queryTokens = searchTerm.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const combinedText = `${mat.code} ${mat.name} ${mat.category} ${mat.uom}`.toLowerCase();
       const matchesSearch =
-        mat.code.toLowerCase().includes(q) ||
-        mat.name.toLowerCase().includes(q) ||
-        mat.category.toLowerCase().includes(q) ||
-        mat.uom.toLowerCase().includes(q);
+        queryTokens.length === 0 ||
+        queryTokens.every((token) => combinedText.includes(token));
 
       const matchesCat =
         categoryFilter === "ALL" || mat.category === categoryFilter;
+
+      const matchesUom =
+        uomFilter === "ALL" || mat.uom === uomFilter;
 
       const totalQty = (mat.inventory || []).reduce(
         (sum, inv) => sum + Number(inv.quantityOnHand || 0),
@@ -113,9 +117,9 @@ export function MaterialsCatalogClient({ materials, stores }: Props) {
         matchesStock = totalQty <= 0;
       }
 
-      return matchesSearch && matchesCat && matchesStock;
+      return matchesSearch && matchesCat && matchesUom && matchesStock;
     });
-  }, [materials, searchTerm, categoryFilter, stockStatusFilter]);
+  }, [materials, searchTerm, categoryFilter, uomFilter, stockStatusFilter]);
 
   const categoryColor = (category: string) => {
     switch (category) {
@@ -266,12 +270,27 @@ export function MaterialsCatalogClient({ materials, stores }: Props) {
             <option value="OUT_OF_STOCK">Depleted / Zero Stock</option>
           </select>
 
-          {(searchTerm || categoryFilter !== "ALL" || stockStatusFilter !== "ALL") && (
+          {/* Unit of Measure Filter */}
+          <select
+            value={uomFilter}
+            onChange={(e) => setUomFilter(e.target.value)}
+            className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300"
+          >
+            <option value="ALL">All Units (UoM)</option>
+            {uoms.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </select>
+
+          {(searchTerm || categoryFilter !== "ALL" || stockStatusFilter !== "ALL" || uomFilter !== "ALL") && (
             <button
               onClick={() => {
                 setSearchTerm("");
                 setCategoryFilter("ALL");
                 setStockStatusFilter("ALL");
+                setUomFilter("ALL");
               }}
               className="text-xs text-rose-600 hover:text-rose-700 dark:text-rose-400 font-medium"
             >
