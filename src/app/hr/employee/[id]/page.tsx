@@ -36,6 +36,7 @@ import { EmployeeTimesheetCard } from "./EmployeeTimesheetCard";
 import { EmployeeDisciplineCard } from "./EmployeeDisciplineCard";
 import { EmployeeClearanceCard } from "./EmployeeClearanceCard";
 import { EmployeeSafetyIncidentCard } from "./EmployeeSafetyIncidentCard";
+import { EmployeeLeaveRosterCard } from "./EmployeeLeaveRosterCard";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +84,10 @@ export default async function EmployeeFilePage({
       safetyIncidents: {
         include: { project: true },
         orderBy: { incidentDate: "desc" },
+      },
+      annualLeaveRosters: {
+        include: { project: true },
+        orderBy: [{ calendarYear: "desc" }, { scheduledStart: "asc" }],
       },
     },
   });
@@ -763,6 +768,54 @@ export default async function EmployeeFilePage({
           residentEngineerName: si.residentEngineerName,
           status: si.status,
           createdAt: si.createdAt.toISOString(),
+        }))}
+      />
+
+      {/* Annual Leave Roster & Schedule (Model AL-01) */}
+      <EmployeeLeaveRosterCard
+        employee={{
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          nameAmharic: emp.nameAmharic,
+          department: emp.department,
+          departmentAmharic: emp.departmentAmharic,
+          position: emp.position,
+          positionAmharic: emp.positionAmharic,
+          basicSalary: basicSalaryNum,
+        }}
+        rosters={emp.annualLeaveRosters.map((al) => ({
+          id: al.id,
+          rosterNo: al.rosterNo,
+          projectName: al.project?.name || null,
+          calendarYear: al.calendarYear,
+          calendarYearEth: al.calendarYearEth,
+          hireDateSnapshot: al.hireDateSnapshot.toISOString(),
+          tenureYears: al.tenureYears,
+          baseStatutoryDays: al.baseStatutoryDays,
+          serviceIncrementDays: al.serviceIncrementDays,
+          statutoryDays: al.statutoryDays,
+          carriedOverDays: al.carriedOverDays,
+          totalEntitlementDays: al.totalEntitlementDays,
+          staggeredBatch: al.staggeredBatch,
+          scheduledStart: al.scheduledStart.toISOString(),
+          scheduledEnd: al.scheduledEnd.toISOString(),
+          scheduledDurationDays: al.scheduledDurationDays,
+          reliefEmployeeId: al.reliefEmployeeId,
+          reliefEmployeeName: al.reliefEmployeeName,
+          handoverPlan: al.handoverPlan,
+          isPostponed: al.isPostponed,
+          postponementReason: al.postponementReason,
+          postponementJustification: al.postponementJustification,
+          postponedToDate: al.postponedToDate ? al.postponedToDate.toISOString() : null,
+          postponementApprovedBy: al.postponementApprovedBy,
+          consecutivePostponementYears: al.consecutivePostponementYears,
+          status: al.status,
+          supervisorName: al.supervisorName,
+          hrApproverName: al.hrApproverName,
+          remarks: al.remarks,
+          createdAt: al.createdAt.toISOString(),
         }))}
       />
 

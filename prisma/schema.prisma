@@ -104,6 +104,7 @@ model Project {
   disciplinaryRecords   DisciplinaryRecord[]
   clearanceRecords      ClearanceRecord[]
   safetyIncidents       SafetyIncident[]
+  annualLeaveRosters    AnnualLeaveRoster[]
 }
 
 model ProjectPhase {
@@ -325,6 +326,7 @@ model Employee {
   disciplinaryRecords DisciplinaryRecord[]
   clearanceRecords    ClearanceRecord[]
   safetyIncidents     SafetyIncident[]
+  annualLeaveRosters  AnnualLeaveRoster[]
 }
 
 // ==========================================
@@ -1641,6 +1643,65 @@ model SafetyIncident {
   @@index([severity])
   @@index([status])
 }
+
+// ==========================================
+// MODULE 19: STATUTORY ANNUAL LEAVE ROSTER & SCHEDULING
+// Under Ethiopian Labour Proclamation No. 1156/2019 Articles 78, 79 & 83
+// ==========================================
+model AnnualLeaveRoster {
+  id                          String    @id @default(uuid())
+  rosterNo                    String    @unique // Official Model AL-01 Identifier: AL-YYYY-XXXX
+  employeeId                  String
+  employee                    Employee  @relation(fields: [employeeId], references: [id])
+  projectId                   String?
+  project                     Project?  @relation(fields: [projectId], references: [id])
+
+  calendarYear                Int       // e.g. 2024, 2025
+  calendarYearEth             String    // e.g. "2016/2017 ዓ.ም"
+  department                  String
+
+  // Statutory Entitlement Assessment (Art. 77)
+  hireDateSnapshot            DateTime
+  tenureYears                 Int
+  baseStatutoryDays           Int       @default(16) // 16 working days minimum
+  serviceIncrementDays        Int       @default(0)  // 1 day per 2 additional years
+  statutoryDays               Int       // base + increment
+  carriedOverDays             Int       @default(0)  // Art. 79 Postponed from prior year
+  totalEntitlementDays        Int       // statutoryDays + carriedOverDays
+
+  // Staggered Schedule & Handover Relief
+  staggeredBatch              String    @default("BATCH_Q1") // BATCH_Q1, BATCH_Q2, BATCH_Q3, BATCH_Q4
+  scheduledStart              DateTime
+  scheduledEnd                DateTime
+  scheduledDurationDays       Int
+  reliefEmployeeId            String?
+  reliefEmployeeName          String?
+  handoverPlan                String?   @db.Text
+
+  // Postponement Telemetry under Article 79
+  isPostponed                 Boolean   @default(false)
+  postponementReason          String?   // OPERATIONAL_REQUIREMENT, EMPLOYEE_REQUEST
+  postponementJustification   String?   @db.Text
+  postponedToDate             DateTime?
+  postponementApprovedBy      String?
+  consecutivePostponementYears Int      @default(0) // Statutory maximum 2 years limit check
+
+  // Approvals & Workflow Status
+  status                      String    @default("DRAFT_PROPOSED") // DRAFT_PROPOSED, SUPERVISOR_ENDORSED, HR_APPROVED, COMPLETED_TAKEN, POSTPONED
+  supervisorName              String?
+  hrApproverName              String?
+  remarks                     String?   @db.Text
+
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([projectId])
+  @@index([calendarYear])
+  @@index([staggeredBatch])
+  @@index([status])
+}
+
 
 
 

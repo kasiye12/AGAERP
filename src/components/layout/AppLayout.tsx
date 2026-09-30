@@ -36,6 +36,7 @@ import {
   Gavel,
   Award,
   Clock,
+  Calendar,
 } from 'lucide-react';
 
 const navigationGroups = [
@@ -102,6 +103,7 @@ const navigationGroups = [
       { name: 'Timesheet & Overtime', href: '/hr/timesheet', icon: Clock },
       { name: 'Payroll Processing', href: '/hr/payroll', icon: Wallet },
       { name: 'Leave Management', href: '/hr/leave', icon: Users },
+      { name: 'Leave Roster (AL-01)', href: '/hr/leave/roster', icon: Calendar },
       { name: 'Disciplinary & Conduct', href: '/hr/discipline', icon: Gavel },
       { name: 'Clearance & Exit (TC-01)', href: '/hr/clearance', icon: Award },
       { name: 'Recruitment & Onboarding', href: '/hr/recruitment', icon: Users },

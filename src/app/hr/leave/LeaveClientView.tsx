@@ -29,6 +29,7 @@ import {
   Printer,
   CalendarPlus,
   BookOpen,
+  Palmtree,
 } from "lucide-react";
 import {
   ApplyLeaveModal,
@@ -280,6 +281,13 @@ export default function LeaveClientView({
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Link
+            href="/hr/leave/roster"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors shadow-xs"
+          >
+            <Palmtree className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Annual Roster (Model AL-01)</span>
+          </Link>
           <ApplyLeaveModal employees={employeeOptions} />
         </div>
       </div>
