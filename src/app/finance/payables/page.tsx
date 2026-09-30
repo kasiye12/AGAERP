@@ -17,6 +17,19 @@ export default async function AccountsPayablePage() {
         supplier: true,
         subContractor: true,
         withholdingReceipt: true,
+        equipmentPaymentCertificates: {
+          include: {
+            agreement: {
+              select: {
+                agreementNo: true,
+                equipmentName: true,
+                equipmentCode: true,
+                plateNumber: true,
+                agreedHourlyRate: true,
+              },
+            },
+          },
+        },
       },
       orderBy: { voucherDate: "desc" },
     }),
@@ -173,6 +186,19 @@ export default async function AccountsPayablePage() {
           certifiedBy: v.withholdingReceipt.certifiedBy,
         }
       : null,
+    equipmentPaymentCertificates: v.equipmentPaymentCertificates.map((epc) => ({
+      id: epc.id,
+      certificateNo: epc.certificateNo,
+      certificateDateEth: epc.certificateDateEth,
+      agreementNo: epc.agreement.agreementNo,
+      equipmentName: epc.agreement.equipmentName,
+      equipmentCode: epc.agreement.equipmentCode,
+      plateNumber: epc.agreement.plateNumber,
+      workingHours: Number(epc.workingHours),
+      agreedHourlyRate: Number(epc.agreedHourlyRate),
+      advanceRecoveryAmount: Number(epc.advanceRecoveryAmount),
+      netPayable: Number(epc.netPayable),
+    })),
   }));
 
   return (

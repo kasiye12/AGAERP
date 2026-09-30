@@ -658,9 +658,13 @@ export default function RentalAgreementsClientView({
                       className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <td className="p-3">
-                        <span className="font-bold font-mono text-blue-700 dark:text-blue-400 block">
-                          {cert.certificateNo}
-                        </span>
+                        <Link
+                          href={`/equipment/rentals/certificates/${cert.id}`}
+                          className="font-bold font-mono text-blue-700 dark:text-blue-400 hover:underline inline-flex items-center gap-1 group"
+                        >
+                          <span>{cert.certificateNo}</span>
+                          <ExternalLink className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100" />
+                        </Link>
                         <span className="text-[10px] text-slate-400 block">
                           {cert.certificateDateEth}
                         </span>
@@ -730,12 +734,22 @@ export default function RentalAgreementsClientView({
                       </td>
 
                       <td className="p-3 text-right">
-                        <button
-                          onClick={() => setViewingCertificate(cert)}
-                          className="px-2.5 py-1 text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded border border-slate-300 dark:border-slate-700 transition-colors cursor-pointer flex items-center gap-1 ml-auto"
-                        >
-                          <Printer className="w-3 h-3" /> EPC-01
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                          <Link
+                            href={`/equipment/rentals/certificates/${cert.id}`}
+                            className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-800 transition-colors inline-flex items-center gap-1 shadow-2xs"
+                            title="Open dedicated printable Model EPC-01 certificate"
+                          >
+                            <FileText className="w-3 h-3" /> View / Print
+                          </Link>
+                          <button
+                            onClick={() => setViewingCertificate(cert)}
+                            className="px-2 py-1 text-[11px] font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded border border-slate-300 dark:border-slate-700 transition-colors cursor-pointer inline-flex items-center gap-1"
+                            title="Open quick print modal"
+                          >
+                            <Printer className="w-3 h-3" /> Modal
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

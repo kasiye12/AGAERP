@@ -26,6 +26,7 @@ import {
   DollarSign,
   Briefcase,
   Layers,
+  Truck,
 } from "lucide-react";
 import {
   NewPaymentVoucherModal,
@@ -117,6 +118,20 @@ export interface SerializedPaymentVoucher {
     morevBatchRef?: string | null;
     certifiedBy: string;
   } | null;
+
+  equipmentPaymentCertificates?: {
+    id: string;
+    certificateNo: string;
+    certificateDateEth: string;
+    agreementNo: string;
+    equipmentName: string;
+    equipmentCode?: string | null;
+    plateNumber?: string | null;
+    workingHours: number;
+    agreedHourlyRate: number;
+    advanceRecoveryAmount: number;
+    netPayable: number;
+  }[];
 }
 
 interface PayablesClientViewProps {
@@ -157,7 +172,16 @@ export default function PayablesClientView({
         (v.invoiceRef && v.invoiceRef.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (v.poNumber && v.poNumber.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (v.ipcNumber && v.ipcNumber.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        v.description.toLowerCase().includes(searchQuery.toLowerCase());
+        v.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (v.equipmentPaymentCertificates &&
+          v.equipmentPaymentCertificates.some(
+            (epc) =>
+              epc.certificateNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              epc.agreementNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              epc.equipmentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              (epc.equipmentCode && epc.equipmentCode.toLowerCase().includes(searchQuery.toLowerCase())) ||
+              (epc.plateNumber && epc.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()))
+          ));
 
       const matchesStatus = statusFilter === "ALL" || v.status === statusFilter;
       const matchesCategory = categoryFilter === "ALL" || v.category === categoryFilter;
@@ -513,6 +537,21 @@ export default function PayablesClientView({
                             <div className="text-[10px] text-slate-500 truncate max-w-[130px] mt-0.5">
                               {v.projectName || "General Operations"}
                             </div>
+                            {v.equipmentPaymentCertificates && v.equipmentPaymentCertificates.length > 0 && (
+                              <div className="mt-1 space-y-0.5">
+                                {v.equipmentPaymentCertificates.map((epc) => (
+                                  <Link
+                                    key={epc.id}
+                                    href={`/equipment/rentals/certificates/${epc.id}`}
+                                    className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-blue-700 hover:text-blue-900 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1 py-0.5 rounded border border-blue-200 dark:border-blue-900 transition-colors"
+                                    title={`View Model EPC-01: ${epc.certificateNo} (${epc.equipmentName})`}
+                                  >
+                                    <Truck className="w-2.5 h-2.5 text-blue-600" />
+                                    <span>{epc.certificateNo}</span>
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-3 text-right">
                             <div className="font-bold text-slate-900 dark:text-white">
@@ -591,6 +630,18 @@ export default function PayablesClientView({
                                   <FileText className="w-3 h-3" />
                                   <span>WHT</span>
                                 </button>
+                              )}
+
+                              {/* Equipment Payment Certificate Link Button */}
+                              {v.equipmentPaymentCertificates && v.equipmentPaymentCertificates.length > 0 && (
+                                <Link
+                                  href={`/equipment/rentals/certificates/${v.equipmentPaymentCertificates[0].id}`}
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded transition-colors shadow-xs"
+                                  title={`Open Model EPC-01 Equipment Payment Certificate (${v.equipmentPaymentCertificates[0].certificateNo})`}
+                                >
+                                  <Truck className="w-3 h-3" />
+                                  <span>EPC</span>
+                                </Link>
                               )}
 
                               {v.status === "DRAFT" && <DeleteVoucherButton voucherId={v.id} />}
