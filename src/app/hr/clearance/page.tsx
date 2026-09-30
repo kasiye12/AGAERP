@@ -55,6 +55,28 @@ export default async function ClearancePage() {
     }),
   ]);
 
+  const sanitizedRecords = records.map((rec) => ({
+    ...rec,
+    tenureYears: Number(rec.tenureYears),
+    dailyWage: Number(rec.dailyWage),
+    severanceDays: Number(rec.severanceDays),
+    severancePay: Number(rec.severancePay),
+    unusedLeaveDays: Number(rec.unusedLeaveDays),
+    unusedLeavePayout: Number(rec.unusedLeavePayout),
+    noticePay: Number(rec.noticePay),
+    grossTerminalBenefit: Number(rec.grossTerminalBenefit),
+    deductions: Number(rec.deductions),
+    netTerminalPay: Number(rec.netTerminalPay),
+    hireDateSnapshot: rec.hireDateSnapshot.toISOString(),
+    terminationDate: rec.terminationDate.toISOString(),
+    disbursedAt: rec.disbursedAt ? rec.disbursedAt.toISOString() : null,
+    createdAt: rec.createdAt.toISOString(),
+    employee: {
+      ...rec.employee,
+      basicSalary: Number(rec.employee.basicSalary),
+    },
+  }));
+
   const sanitizedEmployees = employees.map((emp) => ({
     id: emp.id,
     employeeCode: emp.employeeCode,
@@ -69,7 +91,7 @@ export default async function ClearancePage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
       <ClearanceClientView
-        records={records as any}
+        records={sanitizedRecords as any}
         employees={sanitizedEmployees}
         projects={projects}
       />

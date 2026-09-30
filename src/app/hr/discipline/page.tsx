@@ -56,6 +56,15 @@ export default async function DisciplinaryPage() {
     }),
   ]);
 
+  const sanitizedRecords = records.map((rec) => ({
+    ...rec,
+    fineAmount: rec.fineAmount ? Number(rec.fineAmount) : null,
+    employee: {
+      ...rec.employee,
+      basicSalary: Number(rec.employee.basicSalary),
+    },
+  }));
+
   const sanitizedEmployees = employees.map((emp) => ({
     ...emp,
     basicSalary: Number(emp.basicSalary),
@@ -64,7 +73,7 @@ export default async function DisciplinaryPage() {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
       <DisciplineClientView
-        records={records as any}
+        records={sanitizedRecords as any}
         employees={sanitizedEmployees}
         projects={projects}
       />
