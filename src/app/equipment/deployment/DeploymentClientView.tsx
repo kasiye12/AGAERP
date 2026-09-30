@@ -97,6 +97,23 @@ export interface SerializedDeployment {
     category: string;
     plateNumber: string | null;
     status: string;
+    ownershipRole?: "OWNED" | "HIRED_IN" | "HIRED_OUT";
+    activeRentalAgreement?: {
+      id: string;
+      agreementNo: string;
+      agreementType: "HIRED_IN" | "HIRED_OUT";
+      vendorOrCustomerName: string;
+      vendorOrCustomerTin?: string | null;
+      agreedHourlyRate: number;
+      agreedDailyRate?: number | null;
+      advancePaymentAmount: number;
+      advanceRecoveredAmount: number;
+      advanceRecoveryRatePercent: number;
+      fuelMode: string;
+      status: string;
+      startDate: string;
+      endDate?: string | null;
+    } | null;
   };
   project: {
     id: string;
@@ -246,13 +263,23 @@ export default function DeploymentClientView({
   const filteredDeployments = useMemo(() => {
     return initialDeployments.filter((dep) => {
       // Search matching
+      const role = dep.equipment.ownershipRole || (dep.rentalRate && Number(dep.rentalRate) > 0 ? "HIRED_IN" : "OWNED");
+      const isCommercial = (dep.rentalRate !== null && Number(dep.rentalRate) > 0) || role !== "OWNED";
+
       const matchesSearch =
         dep.equipment.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         dep.equipment.equipmentCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (dep.equipment.plateNumber || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
         dep.project.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         dep.project.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (dep.project.location || "").toLowerCase().includes(searchTerm.toLowerCase());
+        (dep.project.location || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        role.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (dep.equipment.activeRentalAgreement?.agreementNo || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (dep.equipment.activeRentalAgreement?.vendorOrCustomerName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (dep.equipment.activeRentalAgreement?.vendorOrCustomerTin || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (dep.customerName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (dep.customerTin || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (dep.operatorName || "").toLowerCase().includes(searchTerm.toLowerCase());
 
       // Status
       const matchesStatus =
@@ -267,10 +294,12 @@ export default function DeploymentClientView({
       const matchesProject =
         projectFilter === "ALL" || dep.projectId === projectFilter;
 
-      // Rental Type
-      const isCommercial = dep.rentalRate !== null && Number(dep.rentalRate) > 0;
+      // Rental / Agreement Role Type
       const matchesRental =
         rentalFilter === "ALL" ||
+        (rentalFilter === "OWNED" && role === "OWNED") ||
+        (rentalFilter === "HIRED_IN" && role === "HIRED_IN") ||
+        (rentalFilter === "HIRED_OUT" && role === "HIRED_OUT") ||
         (rentalFilter === "COMMERCIAL" && isCommercial) ||
         (rentalFilter === "INTERNAL" && !isCommercial);
 
@@ -765,15 +794,18 @@ export default function DeploymentClientView({
               ))}
             </select>
 
-            {/* Rental Filter */}
+            {/* Rental & Agreement Role Filter */}
             <select
               value={rentalFilter}
               onChange={(e) => setRentalFilter(e.target.value)}
               className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
             >
-              <option value="ALL">All Lease Types</option>
-              <option value="INTERNAL">Internal Cost Center</option>
-              <option value="COMMERCIAL">Commercial Subcontract Lease</option>
+              <option value="ALL">All Ownership Roles / Leases</option>
+              <option value="OWNED">Company Owned Assets (Internal)</option>
+              <option value="HIRED_IN">Hired-In Leased (External Lessor)</option>
+              <option value="HIRED_OUT">Hired-Out Commercial (Client Lease)</option>
+              <option value="COMMERCIAL">Any Commercial Lease</option>
+              <option value="INTERNAL">Internal Operations</option>
             </select>
 
             {(searchTerm || categoryFilter !== "ALL" || projectFilter !== "ALL" || rentalFilter !== "ALL") && (
@@ -862,6 +894,34 @@ export default function DeploymentClientView({
                                 <span>&bull;</span>
                                 <span>{dep.equipment.category}</span>
                               </div>
+                              {dep.equipment.ownershipRole && (
+                                <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider ${
+                                      dep.equipment.ownershipRole === "OWNED"
+                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                                        : dep.equipment.ownershipRole === "HIRED_IN"
+                                        ? "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-300 dark:border-purple-800"
+                                        : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                                    }`}
+                                  >
+                                    {dep.equipment.ownershipRole === "OWNED"
+                                      ? "Owned"
+                                      : dep.equipment.ownershipRole === "HIRED_IN"
+                                      ? "Hired-In"
+                                      : "Hired-Out"}
+                                  </span>
+                                  {dep.equipment.activeRentalAgreement && (
+                                    <Link
+                                      href={`/equipment/rentals?tab=agreements&search=${encodeURIComponent(dep.equipment.activeRentalAgreement.agreementNo)}`}
+                                      className="font-mono text-[9px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1 py-0.2 rounded border border-blue-200 dark:border-blue-900 hover:underline inline-flex items-center gap-0.5"
+                                      title={`Agreement ${dep.equipment.activeRentalAgreement.agreementNo} (${dep.equipment.activeRentalAgreement.vendorOrCustomerName})`}
+                                    >
+                                      <span>{dep.equipment.activeRentalAgreement.agreementNo}</span>
+                                    </Link>
+                                  )}
+                                </div>
+                              )}
                             </td>
 
                             <td className="py-3.5 px-4">
@@ -1023,6 +1083,25 @@ export default function DeploymentClientView({
                                 {dep.equipment.plateNumber || "N/A"}
                               </span>
                             </p>
+                            {dep.equipment.ownershipRole && (
+                              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                                    dep.equipment.ownershipRole === "OWNED"
+                                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                                      : dep.equipment.ownershipRole === "HIRED_IN"
+                                      ? "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-300 dark:border-purple-800"
+                                      : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                                  }`}
+                                >
+                                  {dep.equipment.ownershipRole === "OWNED"
+                                    ? "Company Owned Asset"
+                                    : dep.equipment.ownershipRole === "HIRED_IN"
+                                    ? "Hired-In Leased (Vendor)"
+                                    : "Hired-Out Commercial (Client)"}
+                                </span>
+                              </div>
+                            )}
                           </div>
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                             {dep.status}
@@ -1070,6 +1149,46 @@ export default function DeploymentClientView({
                             )}
                           </div>
                         </div>
+
+                        {dep.equipment.activeRentalAgreement && (
+                          <div className="mt-2.5 p-2.5 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-900/60 space-y-1.5 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-bold text-blue-900 dark:text-blue-300 flex items-center gap-1">
+                                <FileText className="w-3 h-3" />
+                                <span>ERA Agreement:</span>
+                              </span>
+                              <Link
+                                href={`/equipment/rentals?tab=agreements&search=${encodeURIComponent(dep.equipment.activeRentalAgreement.agreementNo)}`}
+                                className="font-mono text-[10px] font-bold text-blue-700 dark:text-blue-400 hover:underline"
+                              >
+                                {dep.equipment.activeRentalAgreement.agreementNo}
+                              </Link>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-gray-500 dark:text-gray-400">Partner:</span>
+                              <span className="font-semibold text-gray-800 dark:text-gray-200 truncate max-w-[150px]">
+                                {dep.equipment.activeRentalAgreement.vendorOrCustomerName}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="text-gray-500 dark:text-gray-400">Locked Rate:</span>
+                              <span className="font-mono font-bold text-amber-700 dark:text-amber-400">
+                                {Number(dep.equipment.activeRentalAgreement.agreedHourlyRate).toLocaleString()} ETB/hr
+                              </span>
+                            </div>
+                            <div className="pt-1 border-t border-blue-200/60 dark:border-blue-900/40 flex items-center justify-between">
+                              <span className="text-[9px] text-gray-500">
+                                {dep.equipment.activeRentalAgreement.fuelMode}
+                              </span>
+                              <Link
+                                href={`/equipment/rentals?action=new-cert&agreementId=${dep.equipment.activeRentalAgreement.id}`}
+                                className="text-[10px] font-bold text-blue-700 hover:text-blue-800 dark:text-blue-300 hover:underline"
+                              >
+                                + Issue EPC &rarr;
+                              </Link>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex flex-wrap justify-end gap-1.5">

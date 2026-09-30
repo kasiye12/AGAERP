@@ -9,7 +9,15 @@ export default async function EquipmentDeploymentPage() {
     prisma.equipmentDeployment.findMany({
       orderBy: { deployDate: "desc" },
       include: {
-        equipment: true,
+        equipment: {
+          include: {
+            rentalAgreements: {
+              where: { status: "ACTIVE" },
+              orderBy: { agreementDate: "desc" },
+              take: 1,
+            },
+          },
+        },
         project: true,
       },
     }),
@@ -65,14 +73,42 @@ export default async function EquipmentDeploymentPage() {
     fuelBurnRate: dep.fuelBurnRate ? Number(dep.fuelBurnRate) : null,
     totalTrips: dep.totalTrips ?? 0,
     totalKm: dep.totalKm ? Number(dep.totalKm) : null,
-    equipment: {
-      id: dep.equipment.id,
-      equipmentCode: dep.equipment.equipmentCode,
-      name: dep.equipment.name,
-      category: dep.equipment.category,
-      plateNumber: dep.equipment.plateNumber,
-      status: dep.equipment.status,
-    },
+    equipment: (() => {
+      const activeAg = dep.equipment.rentalAgreements?.[0] || null;
+      const ownershipRole: "OWNED" | "HIRED_IN" | "HIRED_OUT" = activeAg
+        ? (activeAg.agreementType as "HIRED_IN" | "HIRED_OUT")
+        : "OWNED";
+
+      const activeRentalAgreement = activeAg
+        ? {
+            id: activeAg.id,
+            agreementNo: activeAg.agreementNo,
+            agreementType: activeAg.agreementType as "HIRED_IN" | "HIRED_OUT",
+            vendorOrCustomerName: activeAg.vendorOrCustomerName,
+            vendorOrCustomerTin: activeAg.vendorOrCustomerTin,
+            agreedHourlyRate: Number(activeAg.agreedHourlyRate),
+            agreedDailyRate: activeAg.agreedDailyRate ? Number(activeAg.agreedDailyRate) : null,
+            advancePaymentAmount: Number(activeAg.advancePaymentAmount),
+            advanceRecoveredAmount: Number(activeAg.advanceRecoveredAmount),
+            advanceRecoveryRatePercent: Number(activeAg.advanceRecoveryRatePercent),
+            fuelMode: activeAg.fuelMode,
+            status: activeAg.status,
+            startDate: activeAg.startDate.toISOString(),
+            endDate: activeAg.endDate ? activeAg.endDate.toISOString() : null,
+          }
+        : null;
+
+      return {
+        id: dep.equipment.id,
+        equipmentCode: dep.equipment.equipmentCode,
+        name: dep.equipment.name,
+        category: dep.equipment.category,
+        plateNumber: dep.equipment.plateNumber,
+        status: dep.equipment.status,
+        ownershipRole,
+        activeRentalAgreement,
+      };
+    })(),
     project: {
       id: dep.project.id,
       code: dep.project.code,
