@@ -432,3 +432,136 @@ export async function returnMaterialVoucher(formData: FormData): Promise<{
     };
   }
 }
+
+export async function reconcileStockBalance(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const materialId = formData.get("materialId") as string;
+    const storeId = formData.get("storeId") as string;
+    const countedQuantityStr = formData.get("countedQuantity") as string;
+    const reason = (formData.get("reason") as string)?.trim() || "PHYSICAL_AUDIT_ADJUSTMENT";
+    const auditedBy = (formData.get("auditedBy") as string)?.trim() || "Store Controller / Inventory Auditor";
+    const remarks = (formData.get("remarks") as string)?.trim() || null;
+
+    if (!materialId || !storeId || countedQuantityStr === null || countedQuantityStr === undefined) {
+      return { success: false, message: "Material, Store Depot, and Counted Physical Quantity are required." };
+    }
+
+    const countedQuantity = parseFloat(countedQuantityStr);
+    if (isNaN(countedQuantity) || countedQuantity < 0) {
+      return { success: false, message: "Physical counted quantity must be a non-negative number (>= 0)." };
+    }
+
+    const material = await prisma.materialItem.findUnique({
+      where: { id: materialId },
+    });
+    if (!material) {
+      return { success: false, message: "Material SKU not found." };
+    }
+
+    const store = await prisma.store.findUnique({
+      where: { id: storeId },
+    });
+    if (!store) {
+      return { success: false, message: "Store Depot not found." };
+    }
+
+    const existing = await prisma.inventory.findUnique({
+      where: {
+        materialId_storeId: {
+          materialId,
+          storeId,
+        },
+      },
+    });
+
+    const bookQty = existing ? Number(existing.quantityOnHand) : 0;
+    const variance = countedQuantity - bookQty;
+
+    if (Math.abs(variance) < 0.0001) {
+      return {
+        success: true,
+        message: `Physical count for ${material.name} in ${store.name} matches book inventory (${bookQty} ${material.uom}). No adjustment required.`,
+      };
+    }
+
+    const voucherNo = `SAV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
+
+    await prisma.$transaction(async (tx) => {
+      // Set the inventory quantity on hand exactly to the physically counted quantity
+      if (existing) {
+        await tx.inventory.update({
+          where: { id: existing.id },
+          data: {
+            quantityOnHand: countedQuantity,
+          },
+        });
+      } else {
+        await tx.inventory.create({
+          data: {
+            materialId,
+            storeId,
+            quantityOnHand: countedQuantity,
+            reorderLevel: 10,
+          },
+        });
+      }
+
+      // Record Store Adjustment Voucher transaction
+      const varianceLabel = variance > 0 ? `+${variance}` : `${variance}`;
+      await tx.inventoryTransaction.create({
+        data: {
+          voucherType: "SAV",
+          voucherNo,
+          quantity: Math.abs(variance),
+          unitPrice: material.unitCost,
+          materialId,
+          storeId,
+          remarks: `[${reason}] Physical audit variance: ${varianceLabel} ${material.uom} (Book: ${bookQty}, Physical Count: ${countedQuantity}). Audited by: ${auditedBy}.${remarks ? ` ${remarks}` : ""}`,
+          status: "APPROVED",
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "STOCK_BALANCE_RECONCILIATION_SAV",
+          entity: "InventoryTransaction",
+          entityId: voucherNo,
+          changes: {
+            voucherNo,
+            materialId,
+            materialCode: material.code,
+            materialName: material.name,
+            storeId,
+            storeName: store.name,
+            bookQuantity: bookQty,
+            countedQuantity,
+            variance,
+            reason,
+            auditedBy,
+          },
+        },
+      });
+    });
+
+    try {
+      revalidatePath("/materials/inventory");
+      revalidatePath("/materials");
+      revalidatePath("/reports");
+    } catch {}
+
+    const varianceSigned = variance > 0 ? `+${variance}` : `${variance}`;
+    return {
+      success: true,
+      message: `Store Adjustment Voucher ${voucherNo} posted. Stock reconciled to ${countedQuantity} ${material.uom} (Variance: ${varianceSigned}).`,
+    };
+  } catch (error: any) {
+    console.error("Error reconciling stock balance:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to reconcile stock balance.",
+    };
+  }
+}

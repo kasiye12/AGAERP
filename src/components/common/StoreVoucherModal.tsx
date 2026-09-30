@@ -145,6 +145,18 @@ export function StoreVoucherModal({
       directive: "የገንዘብና ኢኮኖሚ ልማት ሚኒስቴር የመንግሥት ንብረት አስተዳደር መመሪያ ቁጥር 43/2010",
       directiveEn: "Ministry of Finance & PPPA Directive No. 43/2010 (Model 22)",
     },
+    SAV: {
+      modelNo: "23",
+      modelAm: "ሞዴል 23",
+      titleAm: "የዕቃ ክምችት ማስተካከያ ሰነድ",
+      titleEn: "STORE INVENTORY ADJUSTMENT VOUCHER",
+      themeBorder: "border-teal-600",
+      themeBg: "bg-teal-700",
+      themeLight: "bg-teal-50 text-teal-800 border-teal-300",
+      themeBadge: "bg-teal-100 text-teal-800 border-teal-300",
+      directive: "የገንዘብና ኢኮኖሚ ልማት ሚኒስቴር የመንግሥት ንብረት አስተዳደር መመሪያ ቁጥር 43/2010 እና IAS 2",
+      directiveEn: "Ministry of Finance Directive No. 43/2010 (Model 23) & IAS 2 Inventory Reconciliation",
+    },
   }[vType] || {
     modelNo: "20",
     modelAm: "ሞዴል 20",

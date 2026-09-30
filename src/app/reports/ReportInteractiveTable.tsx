@@ -17,23 +17,79 @@ import {
   AlertTriangle,
   Clock,
   ShieldCheck,
+  FileText,
+  Fuel,
+  Compass,
+  TrendingUp,
+  Award,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { VehicleActivityReportModal } from "@/components/common/VehicleActivityReportModal";
 
 export function ReportInteractiveTable({
   domain,
   data,
 }: {
   domain: string;
-  data: any[];
+  data: any;
 }) {
   const [query, setQuery] = useState("");
+  const [rentSubView, setRentSubView] = useState<"agreements" | "shifts">("agreements");
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
-  const filteredData = useMemo(() => {
+  const deploymentsData = useMemo(() => {
+    if (domain !== "rent-activity") return [];
+    return Array.isArray(data) ? data : (data?.deployments || []);
+  }, [domain, data]);
+
+  const shiftLogsData = useMemo(() => {
+    if (domain !== "rent-activity") return [];
+    return Array.isArray(data) ? [] : (data?.shiftLogs || []);
+  }, [domain, data]);
+
+  const filteredRentDeployments = useMemo(() => {
+    if (!query.trim()) return deploymentsData;
+    const lower = query.toLowerCase();
+    return deploymentsData.filter((item: any) =>
+      item.equipment?.equipmentCode?.toLowerCase().includes(lower) ||
+      item.equipment?.name?.toLowerCase().includes(lower) ||
+      item.equipment?.plateNumber?.toLowerCase().includes(lower) ||
+      item.equipmentCode?.toLowerCase().includes(lower) ||
+      item.model?.toLowerCase().includes(lower) ||
+      item.plateNumber?.toLowerCase().includes(lower) ||
+      item.customerName?.toLowerCase().includes(lower) ||
+      item.customerTin?.toLowerCase().includes(lower) ||
+      item.licenseNumber?.toLowerCase().includes(lower) ||
+      item.location?.toLowerCase().includes(lower) ||
+      item.project?.name?.toLowerCase().includes(lower)
+    );
+  }, [deploymentsData, query]);
+
+  const filteredRentShifts = useMemo(() => {
+    if (!query.trim()) return shiftLogsData;
+    const lower = query.toLowerCase();
+    return shiftLogsData.filter((item: any) =>
+      item.equipmentCode?.toLowerCase().includes(lower) ||
+      item.vehicleModel?.toLowerCase().includes(lower) ||
+      item.plateNumber?.toLowerCase().includes(lower) ||
+      item.operatorName?.toLowerCase().includes(lower) ||
+      item.workingStation?.toLowerCase().includes(lower) ||
+      item.activityDesc?.toLowerCase().includes(lower) ||
+      item.shiftType?.toLowerCase().includes(lower) ||
+      item.fuelCouponNo?.toLowerCase().includes(lower)
+    );
+  }, [shiftLogsData, query]);
+
+  const filteredData: any[] = useMemo(() => {
+    if (domain === "rent-activity") {
+      return rentSubView === "agreements" ? filteredRentDeployments : filteredRentShifts;
+    }
+    if (!Array.isArray(data)) return [];
     if (!query.trim()) return data;
     const lower = query.toLowerCase();
 
-    return data.filter((item) => {
+    return (data as any[]).filter((item: any) => {
       if (domain === "hr") {
         return (
           item.employeeCode?.toLowerCase().includes(lower) ||
@@ -85,38 +141,94 @@ export function ReportInteractiveTable({
           item.category?.toLowerCase().includes(lower) ||
           item.plateNumber?.toLowerCase().includes(lower)
         );
-      } else if (domain === "rent-activity") {
-        return (
-          item.equipment?.equipmentCode?.toLowerCase().includes(lower) ||
-          item.equipment?.name?.toLowerCase().includes(lower) ||
-          item.equipment?.plateNumber?.toLowerCase().includes(lower) ||
-          item.customerName?.toLowerCase().includes(lower) ||
-          item.customerTin?.toLowerCase().includes(lower) ||
-          item.licenseNumber?.toLowerCase().includes(lower) ||
-          item.operatorName?.toLowerCase().includes(lower) ||
-          item.location?.toLowerCase().includes(lower) ||
-          item.project?.name?.toLowerCase().includes(lower)
-        );
       }
       return true;
     });
-  }, [data, query, domain]);
+  }, [data, query, domain, rentSubView, filteredRentDeployments, filteredRentShifts]);
+
+  const totalCount = domain === "rent-activity"
+    ? (rentSubView === "agreements" ? deploymentsData.length : shiftLogsData.length)
+    : (Array.isArray(data) ? data.length : 0);
 
   return (
     <div className="space-y-4">
       {/* Top Filter & Export Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/70 dark:bg-slate-900/60 p-3 rounded-xl border border-gray-200 dark:border-slate-800">
-        <ReportFilterBar
-          onFilter={setQuery}
-          placeholder={`Search ${domain.toUpperCase()} records...`}
-        />
+      <div className="flex flex-col gap-3 bg-gray-50/70 dark:bg-slate-900/60 p-3 rounded-xl border border-gray-200 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <ReportFilterBar
+            onFilter={setQuery}
+            placeholder={
+              domain === "rent-activity"
+                ? rentSubView === "agreements"
+                  ? "Search rental agreements (Plate, Customer, License, Site)..."
+                  : "Search shift logs (Plate, Operator, Station, Voucher)..."
+                : `Search ${domain.toUpperCase()} records...`
+            }
+          />
 
-        <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            Showing <strong className="text-gray-900 dark:text-white font-mono">{filteredData.length}</strong> of {data.length}
-          </span>
-          <ExportButtons domain={domain} data={filteredData} />
+          <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              Showing <strong className="text-gray-900 dark:text-white font-mono">{filteredData.length}</strong> of {totalCount}
+            </span>
+            <ExportButtons domain={domain} data={filteredData} />
+            {domain === "rent-activity" && (
+              <button
+                onClick={() => setIsReportModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-800 hover:from-blue-800 hover:to-indigo-800 text-white rounded-lg shadow-xs font-semibold text-xs transition-all cursor-pointer group"
+                title="Preview Official Model VAR-01 (ሞዴል ቪኤአር 01) Vehicle & Machinery Activity Report"
+              >
+                <FileText className="w-3.5 h-3.5 text-amber-300 group-hover:scale-110 transition-transform" />
+                <span className="hidden md:inline">Model VAR-01 (ሞዴል ቪኤአር 01)</span>
+                <span className="md:hidden">VAR-01</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Sub-view switcher for rent-activity */}
+        {domain === "rent-activity" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-200/80 dark:border-slate-800">
+            <div className="flex items-center gap-2 p-1 bg-gray-200/70 dark:bg-slate-800/90 rounded-xl">
+              <button
+                onClick={() => setRentSubView("agreements")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  rentSubView === "agreements"
+                    ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs border border-gray-200/80 dark:border-slate-700"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                <Truck className="w-3.5 h-3.5" />
+                <span>Commercial Leases & Agreements</span>
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                  {deploymentsData.length}
+                </span>
+              </button>
+              <button
+                onClick={() => setRentSubView("shifts")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  rentSubView === "shifts"
+                    ? "bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 shadow-xs border border-gray-200/80 dark:border-slate-700"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Daily Shift Telemetry (Model ER-01)</span>
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                  {shiftLogsData.length}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-medium">
+                Eth. Comm. Code Art. 2896
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-medium">
+                MoREV 15% VAT / 2% WHT
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Table Container */}
@@ -758,12 +870,12 @@ export function ReportInteractiveTable({
           )}
 
           {/* VEHICLE & EQUIPMENT RENT & ACTIVITY REPORT */}
-          {domain === "rent-activity" && (
+          {domain === "rent-activity" && rentSubView === "agreements" && (
             <>
               <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-300 font-semibold uppercase text-[10px] tracking-wider">
                 <tr>
                   <th className="py-3 px-3.5 text-left">Machinery / Asset</th>
-                  <th className="py-3 px-3.5 text-left">Lessee & Contract</th>
+                  <th className="py-3 px-3.5 text-left">Lessee & Commercial License</th>
                   <th className="py-3 px-3.5 text-left">Work Location & Operator</th>
                   <th className="py-3 px-3.5 text-right">Agreed Rate</th>
                   <th className="py-3 px-3.5 text-center">Operating SMU (Hrs)</th>
@@ -776,19 +888,19 @@ export function ReportInteractiveTable({
                 {filteredData.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-gray-400">
-                      No matching equipment rent or activity records found.
+                      No matching commercial equipment rent agreements found.
                     </td>
                   </tr>
                 ) : (
                   filteredData.map((d: any) => {
-                    const workingHrs = Number(d.totalWorkingHours || 160);
+                    const workingHrs = Number(d.totalWorkingHours || d.workingHours || 160);
                     const idleHrs = Number(d.idleHours || 0);
                     const breakdownHrs = Number(d.breakdownHours || 0);
                     const rate = Number(d.hourlyRate || d.rentalRate || 0);
-                    const gross = workingHrs * rate;
-                    const vat = gross * (Number(d.vatPercent || 15) / 100);
-                    const wht = gross * (Number(d.whtPercent || 2) / 100);
-                    const netCertified = gross + vat - wht;
+                    const gross = Number(d.grossAmount || (workingHrs * rate));
+                    const vat = Number(d.vatAmount || (gross * (Number(d.vatPercent || 15) / 100)));
+                    const wht = Number(d.whtAmount || (gross * (Number(d.whtPercent || 2) / 100)));
+                    const netCertified = Number(d.netPayable || (gross + vat - wht));
                     const fuelLiters = Number(d.fuelSuppliedLiters || 0);
                     const burnRate = Number(d.fuelBurnRate || 0);
                     const trips = d.totalTrips || 0;
@@ -802,18 +914,18 @@ export function ReportInteractiveTable({
                         <td className="py-3 px-3.5">
                           <div className="font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
                             <Truck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                            <span>{d.equipment?.name || "Equipment"}</span>
+                            <span>{d.equipment?.name || d.model || "Heavy Equipment"}</span>
                           </div>
                           <div className="text-[10px] text-gray-500 font-mono flex items-center gap-2 mt-0.5">
                             <span className="text-blue-600 dark:text-blue-400 font-bold">
-                              {d.equipment?.equipmentCode}
+                              {d.equipment?.equipmentCode || d.equipmentCode}
                             </span>
-                            {d.equipment?.plateNumber && (
+                            {(d.equipment?.plateNumber || d.plateNumber) && (
                               <span className="bg-gray-100 dark:bg-slate-800 px-1 py-0.2 rounded border border-gray-200 dark:border-slate-700">
-                                {d.equipment.plateNumber}
+                                {d.equipment?.plateNumber || d.plateNumber}
                               </span>
                             )}
-                            <span className="text-gray-400">{d.equipment?.category}</span>
+                            <span className="text-gray-400">{d.equipment?.category || d.vehicleType}</span>
                           </div>
                         </td>
                         <td className="py-3 px-3.5">
@@ -903,7 +1015,7 @@ export function ReportInteractiveTable({
                                 )}
                               </span>
                             )}
-                            {d.openingSmu !== null && d.closingSmu !== null && (
+                            {d.openingSmu !== null && d.closingSmu !== null && d.openingSmu !== undefined && (
                               <span className="text-[9px] text-gray-400 font-mono mt-0.5">
                                 SMU: {Number(d.openingSmu)} → {Number(d.closingSmu)}
                               </span>
@@ -942,7 +1054,7 @@ export function ReportInteractiveTable({
                                 })} ETB
                               </div>
                               <div className="text-[9px] text-gray-400">
-                                Gross: {gross.toLocaleString(undefined, { maximumFractionDigits: 0 })} | VAT: +{vat.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                Gross: {gross.toLocaleString(undefined, { maximumFractionDigits: 0 })} | VAT: +{vat.toLocaleString(undefined, { maximumFractionDigits: 0 })} | WHT: -{wht.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                               </div>
                             </>
                           ) : (
@@ -966,8 +1078,195 @@ export function ReportInteractiveTable({
               </tbody>
             </>
           )}
+
+          {/* VEHICLE & EQUIPMENT DAILY SHIFT TELEMETRY REPORT */}
+          {domain === "rent-activity" && rentSubView === "shifts" && (
+            <>
+              <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-300 font-semibold uppercase text-[10px] tracking-wider">
+                <tr>
+                  <th className="py-3 px-3.5 text-left">Date & Shift Type</th>
+                  <th className="py-3 px-3.5 text-left">Vehicle / Heavy Machinery</th>
+                  <th className="py-3 px-3.5 text-left">Operator & Work Station</th>
+                  <th className="py-3 px-3.5 text-center">SMU Range</th>
+                  <th className="py-3 px-3.5 text-center">Hours Breakdown</th>
+                  <th className="py-3 px-3.5 text-center">Fuel Utilization</th>
+                  <th className="py-3 px-3.5 text-center">Haulage & Trips</th>
+                  <th className="py-3 px-3.5 text-center">Audit & Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-slate-800/80">
+                {filteredData.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-8 text-center text-gray-400">
+                      No matching equipment daily shift logs found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredData.map((s: any) => {
+                    const logDate = new Date(s.logDate);
+                    const netHrs = Number(s.workingHours || 0);
+                    const idleHrs = Number(s.idleHours || 0);
+                    const bdHrs = Number(s.breakdownHours || 0);
+                    const fuelL = Number(s.fuelLiters || 0);
+                    const burnRate = s.fuelBurnRate ? Number(s.fuelBurnRate) : (netHrs > 0 && fuelL > 0 ? (fuelL / netHrs).toFixed(2) : null);
+
+                    return (
+                      <tr
+                        key={s.id}
+                        className="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="py-3 px-3.5">
+                          <div className="font-semibold text-gray-900 dark:text-white">
+                            {formatDeterministicDate(logDate)}
+                          </div>
+                          <div className="text-[10px] text-gray-500 mt-0.5">
+                            {formatEthiopianDate(logDate, "short")}
+                          </div>
+                          <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold mt-1 ${
+                            s.shiftType === "DAY"
+                              ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                              : s.shiftType === "NIGHT"
+                              ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                              : "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300"
+                          }`}>
+                            {s.shiftType} SHIFT
+                          </span>
+                        </td>
+                        <td className="py-3 px-3.5">
+                          <div className="font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
+                            <Truck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                            <span>{s.vehicleModel || s.equipment?.name || "Machinery"}</span>
+                          </div>
+                          <div className="text-[10px] text-gray-500 font-mono flex items-center gap-2 mt-0.5">
+                            <span className="text-blue-600 dark:text-blue-400 font-bold">
+                              {s.equipmentCode || s.equipment?.equipmentCode}
+                            </span>
+                            {(s.plateNumber || s.equipment?.plateNumber) && (
+                              <span className="bg-gray-100 dark:bg-slate-800 px-1 py-0.2 rounded border border-gray-200 dark:border-slate-700">
+                                {s.plateNumber || s.equipment?.plateNumber}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5">
+                          <div className="font-medium text-gray-900 dark:text-white flex items-center gap-1">
+                            <Users className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                            <span>{s.operatorName || "Field Operator"}</span>
+                          </div>
+                          <div className="text-[10px] text-gray-500 mt-0.5">
+                            {s.workingStation || "Active Work Station"}
+                          </div>
+                          {s.activityDesc && (
+                            <div className="text-[10px] text-gray-400 italic mt-0.5 line-clamp-1">
+                              {s.activityDesc}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5 text-center font-mono">
+                          <div className="font-bold text-gray-900 dark:text-white text-xs">
+                            {Number(s.openingSmu).toFixed(1)} → {Number(s.closingSmu).toFixed(1)}
+                          </div>
+                          <div className="text-[10px] text-gray-400 mt-0.5">
+                            Δ {(Number(s.closingSmu) - Number(s.openingSmu)).toFixed(1)} SMU hrs
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 text-center">
+                          <div className="inline-flex flex-col items-center">
+                            <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400 text-xs">
+                              {netHrs.toFixed(1)} Net Work
+                            </span>
+                            {(idleHrs > 0 || bdHrs > 0) && (
+                              <div className="text-[10px] text-gray-400 flex flex-col items-center gap-0.5 mt-0.5">
+                                {idleHrs > 0 && (
+                                  <span className="text-amber-600 dark:text-amber-400 font-mono" title={s.idleReason || undefined}>
+                                    Idle: {idleHrs.toFixed(1)}h {s.idleReason ? `(${s.idleReason})` : ""}
+                                  </span>
+                                )}
+                                {bdHrs > 0 && (
+                                  <span className="text-red-600 dark:text-red-400 font-mono" title={s.breakdownReason || undefined}>
+                                    BD: {bdHrs.toFixed(1)}h {s.breakdownReason ? `(${s.breakdownReason})` : ""}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 text-center font-mono">
+                          {fuelL > 0 ? (
+                            <>
+                              <div className="font-bold text-blue-600 dark:text-blue-400 text-xs">
+                                {fuelL.toFixed(1)} L
+                              </div>
+                              {burnRate && (
+                                <div className="text-[10px] text-gray-500">
+                                  {burnRate} L/hr
+                                </div>
+                              )}
+                              {s.fuelCouponNo && (
+                                <div className="text-[9px] text-gray-400">
+                                  Cpn: {s.fuelCouponNo}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-gray-400 italic">No Refuel</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5 text-center font-mono">
+                          {(s.tripsCount > 0 || s.hauledDistanceKm) ? (
+                            <>
+                              <div className="font-bold text-purple-600 dark:text-purple-400 text-xs">
+                                {s.tripsCount || 0} Trips
+                              </div>
+                              {s.hauledDistanceKm && (
+                                <div className="text-[10px] text-gray-500">
+                                  {Number(s.hauledDistanceKm).toFixed(1)} KM
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3.5 text-center">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            s.status === "VERIFIED"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                          }`}>
+                            {s.status || "LOGGED"}
+                          </span>
+                          {s.verifiedBy && (
+                            <div className="text-[9px] text-gray-400 mt-0.5">
+                              Ver: {s.verifiedBy}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </>
+          )}
         </table>
       </div>
+
+      {/* Official Executive Model VAR-01 Modal */}
+      {domain === "rent-activity" && (
+        <VehicleActivityReportModal
+          isOpen={isReportModalOpen}
+          onClose={() => setIsReportModalOpen(false)}
+          data={{
+            reportDate: new Date().toISOString(),
+            reportRefNo: "TNT/HO/VAR-2026/042",
+            reportingPeriod: "Current Operational Billing Cycle (መስከረም 2019)",
+            projectSiteName: "All Corporate Fleet Sites & Commercial Deployments",
+            deployments: deploymentsData,
+            shiftLogs: shiftLogsData,
+          }}
+        />
+      )}
     </div>
   );
 }

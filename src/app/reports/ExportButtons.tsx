@@ -259,67 +259,111 @@ export function ExportButtons({
         ];
       });
     } else if (domain === "rent-activity") {
-      headers = [
-        "Equipment Code",
-        "Machinery Name",
-        "Plate Number",
-        "Category",
-        "Customer / Lessee",
-        "Customer TIN",
-        "License Number",
-        "Agreement Date",
-        "Location / Site",
-        "Operator Name",
-        "Hourly Rate (ETB)",
-        "Daily Rate (ETB)",
-        "Total Working Hours (SMU)",
-        "Idle Hours",
-        "Breakdown Hours",
-        "Fuel Supplied (Liters)",
-        "Fuel Burn Rate (L/hr)",
-        "Total Trips",
-        "Total KM",
-        "Gross Billed (ETB)",
-        "15% VAT (ETB)",
-        "2% WHT (ETB)",
-        "Net Certified (ETB)",
-        "Deployment Status",
-      ];
-      rows = data.map((d) => {
-        const workingHrs = Number(d.totalWorkingHours || 160);
-        const rate = Number(d.hourlyRate || d.rentalRate || 0);
-        const gross = workingHrs * rate;
-        const vat = gross * (Number(d.vatPercent || 15) / 100);
-        const wht = gross * (Number(d.whtPercent || 2) / 100);
-        const netCertified = gross + vat - wht;
-
-        return [
-          d.equipment?.equipmentCode || "N/A",
-          d.equipment?.name || "N/A",
-          d.equipment?.plateNumber || "N/A",
-          d.equipment?.category || "N/A",
-          d.customerName || d.project?.name || "Internal",
-          d.customerTin || "N/A",
-          d.licenseNumber || "N/A",
-          d.agreementDate ? new Date(d.agreementDate).toISOString().split("T")[0] : "N/A",
-          d.location || d.project?.name || "Site",
-          d.operatorName || "Unassigned",
-          rate.toFixed(2),
-          d.dailyRate ? Number(d.dailyRate).toFixed(2) : "0.00",
-          workingHrs.toFixed(2),
-          (d.idleHours ? Number(d.idleHours) : 0).toFixed(2),
-          (d.breakdownHours ? Number(d.breakdownHours) : 0).toFixed(2),
-          (d.fuelSuppliedLiters ? Number(d.fuelSuppliedLiters) : 0).toFixed(2),
-          (d.fuelBurnRate ? Number(d.fuelBurnRate) : 0).toFixed(2),
-          (d.totalTrips || 0).toString(),
-          (d.totalKm ? Number(d.totalKm) : 0).toFixed(2),
-          gross.toFixed(2),
-          vat.toFixed(2),
-          wht.toFixed(2),
-          netCertified.toFixed(2),
-          d.status || "ACTIVE",
+      const isShiftLogDataset = data.some((item) => item.shiftType || item.logDate || item.openingSmu !== undefined);
+      if (isShiftLogDataset) {
+        headers = [
+          "Log Date",
+          "Shift Type",
+          "Equipment Code",
+          "Machinery Model",
+          "Plate Number",
+          "Operator Name",
+          "Working Station / Site",
+          "Activity Description",
+          "Opening SMU",
+          "Closing SMU",
+          "Recorded Hours",
+          "Net Working Hours",
+          "Idle Hours",
+          "Idle Root Cause",
+          "Breakdown Hours",
+          "Breakdown Root Cause",
+          "Fuel Coupon No",
+          "Fuel Liters Dispensed",
+          "Burn Rate (L/hr)",
+          "Trips Count",
+          "Hauled Distance (KM)",
+          "Status",
+          "Verified By",
+          "Approved By",
         ];
-      });
+        rows = data.map((s) => [
+          s.logDate ? new Date(s.logDate).toISOString().split("T")[0] : "N/A",
+          s.shiftType || "DAY",
+          s.equipmentCode || s.equipment?.equipmentCode || "N/A",
+          s.vehicleModel || s.equipment?.name || "N/A",
+          s.plateNumber || s.equipment?.plateNumber || "N/A",
+          s.operatorName || "N/A",
+          s.workingStation || "Site Station",
+          s.activityDesc || "Earthmoving & Haulage Operations",
+          Number(s.openingSmu || 0).toFixed(1),
+          Number(s.closingSmu || 0).toFixed(1),
+          Number(s.totalHours || 0).toFixed(1),
+          Number(s.workingHours || 0).toFixed(1),
+          Number(s.idleHours || 0).toFixed(1),
+          s.idleReason || "N/A",
+          Number(s.breakdownHours || 0).toFixed(1),
+          s.breakdownReason || "N/A",
+          s.fuelCouponNo || "N/A",
+          Number(s.fuelLiters || 0).toFixed(1),
+          s.fuelBurnRate ? Number(s.fuelBurnRate).toFixed(2) : "0.00",
+          (s.tripsCount || 0).toString(),
+          s.hauledDistanceKm ? Number(s.hauledDistanceKm).toFixed(1) : "0.0",
+          s.status || "VERIFIED",
+          s.verifiedBy || "Site Equipment Inspector",
+          s.approvedBy || "Plant & Equipment Director",
+        ]);
+      } else {
+        headers = [
+          "Equipment Code",
+          "Machinery Name",
+          "Plate Number",
+          "Category",
+          "Customer / Lessee",
+          "Customer TIN",
+          "License Number",
+          "Agreement Date",
+          "Location / Site",
+          "Duration (Days)",
+          "Hourly Rate (ETB)",
+          "Daily Rate (ETB)",
+          "Total Working Hours (SMU)",
+          "Gross Billed (ETB)",
+          "15% VAT (ETB)",
+          "2% WHT (ETB)",
+          "Net Certified (ETB)",
+          "Status",
+        ];
+        rows = data.map((d) => {
+          const workingHrs = Number(d.totalWorkingHours || d.workingHours || 160);
+          const rate = Number(d.hourlyRate || d.rentalRate || 0);
+          const gross = Number(d.grossAmount || (workingHrs * rate));
+          const vat = Number(d.vatAmount || (gross * (Number(d.vatPercent || 15) / 100)));
+          const wht = Number(d.whtAmount || (gross * (Number(d.whtPercent || 2) / 100)));
+          const netCertified = Number(d.netPayable || (gross + vat - wht));
+
+          return [
+            d.equipment?.equipmentCode || d.equipmentCode || "N/A",
+            d.equipment?.name || d.model || "N/A",
+            d.equipment?.plateNumber || d.plateNumber || "N/A",
+            d.equipment?.category || d.vehicleType || "N/A",
+            d.customerName || d.project?.name || "Internal Project",
+            d.customerTin || "N/A",
+            d.licenseNumber || "N/A",
+            d.agreementDate ? new Date(d.agreementDate).toISOString().split("T")[0] : "N/A",
+            d.location || d.project?.name || "Site",
+            (d.durationDays || 30).toString(),
+            rate.toFixed(2),
+            d.dailyRate ? Number(d.dailyRate).toFixed(2) : (rate ? (rate * 8).toFixed(2) : "0.00"),
+            workingHrs.toFixed(2),
+            gross.toFixed(2),
+            vat.toFixed(2),
+            wht.toFixed(2),
+            netCertified.toFixed(2),
+            d.status || "ACTIVE",
+          ];
+        });
+      }
     }
 
     const escapeCsv = (str: string) => `"${(str || "").replace(/"/g, '""')}"`;

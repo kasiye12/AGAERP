@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useState, useTransition, useMemo } from "react";
 import {
   receiveGoodsNote,
   issueStoreVoucher,
   transferStoreVoucher,
   returnMaterialVoucher,
+  reconcileStockBalance,
 } from "./actions";
 import {
   Upload,
@@ -18,6 +19,12 @@ import {
   Building2,
   Layers,
   MapPin,
+  Scale,
+  ClipboardCheck,
+  TrendingDown,
+  TrendingUp,
+  Fuel,
+  FileText,
 } from "lucide-react";
 
 interface MaterialSummary {
@@ -27,6 +34,16 @@ interface MaterialSummary {
   category: string;
   uom: string;
   unitCost: number | any;
+  inventory?: {
+    id: string;
+    quantityOnHand: number;
+    reorderLevel: number;
+    store: {
+      id: string;
+      name: string;
+      location: string | null;
+    };
+  }[];
 }
 
 interface StoreSummary {
@@ -745,6 +762,322 @@ export function ReturnMaterialModal({
                   className="inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 transition-colors"
                 >
                   {isPending ? "Returning..." : "Accept SRV Inward"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ReconcileStockModal({
+  stores,
+  materials,
+  preselectedMaterialId,
+  preselectedStoreId,
+  triggerButton,
+  isOpen: externalIsOpen,
+  onClose: externalOnClose,
+}: {
+  stores: StoreSummary[];
+  materials: MaterialSummary[];
+  preselectedMaterialId?: string;
+  preselectedStoreId?: string;
+  triggerButton?: React.ReactNode;
+  isOpen?: boolean;
+  onClose?: () => void;
+}) {
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const isControlled = externalIsOpen !== undefined;
+  const isModalOpen = isControlled ? externalIsOpen : internalIsOpen;
+
+  const handleClose = () => {
+    if (isControlled && externalOnClose) {
+      externalOnClose();
+    } else {
+      setInternalIsOpen(false);
+    }
+  };
+
+  const [selectedMatId, setSelectedMatId] = useState(preselectedMaterialId || (materials[0]?.id ?? ""));
+  const [selectedStId, setSelectedStId] = useState(preselectedStoreId || (stores[0]?.id ?? ""));
+  const [countedQtyStr, setCountedQtyStr] = useState("");
+  const [reason, setReason] = useState("PHYSICAL_AUDIT_ADJUSTMENT");
+  const [auditedBy, setAuditedBy] = useState("Chief Inventory Controller / Internal Auditor");
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  // Sync preselected values if modal reopens
+  React.useEffect(() => {
+    if (preselectedMaterialId) setSelectedMatId(preselectedMaterialId);
+    if (preselectedStoreId) setSelectedStId(preselectedStoreId);
+  }, [preselectedMaterialId, preselectedStoreId, isModalOpen]);
+
+  const selectedMaterial = useMemo(
+    () => materials.find((m) => m.id === selectedMatId),
+    [materials, selectedMatId]
+  );
+
+  const selectedStore = useMemo(
+    () => stores.find((s) => s.id === selectedStId),
+    [stores, selectedStId]
+  );
+
+  const bookQuantity = useMemo(() => {
+    if (!selectedMaterial?.inventory || !selectedStId) return 0;
+    const inv = selectedMaterial.inventory.find((i) => i.store.id === selectedStId);
+    return inv ? Number(inv.quantityOnHand) : 0;
+  }, [selectedMaterial, selectedStId]);
+
+  const parsedCount = parseFloat(countedQtyStr);
+  const hasValidCount = !isNaN(parsedCount) && parsedCount >= 0;
+  const variance = hasValidCount ? parsedCount - bookQuantity : 0;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const res = await reconcileStockBalance(formData);
+      if (res.success) {
+        setCountedQtyStr("");
+        handleClose();
+      } else {
+        setError(res.message || "Failed to reconcile inventory balance.");
+      }
+    });
+  };
+
+  return (
+    <>
+      {!isControlled && (
+        triggerButton ? (
+          <div onClick={() => setInternalIsOpen(true)}>{triggerButton}</div>
+        ) : (
+          <button
+            onClick={() => setInternalIsOpen(true)}
+            className="flex flex-col items-center justify-center p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xs hover:bg-teal-50/50 dark:hover:bg-teal-950/20 text-teal-700 dark:text-teal-300 transition-all text-center group cursor-pointer"
+          >
+            <div className="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 mb-2 group-hover:scale-105 transition-transform">
+              <Scale className="w-5 h-5" />
+            </div>
+            <span className="font-bold text-xs">Reconcile Stock (SAV)</span>
+            <span className="text-[10px] text-gray-400 mt-0.5">Physical Stock-Taking Audit</span>
+          </button>
+        )
+      )}
+
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150">
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center space-x-2.5">
+                <div className="p-2 bg-teal-50 dark:bg-teal-900/30 rounded-xl text-teal-600 dark:text-teal-400">
+                  <Scale className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Physical Stock Reconciliation (Model 23 / SAV)
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Store Inventory Count Audit & Discrepancy Adjustment
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={handleClose}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="my-3 p-3 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-xl flex items-center gap-2 text-xs text-red-700 dark:text-red-300">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                  Target Material SKU
+                </label>
+                <select
+                  name="materialId"
+                  value={selectedMatId}
+                  onChange={(e) => setSelectedMatId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500"
+                >
+                  {materials.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      [{m.code}] {m.name} ({m.category} - {m.uom})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                  Storage Depot / Warehouse Yard
+                </label>
+                <select
+                  name="storeId"
+                  value={selectedStId}
+                  onChange={(e) => setSelectedStId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500"
+                >
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} {s.location ? `(${s.location})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Current Book Stock vs. Physical Count Dual Comparison Card */}
+              <div className="p-3.5 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200/80 dark:border-slate-700 space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500 dark:text-gray-400 font-medium">
+                    Current Book Inventory (On Hand):
+                  </span>
+                  <span className="font-mono font-bold text-gray-900 dark:text-white text-sm">
+                    {bookQuantity.toLocaleString()} {selectedMaterial?.uom}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Physically Counted Quantity ({selectedMaterial?.uom || "Units"}) *
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    name="countedQuantity"
+                    value={countedQtyStr}
+                    onChange={(e) => setCountedQtyStr(e.target.value)}
+                    required
+                    placeholder={`Enter actual physical count (e.g. ${bookQuantity})`}
+                    className="w-full px-3 py-2 text-sm font-mono font-bold border border-teal-300 dark:border-teal-700 rounded-lg bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+
+                {hasValidCount && (
+                  <div className={`p-2.5 rounded-lg border flex items-center justify-between text-xs ${
+                    variance > 0
+                      ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
+                      : variance < 0
+                      ? "bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300"
+                      : "bg-blue-50 dark:bg-blue-950/50 border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-300"
+                  }`}>
+                    <div className="flex items-center gap-1.5 font-medium">
+                      {variance > 0 ? (
+                        <>
+                          <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span>Audit Surplus (ዕቃ ብልጫ):</span>
+                        </>
+                      ) : variance < 0 ? (
+                        <>
+                          <TrendingDown className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                          <span>Audit Deficit / Loss (ዕቃ ጉድለት):</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <span>Perfect Match (ትክክለኛ ክምችት):</span>
+                        </>
+                      )}
+                    </div>
+                    <span className="font-mono font-bold text-sm">
+                      {variance > 0 ? `+${variance.toLocaleString()}` : variance.toLocaleString()} {selectedMaterial?.uom}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                  Reconciliation Classification / Reason *
+                </label>
+                <select
+                  name="reason"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="EVAPORATION_HANDLING_LOSS">
+                    Evaporation & Handling Loss (Statutory Fuel allowance max 0.5% - Gas Oil)
+                  </option>
+                  <option value="PUNCTURE_CONDEMNATION">
+                    Field Puncture / Sidewall Condemnation (Heavy Equipment Fleet Tires)
+                  </option>
+                  <option value="SITE_SERVICE_REPLACEMENT">
+                    Site Service Replacement / Seal Fatigue (Radiator Caps & PM Components)
+                  </option>
+                  <option value="PHYSICAL_AUDIT_SURPLUS">
+                    Physical Audit Surplus (Unrecorded Delivery Intake / Found Stock)
+                  </option>
+                  <option value="DAMAGED_EXPIRED_SCRAP">
+                    Damaged / Expired / Scrap Condemnation (Defective Batch Write-off)
+                  </option>
+                  <option value="CALIBRATION_DISPENSING_ADJUSTMENT">
+                    Fuel Bowser Flowmeter Dispensing Calibration Adjustment
+                  </option>
+                  <option value="PHYSICAL_AUDIT_ADJUSTMENT">
+                    General Periodic Physical Stock Audit Variance
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                  Audited & Certified By (Name & Staff Code) *
+                </label>
+                <input
+                  type="text"
+                  name="auditedBy"
+                  value={auditedBy}
+                  onChange={(e) => setAuditedBy(e.target.value)}
+                  required
+                  placeholder="e.g. Chief Fuel Inspector Bekele Worku (TNT/AUD-04)"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                  Audit Notes / Reference Vouchers / Dip Chart Details
+                </label>
+                <textarea
+                  name="remarks"
+                  rows={2}
+                  placeholder="e.g. Physical dip chart calibration verified against bowser meter reading #4412."
+                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end space-x-2">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending || !hasValidCount}
+                  className="inline-flex items-center px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-50 transition-colors shadow-xs"
+                >
+                  {isPending ? "Reconciling..." : "Issue Model 23 Voucher (SAV)"}
                 </button>
               </div>
             </form>

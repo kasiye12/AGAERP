@@ -38,12 +38,15 @@ import {
   ShieldAlert,
   FileText,
   Eye,
+  Fuel,
+  ClipboardCheck,
 } from "lucide-react";
 import {
   ReceiveGoodsModal,
   IssueMaterialModal,
   TransferMaterialModal,
   ReturnMaterialModal,
+  ReconcileStockModal,
 } from "./InventoryModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { StoreVoucherModal, StoreVoucherData } from "@/components/common/StoreVoucherModal";
@@ -120,7 +123,7 @@ export function InventoryClientView({
   totalStockValuation,
   lowStockCount,
 }: InventoryClientViewProps) {
-  const [activeTab, setActiveTab] = useState<"stock" | "vouchers" | "reorder" | "stores">("stock");
+  const [activeTab, setActiveTab] = useState<"stock" | "vouchers" | "reorder" | "stores" | "critical">("stock");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedStore, setSelectedStore] = useState("ALL");
@@ -129,6 +132,11 @@ export function InventoryClientView({
   const [voucherTypeFilter, setVoucherTypeFilter] = useState("ALL");
   const [selectedVoucher, setSelectedVoucher] = useState<StoreVoucherData | null>(null);
   const [expandedMaterial, setExpandedMaterial] = useState<Record<string, boolean>>({});
+
+  // Reconciliation modal states
+  const [reconcileTarget, setReconcileTarget] = useState<{ materialId: string; storeId: string } | null>(null);
+  const [isReconcileModalOpen, setIsReconcileModalOpen] = useState(false);
+  const [criticalFilter, setCriticalFilter] = useState<"ALL" | "FUEL" | "TIRES" | "CAPS">("ALL");
 
   const storeMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -213,6 +221,43 @@ export function InventoryClientView({
     });
   }, [transactions, voucherTypeFilter, searchQuery]);
 
+  // Critical Fleet Consumables (Gas Oil, Heavy Tires, Radiator Caps)
+  const criticalItems = useMemo(() => {
+    return materials.filter((m) => {
+      const isFuel = m.code === "MAT-FUEL-DIESEL" || m.name.toLowerCase().includes("gas oil") || m.name.toLowerCase().includes("diesel");
+      const isTire = m.code.startsWith("EQ-TIR-") || m.name.toLowerCase().includes("tire") || m.name.toLowerCase().includes("tyre");
+      const isCap = m.code.startsWith("EQ-CAP-") || m.name.toLowerCase().includes("radiator");
+      return isFuel || isTire || isCap;
+    });
+  }, [materials]);
+
+  const fuelItems = useMemo(() => criticalItems.filter((m) => m.code === "MAT-FUEL-DIESEL" || m.name.toLowerCase().includes("gas oil") || m.name.toLowerCase().includes("diesel")), [criticalItems]);
+  const tireItems = useMemo(() => criticalItems.filter((m) => m.code.startsWith("EQ-TIR-") || m.name.toLowerCase().includes("tire") || m.name.toLowerCase().includes("tyre")), [criticalItems]);
+  const capItems = useMemo(() => criticalItems.filter((m) => m.code.startsWith("EQ-CAP-") || m.name.toLowerCase().includes("radiator")), [criticalItems]);
+
+  const totalFuelLiters = useMemo(() => fuelItems.reduce((acc, m) => acc + m.inventory.reduce((sum, inv) => sum + inv.quantityOnHand, 0), 0), [fuelItems]);
+  const totalTiresCount = useMemo(() => tireItems.reduce((acc, m) => acc + m.inventory.reduce((sum, inv) => sum + inv.quantityOnHand, 0), 0), [tireItems]);
+  const totalCapsCount = useMemo(() => capItems.reduce((acc, m) => acc + m.inventory.reduce((sum, inv) => sum + inv.quantityOnHand, 0), 0), [capItems]);
+  const savTransactions = useMemo(() => transactions.filter((t) => t.voucherType === "SAV"), [transactions]);
+
+  const filteredCriticalMaterials = useMemo(() => {
+    let list = criticalItems;
+    if (criticalFilter === "FUEL") list = fuelItems;
+    else if (criticalFilter === "TIRES") list = tireItems;
+    else if (criticalFilter === "CAPS") list = capItems;
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter((m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.code.toLowerCase().includes(q) ||
+        m.category.toLowerCase().includes(q) ||
+        m.inventory.some((inv) => inv.store.name.toLowerCase().includes(q))
+      );
+    }
+    return list;
+  }, [criticalItems, fuelItems, tireItems, capItems, criticalFilter, searchQuery]);
+
   // Summary Metrics
   const summaryMetrics = useMemo(() => {
     const totalItems = materials.length;
@@ -234,6 +279,7 @@ export function InventoryClientView({
       SIV: transactions.filter((t) => t.voucherType === "SIV").length,
       ISTV: transactions.filter((t) => t.voucherType === "ISTV").length,
       SRV: transactions.filter((t) => t.voucherType === "SRV").length,
+      SAV: transactions.filter((t) => t.voucherType === "SAV").length,
     };
 
     return {
@@ -308,6 +354,8 @@ export function InventoryClientView({
         return "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-800";
       case "SRV":
         return "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800";
+      case "SAV":
+        return "bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-800";
       default:
         return "bg-gray-100 text-gray-700 border-gray-200 dark:bg-slate-800 dark:text-gray-300 dark:border-slate-700";
     }
@@ -323,6 +371,8 @@ export function InventoryClientView({
         return "21";
       case "SRV":
         return "22";
+      case "SAV":
+        return "23";
       default:
         return "20";
     }
@@ -566,12 +616,13 @@ export function InventoryClientView({
         </div>
       </div>
 
-      {/* 4 Quick Action Voucher Modals Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 5 Quick Action Voucher Modals Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         <ReceiveGoodsModal stores={stores} materials={materials} />
         <IssueMaterialModal stores={stores} materials={materials} projects={projects} />
         <TransferMaterialModal stores={stores} materials={materials} />
         <ReturnMaterialModal stores={stores} materials={materials} projects={projects} />
+        <ReconcileStockModal stores={stores} materials={materials} />
       </div>
 
       {/* 4 Executive Warehouse KPI Cards */}
@@ -716,6 +767,18 @@ export function InventoryClientView({
         >
           <Warehouse className="w-4 h-4" />
           Depots & Statutory Administration ({stores.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("critical")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === "critical"
+              ? "bg-teal-600 text-white shadow-xs"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Scale className="w-4 h-4 text-amber-300" />
+          Critical Fleet Consumables (Gas Oil, Tires, Radiator Caps)
         </button>
       </div>
 
@@ -1694,11 +1757,432 @@ export function InventoryClientView({
         </div>
       )}
 
+      {/* TAB 5: CRITICAL FLEET CONSUMABLES & PHYSICAL RECONCILIATION HUB */}
+      {activeTab === "critical" && (
+        <div className="space-y-6">
+          {/* Hero Banner */}
+          <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white p-5 rounded-2xl shadow-md border border-teal-900/60">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-white/10">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-teal-500/20 rounded-xl border border-teal-500/30 text-teal-400">
+                  <Scale className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-bold">
+                      Critical Consumables Balance & Reconciliation Hub (የወሳኝ ፍጆታ ዕቃዎች ማዕከል)
+                    </h2>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                      Model 23 / SAV
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-300 mt-0.5">
+                    Physical stock-taking telemetry, high-turnover consumables tracking, and discrepancy adjustment under Ministry of Finance Directive 43/2010 and IAS 2.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => {
+                    setReconcileTarget(null);
+                    setIsReconcileModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                >
+                  <Scale className="w-4 h-4" />
+                  <span>Reconcile Stock (Model 23)</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 text-[11px] text-gray-300">
+              <div className="flex items-center gap-2">
+                <Fuel className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>
+                  <strong>Gas Oil:</strong> EPSE 0.5% statutory handling & evaporation loss allowance.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-blue-400 shrink-0" />
+                <span>
+                  <strong>Radial Tires:</strong> Field wear & puncture write-off vouchers (HOWO/CAT/Loader).
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  <strong>Radiator Caps:</strong> Scheduled PM 500-hr seal fatigue replacement protocol.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* 4 Critical Consumable KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Gas Oil / Diesel Reserves
+                </span>
+                <span className="p-2 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+                  <Fuel className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="mt-2 text-xl font-bold font-mono text-gray-900 dark:text-white">
+                {totalFuelLiters.toLocaleString()}{" "}
+                <span className="text-xs font-normal text-gray-500">Liters</span>
+              </div>
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400 font-medium">
+                Bulk storage tanks & site bowsers
+              </p>
+            </div>
+
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Fleet Radial Tires
+                </span>
+                <span className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                  <Truck className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="mt-2 text-xl font-bold font-mono text-gray-900 dark:text-white">
+                {totalTiresCount.toLocaleString()}{" "}
+                <span className="text-xs font-normal text-gray-500">Tires on Hand</span>
+              </div>
+              <p className="mt-1 text-xs text-blue-600 dark:text-blue-400 font-medium">
+                12.00R20, 14.00-24, 23.5-25, 4x4
+              </p>
+            </div>
+
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Radiator Pressure Caps
+                </span>
+                <span className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+                  <Package className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="mt-2 text-xl font-bold font-mono text-gray-900 dark:text-white">
+                {totalCapsCount.toLocaleString()}{" "}
+                <span className="text-xs font-normal text-gray-500">Units in Buffer</span>
+              </div>
+              <p className="mt-1 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+                0.9 Bar & 1.1 Bar Heavy Duty
+              </p>
+            </div>
+
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Reconciliation Vouchers
+                </span>
+                <span className="p-2 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400">
+                  <Scale className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="mt-2 text-xl font-bold font-mono text-teal-600 dark:text-teal-400">
+                {savTransactions.length}{" "}
+                <span className="text-xs font-normal text-gray-500">SAV Posted</span>
+              </div>
+              <p className="mt-1 text-xs text-teal-600 dark:text-teal-400 font-medium">
+                Physical audit adjustments
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Filter Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-gray-50 dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800">
+            <div className="flex items-center gap-1.5 p-1 bg-gray-200/70 dark:bg-slate-800 rounded-lg">
+              <button
+                onClick={() => setCriticalFilter("ALL")}
+                className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+                  criticalFilter === "ALL"
+                    ? "bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                All Critical ({criticalItems.length})
+              </button>
+              <button
+                onClick={() => setCriticalFilter("FUEL")}
+                className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+                  criticalFilter === "FUEL"
+                    ? "bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 shadow-xs"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                Gas Oil / Diesel ({fuelItems.length})
+              </button>
+              <button
+                onClick={() => setCriticalFilter("TIRES")}
+                className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+                  criticalFilter === "TIRES"
+                    ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow-xs"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                Fleet Radial Tires ({tireItems.length})
+              </button>
+              <button
+                onClick={() => setCriticalFilter("CAPS")}
+                className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+                  criticalFilter === "CAPS"
+                    ? "bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                Radiator Pressure Caps ({capItems.length})
+              </button>
+            </div>
+
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              Showing multi-depot physical balances across Kality Central, Akaki Workshop & Awash Site.
+            </div>
+          </div>
+
+          {/* Critical Items Multi-Depot Balance Matrix */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                  Multi-Depot Physical Stock Balance Matrix
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Per-store quantity on hand, reorder thresholds, and direct Model 23 reconciliation triggers
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800 text-xs">
+                <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-300 font-semibold uppercase text-[10px] tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3.5 text-left">Consumable SKU & Spec</th>
+                    <th className="py-3 px-3.5 text-left">Depot Store & Location</th>
+                    <th className="py-3 px-3.5 text-center">Book Quantity (On Hand)</th>
+                    <th className="py-3 px-3.5 text-center">Safety Reorder Buffer</th>
+                    <th className="py-3 px-3.5 text-right">Standard Cost</th>
+                    <th className="py-3 px-3.5 text-right">Depot Stock Value</th>
+                    <th className="py-3 px-3.5 text-center">Health Status</th>
+                    <th className="py-3 px-3.5 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800/80">
+                  {filteredCriticalMaterials.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="p-8 text-center text-gray-400">
+                        No matching critical consumables found in selected category.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredCriticalMaterials.flatMap((mat) => {
+                      return stores.map((store) => {
+                        const inv = mat.inventory.find((i) => i.store.id === store.id);
+                        const qty = inv ? inv.quantityOnHand : 0;
+                        const reorder = inv ? inv.reorderLevel : 10;
+                        const lineVal = qty * mat.unitCost;
+                        const isZero = qty === 0;
+                        const isLow = qty > 0 && qty <= reorder;
+
+                        return (
+                          <tr
+                            key={`${mat.id}-${store.id}`}
+                            className="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors"
+                          >
+                            <td className="py-3 px-3.5">
+                              <div className="font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
+                                {mat.code === "MAT-FUEL-DIESEL" ? (
+                                  <Fuel className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                ) : mat.code.startsWith("EQ-TIR-") ? (
+                                  <Truck className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                ) : (
+                                  <Package className="w-3.5 h-3.5 text-teal-500 shrink-0" />
+                                )}
+                                <span>{mat.name}</span>
+                              </div>
+                              <div className="text-[10px] text-gray-500 font-mono mt-0.5 flex items-center gap-2">
+                                <span className="text-teal-600 dark:text-teal-400 font-bold">
+                                  {mat.code}
+                                </span>
+                                <span>•</span>
+                                <span>{mat.uom}</span>
+                                <span>•</span>
+                                <span>{mat.category}</span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3.5">
+                              <div className="font-medium text-gray-900 dark:text-white">
+                                {store.name}
+                              </div>
+                              <div className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5">
+                                <MapPin className="w-2.5 h-2.5" />
+                                <span>{store.location || "Central Yard"}</span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3.5 text-center font-mono">
+                              <span className={`font-bold text-xs ${
+                                isZero
+                                  ? "text-red-600 dark:text-red-400"
+                                  : isLow
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : "text-emerald-600 dark:text-emerald-400"
+                              }`}>
+                                {qty.toLocaleString()} {mat.uom}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3.5 text-center font-mono text-gray-500">
+                              {reorder.toLocaleString()} {mat.uom}
+                            </td>
+                            <td className="py-3 px-3.5 text-right font-mono text-gray-800 dark:text-gray-200">
+                              {mat.unitCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                            </td>
+                            <td className="py-3 px-3.5 text-right font-mono font-bold text-gray-900 dark:text-white">
+                              {lineVal.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                            </td>
+                            <td className="py-3 px-3.5 text-center">
+                              {isZero ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">
+                                  Depleted / Zero Stock
+                                </span>
+                              ) : isLow ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                  Low Stock Alert
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                  Adequate Reserve
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3.5 text-center">
+                              <button
+                                onClick={() => {
+                                  setReconcileTarget({ materialId: mat.id, storeId: store.id });
+                                  setIsReconcileModalOpen(true);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold hover:bg-teal-100 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                title="Reconcile physical stock count for this depot (Issue Model 23 SAV)"
+                              >
+                                <Scale className="w-3 h-3" />
+                                <span>Reconcile (SAV)</span>
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      });
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Historical SAV Store Adjustment Vouchers Audit Ledger */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                  <ClipboardCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <span>Store Adjustment Vouchers (Model 23 / SAV) Reconciliation Ledger</span>
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Audit trail of all physical stock reconciliations, evaporation allowances, and write-off vouchers
+                </p>
+              </div>
+              <span className="text-xs font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-2.5 py-1 rounded-lg border border-teal-200 dark:border-teal-800">
+                {savTransactions.length} Adjustment Vouchers Logged
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800 text-xs">
+                <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-300 font-semibold uppercase text-[10px] tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3.5 text-left">Voucher No</th>
+                    <th className="py-3 px-3.5 text-left">Date</th>
+                    <th className="py-3 px-3.5 text-left">Material Consumable</th>
+                    <th className="py-3 px-3.5 text-left">Store Depot</th>
+                    <th className="py-3 px-3.5 text-center">Variance Adjusted</th>
+                    <th className="py-3 px-3.5 text-left">Reason & Audit Findings</th>
+                    <th className="py-3 px-3.5 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800/80">
+                  {savTransactions.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-gray-400">
+                        No Store Adjustment Vouchers (SAV) recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    savTransactions.map((tx) => (
+                      <tr
+                        key={tx.id}
+                        className="hover:bg-gray-50/50 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="py-3 px-3.5 font-mono font-bold text-teal-600 dark:text-teal-400">
+                          {tx.voucherNo}
+                        </td>
+                        <td className="py-3 px-3.5 text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                          {formatDeterministicDate(new Date(tx.date))}
+                        </td>
+                        <td className="py-3 px-3.5">
+                          <div className="font-semibold text-gray-900 dark:text-white">
+                            {tx.material.name}
+                          </div>
+                          <div className="text-[10px] text-gray-400 font-mono">
+                            {tx.material.code}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3.5 text-gray-800 dark:text-gray-200">
+                          {tx.store?.name || "Depot Yard"}
+                        </td>
+                        <td className="py-3 px-3.5 text-center font-mono font-bold text-xs text-teal-700 dark:text-teal-300">
+                          Δ {tx.quantity.toLocaleString()} {tx.material.uom}
+                        </td>
+                        <td className="py-3 px-3.5 text-gray-600 dark:text-gray-400 max-w-md">
+                          <p className="line-clamp-2">{tx.remarks || "Physical inventory count adjustment"}</p>
+                        </td>
+                        <td className="py-3 px-3.5 text-center">
+                          <button
+                            onClick={() => openVoucherFromTx(tx)}
+                            className="px-2.5 py-1 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold hover:bg-teal-100 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <FileText className="w-3 h-3" />
+                            <span>View Model 23</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Official Ethiopian Store Voucher Print & Preview Modal */}
       <StoreVoucherModal
         voucher={selectedVoucher}
         isOpen={!!selectedVoucher}
         onClose={() => setSelectedVoucher(null)}
+      />
+
+      {/* Controlled ReconcileStockModal for table-level action triggers */}
+      <ReconcileStockModal
+        stores={stores}
+        materials={materials}
+        preselectedMaterialId={reconcileTarget?.materialId}
+        preselectedStoreId={reconcileTarget?.storeId}
+        isOpen={isReconcileModalOpen}
+        onClose={() => {
+          setIsReconcileModalOpen(false);
+          setReconcileTarget(null);
+        }}
       />
     </div>
   );

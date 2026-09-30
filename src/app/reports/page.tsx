@@ -416,23 +416,135 @@ export default async function ReportsPage({
       },
     ];
   } else if (domain === "rent-activity") {
-    data = await prisma.equipmentDeployment.findMany({
-      include: {
-        equipment: true,
-        project: true,
-      },
-      orderBy: { deployDate: "desc" },
+    const [deployments, shiftLogs] = await Promise.all([
+      prisma.equipmentDeployment.findMany({
+        include: {
+          equipment: true,
+          project: true,
+        },
+        orderBy: { deployDate: "desc" },
+      }),
+      prisma.equipmentShiftLog.findMany({
+        include: {
+          equipment: true,
+          project: true,
+        },
+        orderBy: { logDate: "desc" },
+      }),
+    ]);
+
+    const serializedDeployments = deployments.map((d) => {
+      const workingHrs = Number(d.totalWorkingHours || 160);
+      const rate = Number(d.hourlyRate || d.rentalRate || 0);
+      const gross = workingHrs * rate;
+      const vatPercent = Number(d.vatPercent || 15);
+      const whtPercent = Number(d.whtPercent || 2);
+      const vatAmount = gross * (vatPercent / 100);
+      const whtAmount = gross * (whtPercent / 100);
+      const netPayable = gross + vatAmount - whtAmount;
+
+      return {
+        id: d.id,
+        agreementDate: d.agreementDate ? d.agreementDate.toISOString() : null,
+        deployDate: d.deployDate.toISOString(),
+        returnDate: d.returnDate ? d.returnDate.toISOString() : null,
+        vehicleType: d.equipment.category,
+        model: d.equipment.name,
+        plateNumber: d.equipment.plateNumber,
+        equipmentCode: d.equipment.equipmentCode,
+        customerName: d.customerName || (rate > 0 ? "Commercial Lessee" : d.project.name),
+        customerTin: d.customerTin,
+        licenseNumber: d.licenseNumber,
+        durationDays: d.durationDays || 30,
+        location: d.location || d.project.location || "Addis Ababa",
+        hourlyRate: d.hourlyRate ? Number(d.hourlyRate) : rate,
+        dailyRate: d.dailyRate ? Number(d.dailyRate) : (rate ? rate * 8 : null),
+        agreementCost: d.agreementCost ? Number(d.agreementCost) : (gross || null),
+        workingHours: workingHrs,
+        idleHours: Number(d.idleHours || 0),
+        breakdownHours: Number(d.breakdownHours || 0),
+        fuelSuppliedLiters: Number(d.fuelSuppliedLiters || 0),
+        fuelBurnRate: d.fuelBurnRate ? Number(d.fuelBurnRate) : null,
+        totalTrips: d.totalTrips || 0,
+        totalKm: d.totalKm ? Number(d.totalKm) : null,
+        vatPercent,
+        whtPercent,
+        grossAmount: gross,
+        vatAmount,
+        whtAmount,
+        netPayable,
+        status: d.status,
+        equipment: {
+          id: d.equipment.id,
+          name: d.equipment.name,
+          equipmentCode: d.equipment.equipmentCode,
+          category: d.equipment.category,
+          plateNumber: d.equipment.plateNumber,
+        },
+        project: {
+          id: d.project.id,
+          name: d.project.name,
+          code: d.project.code,
+          location: d.project.location,
+        },
+      };
     });
 
-    const totalDeployments = data.length;
-    const commercialCount = data.filter((d) => d.rentalRate && Number(d.rentalRate) > 0).length;
-    const totalHours = data.reduce((acc, d) => acc + (d.totalWorkingHours ? Number(d.totalWorkingHours) : 160), 0);
-    const totalCommercialRev = data.reduce(
-      (acc, d) => acc + (d.rentalRate ? Number(d.rentalRate) * (d.totalWorkingHours ? Number(d.totalWorkingHours) : 160) : 0),
-      0
-    );
-    const totalFuelL = data.reduce((acc, d) => acc + (d.fuelSuppliedLiters ? Number(d.fuelSuppliedLiters) : 4500), 0);
-    const totalKm = data.reduce((acc, d) => acc + (d.totalKm ? Number(d.totalKm) : 1200), 0);
+    const serializedShiftLogs = shiftLogs.map((s) => ({
+      id: s.id,
+      logDate: s.logDate.toISOString(),
+      shiftType: s.shiftType,
+      vehicleModel: s.equipment.name,
+      equipmentCode: s.equipment.equipmentCode,
+      plateNumber: s.equipment.plateNumber,
+      operatorName: s.operatorName,
+      operatorId: s.operatorId,
+      workingStation: s.workingStation,
+      activityDesc: s.activityDesc,
+      openingSmu: Number(s.openingSmu),
+      closingSmu: Number(s.closingSmu),
+      totalHours: Number(s.totalHours),
+      workingHours: Number(s.workingHours),
+      idleHours: Number(s.idleHours),
+      idleReason: s.idleReason,
+      breakdownHours: Number(s.breakdownHours),
+      breakdownReason: s.breakdownReason,
+      fuelCouponNo: s.fuelCouponNo,
+      fuelLiters: Number(s.fuelLiters),
+      dispenserRef: s.dispenserRef,
+      fuelBurnRate: s.fuelBurnRate ? Number(s.fuelBurnRate) : null,
+      tripsCount: s.tripsCount,
+      hauledDistanceKm: s.hauledDistanceKm ? Number(s.hauledDistanceKm) : null,
+      status: s.status,
+      verifiedBy: s.verifiedBy,
+      approvedBy: s.approvedBy,
+      remarks: s.remarks,
+      equipment: {
+        id: s.equipment.id,
+        name: s.equipment.name,
+        equipmentCode: s.equipment.equipmentCode,
+        category: s.equipment.category,
+        plateNumber: s.equipment.plateNumber,
+      },
+      project: s.project ? {
+        id: s.project.id,
+        name: s.project.name,
+        code: s.project.code,
+        location: s.project.location,
+      } : null,
+    }));
+
+    (data as any) = {
+      deployments: serializedDeployments,
+      shiftLogs: serializedShiftLogs,
+    };
+
+    const totalDeployments = serializedDeployments.length;
+    const commercialCount = serializedDeployments.filter((d) => d.hourlyRate > 0).length;
+    const totalWorkingHrs = serializedShiftLogs.reduce((acc, s) => acc + s.workingHours, 0);
+    const totalCommercialRev = serializedDeployments.reduce((acc, d) => acc + d.grossAmount, 0);
+    const totalFuelL = serializedShiftLogs.reduce((acc, s) => acc + s.fuelLiters, 0);
+    const totalKm = serializedShiftLogs.reduce((acc, s) => acc + (s.hauledDistanceKm || 0), 0);
 
     kpis = [
       {
@@ -444,7 +556,7 @@ export default async function ReportsPage({
       },
       {
         label: "Machinery SMU Operating Hours",
-        value: `${totalHours.toLocaleString()} hrs`,
+        value: `${totalWorkingHrs.toFixed(1)} hrs`,
         subtext: "Total recorded machine working hours",
         icon: Clock,
         color: "indigo",
