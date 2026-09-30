@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import DeploymentClientView, { SerializedDeployment } from "./DeploymentClientView";
+import { EquipmentShiftLogData } from "@/components/common/EquipmentShiftLogModal";
 
 export const dynamic = "force-dynamic";
 
 export default async function EquipmentDeploymentPage() {
-  const [deployments, availableEquipment, allEquipmentCount, projects] = await Promise.all([
+  const [deployments, availableEquipment, allEquipmentCount, projects, shiftLogs] = await Promise.all([
     prisma.equipmentDeployment.findMany({
       orderBy: { deployDate: "desc" },
       include: {
@@ -21,6 +22,14 @@ export default async function EquipmentDeploymentPage() {
     prisma.project.findMany({
       orderBy: { name: "asc" },
       select: { id: true, name: true, code: true, location: true },
+    }),
+    prisma.equipmentShiftLog.findMany({
+      orderBy: { logDate: "desc" },
+      include: {
+        equipment: true,
+        project: true,
+      },
+      take: 100,
     }),
   ]);
 
@@ -72,12 +81,49 @@ export default async function EquipmentDeploymentPage() {
     },
   }));
 
+  const serializedShiftLogs: EquipmentShiftLogData[] = shiftLogs.map((log) => ({
+    id: log.id,
+    logDate: log.logDate.toISOString(),
+    shiftType: log.shiftType,
+    workingStation: log.workingStation,
+    operatorName: log.operatorName,
+    operatorId: log.operatorId,
+    activityDesc: log.activityDesc,
+    openingSmu: Number(log.openingSmu),
+    closingSmu: Number(log.closingSmu),
+    totalHours: Number(log.totalHours),
+    workingHours: Number(log.workingHours),
+    idleHours: Number(log.idleHours),
+    idleReason: log.idleReason,
+    breakdownHours: Number(log.breakdownHours),
+    breakdownReason: log.breakdownReason,
+    fuelCouponNo: log.fuelCouponNo,
+    fuelLiters: Number(log.fuelLiters),
+    dispenserRef: log.dispenserRef,
+    fuelBurnRate: log.fuelBurnRate ? Number(log.fuelBurnRate) : null,
+    tripsCount: log.tripsCount,
+    hauledDistanceKm: log.hauledDistanceKm ? Number(log.hauledDistanceKm) : null,
+    status: log.status,
+    verifiedBy: log.verifiedBy,
+    approvedBy: log.approvedBy,
+    remarks: log.remarks,
+    equipmentId: log.equipmentId,
+    equipmentCode: log.equipment?.equipmentCode,
+    equipmentName: log.equipment?.name,
+    plateNumber: log.equipment?.plateNumber,
+    category: log.equipment?.category,
+    projectCode: log.project?.code,
+    projectName: log.project?.name,
+    projectLocation: log.project?.location,
+  }));
+
   return (
     <DeploymentClientView
       initialDeployments={serializedDeployments}
       availableEquipment={availableEquipment}
       allEquipmentCount={allEquipmentCount}
       projects={projects}
+      initialShiftLogs={serializedShiftLogs}
     />
   );
 }

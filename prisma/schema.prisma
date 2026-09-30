@@ -99,6 +99,7 @@ model Project {
   purchaseOrders        PurchaseOrder[]
   systemAlerts          SystemAlert[]
   employees             Employee[]
+  equipmentShiftLogs    EquipmentShiftLog[]
 }
 
 model ProjectPhase {
@@ -231,6 +232,7 @@ model Contract {
   projectId             String?
   project               Project?         @relation(fields: [projectId], references: [id])
   variationOrders       VariationOrder[]
+  bankGuarantees        BankGuarantee[]
 }
 
 model VariationOrder {
@@ -248,6 +250,30 @@ model VariationOrder {
   contractId    String
   contract      Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
   createdAt     DateTime  @default(now())
+}
+
+model BankGuarantee {
+  id              String    @id @default(uuid())
+  guaranteeNo     String    @unique // e.g. CBE-AA-APG-2024-001, AWASH-PB-2023-088
+  guaranteeType   String    // ADVANCE_PAYMENT, PERFORMANCE_BOND, RETENTION_MONEY, BID_BOND, MAINTENANCE_BOND
+  issuingBank     String    // Commercial Bank of Ethiopia, Awash Bank, Dashen Bank, etc.
+  bankBranch      String?   // Branch name / location
+  beneficiary     String    // Employer / Client (e.g. Ethiopian Roads Administration)
+  amount          Decimal   @db.Decimal(15, 2) // Original face value in ETB
+  amortizedAmount Decimal   @default(0.00) @db.Decimal(15, 2) // Progressively recovered sum via IPCs
+  issueDate       DateTime  @default(now())
+  effectiveDate   DateTime?
+  expiryDate      DateTime  // Statutory validity expiry
+  claimPeriodDays Int       @default(28) // Claim grace period (typically 28 days under FIDIC / URDG 758)
+  status          String    @default("ACTIVE") // ACTIVE, EXTENDED, AMORTIZED, RELEASED, INVOKED
+  cpoNumber       String?   // Cheque / CPO payment voucher reference
+  collateralRef   String?   // Margin / Fixed Deposit lien / Counter-guarantee reference
+  remarks         String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  contractId      String
+  contract        Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
 }
 
 // ==========================================
@@ -307,6 +333,7 @@ model Equipment {
 
   maintenanceLogs MaintenanceLog[]
   deployments     EquipmentDeployment[]
+  shiftLogs       EquipmentShiftLog[]
   jobCards        JobCard[]
   fixedAsset      FixedAsset?
 }
@@ -350,6 +377,53 @@ model EquipmentDeployment {
 
   projectId String
   project   Project @relation(fields: [projectId], references: [id])
+
+  shiftLogs EquipmentShiftLog[]
+}
+
+model EquipmentShiftLog {
+  id               String    @id @default(uuid())
+  logDate          DateTime  @default(now())
+  shiftType        String    @default("DAY") // DAY, NIGHT, OVERTIME
+  workingStation   String?   // e.g. Ch 12+400 - 14+200, Borrow Pit 3, Central Batching Plant
+  operatorName     String    // Assigned machine operator
+  operatorId       String?   // Operator badge/employee ID
+  activityDesc     String    // Activity: Cut & fill, Sub-base grading, Aggregate loading, Foundation trenching
+
+  // Hour Meter (SMU) Telemetry
+  openingSmu       Decimal   @db.Decimal(10, 2)
+  closingSmu       Decimal   @db.Decimal(10, 2)
+  totalHours       Decimal   @db.Decimal(10, 2) // Closing - Opening
+  workingHours     Decimal   @db.Decimal(10, 2) // Effective work
+  idleHours        Decimal   @default(0.00) @db.Decimal(10, 2) // Standby/waiting
+  idleReason       String?   // Weather, awaiting tipper trucks, survey checks
+  breakdownHours   Decimal   @default(0.00) @db.Decimal(10, 2) // Mechanical downtime
+  breakdownReason  String?   // Hose leak, tire puncture, overheated engine
+
+  // Fuel Telemetry (Model FR-01)
+  fuelCouponNo     String?   // Fuel requisition coupon number
+  fuelLiters       Decimal   @default(0.00) @db.Decimal(10, 2) // Liters of Gas Oil (Diesel) received
+  dispenserRef     String?   // Mobile bowser truck / Central fuel depot pump
+  fuelBurnRate     Decimal?  @db.Decimal(10, 2) // Liters per working hour
+
+  // Trips & Haulage (for tippers & dump trucks)
+  tripsCount       Int       @default(0)
+  hauledDistanceKm Decimal?  @db.Decimal(10, 2)
+
+  // Status & Verification
+  status           String    @default("VERIFIED") // DRAFT, VERIFIED, APPROVED
+  verifiedBy       String?   // Site timekeeper name
+  approvedBy       String?   // Site engineer name
+  remarks          String?
+  createdAt        DateTime  @default(now())
+
+  // Relations
+  equipmentId      String
+  equipment        Equipment @relation(fields: [equipmentId], references: [id])
+  deploymentId     String?
+  deployment       EquipmentDeployment? @relation(fields: [deploymentId], references: [id])
+  projectId        String?
+  project          Project?  @relation(fields: [projectId], references: [id])
 }
 
 // ==========================================

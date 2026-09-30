@@ -12,10 +12,13 @@ export default async function ContractsPage() {
     prisma.contract.findMany({
       include: {
         project: {
-          select: { id: true, code: true, name: true },
+          select: { id: true, code: true, name: true, location: true },
         },
         variationOrders: {
           orderBy: { approvalDate: "desc" },
+        },
+        bankGuarantees: {
+          orderBy: { issueDate: "desc" },
         },
       },
       orderBy: { signingDate: "desc" },
@@ -42,6 +45,32 @@ export default async function ContractsPage() {
     const approvedVOs = c.variationOrders.filter((v) => v.status === "APPROVED");
     const totalVODelta = approvedVOs.reduce((sum, v) => sum + Number(v.amount), 0);
     const totalEotDays = approvedVOs.reduce((sum, v) => sum + v.eotDays, 0);
+
+    const bankGuarantees = (c.bankGuarantees || []).map((bg) => ({
+      id: bg.id,
+      guaranteeNo: bg.guaranteeNo,
+      guaranteeType: bg.guaranteeType,
+      issuingBank: bg.issuingBank,
+      bankBranch: bg.bankBranch,
+      beneficiary: bg.beneficiary,
+      amount: Number(bg.amount),
+      amortizedAmount: Number(bg.amortizedAmount),
+      issueDate: bg.issueDate.toISOString(),
+      effectiveDate: bg.effectiveDate ? bg.effectiveDate.toISOString() : null,
+      expiryDate: bg.expiryDate.toISOString(),
+      claimPeriodDays: bg.claimPeriodDays,
+      status: bg.status,
+      cpoNumber: bg.cpoNumber,
+      collateralRef: bg.collateralRef,
+      remarks: bg.remarks,
+      contractId: bg.contractId,
+      contractNo: c.contractNo,
+      contractTitle: c.title,
+      contractValue: effectiveVal,
+      projectCode: c.project?.code,
+      projectName: c.project?.name,
+      projectLocation: c.project?.location,
+    }));
 
     return {
       id: c.id,
@@ -92,6 +121,7 @@ export default async function ContractsPage() {
         justification: vo.justification,
         contractId: vo.contractId,
       })),
+      bankGuarantees,
       totalVODelta,
       totalEotDays,
       effectiveValue: effectiveVal,
@@ -116,6 +146,34 @@ export default async function ContractsPage() {
     0
   );
 
+  // Bank Guarantees Portfolio Aggregates
+  const allBankGuarantees = contracts.flatMap((c) => c.bankGuarantees || []);
+
+  const totalActiveGuaranteesAmount = allBankGuarantees
+    .filter((g) => g.status === "ACTIVE" || g.status === "EXTENDED")
+    .reduce((sum, g) => sum + (g.amount - g.amortizedAmount), 0);
+
+  const totalAPGAmount = allBankGuarantees
+    .filter((g) => g.guaranteeType === "ADVANCE_PAYMENT")
+    .reduce((sum, g) => sum + g.amount, 0);
+
+  const totalAPGAmortized = allBankGuarantees
+    .filter((g) => g.guaranteeType === "ADVANCE_PAYMENT")
+    .reduce((sum, g) => sum + g.amortizedAmount, 0);
+
+  const totalPBAmount = allBankGuarantees
+    .filter((g) => g.guaranteeType === "PERFORMANCE_BOND")
+    .reduce((sum, g) => sum + g.amount, 0);
+
+  const now = new Date();
+  const expiringGuaranteesCount = allBankGuarantees.filter((g) => {
+    if (g.status === "RELEASED" || g.status === "AMORTIZED") return false;
+    const days = Math.ceil(
+      (new Date(g.expiryDate).getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    return days >= 0 && days <= 60;
+  }).length;
+
   return (
     <div className="max-w-7xl mx-auto">
       <ContractsClientView
@@ -128,6 +186,12 @@ export default async function ContractsPage() {
         totalEotDays={totalEotDays}
         totalAdvancePayment={totalAdvancePayment}
         totalRetentionSecured={totalRetentionSecured}
+        allBankGuarantees={allBankGuarantees}
+        totalActiveGuaranteesAmount={totalActiveGuaranteesAmount}
+        totalAPGAmount={totalAPGAmount}
+        totalAPGAmortized={totalAPGAmortized}
+        totalPBAmount={totalPBAmount}
+        expiringGuaranteesCount={expiringGuaranteesCount}
       />
     </div>
   );

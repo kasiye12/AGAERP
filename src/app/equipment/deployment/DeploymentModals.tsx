@@ -7,6 +7,7 @@ import {
   demobilizeEquipment,
   recordCommercialRental,
   logEquipmentTimeSheet,
+  logEquipmentDailyShift,
 } from "./actions";
 import {
   Truck,
@@ -19,6 +20,10 @@ import {
   DollarSign,
   Gauge,
   Building,
+  Fuel,
+  FileText,
+  CheckCircle2,
+  Calendar,
 } from "lucide-react";
 
 export function DispatchModal({
@@ -905,3 +910,455 @@ export function DemobilizeButton({
     </button>
   );
 }
+
+export interface ShiftModalDeploymentOption {
+  id: string;
+  equipmentId: string;
+  projectId: string;
+  operatorName?: string | null;
+  closingSmu?: number | null;
+  openingSmu?: number | null;
+  equipment: {
+    id: string;
+    name: string;
+    plateNumber?: string | null;
+    category: string;
+    equipmentCode: string;
+  };
+  project: {
+    id: string;
+    name: string;
+    code: string;
+    location?: string | null;
+  };
+}
+
+export function LogDailyShiftModal({
+  isOpen,
+  onClose,
+  deployment,
+  activeDeployments = [],
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  deployment?: ShiftModalDeploymentOption | null;
+  activeDeployments?: ShiftModalDeploymentOption[];
+}) {
+  const [selectedDepId, setSelectedDepId] = useState<string>(
+    deployment?.id || (activeDeployments.length > 0 ? activeDeployments[0].id : "")
+  );
+
+  const activeDep = deployment || activeDeployments.find((d) => d.id === selectedDepId) || activeDeployments[0];
+
+  const [openingSmu, setOpeningSmu] = useState<number>(
+    activeDep?.closingSmu ? Number(activeDep.closingSmu) : activeDep?.openingSmu ? Number(activeDep.openingSmu) : 0
+  );
+  const [closingSmu, setClosingSmu] = useState<number>(
+    activeDep?.closingSmu ? Number(activeDep.closingSmu) + 8 : (openingSmu > 0 ? openingSmu + 8 : 8)
+  );
+  const [idleHours, setIdleHours] = useState<number>(0);
+  const [breakdownHours, setBreakdownHours] = useState<number>(0);
+  const [fuelLiters, setFuelLiters] = useState<number>(0);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Auto-update opening SMU when deployment selection changes
+  const handleDeploymentChange = (depId: string) => {
+    setSelectedDepId(depId);
+    const chosen = activeDeployments.find((d) => d.id === depId);
+    if (chosen) {
+      const oSmu = chosen.closingSmu ? Number(chosen.closingSmu) : chosen.openingSmu ? Number(chosen.openingSmu) : 0;
+      setOpeningSmu(oSmu);
+      setClosingSmu(oSmu > 0 ? oSmu + 8 : 8);
+    }
+  };
+
+  const totalShiftHours = Math.max(0, parseFloat((closingSmu - openingSmu).toFixed(2)));
+  const netWorkingHours = Math.max(0, parseFloat((totalShiftHours - idleHours - breakdownHours).toFixed(2)));
+  const burnRate = netWorkingHours > 0 && fuelLiters > 0 ? (fuelLiters / netWorkingHours).toFixed(2) : null;
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    const res = await logEquipmentDailyShift(formData);
+
+    setLoading(false);
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.message || "Failed to record daily machinery shift log.");
+    }
+  }
+
+  if (!isOpen) return null;
+
+  const todayStr = new Date().toISOString().split("T")[0];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-2xl w-full p-6 text-gray-900 dark:text-white my-8 max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800 mb-5">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 dark:border-amber-800">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-bold">Machinery Daily Shift Log & Fuel Requisition</h3>
+                <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                  Model ER-01 & FR-01
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                የዕለት የማሽነሪ የሥራ ሰዓት፣ ስራ ፈት/ብልሽት እና የነዳጅ ወጪ ቫውቸር መመዝገቢያ
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg font-bold p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800"
+          >
+            ✕
+          </button>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-xl text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          {/* Equipment Deployment Assignment */}
+          {activeDeployments.length > 0 && (
+            <div>
+              <label className="block font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                Deployed Equipment Asset & Site *
+              </label>
+              <select
+                name="deploymentId"
+                value={selectedDepId}
+                onChange={(e) => handleDeploymentChange(e.target.value)}
+                required
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 font-semibold"
+              >
+                {activeDeployments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.equipment.equipmentCode} — {d.equipment.name} ({d.equipment.plateNumber || "No Plate"}) ➔ {d.project.name}
+                  </option>
+                ))}
+              </select>
+              <input type="hidden" name="equipmentId" value={activeDep?.equipmentId || ""} />
+              <input type="hidden" name="projectId" value={activeDep?.projectId || ""} />
+            </div>
+          )}
+
+          {/* Date, Shift Type, Station */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Shift Date (ቀን) *</label>
+              <input
+                type="date"
+                name="logDate"
+                required
+                defaultValue={todayStr}
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Shift Type (የሥራ ፈረቃ) *</label>
+              <select
+                name="shiftType"
+                defaultValue="DAY"
+                required
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 font-medium"
+              >
+                <option value="DAY">☀️ Day Shift (መደበኛ የቀን ፈረቃ)</option>
+                <option value="NIGHT">🌙 Night Shift (የሌሊት ፈረቃ)</option>
+                <option value="OVERTIME">⚡ Overtime Shift (የትርፍ ሰዓት ፈረቃ)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Working Station / Chainage (ጣቢያ)</label>
+              <input
+                type="text"
+                name="workingStation"
+                placeholder="e.g. Ch 14+200 - 16+500 / Borrow Pit 2"
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
+              />
+            </div>
+          </div>
+
+          {/* Operator Details & Activity */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Operator Name (የአሽከርካሪ ስም) *</label>
+              <input
+                type="text"
+                name="operatorName"
+                required
+                defaultValue={activeDep?.operatorName || ""}
+                placeholder="e.g. Ato Getachew Worku"
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 font-medium"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Operator Badge / Employee ID</label>
+              <input
+                type="text"
+                name="operatorId"
+                placeholder="e.g. TNT-OPR-042"
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Activity Description (የተከናወነ ተግባር) *</label>
+              <input
+                type="text"
+                name="activityDesc"
+                required
+                placeholder="e.g. Embankment sub-base spreading & compaction"
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 font-medium"
+              />
+            </div>
+          </div>
+
+          {/* SMU Hours Telemetry Box */}
+          <div className="p-3.5 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                <Gauge className="w-4 h-4 text-amber-500" />
+                Hour Meter (SMU) Telemetry — የሰዓት ቆጣሪ መረጃ
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-mono font-bold text-[11px]">
+                  Total Shift: {totalShiftHours} hrs
+                </span>
+                <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-[11px]">
+                  Net Work: {netWorkingHours} hrs
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                  Opening SMU (መነሻ ሰዓት) *
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  name="openingSmu"
+                  required
+                  value={openingSmu}
+                  onChange={(e) => setOpeningSmu(parseFloat(e.target.value) || 0)}
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                  Closing SMU (መጨረሻ ሰዓት) *
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  name="closingSmu"
+                  required
+                  value={closingSmu}
+                  onChange={(e) => setClosingSmu(parseFloat(e.target.value) || 0)}
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                  Idle Hours (ስራ ፈት ሰዓት)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  name="idleHours"
+                  value={idleHours}
+                  onChange={(e) => setIdleHours(parseFloat(e.target.value) || 0)}
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-amber-600"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                  Breakdown Hours (ብልሽት ሰዓት)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  name="breakdownHours"
+                  value={breakdownHours}
+                  onChange={(e) => setBreakdownHours(parseFloat(e.target.value) || 0)}
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-red-600"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-500 mb-1">Idle Reason (የስራ ፈት ምክንያት)</label>
+                <input
+                  type="text"
+                  name="idleReason"
+                  placeholder="e.g. Heavy rain, standby awaiting tippers, survey setting-out"
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-500 mb-1">Breakdown Reason (የብልሽት ምክንያት)</label>
+                <input
+                  type="text"
+                  name="breakdownReason"
+                  placeholder="e.g. Burst hydraulic hose, puncture, engine cooling check"
+                  className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                />
+              </div>
+            </div>
+            <input type="hidden" name="workingHours" value={netWorkingHours} />
+          </div>
+
+          {/* Fuel Requisition Voucher (Model FR-01) */}
+          <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-200 dark:border-blue-900 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
+                <Fuel className="w-4 h-4 text-blue-600" />
+                Site Fuel Requisition & Consumption (Model FR-01) — የነዳጅ ወጪ ቫውቸር
+              </span>
+              {burnRate && (
+                <span className="px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 font-mono font-bold text-[11px]">
+                  Burn Rate: {burnRate} L/hr
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-blue-900 dark:text-blue-300 mb-1">
+                  Fuel Coupon / Voucher No (ኩፖን ቁጥር)
+                </label>
+                <input
+                  type="text"
+                  name="fuelCouponNo"
+                  placeholder="e.g. FR-2026-0841"
+                  className="w-full p-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-blue-900 dark:text-blue-300 mb-1">
+                  Gas Oil / Diesel Supplied (ሊትር)
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  name="fuelLiters"
+                  value={fuelLiters}
+                  onChange={(e) => setFuelLiters(parseFloat(e.target.value) || 0)}
+                  placeholder="e.g. 180.0"
+                  className="w-full p-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 font-mono font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-blue-900 dark:text-blue-300 mb-1">
+                  Fuel Dispenser / Mobile Bowser Ref
+                </label>
+                <input
+                  type="text"
+                  name="dispenserRef"
+                  placeholder="e.g. Mobile Bowser Truck #03"
+                  className="w-full p-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Haulage & Trips (Optional for tippers/haulers) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 bg-gray-50/50 dark:bg-slate-800/40 rounded-xl border border-gray-200 dark:border-slate-800">
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                Haulage Trips Count (የጉዞ ብዛት)
+              </label>
+              <input
+                type="number"
+                name="tripsCount"
+                defaultValue={0}
+                placeholder="0"
+                className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                Hauled Distance (የተጓዘው ርቀት - ኪሎ ሜትር)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                name="hauledDistanceKm"
+                placeholder="e.g. 45.0"
+                className="w-full p-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              />
+            </div>
+          </div>
+
+          {/* Signatures & Approvals */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">Site Timekeeper (ሰዓት መዝጋቢ)</label>
+              <input
+                type="text"
+                name="verifiedBy"
+                defaultValue="Ato Sisay Bekele (Site Timekeeper)"
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Project Site Engineer (ሳይት መሐንዲስ)</label>
+              <input
+                type="text"
+                name="approvedBy"
+                defaultValue="Eng. Tewodros Haile (Project Engineer)"
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Remarks / Note (አስተያየት)</label>
+              <input
+                type="text"
+                name="remarks"
+                placeholder="Shift completed normally"
+                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
+              />
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="flex justify-end gap-3 pt-3 border-t border-gray-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl text-sm font-semibold transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-semibold shadow-md flex items-center gap-2 disabled:opacity-50 transition"
+            >
+              {loading ? "Recording Shift..." : "Save Shift & Fuel Requisition"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+

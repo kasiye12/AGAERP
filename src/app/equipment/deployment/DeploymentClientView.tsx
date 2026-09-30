@@ -37,7 +37,10 @@ import {
   LogRentalModal,
   DemobilizeButton,
   LogTimeSheetModal,
+  LogDailyShiftModal,
+  ShiftModalDeploymentOption,
 } from "./DeploymentModals";
+import { deleteEquipmentDailyShift } from "./actions";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   EquipmentDeploymentModal,
@@ -47,6 +50,10 @@ import {
   EquipmentRentalPaymentModal,
   EquipmentRentalPaymentData,
 } from "@/components/common/EquipmentRentalPaymentModal";
+import {
+  EquipmentShiftLogModal,
+  EquipmentShiftLogData,
+} from "@/components/common/EquipmentShiftLogModal";
 
 export interface SerializedDeployment {
   id: string;
@@ -113,6 +120,7 @@ export interface DeploymentClientViewProps {
     code: string;
     location: string | null;
   }>;
+  initialShiftLogs?: EquipmentShiftLogData[];
 }
 
 export default function DeploymentClientView({
@@ -120,6 +128,7 @@ export default function DeploymentClientView({
   availableEquipment,
   allEquipmentCount,
   projects,
+  initialShiftLogs = [],
 }: DeploymentClientViewProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -131,9 +140,39 @@ export default function DeploymentClientView({
   const [selectedRentalDoc, setSelectedRentalDoc] = useState<EquipmentRentalPaymentData | null>(null);
   const [isRentalDocOpen, setIsRentalDocOpen] = useState(false);
   const [rentalDocType, setRentalDocType] = useState<"AGREEMENT" | "PAYMENT_CERT">("PAYMENT_CERT");
+
+  // Equipment Daily Shift Logs & Fuel Vouchers (Model ER-01 & FR-01) State
+  const [shiftLogs, setShiftLogs] = useState<EquipmentShiftLogData[]>(initialShiftLogs);
+  const [selectedShiftLog, setSelectedShiftLog] = useState<EquipmentShiftLogData | null>(null);
+  const [isShiftDocOpen, setIsShiftDocOpen] = useState(false);
+  const [shiftDocMode, setShiftDocMode] = useState<"ER_01" | "FR_01">("ER_01");
+  const [isLogShiftModalOpen, setIsLogShiftModalOpen] = useState(false);
+  const [shiftModalDeployment, setShiftModalDeployment] = useState<ShiftModalDeploymentOption | null>(null);
+  const [shiftSearchTerm, setShiftSearchTerm] = useState("");
+  const [shiftTypeFilter, setShiftTypeFilter] = useState("ALL");
+  const [deletingShiftId, setDeletingShiftId] = useState<string | null>(null);
+
   const [activeTab, setActiveTab] = useState<
-    "active" | "history" | "rentals" | "compliance"
+    "active" | "history" | "rentals" | "shifts" | "compliance"
   >("active");
+
+  const openShiftDoc = (log: EquipmentShiftLogData, mode: "ER_01" | "FR_01") => {
+    setSelectedShiftLog(log);
+    setShiftDocMode(mode);
+    setIsShiftDocOpen(true);
+  };
+
+  const handleDeleteShift = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this machinery shift log?")) return;
+    setDeletingShiftId(id);
+    const res = await deleteEquipmentDailyShift(id);
+    setDeletingShiftId(null);
+    if (res.success) {
+      setShiftLogs((prev) => prev.filter((l) => l.id !== id));
+    } else {
+      alert(res.message || "Failed to delete shift log.");
+    }
+  };
 
   const openRentalDoc = (dep: SerializedDeployment, type: "AGREEMENT" | "PAYMENT_CERT") => {
     const data: EquipmentRentalPaymentData = {
@@ -366,6 +405,61 @@ export default function DeploymentClientView({
     [activeDeployments]
   );
 
+  const activeDeploymentsList: ShiftModalDeploymentOption[] = useMemo(
+    () =>
+      activeDeployments.map((d) => ({
+        id: d.id,
+        equipmentId: d.equipmentId,
+        projectId: d.projectId,
+        operatorName: d.operatorName,
+        closingSmu: d.closingSmu,
+        openingSmu: d.openingSmu,
+        equipment: d.equipment,
+        project: d.project,
+      })),
+    [activeDeployments]
+  );
+
+  const filteredShiftLogs = useMemo(() => {
+    return shiftLogs.filter((log) => {
+      const q = shiftSearchTerm.toLowerCase();
+      const matchesSearch =
+        !shiftSearchTerm ||
+        (log.equipmentName || "").toLowerCase().includes(q) ||
+        (log.equipmentCode || "").toLowerCase().includes(q) ||
+        (log.plateNumber || "").toLowerCase().includes(q) ||
+        (log.operatorName || "").toLowerCase().includes(q) ||
+        (log.workingStation || "").toLowerCase().includes(q) ||
+        (log.fuelCouponNo || "").toLowerCase().includes(q) ||
+        (log.activityDesc || "").toLowerCase().includes(q) ||
+        (log.projectName || "").toLowerCase().includes(q);
+
+      const matchesType = shiftTypeFilter === "ALL" || log.shiftType === shiftTypeFilter;
+      return matchesSearch && matchesType;
+    });
+  }, [shiftLogs, shiftSearchTerm, shiftTypeFilter]);
+
+  const totalShiftOperatingHours = useMemo(
+    () => shiftLogs.reduce((sum, l) => sum + Number(l.workingHours || 0), 0),
+    [shiftLogs]
+  );
+  const totalShiftFuelLiters = useMemo(
+    () => shiftLogs.reduce((sum, l) => sum + Number(l.fuelLiters || 0), 0),
+    [shiftLogs]
+  );
+  const fleetAvgBurnRate =
+    totalShiftOperatingHours > 0 && totalShiftFuelLiters > 0
+      ? parseFloat((totalShiftFuelLiters / totalShiftOperatingHours).toFixed(2))
+      : 0;
+  const totalShiftTrips = useMemo(
+    () => shiftLogs.reduce((sum, l) => sum + (l.tripsCount || 0), 0),
+    [shiftLogs]
+  );
+  const totalShiftKm = useMemo(
+    () => shiftLogs.reduce((sum, l) => sum + Number(l.hauledDistanceKm || 0), 0),
+    [shiftLogs]
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -549,6 +643,18 @@ export default function DeploymentClientView({
           </button>
 
           <button
+            onClick={() => setActiveTab("shifts")}
+            className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "shifts"
+                ? "bg-amber-600 text-white shadow-sm"
+                : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            <span>Daily Shift &amp; Fuel Logs (ER-01 &amp; FR-01) ({shiftLogs.length})</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("compliance")}
             className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
               activeTab === "compliance"
@@ -562,7 +668,7 @@ export default function DeploymentClientView({
         </div>
 
         {/* View mode toggle */}
-        {activeTab !== "compliance" && (
+        {activeTab !== "compliance" && activeTab !== "shifts" && (
           <div className="flex items-center gap-1 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700">
             <button
               onClick={() => setViewMode("table")}
@@ -591,7 +697,7 @@ export default function DeploymentClientView({
       </div>
 
       {/* Filter and Search Bar (Active for tabs 1-3) */}
-      {activeTab !== "compliance" && (
+      {activeTab !== "compliance" && activeTab !== "shifts" && (
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
           <div className="relative w-full md:w-80">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -790,6 +896,27 @@ export default function DeploymentClientView({
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
                               <div className="flex items-center justify-end gap-1.5">
                                 <LogTimeSheetModal deployment={dep} />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShiftModalDeployment({
+                                      id: dep.id,
+                                      equipmentId: dep.equipmentId,
+                                      projectId: dep.projectId,
+                                      operatorName: dep.operatorName,
+                                      closingSmu: dep.closingSmu,
+                                      openingSmu: dep.openingSmu,
+                                      equipment: dep.equipment,
+                                      project: dep.project,
+                                    });
+                                    setIsLogShiftModalOpen(true);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold transition shadow-2xs"
+                                  title="Record Daily Shift & Fuel Voucher (Model ER-01 & FR-01)"
+                                >
+                                  <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                  <span>Shift (ER-01)</span>
+                                </button>
                                 {dep.rentalRate && Number(dep.rentalRate) > 0 ? (
                                   <>
                                     <button
@@ -921,6 +1048,27 @@ export default function DeploymentClientView({
 
                       <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex flex-wrap justify-end gap-1.5">
                         <LogTimeSheetModal deployment={dep} />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShiftModalDeployment({
+                              id: dep.id,
+                              equipmentId: dep.equipmentId,
+                              projectId: dep.projectId,
+                              operatorName: dep.operatorName,
+                              closingSmu: dep.closingSmu,
+                              openingSmu: dep.openingSmu,
+                              equipment: dep.equipment,
+                              project: dep.project,
+                            });
+                            setIsLogShiftModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition"
+                          title="Record Daily Shift & Fuel Voucher (Model ER-01 & FR-01)"
+                        >
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>Shift (ER-01)</span>
+                        </button>
                         {dep.rentalRate && Number(dep.rentalRate) > 0 ? (
                           <>
                             <button
@@ -1304,7 +1452,334 @@ export default function DeploymentClientView({
         </div>
       )}
 
-      {/* TAB 4: STATUTORY ERA & RTA TRANSPORT PROTOCOLS */}
+      {/* TAB 4: MACHINERY DAILY SHIFT LOGS & FUEL REQUISITIONS (MODEL ER-01 & FR-01) */}
+      {activeTab === "shifts" && (
+        <div className="space-y-6">
+          {/* Header & Subtitle */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                  Model ER-01 &bull; Model FR-01 &bull; SOP TNT-EQ-SMU-012
+                </span>
+              </div>
+              <h2 className="text-xl font-black text-gray-900 dark:text-white mt-1">
+                Project Machinery Daily Shift Logs &amp; Site Fuel Vouchers
+              </h2>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                የዕለት የማሽነሪ የሥራ ሰዓት፣ ስራ ፈት/ብልሽት፣ የነዳጅ ወጪ ቫውቸር እና የጉዞ መመዝገቢያ ማዕከል
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                setShiftModalDeployment(null);
+                setIsLogShiftModalOpen(true);
+              }}
+              className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2 transition"
+            >
+              <Clock className="w-4 h-4" />
+              <span>+ Record Daily Shift (ER-01 / FR-01)</span>
+            </button>
+          </div>
+
+          {/* 5 Shift KPI Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Shift Logs
+              </span>
+              <div className="mt-1 text-2xl font-black text-amber-600 dark:text-amber-400">
+                {shiftLogs.length} <span className="text-xs font-medium text-gray-400">Recorded</span>
+              </div>
+              <div className="text-[10px] text-gray-400 mt-1">Day, Night &amp; Overtime shifts</div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Total Operating SMU
+              </span>
+              <div className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                {totalShiftOperatingHours.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}{" "}
+                <span className="text-xs font-medium text-gray-400">Hours</span>
+              </div>
+              <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1">Net productive machine hours</div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Diesel Requisitioned
+              </span>
+              <div className="mt-1 text-2xl font-black text-blue-600 dark:text-blue-400">
+                {totalShiftFuelLiters.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}{" "}
+                <span className="text-xs font-medium text-gray-400">Liters</span>
+              </div>
+              <div className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Model FR-01 Gas Oil coupons</div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Fleet Avg Burn Rate
+              </span>
+              <div className="mt-1 text-2xl font-black text-indigo-600 dark:text-indigo-400">
+                {fleetAvgBurnRate.toFixed(2)}{" "}
+                <span className="text-xs font-medium text-gray-400">L/hr</span>
+              </div>
+              <div className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1">Consumption telemetry index</div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Haulage Output
+              </span>
+              <div className="mt-1 text-2xl font-black text-purple-600 dark:text-purple-400">
+                {totalShiftTrips}{" "}
+                <span className="text-xs font-medium text-gray-400">Trips</span>
+              </div>
+              <div className="text-[10px] text-purple-600 dark:text-purple-400 mt-1">
+                {totalShiftKm.toLocaleString()} KM hauled distance
+              </div>
+            </div>
+          </div>
+
+          {/* Search & Filter Ribbon */}
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs flex flex-col md:flex-row gap-3 items-center justify-between">
+            <div className="relative w-full md:w-96">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search machinery, plate, operator, station, coupon..."
+                value={shiftSearchTerm}
+                onChange={(e) => setShiftSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+              <select
+                value={shiftTypeFilter}
+                onChange={(e) => setShiftTypeFilter(e.target.value)}
+                className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium"
+              >
+                <option value="ALL">All Shift Types (ፈረቃዎች)</option>
+                <option value="DAY">☀️ Day Shift (የቀን ፈረቃ)</option>
+                <option value="NIGHT">🌙 Night Shift (የሌሊት ፈረቃ)</option>
+                <option value="OVERTIME">⚡ Overtime Shift (የትርፍ ሰዓት)</option>
+              </select>
+
+              <button
+                onClick={() => {
+                  setShiftSearchTerm("");
+                  setShiftTypeFilter("ALL");
+                }}
+                className="px-3 py-2 text-xs text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          {/* Shift Logs Table */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-gray-50/80 dark:bg-slate-800/80 border-b border-gray-200 dark:border-slate-800 font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 text-[10px]">
+                    <th className="py-3 px-4">Date &amp; Shift</th>
+                    <th className="py-3 px-4">Machinery Asset</th>
+                    <th className="py-3 px-4">Project &amp; Station</th>
+                    <th className="py-3 px-4">Operator</th>
+                    <th className="py-3 px-4 text-right">SMU Telemetry (Hrs)</th>
+                    <th className="py-3 px-4 text-right">Fuel Voucher (FR-01)</th>
+                    <th className="py-3 px-4 text-right">Haulage</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-right">Official Documents</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {filteredShiftLogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-10 text-center text-gray-500 italic">
+                        No machinery shift logs found matching the filter criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredShiftLogs.map((log) => {
+                      const logDateStr = formatDeterministicDate(log.logDate);
+                      const shiftBadgeClass =
+                        log.shiftType === "DAY"
+                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                          : log.shiftType === "NIGHT"
+                          ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                          : "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300";
+
+                      return (
+                        <tr
+                          key={log.id}
+                          className="hover:bg-gray-50/60 dark:hover:bg-slate-800/50 transition"
+                        >
+                          {/* Date & Shift */}
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div className="font-bold text-gray-900 dark:text-white">
+                              {logDateStr}
+                            </div>
+                            <div className="mt-1">
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold ${shiftBadgeClass}`}>
+                                {log.shiftType === "DAY" ? "☀️ DAY" : log.shiftType === "NIGHT" ? "🌙 NIGHT" : "⚡ OVERTIME"}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Machinery Asset */}
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-gray-900 dark:text-white">
+                              {log.equipmentName || "Machinery"}
+                            </div>
+                            <div className="text-[10px] text-gray-500 flex items-center gap-1.5 mt-0.5">
+                              <span className="font-mono font-semibold bg-gray-100 dark:bg-slate-800 px-1 rounded">
+                                {log.equipmentCode}
+                              </span>
+                              <span>&bull;</span>
+                              <span className="font-mono bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-1 rounded">
+                                {log.plateNumber || "NO PLATE"}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-gray-400 mt-0.5">{log.category}</div>
+                          </td>
+
+                          {/* Project & Station */}
+                          <td className="py-3.5 px-4">
+                            <div className="font-medium text-gray-900 dark:text-white">
+                              {log.projectName || "Site"}
+                            </div>
+                            <div className="text-[10px] text-amber-700 dark:text-amber-400 font-mono mt-0.5">
+                              {log.workingStation || "Station not specified"}
+                            </div>
+                            <div className="text-[10px] text-gray-500 truncate max-w-xs mt-0.5" title={log.activityDesc}>
+                              {log.activityDesc}
+                            </div>
+                          </td>
+
+                          {/* Operator */}
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div className="font-medium text-gray-900 dark:text-white">
+                              {log.operatorName}
+                            </div>
+                            {log.operatorId && (
+                              <div className="text-[10px] text-gray-400 font-mono">
+                                ID: {log.operatorId}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* SMU Hours Telemetry */}
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                              {Number(log.workingHours).toFixed(1)} hrs net
+                            </div>
+                            <div className="text-[10px] text-gray-400 font-mono">
+                              {Number(log.openingSmu).toFixed(1)} ➔ {Number(log.closingSmu).toFixed(1)} ({Number(log.totalHours).toFixed(1)}h)
+                            </div>
+                            {(Number(log.idleHours) > 0 || Number(log.breakdownHours) > 0) && (
+                              <div className="text-[10px] font-mono mt-0.5 flex items-center justify-end gap-1.5">
+                                {Number(log.idleHours) > 0 && (
+                                  <span className="text-amber-600" title={log.idleReason || "Idle"}>
+                                    Idle: {Number(log.idleHours).toFixed(1)}h
+                                  </span>
+                                )}
+                                {Number(log.breakdownHours) > 0 && (
+                                  <span className="text-red-600 font-bold" title={log.breakdownReason || "Breakdown"}>
+                                    Brk: {Number(log.breakdownHours).toFixed(1)}h
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Fuel Telemetry */}
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="font-mono font-bold text-blue-600 dark:text-blue-400 text-sm">
+                              {Number(log.fuelLiters).toFixed(1)} L
+                            </div>
+                            {log.fuelBurnRate && (
+                              <div className="text-[10px] text-blue-700 dark:text-blue-300 font-mono">
+                                {Number(log.fuelBurnRate).toFixed(1)} L/hr burn
+                              </div>
+                            )}
+                            {log.fuelCouponNo && (
+                              <div className="text-[9px] text-gray-400 font-mono">
+                                #{log.fuelCouponNo}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Haulage */}
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="font-mono font-medium text-gray-900 dark:text-white">
+                              {log.tripsCount || 0} trips
+                            </div>
+                            {log.hauledDistanceKm && (
+                              <div className="text-[10px] text-gray-500 font-mono">
+                                {Number(log.hauledDistanceKm).toFixed(1)} KM
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Status */}
+                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              {log.status}
+                            </span>
+                            {log.verifiedBy && (
+                              <div className="text-[9px] text-gray-400 truncate max-w-[120px] mt-0.5" title={log.verifiedBy}>
+                                {log.verifiedBy.split(" ")[0]}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Document Actions */}
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openShiftDoc(log, "ER_01")}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition"
+                                title="Print Machinery Daily Shift Log Sheet (Model ER-01)"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>ER-01</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openShiftDoc(log, "FR_01")}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition"
+                                title="Print Fuel Requisition & Consumption Voucher (Model FR-01)"
+                              >
+                                <Fuel className="w-3.5 h-3.5" />
+                                <span>FR-01</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteShift(log.id)}
+                                disabled={deletingShiftId === log.id}
+                                className="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition"
+                                title="Delete Shift Log"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: STATUTORY ERA & RTA TRANSPORT PROTOCOLS */}
       {activeTab === "compliance" && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
@@ -1391,6 +1866,24 @@ export default function DeploymentClientView({
         isOpen={isRentalDocOpen}
         onClose={() => setIsRentalDocOpen(false)}
         defaultDocType={rentalDocType}
+      />
+
+      {/* Official Equipment Daily Shift Log Sheet (Model ER-01) & Fuel Voucher (Model FR-01) Modal */}
+      <EquipmentShiftLogModal
+        log={selectedShiftLog}
+        isOpen={isShiftDocOpen}
+        onClose={() => setIsShiftDocOpen(false)}
+        allLogs={shiftLogs}
+        onSelectLog={(l) => setSelectedShiftLog(l)}
+        initialMode={shiftDocMode}
+      />
+
+      {/* Interactive Log Daily Shift Intake Modal */}
+      <LogDailyShiftModal
+        isOpen={isLogShiftModalOpen}
+        onClose={() => setIsLogShiftModalOpen(false)}
+        deployment={shiftModalDeployment}
+        activeDeployments={activeDeploymentsList}
       />
     </div>
   );

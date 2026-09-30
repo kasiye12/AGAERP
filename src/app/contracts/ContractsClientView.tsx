@@ -32,6 +32,7 @@ import {
   ArrowUpRight,
   HelpCircle,
   FileSpreadsheet,
+  Landmark,
 } from "lucide-react";
 import {
   NewContractModal,
@@ -40,6 +41,16 @@ import {
   ContractStatusButton,
   DeleteVOButton,
 } from "./ContractModals";
+import {
+  BankGuaranteeData,
+  BankGuaranteeModal,
+} from "@/components/common/BankGuaranteeModal";
+import {
+  IssueGuaranteeModal,
+  AmortizeGuaranteeModal,
+  ExtendGuaranteeModal,
+  ReleaseGuaranteeModal,
+} from "./guarantees/GuaranteeModals";
 
 export interface ProjectOption {
   id: string;
@@ -90,6 +101,7 @@ export interface ContractItemData {
     name: string;
   } | null;
   variationOrders: VariationOrderData[];
+  bankGuarantees?: BankGuaranteeData[];
   totalVODelta: number;
   totalEotDays: number;
   effectiveValue: number;
@@ -106,6 +118,12 @@ interface ContractsClientViewProps {
   totalEotDays: number;
   totalAdvancePayment: number;
   totalRetentionSecured: number;
+  allBankGuarantees?: BankGuaranteeData[];
+  totalActiveGuaranteesAmount?: number;
+  totalAPGAmount?: number;
+  totalAPGAmortized?: number;
+  totalPBAmount?: number;
+  expiringGuaranteesCount?: number;
 }
 
 export function ContractsClientView({
@@ -118,6 +136,12 @@ export function ContractsClientView({
   totalEotDays,
   totalAdvancePayment,
   totalRetentionSecured,
+  allBankGuarantees = [],
+  totalActiveGuaranteesAmount = 0,
+  totalAPGAmount = 0,
+  totalAPGAmortized = 0,
+  totalPBAmount = 0,
+  expiringGuaranteesCount = 0,
 }: ContractsClientViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
@@ -127,6 +151,51 @@ export function ContractsClientView({
   const [activeTab, setActiveTab] = useState<
     "contracts" | "variations" | "guarantees" | "governance"
   >("contracts");
+
+  // Bank Guarantees State
+  const [selectedGuaranteeForDoc, setSelectedGuaranteeForDoc] = useState<BankGuaranteeData | null>(null);
+  const [isDocModalOpen, setIsDocModalOpen] = useState(false);
+  const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  const [selectedGuaranteeForAmortize, setSelectedGuaranteeForAmortize] = useState<BankGuaranteeData | null>(null);
+  const [selectedGuaranteeForExtend, setSelectedGuaranteeForExtend] = useState<BankGuaranteeData | null>(null);
+  const [selectedGuaranteeForRelease, setSelectedGuaranteeForRelease] = useState<BankGuaranteeData | null>(null);
+
+  const [guaranteeFilterType, setGuaranteeFilterType] = useState("ALL");
+  const [guaranteeFilterBank, setGuaranteeFilterBank] = useState("ALL");
+  const [guaranteeFilterStatus, setGuaranteeFilterStatus] = useState("ALL");
+  const [guaranteeSearchQuery, setGuaranteeSearchQuery] = useState("");
+
+  // Extract combined guarantee list
+  const guaranteeList: BankGuaranteeData[] =
+    allBankGuarantees.length > 0
+      ? allBankGuarantees
+      : contracts.flatMap((c) => c.bankGuarantees || []);
+
+  const issuingBanks = Array.from(
+    new Set(guaranteeList.map((g) => g.issuingBank).filter(Boolean))
+  ).sort();
+
+  const filteredGuarantees = guaranteeList.filter((g) => {
+    if (guaranteeFilterType !== "ALL" && g.guaranteeType !== guaranteeFilterType) {
+      return false;
+    }
+    if (guaranteeFilterBank !== "ALL" && g.issuingBank !== guaranteeFilterBank) {
+      return false;
+    }
+    if (guaranteeFilterStatus !== "ALL" && g.status !== guaranteeFilterStatus) {
+      return false;
+    }
+    if (guaranteeSearchQuery.trim()) {
+      const q = guaranteeSearchQuery.toLowerCase();
+      const matchNo = g.guaranteeNo.toLowerCase().includes(q);
+      const matchBank = g.issuingBank.toLowerCase().includes(q);
+      const matchBene = g.beneficiary.toLowerCase().includes(q);
+      const matchCpo = g.cpoNumber?.toLowerCase().includes(q);
+      const matchCont = g.contractNo?.toLowerCase().includes(q);
+      return matchNo || matchBank || matchBene || matchCpo || matchCont;
+    }
+    return true;
+  });
 
   // Distinct clients
   const clientNames = Array.from(
@@ -916,81 +985,394 @@ export function ContractsClientView({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 3: GUARANTEES, BONDS & CPO TRACKING */}
+      {/* TAB 3: BANK GUARANTEES, BONDS & CPO TRACKING                             */}
       {/* ========================================================================= */}
       {activeTab === "guarantees" && (
-        <div className="space-y-4">
-          <div className="bg-purple-50 dark:bg-purple-950/40 p-4 rounded-xl border border-purple-200 dark:border-purple-900/60 flex items-start gap-3">
-            <ShieldCheck className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <h4 className="font-bold text-purple-900 dark:text-purple-200">
-                Commercial Banking Securities & Guarantees Ledger
-              </h4>
-              <p className="text-purple-700 dark:text-purple-300/90 mt-0.5 leading-relaxed">
-                Tracks unconditional bank guarantees for Advance Payments (up to 30% per PPPA Article 160), Performance Bonds (10% under FIDIC Clause 4.2), and statutory 5% Retention Money guarantees (FIDIC Clause 14.9).
-              </p>
+        <div className="space-y-5">
+          {/* Header Banner */}
+          <div className="bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950/40 dark:to-indigo-950/30 p-4 rounded-xl border border-purple-200 dark:border-purple-900/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 bg-purple-600 text-white rounded-xl shadow-xs">
+                <Landmark className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h4 className="font-bold text-sm text-purple-950 dark:text-purple-100">
+                    Commercial Bank Guarantees & CPO Securities Ledger
+                  </h4>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-100 dark:bg-purple-900/80 text-purple-800 dark:text-purple-200 font-bold border border-purple-200 dark:border-purple-800">
+                    MODEL BG-01
+                  </span>
+                </div>
+                <p className="text-xs text-purple-800 dark:text-purple-300/90 mt-0.5 max-w-3xl leading-relaxed">
+                  Monitors unconditional bank guarantees across recognized Ethiopian commercial banks for Advance Payment Guarantees (PPPA Art. 160), Performance Bonds (FIDIC Clause 4.2), and Retention Money Bonds (FIDIC Clause 14.9). Features progressive IPC amortization and 60-day expiry alerting.
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setIsIssueModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Issue Bank Guarantee</span>
+            </button>
+          </div>
+
+          {/* 4 Contextual Executive KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* KPI 1: Active Guarantees in Force */}
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider">
+                  Guarantees In Force
+                </p>
+                <h3 className="text-2xl font-black text-gray-900 dark:text-white mt-1 font-mono">
+                  {(totalActiveGuaranteesAmount / 1e6).toFixed(1)}M{" "}
+                  <span className="text-xs font-normal text-gray-400">ETB</span>
+                </h3>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                  {guaranteeList.filter((g) => g.status === "ACTIVE" || g.status === "EXTENDED").length} active commercial guarantees
+                </p>
+              </div>
+              <div className="p-3 bg-purple-50 dark:bg-purple-950/50 text-purple-600 rounded-xl">
+                <Landmark className="w-5 h-5" />
+              </div>
+            </div>
+
+            {/* KPI 2: Advance Payment Guarantees */}
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+                  Advance Payment (APG)
+                </p>
+                <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 font-mono">
+                  {(totalAPGAmount / 1e6).toFixed(1)}M{" "}
+                  <span className="text-xs font-normal text-gray-400">ETB</span>
+                </h3>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                  {(totalAPGAmortized / 1e6).toFixed(1)}M recovered via IPCs (
+                  {totalAPGAmount > 0 ? ((totalAPGAmortized / totalAPGAmount) * 100).toFixed(0) : 0}%)
+                </p>
+              </div>
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 rounded-xl">
+                <DollarSign className="w-5 h-5" />
+              </div>
+            </div>
+
+            {/* KPI 3: Performance Bonds (PB 10%) */}
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                  Performance Bonds (PB)
+                </p>
+                <h3 className="text-2xl font-black text-blue-600 dark:text-blue-400 mt-1 font-mono">
+                  {(totalPBAmount / 1e6).toFixed(1)}M{" "}
+                  <span className="text-xs font-normal text-gray-400">ETB</span>
+                </h3>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                  10% execution bonds under FIDIC 4.2
+                </p>
+              </div>
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/50 text-blue-600 rounded-xl">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+            </div>
+
+            {/* KPI 4: Expiry Radar Alert */}
+            <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
+                  Expiry Radar (&le; 60 Days)
+                </p>
+                <h3 className={`text-2xl font-black mt-1 font-mono ${expiringGuaranteesCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-gray-900 dark:text-white"}`}>
+                  {expiringGuaranteesCount} <span className="text-xs font-normal text-gray-400">Securities</span>
+                </h3>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                  {expiringGuaranteesCount > 0 ? "Action required: submit bank rider" : "All guarantees in valid tenor"}
+                </p>
+              </div>
+              <div className={`p-3 rounded-xl ${expiringGuaranteesCount > 0 ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" : "bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-300"}`}>
+                <AlertTriangle className="w-5 h-5" />
+              </div>
             </div>
           </div>
 
+          {/* Search & Filter Bar */}
+          <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={guaranteeSearchQuery}
+                onChange={(e) => setGuaranteeSearchQuery(e.target.value)}
+                placeholder="Search by guarantee #, bank, beneficiary, CPO..."
+                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-hidden focus:ring-1 focus:ring-purple-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {/* Type Filter */}
+              <div className="flex items-center gap-1">
+                <span className="text-gray-400 text-[11px] font-semibold">Type:</span>
+                <select
+                  value={guaranteeFilterType}
+                  onChange={(e) => setGuaranteeFilterType(e.target.value)}
+                  className="px-2 py-1 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                >
+                  <option value="ALL">All Guarantee Types</option>
+                  <option value="ADVANCE_PAYMENT">Advance Payment (APG)</option>
+                  <option value="PERFORMANCE_BOND">Performance Bond (PB)</option>
+                  <option value="RETENTION_MONEY">Retention Money (RMG)</option>
+                  <option value="BID_BOND">Bid Security (CPO)</option>
+                  <option value="MAINTENANCE_BOND">Maintenance Bond</option>
+                </select>
+              </div>
+
+              {/* Bank Filter */}
+              <div className="flex items-center gap-1">
+                <span className="text-gray-400 text-[11px] font-semibold">Bank:</span>
+                <select
+                  value={guaranteeFilterBank}
+                  onChange={(e) => setGuaranteeFilterBank(e.target.value)}
+                  className="px-2 py-1 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium max-w-[160px] truncate"
+                >
+                  <option value="ALL">All Banks</option>
+                  {issuingBanks.map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Status Filter */}
+              <div className="flex items-center gap-1">
+                <span className="text-gray-400 text-[11px] font-semibold">Status:</span>
+                <select
+                  value={guaranteeFilterStatus}
+                  onChange={(e) => setGuaranteeFilterStatus(e.target.value)}
+                  className="px-2 py-1 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="EXTENDED">Extended</option>
+                  <option value="AMORTIZED">Amortized</option>
+                  <option value="RELEASED">Released</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Master Guarantees Ledger Table */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-gray-100 dark:border-slate-800">
-              <h3 className="font-bold text-gray-900 dark:text-white text-sm">
-                Commercial Guarantees & Securities Schedule
-              </h3>
+            <div className="p-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-gray-900 dark:text-white text-sm">
+                  Active Commercial Securities Schedule ({filteredGuarantees.length})
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Showing unconditional bank demand guarantees and CPOs verified with banking institutions
+                </p>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
               <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
                 <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-400 uppercase text-[10px] tracking-wider">
                   <tr>
-                    <th className="py-3 px-4 text-left font-bold">Contract # & Client</th>
-                    <th className="py-3 px-4 text-right font-bold">Advance Payment</th>
-                    <th className="py-3 px-4 text-left font-bold">Advance CPO Guarantee</th>
-                    <th className="py-3 px-4 text-left font-bold">Performance Bond Ref</th>
-                    <th className="py-3 px-4 text-right font-bold">5% Retention Held</th>
-                    <th className="py-3 px-4 text-center font-bold">Security Status</th>
+                    <th className="py-3 px-3.5 text-left font-bold">Guarantee # & Type</th>
+                    <th className="py-3 px-3.5 text-left font-bold">Issuing Bank & Branch</th>
+                    <th className="py-3 px-3.5 text-left font-bold">Beneficiary & Contract</th>
+                    <th className="py-3 px-3.5 text-right font-bold">Face Value (ETB)</th>
+                    <th className="py-3 px-3.5 text-right font-bold">Amortized / Recovered</th>
+                    <th className="py-3 px-3.5 text-right font-bold">Net Exposure</th>
+                    <th className="py-3 px-3.5 text-center font-bold">Expiry & Tenor</th>
+                    <th className="py-3 px-3.5 text-center font-bold">Status</th>
+                    <th className="py-3 px-3.5 text-center font-bold">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
-                  {filteredContracts.map((c) => (
-                    <tr
-                      key={c.id}
-                      className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="py-3 px-4">
-                        <span className="font-mono font-bold text-blue-600 mr-2">
-                          {c.contractNo}
-                        </span>
-                        <span className="font-semibold text-gray-900 dark:text-white">
-                          {c.clientName}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-purple-600">
-                        {c.advancePayment
-                          ? Number(c.advancePayment).toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                            }) + " ETB"
-                          : "-"}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-gray-700 dark:text-gray-300">
-                        {c.advancePaymentCpo || "Secured (Bank Letter)"}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-gray-700 dark:text-gray-300">
-                        {c.performanceBondNo || "PB-10-PERCENT-ERA"}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
-                        {c.retentionAmount.toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                        })}{" "}
-                        ETB
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                          Active & Secured
-                        </span>
+                  {filteredGuarantees.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-10 text-center text-gray-400 italic">
+                        No bank guarantees found matching the active filter criteria.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filteredGuarantees.map((g) => {
+                      const face = Number(g.amount);
+                      const rec = Number(g.amortizedAmount);
+                      const bal = Math.max(0, face - rec);
+                      const recPct = face > 0 ? (rec / face) * 100 : 0;
+                      const exp = new Date(g.expiryDate);
+                      const daysLeft = Math.ceil((exp.getTime() - new Date().getTime()) / (1000 * 3600 * 24));
+                      const isExp = daysLeft < 0;
+                      const isNear = daysLeft >= 0 && daysLeft <= 60;
+
+                      return (
+                        <tr
+                          key={g.id}
+                          className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                        >
+                          {/* Ref & Type */}
+                          <td className="py-3 px-3.5">
+                            <button
+                              onClick={() => {
+                                setSelectedGuaranteeForDoc(g);
+                                setIsDocModalOpen(true);
+                              }}
+                              className="font-mono font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 text-left"
+                            >
+                              <span>{g.guaranteeNo}</span>
+                            </button>
+                            <div className="mt-0.5 flex items-center gap-1.5">
+                              <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-purple-50 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                {g.guaranteeType === "ADVANCE_PAYMENT"
+                                  ? "APG"
+                                  : g.guaranteeType === "PERFORMANCE_BOND"
+                                  ? "PB"
+                                  : g.guaranteeType === "RETENTION_MONEY"
+                                  ? "RMG"
+                                  : g.guaranteeType === "BID_BOND"
+                                  ? "BID CPO"
+                                  : "MB"}
+                              </span>
+                              {g.cpoNumber && (
+                                <span className="text-[10px] font-mono text-gray-400 truncate max-w-[120px]">
+                                  {g.cpoNumber}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Bank & Branch */}
+                          <td className="py-3 px-3.5">
+                            <div className="font-semibold text-gray-900 dark:text-white flex items-center gap-1">
+                              <Landmark className="w-3 h-3 text-gray-400 shrink-0" />
+                              <span>{g.issuingBank}</span>
+                            </div>
+                            <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              {g.bankBranch || "Main Branch"}
+                            </div>
+                          </td>
+
+                          {/* Beneficiary & Contract */}
+                          <td className="py-3 px-3.5">
+                            <div className="font-medium text-gray-900 dark:text-white">
+                              {g.beneficiary}
+                            </div>
+                            <div className="text-[10px] text-blue-600 dark:text-blue-400 font-mono mt-0.5">
+                              {g.contractNo || "CON-2023-001"}
+                            </div>
+                          </td>
+
+                          {/* Face Value */}
+                          <td className="py-3 px-3.5 text-right font-mono font-bold text-gray-900 dark:text-white">
+                            {face.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                          </td>
+
+                          {/* Amortized */}
+                          <td className="py-3 px-3.5 text-right">
+                            <div className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                              {rec.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                            </div>
+                            {face > 0 && rec > 0 && (
+                              <div className="text-[9px] text-gray-400 mt-0.5">
+                                {recPct.toFixed(0)}% recovered
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Net Exposure */}
+                          <td className="py-3 px-3.5 text-right font-mono font-bold text-purple-700 dark:text-purple-300">
+                            {bal.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                          </td>
+
+                          {/* Expiry & Tenor */}
+                          <td className="py-3 px-3.5 text-center">
+                            <div className="font-mono text-gray-800 dark:text-gray-200">
+                              {exp.toISOString().slice(0, 10)}
+                            </div>
+                            <div className="mt-0.5">
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                                  isExp
+                                    ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
+                                    : isNear
+                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                    : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                }`}
+                              >
+                                {isExp ? "Expired" : `${daysLeft}d left`}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Status */}
+                          <td className="py-3 px-3.5 text-center">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                g.status === "ACTIVE"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                  : g.status === "EXTENDED"
+                                  ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                                  : g.status === "AMORTIZED"
+                                  ? "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300"
+                                  : "bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-gray-300"
+                              }`}
+                            >
+                              {g.status}
+                            </span>
+                          </td>
+
+                          {/* Action Buttons */}
+                          <td className="py-3 px-3.5 text-center">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => {
+                                  setSelectedGuaranteeForDoc(g);
+                                  setIsDocModalOpen(true);
+                                }}
+                                className="px-2 py-1 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 hover:bg-purple-100 text-[10px] font-bold transition-colors"
+                                title="Open Model BG-01 Certificate"
+                              >
+                                BG-01
+                              </button>
+
+                              {g.status !== "RELEASED" && g.status !== "AMORTIZED" && bal > 0 && (
+                                <button
+                                  onClick={() => setSelectedGuaranteeForAmortize(g)}
+                                  className="px-1.5 py-1 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 text-[10px] font-semibold transition-colors"
+                                  title="Record IPC recovery"
+                                >
+                                  Amortize
+                                </button>
+                              )}
+
+                              {g.status !== "RELEASED" && (
+                                <button
+                                  onClick={() => setSelectedGuaranteeForExtend(g)}
+                                  className="px-1.5 py-1 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 text-[10px] font-semibold transition-colors"
+                                  title="Extend validity with bank letter"
+                                >
+                                  Extend
+                                </button>
+                              )}
+
+                              {g.status !== "RELEASED" && (
+                                <button
+                                  onClick={() => setSelectedGuaranteeForRelease(g)}
+                                  className="px-1.5 py-1 rounded bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-700 hover:bg-gray-200 text-[10px] font-semibold transition-colors"
+                                  title="Discharge and release"
+                                >
+                                  Release
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1064,6 +1446,49 @@ export function ContractsClientView({
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* BANK GUARANTEE MODALS                                                    */}
+      {/* ========================================================================= */}
+      <BankGuaranteeModal
+        guarantee={selectedGuaranteeForDoc}
+        isOpen={isDocModalOpen}
+        onClose={() => {
+          setIsDocModalOpen(false);
+          setSelectedGuaranteeForDoc(null);
+        }}
+        allGuarantees={filteredGuarantees}
+        onSelectGuarantee={setSelectedGuaranteeForDoc}
+      />
+
+      <IssueGuaranteeModal
+        contracts={contracts.map((c) => ({
+          id: c.id,
+          contractNo: c.contractNo,
+          title: c.title,
+          clientName: c.clientName,
+        }))}
+        isOpen={isIssueModalOpen}
+        onClose={() => setIsIssueModalOpen(false)}
+      />
+
+      <AmortizeGuaranteeModal
+        guarantee={selectedGuaranteeForAmortize}
+        isOpen={!!selectedGuaranteeForAmortize}
+        onClose={() => setSelectedGuaranteeForAmortize(null)}
+      />
+
+      <ExtendGuaranteeModal
+        guarantee={selectedGuaranteeForExtend}
+        isOpen={!!selectedGuaranteeForExtend}
+        onClose={() => setSelectedGuaranteeForExtend(null)}
+      />
+
+      <ReleaseGuaranteeModal
+        guarantee={selectedGuaranteeForRelease}
+        isOpen={!!selectedGuaranteeForRelease}
+        onClose={() => setSelectedGuaranteeForRelease(null)}
+      />
     </div>
   );
 }
