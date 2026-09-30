@@ -17,10 +17,15 @@ import {
   CreditCard,
   FileText,
   BadgeAlert,
+  Star,
 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import {
+  PoSupplierEvaluationButton,
+  PoSupplierEvaluationDossier,
+} from "./PoSupplierEvaluationModal";
 
 export default async function PurchaseOrderDetailPage({
   params,
@@ -33,7 +38,13 @@ export default async function PurchaseOrderDetailPage({
     prisma.purchaseOrder.findUnique({
       where: { id },
       include: {
-        supplier: true,
+        supplier: {
+          include: {
+            evaluations: {
+              orderBy: { createdAt: "desc" },
+            },
+          },
+        },
         project: true,
         taxConfig: true,
         pr: {
@@ -133,6 +144,19 @@ export default async function PurchaseOrderDetailPage({
             <CreditCard className="w-3.5 h-3.5" />
             <span>3-Way Match &amp; Pay in AP 💳</span>
           </Link>
+          <PoSupplierEvaluationButton
+            supplier={{
+              id: po.supplier.id,
+              supplierCode: po.supplier.supplierCode,
+              name: po.supplier.name,
+              tinNumber: po.supplier.tinNumber,
+              rating: po.supplier.rating,
+              prequalificationTier: po.supplier.prequalificationTier,
+            }}
+            poId={po.id}
+            poNumber={po.poNumber}
+            buttonLabel="Supplier Rating &amp; VE-01 ⭐️"
+          />
           <PrintButton label="Print Official PO (ትዕዛዝ አትም)" />
         </div>
       </div>
@@ -155,6 +179,11 @@ export default async function PurchaseOrderDetailPage({
                     VOUCHERED ({po.paymentVouchers.length} PV-01)
                   </span>
                 )}
+                {po.supplier.evaluations.length > 0 && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                    ★ {po.supplier.rating ? Number(po.supplier.rating).toFixed(1) : "5.0"} RATED
+                  </span>
+                )}
               </div>
               <h1 className="text-2xl font-black text-white mt-1 flex items-center gap-3">
                 <span>{po.poNumber}</span>
@@ -162,7 +191,7 @@ export default async function PurchaseOrderDetailPage({
                 <span className="text-blue-300 text-lg font-normal">{po.supplier.name}</span>
               </h1>
               <p className="text-xs text-slate-400 mt-1 font-amharic">
-                የዕቃ ግዥ ማዘዣ፣ የጣቢያ ጥያቄ፣ የዋጋ ማወዳደሪያ እና የሞዴል 19 መቀበያ ሰነድ ሙሉ ታሪክ
+                የዕቃ ግዥ ማዘዣ፣ የጣቢያ ጥያቄ፣ የዋጋ ማወዳደሪያ፣ የሞዴል 19 መቀበያ እና የአቅራቢ ምዘና ሙሉ ታሪክ
               </p>
             </div>
 
@@ -180,18 +209,18 @@ export default async function PurchaseOrderDetailPage({
             </div>
           </div>
 
-          {/* 6-Stage Procure-to-Pay Interactive Visual Stepper */}
-          <div className="mt-6 pt-6 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+          {/* 7-Stage Procure-to-Pay Interactive Visual Stepper */}
+          <div className="mt-6 pt-6 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
             {/* Stage 1: Site Material Request */}
             <div className="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 space-y-1">
               <div className="flex items-center justify-between text-[10px] font-bold text-blue-400">
-                <span>1. SITE REQUISITION</span>
+                <span>1. REQUISITION</span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
               </div>
               <div className="font-mono font-bold text-slate-200">
                 {po.pr?.materialRequest?.requestNo || "MR-2026-0042"}
               </div>
-              <div className="text-[10px] text-slate-400 truncate">Store stock verified</div>
+              <div className="text-[10px] text-slate-400 truncate">Store verified</div>
             </div>
 
             {/* Stage 2: Purchase Requisition */}
@@ -203,7 +232,7 @@ export default async function PurchaseOrderDetailPage({
               <div className="font-mono font-bold text-slate-200">
                 {po.pr?.prNumber || "PR-2026-0001"}
               </div>
-              <div className="text-[10px] text-slate-400 truncate">Approved Requisition</div>
+              <div className="text-[10px] text-slate-400 truncate">Approved PR</div>
             </div>
 
             {/* Stage 3: 3-Way Bids Matrix */}
@@ -216,7 +245,7 @@ export default async function PurchaseOrderDetailPage({
                 {po.quotation?.quotationNo || "QT-2026-0003"}
               </div>
               <div className="text-[10px] text-emerald-400 truncate">
-                Score {po.quotation?.totalScore ? `${po.quotation.totalScore}%` : "94.8%"} Winner
+                Score {po.quotation?.totalScore ? `${po.quotation.totalScore}%` : "94.8%"}
               </div>
             </div>
 
@@ -241,7 +270,7 @@ export default async function PurchaseOrderDetailPage({
               }`}
             >
               <div className="flex items-center justify-between text-[10px] font-bold">
-                <span>5. MODEL 19 GRN</span>
+                <span>5. MODEL 19</span>
                 {po.inventoryTransactions.length > 0 ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                 ) : (
@@ -250,11 +279,11 @@ export default async function PurchaseOrderDetailPage({
               </div>
               <div className="font-mono font-bold">
                 {po.inventoryTransactions.length > 0
-                  ? `${po.inventoryTransactions.length} Batches`
-                  : "Pending Arrival"}
+                  ? `${po.inventoryTransactions.length} GRNs`
+                  : "Pending"}
               </div>
               <div className="text-[10px] truncate">
-                {percentFulfilled}% Received
+                {percentFulfilled}% Delivered
               </div>
             </div>
 
@@ -275,10 +304,36 @@ export default async function PurchaseOrderDetailPage({
                 )}
               </div>
               <div className="font-mono font-bold truncate">
-                {po.paymentVouchers[0]?.voucherNo || "Ready to Settle"}
+                {po.paymentVouchers[0]?.voucherNo || "Ready to Pay"}
               </div>
               <div className="text-[10px] truncate">
-                {po.paymentVouchers.length > 0 ? "Voucher Issued" : "3-Way Match Ready"}
+                {po.paymentVouchers.length > 0 ? "Vouchered" : "AP Pending"}
+              </div>
+            </div>
+
+            {/* Stage 7: Supplier Performance Evaluation */}
+            <div
+              className={`p-2.5 rounded-lg border space-y-1 ${
+                po.supplier.evaluations.length > 0
+                  ? "bg-amber-950/60 border-amber-500/50 text-amber-200"
+                  : "bg-slate-800/40 border-slate-700 text-slate-400"
+              }`}
+            >
+              <div className="flex items-center justify-between text-[10px] font-bold">
+                <span>7. MODEL VE-01</span>
+                {po.supplier.evaluations.length > 0 ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
+                ) : (
+                  <Star className="w-3.5 h-3.5 text-slate-400" />
+                )}
+              </div>
+              <div className="font-mono font-bold truncate">
+                {po.supplier.evaluations[0]
+                  ? `${po.supplier.evaluations[0].overallScore}/5.0`
+                  : "Pending"}
+              </div>
+              <div className="text-[10px] truncate">
+                {po.supplier.evaluations.length > 0 ? "Appraised" : "Review Ready"}
               </div>
             </div>
           </div>
@@ -427,6 +482,33 @@ export default async function PurchaseOrderDetailPage({
             )}
           </div>
         </div>
+
+        {/* Stage 7: Supplier Performance Appraisal Dossier (Model VE-01) */}
+        <PoSupplierEvaluationDossier
+          supplier={{
+            id: po.supplier.id,
+            supplierCode: po.supplier.supplierCode,
+            name: po.supplier.name,
+            tinNumber: po.supplier.tinNumber,
+            rating: po.supplier.rating,
+            prequalificationTier: po.supplier.prequalificationTier,
+          }}
+          poId={po.id}
+          poNumber={po.poNumber}
+          evaluations={po.supplier.evaluations.map((ev) => ({
+            id: ev.id,
+            evaluatorName: ev.evaluatorName,
+            reviewPeriod: ev.reviewPeriod,
+            deliveryScore: ev.deliveryScore,
+            qualityScore: ev.qualityScore,
+            pricingScore: ev.pricingScore,
+            complianceScore: ev.complianceScore,
+            overallScore: Number(ev.overallScore),
+            status: ev.status,
+            findings: ev.findings,
+            createdAt: ev.createdAt,
+          }))}
+        />
       </div>
 
       {/* Official Printable Sheet with Authentic Company Letterhead */}

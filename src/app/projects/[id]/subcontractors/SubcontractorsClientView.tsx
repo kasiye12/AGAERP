@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import {
   AddSubContractorModal,
+  EditSubContractorAgreementModal,
   RatePerformanceModal,
   SubContractorStatusButton,
   DeleteSubContractorButton,
@@ -57,6 +58,17 @@ export interface SerializedPaymentCertificate {
   previousQty: number;
   currentQty: number;
   amount: number;
+  grossAmount?: number;
+  advanceDeduction?: number;
+  retentionDeduction?: number;
+  materialFuelDeduction?: number;
+  otherDeductions?: number;
+  vatRate?: number;
+  vatAmount?: number;
+  whtRate?: number;
+  whtAmount?: number;
+  netPayable?: number;
+  paymentVoucherId?: string | null;
   status: string; // PENDING, APPROVED, PAID
   subContractorId: string;
 }
@@ -70,8 +82,15 @@ export interface SerializedSubcontractor {
   performanceRating: number | null;
   adequateManpower: boolean | null;
   qualityOfWork: string | null;
+  agreementNo?: string | null;
   tinNumber: string | null;
+  vatNumber?: string | null;
   contractSum: number | null;
+  advancePayment?: number;
+  advanceRecoveryRate?: number;
+  recoveredAdvance?: number;
+  retentionRate?: number;
+  cumulativeRetention?: number;
   contactPerson: string | null;
   contactPhone: string | null;
   evaluationNotes: string | null;
@@ -157,7 +176,10 @@ export default function SubcontractorsClientView({
       rate: Number(cert.rate) || Number(cert.amount),
       currentQty: Number(cert.currentQty) || 1,
       previousQty: Number(cert.previousQty) || 0,
-      executedAmount: Number(cert.amount),
+      executedAmount: Number(cert.grossAmount || cert.amount),
+      advanceDeduction: Number(cert.advanceDeduction || 0),
+      materialsFuelDeduction: Number(cert.materialFuelDeduction || 0),
+      otherDeductions: Number(cert.otherDeductions || 0),
       mainContractSum:
         Number(subContractor.contractSum) || Number(cert.amount) * 3,
       variationOrderSum: 0,
@@ -832,6 +854,10 @@ export default function SubcontractorsClientView({
                         </div>
 
                         <RatePerformanceModal subContractor={sc} projectId={project.id} />
+                        <EditSubContractorAgreementModal
+                          subContractor={sc}
+                          projectId={project.id}
+                        />
                         <SubContractorStatusButton
                           subContractorId={sc.id}
                           projectId={project.id}
@@ -846,7 +872,19 @@ export default function SubcontractorsClientView({
                     </div>
 
                     {/* Subcontract Financial & Quality Summary */}
-                    <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-gray-50/40 dark:bg-slate-900/40 border-b border-gray-100 dark:border-slate-800/80 text-xs">
+                    <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 bg-gray-50/40 dark:bg-slate-900/40 border-b border-gray-100 dark:border-slate-800/80 text-xs">
+                      <div>
+                        <span className="text-gray-400 uppercase font-semibold text-[10px] tracking-wider block mb-0.5">
+                          Agreement &amp; TIN
+                        </span>
+                        <div className="font-mono font-bold text-gray-900 dark:text-white truncate">
+                          {sc.agreementNo || "STANDARD-FIDIC"}
+                        </div>
+                        <span className="text-[10px] text-gray-500 font-mono">
+                          TIN: {sc.tinNumber || "N/A"}
+                        </span>
+                      </div>
+
                       <div>
                         <span className="text-gray-400 uppercase font-semibold text-[10px] tracking-wider block mb-0.5">
                           Subcontract Sum Ceiling
@@ -856,15 +894,6 @@ export default function SubcontractorsClientView({
                             ? `${sc.contractSum.toLocaleString()} ETB`
                             : "Not Capped"}
                         </span>
-                      </div>
-
-                      <div>
-                        <span className="text-gray-400 uppercase font-semibold text-[10px] tracking-wider block mb-0.5">
-                          Total Certified (IPC)
-                        </span>
-                        <span className="text-sm font-bold font-mono text-blue-600 dark:text-blue-400">
-                          {scCertTotal.toLocaleString()} ETB
-                        </span>
                         {utilizationPct !== null && (
                           <div className="mt-1 flex items-center gap-1.5">
                             <div className="w-20 bg-gray-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
@@ -873,23 +902,44 @@ export default function SubcontractorsClientView({
                                 style={{ width: `${utilizationPct}%` }}
                               />
                             </div>
-                            <span className="text-[10px] text-gray-500">{utilizationPct}%</span>
+                            <span className="text-[10px] text-gray-500">{utilizationPct}% certified</span>
                           </div>
                         )}
                       </div>
 
                       <div>
                         <span className="text-gray-400 uppercase font-semibold text-[10px] tracking-wider block mb-0.5">
-                          Disbursed / Paid
+                          Advance Amortization
                         </span>
-                        <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                          {scPaidTotal.toLocaleString()} ETB
+                        <span className="text-sm font-bold font-mono text-amber-600 dark:text-amber-400">
+                          {sc.advancePayment ? `${sc.advancePayment.toLocaleString()} ETB` : "0 ETB"}
                         </span>
+                        {sc.advancePayment && sc.advancePayment > 0 ? (
+                          <div className="mt-0.5 text-[10px] text-gray-500">
+                            Recovered:{" "}
+                            <span className="font-mono font-bold text-purple-600 dark:text-purple-400">
+                              {(sc.recoveredAdvance || 0).toLocaleString()} ETB
+                            </span>{" "}
+                            ({Math.min(100, Math.round(((sc.recoveredAdvance || 0) / sc.advancePayment) * 100))}%)
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-gray-400 block">No advance issued</span>
+                        )}
                       </div>
 
                       <div>
                         <span className="text-gray-400 uppercase font-semibold text-[10px] tracking-wider block mb-0.5">
-                          Workmanship & Manpower
+                          FIDIC Retention (5%)
+                        </span>
+                        <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                          {(sc.cumulativeRetention || 0).toLocaleString()} ETB
+                        </span>
+                        <span className="text-[10px] text-gray-500 block">Guarantee held for DLP</span>
+                      </div>
+
+                      <div>
+                        <span className="text-gray-400 uppercase font-semibold text-[10px] tracking-wider block mb-0.5">
+                          Workmanship &amp; Manpower
                         </span>
                         <div className="flex items-center gap-1.5">
                           <span

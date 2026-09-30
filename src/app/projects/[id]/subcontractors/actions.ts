@@ -24,7 +24,12 @@ export async function registerSubContractor(formData: FormData): Promise<{ succe
     }
 
     const agreementDate = agreementDateStr ? new Date(agreementDateStr) : new Date();
+    const agreementNo = (formData.get("agreementNo") as string)?.trim() || null;
+    const vatNumber = (formData.get("vatNumber") as string)?.trim() || null;
     const contractSum = contractSumStr ? parseFloat(contractSumStr) : null;
+    const advancePayment = formData.get("advancePayment") ? parseFloat(formData.get("advancePayment") as string) : 0;
+    const advanceRecoveryRate = formData.get("advanceRecoveryRate") ? parseFloat(formData.get("advanceRecoveryRate") as string) : 20.0;
+    const retentionRate = formData.get("retentionRate") ? parseFloat(formData.get("retentionRate") as string) : 5.0;
     const performanceRating = performanceRatingStr ? parseInt(performanceRatingStr, 10) : 4;
 
     const subContractor = await prisma.subContractor.create({
@@ -32,9 +37,14 @@ export async function registerSubContractor(formData: FormData): Promise<{ succe
         projectId,
         name,
         trade,
+        agreementNo,
         agreementDate,
         contractSum,
         tinNumber,
+        vatNumber,
+        advancePayment,
+        advanceRecoveryRate,
+        retentionRate,
         contactPerson,
         contactPhone,
         status,
@@ -54,9 +64,14 @@ export async function registerSubContractor(formData: FormData): Promise<{ succe
         changes: {
           name,
           trade,
+          agreementNo,
           projectName: subContractor.project.name,
           contractSum,
+          advancePayment,
+          advanceRecoveryRate,
+          retentionRate,
           tinNumber,
+          vatNumber,
           status,
         },
       },
@@ -68,6 +83,74 @@ export async function registerSubContractor(formData: FormData): Promise<{ succe
   } catch (error: any) {
     console.error("Error registering subcontractor:", error);
     return { success: false, message: error.message || "Failed to register subcontractor." };
+  }
+}
+
+export async function updateSubContractorAgreement(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const subContractorId = (formData.get("subContractorId") as string)?.trim();
+    const projectId = (formData.get("projectId") as string)?.trim();
+    const name = (formData.get("name") as string)?.trim();
+    const trade = (formData.get("trade") as string)?.trim();
+    const agreementNo = (formData.get("agreementNo") as string)?.trim() || null;
+    const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
+    const vatNumber = (formData.get("vatNumber") as string)?.trim() || null;
+    const contractSumStr = formData.get("contractSum") as string;
+    const advancePaymentStr = formData.get("advancePayment") as string;
+    const advanceRecoveryRateStr = formData.get("advanceRecoveryRate") as string;
+    const retentionRateStr = formData.get("retentionRate") as string;
+    const contactPerson = (formData.get("contactPerson") as string)?.trim() || null;
+    const contactPhone = (formData.get("contactPhone") as string)?.trim() || null;
+
+    if (!subContractorId) {
+      return { success: false, message: "Subcontractor ID is required." };
+    }
+
+    const contractSum = contractSumStr ? parseFloat(contractSumStr) : null;
+    const advancePayment = advancePaymentStr ? parseFloat(advancePaymentStr) : 0;
+    const advanceRecoveryRate = advanceRecoveryRateStr ? parseFloat(advanceRecoveryRateStr) : 20.0;
+    const retentionRate = retentionRateStr ? parseFloat(retentionRateStr) : 5.0;
+
+    const updated = await prisma.subContractor.update({
+      where: { id: subContractorId },
+      data: {
+        ...(name ? { name } : {}),
+        ...(trade ? { trade } : {}),
+        agreementNo,
+        tinNumber,
+        vatNumber,
+        contractSum,
+        advancePayment,
+        advanceRecoveryRate,
+        retentionRate,
+        contactPerson,
+        contactPhone,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_SUBCONTRACTOR_AGREEMENT",
+        entity: "SubContractor",
+        entityId: subContractorId,
+        changes: {
+          name: updated.name,
+          agreementNo,
+          contractSum,
+          advancePayment,
+          advanceRecoveryRate,
+          retentionRate,
+        },
+      },
+    });
+
+    if (projectId) {
+      revalidatePath(`/projects/${projectId}/subcontractors`);
+    }
+    return { success: true, message: `Agreement terms for "${updated.name}" updated successfully.` };
+  } catch (error: any) {
+    console.error("Error updating subcontractor agreement:", error);
+    return { success: false, message: error.message || "Failed to update subcontractor agreement." };
   }
 }
 

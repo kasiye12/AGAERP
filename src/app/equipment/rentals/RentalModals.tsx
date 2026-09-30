@@ -19,9 +19,14 @@ import {
   Percent,
   TrendingDown,
   CheckCircle,
+  Zap,
 } from "lucide-react";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
-import { createRentalAgreement, issueEquipmentPaymentCertificate } from "./actions";
+import {
+  createRentalAgreement,
+  issueEquipmentPaymentCertificate,
+  getShiftLogsForAgreementPeriod,
+} from "./actions";
 
 export interface ProjectOption {
   id: string;
@@ -783,6 +788,51 @@ export function IssuePaymentCertificateModal({
   const [approvedByName, setApprovedByName] = useState("Ato Solomon Tadesse (Project Director)");
   const [remarks, setRemarks] = useState("Certified per daily equipment shift logs and GPS telematics audit.");
 
+  // Auto-Pull Shift Logs telemetry state
+  const [isPullingLogs, setIsPullingLogs] = useState(false);
+  const [pullStatus, setPullStatus] = useState<string | null>(null);
+
+  const handleAutoPullShiftLogs = async () => {
+    if (!selectedAgreementId) {
+      setErrorMsg("Please select an agreement first.");
+      return;
+    }
+    setIsPullingLogs(true);
+    setPullStatus(null);
+    setErrorMsg("");
+    try {
+      const res = await getShiftLogsForAgreementPeriod(selectedAgreementId, periodStart, periodEnd);
+      if (res.success && res.data) {
+        if (res.data.logCount > 0) {
+          setOpeningSmu(res.data.openingSmu);
+          setClosingSmu(res.data.closingSmu);
+          setWorkingHours(res.data.workingHours);
+          setIdleHours(res.data.idleHours);
+          setBreakdownHours(res.data.breakdownHours);
+          setFuelLitersSupplied(res.data.fuelLiters);
+          setFuelDeductions(res.data.fuelDeductionCost);
+          if (res.data.fuelCouponNos) {
+            setDeductionRemarks(`Site diesel per verified coupons: ${res.data.fuelCouponNos}`);
+          }
+          const opStr = res.data.operators.length > 0 ? ` by ${res.data.operators.join(", ")}` : "";
+          setPullStatus(
+            `⚡ Successfully synchronized ${res.data.logCount} daily shift logs (${res.data.workingHours} hrs worked${opStr})!`
+          );
+        } else {
+          setPullStatus(
+            `No verified shift logs found between ${periodStart} and ${periodEnd} for this machine. You may enter SMU readings manually.`
+          );
+        }
+      } else {
+        setErrorMsg(res.error || "Failed to retrieve shift logs.");
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || "Error retrieving shift logs.");
+    } finally {
+      setIsPullingLogs(false);
+    }
+  };
+
   // Recalculate hours when SMU changes
   const totalSmuHours = useMemo(() => {
     if (openingSmu === "" || closingSmu === "") return 0;
@@ -983,9 +1033,28 @@ export function IssuePaymentCertificateModal({
 
           {/* Section 2: Billing Period & Hour Meter (SMU) Tracking */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
-              <Gauge className="w-4 h-4 text-blue-500" /> 2. Period & Service Meter Unit (SMU) Hours
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                <Gauge className="w-4 h-4 text-blue-500" /> 2. Period & Service Meter Unit (SMU) Hours
+              </h3>
+              <button
+                type="button"
+                onClick={handleAutoPullShiftLogs}
+                disabled={isPullingLogs}
+                className="px-3 py-1 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800 rounded-lg shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                title="Automatically aggregate verified shift logs for this machinery within the billing period"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                {isPullingLogs ? "Pulling Shift Logs..." : "⚡ Auto-Pull Verified Shift Logs"}
+              </button>
+            </div>
+
+            {pullStatus && (
+              <div className="mb-3 p-2.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 rounded-lg text-indigo-900 dark:text-indigo-200 text-xs flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-indigo-600 shrink-0" />
+                <span>{pullStatus}</span>
+              </div>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">

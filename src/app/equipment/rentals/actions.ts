@@ -454,3 +454,154 @@ export async function getPaymentCertificates() {
     },
   });
 }
+
+/**
+ * Automatically query and aggregate verified EquipmentShiftLog records for the agreement's machinery
+ * within the specified billing period (periodStart to periodEnd).
+ * Returns opening SMU, closing SMU, total working hours, idle hours, breakdown hours,
+ * fuel liters supplied, fuel deduction cost (e.g. at 120 ETB/L), and fuel coupon reference strings.
+ */
+export async function getShiftLogsForAgreementPeriod(
+  agreementId: string,
+  periodStart: string,
+  periodEnd: string,
+  fuelUnitPrice: number = 120.0
+): Promise<{
+  success: boolean;
+  data?: {
+    logCount: number;
+    openingSmu: number;
+    closingSmu: number;
+    totalHours: number;
+    workingHours: number;
+    idleHours: number;
+    breakdownHours: number;
+    fuelLiters: number;
+    fuelDeductionCost: number;
+    fuelCouponNos: string;
+    logDates: string[];
+    operators: string[];
+  };
+  error?: string;
+}> {
+  try {
+    const agreement = await prisma.equipmentRentalAgreement.findUnique({
+      where: { id: agreementId },
+      include: { equipment: true, project: true },
+    });
+
+    if (!agreement) {
+      return { success: false, error: "Agreement not found." };
+    }
+
+    const start = new Date(periodStart);
+    const end = new Date(periodEnd);
+    end.setHours(23, 59, 59, 999);
+
+    // Query shift logs matching equipmentId or plateNumber or equipmentCode
+    const filterConditions: any[] = [];
+    if (agreement.equipmentId) {
+      filterConditions.push({ equipmentId: agreement.equipmentId });
+    }
+    if (agreement.plateNumber) {
+      filterConditions.push({ equipment: { plateNumber: agreement.plateNumber } });
+    }
+    if (agreement.equipmentCode) {
+      filterConditions.push({ equipment: { equipmentCode: agreement.equipmentCode } });
+    }
+
+    if (filterConditions.length === 0) {
+      return {
+        success: true,
+        data: {
+          logCount: 0,
+          openingSmu: 0,
+          closingSmu: 0,
+          totalHours: 0,
+          workingHours: 0,
+          idleHours: 0,
+          breakdownHours: 0,
+          fuelLiters: 0,
+          fuelDeductionCost: 0,
+          fuelCouponNos: "",
+          logDates: [],
+          operators: [],
+        },
+      };
+    }
+
+    const logs = await prisma.equipmentShiftLog.findMany({
+      where: {
+        OR: filterConditions,
+        logDate: {
+          gte: start,
+          lte: end,
+        },
+      },
+      orderBy: { logDate: "asc" },
+    });
+
+    if (logs.length === 0) {
+      return {
+        success: true,
+        data: {
+          logCount: 0,
+          openingSmu: 0,
+          closingSmu: 0,
+          totalHours: 0,
+          workingHours: 0,
+          idleHours: 0,
+          breakdownHours: 0,
+          fuelLiters: 0,
+          fuelDeductionCost: 0,
+          fuelCouponNos: "",
+          logDates: [],
+          operators: [],
+        },
+      };
+    }
+
+    const openingSmu = Number(logs[0].openingSmu);
+    const closingSmu = Number(logs[logs.length - 1].closingSmu);
+    const workingHours = logs.reduce((sum, l) => sum + Number(l.workingHours || 0), 0);
+    const idleHours = logs.reduce((sum, l) => sum + Number(l.idleHours || 0), 0);
+    const breakdownHours = logs.reduce((sum, l) => sum + Number(l.breakdownHours || 0), 0);
+    const totalHours = Math.max(0, closingSmu - openingSmu);
+
+    const fuelLiters = logs.reduce((sum, l) => sum + Number(l.fuelLiters || 0), 0);
+    const fuelDeductionCost = Math.round(fuelLiters * fuelUnitPrice * 100) / 100;
+
+    const couponSet = new Set<string>();
+    logs.forEach((l) => {
+      if (l.fuelCouponNo && l.fuelCouponNo.trim()) couponSet.add(l.fuelCouponNo.trim());
+    });
+    const fuelCouponNos = Array.from(couponSet).join(", ");
+
+    const operatorSet = new Set<string>();
+    logs.forEach((l) => {
+      if (l.operatorName) operatorSet.add(l.operatorName);
+    });
+
+    return {
+      success: true,
+      data: {
+        logCount: logs.length,
+        openingSmu,
+        closingSmu,
+        totalHours,
+        workingHours: Math.round(workingHours * 10) / 10,
+        idleHours: Math.round(idleHours * 10) / 10,
+        breakdownHours: Math.round(breakdownHours * 10) / 10,
+        fuelLiters: Math.round(fuelLiters * 10) / 10,
+        fuelDeductionCost: agreement.fuelMode === "DRY_LEASE" ? fuelDeductionCost : 0,
+        fuelCouponNos,
+        logDates: logs.map((l) => l.logDate.toISOString().slice(0, 10)),
+        operators: Array.from(operatorSet),
+      },
+    };
+  } catch (err: any) {
+    console.error("Failed to query shift logs for agreement:", err);
+    return { success: false, error: err.message || "Failed to query shift logs." };
+  }
+}
+

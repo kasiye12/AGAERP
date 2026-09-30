@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import {
   registerSubContractor,
+  updateSubContractorAgreement,
   rateSubContractorPerformance,
   toggleSubContractorStatus,
   deleteSubContractor,
@@ -22,6 +23,8 @@ import {
   UserCheck,
   DollarSign,
   HardHat,
+  FileSignature,
+  FileText,
 } from "lucide-react";
 
 interface SubContractorSummary {
@@ -33,6 +36,15 @@ interface SubContractorSummary {
   qualityOfWork?: string | null;
   evaluationNotes?: string | null;
   status: string;
+  agreementNo?: string | null;
+  tinNumber?: string | null;
+  vatNumber?: string | null;
+  contractSum?: number | null;
+  advancePayment?: number | null;
+  advanceRecoveryRate?: number | null;
+  retentionRate?: number | null;
+  contactPerson?: string | null;
+  contactPhone?: string | null;
 }
 
 export function AddSubContractorModal({ projectId }: { projectId: string }) {
@@ -138,6 +150,33 @@ export function AddSubContractorModal({ projectId }: { projectId: string }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Agreement Reference No.
+                  </label>
+                  <input
+                    type="text"
+                    name="agreementNo"
+                    placeholder="e.g. SCA-2026-0001"
+                    className="w-full px-3 py-2 text-sm font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    VAT Registration Number
+                  </label>
+                  <input
+                    type="text"
+                    name="vatNumber"
+                    maxLength={10}
+                    placeholder="e.g. 9812749102"
+                    className="w-full px-3 py-2 text-sm font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     10-Digit Ethiopian TIN
                   </label>
                   <input
@@ -163,6 +202,52 @@ export function AddSubContractorModal({ projectId }: { projectId: string }) {
                       name="contractSum"
                       placeholder="e.g. 15000000.00"
                       className="w-full pl-12 pr-3 py-2 text-sm font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Advance Payment & Retention Terms */}
+              <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-200/60 dark:border-blue-900/40 space-y-3">
+                <span className="text-xs font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider block">
+                  Advance Payment &amp; Statutory Retention Terms (የቅድሚያና ዋስትና ክፍያ ውል)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                      Agreed Advance (ETB)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      name="advancePayment"
+                      defaultValue="0"
+                      placeholder="0.00"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                      Amortization Rate (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      name="advanceRecoveryRate"
+                      defaultValue="20"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                      FIDIC Retention (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      name="retentionRate"
+                      defaultValue="5"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
                     />
                   </div>
                 </div>
@@ -497,5 +582,232 @@ export function DeleteSubContractorButton({
     >
       <Trash2 className="w-3.5 h-3.5" />
     </button>
+  );
+}
+
+export function EditSubContractorAgreementModal({
+  subContractor,
+  projectId,
+}: {
+  subContractor: SubContractorSummary;
+  projectId: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+    formData.set("subContractorId", subContractor.id);
+    formData.set("projectId", projectId);
+
+    startTransition(async () => {
+      const res = await updateSubContractorAgreement(formData);
+      if (res.success) {
+        setIsOpen(false);
+      } else {
+        setError(res.message || "Failed to update agreement.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded transition-colors"
+        title="Edit Contract Agreement & Advance Terms"
+      >
+        <Edit className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center space-x-2.5">
+                <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
+                  <FileSignature className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                    Edit Subcontract Agreement Terms
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {subContractor.name} ({subContractor.trade})
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Agreement Reference No.
+                  </label>
+                  <input
+                    type="text"
+                    name="agreementNo"
+                    defaultValue={subContractor.agreementNo || ""}
+                    placeholder="e.g. SCA-2026-0001"
+                    className="w-full px-3 py-2 text-sm font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Subcontract Sum Ceiling (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="contractSum"
+                    defaultValue={subContractor.contractSum ?? ""}
+                    placeholder="0.00"
+                    className="w-full px-3 py-2 text-sm font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    10-Digit Ethiopian TIN
+                  </label>
+                  <input
+                    type="text"
+                    name="tinNumber"
+                    defaultValue={subContractor.tinNumber || ""}
+                    maxLength={10}
+                    placeholder="e.g. 0004561234"
+                    className="w-full px-3 py-2 text-sm font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    VAT Registration Number
+                  </label>
+                  <input
+                    type="text"
+                    name="vatNumber"
+                    defaultValue={subContractor.vatNumber || ""}
+                    maxLength={10}
+                    placeholder="e.g. 9812749102"
+                    className="w-full px-3 py-2 text-sm font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* Advance Payment & Retention Terms */}
+              <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-200/60 dark:border-blue-900/40 space-y-3">
+                <span className="text-xs font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider block">
+                  Advance Payment &amp; Statutory Retention Terms
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                      Agreed Advance (ETB)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      name="advancePayment"
+                      defaultValue={subContractor.advancePayment ?? 0}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                      Amortization Rate (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      name="advanceRecoveryRate"
+                      defaultValue={subContractor.advanceRecoveryRate ?? 20}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                      FIDIC Retention (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      name="retentionRate"
+                      defaultValue={subContractor.retentionRate ?? 5}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Contact Person
+                  </label>
+                  <input
+                    type="text"
+                    name="contactPerson"
+                    defaultValue={subContractor.contactPerson || ""}
+                    placeholder="e.g. Ato Girma Tadesse"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Contact Phone
+                  </label>
+                  <input
+                    type="text"
+                    name="contactPhone"
+                    defaultValue={subContractor.contactPhone || ""}
+                    placeholder="+251 911 234567"
+                    className="w-full px-3 py-2 text-sm font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-gray-100 dark:border-slate-800 flex justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {isPending ? "Saving..." : "Update Agreement"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

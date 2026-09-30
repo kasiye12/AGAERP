@@ -665,8 +665,15 @@ model SubContractor {
   qualityOfWork     String?
 
   // Phase 53 Enhanced Subcontractor Management
+  agreementNo       String?  // Official Contract Agreement Ref (e.g. SCA-2026-0001)
   tinNumber         String?
+  vatNumber         String?
   contractSum       Decimal? @db.Decimal(15, 2)
+  advancePayment    Decimal? @default(0) @db.Decimal(15, 2) // Agreed advance payment amount (የቅድሚያ ክፍያ)
+  advanceRecoveryRate Decimal? @default(20.00) @db.Decimal(5, 2) // Standard 20% amortization rate
+  recoveredAdvance  Decimal? @default(0) @db.Decimal(15, 2) // Cumulative amortized advance payment
+  retentionRate     Decimal? @default(5.00) @db.Decimal(5, 2) // Standard 5% FIDIC retention guarantee
+  cumulativeRetention Decimal? @default(0) @db.Decimal(15, 2) // Cumulative retention held
   contactPerson     String?
   contactPhone      String?
   evaluationNotes   String?
@@ -680,14 +687,29 @@ model SubContractor {
 
 model PaymentCertificate {
   id            String  @id @default(uuid())
-  certificateNo String
+  certificateNo String  // e.g. IPC-001 / IPC-009
   description   String
   unit          String
   rate          Decimal @db.Decimal(10, 2)
   previousQty   Decimal @db.Decimal(10, 2)
   currentQty    Decimal @db.Decimal(10, 2)
-  amount        Decimal @db.Decimal(15, 2)
+  amount        Decimal @db.Decimal(15, 2) // Gross executed work (currentQty * rate)
   status        String  @default("PENDING") // PENDING, APPROVED, PAID
+
+  // Financial Breakdown & Statutory Deductions
+  grossAmount           Decimal? @db.Decimal(15, 2)
+  advanceDeduction      Decimal? @default(0) @db.Decimal(15, 2) // min(gross * 20%, remainingAdvance)
+  retentionDeduction    Decimal? @default(0) @db.Decimal(15, 2) // 5% FIDIC retention guarantee
+  materialFuelDeduction Decimal? @default(0) @db.Decimal(15, 2) // Contra-charge for site supplies/fuel
+  otherDeductions       Decimal? @default(0) @db.Decimal(15, 2) // Site penalties or liquidated damages
+  vatRate               Decimal? @default(15.00) @db.Decimal(5, 2) // 15% VAT Proc. 285/2002
+  vatAmount             Decimal? @default(0) @db.Decimal(15, 2)
+  whtRate               Decimal? @default(2.00) @db.Decimal(5, 2) // 2% WHT Proc. 979/2016 Art. 92
+  whtAmount             Decimal? @default(0) @db.Decimal(15, 2)
+  netPayable            Decimal? @db.Decimal(15, 2)
+
+  paymentVoucherId String? @unique
+  paymentVoucher   PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id])
 
   subContractorId String
   subContractor   SubContractor  @relation(fields: [subContractorId], references: [id])
@@ -1942,6 +1964,7 @@ model PaymentVoucher {
 
   withholdingReceipt    WithholdingTaxReceipt?
   equipmentPaymentCertificates EquipmentPaymentCertificate[]
+  subcontractorCertificates    PaymentCertificate[]
 
   @@index([projectId])
   @@index([supplierId])

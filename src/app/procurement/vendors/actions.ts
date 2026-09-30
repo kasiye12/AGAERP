@@ -260,7 +260,13 @@ export async function submitVendorEvaluation(formData: FormData): Promise<{ succ
       },
     });
 
+    const poId = formData.get("poId") as string;
+    if (poId) {
+      revalidatePath(`/procurement/orders/${poId}`);
+    }
+    revalidatePath("/procurement/orders");
     revalidatePath("/procurement/vendors");
+    revalidatePath("/procurement");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to submit vendor evaluation." };

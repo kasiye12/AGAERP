@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CreditCard } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -15,6 +15,7 @@ export default async function CertificateDetailPage({
   const cert = await prisma.paymentCertificate.findUnique({
     where: { id },
     include: {
+      paymentVoucher: true,
       subContractor: {
         include: {
           project: true,
@@ -113,10 +114,11 @@ export default async function CertificateDetailPage({
   );
 
   const previousPaymentDeduction = 0.0;
-  const advanceRepayment = 0.0;
+  const advanceRepayment = Number(cert.advanceDeduction || 0);
+  const otherDeductionAmt = Number(cert.materialFuelDeduction || 0) + Number(cert.otherDeductions || 0);
   const totalDeductions =
-    retentionDeduction + previousPaymentDeduction + advanceRepayment;
-  const netSumDue = totalGrossWithVat - totalDeductions;
+    retentionDeduction + previousPaymentDeduction + advanceRepayment + otherDeductionAmt;
+  const netSumDue = cert.netPayable ? Number(cert.netPayable) : (totalGrossWithVat - totalDeductions);
 
   const mainContractSum = isCanonicalISO
     ? 6811465.0
@@ -141,6 +143,15 @@ export default async function CertificateDetailPage({
           <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Subcontractors
         </Link>
         <div className="flex items-center gap-3">
+          {cert.paymentVoucher && (
+            <Link
+              href="/finance/payables"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-md text-xs font-semibold shadow-xs transition-colors"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>AP Voucher: {cert.paymentVoucher.voucherNo} 💳</span>
+            </Link>
+          )}
           <span
             className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
               cert.status === "APPROVED"
@@ -549,9 +560,16 @@ export default async function CertificateDetailPage({
                 </tr>
                 <tr>
                   <td className="border border-black p-1 text-left">
-                    6) Other
+                    6) Other (Site Contra-charges / Penalties)
                   </td>
-                  <td className="border border-black p-1 text-right font-mono"></td>
+                  <td className="border border-black p-1 text-right font-mono">
+                    {otherDeductionAmt > 0
+                      ? otherDeductionAmt.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })
+                      : "-"}
+                  </td>
                   <td className="border border-black p-1"></td>
                 </tr>
                 <tr>
