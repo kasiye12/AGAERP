@@ -35,6 +35,7 @@ import { EmployeePerformanceCard } from "./EmployeePerformanceCard";
 import { EmployeeTimesheetCard } from "./EmployeeTimesheetCard";
 import { EmployeeDisciplineCard } from "./EmployeeDisciplineCard";
 import { EmployeeClearanceCard } from "./EmployeeClearanceCard";
+import { EmployeeSafetyIncidentCard } from "./EmployeeSafetyIncidentCard";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +79,10 @@ export default async function EmployeeFilePage({
       clearanceRecords: {
         include: { project: true },
         orderBy: { terminationDate: "desc" },
+      },
+      safetyIncidents: {
+        include: { project: true },
+        orderBy: { incidentDate: "desc" },
       },
     },
   });
@@ -711,6 +716,53 @@ export default async function EmployeeFilePage({
           disbursedAt: cr.disbursedAt ? cr.disbursedAt.toISOString() : null,
           approvedBy: cr.approvedBy,
           createdAt: cr.createdAt.toISOString(),
+        }))}
+      />
+
+      {/* Occupational Safety & Health (OSH) Incidents (Model SAF-01) */}
+      <EmployeeSafetyIncidentCard
+        employee={{
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          nameAmharic: emp.nameAmharic,
+          department: emp.department,
+          departmentAmharic: emp.departmentAmharic,
+          position: emp.position,
+          positionAmharic: emp.positionAmharic,
+          basicSalary: basicSalaryNum,
+        }}
+        safetyIncidents={emp.safetyIncidents.map((si) => ({
+          id: si.id,
+          incidentNo: si.incidentNo,
+          projectName: si.project?.name || null,
+          incidentDate: si.incidentDate.toISOString(),
+          incidentDateEth: si.incidentDateEth,
+          timeOfDay: si.timeOfDay,
+          exactLocation: si.exactLocation,
+          shiftType: si.shiftType,
+          severity: si.severity,
+          injuryNature: si.injuryNature,
+          bodyPartAffected: si.bodyPartAffected,
+          incidentDescription: si.incidentDescription,
+          immediateCauses: si.immediateCauses,
+          rootCauses: si.rootCauses,
+          correctiveActions: si.correctiveActions,
+          preventativeMeasures: si.preventativeMeasures,
+          treatingHospital: si.treatingHospital,
+          attendingPhysician: si.attendingPhysician,
+          medicalCertificateNo: si.medicalCertificateNo,
+          disabilityPercentage: si.disabilityPercentage ? Number(si.disabilityPercentage) : null,
+          lostWorkDays: si.lostWorkDays,
+          estimatedCompensation: si.estimatedCompensation ? Number(si.estimatedCompensation) : null,
+          molsaNotified: si.molsaNotified,
+          molsaNoticeDate: si.molsaNoticeDate ? si.molsaNoticeDate.toISOString() : null,
+          molsaReferenceNo: si.molsaReferenceNo,
+          safetyOfficerName: si.safetyOfficerName,
+          residentEngineerName: si.residentEngineerName,
+          status: si.status,
+          createdAt: si.createdAt.toISOString(),
         }))}
       />
 

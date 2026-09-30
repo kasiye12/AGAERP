@@ -31,6 +31,7 @@ import {
   FileText,
   Layers,
   Gavel,
+  ShieldAlert,
 } from "lucide-react";
 import { AddEmployeeModal } from "./directory/EmployeeModals";
 
@@ -285,6 +286,12 @@ export function HRClientView({
             className="px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 font-bold text-blue-800 dark:text-blue-300 hover:text-blue-900 transition flex items-center gap-1"
           >
             <Award className="w-3.5 h-3.5 text-blue-600" /> Severance &amp; Service Cert (Model TC-01) &rarr;
+          </Link>
+          <Link
+            href="/hse/incidents"
+            className="px-2.5 py-1 rounded-md bg-red-100 dark:bg-red-950/80 border border-red-300 dark:border-red-800 font-bold text-red-900 dark:text-red-200 hover:text-red-950 transition flex items-center gap-1"
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-red-700 dark:text-red-400" /> OSH Incidents (Model SAF-01) &rarr;
           </Link>
           <Link
             href="/hr/letters"

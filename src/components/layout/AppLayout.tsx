@@ -32,7 +32,10 @@ import {
   Bell,
   Scale,
   Layers,
-  DollarSign
+  DollarSign,
+  Gavel,
+  Award,
+  Clock,
 } from 'lucide-react';
 
 const navigationGroups = [
@@ -96,8 +99,11 @@ const navigationGroups = [
     items: [
       { name: 'Workforce Operations', href: '/hr', icon: Users },
       { name: 'Employee Directory', href: '/hr/directory', icon: Users },
+      { name: 'Timesheet & Overtime', href: '/hr/timesheet', icon: Clock },
       { name: 'Payroll Processing', href: '/hr/payroll', icon: Wallet },
       { name: 'Leave Management', href: '/hr/leave', icon: Users },
+      { name: 'Disciplinary & Conduct', href: '/hr/discipline', icon: Gavel },
+      { name: 'Clearance & Exit (TC-01)', href: '/hr/clearance', icon: Award },
       { name: 'Recruitment & Onboarding', href: '/hr/recruitment', icon: Users },
       { name: 'HR Cards & Master Data', href: '/hr/master-data', icon: Layers },
       { name: 'Official Letters (Amharic)', href: '/hr/letters', icon: FileText },
@@ -110,7 +116,8 @@ const navigationGroups = [
       { name: 'General Services Hub', href: '/general-service', icon: Building2 },
       { name: 'Fixed Assets Register', href: '/fixed-assets', icon: Building },
       { name: 'Facilities & Utilities', href: '/general-service/facilities', icon: Building },
-      { name: 'Health & Safety (OSH)', href: '/general-service/health', icon: ShieldAlert },
+      { name: 'Health Claims (OSH)', href: '/general-service/health', icon: ShieldAlert },
+      { name: 'OSH Incidents (SAF-01)', href: '/hse/incidents', icon: ShieldAlert },
     ]
   },
   {

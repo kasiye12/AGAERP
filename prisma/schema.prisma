@@ -103,6 +103,7 @@ model Project {
   timesheets            TimeSheet[]
   disciplinaryRecords   DisciplinaryRecord[]
   clearanceRecords      ClearanceRecord[]
+  safetyIncidents       SafetyIncident[]
 }
 
 model ProjectPhase {
@@ -323,6 +324,7 @@ model Employee {
   timesheets         TimeSheet[]
   disciplinaryRecords DisciplinaryRecord[]
   clearanceRecords    ClearanceRecord[]
+  safetyIncidents     SafetyIncident[]
 }
 
 // ==========================================
@@ -1582,6 +1584,64 @@ model MasterSkill {
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
 }
+
+// ==========================================
+// MODULE 18: OCCUPATIONAL SAFETY & HEALTH (HSE / OSH)
+// Under Ethiopian Labour Proclamation No. 1156/2019 Part 7
+// ==========================================
+model SafetyIncident {
+  id                    String    @id @default(uuid())
+  incidentNo            String    @unique // Official Model SAF-01 Identifier: SAF-YYYY-XXXX
+  employeeId            String
+  employee              Employee  @relation(fields: [employeeId], references: [id])
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+
+  incidentDate          DateTime
+  incidentDateEth       String    // e.g. "18/01/2016 ዓ.ም"
+  timeOfDay             String    // e.g. "10:45 AM"
+  exactLocation         String    // e.g. "Pier 3 Scaffolding Elevation +14m"
+  shiftType             String    @default("DAY") // DAY, NIGHT, OVERTIME
+
+  // Proclamation 1156/2019 Part 7 Injury Classification
+  severity              String    // NEAR_MISS, FIRST_AID, MEDICAL_TREATMENT, LOST_TIME_INJURY, PERMANENT_DISABILITY, FATALITY
+  injuryNature          String    // FRACTURE, LACERATION, BURN, HEAD_TRAUMA, ELECTROCUTION, AMPUTATION, CRUSH, TOXIC_INHALATION, NONE_NEAR_MISS
+  bodyPartAffected      String    // HEAD_EYE, HAND_FINGER, LEG_FOOT, SPINE_BACK, TORSO_INTERNAL, MULTIPLE, NONE
+
+  // Investigation & Root Cause Analysis
+  incidentDescription   String    @db.Text
+  immediateCauses       String    // UNSAFE_ACT, UNSAFE_CONDITION, PPE_NON_COMPLIANCE, EQUIPMENT_MALFUNCTION
+  rootCauses            String    // TRAINING_DEFICIENCY, SUPERVISORY_LAPSE, INADEQUATE_GUARDING, FATIGUE, UNGUARDED_HAZARD
+  correctiveActions     String    @db.Text
+  preventativeMeasures  String    @db.Text
+
+  // Medical Telemetry & Compensation under Articles 102 & 107-109
+  treatingHospital      String?
+  attendingPhysician    String?
+  medicalCertificateNo  String?
+  disabilityPercentage  Decimal?  @db.Decimal(5, 2) // e.g. 15.00 (%)
+  lostWorkDays          Int       @default(0)
+  estimatedCompensation Decimal?  @db.Decimal(12, 2) // ETB statutory compensation
+
+  // Statutory 30-Day Ministry Notice under Article 110
+  molsaNotified         Boolean   @default(false)
+  molsaNoticeDate       DateTime?
+  molsaReferenceNo      String?
+
+  // Inspection & Administration Sign-Off
+  safetyOfficerName     String
+  residentEngineerName  String
+  status                String    @default("REPORTED") // REPORTED, UNDER_INVESTIGATION, CORRECTIVE_ACTIONS_ENFORCED, CLOSED_CERTIFIED
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([projectId])
+  @@index([severity])
+  @@index([status])
+}
+
 
 
 
