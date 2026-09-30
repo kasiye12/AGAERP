@@ -100,6 +100,7 @@ model Project {
   systemAlerts          SystemAlert[]
   employees             Employee[]
   equipmentShiftLogs    EquipmentShiftLog[]
+  timesheets            TimeSheet[]
 }
 
 model ProjectPhase {
@@ -317,6 +318,7 @@ model Employee {
   performanceReviews PerformanceReview[]
   payrollRecords     PayrollRecord[]
   officialLetters    OfficialLetter[]
+  timesheets         TimeSheet[]
 }
 
 // ==========================================
@@ -1192,6 +1194,60 @@ model PayrollRecord {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, month, year])
+}
+
+// ==========================================
+// MODULE: SITE TIMEKEEPING & OVERTIME (HR-TS)
+// Model TS-01 (ሞዴል ቲኤስ 01)
+// Labour Proclamation No. 1156/2019 Articles 61–68
+// ==========================================
+model TimeSheet {
+  id               String    @id @default(uuid())
+  timesheetNo      String    @unique // e.g. TS-2024-0001
+  employeeId       String
+  employee         Employee  @relation(fields: [employeeId], references: [id])
+  projectId        String?
+  project          Project?  @relation(fields: [projectId], references: [id])
+
+  month            Int       // 1-12
+  year             Int       // e.g. 2024 / 2016 E.C.
+  periodName       String    // e.g. "August 2024 / ነሐሴ 2016"
+
+  // Standard Attendance Telemetry
+  scheduledDays    Int       @default(26) // Standard 26 working days/month
+  daysPresent      Int       @default(26)
+  daysOnLeave      Int       @default(0)
+  daysAbsent       Int       @default(0)
+  regularHours     Decimal   @default(208.00) @db.Decimal(8, 2) // Standard 208 hours
+
+  // 4-Tier Statutory Overtime Hours (Proclamation 1156/2019 Art. 68)
+  dayOtHours       Decimal   @default(0.00) @db.Decimal(8, 2) // 1.25x (Day OT 6am - 10pm)
+  nightOtHours     Decimal   @default(0.00) @db.Decimal(8, 2) // 1.50x (Night OT 10pm - 6am)
+  restDayOtHours   Decimal   @default(0.00) @db.Decimal(8, 2) // 2.00x (Weekly Rest Day / Sundays)
+  holidayOtHours   Decimal   @default(0.00) @db.Decimal(8, 2) // 2.50x (Public Holidays)
+  totalOtHours     Decimal   @default(0.00) @db.Decimal(8, 2) // Sum of raw overtime hours
+
+  // Financial Calculations
+  hourlyRate       Decimal   @db.Decimal(10, 2) // basicSalary / 208
+  dayOtPay         Decimal   @default(0.00) @db.Decimal(12, 2)
+  nightOtPay       Decimal   @default(0.00) @db.Decimal(12, 2)
+  restDayOtPay     Decimal   @default(0.00) @db.Decimal(12, 2)
+  holidayOtPay     Decimal   @default(0.00) @db.Decimal(12, 2)
+  grossOtPay       Decimal   @default(0.00) @db.Decimal(12, 2) // Total statutory overtime gross in ETB
+
+  // Site Work & Certification
+  workLocation     String?   // e.g. "Awash Bridge Pier 2 Casting", "Kality Central Workshop"
+  dutyDescription  String?   // Activity notes
+  timekeeperName   String?   // Site timekeeper / clerk
+  supervisorName   String?   // Resident Engineer / Site Manager
+  remarks          String?
+  status           String    @default("APPROVED") // DRAFT, SUBMITTED, APPROVED, REJECTED
+  syncedToPayroll  Boolean   @default(false)
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@unique([employeeId, month, year])
 }

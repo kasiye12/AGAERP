@@ -250,10 +250,16 @@ export function HRClientView({
             <DollarSign className="w-3.5 h-3.5" /> Monthly Statutory Payroll &rarr;
           </Link>
           <Link
+            href="/hr/timesheet"
+            className="px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-300 hover:text-amber-900 transition flex items-center gap-1"
+          >
+            <Clock className="w-3.5 h-3.5 text-amber-600" /> Timesheet &amp; Overtime (Model TS-01) &rarr;
+          </Link>
+          <Link
             href="/hr/leave"
             className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-indigo-700 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition flex items-center gap-1"
           >
-            <Calendar className="w-3.5 h-3.5" /> Leave & Absence Accruals &rarr;
+            <Calendar className="w-3.5 h-3.5" /> Leave &amp; Absence Accruals &rarr;
           </Link>
           <Link
             href="/hr/recruitment"

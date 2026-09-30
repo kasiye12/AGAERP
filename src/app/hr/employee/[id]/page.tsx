@@ -32,6 +32,7 @@ import {
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { EmployeePerformanceCard } from "./EmployeePerformanceCard";
+import { EmployeeTimesheetCard } from "./EmployeeTimesheetCard";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,10 @@ export default async function EmployeeFilePage({
       },
       officialLetters: {
         orderBy: { createdAt: "desc" },
+      },
+      timesheets: {
+        include: { project: true },
+        orderBy: [{ year: "desc" }, { month: "desc" }],
       },
     },
   });
@@ -551,6 +556,54 @@ export default async function EmployeeFilePage({
           incrementPercent: r.incrementPercent ? Number(r.incrementPercent) : null,
           bonusAmount: r.bonusAmount ? Number(r.bonusAmount) : null,
           dateConducted: r.dateConducted.toISOString(),
+        }))}
+      />
+
+      {/* Site Attendance & Statutory Overtime (Model TS-01) */}
+      <EmployeeTimesheetCard
+        employee={{
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          nameAmharic: emp.nameAmharic,
+          department: emp.department,
+          departmentAmharic: emp.departmentAmharic,
+          position: emp.position,
+          positionAmharic: emp.positionAmharic,
+          basicSalary: basicSalaryNum,
+        }}
+        timesheets={emp.timesheets.map((ts) => ({
+          id: ts.id,
+          timesheetNo: ts.timesheetNo,
+          projectName: ts.project?.name || null,
+          workLocation: ts.workLocation,
+          month: ts.month,
+          year: ts.year,
+          periodName: ts.periodName,
+          scheduledDays: ts.scheduledDays,
+          daysPresent: ts.daysPresent,
+          daysOnLeave: ts.daysOnLeave,
+          daysAbsent: ts.daysAbsent,
+          regularHours: Number(ts.regularHours),
+          dayOtHours: Number(ts.dayOtHours),
+          nightOtHours: Number(ts.nightOtHours),
+          restDayOtHours: Number(ts.restDayOtHours),
+          holidayOtHours: Number(ts.holidayOtHours),
+          totalOtHours: Number(ts.totalOtHours),
+          hourlyRate: Number(ts.hourlyRate),
+          dayOtPay: Number(ts.dayOtPay),
+          nightOtPay: Number(ts.nightOtPay),
+          restDayOtPay: Number(ts.restDayOtPay),
+          holidayOtPay: Number(ts.holidayOtPay),
+          grossOtPay: Number(ts.grossOtPay),
+          dutyDescription: ts.dutyDescription,
+          timekeeperName: ts.timekeeperName,
+          supervisorName: ts.supervisorName,
+          remarks: ts.remarks,
+          status: ts.status,
+          syncedToPayroll: ts.syncedToPayroll,
+          dateGenerated: ts.createdAt.toISOString(),
         }))}
       />
 
