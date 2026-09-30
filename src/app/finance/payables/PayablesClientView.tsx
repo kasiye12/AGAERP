@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import {
   NewPaymentVoucherModal,
+  ThreeWayMatchVoucherModal,
   AuditVoucherButton,
   ApproveVoucherButton,
   DisburseVoucherButton,
@@ -37,6 +38,7 @@ import {
   PayableSupplierOption,
   PayableSubcontractorOption,
   PayableProjectOption,
+  PayablePOOption,
 } from "./PayableModals";
 import {
   PaymentVoucherModal,
@@ -122,6 +124,7 @@ interface PayablesClientViewProps {
   suppliers: PayableSupplierOption[];
   subcontractors: PayableSubcontractorOption[];
   projects: PayableProjectOption[];
+  purchaseOrders?: PayablePOOption[];
 }
 
 export default function PayablesClientView({
@@ -129,8 +132,9 @@ export default function PayablesClientView({
   suppliers,
   subcontractors,
   projects,
+  purchaseOrders = [],
 }: PayablesClientViewProps) {
-  const [activeTab, setActiveTab] = useState<"vouchers" | "withholding" | "aging" | "legal">("vouchers");
+  const [activeTab, setActiveTab] = useState<"vouchers" | "threeway" | "withholding" | "aging" | "legal">("vouchers");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -250,6 +254,9 @@ export default function PayablesClientView({
           >
             Finance Command
           </Link>
+          {purchaseOrders.length > 0 && (
+            <ThreeWayMatchVoucherModal purchaseOrders={purchaseOrders} />
+          )}
           <NewPaymentVoucherModal
             suppliers={suppliers}
             subcontractors={subcontractors}
@@ -340,6 +347,21 @@ export default function PayablesClientView({
           <span>Payment Vouchers (Model PV-01)</span>
           <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono">
             {vouchers.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("threeway")}
+          className={`pb-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === "threeway"
+              ? "border-emerald-600 text-emerald-700 dark:text-emerald-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+          <span>3-Way Match &amp; PO Reconciliation Desk</span>
+          <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 font-mono">
+            {purchaseOrders.length}
           </span>
         </button>
 
@@ -583,6 +605,200 @@ export default function PayablesClientView({
             </div>
           </div>
 
+        </div>
+      )}
+
+      {/* TAB: 3-WAY MATCHING & PURCHASE ORDER RECONCILIATION DESK */}
+      {activeTab === "threeway" && (
+        <div className="space-y-4">
+          <div className="p-4 bg-gradient-to-r from-emerald-950/40 via-teal-950/30 to-slate-900 rounded-xl border border-emerald-500/30 text-xs text-emerald-200">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h4 className="font-bold text-sm text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  Three-Way Matching Protocol Audit Register
+                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-500/30 font-mono">
+                    PO ↔ Model 19 GRN ↔ Commercial Tax Invoice
+                  </span>
+                </h4>
+                <p className="text-[11px] text-emerald-300/80 mt-1 max-w-3xl leading-relaxed">
+                  Under FDRE Ministry of Finance Directive No. 43/2010 and Income Tax Proclamation No. 979/2016 (Art. 92):
+                  Disbursements are authorized only after three-way matching confirms zero unit price variance between
+                  contracted purchase orders, storekeeper physical warehouse custody (Model 19 GRN with QA clearance),
+                  and the vendor&apos;s commercial tax invoice.
+                </p>
+              </div>
+              <div className="shrink-0">
+                {purchaseOrders.length > 0 && (
+                  <ThreeWayMatchVoucherModal purchaseOrders={purchaseOrders} />
+                )}
+              </div>
+            </div>
+          </div>
+
+          {purchaseOrders.length === 0 ? (
+            <div className="p-12 text-center rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <FileCheck className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+              <h4 className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                No Active Purchase Orders Available
+              </h4>
+              <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                No approved or received purchase orders were found awaiting invoice reconciliation.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {purchaseOrders.map((po) => {
+                const totalOrderedVal = po.subtotal;
+                const totalDeliveredVal = po.lines.reduce(
+                  (sum, l) => sum + (Number(l.receivedQuantity) || 0) * (Number(l.unitPrice) || 0),
+                  0
+                );
+                const percentDelivered =
+                  totalOrderedVal > 0 ? Math.min(100, Math.round((totalDeliveredVal / totalOrderedVal) * 100)) : 0;
+
+                const allPassed =
+                  po.inventoryTransactions.length > 0 &&
+                  po.inventoryTransactions.every((t) => t.inspectionStatus === "PASSED");
+
+                return (
+                  <div
+                    key={po.id}
+                    className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-emerald-500/40 transition-all space-y-4"
+                  >
+                    {/* Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                          <Receipt className="w-5 h-5 text-slate-700 dark:text-slate-300" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
+                              {po.poNumber}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                po.status === "RECEIVED"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                  : po.status === "PARTIALLY_RECEIVED"
+                                  ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                              }`}
+                            >
+                              {po.status}
+                            </span>
+                            {allPassed && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
+                                <CheckCircle2 className="w-3 h-3" /> QA Passed
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
+                            <span>Supplier: <strong className="text-slate-700 dark:text-slate-300">{po.supplierName}</strong></span>
+                            <span>•</span>
+                            <span>Project: {po.projectName || "General Operations"}</span>
+                            <span>•</span>
+                            <span>TIN: <span className="font-mono">{po.supplierTin || "NOT REGISTERED (30% WHT)"}</span></span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/procurement/orders/${po.id}`}
+                          className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700 transition-colors"
+                        >
+                          View 360° Trail ➔
+                        </Link>
+                        <ThreeWayMatchVoucherModal purchaseOrders={purchaseOrders} defaultPoId={po.id} />
+                      </div>
+                    </div>
+
+                    {/* Progress Bar & Values */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-lg border border-slate-200/60 dark:border-slate-800 text-xs">
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase font-semibold">Total PO Base Value</div>
+                        <div className="text-sm font-bold font-mono text-slate-800 dark:text-slate-200 mt-0.5">
+                          ETB {totalOrderedVal.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase font-semibold">Delivered Value (Model 19)</div>
+                        <div className="text-sm font-bold font-mono text-emerald-700 dark:text-emerald-400 mt-0.5">
+                          ETB {totalDeliveredVal.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase font-semibold">Fulfillment Rate</div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <div className="flex-1 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
+                            <div
+                              className="bg-emerald-600 h-2 rounded-full transition-all"
+                              style={{ width: `${percentDelivered}%` }}
+                            />
+                          </div>
+                          <span className="font-mono font-bold text-xs text-slate-700 dark:text-slate-300">
+                            {percentDelivered}%
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="text-[10px] text-slate-500 uppercase font-semibold">Associated Model 19 GRNs</div>
+                        <div className="font-mono text-xs text-slate-700 dark:text-slate-300 mt-0.5">
+                          {po.inventoryTransactions.length > 0
+                            ? po.inventoryTransactions.map((t) => t.voucherNo).join(", ")
+                            : "Awaiting Delivery"}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Line Items Table */}
+                    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 font-semibold text-[11px]">
+                          <tr>
+                            <th className="p-2.5">Material Description</th>
+                            <th className="p-2.5 text-right">Ordered Qty</th>
+                            <th className="p-2.5 text-right">Received (Model 19)</th>
+                            <th className="p-2.5 text-right">Remaining Balance</th>
+                            <th className="p-2.5 text-right">Agreed Rate (ETB)</th>
+                            <th className="p-2.5 text-right">Delivered Sum (ETB)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                          {po.lines.map((line) => {
+                            const remaining = Math.max(0, line.quantity - line.receivedQuantity);
+                            return (
+                              <tr key={line.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                                <td className="p-2.5 font-medium">{line.materialName}</td>
+                                <td className="p-2.5 text-right font-mono text-slate-500">{line.quantity}</td>
+                                <td className="p-2.5 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                  {line.receivedQuantity}
+                                </td>
+                                <td className="p-2.5 text-right font-mono text-slate-500">{remaining}</td>
+                                <td className="p-2.5 text-right font-mono">
+                                  {line.unitPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                                </td>
+                                <td className="p-2.5 text-right font-mono font-bold">
+                                  {(line.receivedQuantity * line.unitPrice).toLocaleString("en-US", {
+                                    minimumFractionDigits: 2,
+                                  })}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

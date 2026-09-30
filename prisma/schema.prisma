@@ -1037,6 +1037,7 @@ model PurchaseOrder {
 
   lines                 PurchaseOrderLine[]
   inventoryTransactions InventoryTransaction[]
+  paymentVouchers       PaymentVoucher[]
 }
 
 model PurchaseOrderLine {
@@ -1897,6 +1898,8 @@ model PaymentVoucher {
   supplier              Supplier? @relation(fields: [supplierId], references: [id])
   subContractorId       String?
   subContractor         SubContractor? @relation(fields: [subContractorId], references: [id])
+  purchaseOrderId       String?
+  purchaseOrder         PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
 
   invoiceRef            String?   // Commercial Tax Invoice No.
   poNumber              String?   // Linked PO
@@ -1940,6 +1943,7 @@ model PaymentVoucher {
   @@index([projectId])
   @@index([supplierId])
   @@index([subContractorId])
+  @@index([purchaseOrderId])
   @@index([status])
   @@index([voucherDate])
 }

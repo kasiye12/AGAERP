@@ -21,6 +21,9 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps) {
         lines: {
           include: { material: true },
         },
+        paymentVouchers: {
+          orderBy: { voucherDate: "desc" },
+        },
       },
       orderBy: { orderDate: "desc" },
     }),
@@ -91,6 +94,8 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps) {
       fulfillmentPercent,
       receivedTotal: totalReceived,
       orderedTotal: totalOrdered,
+      paymentVoucherCount: po.paymentVouchers.length,
+      latestVoucherNo: po.paymentVouchers[0]?.voucherNo || null,
       lines: po.lines.map((line) => ({
         id: line.id,
         materialId: line.materialId,

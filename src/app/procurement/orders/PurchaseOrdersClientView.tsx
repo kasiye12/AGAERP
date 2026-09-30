@@ -86,6 +86,8 @@ export interface SerializedPO {
   fulfillmentPercent?: number;
   receivedTotal?: number;
   orderedTotal?: number;
+  paymentVoucherCount?: number;
+  latestVoucherNo?: string | null;
   lines: SerializedPOLine[];
 }
 
@@ -660,6 +662,8 @@ export function PurchaseOrdersClientView({
                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
                                 : po.status === "RECEIVED"
                                 ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300"
+                                : po.status === "PARTIALLY_RECEIVED"
+                                ? "bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:text-teal-300"
                                 : po.status === "RFQ"
                                 ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
                                 : "bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-gray-300"
@@ -667,6 +671,11 @@ export function PurchaseOrdersClientView({
                           >
                             {po.status}
                           </span>
+                          {po.paymentVoucherCount && po.paymentVoucherCount > 0 ? (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-mono block mt-1">
+                              PV-01 Issued
+                            </span>
+                          ) : null}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap text-right">
                           <div className="flex items-center justify-end gap-1.5">
@@ -718,11 +727,20 @@ export function PurchaseOrdersClientView({
                             </button>
                             <Link
                               href={`/procurement/orders/${po.id}`}
-                              className="p-1 text-gray-500 hover:text-blue-600 transition"
-                              title="Print Official PO Document"
+                              className="px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded text-[11px] font-semibold transition"
+                              title="360° P2P Traceability Trail"
                             >
-                              <Printer className="w-3.5 h-3.5" />
+                              360° Trail
                             </Link>
+                            {po.fulfillmentPercent && po.fulfillmentPercent > 0 ? (
+                              <Link
+                                href="/finance/payables"
+                                className="px-2 py-1 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 rounded text-[11px] font-semibold border border-emerald-300 dark:border-emerald-800 transition"
+                                title="3-Way Match & Pay in Accounts Payable"
+                              >
+                                3-Way Pay 💳
+                              </Link>
+                            ) : null}
                           </div>
                         </td>
                       </tr>

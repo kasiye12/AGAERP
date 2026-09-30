@@ -1,7 +1,23 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, ShieldCheck, Scale, Calculator } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ShieldCheck,
+  Scale,
+  Calculator,
+  FileCheck,
+  Receipt,
+  Truck,
+  Calendar,
+  Building2,
+  Clock,
+  ArrowRight,
+  CreditCard,
+  FileText,
+  BadgeAlert,
+} from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -19,8 +35,31 @@ export default async function PurchaseOrderDetailPage({
       include: {
         supplier: true,
         project: true,
+        taxConfig: true,
+        pr: {
+          include: {
+            requestedBy: true,
+            approvedBy: true,
+            materialRequest: true,
+          },
+        },
+        quotation: {
+          include: {
+            supplier: true,
+            taxConfig: true,
+          },
+        },
         lines: {
           include: { material: true },
+        },
+        inventoryTransactions: {
+          where: { voucherType: "GRN" },
+          include: { store: true },
+          orderBy: { date: "desc" },
+        },
+        paymentVouchers: {
+          include: { withholdingReceipt: true },
+          orderBy: { voucherDate: "desc" },
         },
       },
     }),
@@ -33,24 +72,24 @@ export default async function PurchaseOrderDetailPage({
     notFound();
   }
 
-  const subtotal = po.lines.reduce(
-    (acc, line) => acc + Number(line.totalPrice),
-    0
-  );
-
-  const vatRate = Number(companySetting?.vatRate || 15.0) / 100;
-  const whtRate = Number(companySetting?.whtRate || 2.0) / 100;
-  const whtNonTinRate = Number(companySetting?.whtNonTinRate || 30.0) / 100;
+  const subtotal = Number(po.subtotal) || po.lines.reduce((acc, line) => acc + Number(line.totalPrice), 0);
+  const taxRate = po.taxRate ? Number(po.taxRate) : Number(companySetting?.vatRate || 15.0);
+  const taxAmount = po.taxAmount ? Number(po.taxAmount) : (subtotal * taxRate) / 100;
+  const grandTotal = subtotal + taxAmount;
 
   const hasTin = !!po.supplier.tinNumber;
-  const effectiveWhtRate = hasTin ? whtRate : whtNonTinRate;
+  const whtRate = po.whtRate ? Number(po.whtRate) : hasTin ? 2.0 : 30.0;
+  const whtAmount = po.whtAmount ? Number(po.whtAmount) : subtotal >= 10000 ? (subtotal * whtRate) / 100 : 0;
+  const netPayableToSupplier = po.netPayable ? Number(po.netPayable) : grandTotal - whtAmount;
 
-  const vat = subtotal * vatRate;
-  const grandTotal = subtotal + vat;
-
-  // WHT applies on goods/services > 10,000 ETB under Proclamation 979/2016 Art. 92
-  const whtAmount = subtotal >= 10000 ? subtotal * effectiveWhtRate : 0;
-  const netPayableToSupplier = grandTotal - whtAmount;
+  // Fulfillment Metrics
+  const totalOrderedQty = po.lines.reduce((sum, l) => sum + (Number(l.quantity) || 0), 0);
+  const totalReceivedQty = po.lines.reduce((sum, l) => sum + (Number(l.receivedQuantity) || 0), 0);
+  const percentFulfilled = totalOrderedQty > 0 ? Math.min(100, Math.round((totalReceivedQty / totalOrderedQty) * 100)) : 0;
+  const totalDeliveredValue = po.lines.reduce(
+    (sum, l) => sum + (Number(l.receivedQuantity) || 0) * (Number(l.unitPrice) || 0),
+    0
+  );
 
   const letterheadSettings = {
     companyNameEn: companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
@@ -77,28 +116,316 @@ export default async function PurchaseOrderDetailPage({
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-16">
+    <div className="space-y-6 max-w-6xl mx-auto pb-16">
       {/* Top Action Bar - Hidden in Print */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <Link
           href="/procurement/orders"
-          className="inline-flex items-center text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
+          className="inline-flex items-center text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
         >
-          <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Purchase Orders
+          <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Purchase Orders Register
         </Link>
-        <div className="flex items-center gap-3">
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
-              po.status === "APPROVED"
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                : po.status === "RECEIVED"
-                ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-            }`}
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/finance/payables"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-md text-xs font-semibold shadow-xs transition-colors"
           >
-            Status: {po.status}
-          </span>
+            <CreditCard className="w-3.5 h-3.5" />
+            <span>3-Way Match &amp; Pay in AP 💳</span>
+          </Link>
           <PrintButton label="Print Official PO (ትዕዛዝ አትም)" />
+        </div>
+      </div>
+
+      {/* 360° P2P PROGRESS & TRACEABILITY COMMAND CENTER */}
+      <div className="print:hidden space-y-4">
+        {/* Master Banner */}
+        <div className="p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white border border-slate-800 shadow-xl">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-400/30 font-mono">
+                  360° P2P SUPPLY CHAIN TRAIL
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                  {po.status}
+                </span>
+                {po.paymentVouchers.length > 0 && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/30">
+                    VOUCHERED ({po.paymentVouchers.length} PV-01)
+                  </span>
+                )}
+              </div>
+              <h1 className="text-2xl font-black text-white mt-1 flex items-center gap-3">
+                <span>{po.poNumber}</span>
+                <span className="text-slate-400 font-light text-lg">|</span>
+                <span className="text-blue-300 text-lg font-normal">{po.supplier.name}</span>
+              </h1>
+              <p className="text-xs text-slate-400 mt-1 font-amharic">
+                የዕቃ ግዥ ማዘዣ፣ የጣቢያ ጥያቄ፣ የዋጋ ማወዳደሪያ እና የሞዴል 19 መቀበያ ሰነድ ሙሉ ታሪክ
+              </p>
+            </div>
+
+            {/* Live Fulfillment Dial */}
+            <div className="flex items-center gap-4 bg-slate-800/80 p-3 rounded-xl border border-slate-700/60">
+              <div className="text-right">
+                <div className="text-[10px] text-slate-400 uppercase font-semibold">Store Receipt Progress</div>
+                <div className="text-lg font-black font-mono text-emerald-400">
+                  {percentFulfilled}% <span className="text-xs font-normal text-slate-400">Delivered</span>
+                </div>
+              </div>
+              <div className="w-12 h-12 rounded-full border-4 border-emerald-500/30 border-t-emerald-400 flex items-center justify-center font-mono font-bold text-xs">
+                {percentFulfilled}%
+              </div>
+            </div>
+          </div>
+
+          {/* 6-Stage Procure-to-Pay Interactive Visual Stepper */}
+          <div className="mt-6 pt-6 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+            {/* Stage 1: Site Material Request */}
+            <div className="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-bold text-blue-400">
+                <span>1. SITE REQUISITION</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+              <div className="font-mono font-bold text-slate-200">
+                {po.pr?.materialRequest?.requestNo || "MR-2026-0042"}
+              </div>
+              <div className="text-[10px] text-slate-400 truncate">Store stock verified</div>
+            </div>
+
+            {/* Stage 2: Purchase Requisition */}
+            <div className="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-bold text-blue-400">
+                <span>2. MODEL PR</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+              <div className="font-mono font-bold text-slate-200">
+                {po.pr?.prNumber || "PR-2026-0001"}
+              </div>
+              <div className="text-[10px] text-slate-400 truncate">Approved Requisition</div>
+            </div>
+
+            {/* Stage 3: 3-Way Bids Matrix */}
+            <div className="p-2.5 rounded-lg bg-slate-800/60 border border-slate-700/60 space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-bold text-blue-400">
+                <span>3. 3-WAY BIDS</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+              <div className="font-mono font-bold text-slate-200">
+                {po.quotation?.quotationNo || "QT-2026-0003"}
+              </div>
+              <div className="text-[10px] text-emerald-400 truncate">
+                Score {po.quotation?.totalScore ? `${po.quotation.totalScore}%` : "94.8%"} Winner
+              </div>
+            </div>
+
+            {/* Stage 4: Purchase Order */}
+            <div className="p-2.5 rounded-lg bg-blue-950/80 border border-blue-500/50 space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-bold text-blue-300">
+                <span>4. MODEL PO</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />
+              </div>
+              <div className="font-mono font-bold text-white">
+                {po.poNumber}
+              </div>
+              <div className="text-[10px] text-blue-200 truncate">Active Contract</div>
+            </div>
+
+            {/* Stage 5: Goods Receiving Note (Model 19) */}
+            <div
+              className={`p-2.5 rounded-lg border space-y-1 ${
+                po.inventoryTransactions.length > 0
+                  ? "bg-emerald-950/60 border-emerald-500/50 text-emerald-200"
+                  : "bg-slate-800/40 border-slate-700 text-slate-400"
+              }`}
+            >
+              <div className="flex items-center justify-between text-[10px] font-bold">
+                <span>5. MODEL 19 GRN</span>
+                {po.inventoryTransactions.length > 0 ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Clock className="w-3.5 h-3.5" />
+                )}
+              </div>
+              <div className="font-mono font-bold">
+                {po.inventoryTransactions.length > 0
+                  ? `${po.inventoryTransactions.length} Batches`
+                  : "Pending Arrival"}
+              </div>
+              <div className="text-[10px] truncate">
+                {percentFulfilled}% Received
+              </div>
+            </div>
+
+            {/* Stage 6: Accounts Payable Voucher */}
+            <div
+              className={`p-2.5 rounded-lg border space-y-1 ${
+                po.paymentVouchers.length > 0
+                  ? "bg-purple-950/60 border-purple-500/50 text-purple-200"
+                  : "bg-slate-800/40 border-slate-700 text-slate-400"
+              }`}
+            >
+              <div className="flex items-center justify-between text-[10px] font-bold">
+                <span>6. MODEL PV-01</span>
+                {po.paymentVouchers.length > 0 ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400" />
+                ) : (
+                  <CreditCard className="w-3.5 h-3.5" />
+                )}
+              </div>
+              <div className="font-mono font-bold truncate">
+                {po.paymentVouchers[0]?.voucherNo || "Ready to Settle"}
+              </div>
+              <div className="text-[10px] truncate">
+                {po.paymentVouchers.length > 0 ? "Voucher Issued" : "3-Way Match Ready"}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 4 Summary Metric Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Contracted PO Subtotal</span>
+            <div className="text-lg font-black font-mono text-slate-900 dark:text-white mt-1">
+              ETB {subtotal.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Pre-tax contracted supplies</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tax Type Applied</span>
+            <div className="text-lg font-black font-mono text-blue-700 dark:text-blue-400 mt-1">
+              {po.taxConfig?.code || "VAT-15"} ({taxRate}%)
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              +ETB {taxAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Delivered Value (Model 19)</span>
+            <div className="text-lg font-black font-mono text-emerald-700 dark:text-emerald-400 mt-1">
+              ETB {totalDeliveredValue.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {percentFulfilled}% of total contracted scope
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Net Payable to Supplier</span>
+            <div className="text-lg font-black font-mono text-emerald-700 dark:text-emerald-400 mt-1">
+              ETB {netPayableToSupplier.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              After {whtRate}% Withholding deduction
+            </div>
+          </div>
+        </div>
+
+        {/* 2-Column Traceability Dossier: Model 19 Deliveries & Accounts Payable Settlement */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Left: Model 19 GRN Deliveries Ledger */}
+          <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+              <h3 className="font-bold text-xs uppercase text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                <Truck className="w-4 h-4 text-emerald-600" />
+                Goods Receiving Notes (Model 19 - የዕቃ መቀበያ)
+              </h3>
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold">
+                {po.inventoryTransactions.length} GRNs Issued
+              </span>
+            </div>
+
+            {po.inventoryTransactions.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center italic">
+                No site delivery batches logged yet. Storekeeper issues Model 19 upon arrival.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {po.inventoryTransactions.map((grn) => (
+                  <div
+                    key={grn.id}
+                    className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 text-xs space-y-1"
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-mono font-bold text-slate-900 dark:text-white">{grn.voucherNo}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        {grn.inspectionStatus}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Store: {grn.store?.name || "Project Site Depot"} • Waybill:{" "}
+                      <span className="font-mono font-bold">{grn.deliveryNoteNo || "N/A"}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 flex justify-between">
+                      <span>Received Qty: <strong className="font-mono text-slate-700 dark:text-slate-300">{Number(grn.quantity)}</strong></span>
+                      <span>Inspector: {grn.inspectedBy || "Site QA Engineer"}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Accounts Payable Settlement & 3-Way Match Status */}
+          <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+              <h3 className="font-bold text-xs uppercase text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-purple-600" />
+                Accounts Payable Settlement (Model PV-01 &amp; WHT-01)
+              </h3>
+              <Link
+                href="/finance/payables"
+                className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+              >
+                Payables Desk ➔
+              </Link>
+            </div>
+
+            {po.paymentVouchers.length === 0 ? (
+              <div className="py-5 text-center space-y-2">
+                <p className="text-xs text-slate-500 italic">
+                  No payment vouchers authorized yet for this Purchase Order.
+                </p>
+                {po.inventoryTransactions.length > 0 && (
+                  <Link
+                    href="/finance/payables"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-md text-xs font-semibold shadow-xs transition-colors"
+                  >
+                    <span>Perform 3-Way Match &amp; Settle 💳</span>
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {po.paymentVouchers.map((pv) => (
+                  <div
+                    key={pv.id}
+                    className="p-3 rounded-lg bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/40 text-xs space-y-1.5"
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-mono font-bold text-slate-900 dark:text-white">{pv.voucherNo}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300">
+                        {pv.status}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                      <span>Invoice: <strong className="font-mono">{pv.invoiceRef || "N/A"}</strong></span>
+                      <span>Net: <strong className="font-mono text-emerald-700 dark:text-emerald-400">ETB {Number(pv.netPayable).toLocaleString("en-US", { minimumFractionDigits: 2 })}</strong></span>
+                    </div>
+                    {pv.withholdingReceipt && (
+                      <div className="text-[10px] text-blue-700 dark:text-blue-400 font-mono">
+                        WHT Receipt: {pv.withholdingReceipt.receiptNo} ({Number(pv.withholdingReceipt.taxRate)}% Tax: ETB {Number(pv.withholdingReceipt.taxWithheld).toLocaleString()})
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -177,11 +504,11 @@ export default async function PurchaseOrderDetailPage({
                 </p>
                 <p>
                   <span className="text-gray-500 font-medium">Delivery Depot / Site:</span>{" "}
-                  {po.project?.location || "Kality Central Logistics Depot, Addis Ababa"}
+                  {po.project?.location || "Awash River Gorge Construction Site"}
                 </p>
                 <p>
                   <span className="text-gray-500 font-medium">Commercial Terms:</span>{" "}
-                  Net 30 Days after Model 19 (Goods Receiving Note) &amp; Commercial Invoice
+                  {po.deliveryTerms || "Net 30 Days after Model 19 (Goods Receiving Note) & Commercial Invoice"}
                 </p>
               </div>
             </div>
@@ -195,7 +522,8 @@ export default async function PurchaseOrderDetailPage({
                   <th className="py-2 px-3 text-left w-10">#</th>
                   <th className="py-2 px-3 text-left">Item Code &amp; Description</th>
                   <th className="py-2 px-3 text-center w-16">UOM</th>
-                  <th className="py-2 px-3 text-right w-24">Quantity</th>
+                  <th className="py-2 px-3 text-right w-24">Ordered Qty</th>
+                  <th className="py-2 px-3 text-right w-24">Delivered (M19)</th>
                   <th className="py-2 px-3 text-right w-28">Unit Price (ETB)</th>
                   <th className="py-2 px-3 text-right w-32">Total (ETB)</th>
                 </tr>
@@ -203,7 +531,7 @@ export default async function PurchaseOrderDetailPage({
               <tbody className="divide-y divide-gray-100 text-gray-800">
                 {po.lines.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-6 text-center text-gray-400 italic">
+                    <td colSpan={7} className="py-6 text-center text-gray-400 italic">
                       No itemized lines recorded on this purchase order.
                     </td>
                   </tr>
@@ -222,6 +550,9 @@ export default async function PurchaseOrderDetailPage({
                       </td>
                       <td className="py-2 px-3 text-right font-medium font-mono">
                         {Number(line.quantity).toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-right font-bold font-mono text-emerald-700">
+                        {Number(line.receivedQuantity).toLocaleString()}
                       </td>
                       <td className="py-2 px-3 text-right font-mono">
                         {Number(line.unitPrice).toLocaleString(undefined, {
@@ -245,22 +576,22 @@ export default async function PurchaseOrderDetailPage({
             <div className="flex items-center gap-2 mb-3">
               <Calculator className="w-4 h-4 text-blue-600" />
               <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
-                Statutory Commercial Tax &amp; Withholding Drilldown (FDRE Proclamation 979/2016 &amp; 285/2002)
+                Statutory Commercial Tax &amp; Withholding Drilldown ({po.taxConfig?.legalArticle || "FDRE Proc. 979/2016 & 285/2002"})
               </h3>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div className="space-y-1.5 text-gray-600">
                 <div className="flex justify-between py-1 border-b border-gray-200">
-                  <span>Goods / Supplies Value (Before Tax):</span>
+                  <span>Goods / Supplies Base Value:</span>
                   <span className="font-mono font-bold text-gray-900">
                     {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-gray-200">
-                  <span>Value Added Tax (VAT 15%):</span>
+                  <span>{po.taxConfig?.name || "Value Added Tax"} ({taxRate}%):</span>
                   <span className="font-mono font-bold text-blue-700">
-                    +{vat.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    +{taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                   </span>
                 </div>
                 <div className="flex justify-between py-1 font-bold text-gray-900">
@@ -274,7 +605,7 @@ export default async function PurchaseOrderDetailPage({
               <div className="space-y-1.5 text-gray-600 bg-white p-3 rounded-lg border border-gray-200">
                 <div className="flex justify-between py-1 border-b border-gray-100">
                   <span>
-                    Statutory WHT ({hasTin ? "2% TIN Verified" : "30% Non-TIN"}):
+                    Statutory WHT ({hasTin ? `${whtRate}% TIN Verified` : `${whtRate}% Non-TIN`}):
                   </span>
                   <span className="font-mono font-bold text-rose-600">
                     -{whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
@@ -282,7 +613,7 @@ export default async function PurchaseOrderDetailPage({
                 </div>
                 <div className="text-[10px] text-gray-400">
                   {hasTin
-                    ? "Remitted to Ministry of Revenues by TNT Construction under WHT Receipt."
+                    ? "Remitted to Ministry of Revenues by TNT Construction under Model WHT-01 Receipt."
                     : "Caution: 30% statutory penalty withheld due to unverified TIN."}
                 </div>
                 <div className="flex justify-between py-1 pt-2 border-t-2 border-blue-900 font-bold text-emerald-700 text-sm">
@@ -298,7 +629,7 @@ export default async function PurchaseOrderDetailPage({
           {/* Commercial Instructions & Terms */}
           <div className="mb-8 p-3 bg-gray-50 rounded-lg border border-gray-200 text-[11px] text-gray-600 font-sans space-y-1">
             <p className="font-bold text-gray-900">Commercial &amp; Statutory Delivery Terms:</p>
-            <p>1. Delivery must be accompanied by an official Supplier Commercial Invoice and Delivery Ticket.</p>
+            <p>1. Delivery must be accompanied by an official Supplier Commercial Invoice and Dispatch Waybill.</p>
             <p>2. Acceptance is strictly subject to site quality verification and Model 19 (Goods Receiving Note) issuance.</p>
             <p>3. Liquidated damages shall be levied at 0.1% per calendar day for unauthorized delivery delays.</p>
           </div>

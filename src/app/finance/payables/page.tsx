@@ -4,12 +4,13 @@ import {
   PayableSupplierOption,
   PayableSubcontractorOption,
   PayableProjectOption,
+  PayablePOOption,
 } from "./PayableModals";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountsPayablePage() {
-  const [vouchers, suppliers, subcontractors, projects] = await Promise.all([
+  const [vouchers, suppliers, subcontractors, projects, purchaseOrders] = await Promise.all([
     prisma.paymentVoucher.findMany({
       include: {
         project: true,
@@ -38,7 +39,52 @@ export default async function AccountsPayablePage() {
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
     }),
+    prisma.purchaseOrder.findMany({
+      where: {
+        status: { in: ["APPROVED", "PARTIALLY_RECEIVED", "RECEIVED"] },
+      },
+      include: {
+        supplier: true,
+        project: true,
+        lines: { include: { material: true } },
+        inventoryTransactions: { where: { voucherType: "GRN" } },
+      },
+      orderBy: { orderDate: "desc" },
+    }),
   ]);
+
+  const payablePOs: PayablePOOption[] = purchaseOrders.map((po) => ({
+    id: po.id,
+    poNumber: po.poNumber,
+    orderDate: po.orderDate.toISOString(),
+    supplierId: po.supplierId,
+    supplierName: po.supplier.name,
+    supplierTin: po.supplier.tinNumber,
+    projectId: po.projectId,
+    projectName: po.project?.name || null,
+    subtotal: Number(po.subtotal),
+    taxRate: Number(po.taxRate),
+    taxAmount: Number(po.taxAmount),
+    totalAmount: Number(po.totalAmount),
+    whtRate: Number(po.whtRate),
+    whtAmount: Number(po.whtAmount),
+    netPayable: Number(po.netPayable || 0),
+    status: po.status,
+    lines: po.lines.map((l) => ({
+      id: l.id,
+      materialName: l.material.name,
+      quantity: Number(l.quantity),
+      receivedQuantity: Number(l.receivedQuantity),
+      unitPrice: Number(l.unitPrice),
+      totalPrice: Number(l.totalPrice),
+    })),
+    inventoryTransactions: po.inventoryTransactions.map((t) => ({
+      voucherNo: t.voucherNo,
+      deliveryNoteNo: t.deliveryNoteNo,
+      quantity: Number(t.quantity),
+      inspectionStatus: t.inspectionStatus,
+    })),
+  }));
 
   const payableSuppliers: PayableSupplierOption[] = suppliers.map((s) => ({
     id: s.id,
@@ -136,6 +182,7 @@ export default async function AccountsPayablePage() {
         suppliers={payableSuppliers}
         subcontractors={payableSubcontractors}
         projects={payableProjects}
+        purchaseOrders={payablePOs}
       />
     </div>
   );

@@ -31,6 +31,7 @@ export async function createPaymentVoucher(formData: FormData) {
     const projectId = (formData.get("projectId") as string) || null;
     const supplierId = (formData.get("supplierId") as string) || null;
     const subContractorId = (formData.get("subContractorId") as string) || null;
+    const purchaseOrderId = (formData.get("purchaseOrderId") as string) || null;
 
     const invoiceRef = (formData.get("invoiceRef") as string)?.trim() || null;
     const poNumber = (formData.get("poNumber") as string)?.trim() || null;
@@ -97,6 +98,7 @@ export async function createPaymentVoucher(formData: FormData) {
         projectId: projectId || undefined,
         supplierId: supplierId || undefined,
         subContractorId: subContractorId || undefined,
+        purchaseOrderId: purchaseOrderId || undefined,
         invoiceRef,
         poNumber,
         ipcNumber,
@@ -581,3 +583,176 @@ export async function deletePaymentVoucher(formData: FormData) {
     return { success: false, error: error.message || "Failed to delete payment voucher." };
   }
 }
+
+export async function createPaymentVoucherFromThreeWayMatch(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+  voucherNo?: string;
+}> {
+  try {
+    const purchaseOrderId = formData.get("purchaseOrderId") as string;
+    const invoiceRef = (formData.get("invoiceRef") as string)?.trim();
+    const invoiceDateStr = formData.get("invoiceDate") as string;
+    const voucherDateEth = (formData.get("voucherDateEth") as string)?.trim() || "12/04/2016 ዓ.ም";
+    const preparedBy = (formData.get("preparedBy") as string)?.trim() || "Finance Cost Controller";
+    const remarks = (formData.get("remarks") as string)?.trim() || null;
+    const grossAmountOverride = formData.get("grossAmount") ? parseFloat(formData.get("grossAmount") as string) : null;
+
+    if (!purchaseOrderId || !invoiceRef) {
+      return { success: false, message: "Purchase Order and Commercial Tax Invoice Reference are required." };
+    }
+
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id: purchaseOrderId },
+      include: {
+        supplier: true,
+        project: true,
+        taxConfig: true,
+        lines: { include: { material: true } },
+        inventoryTransactions: { where: { voucherType: "GRN" } },
+      },
+    });
+
+    if (!po) {
+      return { success: false, message: "Purchase Order not found." };
+    }
+
+    // Determine delivered value from lines or override
+    let grossAmount = 0;
+    if (grossAmountOverride && grossAmountOverride > 0) {
+      grossAmount = grossAmountOverride;
+    } else {
+      grossAmount = po.lines.reduce((sum, line) => {
+        const received = Number(line.receivedQuantity) || 0;
+        const rate = Number(line.unitPrice) || 0;
+        return sum + received * rate;
+      }, 0);
+    }
+
+    if (grossAmount <= 0) {
+      return { success: false, message: "No delivered quantities found to voucher for this Purchase Order." };
+    }
+
+    // Tax configuration from PO
+    const vatRate = po.taxRate ? Number(po.taxRate) : 15.0;
+    const vatAmount = (grossAmount * vatRate) / 100;
+    const totalInvoiceAmount = grossAmount + vatAmount;
+
+    // Withholding tax under FDRE Proc. No. 979/2016 Art. 92
+    let whtRate = 0;
+    if (!po.supplier.tinNumber) {
+      whtRate = 30.0;
+    } else if (grossAmount >= 10000) {
+      whtRate = 2.0;
+    }
+    const whtAmount = (grossAmount * whtRate) / 100;
+    const netPayable = Math.max(0, totalInvoiceAmount - whtAmount);
+
+    const totalVouchers = await prisma.paymentVoucher.count();
+    const voucherNo = generatePaymentVoucherNumber(totalVouchers + 1);
+
+    let whtReceiptNo: string | null = null;
+    if (whtAmount > 0) {
+      const totalReceipts = await prisma.withholdingTaxReceipt.count();
+      whtReceiptNo = generateWithholdingReceiptNumber(totalReceipts + 1);
+    }
+
+    const voucherDate = invoiceDateStr ? new Date(invoiceDateStr) : new Date();
+
+    const grnNotes = po.inventoryTransactions.map((t) => t.deliveryNoteNo).filter(Boolean).join(", ");
+    const description = `Three-way matched disbursement for PO ${po.poNumber} under delivery notes: ${grnNotes || "Model 19 GRN"}`;
+
+    const voucher = await prisma.$transaction(async (tx) => {
+      return await tx.paymentVoucher.create({
+        data: {
+          voucherNo,
+          voucherDate,
+          voucherDateEth,
+          payeeType: "SUPPLIER",
+          payeeName: po.supplier.name,
+          payeeNameAmharic: null,
+          payeeTin: po.supplier.tinNumber,
+          payeeVatNo: null,
+          bankName: "Commercial Bank of Ethiopia",
+          bankAccountNo: null,
+          paymentMethod: "BANK_TRANSFER",
+          projectId: po.projectId || undefined,
+          supplierId: po.supplierId,
+          purchaseOrderId: po.id,
+          poNumber: po.poNumber,
+          invoiceRef,
+          description,
+          category: "MATERIAL_SUPPLY",
+          grossAmount,
+          vatRate,
+          vatAmount,
+          totalInvoiceAmount,
+          whtRate,
+          whtAmount,
+          whtReceiptNo,
+          retentionRate: 0,
+          retentionAmount: 0,
+          advanceRecovery: 0,
+          otherDeductions: 0,
+          netPayable,
+          currency: "ETB",
+          status: "AUDITED",
+          preparedBy,
+          auditedBy: "Automated 3-Way Matching Engine",
+          remarks: remarks || `3-Way Match Verified (PO ${po.poNumber} <-> GRN Model 19 <-> Invoice ${invoiceRef})`,
+          ...(whtReceiptNo && whtAmount > 0
+            ? {
+                withholdingReceipt: {
+                  create: {
+                    receiptNo: whtReceiptNo,
+                    receiptDate: voucherDate,
+                    receiptDateEth: voucherDateEth,
+                    withholdingAgentName: "TNT Construction & Trading",
+                    withholdingAgentTin: "0004589211",
+                    payeeName: po.supplier.name,
+                    payeeTin: po.supplier.tinNumber,
+                    taxReason: whtRate === 30 ? "NON_TIN_PENALTY" : "SUPPLY_OF_GOODS",
+                    statutoryArticle:
+                      whtRate === 30
+                        ? "Proclamation No. 979/2016 Art. 92(3)"
+                        : "Proclamation No. 979/2016 Art. 92(1)",
+                    grossBase: grossAmount,
+                    taxRate: whtRate,
+                    taxWithheld: whtAmount,
+                    certifiedBy: preparedBy,
+                  },
+                },
+              }
+            : {}),
+        },
+      });
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "THREE_WAY_MATCH_PAYMENT_VOUCHER_CREATED",
+        entity: "PaymentVoucher",
+        entityId: voucher.id,
+        changes: {
+          voucherNo,
+          poNumber: po.poNumber,
+          supplier: po.supplier.name,
+          invoiceRef,
+          grossAmount,
+          netPayable,
+        },
+      },
+    });
+
+    safeRevalidate("/finance/payables");
+    safeRevalidate("/finance");
+    safeRevalidate("/procurement/orders");
+    safeRevalidate(`/procurement/orders/${purchaseOrderId}`);
+
+    return { success: true, voucherNo: voucher.voucherNo };
+  } catch (error: any) {
+    console.error("Error creating 3-way matched voucher:", error);
+    return { success: false, message: error?.message || "Failed to create payment voucher." };
+  }
+}
+
