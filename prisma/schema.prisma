@@ -1078,12 +1078,36 @@ model PerformanceReview {
   employeeId String
   employee   Employee @relation(fields: [employeeId], references: [id])
 
-  reviewPeriod String // e.g. "Q3 2023", "Annual 2023"
-  score        Decimal @db.Decimal(3, 1) // e.g. 4.5 out of 5
-  feedback     String
-  reviewerId   String // ID of the manager
+  appraisalNo       String?   // e.g. PR-2024-001
+  reviewPeriod      String    // e.g. "Annual 2023", "Semi-Annual 2024"
+  cycleType         String    @default("ANNUAL") // ANNUAL, SEMI_ANNUAL, PROBATIONARY, PROJECT_CLOSURE
+  score             Decimal   @db.Decimal(3, 1) // Overall weighted score out of 5.0
+  overallRating     String    @default("SATISFACTORY") // OUTSTANDING, VERY_GOOD, SATISFACTORY, NEEDS_IMPROVEMENT, UNSATISFACTORY
 
-  dateConducted DateTime @default(now())
+  // 5-Dimension Competency Scores (out of 5.0)
+  qualityScore      Decimal   @default(4.0) @db.Decimal(3, 1) // Technical quality & workmanship (30%)
+  timelinessScore   Decimal   @default(4.0) @db.Decimal(3, 1) // Milestone delivery & schedule (25%)
+  safetyScore       Decimal   @default(4.0) @db.Decimal(3, 1) // HSE & safety compliance (15%)
+  leadershipScore   Decimal   @default(4.0) @db.Decimal(3, 1) // Team leadership & conduct (15%)
+  resourceScore     Decimal   @default(4.0) @db.Decimal(3, 1) // Asset stewardship & cost control (15%)
+
+  feedback          String    // Evaluator qualitative appraisal narrative
+  strengths         String?   // Key operational strengths demonstrated
+  improvements      String?   // Targeted areas for skill development
+  
+  // Administrative HR Recommendations
+  recommendedAction String?   @default("SALARY_INCREMENT") // SALARY_INCREMENT, PROMOTION, BONUS, CONTRACT_RENEWAL, PIP_TRAINING
+  incrementPercent  Decimal?  @default(0.00) @db.Decimal(5, 2) // Recommended salary increment %
+  bonusAmount       Decimal?  @default(0.00) @db.Decimal(12, 2) // Recommended incentive bonus in ETB
+  proposedGrade     String?   // Recommended promotion grade (e.g. Grade IX)
+
+  reviewerId        String    // ID or badge of reviewer
+  evaluatorName     String?   // Evaluator Name (e.g. Eng. Dawit Tadesse)
+  evaluatorTitle    String?   // Evaluator Title (e.g. Project Manager / Resident Engineer)
+  employeeComments  String?   // Appraisee self-assessment & feedback
+  status            String    @default("APPROVED") // DRAFT, SUBMITTED, APPROVED, ARCHIVED
+
+  dateConducted     DateTime  @default(now())
 }
 
 model JobPosting {

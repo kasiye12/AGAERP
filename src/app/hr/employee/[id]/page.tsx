@@ -31,6 +31,7 @@ import {
 } from "@/app/hr/directory/EmployeeModals";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { EmployeePerformanceCard } from "./EmployeePerformanceCard";
 
 export const dynamic = "force-dynamic";
 
@@ -522,6 +523,36 @@ export default async function EmployeeFilePage({
           )}
         </div>
       </div>
+
+      {/* Performance Appraisals & Model PR-01 Certificate Matrix */}
+      <EmployeePerformanceCard
+        employee={{
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          nameAmharic: emp.nameAmharic,
+          department: emp.department,
+          departmentAmharic: emp.departmentAmharic,
+          position: emp.position,
+          positionAmharic: emp.positionAmharic,
+          grade: emp.grade,
+          hireDate: emp.hireDate.toISOString().split("T")[0],
+          basicSalary: basicSalaryNum,
+        }}
+        reviews={emp.performanceReviews.map((r) => ({
+          ...r,
+          score: Number(r.score),
+          qualityScore: r.qualityScore ? Number(r.qualityScore) : null,
+          timelinessScore: r.timelinessScore ? Number(r.timelinessScore) : null,
+          safetyScore: r.safetyScore ? Number(r.safetyScore) : null,
+          leadershipScore: r.leadershipScore ? Number(r.leadershipScore) : null,
+          resourceScore: r.resourceScore ? Number(r.resourceScore) : null,
+          incrementPercent: r.incrementPercent ? Number(r.incrementPercent) : null,
+          bonusAmount: r.bonusAmount ? Number(r.bonusAmount) : null,
+          dateConducted: r.dateConducted.toISOString(),
+        }))}
+      />
 
       {/* Official Letters & Statutory Communications */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
