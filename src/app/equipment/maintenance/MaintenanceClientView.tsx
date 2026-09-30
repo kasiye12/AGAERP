@@ -62,6 +62,16 @@ export interface SerializedJobCard {
     category: string;
     plateNumber: string | null;
     status: string;
+    ownershipRole?: "OWNED" | "HIRED_IN" | "HIRED_OUT";
+    activeRentalAgreement?: {
+      id: string;
+      agreementNo: string;
+      agreementType: "HIRED_IN" | "HIRED_OUT";
+      vendorOrCustomerName: string;
+      vendorOrCustomerTin?: string | null;
+      agreedHourlyRate: number;
+      fuelMode: string;
+    } | null;
   } | null;
   vehicle: {
     id: string;
@@ -90,6 +100,9 @@ export interface EquipmentOption {
   id: string;
   name: string;
   code: string;
+  ownershipRole?: "OWNED" | "HIRED_IN" | "HIRED_OUT";
+  activeAgreementNo?: string | null;
+  vendorOrCustomerName?: string | null;
 }
 
 export interface VehicleOption {
@@ -126,6 +139,7 @@ export default function MaintenanceClientView({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [serviceTypeFilter, setServiceTypeFilter] = useState("ALL");
   const [assetTypeFilter, setAssetTypeFilter] = useState("ALL");
+  const [ownershipRoleFilter, setOwnershipRoleFilter] = useState("ALL");
   const [mechanicFilter, setMechanicFilter] = useState("ALL");
   const [activeTab, setActiveTab] = useState<
     "orders" | "intervals" | "parts" | "crew"
@@ -217,7 +231,11 @@ export default function MaintenanceClientView({
         card.complaint.toLowerCase().includes(searchTerm.toLowerCase()) ||
         assetName.toLowerCase().includes(searchTerm.toLowerCase()) ||
         assetCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (card.mechanicName || "").toLowerCase().includes(searchTerm.toLowerCase());
+        (card.mechanicName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (card.equipment?.ownershipRole || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (card.equipment?.activeRentalAgreement?.agreementNo || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (card.equipment?.activeRentalAgreement?.vendorOrCustomerName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (card.equipment?.activeRentalAgreement?.vendorOrCustomerTin || "").toLowerCase().includes(searchTerm.toLowerCase());
 
       // Status
       const matchesStatus =
@@ -236,6 +254,14 @@ export default function MaintenanceClientView({
         (assetTypeFilter === "EQUIPMENT" && isEquipment) ||
         (assetTypeFilter === "VEHICLE" && !isEquipment);
 
+      // Ownership Role
+      const matchesOwnershipRole =
+        ownershipRoleFilter === "ALL" ||
+        card.equipment?.ownershipRole === ownershipRoleFilter ||
+        (ownershipRoleFilter === "LEASED" &&
+          (card.equipment?.ownershipRole === "HIRED_IN" ||
+            card.equipment?.ownershipRole === "HIRED_OUT"));
+
       // Mechanic
       const matchesMechanic =
         mechanicFilter === "ALL" ||
@@ -246,6 +272,7 @@ export default function MaintenanceClientView({
         matchesStatus &&
         matchesServiceType &&
         matchesAssetType &&
+        matchesOwnershipRole &&
         matchesMechanic
       );
     });
@@ -255,6 +282,7 @@ export default function MaintenanceClientView({
     statusFilter,
     serviceTypeFilter,
     assetTypeFilter,
+    ownershipRoleFilter,
     mechanicFilter,
   ]);
 
@@ -614,6 +642,19 @@ export default function MaintenanceClientView({
               <option value="VEHICLE">Fleet Commercial Vehicles</option>
             </select>
 
+            {/* Ownership Role Filter */}
+            <select
+              value={ownershipRoleFilter}
+              onChange={(e) => setOwnershipRoleFilter(e.target.value)}
+              className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+            >
+              <option value="ALL">All Ownership Roles</option>
+              <option value="OWNED">Company Owned (Internal Assets)</option>
+              <option value="HIRED_IN">Hired-In Leased (External Lessor)</option>
+              <option value="HIRED_OUT">Hired-Out Commercial (Client Lease)</option>
+              <option value="LEASED">Any Commercial Lease</option>
+            </select>
+
             {/* Mechanic Filter */}
             <select
               value={mechanicFilter}
@@ -628,13 +669,19 @@ export default function MaintenanceClientView({
               ))}
             </select>
 
-            {(searchTerm || statusFilter !== "ALL" || serviceTypeFilter !== "ALL" || assetTypeFilter !== "ALL" || mechanicFilter !== "ALL") && (
+            {(searchTerm ||
+              statusFilter !== "ALL" ||
+              serviceTypeFilter !== "ALL" ||
+              assetTypeFilter !== "ALL" ||
+              ownershipRoleFilter !== "ALL" ||
+              mechanicFilter !== "ALL") && (
               <button
                 onClick={() => {
                   setSearchTerm("");
                   setStatusFilter("ALL");
                   setServiceTypeFilter("ALL");
                   setAssetTypeFilter("ALL");
+                  setOwnershipRoleFilter("ALL");
                   setMechanicFilter("ALL");
                 }}
                 className="px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline"
@@ -728,6 +775,34 @@ export default function MaintenanceClientView({
                               <div className="text-[10px] text-gray-500 dark:text-gray-400 font-mono mt-0.5">
                                 {card.equipment.equipmentCode} &bull; Plate: {card.equipment.plateNumber || "NO-PLATE"}
                               </div>
+                              {card.equipment.ownershipRole && (
+                                <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider ${
+                                      card.equipment.ownershipRole === "OWNED"
+                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                                        : card.equipment.ownershipRole === "HIRED_IN"
+                                        ? "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-300 dark:border-purple-800"
+                                        : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                                    }`}
+                                  >
+                                    {card.equipment.ownershipRole === "OWNED"
+                                      ? "Owned"
+                                      : card.equipment.ownershipRole === "HIRED_IN"
+                                      ? "Hired-In"
+                                      : "Hired-Out"}
+                                  </span>
+                                  {card.equipment.activeRentalAgreement && (
+                                    <Link
+                                      href={`/equipment/rentals?tab=agreements&search=${encodeURIComponent(card.equipment.activeRentalAgreement.agreementNo)}`}
+                                      className="font-mono text-[9px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1 py-0.2 rounded border border-blue-200 dark:border-blue-900 hover:underline inline-flex items-center gap-0.5"
+                                      title={`Agreement ${card.equipment.activeRentalAgreement.agreementNo} (${card.equipment.activeRentalAgreement.vendorOrCustomerName})`}
+                                    >
+                                      <span>{card.equipment.activeRentalAgreement.agreementNo}</span>
+                                    </Link>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           ) : card.vehicle ? (
                             <div>
@@ -821,6 +896,12 @@ export default function MaintenanceClientView({
                               {card.paymentStatus || "APPROVED"}
                             </span>
                           </div>
+                          {card.equipment?.ownershipRole === "HIRED_IN" && (
+                            <div className="text-[9px] font-bold text-purple-700 dark:text-purple-300 mt-1 flex items-center justify-end gap-1" title="Workshop repairs and parts incurred on hired-in machinery are contra-charged against the Lessor on Model EPC-01">
+                              <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+                              <span>Lessor Contra-Charge (EPC Row 4.0)</span>
+                            </div>
+                          )}
                         </td>
 
                         {/* Status */}
