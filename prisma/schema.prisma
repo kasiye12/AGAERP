@@ -34,6 +34,8 @@ model User {
   uploadedDocuments  Document[]             @relation("DocumentUploader")
   facilityRequests   FacilityRequest[]      @relation("FacilityRequestor")
   issuedTransactions InventoryTransaction[] @relation("IssuedBy")
+  prRequests         PurchaseRequisition[]  @relation("PRRequestor")
+  prApprovals        PurchaseRequisition[]  @relation("PRApprover")
 }
 
 model Role {
@@ -106,6 +108,7 @@ model Project {
   safetyIncidents       SafetyIncident[]
   annualLeaveRosters    AnnualLeaveRoster[]
   paymentVouchers       PaymentVoucher[]
+  purchaseRequisitions  PurchaseRequisition[]
 }
 
 model ProjectPhase {
@@ -141,8 +144,10 @@ model MaterialItem {
   inventory             Inventory[]
   requestItems          MaterialRequestItem[]
   inventoryTransactions InventoryTransaction[]
-  purchaseOrderLines    PurchaseOrderLine[]
-  serviceInputs         ServiceInput[]
+  purchaseOrderLines       PurchaseOrderLine[]
+  serviceInputs            ServiceInput[]
+  purchaseRequisitionItems PurchaseRequisitionItem[]
+  quotationItems           QuotationItem[]
 }
 
 model Inventory {
@@ -192,6 +197,7 @@ model MaterialRequest {
   approver   User?   @relation("Approver", fields: [approverId], references: [id])
 
   items MaterialRequestItem[]
+  purchaseRequisitions PurchaseRequisition[]
 }
 
 model MaterialRequestItem {
@@ -779,6 +785,12 @@ model InventoryTransaction {
 
   issuedById String?
   issuedBy   User?   @relation("IssuedBy", fields: [issuedById], references: [id])
+
+  poId             String?
+  purchaseOrder    PurchaseOrder? @relation(fields: [poId], references: [id])
+  deliveryNoteNo   String?        // Supplier Waybill / Delivery Note
+  inspectionStatus String?        @default("PASSED") // PASSED, CONDITIONALLY_ACCEPTED, REJECTED
+  inspectedBy      String?
 }
 
 // ==========================================
@@ -841,6 +853,7 @@ model Supplier {
   purchaseOrders      PurchaseOrder[]
   evaluations         VendorEvaluation[]
   paymentVouchers     PaymentVoucher[]
+  quotations          Quotation[]
 }
 
 model VendorEvaluation {
@@ -859,33 +872,185 @@ model VendorEvaluation {
   createdAt       DateTime @default(now())
 }
 
+// ==========================================
+// ADMIN CONFIGURABLE TAXES & DEDUCTIONS
+// Proclamation No. 285/2002 (VAT), 979/2016 (Income Tax & WHT), 308/2002 (TOT)
+// ==========================================
+model TaxConfig {
+  id              String   @id @default(uuid())
+  code            String   @unique // e.g., VAT-15, WHT-GOODS-2, WHT-SERV-2, WHT-NONTIN-30, TOT-2, TOT-10, RET-5, STAMP-1
+  name            String   // e.g., "Value Added Tax (15%)"
+  nameAmharic     String?  // e.g., "የተጨማሪ እሴት ታክስ (15%)"
+  rate            Decimal  @db.Decimal(5, 2) // e.g. 15.00
+  taxType         String   // VAT, WITHHOLDING, TOT, RETENTION, SURTAX, CUSTOMS, STAMP_DUTY, OTHER
+  applicableTo    String   @default("ALL") // ALL, PURCHASE_ORDER, QUOTATION, PAYMENT_VOUCHER
+  thresholdAmount Decimal? @default(0.00) @db.Decimal(15, 2) // e.g. 10000.00 ETB for 2% WHT
+  isStatutory     Boolean  @default(true)
+  legalArticle    String?  // e.g., "Proc. No. 285/2002 Art. 7", "Proc. No. 979/2016 Art. 92"
+  description     String?  @db.Text
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  purchaseOrders  PurchaseOrder[]
+  quotations      Quotation[]
+}
+
+// ==========================================
+// ETHIOPIAN ENTERPRISE P2P SUPPLY CHAIN
+// Material Request (MR/SR) -> Purchase Requisition (PR) -> RFQ/Quotation Evaluation -> PO -> GRN (Model 19)
+// ==========================================
+model PurchaseRequisition {
+  id                 String    @id @default(uuid())
+  prNumber           String    @unique // e.g., PR-2026-0001
+  requisitionDate    DateTime  @default(now())
+  requisitionDateEth String?   // e.g., "15/04/2016 ዓ.ም"
+
+  // Upstream linkage to Site Material Request (Store Requisition)
+  materialRequestId  String?
+  materialRequest    MaterialRequest? @relation(fields: [materialRequestId], references: [id])
+
+  projectId          String?
+  project            Project?  @relation(fields: [projectId], references: [id])
+
+  requestedById      String
+  requestedBy        User      @relation("PRRequestor", fields: [requestedById], references: [id])
+
+  approvedById       String?
+  approvedBy         User?     @relation("PRApprover", fields: [approvedById], references: [id])
+
+  department         String    @default("SITE_OPERATIONS") // SITE_OPERATIONS, WORKSHOP_FLEET, CIVIL_WORKS, HEAD_OFFICE
+  purpose            String?   @db.Text
+  urgency            String    @default("NORMAL") // NORMAL, HIGH, EMERGENCY
+  requiredDate       DateTime?
+  status             String    @default("PENDING_APPROVAL") // DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, RFQ_GENERATED, COMPLETED
+  approvalRemarks    String?   @db.Text
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  items              PurchaseRequisitionItem[]
+  quotations         Quotation[]
+  purchaseOrders     PurchaseOrder[]
+}
+
+model PurchaseRequisitionItem {
+  id                  String              @id @default(uuid())
+  requisitionId       String
+  requisition         PurchaseRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+
+  materialId          String
+  material            MaterialItem        @relation(fields: [materialId], references: [id])
+
+  quantityRequested   Decimal             @db.Decimal(10, 2)
+  estimatedUnitPrice  Decimal?            @db.Decimal(15, 2)
+  estimatedTotalPrice Decimal?            @db.Decimal(15, 2)
+  specifications      String?             @db.Text
+
+  createdAt           DateTime            @default(now())
+}
+
+model Quotation {
+  id                  String              @id @default(uuid())
+  quotationNo         String              @unique // e.g., QT-2026-0001
+  prId                String
+  purchaseRequisition PurchaseRequisition @relation(fields: [prId], references: [id])
+
+  supplierId          String
+  supplier            Supplier            @relation(fields: [supplierId], references: [id])
+
+  quotationDate       DateTime            @default(now())
+  validUntil          DateTime?
+  deliveryTimeDays    Int?                @default(7)
+  paymentTerms        String?             @default("30_DAYS_CREDIT") // CASH_ON_DELIVERY, 30_DAYS_CREDIT, ADVANCE_PAYMENT, 50_50
+  warrantyPeriod      String?
+
+  subtotal            Decimal             @db.Decimal(15, 2)
+  taxConfigId         String?
+  taxConfig           TaxConfig?          @relation(fields: [taxConfigId], references: [id])
+  taxRate             Decimal             @default(15.00) @db.Decimal(5, 2)
+  taxAmount           Decimal             @default(0.00) @db.Decimal(15, 2)
+  grandTotal          Decimal             @db.Decimal(15, 2)
+
+  // 3-Way Supplier Bid Evaluation Metrics (Ethiopian Public & Enterprise Standard)
+  technicalScore      Decimal?            @default(0.00) @db.Decimal(5, 2) // Max 100
+  commercialScore     Decimal?            @default(0.00) @db.Decimal(5, 2) // Max 100
+  deliveryScore       Decimal?            @default(0.00) @db.Decimal(5, 2) // Max 100
+  totalScore          Decimal?            @default(0.00) @db.Decimal(5, 2) // Weighted overall score
+  evaluationRemarks   String?             @db.Text
+  isWinningBid        Boolean             @default(false)
+  status              String              @default("PENDING_EVALUATION") // PENDING_EVALUATION, EVALUATED, ACCEPTED_WINNER, REJECTED
+
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  items               QuotationItem[]
+  purchaseOrders      PurchaseOrder[]
+}
+
+model QuotationItem {
+  id                  String       @id @default(uuid())
+  quotationId         String
+  quotation           Quotation    @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  materialId          String
+  material            MaterialItem @relation(fields: [materialId], references: [id])
+
+  quantity            Decimal      @db.Decimal(10, 2)
+  unitPrice           Decimal      @db.Decimal(15, 2)
+  totalPrice          Decimal      @db.Decimal(15, 2)
+  brandOrigin         String?      // e.g. "Dangote Ordinary Portland Cement (OPC 42.5N)"
+}
+
 model PurchaseOrder {
-  id         String   @id @default(uuid())
-  poNumber   String   @unique
-  orderDate  DateTime @default(now())
-  supplierId String
-  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  id             String    @id @default(uuid())
+  poNumber       String    @unique
+  orderDate      DateTime  @default(now())
+  supplierId     String
+  supplier       Supplier  @relation(fields: [supplierId], references: [id])
 
-  projectId String?
-  project   Project? @relation(fields: [projectId], references: [id])
+  projectId      String?
+  project        Project?  @relation(fields: [projectId], references: [id])
 
-  status      String  @default("DRAFT") // DRAFT, RFQ, APPROVED, RECEIVED, CANCELLED
-  totalAmount Decimal @default(0.00) @db.Decimal(15, 2)
+  // P2P Upstream Traceability
+  prId           String?
+  pr             PurchaseRequisition? @relation(fields: [prId], references: [id])
 
-  lines PurchaseOrderLine[]
+  quotationId    String?
+  quotation      Quotation?           @relation(fields: [quotationId], references: [id])
+
+  // Admin Configured Tax Links
+  taxConfigId    String?
+  taxConfig      TaxConfig?           @relation(fields: [taxConfigId], references: [id])
+
+  subtotal       Decimal   @default(0.00) @db.Decimal(15, 2)
+  taxRate        Decimal   @default(15.00) @db.Decimal(5, 2)
+  taxAmount      Decimal   @default(0.00) @db.Decimal(15, 2)
+  whtRate        Decimal   @default(2.00) @db.Decimal(5, 2)
+  whtAmount      Decimal   @default(0.00) @db.Decimal(15, 2)
+  totalAmount    Decimal   @default(0.00) @db.Decimal(15, 2) // Grand total with tax
+  netPayable     Decimal?  @default(0.00) @db.Decimal(15, 2) // totalAmount - whtAmount
+
+  deliveryTerms  String?
+  deliveryDueDate DateTime?
+  status         String    @default("DRAFT") // DRAFT, RFQ, APPROVED, PARTIALLY_RECEIVED, RECEIVED, CANCELLED
+
+  lines                 PurchaseOrderLine[]
+  inventoryTransactions InventoryTransaction[]
 }
 
 model PurchaseOrderLine {
-  id            String        @id @default(uuid())
-  purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
-  poId          String
+  id               String        @id @default(uuid())
+  purchaseOrder    PurchaseOrder @relation(fields: [poId], references: [id])
+  poId             String
 
-  materialId String
-  material   MaterialItem @relation(fields: [materialId], references: [id])
+  materialId       String
+  material         MaterialItem  @relation(fields: [materialId], references: [id])
 
-  quantity   Decimal @db.Decimal(10, 2)
-  unitPrice  Decimal @db.Decimal(10, 2)
-  totalPrice Decimal @db.Decimal(15, 2)
+  quantity         Decimal       @db.Decimal(10, 2) // Ordered quantity
+  receivedQuantity Decimal       @default(0.00) @db.Decimal(10, 2) // Fulfilled via GRNs (Model 19)
+  unitPrice        Decimal       @db.Decimal(10, 2)
+  totalPrice       Decimal       @db.Decimal(15, 2)
 }
 
 // ==========================================

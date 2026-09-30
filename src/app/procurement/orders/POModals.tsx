@@ -9,12 +9,9 @@ import {
   Trash2,
   AlertCircle,
   CheckCircle,
-  Building,
-  DollarSign,
   Package,
-  Send,
-  XCircle,
 } from "lucide-react";
+import { formatETB } from "@/lib/statutoryTaxes";
 
 interface LineItem {
   materialId: string;
@@ -22,26 +19,91 @@ interface LineItem {
   unitPrice: number;
 }
 
+interface WinningQuotationOpt {
+  id: string;
+  quotationNo: string;
+  supplierId: string;
+  supplierName: string;
+  prId: string;
+  prNumber: string;
+  projectId: string | null;
+  taxConfigId: string | null;
+  taxRate: number;
+  deliveryTerms: string | null;
+  items: Array<{
+    materialId: string;
+    quantity: number;
+    unitPrice: number;
+  }>;
+}
+
+interface TaxConfigOpt {
+  id: string;
+  code: string;
+  name: string;
+  rate: number;
+  taxType: string;
+}
+
 export function NewPOModal({
   suppliers,
   projects,
   materials,
+  winningQuotations = [],
+  taxConfigs = [],
+  preselectedQuotationId,
 }: {
   suppliers: Array<{ id: string; name: string; supplierCode: string; tinNumber: string | null }>;
   projects: Array<{ id: string; name: string; code: string }>;
-  materials: Array<{ id: string; name: string; code: string; uom: string; category: string }>;
+  materials: Array<{ id: string; name: string; code: string; uom: string; category: string; unitCost?: number | null }>;
+  winningQuotations?: WinningQuotationOpt[];
+  taxConfigs?: TaxConfigOpt[];
+  preselectedQuotationId?: string | null;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(Boolean(preselectedQuotationId));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [selectedQuotationId, setSelectedQuotationId] = useState<string>(preselectedQuotationId || "");
+  const [supplierId, setSupplierId] = useState<string>(suppliers[0]?.id || "");
+  const [projectId, setProjectId] = useState<string>("");
+  const [taxConfigId, setTaxConfigId] = useState<string>(
+    taxConfigs.find((t) => t.code === "VAT-15")?.id || taxConfigs[0]?.id || ""
+  );
 
   const [lines, setLines] = useState<LineItem[]>([
     {
       materialId: materials[0]?.id || "",
       quantity: 10,
-      unitPrice: 1000,
+      unitPrice: materials[0]?.unitCost ? Number(materials[0].unitCost) : 1000,
     },
   ]);
+
+  function handleQuotationSelect(quoteId: string) {
+    setSelectedQuotationId(quoteId);
+    if (!quoteId) return;
+
+    const quote = winningQuotations.find((q) => q.id === quoteId);
+    if (quote) {
+      setSupplierId(quote.supplierId);
+      if (quote.projectId) setProjectId(quote.projectId);
+      if (quote.taxConfigId) setTaxConfigId(quote.taxConfigId);
+      if (quote.items && quote.items.length > 0) {
+        setLines(
+          quote.items.map((it) => ({
+            materialId: it.materialId,
+            quantity: Number(it.quantity),
+            unitPrice: Number(it.unitPrice),
+          }))
+        );
+      }
+    }
+  }
+
+  // Pre-fill if preselectedQuotationId passed
+  if (preselectedQuotationId && selectedQuotationId !== preselectedQuotationId) {
+    handleQuotationSelect(preselectedQuotationId);
+  }
 
   const addLine = () => {
     setLines([
@@ -66,9 +128,19 @@ export function NewPOModal({
     setLines(updated);
   };
 
-  const grandTotal = lines.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0), 0);
-  const vat15 = grandTotal * 0.15;
-  const grandTotalWithVAT = grandTotal + vat15;
+  const selectedTax = taxConfigs.find((t) => t.id === taxConfigId);
+  const taxRate = selectedTax ? Number(selectedTax.rate) : 15.0;
+
+  const subtotal = lines.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0), 0);
+  const taxAmount = (subtotal * taxRate) / 100;
+  const totalAmount = subtotal + taxAmount;
+
+  // Selected supplier TIN check
+  const activeSupplier = suppliers.find((s) => s.id === supplierId);
+  const hasTin = Boolean(activeSupplier?.tinNumber);
+  const whtRate = !hasTin ? 30.0 : subtotal >= 10000 ? 2.0 : 0.0;
+  const whtAmount = (subtotal * whtRate) / 100;
+  const netPayable = Math.max(0, totalAmount - whtAmount);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -76,6 +148,16 @@ export function NewPOModal({
     setError(null);
 
     const formData = new FormData(e.currentTarget);
+    formData.append("supplierId", supplierId);
+    formData.append("projectId", projectId);
+    formData.append("taxConfigId", taxConfigId);
+    formData.append("quotationId", selectedQuotationId);
+
+    const linkedQuote = winningQuotations.find((q) => q.id === selectedQuotationId);
+    if (linkedQuote?.prId) {
+      formData.append("prId", linkedQuote.prId);
+    }
+
     formData.append("itemsJson", JSON.stringify(lines));
     const res = await createPurchaseOrder(formData);
 
@@ -100,17 +182,18 @@ export function NewPOModal({
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150 overflow-y-auto">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-2xl w-full p-6 text-gray-900 dark:text-white max-h-[92vh] overflow-y-auto">
+            {/* Header */}
             <div className="flex justify-between items-center pb-4 border-b border-gray-100 dark:border-slate-800 mb-5">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 border border-blue-200 dark:border-blue-800">
                   <ShoppingCart className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold">Issue Purchase Order (PO)</h3>
+                  <h3 className="text-lg font-bold">Issue Purchase Order (PO - የዕቃ ግዥ ማዘዣ)</h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Official supplier procurement contract & commitment voucher
+                    Step 4 in P2P Flow. Legally authorized supply contract with admin-configured tax & withholding
                   </p>
                 </div>
               </div>
@@ -130,19 +213,44 @@ export function NewPOModal({
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Upstream Quotation Selector */}
+              {winningQuotations.length > 0 && (
+                <div className="p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/40 rounded-xl">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 mb-1">
+                    Source from Winning Supplier Quotation (አሸናፊ ዋጋ ማቅረቢያ)
+                  </label>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-2">
+                    Auto-populates winning bidder, project, negotiated line items, and prices from 3-way evaluation.
+                  </p>
+                  <select
+                    value={selectedQuotationId}
+                    onChange={(e) => handleQuotationSelect(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-purple-300 dark:border-purple-800 bg-white dark:bg-slate-900 text-xs font-mono"
+                  >
+                    <option value="">-- Direct PO (Standalone / No Upstream Quote) --</option>
+                    {winningQuotations.map((q) => (
+                      <option key={q.id} value={q.id}>
+                        {q.quotationNo} • {q.supplierName} ({q.prNumber})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
-                    Select Approved Supplier *
+                    Target Supplier Candidate *
                   </label>
                   <select
-                    name="supplierId"
+                    value={supplierId}
+                    onChange={(e) => setSupplierId(e.target.value)}
                     required
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   >
                     {suppliers.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.name} ({s.supplierCode}) {s.tinNumber ? `• TIN: ${s.tinNumber}` : ""}
+                        {s.name} ({s.supplierCode}) {s.tinNumber ? `[TIN: ${s.tinNumber}]` : "[NO TIN]"}
                       </option>
                     ))}
                   </select>
@@ -150,26 +258,50 @@ export function NewPOModal({
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
-                    Target Project Site / Inventory
+                    Project Destination
                   </label>
                   <select
-                    name="projectId"
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   >
-                    <option value="">General Company Central Stock</option>
+                    <option value="">General Stock / Central Depot</option>
                     {projects.map((p) => (
                       <option key={p.id} value={p.id}>
-                        [{p.code}] {p.name}
+                        {p.name}
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Admin Configured Tax Selector */}
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 rounded-xl grid grid-cols-2 gap-3 items-center">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-0.5">
+                    Applicable Tax Type (Admin Configured)
+                  </label>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    Select statutory VAT (15%), Turnover Tax (2%/10%), or custom duty
+                  </p>
+                </div>
+                <select
+                  value={taxConfigId}
+                  onChange={(e) => setTaxConfigId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-medium"
+                >
+                  {taxConfigs.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.rate}%)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
-                    PO Order Date *
+                    Order Contract Date *
                   </label>
                   <input
                     type="date"
@@ -177,18 +309,6 @@ export function NewPOModal({
                     required
                     defaultValue={today}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
-                    PO Reference Number
-                  </label>
-                  <input
-                    type="text"
-                    name="poNumber"
-                    placeholder="Auto-generated if blank"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono"
                   />
                 </div>
 
@@ -203,8 +323,34 @@ export function NewPOModal({
                   >
                     <option value="APPROVED">APPROVED (Authorized Contract)</option>
                     <option value="DRAFT">DRAFT (Internal Review)</option>
-                    <option value="RFQ">RFQ (Price Quotation Stage)</option>
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">
+                    Delivery Terms & Offloading
+                  </label>
+                  <input
+                    name="deliveryTerms"
+                    type="text"
+                    placeholder="e.g. Free On Board (FOB) Site Offloaded"
+                    defaultValue="Site Offloaded Included"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1">
+                    Delivery Due Date
+                  </label>
+                  <input
+                    name="deliveryDueDate"
+                    type="date"
+                    defaultValue={new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0]}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-xs"
+                  />
                 </div>
               </div>
 
@@ -212,7 +358,7 @@ export function NewPOModal({
               <div className="border border-gray-200 dark:border-slate-700 rounded-xl p-4 bg-gray-50/50 dark:bg-slate-800/40 space-y-3">
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
-                    Material Line Items
+                    Material Line Items ({lines.length})
                   </span>
                   <button
                     type="button"
@@ -234,7 +380,11 @@ export function NewPOModal({
                         <div className="col-span-5">
                           <select
                             value={line.materialId}
-                            onChange={(e) => updateLine(idx, "materialId", e.target.value)}
+                            onChange={(e) => {
+                              const mat = materials.find((m) => m.id === e.target.value);
+                              updateLine(idx, "materialId", e.target.value);
+                              if (mat?.unitCost) updateLine(idx, "unitPrice", Number(mat.unitCost));
+                            }}
                             className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-xs font-medium focus:ring-1 focus:ring-blue-500"
                           >
                             {materials.map((m) => (
@@ -288,20 +438,32 @@ export function NewPOModal({
                   })}
                 </div>
 
-                {/* Subtotal & VAT Breakdown */}
-                <div className="pt-3 border-t border-gray-200 dark:border-slate-700 space-y-1 text-xs text-right">
+                {/* Subtotal, Tax & Withholding Breakdown */}
+                <div className="pt-3 border-t border-gray-200 dark:border-slate-700 space-y-1.5 text-xs text-right">
                   <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                    <span>Subtotal Before VAT:</span>
-                    <span className="font-mono font-semibold">{grandTotal.toLocaleString()} ETB</span>
+                    <span>Subtotal Before Tax:</span>
+                    <span className="font-mono font-semibold">{formatETB(subtotal)}</span>
                   </div>
-                  <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                    <span>Value Added Tax (15% VAT):</span>
-                    <span className="font-mono font-semibold">{vat15.toLocaleString()} ETB</span>
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                    <span>{selectedTax?.name || "Tax"} ({taxRate}%):</span>
+                    <span className="font-mono font-semibold">+{formatETB(taxAmount)}</span>
                   </div>
-                  <div className="flex justify-between text-sm font-bold text-gray-900 dark:text-white pt-1 border-t border-gray-200 dark:border-slate-700">
-                    <span>Total Purchase Commitment:</span>
+                  <div className="flex justify-between font-bold text-gray-900 dark:text-white pt-1 border-t border-gray-200 dark:border-slate-700">
+                    <span>Gross PO Amount (Inv. Total):</span>
                     <span className="font-mono text-blue-600 dark:text-blue-400">
-                      {grandTotal.toLocaleString()} ETB
+                      {formatETB(totalAmount)}
+                    </span>
+                  </div>
+                  {whtAmount > 0 && (
+                    <div className="flex justify-between text-rose-600 dark:text-rose-400 text-[11px]">
+                      <span>Less: Withholding Tax ({whtRate}% - Art. 92):</span>
+                      <span className="font-mono font-semibold">-{formatETB(whtAmount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between font-extrabold text-slate-900 dark:text-white pt-1 border-t border-gray-300 dark:border-slate-600">
+                    <span>Estimated Net Payable to Supplier:</span>
+                    <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                      {formatETB(netPayable)}
                     </span>
                   </div>
                 </div>
@@ -379,7 +541,7 @@ export function GenerateRFQModal({
         className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-200 rounded-xl shadow-sm font-semibold text-sm hover:bg-gray-50 dark:hover:bg-slate-700 transition"
       >
         <FileText className="w-4 h-4 text-amber-500" />
-        Generate RFQ
+        Generate Standalone RFQ
       </button>
 
       {isOpen && (

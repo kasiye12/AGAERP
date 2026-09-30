@@ -3,11 +3,14 @@
 import React, { useState, useTransition, useMemo } from "react";
 import {
   receiveGoodsNote,
+  receiveGoodsFromPurchaseOrder,
   issueStoreVoucher,
   transferStoreVoucher,
   returnMaterialVoucher,
   reconcileStockBalance,
 } from "./actions";
+import { GoodsReceivingNoteModal, GRNDetail } from "@/components/common/GoodsReceivingNoteModal";
+import { formatETB } from "@/lib/statutoryTaxes";
 import {
   Upload,
   Download,
@@ -56,6 +59,406 @@ interface ProjectSummary {
   id: string;
   code: string;
   name: string;
+}
+
+export interface ApprovedPOOption {
+  id: string;
+  poNumber: string;
+  orderDate: string;
+  supplierName: string;
+  supplierCode: string;
+  supplierTin: string | null;
+  projectName: string;
+  projectId: string | null;
+  status: string;
+  lines: Array<{
+    id: string;
+    materialId: string;
+    materialName: string;
+    materialCode: string;
+    uom: string;
+    quantity: number;
+    receivedQuantity: number;
+    unitPrice: number;
+  }>;
+}
+
+export function ReceiveGoodsFromPOModal({
+  stores,
+  approvedPurchaseOrders = [],
+}: {
+  stores: StoreSummary[];
+  approvedPurchaseOrders?: ApprovedPOOption[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [successGRN, setSuccessGRN] = useState<GRNDetail | null>(null);
+
+  const [selectedPoId, setSelectedPoId] = useState<string>(approvedPurchaseOrders[0]?.id || "");
+  const [storeId, setStoreId] = useState<string>(stores[0]?.id || "");
+  const [deliveryNoteNo, setDeliveryNoteNo] = useState<string>("");
+  const [inspectionStatus, setInspectionStatus] = useState<string>("PASSED");
+  const [inspectedBy, setInspectedBy] = useState<string>("Ato Melaku Kebede (Store Inspector)");
+  const [remarks, setRemarks] = useState<string>("");
+
+  const selectedPO = approvedPurchaseOrders.find((p) => p.id === selectedPoId);
+
+  const [receiveLines, setReceiveLines] = useState<Array<{
+    poLineId: string;
+    materialId: string;
+    materialName: string;
+    materialCode: string;
+    uom: string;
+    orderedQty: number;
+    receivedQty: number;
+    remainingQty: number;
+    currentReceiveQty: number;
+    unitPrice: number;
+  }>>([]);
+
+  const handlePoChange = (poId: string) => {
+    setSelectedPoId(poId);
+    const po = approvedPurchaseOrders.find((p) => p.id === poId);
+    if (po) {
+      setReceiveLines(
+        po.lines.map((l) => {
+          const rem = Math.max(0, l.quantity - (l.receivedQuantity || 0));
+          return {
+            poLineId: l.id,
+            materialId: l.materialId,
+            materialName: l.materialName,
+            materialCode: l.materialCode,
+            uom: l.uom,
+            orderedQty: l.quantity,
+            receivedQty: l.receivedQuantity || 0,
+            remainingQty: rem,
+            currentReceiveQty: rem,
+            unitPrice: l.unitPrice,
+          };
+        })
+      );
+    }
+  };
+
+  const updateReceiveQty = (idx: number, qty: number) => {
+    const updated = [...receiveLines];
+    const max = updated[idx].remainingQty;
+    updated[idx].currentReceiveQty = Math.max(0, Math.min(qty, max));
+    setReceiveLines(updated);
+  };
+
+  const totalBatchValue = receiveLines.reduce(
+    (sum, l) => sum + (l.currentReceiveQty * l.unitPrice),
+    0
+  );
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!selectedPoId || !storeId) {
+      setError("Please select a Purchase Order and target warehouse store.");
+      return;
+    }
+
+    const payload = receiveLines.map((l) => ({
+      poLineId: l.poLineId,
+      materialId: l.materialId,
+      quantityReceived: l.currentReceiveQty,
+      unitPrice: l.unitPrice,
+    }));
+
+    const formData = new FormData();
+    formData.append("poId", selectedPoId);
+    formData.append("storeId", storeId);
+    formData.append("deliveryNoteNo", deliveryNoteNo);
+    formData.append("inspectionStatus", inspectionStatus);
+    formData.append("inspectedBy", inspectedBy);
+    formData.append("remarks", remarks);
+    formData.append("itemsJson", JSON.stringify(payload));
+
+    startTransition(async () => {
+      const res = await receiveGoodsFromPurchaseOrder(formData);
+      if (res.success) {
+        const storeObj = stores.find((s) => s.id === storeId);
+        setSuccessGRN({
+          id: res.voucherNo || "GRN-NEW",
+          voucherNo: res.voucherNo || "GRN-2026-0001",
+          date: new Date().toISOString(),
+          poNumber: selectedPO?.poNumber || "PO-001",
+          deliveryNoteNo: deliveryNoteNo || "Waybill",
+          supplierName: selectedPO?.supplierName || "Supplier",
+          supplierTin: selectedPO?.supplierTin || "Verified",
+          storeName: storeObj?.name || "Main Warehouse",
+          projectName: selectedPO?.projectName || "Central",
+          receivedByName: "Storekeeper",
+          inspectedByName: inspectedBy,
+          remarks,
+          items: receiveLines
+            .filter((l) => l.currentReceiveQty > 0)
+            .map((l) => ({
+              id: l.poLineId,
+              materialCode: l.materialCode,
+              materialName: l.materialName,
+              uom: l.uom,
+              quantityReceived: l.currentReceiveQty,
+              unitPrice: l.unitPrice,
+              totalValue: l.currentReceiveQty * l.unitPrice,
+              inspectionStatus,
+            })),
+        });
+        setIsOpen(false);
+      } else {
+        setError(res.message || "Failed to process GRN from PO.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => {
+          setIsOpen(true);
+          if (approvedPurchaseOrders.length > 0 && receiveLines.length === 0) {
+            handlePoChange(approvedPurchaseOrders[0].id);
+          }
+        }}
+        className="flex flex-col items-center justify-center p-4 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-900/60 rounded-xl shadow-2xs hover:bg-blue-50/50 dark:hover:bg-blue-950/20 text-blue-700 dark:text-blue-300 transition-all text-center group cursor-pointer"
+      >
+        <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 mb-2 group-hover:scale-105 transition-transform">
+          <ClipboardCheck className="w-5 h-5" />
+        </div>
+        <span className="font-bold text-xs">Model 19 (GRN from PO)</span>
+        <span className="text-[10px] text-gray-400 mt-0.5">Fulfill Purchase Order</span>
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center space-x-2.5">
+                <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
+                  <ClipboardCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Goods Receiving Note (Model 19 - የዕቃ መቀበያ ሰነድ)
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Step 5 in Ethiopian P2P Flow. Receive physical delivery against an authorized Purchase Order (PO)
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="mt-4 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl flex items-center space-x-2 text-xs text-red-700 dark:text-red-300">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              {/* Select Approved PO */}
+              <div className="p-3.5 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 rounded-xl">
+                <label className="block text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300 mb-1">
+                  Select Approved Purchase Order (PO) *
+                </label>
+                <select
+                  value={selectedPoId}
+                  onChange={(e) => handlePoChange(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 text-xs font-mono text-gray-900 dark:text-white"
+                >
+                  {approvedPurchaseOrders.length === 0 ? (
+                    <option value="">No approved purchase orders pending fulfillment</option>
+                  ) : (
+                    approvedPurchaseOrders.map((po) => (
+                      <option key={po.id} value={po.id}>
+                        {po.poNumber} • {po.supplierName} ({po.projectName}) [{po.status}]
+                      </option>
+                    ))
+                  )}
+                </select>
+
+                {selectedPO && (
+                  <div className="mt-2 text-[11px] text-gray-600 dark:text-gray-300 grid grid-cols-3 gap-2 pt-2 border-t border-blue-200 dark:border-blue-900/40 font-medium">
+                    <div>Supplier: <span className="font-bold text-gray-900 dark:text-white">{selectedPO.supplierName}</span></div>
+                    <div>TIN: <span className="font-mono text-gray-900 dark:text-white">{selectedPO.supplierTin || "Verified Active"}</span></div>
+                    <div>Site: <span className="font-semibold text-gray-900 dark:text-white">{selectedPO.projectName}</span></div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Receiving Warehouse / Store *
+                  </label>
+                  <select
+                    value={storeId}
+                    onChange={(e) => setStoreId(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-gray-900 dark:text-white"
+                  >
+                    {stores.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} {s.location ? `(${s.location})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Supplier Delivery Note / Waybill No.
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. WB-2026-9041 / የማድረሻ ሰነድ ቁጥር"
+                    value={deliveryNoteNo}
+                    onChange={(e) => setDeliveryNoteNo(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Quality Inspection Status
+                  </label>
+                  <select
+                    value={inspectionStatus}
+                    onChange={(e) => setInspectionStatus(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-gray-900 dark:text-white"
+                  >
+                    <option value="PASSED">PASSED (All specs & conditions verified)</option>
+                    <option value="CONDITIONALLY_ACCEPTED">CONDITIONALLY ACCEPTED (Minor defect, cleared)</option>
+                    <option value="REJECTED">REJECTED (Non-compliant)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Inspecting Engineer / Officer
+                  </label>
+                  <input
+                    type="text"
+                    value={inspectedBy}
+                    onChange={(e) => setInspectedBy(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {/* PO Line Items Delivery Table */}
+              <div className="border border-gray-200 dark:border-slate-700 rounded-xl p-3 bg-gray-50/50 dark:bg-slate-800/40 space-y-2">
+                <div className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  Line Items to Receive (Model 19 Intake)
+                </div>
+
+                <div className="space-y-2 max-h-56 overflow-y-auto">
+                  {receiveLines.map((line, idx) => (
+                    <div
+                      key={line.poLineId}
+                      className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 text-xs grid grid-cols-12 gap-2 items-center"
+                    >
+                      <div className="col-span-5">
+                        <div className="font-bold text-gray-900 dark:text-white">{line.materialName}</div>
+                        <div className="text-[10px] text-gray-500 font-mono">
+                          Ordered: {line.orderedQty} {line.uom} | Prev. Recv: {line.receivedQty} {line.uom}
+                        </div>
+                      </div>
+
+                      <div className="col-span-2 text-center">
+                        <span className="text-[10px] text-gray-500 block">Remaining:</span>
+                        <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                          {line.remainingQty} {line.uom}
+                        </span>
+                      </div>
+
+                      <div className="col-span-2">
+                        <label className="text-[9px] text-gray-500 block mb-0.5">Intake Qty:</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          max={line.remainingQty}
+                          value={line.currentReceiveQty}
+                          onChange={(e) => updateReceiveQty(idx, parseFloat(e.target.value) || 0)}
+                          className="w-full px-2 py-1 rounded border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-xs font-mono font-bold text-emerald-600 text-right"
+                        />
+                      </div>
+
+                      <div className="col-span-3 text-right">
+                        <span className="text-[10px] text-gray-500 block font-mono">
+                          @ {line.unitPrice.toFixed(2)} ETB
+                        </span>
+                        <span className="font-mono font-bold text-gray-900 dark:text-white text-xs">
+                          ETB {(line.currentReceiveQty * line.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-2 border-t border-gray-200 dark:border-slate-700 flex justify-between items-center text-xs">
+                  <span className="text-gray-500 font-medium">Total Model 19 Batch Valuation:</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                    {formatETB(totalBatchValue)}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Storekeeper Notes / Remarks
+                </label>
+                <textarea
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  rows={2}
+                  placeholder="e.g. Unloaded at Bay 2, cement bags counted and sound, no damaged packaging..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-gray-900 dark:text-white resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending || receiveLines.length === 0}
+                  className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow disabled:opacity-50 flex items-center space-x-1.5"
+                >
+                  <span>{isPending ? "Posting GRN..." : "Certify & Stock Model 19"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Model 19 Certificate Viewer */}
+      <GoodsReceivingNoteModal
+        grn={successGRN}
+        onClose={() => setSuccessGRN(null)}
+      />
+    </>
+  );
 }
 
 export function ReceiveGoodsModal({

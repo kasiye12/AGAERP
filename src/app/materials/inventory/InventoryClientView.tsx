@@ -43,6 +43,8 @@ import {
 } from "lucide-react";
 import {
   ReceiveGoodsModal,
+  ReceiveGoodsFromPOModal,
+  ApprovedPOOption,
   IssueMaterialModal,
   TransferMaterialModal,
   ReturnMaterialModal,
@@ -113,6 +115,7 @@ interface InventoryClientViewProps {
   transactions: TransactionData[];
   totalStockValuation: number;
   lowStockCount: number;
+  approvedPurchaseOrders?: ApprovedPOOption[];
 }
 
 export function InventoryClientView({
@@ -122,6 +125,7 @@ export function InventoryClientView({
   transactions,
   totalStockValuation,
   lowStockCount,
+  approvedPurchaseOrders = [],
 }: InventoryClientViewProps) {
   const [activeTab, setActiveTab] = useState<"stock" | "vouchers" | "reorder" | "stores" | "critical">("stock");
   const [searchQuery, setSearchQuery] = useState("");
@@ -616,8 +620,9 @@ export function InventoryClientView({
         </div>
       </div>
 
-      {/* 5 Quick Action Voucher Modals Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      {/* 6 Quick Action Voucher Modals Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        <ReceiveGoodsFromPOModal stores={stores} approvedPurchaseOrders={approvedPurchaseOrders} />
         <ReceiveGoodsModal stores={stores} materials={materials} />
         <IssueMaterialModal stores={stores} materials={materials} projects={projects} />
         <TransferMaterialModal stores={stores} materials={materials} />

@@ -4,7 +4,7 @@ import { InventoryClientView, MaterialItemData, StoreData, ProjectData, Transact
 export const dynamic = "force-dynamic";
 
 export default async function InventoryDashboardPage() {
-  const [rawMaterials, rawStores, rawProjects, rawTransactions] = await Promise.all([
+  const [rawMaterials, rawStores, rawProjects, rawTransactions, rawPurchaseOrders] = await Promise.all([
     prisma.materialItem.findMany({
       orderBy: { code: "asc" },
       include: {
@@ -36,6 +36,17 @@ export default async function InventoryDashboardPage() {
           select: { code: true, name: true },
         },
       },
+    }),
+    prisma.purchaseOrder.findMany({
+      where: { status: { in: ["APPROVED", "PARTIALLY_RECEIVED"] } },
+      include: {
+        supplier: true,
+        project: true,
+        lines: {
+          include: { material: true },
+        },
+      },
+      orderBy: { orderDate: "desc" },
     }),
   ]);
 
@@ -90,6 +101,28 @@ export default async function InventoryDashboardPage() {
     project: tx.project ? { code: tx.project.code, name: tx.project.name } : null,
   }));
 
+  const approvedPurchaseOrders = rawPurchaseOrders.map((po) => ({
+    id: po.id,
+    poNumber: po.poNumber,
+    orderDate: po.orderDate.toISOString(),
+    supplierName: po.supplier.name,
+    supplierCode: po.supplier.supplierCode,
+    supplierTin: po.supplier.tinNumber,
+    projectName: po.project ? po.project.name : "Central Depot / General Stock",
+    projectId: po.projectId,
+    status: po.status,
+    lines: po.lines.map((l) => ({
+      id: l.id,
+      materialId: l.materialId,
+      materialName: l.material.name,
+      materialCode: l.material.code,
+      uom: l.material.uom,
+      quantity: Number(l.quantity),
+      receivedQuantity: Number(l.receivedQuantity || 0),
+      unitPrice: Number(l.unitPrice),
+    })),
+  }));
+
   // Compute total stock valuation across all materials and stores
   const totalStockValuation = materials.reduce((sum, m) => {
     const totalQty = m.inventory.reduce(
@@ -121,6 +154,7 @@ export default async function InventoryDashboardPage() {
         transactions={transactions}
         totalStockValuation={totalStockValuation}
         lowStockCount={lowStockCount}
+        approvedPurchaseOrders={approvedPurchaseOrders}
       />
     </div>
   );

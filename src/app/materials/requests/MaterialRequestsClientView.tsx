@@ -747,17 +747,26 @@ export default function MaterialRequestsClientView({
                                   <ApproveRejectButtons requestId={req.id} />
                                 )}
                                 {isApproved && (
-                                  <StoreIssueModal
-                                    requestId={req.id}
-                                    requestNo={req.requestNo}
-                                    projectName={req.project?.name}
-                                    items={req.items.map((i) => ({
-                                      materialName: i.material.name,
-                                      quantity: i.quantity,
-                                      uom: i.material.uom,
-                                    }))}
-                                    stores={stores}
-                                  />
+                                  <>
+                                    <StoreIssueModal
+                                      requestId={req.id}
+                                      requestNo={req.requestNo}
+                                      projectName={req.project?.name}
+                                      items={req.items.map((i) => ({
+                                        materialName: i.material.name,
+                                        quantity: i.quantity,
+                                        uom: i.material.uom,
+                                      }))}
+                                      stores={stores}
+                                    />
+                                    <Link
+                                      href={`/procurement/requisitions?mrId=${req.id}`}
+                                      className="px-2.5 py-1.5 text-xs font-semibold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-lg hover:bg-purple-100 dark:hover:bg-purple-900/60 transition flex items-center gap-1 shadow-2xs"
+                                      title="Raise Purchase Requisition (PR) if store inventory is insufficient"
+                                    >
+                                      <span>Raise PR 📋</span>
+                                    </Link>
+                                  </>
                                 )}
                               </div>
                             </td>

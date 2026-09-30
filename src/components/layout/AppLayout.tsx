@@ -77,11 +77,13 @@ const navigationGroups = [
     title: 'Materials & Supply Chain',
     icon: ShoppingCart,
     items: [
-      { name: 'Material Requisitions (MR/SIV)', href: '/materials/requests', icon: Package },
-      { name: 'Material Master Catalog', href: '/materials', icon: Package },
-      { name: 'Central Inventory & Vouchers', href: '/materials/inventory', icon: Package },
-      { name: 'Procurement (POs)', href: '/procurement/orders', icon: ShoppingCart },
+      { name: 'Material Requisitions (MR/SR)', href: '/materials/requests', icon: Package },
+      { name: 'Purchase Requisitions (PR)', href: '/procurement/requisitions', icon: ClipboardCheck },
+      { name: 'Quotations & Bids (RFQ)', href: '/procurement/quotations', icon: Scale },
+      { name: 'Purchase Orders (PO)', href: '/procurement/orders', icon: ShoppingCart },
+      { name: 'Central Inventory & GRN (M-19)', href: '/materials/inventory', icon: Package },
       { name: 'Approved Vendors', href: '/procurement/vendors', icon: Building2 },
+      { name: 'Material Master Catalog', href: '/materials', icon: Layers },
       { name: 'Import/Export & LC', href: '/import-export', icon: Globe },
     ]
   },
@@ -128,6 +130,7 @@ const navigationGroups = [
     title: 'Admin & Security',
     icon: Shield,
     items: [
+      { name: 'Tax & Withholding Rates', href: '/settings/taxes', icon: Scale },
       { name: 'Audit & Supervision', href: '/audit', icon: ShieldAlert },
       { name: 'System Settings', href: '/settings', icon: Settings },
       { name: 'Roles & Permissions', href: '/settings/roles', icon: Shield },

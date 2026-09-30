@@ -39,6 +39,8 @@ import {
   UpdatePOStatusButton,
 } from "./POModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { PurchaseOrderModal, PODetail } from "@/components/common/PurchaseOrderModal";
+import { formatETB } from "@/lib/statutoryTaxes";
 
 export interface SerializedPOLine {
   id: string;
@@ -47,6 +49,7 @@ export interface SerializedPOLine {
   materialCode: string;
   uom: string;
   quantity: number;
+  receivedQuantity?: number;
   unitPrice: number;
   totalPrice: number;
 }
@@ -56,14 +59,33 @@ export interface SerializedPO {
   poNumber: string;
   orderDate: string;
   status: string;
+  subtotal?: number;
+  taxConfigId?: string | null;
+  taxName?: string | null;
+  taxRate?: number;
+  taxAmount?: number;
+  whtRate?: number;
+  whtAmount?: number;
   totalAmount: number;
+  netPayable?: number | null;
+  deliveryTerms?: string | null;
+  deliveryDueDate?: string | null;
+  prId?: string | null;
+  prNumber?: string | null;
+  quotationId?: string | null;
+  quotationNo?: string | null;
   supplierId: string;
   supplierName: string;
   supplierCode: string;
   tinNumber: string | null;
+  supplierAddress?: string | null;
+  supplierPhone?: string | null;
   projectId: string | null;
   projectName: string;
   projectCode: string | null;
+  fulfillmentPercent?: number;
+  receivedTotal?: number;
+  orderedTotal?: number;
   lines: SerializedPOLine[];
 }
 
@@ -86,6 +108,7 @@ export interface MaterialOption {
   code: string;
   uom: string;
   category: string;
+  unitCost?: number | null;
 }
 
 interface PurchaseOrdersClientViewProps {
@@ -93,6 +116,9 @@ interface PurchaseOrdersClientViewProps {
   suppliers: SupplierOption[];
   projects: ProjectOption[];
   materials: MaterialOption[];
+  winningQuotations?: any[];
+  taxConfigs?: any[];
+  preselectedQuotationId?: string | null;
 }
 
 export function PurchaseOrdersClientView({
@@ -100,7 +126,11 @@ export function PurchaseOrdersClientView({
   suppliers,
   projects,
   materials,
+  winningQuotations = [],
+  taxConfigs = [],
+  preselectedQuotationId,
 }: PurchaseOrdersClientViewProps) {
+  const [viewingPO, setViewingPO] = useState<PODetail | null>(null);
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<
     "orders" | "rfq" | "grn" | "statutory"
@@ -302,6 +332,9 @@ export function PurchaseOrdersClientView({
             suppliers={suppliers}
             projects={projects}
             materials={materials}
+            winningQuotations={winningQuotations}
+            taxConfigs={taxConfigs}
+            preselectedQuotationId={preselectedQuotationId}
           />
         </div>
       </div>
@@ -579,6 +612,16 @@ export function PurchaseOrdersClientView({
                             {po.poNumber}
                             <ExternalLink className="w-3 h-3 text-gray-400" />
                           </Link>
+                          {po.quotationNo && (
+                            <span className="block text-[10px] text-purple-600 dark:text-purple-400 font-mono mt-0.5">
+                              ↳ Quote: {po.quotationNo}
+                            </span>
+                          )}
+                          {po.prNumber && (
+                            <span className="block text-[10px] text-blue-600 dark:text-blue-400 font-mono mt-0.5">
+                              ↳ PR: {po.prNumber}
+                            </span>
+                          )}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span className="font-semibold text-gray-900 dark:text-white block">
@@ -595,7 +638,15 @@ export function PurchaseOrdersClientView({
                           {formatDeterministicDate(po.orderDate)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                          {po.totalAmount.toLocaleString()} ETB
+                          <div>{formatETB(po.totalAmount)}</div>
+                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-normal">
+                            {po.taxName || `VAT (${po.taxRate || 15}%)`}
+                          </div>
+                          {po.netPayable ? (
+                            <div className="text-[10px] text-gray-500 font-normal">
+                              Net: {formatETB(po.netPayable)}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-slate-700">
@@ -623,6 +674,48 @@ export function PurchaseOrdersClientView({
                               poId={po.id}
                               currentStatus={po.status}
                             />
+                            <button
+                              onClick={() =>
+                                setViewingPO({
+                                  id: po.id,
+                                  poNumber: po.poNumber,
+                                  orderDate: po.orderDate,
+                                  status: po.status,
+                                  supplierName: po.supplierName,
+                                  supplierCode: po.supplierCode,
+                                  supplierTin: po.tinNumber,
+                                  supplierAddress: po.supplierAddress,
+                                  supplierPhone: po.supplierPhone,
+                                  projectName: po.projectName,
+                                  prNumber: po.prNumber,
+                                  quotationNo: po.quotationNo,
+                                  subtotal: po.subtotal || po.totalAmount,
+                                  taxName: po.taxName,
+                                  taxRate: po.taxRate || 15.0,
+                                  taxAmount: po.taxAmount || 0,
+                                  whtRate: po.whtRate || 0,
+                                  whtAmount: po.whtAmount || 0,
+                                  totalAmount: po.totalAmount,
+                                  netPayable: po.netPayable,
+                                  deliveryTerms: po.deliveryTerms,
+                                  deliveryDueDate: po.deliveryDueDate,
+                                  lines: po.lines.map((l) => ({
+                                    id: l.id,
+                                    materialCode: l.materialCode,
+                                    materialName: l.materialName,
+                                    uom: l.uom,
+                                    quantity: l.quantity,
+                                    receivedQuantity: l.receivedQuantity || 0,
+                                    unitPrice: l.unitPrice,
+                                    totalPrice: l.totalPrice,
+                                  })),
+                                })
+                              }
+                              className="px-2 py-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-slate-800 rounded transition"
+                              title="Print Official Model PO (የዕቃ ግዥ ማዘዣ ቅጽ)"
+                            >
+                              Model PO 🖨️
+                            </button>
                             <Link
                               href={`/procurement/orders/${po.id}`}
                               className="p-1 text-gray-500 hover:text-blue-600 transition"
@@ -897,6 +990,12 @@ export function PurchaseOrdersClientView({
           </div>
         </div>
       )}
+
+      {/* Model PO Certificate Modal */}
+      <PurchaseOrderModal
+        po={viewingPO}
+        onClose={() => setViewingPO(null)}
+      />
     </div>
   );
 }

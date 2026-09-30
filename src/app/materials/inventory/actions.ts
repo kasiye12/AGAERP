@@ -108,6 +108,141 @@ export async function receiveGoodsNote(formData: FormData): Promise<{
   }
 }
 
+export async function receiveGoodsFromPurchaseOrder(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+  voucherNo?: string;
+}> {
+  try {
+    const poId = formData.get("poId") as string;
+    const storeId = formData.get("storeId") as string;
+    const deliveryNoteNo = (formData.get("deliveryNoteNo") as string)?.trim() || null;
+    const inspectionStatus = (formData.get("inspectionStatus") as string) || "PASSED";
+    const inspectedBy = (formData.get("inspectedBy") as string)?.trim() || "Quality Inspector";
+    const remarks = (formData.get("remarks") as string)?.trim() || null;
+    const itemsJson = formData.get("itemsJson") as string;
+
+    if (!poId || !storeId || !itemsJson) {
+      return { success: false, message: "Purchase Order, Store, and receiving items are required." };
+    }
+
+    const items: Array<{
+      poLineId: string;
+      materialId: string;
+      quantityReceived: number;
+      unitPrice: number;
+    }> = JSON.parse(itemsJson);
+
+    const validItems = items.filter((it) => it.quantityReceived > 0);
+    if (validItems.length === 0) {
+      return { success: false, message: "Please specify positive received quantity for at least one item." };
+    }
+
+    const year = new Date().getFullYear();
+    const count = await prisma.inventoryTransaction.count({ where: { voucherType: "GRN" } });
+    const voucherNo = `GRN-${year}-${String(count + 1).padStart(4, "0")}`;
+
+    await prisma.$transaction(async (tx) => {
+      for (const item of validItems) {
+        // Upsert inventory
+        const existingInv = await tx.inventory.findUnique({
+          where: {
+            materialId_storeId: {
+              materialId: item.materialId,
+              storeId,
+            },
+          },
+        });
+
+        if (existingInv) {
+          await tx.inventory.update({
+            where: { id: existingInv.id },
+            data: {
+              quantityOnHand: { increment: item.quantityReceived },
+            },
+          });
+        } else {
+          await tx.inventory.create({
+            data: {
+              materialId: item.materialId,
+              storeId,
+              quantityOnHand: item.quantityReceived,
+              reorderLevel: 10,
+            },
+          });
+        }
+
+        // Update PO Line received quantity
+        await tx.purchaseOrderLine.update({
+          where: { id: item.poLineId },
+          data: {
+            receivedQuantity: { increment: item.quantityReceived },
+          },
+        });
+
+        // Record Inventory Transaction
+        await tx.inventoryTransaction.create({
+          data: {
+            voucherType: "GRN",
+            voucherNo,
+            quantity: item.quantityReceived,
+            unitPrice: item.unitPrice,
+            materialId: item.materialId,
+            storeId,
+            poId,
+            deliveryNoteNo,
+            inspectionStatus,
+            inspectedBy,
+            remarks: remarks || `Receipt against PO delivery note ${deliveryNoteNo || "N/A"}`,
+            status: "APPROVED",
+          },
+        });
+      }
+
+      // Check if entire PO is now fully received or partially received
+      const allLines = await tx.purchaseOrderLine.findMany({
+        where: { poId },
+      });
+
+      const allFulfilled = allLines.every((l) => Number(l.receivedQuantity) >= Number(l.quantity));
+      const anyReceived = allLines.some((l) => Number(l.receivedQuantity) > 0);
+
+      const newPoStatus = allFulfilled ? "RECEIVED" : anyReceived ? "PARTIALLY_RECEIVED" : "APPROVED";
+
+      await tx.purchaseOrder.update({
+        where: { id: poId },
+        data: { status: newPoStatus },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "RECEIVE_GOODS_FROM_PO",
+          entity: "InventoryTransaction",
+          entityId: voucherNo,
+          changes: {
+            voucherNo,
+            poId,
+            deliveryNoteNo,
+            itemsCount: validItems.length,
+            newPoStatus,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/materials/inventory");
+    revalidatePath("/procurement/orders");
+    revalidatePath("/materials");
+    return {
+      success: true,
+      message: `Model 19 GRN ${voucherNo} posted successfully. Store inventory replenished.`,
+      voucherNo,
+    };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to process GRN from PO." };
+  }
+}
+
 export async function issueStoreVoucher(formData: FormData): Promise<{
   success: boolean;
   message?: string;
