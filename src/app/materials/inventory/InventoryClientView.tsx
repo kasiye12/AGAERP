@@ -638,6 +638,54 @@ export function InventoryClientView({
         </div>
       </div>
 
+      {/* Official Ethiopian Store Voucher Printable Engines Suite (PPPA / ISO Standards) */}
+      <div className="p-4 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white rounded-2xl shadow-sm border border-slate-700/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-blue-500/20 text-blue-300 rounded-xl border border-blue-400/30 shrink-0">
+            <Printer className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-blue-200">
+              Official Ethiopian Store Voucher Printable Engines (ISO 9001 &amp; PPPA Standards)
+            </div>
+            <div className="text-[11px] text-slate-300 mt-0.5">
+              Ethiopian standard 3-column bounded printable legal warehouse vouchers with multi-tier authorization matrices
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/materials/inventory/reports/model-19-siv"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white border border-rose-400/40 shadow-2xs transition-all hover:scale-102"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Model 19 (SIV / የወጪ ሰነድ)</span>
+          </Link>
+          <Link
+            href="/materials/inventory/reports/model-20-srv"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-purple-600/90 hover:bg-purple-600 text-white border border-purple-400/40 shadow-2xs transition-all hover:scale-102"
+          >
+            <Package className="w-3.5 h-3.5" />
+            <span>Model 20 (SRV / የመመለሻ)</span>
+          </Link>
+          <Link
+            href="/materials/inventory/reports/model-21-stv"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600/90 hover:bg-blue-600 text-white border border-blue-400/40 shadow-2xs transition-all hover:scale-102"
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5" />
+            <span>Model 21 (STV / የዝውውር)</span>
+          </Link>
+          <Link
+            href="/materials/inventory/reports/model-22-grn"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600/90 hover:bg-emerald-600 text-white border border-emerald-400/40 shadow-2xs transition-all hover:scale-102"
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            <span>Model 22 (GRN / ገቢ ደረሰኝ)</span>
+          </Link>
+        </div>
+      </div>
+
       {/* 6 Quick Action Voucher Modals Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
         <ReceiveGoodsFromPOModal stores={stores} approvedPurchaseOrders={approvedPurchaseOrders} />
@@ -1253,81 +1301,137 @@ export function InventoryClientView({
 
             {/* Quick 1-Click Voucher Model Templates */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-              {/* Model 19: GRN */}
-              <button
-                onClick={() => openSampleModelVoucher("GRN")}
-                className="p-3 bg-white/5 hover:bg-emerald-950/40 border border-emerald-500/30 hover:border-emerald-500 rounded-xl transition-all text-left group cursor-pointer"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    ሞዴል 19 • GRN
-                  </span>
-                  <Printer className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
+              {/* Model 22 / 19: GRN */}
+              <div className="p-3 bg-white/5 hover:bg-emerald-950/40 border border-emerald-500/30 hover:border-emerald-500 rounded-xl transition-all flex flex-col justify-between group">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      GRN • ገቢ ደረሰኝ
+                    </span>
+                    <Printer className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="font-bold text-xs text-white group-hover:text-emerald-300 transition-colors">
+                    Goods Receiving Note (Model 22)
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    Physical Delivery Intake against PO
+                  </div>
                 </div>
-                <div className="font-bold text-xs text-white group-hover:text-emerald-300 transition-colors">
-                  የዕቃ ገቢ ደረሰኝ (Model 19)
+                <div className="mt-3 flex items-center gap-2 pt-2 border-t border-emerald-500/20">
+                  <button
+                    onClick={() => openSampleModelVoucher("GRN")}
+                    className="text-[11px] font-semibold text-emerald-300 hover:text-white underline cursor-pointer"
+                  >
+                    Quick Preview
+                  </button>
+                  <span className="text-slate-600">•</span>
+                  <Link
+                    href="/materials/inventory/reports/model-22-grn"
+                    className="text-[11px] font-bold text-emerald-400 hover:text-emerald-200"
+                  >
+                    Official Report &rarr;
+                  </Link>
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
-                  Goods Receiving Note &bull; Supplier Intake
-                </div>
-              </button>
+              </div>
 
-              {/* Model 20: SIV */}
-              <button
-                onClick={() => openSampleModelVoucher("SIV")}
-                className="p-3 bg-white/5 hover:bg-blue-950/40 border border-blue-500/30 hover:border-blue-500 rounded-xl transition-all text-left group cursor-pointer"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                    ሞዴል 20 • SIV
-                  </span>
-                  <Printer className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
+              {/* Model 19 / 20: SIV */}
+              <div className="p-3 bg-white/5 hover:bg-rose-950/40 border border-rose-500/30 hover:border-rose-500 rounded-xl transition-all flex flex-col justify-between group">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                      SIV • የወጪ ሰነድ
+                    </span>
+                    <Printer className="w-3.5 h-3.5 text-rose-400 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="font-bold text-xs text-white group-hover:text-rose-300 transition-colors">
+                    Store Issue Voucher (Model 19)
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    Outward Deduction to Construction Site
+                  </div>
                 </div>
-                <div className="font-bold text-xs text-white group-hover:text-blue-300 transition-colors">
-                  የዕቃ ማውጫ ሰነድ (Model 20)
+                <div className="mt-3 flex items-center gap-2 pt-2 border-t border-rose-500/20">
+                  <button
+                    onClick={() => openSampleModelVoucher("SIV")}
+                    className="text-[11px] font-semibold text-rose-300 hover:text-white underline cursor-pointer"
+                  >
+                    Quick Preview
+                  </button>
+                  <span className="text-slate-600">•</span>
+                  <Link
+                    href="/materials/inventory/reports/model-19-siv"
+                    className="text-[11px] font-bold text-rose-400 hover:text-rose-200"
+                  >
+                    Official Report &rarr;
+                  </Link>
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
-                  Store Issue Voucher &bull; Site Disbursement
-                </div>
-              </button>
+              </div>
 
               {/* Model 21: ISTV */}
-              <button
-                onClick={() => openSampleModelVoucher("ISTV")}
-                className="p-3 bg-white/5 hover:bg-amber-950/40 border border-amber-500/30 hover:border-amber-500 rounded-xl transition-all text-left group cursor-pointer"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                    ሞዴል 21 • ISTV
-                  </span>
-                  <Printer className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
+              <div className="p-3 bg-white/5 hover:bg-blue-950/40 border border-blue-500/30 hover:border-blue-500 rounded-xl transition-all flex flex-col justify-between group">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                      STV • የዝውውር ሰነድ
+                    </span>
+                    <Printer className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="font-bold text-xs text-white group-hover:text-blue-300 transition-colors">
+                    Inter-Store Transfer (Model 21)
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    Inter-Depot Movement &amp; Waybill Pass
+                  </div>
                 </div>
-                <div className="font-bold text-xs text-white group-hover:text-amber-300 transition-colors">
-                  የዕቃ ዝውውር ሰነድ (Model 21)
+                <div className="mt-3 flex items-center gap-2 pt-2 border-t border-blue-500/20">
+                  <button
+                    onClick={() => openSampleModelVoucher("ISTV")}
+                    className="text-[11px] font-semibold text-blue-300 hover:text-white underline cursor-pointer"
+                  >
+                    Quick Preview
+                  </button>
+                  <span className="text-slate-600">•</span>
+                  <Link
+                    href="/materials/inventory/reports/model-21-stv"
+                    className="text-[11px] font-bold text-blue-400 hover:text-blue-200"
+                  >
+                    Official Report &rarr;
+                  </Link>
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
-                  Inter-Store Transfer &bull; Haulage Waybill
-                </div>
-              </button>
+              </div>
 
-              {/* Model 22: SRV */}
-              <button
-                onClick={() => openSampleModelVoucher("SRV")}
-                className="p-3 bg-white/5 hover:bg-purple-950/40 border border-purple-500/30 hover:border-purple-500 rounded-xl transition-all text-left group cursor-pointer"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                    ሞዴል 22 • SRV
-                  </span>
-                  <Printer className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
+              {/* Model 20 / 22: SRV */}
+              <div className="p-3 bg-white/5 hover:bg-purple-950/40 border border-purple-500/30 hover:border-purple-500 rounded-xl transition-all flex flex-col justify-between group">
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                      SRV • የመመለሻ ደረሰኝ
+                    </span>
+                    <Printer className="w-3.5 h-3.5 text-purple-400 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="font-bold text-xs text-white group-hover:text-purple-300 transition-colors">
+                    Store Return Voucher (Model 20)
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    Site Surplus Inward Restocking
+                  </div>
                 </div>
-                <div className="font-bold text-xs text-white group-hover:text-purple-300 transition-colors">
-                  የዕቃ መመለሻ ደረሰኝ (Model 22)
+                <div className="mt-3 flex items-center gap-2 pt-2 border-t border-purple-500/20">
+                  <button
+                    onClick={() => openSampleModelVoucher("SRV")}
+                    className="text-[11px] font-semibold text-purple-300 hover:text-white underline cursor-pointer"
+                  >
+                    Quick Preview
+                  </button>
+                  <span className="text-slate-600">•</span>
+                  <Link
+                    href="/materials/inventory/reports/model-20-srv"
+                    className="text-[11px] font-bold text-purple-400 hover:text-purple-200"
+                  >
+                    Official Report &rarr;
+                  </Link>
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">
-                  Store Return Voucher &bull; Surplus Recovery
-                </div>
-              </button>
+              </div>
             </div>
           </div>
 

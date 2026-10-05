@@ -11,6 +11,7 @@ import {
 } from "./actions";
 import { GoodsReceivingNoteModal, GRNDetail } from "@/components/common/GoodsReceivingNoteModal";
 import { formatETB } from "@/lib/statutoryTaxes";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 import {
   Upload,
   Download,
@@ -103,6 +104,27 @@ export function ReceiveGoodsFromPOModal({
   const [remarks, setRemarks] = useState<string>("");
 
   const selectedPO = approvedPurchaseOrders.find((p) => p.id === selectedPoId);
+
+  const poOptions: SelectOption[] = useMemo(() => {
+    return approvedPurchaseOrders.map((po) => ({
+      value: po.id,
+      label: `${po.poNumber} — ${po.supplierName}`,
+      subLabel: `${po.projectName} • ${po.lines.length} line item${po.lines.length === 1 ? "" : "s"} • Ordered: ${new Date(po.orderDate).toLocaleDateString()}`,
+      badge: po.status,
+      badgeColor: po.status === "APPROVED" ? ("emerald" as const) : ("amber" as const),
+      data: po,
+    }));
+  }, [approvedPurchaseOrders]);
+
+  const storeOptions: SelectOption[] = useMemo(() => {
+    return stores.map((s) => ({
+      value: s.id,
+      label: s.name,
+      subLabel: s.location || "Store Depot",
+      badge: "Store",
+      badgeColor: "blue" as const,
+    }));
+  }, [stores]);
 
   const [receiveLines, setReceiveLines] = useState<Array<{
     poLineId: string;
@@ -271,22 +293,14 @@ export function ReceiveGoodsFromPOModal({
                 <label className="block text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300 mb-1">
                   Select Approved Purchase Order (PO) *
                 </label>
-                <select
+                <SearchableSelect
+                  options={poOptions}
                   value={selectedPoId}
-                  onChange={(e) => handlePoChange(e.target.value)}
+                  onChange={(val) => handlePoChange(val)}
+                  placeholder="Search approved PO by number, supplier, or site..."
+                  name="poId"
                   required
-                  className="w-full px-3 py-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-900 text-xs font-mono text-gray-900 dark:text-white"
-                >
-                  {approvedPurchaseOrders.length === 0 ? (
-                    <option value="">No approved purchase orders pending fulfillment</option>
-                  ) : (
-                    approvedPurchaseOrders.map((po) => (
-                      <option key={po.id} value={po.id}>
-                        {po.poNumber} • {po.supplierName} ({po.projectName}) [{po.status}]
-                      </option>
-                    ))
-                  )}
-                </select>
+                />
 
                 {selectedPO && (
                   <div className="mt-2 text-[11px] text-gray-600 dark:text-gray-300 grid grid-cols-3 gap-2 pt-2 border-t border-blue-200 dark:border-blue-900/40 font-medium">
@@ -302,18 +316,14 @@ export function ReceiveGoodsFromPOModal({
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
                     Receiving Warehouse / Store *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={storeOptions}
                     value={storeId}
-                    onChange={(e) => setStoreId(e.target.value)}
+                    onChange={(val) => setStoreId(val)}
+                    placeholder="Search receiving store..."
+                    name="storeId"
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-gray-900 dark:text-white"
-                  >
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} {s.location ? `(${s.location})` : ""}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>
@@ -472,6 +482,33 @@ export function ReceiveGoodsModal({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  const [selectedStoreId, setSelectedStoreId] = useState<string>(stores[0]?.id || "");
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string>(materials[0]?.id || "");
+
+  const storeOptions: SelectOption[] = useMemo(() => {
+    return stores.map((s) => ({
+      value: s.id,
+      label: s.name,
+      subLabel: s.location || "Store Depot",
+      badge: "Warehouse",
+      badgeColor: "blue" as const,
+    }));
+  }, [stores]);
+
+  const materialOptions: SelectOption[] = useMemo(() => {
+    return materials.map((m) => {
+      const totalStock = m.inventory?.reduce((acc, inv) => acc + (inv.quantityOnHand || 0), 0) ?? 0;
+      return {
+        value: m.id,
+        label: `[${m.code}] ${m.name}`,
+        subLabel: `${m.category} • Cost: ${formatETB(m.unitCost || 0)}/${m.uom}`,
+        badge: `${totalStock} ${m.uom}`,
+        badgeColor: totalStock > 0 ? ("emerald" as const) : ("slate" as const),
+        data: m,
+      };
+    });
+  }, [materials]);
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
@@ -537,34 +574,28 @@ export function ReceiveGoodsModal({
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Receiving Store Location *
                 </label>
-                <select
+                <SearchableSelect
+                  options={storeOptions}
+                  value={selectedStoreId}
+                  onChange={(val) => setSelectedStoreId(val)}
+                  placeholder="Search receiving store..."
                   name="storeId"
                   required
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 font-semibold"
-                >
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.location || "Depot"})
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Material Item *
                 </label>
-                <select
+                <SearchableSelect
+                  options={materialOptions}
+                  value={selectedMaterialId}
+                  onChange={(val) => setSelectedMaterialId(val)}
+                  placeholder="Search material item..."
                   name="materialId"
                   required
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-emerald-500 font-semibold"
-                >
-                  {materials.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.code} - {m.name} ({m.uom})
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -657,6 +688,57 @@ export function IssueMaterialModal({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  const [selectedStoreId, setSelectedStoreId] = useState<string>(stores[0]?.id || "");
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id || "");
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string>(materials[0]?.id || "");
+
+  const storeOptions: SelectOption[] = useMemo(() => {
+    return stores.map((s) => ({
+      value: s.id,
+      label: s.name,
+      subLabel: s.location || "Issuing Store Depot",
+      badge: "Store",
+      badgeColor: "blue" as const,
+    }));
+  }, [stores]);
+
+  const projectOptions: SelectOption[] = useMemo(() => {
+    return projects.map((p) => ({
+      value: p.id,
+      label: `[${p.code}] ${p.name}`,
+      subLabel: "Destination Project Site",
+      badge: "Project",
+      badgeColor: "purple" as const,
+    }));
+  }, [projects]);
+
+  const selectedMaterial = useMemo(
+    () => materials.find((m) => m.id === selectedMaterialId),
+    [materials, selectedMaterialId]
+  );
+
+  const availableInStore = useMemo(() => {
+    if (!selectedMaterial?.inventory || !selectedStoreId) return 0;
+    const inv = selectedMaterial.inventory.find((i) => i.store.id === selectedStoreId);
+    return inv ? Number(inv.quantityOnHand) : 0;
+  }, [selectedMaterial, selectedStoreId]);
+
+  const materialOptions: SelectOption[] = useMemo(() => {
+    return materials.map((m) => {
+      const storeInv = m.inventory?.find((i) => i.store.id === selectedStoreId);
+      const inStoreQty = storeInv ? Number(storeInv.quantityOnHand) : 0;
+      const totalQty = m.inventory?.reduce((acc, i) => acc + (i.quantityOnHand || 0), 0) ?? 0;
+      return {
+        value: m.id,
+        label: `[${m.code}] ${m.name}`,
+        subLabel: `${m.category} • In Store: ${inStoreQty} ${m.uom} (Total: ${totalQty})`,
+        badge: `${inStoreQty} ${m.uom}`,
+        badgeColor: inStoreQty > 0 ? ("emerald" as const) : ("red" as const),
+        data: m,
+      };
+    });
+  }, [materials, selectedStoreId]);
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
@@ -722,34 +804,28 @@ export function IssueMaterialModal({
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Issuing Source Store *
                 </label>
-                <select
+                <SearchableSelect
+                  options={storeOptions}
+                  value={selectedStoreId}
+                  onChange={(val) => setSelectedStoreId(val)}
+                  placeholder="Search issuing store..."
                   name="storeId"
                   required
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-rose-500 font-semibold"
-                >
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Destination Construction Project *
                 </label>
-                <select
+                <SearchableSelect
+                  options={projectOptions}
+                  value={selectedProjectId}
+                  onChange={(val) => setSelectedProjectId(val)}
+                  placeholder="Search project site..."
                   name="projectId"
                   required
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-rose-500 font-semibold"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} - {p.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -757,23 +833,25 @@ export function IssueMaterialModal({
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Material Item *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={materialOptions}
+                    value={selectedMaterialId}
+                    onChange={(val) => setSelectedMaterialId(val)}
+                    placeholder="Search material item..."
                     name="materialId"
                     required
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-rose-500"
-                  >
-                    {materials.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.code} - {m.name} ({m.uom})
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div className="col-span-2 sm:col-span-1">
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                    Quantity to Issue *
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                      Qty to Issue *
+                    </label>
+                    <span className={`text-[10px] font-bold ${availableInStore > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                      Stock: {availableInStore} {selectedMaterial?.uom || ""}
+                    </span>
+                  </div>
                   <input
                     type="number"
                     step="0.01"
@@ -831,6 +909,47 @@ export function TransferMaterialModal({
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  const [sourceStoreId, setSourceStoreId] = useState<string>(stores[0]?.id || "");
+  const [destinationStoreId, setDestinationStoreId] = useState<string>(stores[1]?.id || stores[0]?.id || "");
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string>(materials[0]?.id || "");
+
+  const sourceStoreOptions: SelectOption[] = useMemo(() => {
+    return stores.map((s) => ({
+      value: s.id,
+      label: s.name,
+      subLabel: s.location || "Origin Store Depot",
+      badge: "Source",
+      badgeColor: "blue" as const,
+    }));
+  }, [stores]);
+
+  const destStoreOptions: SelectOption[] = useMemo(() => {
+    return stores
+      .filter((s) => s.id !== sourceStoreId)
+      .map((s) => ({
+        value: s.id,
+        label: s.name,
+        subLabel: s.location || "Destination Store Depot",
+        badge: "Target",
+        badgeColor: "emerald" as const,
+      }));
+  }, [stores, sourceStoreId]);
+
+  const materialOptions: SelectOption[] = useMemo(() => {
+    return materials.map((m) => {
+      const srcInv = m.inventory?.find((i) => i.store.id === sourceStoreId);
+      const srcQty = srcInv ? Number(srcInv.quantityOnHand) : 0;
+      return {
+        value: m.id,
+        label: `[${m.code}] ${m.name}`,
+        subLabel: `${m.category} • At Source: ${srcQty} ${m.uom}`,
+        badge: `${srcQty} ${m.uom}`,
+        badgeColor: srcQty > 0 ? ("blue" as const) : ("red" as const),
+        data: m,
+      };
+    });
+  }, [materials, sourceStoreId]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -898,34 +1017,34 @@ export function TransferMaterialModal({
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Source Store (From) *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={sourceStoreOptions}
+                    value={sourceStoreId}
+                    onChange={(val) => {
+                      setSourceStoreId(val);
+                      if (val === destinationStoreId) {
+                        const fallback = stores.find((s) => s.id !== val)?.id || "";
+                        setDestinationStoreId(fallback);
+                      }
+                    }}
+                    placeholder="Search source store..."
                     name="sourceStoreId"
                     required
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Destination Store (To) *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={destStoreOptions}
+                    value={destinationStoreId}
+                    onChange={(val) => setDestinationStoreId(val)}
+                    placeholder="Search target store..."
                     name="destinationStoreId"
                     required
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    {stores.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
               </div>
 
@@ -934,17 +1053,14 @@ export function TransferMaterialModal({
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Material Item *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={materialOptions}
+                    value={selectedMaterialId}
+                    onChange={(val) => setSelectedMaterialId(val)}
+                    placeholder="Search material item..."
                     name="materialId"
                     required
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    {materials.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.code} - {m.name} ({m.uom})
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>
@@ -1011,6 +1127,44 @@ export function ReturnMaterialModal({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  const [selectedStoreId, setSelectedStoreId] = useState<string>(stores[0]?.id || "");
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id || "");
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string>(materials[0]?.id || "");
+
+  const storeOptions: SelectOption[] = useMemo(() => {
+    return stores.map((s) => ({
+      value: s.id,
+      label: s.name,
+      subLabel: s.location || "Receiving Store Depot",
+      badge: "Store",
+      badgeColor: "purple" as const,
+    }));
+  }, [stores]);
+
+  const projectOptions: SelectOption[] = useMemo(() => {
+    return projects.map((p) => ({
+      value: p.id,
+      label: `[${p.code}] ${p.name}`,
+      subLabel: "Returning Project Site",
+      badge: "Project",
+      badgeColor: "blue" as const,
+    }));
+  }, [projects]);
+
+  const materialOptions: SelectOption[] = useMemo(() => {
+    return materials.map((m) => {
+      const totalStock = m.inventory?.reduce((acc, inv) => acc + (inv.quantityOnHand || 0), 0) ?? 0;
+      return {
+        value: m.id,
+        label: `[${m.code}] ${m.name}`,
+        subLabel: `${m.category} • Current Stock: ${totalStock} ${m.uom}`,
+        badge: m.uom,
+        badgeColor: "purple" as const,
+        data: m,
+      };
+    });
+  }, [materials]);
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
@@ -1076,34 +1230,28 @@ export function ReturnMaterialModal({
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Receiving Store *
                 </label>
-                <select
+                <SearchableSelect
+                  options={storeOptions}
+                  value={selectedStoreId}
+                  onChange={(val) => setSelectedStoreId(val)}
+                  placeholder="Search receiving store..."
                   name="storeId"
                   required
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-                >
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Returning Construction Project *
                 </label>
-                <select
+                <SearchableSelect
+                  options={projectOptions}
+                  value={selectedProjectId}
+                  onChange={(val) => setSelectedProjectId(val)}
+                  placeholder="Search returning project..."
                   name="projectId"
                   required
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} - {p.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1111,17 +1259,14 @@ export function ReturnMaterialModal({
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Material Item *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={materialOptions}
+                    value={selectedMaterialId}
+                    onChange={(val) => setSelectedMaterialId(val)}
+                    placeholder="Search material item..."
                     name="materialId"
                     required
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500"
-                  >
-                    {materials.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.code} - {m.name} ({m.uom})
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>
@@ -1238,6 +1383,32 @@ export function ReconcileStockModal({
   const hasValidCount = !isNaN(parsedCount) && parsedCount >= 0;
   const variance = hasValidCount ? parsedCount - bookQuantity : 0;
 
+  const materialOptions: SelectOption[] = useMemo(() => {
+    return materials.map((m) => {
+      const invAtStore = m.inventory?.find((i) => i.store.id === selectedStId);
+      const qtyAtStore = invAtStore ? Number(invAtStore.quantityOnHand) : 0;
+      const totalQty = m.inventory?.reduce((acc, i) => acc + (i.quantityOnHand || 0), 0) ?? 0;
+      return {
+        value: m.id,
+        label: `[${m.code}] ${m.name}`,
+        subLabel: `${m.category} • In Store: ${qtyAtStore} ${m.uom} (Total: ${totalQty})`,
+        badge: `${qtyAtStore} ${m.uom}`,
+        badgeColor: "emerald" as const,
+        data: m,
+      };
+    });
+  }, [materials, selectedStId]);
+
+  const storeOptions: SelectOption[] = useMemo(() => {
+    return stores.map((s) => ({
+      value: s.id,
+      label: s.name,
+      subLabel: s.location || "Store Depot",
+      badge: "Store",
+      badgeColor: "blue" as const,
+    }));
+  }, [stores]);
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
@@ -1310,38 +1481,28 @@ export function ReconcileStockModal({
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Target Material SKU
                 </label>
-                <select
-                  name="materialId"
+                <SearchableSelect
+                  options={materialOptions}
                   value={selectedMatId}
-                  onChange={(e) => setSelectedMatId(e.target.value)}
+                  onChange={(val) => setSelectedMatId(val)}
+                  placeholder="Search material SKU to reconcile..."
+                  name="materialId"
                   required
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500"
-                >
-                  {materials.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      [{m.code}] {m.name} ({m.category} - {m.uom})
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Storage Depot / Warehouse Yard
                 </label>
-                <select
-                  name="storeId"
+                <SearchableSelect
+                  options={storeOptions}
                   value={selectedStId}
-                  onChange={(e) => setSelectedStId(e.target.value)}
+                  onChange={(val) => setSelectedStId(val)}
+                  placeholder="Search warehouse store depot..."
+                  name="storeId"
                   required
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-teal-500"
-                >
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} {s.location ? `(${s.location})` : ""}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               {/* Current Book Stock vs. Physical Count Dual Comparison Card */}
