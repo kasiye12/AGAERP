@@ -1941,6 +1941,13 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                <Link
+                  href="/equipment/maintenance/reports/of-074"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Official PM Schedule (OF-074)
+                </Link>
                 <CreatePMScheduleEntryButton
                   equipmentList={equipmentList}
                   vehicleList={vehicleList}
@@ -2048,6 +2055,13 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                <Link
+                  href="/equipment/maintenance/reports/of-018"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Official Requisitions (OF-018)
+                </Link>
                 <CreateMaintenanceRequisitionButton
                   equipmentList={equipmentList}
                   vehicleList={vehicleList}
@@ -2132,6 +2146,13 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                <Link
+                  href="/equipment/maintenance/reports/of-022"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Official Repair Orders (OF-022)
+                </Link>
                 <CreateExternalRepairOrderButton
                   equipmentList={equipmentList}
                   vehicleList={vehicleList}
@@ -2216,6 +2237,13 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                <Link
+                  href="/equipment/maintenance/reports/of-027"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Official Vouchers (OF-027)
+                </Link>
                 <CreateCannibalizationRequestButton
                   equipmentList={equipmentList}
                   vehicleList={vehicleList}
@@ -2306,6 +2334,13 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                <Link
+                  href="/equipment/maintenance/reports/of-025"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Official Tools Log (OF-025)
+                </Link>
                 <CheckoutToolButton materialList={materialList} />
               </div>
             </div>
