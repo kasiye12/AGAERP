@@ -21,6 +21,7 @@ import {
   Clock,
   UserCheck,
 } from "lucide-react";
+import { CompanyLogo } from "./CompanyLogo";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
@@ -289,27 +290,7 @@ export function SubcontractorIPCModal({
             <div className="border-2 border-black flex mb-3">
               {/* Column 1: Logo & Company Name */}
               <div className="w-44 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
-                <svg
-                  className="w-14 h-14"
-                  viewBox="0 0 100 100"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <circle cx="50" cy="50" r="46" stroke="#1d4ed8" strokeWidth="4" fill="white" />
-                  <path
-                    d="M 22 36 L 78 36 M 38 36 L 38 18 L 62 36 M 38 18 L 26 36"
-                    stroke="#1d4ed8"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                  <path d="M 72 36 L 72 44" stroke="#1d4ed8" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M 20 76 L 80 76 L 80 54 Q 50 46 20 54 Z" fill="#dc2626" />
-                  <path
-                    d="M 32 76 L 32 60 M 44 76 L 44 58 M 56 76 L 56 58 M 68 76 L 68 60"
-                    stroke="white"
-                    strokeWidth="2.5"
-                  />
-                </svg>
+                <CompanyLogo size={56} className="shadow-xs mb-1" />
                 <div className="text-[11px] font-black tracking-wider text-black mt-1 uppercase font-serif">
                   TNT CONSTRUCTION
                 </div>

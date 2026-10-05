@@ -39,6 +39,7 @@ import {
   Calendar,
   Receipt,
 } from 'lucide-react';
+import { CompanyLogo } from '@/components/common/CompanyLogo';
 
 const navigationGroups = [
   {
@@ -237,10 +238,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between h-16 px-6 bg-slate-950 border-b border-slate-800">
-          <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-cyan-300">
-            TNT ERP System
-          </span>
+        <div className="flex items-center justify-between h-16 px-4 bg-slate-950 border-b border-slate-800">
+          <Link href="/" className="flex items-center gap-2.5">
+            <CompanyLogo size={36} className="shadow-md" showRing />
+            <div className="flex flex-col">
+              <span className="text-sm font-black tracking-tight text-white flex items-center gap-1">
+                TNT ERP <span className="text-[10px] font-mono text-cyan-400 font-normal">v2.0</span>
+              </span>
+              <span className="text-[9px] font-semibold text-slate-400 tracking-wider uppercase truncate max-w-[150px]">
+                Construction &amp; Trading
+              </span>
+            </div>
+          </Link>
           <button onClick={() => setSidebarOpen(false)} className="md:hidden">
             <X className="w-6 h-6 text-gray-400 hover:text-white" />
           </button>

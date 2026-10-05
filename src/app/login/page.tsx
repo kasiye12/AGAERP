@@ -3,6 +3,7 @@
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -30,12 +31,13 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center flex flex-col items-center">
+        <CompanyLogo size={72} className="shadow-lg mb-2" showRing />
+        <h2 className="mt-2 text-center text-2xl font-black text-gray-900 dark:text-white">
           TNT ERP System
         </h2>
-        <p className="mt-2 text-center text-sm text-gray-600">
-          Sign in to your account
+        <p className="mt-1 text-center text-xs text-gray-500 font-medium">
+          TNT Construction &amp; Trading • Enterprise Resource Planning
         </p>
       </div>
 

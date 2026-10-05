@@ -22,6 +22,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import {
   STAGGERED_LEAVE_BATCHES,
   POSTPONEMENT_REASONS,
@@ -156,10 +157,8 @@ export function AnnualLeaveRosterModal({
             <div className="grid grid-cols-12 gap-2 pb-3 border-b-2 border-slate-900 items-center">
               {/* Left Column: Logo & Corporate Metadata */}
               <div className="col-span-3 flex flex-col items-start gap-1">
-                <div className="flex items-center gap-1.5">
-                  <div className="p-1.5 bg-emerald-900 text-white rounded font-black tracking-widest text-sm uppercase">
-                    TNT
-                  </div>
+                <div className="flex items-center gap-2">
+                  <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-black text-slate-900 text-xs tracking-tight block leading-none">
                       TNT CONSTRUCTION

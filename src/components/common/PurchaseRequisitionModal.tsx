@@ -2,6 +2,7 @@
 
 import React, { useRef } from "react";
 import { formatETB, formatEthiopianDate } from "@/lib/statutoryTaxes";
+import { CompanyLogo } from "./CompanyLogo";
 
 export interface PRItemDetail {
   id: string;
@@ -83,6 +84,7 @@ export function PurchaseRequisitionModal({ pr, onClose }: PurchaseRequisitionMod
           <div className="bg-white text-slate-900 p-8 rounded-xl shadow-lg border border-slate-300 max-w-3xl mx-auto printable-voucher">
             {/* Header */}
             <div className="border-b-2 border-slate-800 pb-4 text-center">
+              <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold tracking-wide text-slate-900">
                 ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
               </div>

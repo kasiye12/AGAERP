@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import {
   EXPENDITURE_CATEGORIES,
   WITHHOLDING_AGENT_NAME,
@@ -182,9 +183,7 @@ export function PaymentVoucherModal({
             {/* Col 1: Logo & Company Credentials */}
             <div className="col-span-3 flex flex-col items-center justify-center border-r border-slate-300 dark:border-slate-700 print:border-black pr-3">
               <div className="flex items-center gap-2">
-                <div className="w-10 h-10 bg-slate-900 text-white rounded-lg flex items-center justify-center font-black text-lg border border-slate-700 shadow-xs print:bg-black print:text-white">
-                  TNT
-                </div>
+                <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                 <div className="text-left">
                   <div className="text-[11px] font-black tracking-tight text-slate-900 dark:text-white print:text-black uppercase">
                     TNT CONSTRUCTION

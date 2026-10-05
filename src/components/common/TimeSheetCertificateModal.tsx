@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   MapPin,
 } from "lucide-react";
+import { CompanyLogo } from "./CompanyLogo";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
@@ -158,9 +159,7 @@ export function TimeSheetCertificateModal({
               {/* Left Column: Corporate Logo & Info */}
               <div className="col-span-4 space-y-1">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-md bg-amber-600 text-white flex items-center justify-center font-black text-sm tracking-tighter shadow-xs">
-                    TNT
-                  </div>
+                  <CompanyLogo size={36} className="shadow-xs" />
                   <div>
                     <h3 className="text-xs font-black tracking-tight text-slate-900 leading-tight">
                       TNT CONSTRUCTION &amp; TRADING

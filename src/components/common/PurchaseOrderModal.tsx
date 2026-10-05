@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatETB, formatEthiopianDate } from "@/lib/statutoryTaxes";
 
 export interface POLineItemDetail {
@@ -88,6 +89,7 @@ export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
           <div className="bg-white text-slate-900 p-8 rounded-xl shadow-lg border border-slate-300 max-w-3xl mx-auto printable-voucher">
             {/* Header */}
             <div className="border-b-2 border-slate-800 pb-4 text-center">
+              <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold text-slate-900">
                 ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
               </div>
@@ -288,7 +290,10 @@ export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
 
             {/* Official Footer */}
             <div className="mt-6 pt-2 border-t border-slate-200 flex justify-between items-center text-[9px] text-slate-500 font-mono">
-              <div>TNT-ERP / PROC-P2P / MODEL-PO-01</div>
+              <div className="flex items-center gap-1.5">
+                <CompanyLogo size={14} />
+                <span>TNT-ERP / PROC-P2P / MODEL-PO-01</span>
+              </div>
               <div>Authorized Purchase Order Contract</div>
               <div>Copy 1: Supplier | Copy 2: Store (Model 19) | Copy 3: Accounts Payable</div>
             </div>

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useTransition } from "react";
 import Image from "next/image";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import {
   Printer,
   Scale,
@@ -1364,19 +1365,7 @@ export function StaffPayrollSheet({
           <div className="grid grid-cols-12 border-b border-black">
             {/* Logo Section */}
             <div className="col-span-2 border-r border-black flex items-center justify-center p-2 bg-gray-50/50">
-              <div className="w-14 h-14 relative flex items-center justify-center">
-                <Image
-                  src="/images/company/tnt-logo-icon.png"
-                  alt="TNT Logo"
-                  width={56}
-                  height={56}
-                  className="object-contain"
-                  onError={(e) => {
-                    // Fallback to text emblem if image path fails
-                    (e.target as HTMLElement).style.display = "none";
-                  }}
-                />
-              </div>
+              <CompanyLogo size={56} className="mx-auto" />
             </div>
 
             {/* Corporate Name Section */}

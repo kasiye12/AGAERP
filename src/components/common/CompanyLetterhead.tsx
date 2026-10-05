@@ -2,6 +2,7 @@
 
 import React from "react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { CompanyLogo } from "./CompanyLogo";
 
 export interface LetterheadSettings {
   companyNameEn?: string;
@@ -205,46 +206,9 @@ export function CompanyLetterhead({
       <div className="relative z-10 flex flex-col justify-between min-h-[1100px] p-8 sm:p-12 print:p-8">
         <div>
           <div className="flex items-center justify-between gap-4 pb-2">
-            {/* Left: TNT Official Emblem SVG */}
+            {/* Left: TNT Official Emblem */}
             <div className="shrink-0 flex items-center">
-              <svg
-                className="w-20 h-20 sm:w-24 sm:h-24"
-                viewBox="0 0 120 120"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="56"
-                  stroke="#1E40AF"
-                  strokeWidth="4"
-                  fill="#ffffff"
-                />
-                <circle cx="60" cy="60" r="48" fill="#DC2626" />
-                <path
-                  d="M18 52 C32 30, 88 30, 102 52"
-                  stroke="#ffffff"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  fill="none"
-                />
-                <rect x="20" y="55" width="80" height="7" rx="2" fill="#ffffff" />
-                <rect x="30" y="62" width="6" height="30" rx="1" fill="#ffffff" />
-                <rect x="44" y="62" width="6" height="30" rx="1" fill="#ffffff" />
-                <rect x="57" y="62" width="6" height="30" rx="1" fill="#ffffff" />
-                <rect x="70" y="62" width="6" height="30" rx="1" fill="#ffffff" />
-                <rect x="84" y="62" width="6" height="30" rx="1" fill="#ffffff" />
-                <line
-                  x1="22"
-                  y1="92"
-                  x2="98"
-                  y2="92"
-                  stroke="#ffffff"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <CompanyLogo size={88} className="shadow-sm" />
             </div>
 
             {/* Center: Corporate Names in Amharic & English */}

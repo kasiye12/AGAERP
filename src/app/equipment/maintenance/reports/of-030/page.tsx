@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Wrench, Truck, Car, ShieldCheck, FileText, Download } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -46,9 +47,7 @@ export default async function OfficialOF030ReportPage() {
         <div className="border-2 border-black flex flex-col sm:flex-row divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-black mb-4">
           {/* Logo / Company Emblem */}
           <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
-            <div className="w-12 h-12 bg-blue-900 text-amber-400 font-black rounded-full flex items-center justify-center text-lg shadow-inner mb-1">
-              TNT
-            </div>
+            <CompanyLogo size={52} className="mb-1.5 shadow-xs" />
             <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight">
               TNT CONSTRUCTION &amp; TRADING
             </div>

@@ -26,6 +26,7 @@ import {
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 export interface VehicleActivityReportData {
   reportDate: string;
@@ -260,9 +261,7 @@ export function VehicleActivityReportModal({
           <div className="grid grid-cols-12 divide-x-2 divide-gray-900 dark:divide-white">
             {/* Column 1: Logo & Company Name */}
             <div className="col-span-3 p-3 flex flex-col items-center justify-center text-center">
-              <div className="w-12 h-12 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xl shadow mb-1">
-                TNT
-              </div>
+              <CompanyLogo size={48} className="mb-1 shadow-xs" />
               <div className="font-extrabold text-xs tracking-tight text-gray-900 dark:text-white uppercase">
                 ቲኤንቲ ኮንስትራክሽንና ትሬዲንግ
               </div>

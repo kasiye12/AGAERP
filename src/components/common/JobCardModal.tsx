@@ -19,6 +19,7 @@ import {
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 export interface JobCardData {
   id?: string;
@@ -316,17 +317,9 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
             <div>
               {/* TOP HEADER BLOCK - 3 COLUMN BOUNDED ISO DESIGN */}
               <div className="border-2 border-slate-900 p-3 mb-2 flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-left">
-                {/* Left: Vector Crane Logo */}
+                {/* Left: Authentic TNT Logo */}
                 <div className="flex items-center gap-3">
-                  <div className="w-14 h-14 rounded-lg bg-slate-900 text-white flex flex-col items-center justify-center p-1.5 shrink-0 shadow-xs border border-slate-700">
-                    <div className="flex items-center gap-0.5">
-                      <span className="w-2.5 h-1 bg-red-600 rounded-xs"></span>
-                      <span className="w-2.5 h-1 bg-yellow-400 rounded-xs"></span>
-                      <span className="w-2.5 h-1 bg-emerald-600 rounded-xs"></span>
-                    </div>
-                    <span className="font-black text-sm tracking-wider mt-1 text-white">TNT</span>
-                    <span className="text-[7px] text-gray-300 font-mono">SERVICE</span>
-                  </div>
+                  <CompanyLogo size={56} className="shrink-0 shadow-xs" />
                   <div>
                     <h1 className="font-black text-base sm:text-lg text-slate-900 leading-tight">
                       ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
@@ -843,7 +836,10 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
 
               {/* Bottom footer pagination */}
               <div className="flex justify-between items-center text-[9px] text-slate-400 pt-3 mt-2 border-t border-slate-200">
-                <span>Original: Equipment Maintenance Directorate &bull; Copy: Equipment File</span>
+                <span className="flex items-center gap-1.5">
+                  <CompanyLogo size={14} />
+                  <span>Original: Equipment Maintenance Directorate &bull; Copy: Equipment File</span>
+                </span>
                 <span>TNT ERP System Generated Workshop Job Card &bull; Model JC-02</span>
                 <span>Page 1 of 1</span>
               </div>

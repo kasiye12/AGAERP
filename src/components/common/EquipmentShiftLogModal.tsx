@@ -23,6 +23,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
 
@@ -310,9 +311,7 @@ export function EquipmentShiftLogModal({
               {/* Left Column: Corporate Logo */}
               <div className="col-span-3 flex flex-col items-center sm:items-start text-center sm:text-left border-b sm:border-b-0 sm:border-r border-gray-300 dark:border-slate-700 pr-3 pb-3 sm:pb-0">
                 <div className="flex items-center gap-2">
-                  <div className="w-10 h-10 bg-amber-600 dark:bg-amber-500 rounded-lg flex items-center justify-center text-white font-black text-xl shadow-xs print:border print:border-black">
-                    TNT
-                  </div>
+                  <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-extrabold text-sm tracking-tight block text-gray-900 dark:text-white">
                       TNT CONSTRUCTION

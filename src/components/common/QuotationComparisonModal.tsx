@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatETB } from "@/lib/statutoryTaxes";
 
 export interface QuotationComparisonBidder {
@@ -95,6 +96,7 @@ export function QuotationComparisonModal({ data, onClose, onGeneratePO }: Quotat
           <div className="bg-white text-slate-900 p-8 rounded-xl shadow-lg border border-slate-300 max-w-4xl mx-auto printable-voucher">
             {/* Header */}
             <div className="border-b-2 border-slate-800 pb-4 text-center">
+              <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold text-slate-900">
                 ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
               </div>

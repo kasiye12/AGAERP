@@ -15,6 +15,7 @@ import {
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatETB } from "@/lib/statutoryTaxes";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 export const dynamic = "force-dynamic";
 
@@ -82,9 +83,7 @@ export default async function RequisitionSlipReportPage({ searchParams }: Requis
         <div className="border-2 border-black flex flex-col sm:flex-row divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-black">
           {/* Logo / Company Emblem */}
           <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
-            <div className="w-12 h-12 bg-blue-900 text-amber-300 font-black rounded-full flex items-center justify-center text-lg shadow-inner mb-1">
-              TNT
-            </div>
+            <CompanyLogo size={52} className="mb-1.5 shadow-xs" />
             <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight">
               TNT CONSTRUCTION &amp; TRADING
             </div>
@@ -483,8 +482,9 @@ export default async function RequisitionSlipReportPage({ searchParams }: Requis
 
         {/* Corporate Statutory Document Footer */}
         <div className="border-t-2 border-black pt-3 text-[10px] text-slate-600 flex flex-col sm:flex-row justify-between items-center gap-2">
-          <div>
-            TNT Construction &amp; Trading • Material Management &amp; Inventory Information System (MM-IIS)
+          <div className="flex items-center gap-2">
+            <CompanyLogo size={18} className="rounded-full shadow-xs" />
+            <span>TNT Construction &amp; Trading • Material Management &amp; Inventory Information System (MM-IIS)</span>
           </div>
           <div className="font-mono">
             Form Ref: OF/TNT/MAT/012 • ISO 9001:2015 Clause 8.4 • PPPA Property Directive

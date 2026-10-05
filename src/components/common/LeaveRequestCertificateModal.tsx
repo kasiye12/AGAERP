@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
 import {
   LEAVE_REGULATIONS_PROCLAMATION_1156,
@@ -182,9 +183,7 @@ export function LeaveRequestCertificateModal({
               {/* Left Column: Corporate Logo & Master Info */}
               <div className="col-span-4 space-y-1">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-md bg-blue-900 text-white flex items-center justify-center font-black text-sm tracking-tighter shadow-xs">
-                    TNT
-                  </div>
+                  <CompanyLogo size={40} className="shrink-0 shadow-xs" />
                   <div>
                     <h3 className="text-xs font-black tracking-tight text-slate-900 leading-tight">
                       TNT CONSTRUCTION & TRADING

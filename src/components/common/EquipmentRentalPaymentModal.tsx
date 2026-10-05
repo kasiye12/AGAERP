@@ -29,6 +29,7 @@ import {
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 export interface EquipmentRentalPaymentData {
   id?: string;
@@ -345,9 +346,7 @@ export function EquipmentRentalPaymentModal({
             <div className="grid grid-cols-12 border-b-2 border-slate-900 bg-slate-50">
               {/* Left Logo & Corporate Identity */}
               <div className="col-span-3 p-3 flex flex-col items-center justify-center border-r-2 border-slate-900 text-center">
-                <div className="w-12 h-12 rounded-lg bg-slate-900 text-white flex items-center justify-center font-black text-xl tracking-tighter mb-1">
-                  TNT
-                </div>
+                <CompanyLogo size={48} className="mb-1 shadow-xs" />
                 <div className="font-black text-[11px] text-slate-900 tracking-wider">
                   ቲ ኤን ቲ ኮንስትራክሽን
                 </div>
