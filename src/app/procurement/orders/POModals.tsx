@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { createPurchaseOrder, updatePOStatus } from "./actions";
 import {
   Plus,
@@ -12,6 +12,7 @@ import {
   Package,
 } from "lucide-react";
 import { formatETB } from "@/lib/statutoryTaxes";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 interface LineItem {
   materialId: string;
@@ -78,6 +79,76 @@ export function NewPOModal({
       unitPrice: materials[0]?.unitCost ? Number(materials[0].unitCost) : 1000,
     },
   ]);
+
+  const quotationOptions: SelectOption[] = useMemo(
+    () => [
+      { value: "", label: "-- Direct PO (Standalone / No Upstream Quote) --" },
+      ...winningQuotations.map((q) => ({
+        value: q.id,
+        label: `${q.quotationNo} • ${q.supplierName}`,
+        subLabel: `Requisition: ${q.prNumber} | ${q.items?.length || 0} items`,
+        badge: "AWARDED",
+        badgeColor: "purple" as const,
+      })),
+    ],
+    [winningQuotations]
+  );
+
+  const supplierOptions: SelectOption[] = useMemo(
+    () =>
+      suppliers.map((s) => ({
+        value: s.id,
+        label: s.name,
+        subLabel: `Code: ${s.supplierCode}${s.tinNumber ? ` • TIN: ${s.tinNumber}` : ""}`,
+        badge: s.tinNumber ? "TIN VERIFIED" : "NO TIN",
+        badgeColor: s.tinNumber ? ("emerald" as const) : ("amber" as const),
+      })),
+    [suppliers]
+  );
+
+  const projectOptions: SelectOption[] = useMemo(
+    () => [
+      {
+        value: "",
+        label: "General Stock / Central Depot",
+        badge: "CENTRAL DEPOT",
+        badgeColor: "blue" as const,
+      },
+      ...projects.map((p) => ({
+        value: p.id,
+        label: p.name,
+        subLabel: `Code: ${p.code}`,
+        badge: "PROJECT SITE",
+        badgeColor: "slate" as const,
+      })),
+    ],
+    [projects]
+  );
+
+  const taxOptions: SelectOption[] = useMemo(
+    () =>
+      taxConfigs.map((t) => ({
+        value: t.id,
+        label: `${t.name} (${t.rate}%)`,
+        subLabel: `Type: ${t.taxType || "Standard Tax"}`,
+        badge: `${t.rate}%`,
+        badgeColor: "purple" as const,
+      })),
+    [taxConfigs]
+  );
+
+  const materialOptions: SelectOption[] = useMemo(
+    () =>
+      materials.map((m) => ({
+        value: m.id,
+        label: m.name,
+        subLabel: `Code: ${m.code || "SKU"} • Category: ${m.category || "General"}`,
+        badge: m.uom,
+        badgeColor: "blue" as const,
+        data: m,
+      })),
+    [materials]
+  );
 
   function handleQuotationSelect(quoteId: string) {
     setSelectedQuotationId(quoteId);
@@ -222,18 +293,12 @@ export function NewPOModal({
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-2">
                     Auto-populates winning bidder, project, negotiated line items, and prices from 3-way evaluation.
                   </p>
-                  <select
+                  <SearchableSelect
+                    options={quotationOptions}
                     value={selectedQuotationId}
-                    onChange={(e) => handleQuotationSelect(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-purple-300 dark:border-purple-800 bg-white dark:bg-slate-900 text-xs font-mono"
-                  >
-                    <option value="">-- Direct PO (Standalone / No Upstream Quote) --</option>
-                    {winningQuotations.map((q) => (
-                      <option key={q.id} value={q.id}>
-                        {q.quotationNo} • {q.supplierName} ({q.prNumber})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleQuotationSelect(val)}
+                    placeholder="Search winning quotation..."
+                  />
                 </div>
               )}
 
@@ -242,36 +307,25 @@ export function NewPOModal({
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Target Supplier Candidate *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={supplierOptions}
                     value={supplierId}
-                    onChange={(e) => setSupplierId(e.target.value)}
+                    onChange={(val) => setSupplierId(val)}
+                    placeholder="Search supplier..."
                     required
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  >
-                    {suppliers.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.supplierCode}) {s.tinNumber ? `[TIN: ${s.tinNumber}]` : "[NO TIN]"}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Project Destination
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={projectOptions}
                     value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  >
-                    <option value="">General Stock / Central Depot</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setProjectId(val)}
+                    placeholder="Search project site..."
+                  />
                 </div>
               </div>
 
@@ -285,17 +339,12 @@ export function NewPOModal({
                     Select statutory VAT (15%), Turnover Tax (2%/10%), or custom duty
                   </p>
                 </div>
-                <select
+                <SearchableSelect
+                  options={taxOptions}
                   value={taxConfigId}
-                  onChange={(e) => setTaxConfigId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-medium"
-                >
-                  {taxConfigs.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.rate}%)
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setTaxConfigId(val)}
+                  placeholder="Select tax configuration..."
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -378,21 +427,16 @@ export function NewPOModal({
                         className="grid grid-cols-12 gap-2 items-center bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 text-xs"
                       >
                         <div className="col-span-5">
-                          <select
+                          <SearchableSelect
+                            options={materialOptions}
                             value={line.materialId}
-                            onChange={(e) => {
-                              const mat = materials.find((m) => m.id === e.target.value);
-                              updateLine(idx, "materialId", e.target.value);
+                            onChange={(val, opt) => {
+                              const mat = opt?.data || materials.find((m) => m.id === val);
+                              updateLine(idx, "materialId", val);
                               if (mat?.unitCost) updateLine(idx, "unitPrice", Number(mat.unitCost));
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-xs font-medium focus:ring-1 focus:ring-blue-500"
-                          >
-                            {materials.map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.name} ({m.uom})
-                              </option>
-                            ))}
-                          </select>
+                            placeholder="Select material..."
+                          />
                         </div>
 
                         <div className="col-span-2">
@@ -506,6 +550,9 @@ export function GenerateRFQModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [supplierId, setSupplierId] = useState(suppliers[0]?.id || "");
+  const [projectId, setProjectId] = useState("");
+
   const [lines, setLines] = useState<LineItem[]>([
     {
       materialId: materials[0]?.id || "",
@@ -514,6 +561,44 @@ export function GenerateRFQModal({
     },
   ]);
 
+  const rfqSupplierOptions: SelectOption[] = useMemo(
+    () =>
+      suppliers.map((s) => ({
+        value: s.id,
+        label: s.name,
+        subLabel: `Code: ${s.supplierCode}`,
+        badge: "CANDIDATE",
+        badgeColor: "amber" as const,
+      })),
+    [suppliers]
+  );
+
+  const rfqProjectOptions: SelectOption[] = useMemo(
+    () => [
+      { value: "", label: "General Depot Stock", badge: "DEPOT", badgeColor: "blue" as const },
+      ...projects.map((p) => ({
+        value: p.id,
+        label: p.name,
+        subLabel: `Code: ${p.code}`,
+        badge: "PROJECT",
+        badgeColor: "slate" as const,
+      })),
+    ],
+    [projects]
+  );
+
+  const rfqMaterialOptions: SelectOption[] = useMemo(
+    () =>
+      materials.map((m) => ({
+        value: m.id,
+        label: m.name,
+        subLabel: `Code: ${m.code || "SKU"}`,
+        badge: m.uom,
+        badgeColor: "blue" as const,
+      })),
+    [materials]
+  );
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
@@ -521,6 +606,8 @@ export function GenerateRFQModal({
 
     const formData = new FormData(e.currentTarget);
     formData.append("status", "RFQ");
+    formData.append("supplierId", supplierId);
+    formData.append("projectId", projectId);
     formData.append("itemsJson", JSON.stringify(lines));
     const res = await createPurchaseOrder(formData);
 
@@ -579,17 +666,13 @@ export function GenerateRFQModal({
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                   Target Supplier Candidate *
                 </label>
-                <select
-                  name="supplierId"
+                <SearchableSelect
+                  options={rfqSupplierOptions}
+                  value={supplierId}
+                  onChange={(val) => setSupplierId(val)}
+                  placeholder="Search candidate supplier..."
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                >
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.supplierCode})
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -597,17 +680,12 @@ export function GenerateRFQModal({
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Delivery Project Site
                   </label>
-                  <select
-                    name="projectId"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                  >
-                    <option value="">General Depot Stock</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    options={rfqProjectOptions}
+                    value={projectId}
+                    onChange={(val) => setProjectId(val)}
+                    placeholder="Search delivery project..."
+                  />
                 </div>
 
                 <div>
@@ -628,17 +706,12 @@ export function GenerateRFQModal({
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                   Material Needed For Quotation *
                 </label>
-                <select
+                <SearchableSelect
+                  options={rfqMaterialOptions}
                   value={lines[0].materialId}
-                  onChange={(e) => setLines([{ ...lines[0], materialId: e.target.value }])}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                >
-                  {materials.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} ({m.uom})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setLines([{ ...lines[0], materialId: val }])}
+                  placeholder="Search material..."
+                />
               </div>
 
               <div>
