@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { createPurchaseRequisition, approvePurchaseRequisition, rejectPurchaseRequisition } from "./actions";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 interface MaterialItemOpt {
   id: string;
@@ -65,6 +66,58 @@ export function NewPRModal({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const mrOptions: SelectOption[] = useMemo(
+    () => [
+      {
+        value: "",
+        label: "-- Direct Purchase (No Upstream MR) --",
+        subLabel: "Direct Purchase Requisition",
+        badge: "Direct",
+        badgeColor: "blue" as const,
+      },
+      ...approvedMaterialRequests.map((mr) => ({
+        value: mr.id,
+        label: mr.requestNo,
+        subLabel: `${mr.items.length} item(s) requested`,
+        badge: "MR Approved",
+        badgeColor: "emerald" as const,
+      })),
+    ],
+    [approvedMaterialRequests]
+  );
+
+  const projectOptions: SelectOption[] = useMemo(
+    () => [
+      {
+        value: "",
+        label: "Head Office / General Reserve",
+        subLabel: "Central Depot Buffer",
+        badge: "Corporate",
+        badgeColor: "purple" as const,
+      },
+      ...projects.map((p) => ({
+        value: p.id,
+        label: p.name,
+        subLabel: p.code,
+        badge: "Site",
+        badgeColor: "blue" as const,
+      })),
+    ],
+    [projects]
+  );
+
+  const materialSelectOptions: SelectOption[] = useMemo(
+    () =>
+      materials.map((m) => ({
+        value: m.id,
+        label: m.name,
+        subLabel: m.code + (m.unitCost ? ` • Est: ${Number(m.unitCost).toFixed(2)} ETB` : ""),
+        badge: m.uom,
+        badgeColor: "emerald" as const,
+      })),
+    [materials]
+  );
 
   if (!isOpen) return null;
 
@@ -176,18 +229,13 @@ export function NewPRModal({
             <p className="text-[11px] text-slate-400 mb-2">
               Auto-fills project and items requested by site engineer when store has insufficient inventory.
             </p>
-            <select
+            <SearchableSelect
+              options={mrOptions}
               value={selectedMrId}
-              onChange={(e) => handleSelectMR(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
-            >
-              <option value="">-- Direct Purchase (No Upstream MR) --</option>
-              {approvedMaterialRequests.map((mr) => (
-                <option key={mr.id} value={mr.id}>
-                  {mr.requestNo} ({mr.items.length} items requested)
-                </option>
-              ))}
-            </select>
+              onChange={(val) => handleSelectMR(val)}
+              placeholder="Select or search approved MR/SR..."
+              className="w-full"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -195,18 +243,13 @@ export function NewPRModal({
               <label className="block text-xs font-medium text-slate-300 mb-1">
                 Project Site (የሥራ ቦታ / ሳይት)
               </label>
-              <select
+              <SearchableSelect
+                options={projectOptions}
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="">Head Office / General Reserve</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.code})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setProjectId(val)}
+                placeholder="Select or search project site..."
+                className="w-full"
+              />
             </div>
 
             <div>
@@ -289,21 +332,18 @@ export function NewPRModal({
                   <div key={idx} className="p-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs space-y-2">
                     <div className="grid grid-cols-12 gap-2 items-center">
                       <div className="col-span-5">
-                        <select
+                        <SearchableSelect
+                          options={materialSelectOptions}
                           value={line.materialId}
-                          onChange={(e) => {
-                            const mat = materials.find((m) => m.id === e.target.value);
-                            updateLine(idx, "materialId", e.target.value);
+                          onChange={(val) => {
+                            const mat = materials.find((m) => m.id === val);
+                            updateLine(idx, "materialId", val);
                             if (mat?.unitCost) updateLine(idx, "estimatedUnitPrice", Number(mat.unitCost));
                           }}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                        >
-                          {materials.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name} ({m.uom})
-                            </option>
-                          ))}
-                        </select>
+                          placeholder="Select or search material..."
+                          className="w-full"
+                          buttonClassName="py-1.5 text-xs bg-slate-950 border-slate-800"
+                        />
                       </div>
 
                       <div className="col-span-2">

@@ -134,12 +134,23 @@ export function RequisitionsClientView({
           </p>
         </div>
 
-        <button
-          onClick={() => setIsNewModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-blue-600/20 whitespace-nowrap"
-        >
-          <span>＋</span> New Purchase Requisition (PR)
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/procurement/requisitions/reports/requisition-slip"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition-colors shadow-sm"
+            title="Official Purchase Requisition Voucher Suite Engine (OF/TNT/PRO/001)"
+          >
+            <span>🖨️</span>
+            <span>Official PR Voucher (OF-001)</span>
+          </Link>
+
+          <button
+            onClick={() => setIsNewModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-blue-600/20 whitespace-nowrap"
+          >
+            <span>＋</span> New Purchase Requisition (PR)
+          </button>
+        </div>
       </div>
 
       {/* Metrics Row */}
@@ -166,6 +177,35 @@ export function RequisitionsClientView({
           <div className="text-xs font-medium text-slate-400">Total Estimated Budget</div>
           <div className="text-2xl font-bold text-blue-400 mt-1">{formatETB(totalEstBudget)}</div>
           <div className="text-[11px] text-slate-400 mt-1">Procurement commitment pipeline</div>
+        </div>
+      </div>
+
+      {/* Official Voucher Suite Engine Banner */}
+      <div className="bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 text-white p-5 rounded-2xl shadow-sm border border-blue-900/50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="bg-amber-400 text-blue-950 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded font-mono">
+              PPPA &amp; ISO 9001:2015
+            </span>
+            <span className="text-xs font-bold text-blue-200 uppercase tracking-wider">
+              Official Purchase Requisition Voucher Suite
+            </span>
+          </div>
+          <h2 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
+            የዕቃ ግዥ መጠየቂያ ሰነድ • Purchase Requisition Voucher (OF/TNT/PRO/001)
+          </h2>
+          <p className="text-xs text-blue-200/80 max-w-2xl">
+            Compliant 3-column ISO bounded corporate document engine with itemized lines, estimated prices, 15% VAT calculation, warehouse stock exhaustion certificate, and 4-tier signature matrix.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/procurement/requisitions/reports/requisition-slip"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition shadow-sm"
+          >
+            <span>🖨️</span>
+            <span>Open Voucher Suite</span>
+          </Link>
         </div>
       </div>
 
@@ -274,8 +314,16 @@ export function RequisitionsClientView({
                         }
                         className="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 text-xs font-medium transition-colors"
                       >
-                        Model PR 🖨️
+                        Model PR 📄
                       </button>
+
+                      <Link
+                        href={`/procurement/requisitions/reports/requisition-slip?id=${pr.id}`}
+                        className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 px-2 py-1 rounded-lg hover:bg-slate-800 text-xs font-semibold transition-colors"
+                        title="Print Official Document OF/TNT/PRO/001"
+                      >
+                        Print OF-001 🖨️
+                      </Link>
 
                       {pr.status === "PENDING_APPROVAL" && (
                         <button
