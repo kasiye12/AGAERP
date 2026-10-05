@@ -23,6 +23,7 @@ import {
   Filter,
   Clock,
   AlertTriangle,
+  Printer,
 } from "lucide-react";
 import {
   RegisterVendorModal,
@@ -169,7 +170,15 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
             Maintain pre-qualified suppliers, track weighted performance ratings (quality, delivery, pricing, tax compliance), and manage Ethiopian Standards Agency (ESA) certifications.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/procurement/vendors/reports/vendor-evaluation"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-2xs"
+            title="Print Official Approved Vendor Register & Evaluation Report (OF/TNT/PRO/004)"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Official Vendor Register (OF-004)
+          </Link>
           <button
             onClick={handleExportCSV}
             className="inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors shadow-2xs cursor-pointer"
@@ -179,6 +188,36 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
           </button>
           <RegisterVendorModal />
         </div>
+      </div>
+
+      {/* Official ISO Document Suite Banner */}
+      <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-4 rounded-2xl shadow-sm border border-blue-800/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-blue-600/30 border border-blue-400/40 rounded-xl text-blue-300 shrink-0">
+            <Printer className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-sm text-blue-200">
+                Official ISO Document Engine • OF/TNT/PRO/004
+              </span>
+              <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                ISO 9001:2015 Clause 8.4
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Generate and print official Approved Vendor Evaluation &amp; Prequalification Registers with 4-dimensional audit scoring and MoREV tax compliance.
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/procurement/vendors/reports/vendor-evaluation"
+          className="px-4 py-2 bg-white text-slate-900 hover:bg-blue-50 text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-2 shrink-0"
+        >
+          <Printer className="w-4 h-4 text-blue-600" />
+          <span>Official Register (OF-004)</span>
+        </Link>
       </div>
 
       {/* 4 Executive KPI Cards */}
@@ -372,6 +411,13 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0 ml-2">
+                      <Link
+                        href={`/procurement/vendors/reports/vendor-evaluation?id=${vendor.id}`}
+                        className="p-1.5 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 rounded-lg hover:bg-blue-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                        title="Print Official ISO Vendor Evaluation Voucher (OF/TNT/PRO/004)"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </Link>
                       <VendorScorecardModal vendor={vendor} />
                       <EvaluateVendorModal vendor={vendor} />
                       <EditVendorModal vendor={vendor} />
@@ -494,9 +540,19 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
                     <span>•</span>
                     <span>{vendor.orderCount} Orders</span>
                   </div>
-                  <span className="font-bold text-gray-900 dark:text-white font-mono">
-                    {vendor.totalSpent.toLocaleString()} ETB
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/procurement/vendors/reports/vendor-evaluation?id=${vendor.id}`}
+                      className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900 transition flex items-center gap-1"
+                      title="Print Official ISO Voucher OF/TNT/PRO/004"
+                    >
+                      <Printer className="w-3 h-3" />
+                      OF-004
+                    </Link>
+                    <span className="font-bold text-gray-900 dark:text-white font-mono">
+                      {vendor.totalSpent.toLocaleString()} ETB
+                    </span>
+                  </div>
                 </div>
               </div>
             );

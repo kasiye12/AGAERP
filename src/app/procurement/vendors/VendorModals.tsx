@@ -32,8 +32,173 @@ import {
   CheckCircle2,
   History,
   FileCheck,
+  Printer,
 } from "lucide-react";
+import Link from "next/link";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
+
+export const VENDOR_CATEGORY_OPTIONS: SelectOption[] = [
+  {
+    value: "CEMENT_AGGREGATES",
+    label: "Cement & Aggregates (ሲሚንቶና አሸዋ/ጠጠር)",
+    subLabel: "Bulk/bagged OPC/PPC cement, crushed aggregate, masonry stone",
+    badge: "Aggregates",
+    badgeColor: "slate",
+  },
+  {
+    value: "REBAR_METALS",
+    label: "Rebar & Structural Metals (የብረት ውጤቶችና ብረታብረት)",
+    subLabel: "Deformed rebar Grade 60, RHS/SHS, H-beams, structural plates",
+    badge: "Metals",
+    badgeColor: "blue",
+  },
+  {
+    value: "HEAVY_PLANT",
+    label: "Heavy Plant & Machinery (ከባድ ማሽነሪዎችና መለዋወጫ)",
+    subLabel: "Earthmoving machinery, batching plants, tipper trucks & OEM spares",
+    badge: "Plant",
+    badgeColor: "amber",
+  },
+  {
+    value: "ELECTRO_MECHANICAL",
+    label: "Electro-Mechanical & MEP (ኤሌክትሮ-ሜካኒካል)",
+    subLabel: "Pipes, transformers, cables, switchgear, pumps & ventilation",
+    badge: "MEP",
+    badgeColor: "purple",
+  },
+  {
+    value: "GENERAL_SUPPLIES",
+    label: "General Supplies & Fuel (ጠቅላላ ዕቃዎችና ነዳጅ)",
+    subLabel: "Diesel, lubricants, safety PPE, hardware, surveying tools & consumables",
+    badge: "General",
+    badgeColor: "emerald",
+  },
+];
+
+export const VENDOR_TIER_OPTIONS: SelectOption[] = [
+  {
+    value: "STRATEGIC_PARTNER",
+    label: "Tier 1 • Strategic Partner (ዋና ስትራቴጂክ አጋር)",
+    subLabel: "Direct manufacturer / certified high-volume enterprise partner",
+    badge: "Tier 1",
+    badgeColor: "emerald",
+  },
+  {
+    value: "APPROVED",
+    label: "Tier 2 • Approved Supplier (የተፈቀደ አቅራቢ)",
+    subLabel: "Fully pre-qualified with active MoREV tax clearance & verified references",
+    badge: "Tier 2",
+    badgeColor: "blue",
+  },
+  {
+    value: "PROVISIONAL",
+    label: "Tier 3 • Provisional Candidate (ጊዜያዊ እጩ አቅራቢ)",
+    subLabel: "Subject to spot inspection & trial order verification",
+    badge: "Tier 3",
+    badgeColor: "amber",
+  },
+  {
+    value: "UNDER_REVIEW",
+    label: "Under Review (በግምገማ ላይ ያለ)",
+    subLabel: "Prequalification documents undergoing technical & financial audit",
+    badge: "Audit",
+    badgeColor: "purple",
+  },
+  {
+    value: "BLACKLISTED",
+    label: "Blacklisted / Debarred (የታገደ አቅራቢ)",
+    subLabel: "Debarred by PPPA directive or company non-performance decree",
+    badge: "Debarred",
+    badgeColor: "red",
+  },
+];
+
+export const VENDOR_STATUS_OPTIONS: SelectOption[] = [
+  {
+    value: "ACTIVE",
+    label: "ACTIVE (Authorized to Trade)",
+    subLabel: "Active commercial eligibility under PPPA & commercial guidelines",
+    badge: "Active",
+    badgeColor: "emerald",
+  },
+  {
+    value: "INACTIVE",
+    label: "INACTIVE (Dormant)",
+    subLabel: "Dormant / no active tenders in current fiscal cycle",
+    badge: "Dormant",
+    badgeColor: "slate",
+  },
+  {
+    value: "BLACKLISTED",
+    label: "BLACKLISTED (PPPA Debarred)",
+    subLabel: "Strict procurement freeze - prohibited from bidding or awards",
+    badge: "Frozen",
+    badgeColor: "red",
+  },
+];
+
+export const EVALUATION_PERIOD_OPTIONS: SelectOption[] = [
+  {
+    value: "2026-Q1",
+    label: "2026-Q1 (Jan - Mar 2026)",
+    subLabel: "Current Fiscal Quarter Review",
+    badge: "Current",
+    badgeColor: "blue",
+  },
+  {
+    value: "2025-Q4",
+    label: "2025-Q4 (Oct - Dec 2025)",
+    subLabel: "Previous Quarter Performance",
+    badge: "Q4",
+    badgeColor: "slate",
+  },
+  {
+    value: "2025-Q3",
+    label: "2025-Q3 (Jul - Sep 2025)",
+    subLabel: "Q3 Audit Period",
+    badge: "Q3",
+    badgeColor: "slate",
+  },
+  {
+    value: "2025-Q2",
+    label: "2025-Q2 (Apr - Jun 2025)",
+    subLabel: "Q2 Audit Period",
+    badge: "Q2",
+    badgeColor: "slate",
+  },
+  {
+    value: "2025-Annual",
+    label: "2025 Annual Comprehensive Audit",
+    subLabel: "Full Year Supplier Performance & Compliance Audit",
+    badge: "Annual",
+    badgeColor: "purple",
+  },
+];
+
+export const EVALUATION_OUTCOME_OPTIONS: SelectOption[] = [
+  {
+    value: "APPROVED",
+    label: "APPROVED (Satisfactory Performance)",
+    subLabel: "Composite score ≥ 3.50 — Eligible for all competitive tenders",
+    badge: "Passed",
+    badgeColor: "emerald",
+  },
+  {
+    value: "CONDITIONAL",
+    label: "CONDITIONAL (Corrective Action Required)",
+    subLabel: "Composite score 2.50 - 3.49 — Subject to delivery monitoring",
+    badge: "Conditional",
+    badgeColor: "amber",
+  },
+  {
+    value: "REJECTED",
+    label: "REJECTED (Prequalification Demoted)",
+    subLabel: "Composite score < 2.50 — Demoted to Under Review / Suspended",
+    badge: "Demoted",
+    badgeColor: "red",
+  },
+];
 
 export interface EvaluationItem {
   id: string;
@@ -70,6 +235,8 @@ export function RegisterVendorModal() {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [category, setCategory] = useState("GENERAL_SUPPLIES");
+  const [prequalificationTier, setPrequalificationTier] = useState("APPROVED");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -77,6 +244,8 @@ export function RegisterVendorModal() {
     setError(null);
 
     const formData = new FormData(e.currentTarget);
+    formData.set("category", category);
+    formData.set("prequalificationTier", prequalificationTier);
     const res = await registerVendor(formData);
 
     setLoading(false);
@@ -141,38 +310,31 @@ export function RegisterVendorModal() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Supply Category
                   </label>
-                  <select
+                  <SearchableSelect
                     name="category"
-                    defaultValue="GENERAL_SUPPLIES"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  >
-                    <option value="CEMENT_AGGREGATES">Cement & Aggregates</option>
-                    <option value="REBAR_METALS">Rebar & Structural Metals</option>
-                    <option value="HEAVY_PLANT">Heavy Plant & Machinery</option>
-                    <option value="ELECTRO_MECHANICAL">Electro-Mechanical & MEP</option>
-                    <option value="GENERAL_SUPPLIES">General Supplies & Fuel</option>
-                  </select>
+                    options={VENDOR_CATEGORY_OPTIONS}
+                    value={category}
+                    onChange={(val) => setCategory(val)}
+                    placeholder="Search supply category..."
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Prequalification Tier
                   </label>
-                  <select
+                  <SearchableSelect
                     name="prequalificationTier"
-                    defaultValue="APPROVED"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  >
-                    <option value="STRATEGIC_PARTNER">Tier 1 • Strategic Partner</option>
-                    <option value="APPROVED">Tier 2 • Approved Supplier</option>
-                    <option value="PROVISIONAL">Tier 3 • Provisional Candidate</option>
-                    <option value="UNDER_REVIEW">Under Review</option>
-                  </select>
+                    options={VENDOR_TIER_OPTIONS}
+                    value={prequalificationTier}
+                    onChange={(val) => setPrequalificationTier(val)}
+                    placeholder="Search tier..."
+                  />
                 </div>
               </div>
 
@@ -280,6 +442,9 @@ export function EditVendorModal({ vendor }: { vendor: VendorModalData }) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [category, setCategory] = useState(vendor.category || "GENERAL_SUPPLIES");
+  const [prequalificationTier, setPrequalificationTier] = useState(vendor.prequalificationTier || "APPROVED");
+  const [status, setStatus] = useState(vendor.status || "ACTIVE");
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -288,6 +453,9 @@ export function EditVendorModal({ vendor }: { vendor: VendorModalData }) {
 
     const formData = new FormData(e.currentTarget);
     formData.append("vendorId", vendor.id);
+    formData.set("category", category);
+    formData.set("prequalificationTier", prequalificationTier);
+    formData.set("status", status);
     const res = await updateVendor(formData);
 
     setLoading(false);
@@ -356,39 +524,31 @@ export function EditVendorModal({ vendor }: { vendor: VendorModalData }) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Supply Category
                   </label>
-                  <select
+                  <SearchableSelect
                     name="category"
-                    defaultValue={vendor.category || "GENERAL_SUPPLIES"}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  >
-                    <option value="CEMENT_AGGREGATES">Cement & Aggregates</option>
-                    <option value="REBAR_METALS">Rebar & Structural Metals</option>
-                    <option value="HEAVY_PLANT">Heavy Plant & Machinery</option>
-                    <option value="ELECTRO_MECHANICAL">Electro-Mechanical & MEP</option>
-                    <option value="GENERAL_SUPPLIES">General Supplies & Fuel</option>
-                  </select>
+                    options={VENDOR_CATEGORY_OPTIONS}
+                    value={category}
+                    onChange={(val) => setCategory(val)}
+                    placeholder="Search supply category..."
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Prequalification Tier
                   </label>
-                  <select
+                  <SearchableSelect
                     name="prequalificationTier"
-                    defaultValue={vendor.prequalificationTier || "APPROVED"}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  >
-                    <option value="STRATEGIC_PARTNER">Tier 1 • Strategic Partner</option>
-                    <option value="APPROVED">Tier 2 • Approved Supplier</option>
-                    <option value="PROVISIONAL">Tier 3 • Provisional Candidate</option>
-                    <option value="UNDER_REVIEW">Under Review</option>
-                    <option value="BLACKLISTED">Blacklisted / Debarred</option>
-                  </select>
+                    options={VENDOR_TIER_OPTIONS}
+                    value={prequalificationTier}
+                    onChange={(val) => setPrequalificationTier(val)}
+                    placeholder="Search tier..."
+                  />
                 </div>
               </div>
 
@@ -445,7 +605,7 @@ export function EditVendorModal({ vendor }: { vendor: VendorModalData }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     MoREV Clearance Expiry
@@ -462,15 +622,13 @@ export function EditVendorModal({ vendor }: { vendor: VendorModalData }) {
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Operating Status
                   </label>
-                  <select
+                  <SearchableSelect
                     name="status"
-                    defaultValue={vendor.status}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  >
-                    <option value="ACTIVE">ACTIVE (Authorized to Trade)</option>
-                    <option value="INACTIVE">INACTIVE (Dormant)</option>
-                    <option value="BLACKLISTED">BLACKLISTED (PPPA Debarred)</option>
-                  </select>
+                    options={VENDOR_STATUS_OPTIONS}
+                    value={status}
+                    onChange={(val) => setStatus(val)}
+                    placeholder="Search status..."
+                  />
                 </div>
               </div>
 
@@ -519,6 +677,8 @@ export function EvaluateVendorModal({ vendor }: { vendor: VendorModalData }) {
   const [quality, setQuality] = useState(5);
   const [pricing, setPricing] = useState(4);
   const [compliance, setCompliance] = useState(5);
+  const [reviewPeriod, setReviewPeriod] = useState("2026-Q1");
+  const [evalStatus, setEvalStatus] = useState("APPROVED");
 
   const computedWeighted = (
     delivery * 0.3 +
@@ -538,6 +698,8 @@ export function EvaluateVendorModal({ vendor }: { vendor: VendorModalData }) {
     formData.append("qualityScore", quality.toString());
     formData.append("pricingScore", pricing.toString());
     formData.append("complianceScore", compliance.toString());
+    formData.set("reviewPeriod", reviewPeriod);
+    formData.set("status", evalStatus);
 
     const res = await submitVendorEvaluation(formData);
 
@@ -590,7 +752,7 @@ export function EvaluateVendorModal({ vendor }: { vendor: VendorModalData }) {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Evaluator Name / Authority
@@ -608,16 +770,13 @@ export function EvaluateVendorModal({ vendor }: { vendor: VendorModalData }) {
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Audit Period
                   </label>
-                  <select
+                  <SearchableSelect
                     name="reviewPeriod"
-                    defaultValue="2024-Q3"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  >
-                    <option value="2024-Q4">2024-Q4 (Oct - Dec)</option>
-                    <option value="2024-Q3">2024-Q3 (Jul - Sep)</option>
-                    <option value="2024-Q2">2024-Q2 (Apr - Jun)</option>
-                    <option value="2024-H1">2024-H1 (Jan - Jun)</option>
-                  </select>
+                    options={EVALUATION_PERIOD_OPTIONS}
+                    value={reviewPeriod}
+                    onChange={(val) => setReviewPeriod(val)}
+                    placeholder="Select audit period..."
+                  />
                 </div>
               </div>
 
@@ -709,20 +868,18 @@ export function EvaluateVendorModal({ vendor }: { vendor: VendorModalData }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                     Audit Outcome
                   </label>
-                  <select
+                  <SearchableSelect
                     name="status"
-                    defaultValue="APPROVED"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  >
-                    <option value="APPROVED">APPROVED (Satisfactory)</option>
-                    <option value="CONDITIONAL">CONDITIONAL (Corrective Action Required)</option>
-                    <option value="REJECTED">REJECTED (Prequalification Demoted)</option>
-                  </select>
+                    options={EVALUATION_OUTCOME_OPTIONS}
+                    value={evalStatus}
+                    onChange={(val) => setEvalStatus(val)}
+                    placeholder="Select audit outcome..."
+                  />
                 </div>
 
                 <div className="flex flex-col justify-end">
@@ -969,11 +1126,19 @@ export function VendorScorecardModal({ vendor }: { vendor: VendorModalData }) {
               )}
             </div>
 
-            <div className="flex justify-end pt-5 border-t border-gray-100 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 pt-5 border-t border-gray-100 dark:border-slate-800">
+              <Link
+                href={`/procurement/vendors/reports/vendor-evaluation?id=${vendor.id}`}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900 transition"
+                title="Print Official ISO 9001:2015 Approved Vendor Evaluation Voucher (OF/TNT/PRO/004)"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Official OF-004 Voucher 🖨️
+              </Link>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="px-5 py-2 text-sm font-semibold rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2 text-sm font-semibold rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-slate-700 transition cursor-pointer"
               >
                 Close Scorecard
               </button>

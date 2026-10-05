@@ -569,7 +569,7 @@ export const RegisterVendorSchema = z.object({
   address: optionalString,
   supplierCode: optionalString,
   category: optionalString.default("GENERAL_SUPPLIES"),
-  prequalificationTier: z.enum(["APPROVED", "PROVISIONAL", "PREFERRED", "BLACKLISTED"]).default("APPROVED"),
+  prequalificationTier: z.enum(["STRATEGIC_PARTNER", "PREFERRED", "APPROVED", "PROVISIONAL", "UNDER_REVIEW", "BLACKLISTED"]).default("APPROVED"),
   taxClearanceExpiry: optionalDateString("Tax Clearance Expiry"),
   status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED", "BLACKLISTED"]).default("ACTIVE"),
 });
@@ -583,7 +583,7 @@ export const UpdateVendorSchema = z.object({
   tinNumber: tinSchema,
   address: optionalString,
   category: optionalString.default("GENERAL_SUPPLIES"),
-  prequalificationTier: z.enum(["APPROVED", "PROVISIONAL", "PREFERRED", "BLACKLISTED"]).default("APPROVED"),
+  prequalificationTier: z.enum(["STRATEGIC_PARTNER", "PREFERRED", "APPROVED", "PROVISIONAL", "UNDER_REVIEW", "BLACKLISTED"]).default("APPROVED"),
   taxClearanceExpiry: optionalDateString("Tax Clearance Expiry"),
   status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED", "BLACKLISTED"]).default("ACTIVE"),
 });
