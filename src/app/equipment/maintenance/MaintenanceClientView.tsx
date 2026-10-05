@@ -573,6 +573,49 @@ export default function MaintenanceClientView({
     document.body.removeChild(link);
   };
 
+  // Export Daily Spare Parts 2016 CSV
+  const handleExportSparePartsCSV = () => {
+    const headers = [
+      "S/No",
+      "Equipment Type",
+      "Plate Number / SN",
+      "Spare Part / Maintenance Name",
+      "PO Number",
+      "Unit",
+      "Quantity",
+      "Unit Cost (ETB)",
+      "Total Cost with VAT (ETB)",
+      "Supplier / Workshop",
+      "Date",
+    ];
+
+    const rows = sparePartExpenses.map((s, idx) => [
+      idx + 1,
+      `"${s.equipmentType}"`,
+      `"${s.equipmentPlate}"`,
+      `"${s.sparePartName.replace(/"/g, '""')}"`,
+      `"${s.poNo || ""}"`,
+      `"${s.unit}"`,
+      s.quantity,
+      s.unitCost,
+      s.totalCostWithVat,
+      `"${(s.supplier || "").replace(/"/g, '""')}"`,
+      `"${s.expenseDate || ""}"`,
+    ]);
+
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `TNT_DAILY_SPARE_PARTS_2016.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -598,6 +641,13 @@ export default function MaintenanceClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/equipment/maintenance/reports/of-030"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm transition"
+          >
+            <FileText className="w-4 h-4" />
+            Official OF-030 Report
+          </Link>
           <OpenJobCardButton
             equipmentList={equipmentList}
             vehicleList={vehicleList}
@@ -1603,6 +1653,13 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                <Link
+                  href="/equipment/maintenance/reports/of-030"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Official Printable Report (OF-030)
+                </Link>
                 <LogBreakdownButton equipmentList={equipmentList} />
               </div>
             </div>
@@ -1759,6 +1816,13 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                <button
+                  onClick={handleExportSparePartsCSV}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export Ledger (CSV)
+                </button>
                 <LogSparePartExpenseButton />
               </div>
             </div>
