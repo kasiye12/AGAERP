@@ -56,6 +56,7 @@ import {
   WITHHOLDING_AGENT_TIN,
 } from "@/lib/statutoryPayables";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface SerializedPaymentVoucher {
   id: string;
@@ -281,6 +282,13 @@ export default function PayablesClientView({
           >
             Finance Command
           </Link>
+          <Link
+            href="/finance/payables/reports/payment-voucher"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-xs transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Official Payment Voucher Suite (OF-001)
+          </Link>
           {purchaseOrders.length > 0 && (
             <ThreeWayMatchVoucherModal purchaseOrders={purchaseOrders} />
           )}
@@ -391,6 +399,38 @@ export default function PayablesClientView({
         </div>
       )}
 
+      {/* Official ISO Document Suite Banner */}
+      <div className="bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-900 text-white p-4 rounded-2xl shadow-sm border border-emerald-800/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-emerald-600/30 border border-emerald-400/40 rounded-xl text-emerald-300 shrink-0">
+            <Printer className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-sm text-emerald-200">
+                Official ISO Document Engine • OF/TNT/FIN/001
+              </span>
+              <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                MoREV Art. 92 &amp; ISO 9001:2015
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Print official bounded 3-way match settlement certificates, statutory withholding declarations, and 4-tier internal control payment vouchers (Model PV-01).
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/finance/payables/reports/payment-voucher"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-950 bg-emerald-300 hover:bg-emerald-200 rounded-xl shadow-xs transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            Open Voucher Engine
+          </Link>
+        </div>
+      </div>
+
       {/* TABS HEADER */}
       <div className="border-b border-slate-200 dark:border-slate-800 flex items-center gap-6">
         <button
@@ -480,31 +520,41 @@ export default function PayablesClientView({
               />
             </div>
 
-            <div className="flex gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="DRAFT">DRAFT</option>
-                <option value="AUDITED">AUDITED</option>
-                <option value="APPROVED">APPROVED</option>
-                <option value="DISBURSED">DISBURSED</option>
-              </select>
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+              <div className="w-full sm:w-48">
+                <SearchableSelect
+                  options={[
+                    { value: "ALL", label: "All Statuses", badge: "ALL", badgeColor: "slate" },
+                    { value: "DRAFT", label: "DRAFT (Pending)", badge: "DRAFT", badgeColor: "slate" },
+                    { value: "AUDITED", label: "AUDITED (Cleared)", badge: "AUDITED", badgeColor: "blue" },
+                    { value: "APPROVED", label: "APPROVED (Authorized)", badge: "APPROVED", badgeColor: "emerald" },
+                    { value: "DISBURSED", label: "DISBURSED (Settled)", badge: "DISBURSED", badgeColor: "purple" },
+                  ]}
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val)}
+                  placeholder="Filter Status..."
+                  allowCustom={false}
+                />
+              </div>
 
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-              >
-                <option value="ALL">All Categories</option>
-                {Object.values(EXPENDITURE_CATEGORIES).map((cat) => (
-                  <option key={cat.code} value={cat.code}>
-                    {cat.nameEn.split(" (")[0]}
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-56">
+                <SearchableSelect
+                  options={[
+                    { value: "ALL", label: "All Categories", badge: "ALL", badgeColor: "slate" },
+                    ...Object.values(EXPENDITURE_CATEGORIES).map((cat) => ({
+                      value: cat.code,
+                      label: cat.nameEn.split(" (")[0],
+                      subLabel: cat.nameAm,
+                      badge: cat.code.replace("_", " "),
+                      badgeColor: "emerald" as const,
+                    })),
+                  ]}
+                  value={categoryFilter}
+                  onChange={(val) => setCategoryFilter(val)}
+                  placeholder="Filter Category..."
+                  allowCustom={false}
+                />
+              </div>
             </div>
           </div>
 
@@ -643,6 +693,16 @@ export default function PayablesClientView({
                                   netPayable={v.netPayable}
                                 />
                               )}
+
+                              {/* Direct ISO Report Print Link (OF/TNT/FIN/001) */}
+                              <Link
+                                href={`/finance/payables/reports/payment-voucher?id=${v.id}`}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-emerald-900 dark:text-emerald-300 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 dark:hover:bg-emerald-900 rounded transition-colors shadow-xs border border-emerald-300 dark:border-emerald-800"
+                                title="Print Official ISO Certificate OF/TNT/FIN/001"
+                              >
+                                <Printer className="w-3 h-3" />
+                                <span>OF-001</span>
+                              </Link>
 
                               {/* Official Voucher Print Modal Button */}
                               <button

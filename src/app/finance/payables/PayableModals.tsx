@@ -33,6 +33,7 @@ import {
   calculatePaymentVoucherFinancials,
   EXPENDITURE_CATEGORIES,
 } from "@/lib/statutoryPayables";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 
 export interface PayablePOOption {
   id: string;
@@ -360,18 +361,19 @@ export function NewPaymentVoucherModal({
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Select Approved Supplier from Master Directory
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={suppliers.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                      subLabel: `TIN: ${s.tinNumber || "N/A"} • Category: ${s.category || "General"}`,
+                      badge: s.category || "Supplier",
+                      badgeColor: "blue",
+                    }))}
                     value={selectedSupplierId}
-                    onChange={(e) => handleSupplierChange(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="">-- Choose Supplier --</option>
-                    {suppliers.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} (TIN: {s.tinNumber || "N/A"}) - {s.category || "General"}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleSupplierChange(val)}
+                    placeholder="-- Search or Choose Approved Supplier --"
+                    allowCustom={false}
+                  />
                 </div>
               )}
 
@@ -380,18 +382,19 @@ export function NewPaymentVoucherModal({
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Select Subcontractor from Project Roster
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={subcontractors.map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                      subLabel: `Trade: ${s.trade} • TIN: ${s.tinNumber || "N/A"}`,
+                      badge: s.trade || "Subcontractor",
+                      badgeColor: "purple",
+                    }))}
                     value={selectedSubcontractorId}
-                    onChange={(e) => handleSubcontractorChange(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="">-- Choose Subcontractor --</option>
-                    {subcontractors.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} - Trade: {s.trade} (TIN: {s.tinNumber || "N/A"})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleSubcontractorChange(val)}
+                    placeholder="-- Search or Choose Subcontractor --"
+                    allowCustom={false}
+                  />
                 </div>
               )}
 
@@ -411,18 +414,19 @@ export function NewPaymentVoucherModal({
                       No pending equipment payment certificates found. You can enter commercial rental particulars manually below.
                     </div>
                   ) : (
-                    <select
+                    <SearchableSelect
+                      options={equipmentPaymentCertificates.map((epc) => ({
+                        value: epc.id,
+                        label: `${epc.certificateNo} — ${epc.lessorName} (${epc.equipmentName})`,
+                        subLabel: `Agr: ${epc.agreementNo} • ${epc.workingHours} hrs @ ${epc.agreedHourlyRate.toLocaleString()} ETB • Net: ${epc.netPayable.toLocaleString()} ETB`,
+                        badge: epc.equipmentCode || "EPC-01",
+                        badgeColor: "purple",
+                      }))}
                       value={selectedEpcId}
-                      onChange={(e) => handleEpcChange(e.target.value)}
-                      className="w-full text-xs p-2.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                    >
-                      <option value="">-- Choose Approved EPC to Settle --</option>
-                      {equipmentPaymentCertificates.map((epc) => (
-                        <option key={epc.id} value={epc.id}>
-                          {epc.certificateNo} &bull; {epc.agreementNo} &bull; {epc.lessorName} &bull; {epc.equipmentName} ({epc.workingHours} hrs @ {epc.agreedHourlyRate.toLocaleString()} ETB - Net {epc.netPayable.toLocaleString()} ETB)
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => handleEpcChange(val)}
+                      placeholder="-- Search or Choose Approved EPC to Settle --"
+                      allowCustom={false}
+                    />
                   )}
                 </div>
               )}
@@ -487,18 +491,28 @@ export function NewPaymentVoucherModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Associated Project
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={[
+                      {
+                        value: "",
+                        label: "TNT Head Office / Yard (Addis Ababa Corporate HQ)",
+                        subLabel: "General Overhead & Operational Yard",
+                        badge: "HQ",
+                        badgeColor: "slate",
+                      },
+                      ...projects.map((p) => ({
+                        value: p.id,
+                        label: `${p.code} - ${p.name}`,
+                        subLabel: `Project Code: ${p.code}`,
+                        badge: p.code,
+                        badgeColor: "blue" as const,
+                      })),
+                    ]}
                     value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="">TNT Head Office / Yard</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} - {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setProjectId(val)}
+                    placeholder="Select Project or Head Office..."
+                    allowCustom={false}
+                  />
                 </div>
               </div>
 
@@ -508,17 +522,19 @@ export function NewPaymentVoucherModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Expenditure Category *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={Object.values(EXPENDITURE_CATEGORIES).map((cat) => ({
+                      value: cat.code,
+                      label: cat.nameEn,
+                      subLabel: `Default Withholding Tax: ${cat.defaultWht}% • ${cat.nameAm}`,
+                      badge: cat.code.replace("_", " "),
+                      badgeColor: "emerald",
+                    }))}
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    {Object.values(EXPENDITURE_CATEGORIES).map((cat) => (
-                      <option key={cat.code} value={cat.code}>
-                        {cat.nameEn}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setCategory(val)}
+                    placeholder="Select Expenditure Category..."
+                    allowCustom={false}
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -683,16 +699,42 @@ export function NewPaymentVoucherModal({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Disbursement Instrument
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={[
+                      {
+                        value: "BANK_TRANSFER",
+                        label: "Electronic Bank Transfer Advice (CBE / Awash / Dashen)",
+                        subLabel: "Direct Commercial Account-to-Account Transfer",
+                        badge: "TRANSFER",
+                        badgeColor: "blue",
+                      },
+                      {
+                        value: "CHECK",
+                        label: "Commercial Bank Check",
+                        subLabel: "Crossed Account Payee Only Check",
+                        badge: "CHECK",
+                        badgeColor: "amber",
+                      },
+                      {
+                        value: "CPO",
+                        label: "Cashier's Payment Order (CPO)",
+                        subLabel: "Certified Bank Guarantee Draft",
+                        badge: "CPO",
+                        badgeColor: "purple",
+                      },
+                      {
+                        value: "CASH",
+                        label: "Petty Cash Voucher",
+                        subLabel: "Authorized Imprest Float / Site Petty Cash",
+                        badge: "CASH",
+                        badgeColor: "slate",
+                      },
+                    ]}
                     value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="BANK_TRANSFER">Electronic Bank Transfer Advice</option>
-                    <option value="CHECK">Commercial Bank Check</option>
-                    <option value="CPO">Cashier's Payment Order (CPO)</option>
-                    <option value="CASH">Petty Cash Voucher</option>
-                  </select>
+                    onChange={(val) => setPaymentMethod(val)}
+                    placeholder="Select Disbursement Instrument..."
+                    allowCustom={false}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -913,16 +955,42 @@ export function DisburseVoucherButton({
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Payment Instrument
                 </label>
-                <select
+                <SearchableSelect
+                  options={[
+                    {
+                      value: "BANK_TRANSFER",
+                      label: "Electronic Bank Transfer Advice (CBE / Awash / Dashen)",
+                      subLabel: "Electronic Transfer Advice with Reference",
+                      badge: "TRANSFER",
+                      badgeColor: "blue",
+                    },
+                    {
+                      value: "CHECK",
+                      label: "Commercial Bank Check",
+                      subLabel: "Signed Commercial Bank Cheque",
+                      badge: "CHECK",
+                      badgeColor: "amber",
+                    },
+                    {
+                      value: "CPO",
+                      label: "Cashier's Payment Order (CPO)",
+                      subLabel: "Bank Guaranteed Instrument",
+                      badge: "CPO",
+                      badgeColor: "purple",
+                    },
+                    {
+                      value: "CASH",
+                      label: "Petty Cash Voucher",
+                      subLabel: "Authorized Imprest Float / Site Petty Cash",
+                      badge: "CASH",
+                      badgeColor: "slate",
+                    },
+                  ]}
                   value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full text-xs p-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  <option value="BANK_TRANSFER">Electronic Bank Transfer Advice (CBE/Awash/Dashen)</option>
-                  <option value="CHECK">Commercial Bank Check</option>
-                  <option value="CPO">Cashier's Payment Order (CPO)</option>
-                  <option value="CASH">Petty Cash</option>
-                </select>
+                  onChange={(val) => setPaymentMethod(val)}
+                  placeholder="Select Payment Instrument..."
+                  allowCustom={false}
+                />
               </div>
 
               <div>
@@ -1248,22 +1316,24 @@ export function ThreeWayMatchVoucherModal({
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Select Verified Purchase Order (የተረጋገጠ የግዥ ማዘዣ) *
                 </label>
-                <select
-                  value={selectedPoId}
-                  onChange={(e) => setSelectedPoId(e.target.value)}
-                  className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
-                  required
-                >
-                  {purchaseOrders.map((po) => (
-                    <option key={po.id} value={po.id}>
-                      {po.poNumber} — {po.supplierName} ({po.projectName || "Project Site"}) — [
-                      {po.inventoryTransactions.length > 0
+                <SearchableSelect
+                  options={purchaseOrders.map((po) => ({
+                    value: po.id,
+                    label: `${po.poNumber} — ${po.supplierName}`,
+                    subLabel: `Site: ${po.projectName || "TNT Project Site"} • Net: ${po.netPayable.toLocaleString()} ETB • ${
+                      po.inventoryTransactions.length > 0
                         ? `${po.inventoryTransactions.length} Model 19 GRNs Received`
-                        : po.status}
-                      ]
-                    </option>
-                  ))}
-                </select>
+                        : po.status
+                    }`,
+                    badge: po.inventoryTransactions.length > 0 ? `${po.inventoryTransactions.length} GRNs` : po.status,
+                    badgeColor: po.inventoryTransactions.length > 0 ? "emerald" : "amber",
+                  }))}
+                  value={selectedPoId}
+                  onChange={(val) => setSelectedPoId(val)}
+                  placeholder="Search PO Number, Supplier, or Project Site..."
+                  allowCustom={false}
+                  required
+                />
               </div>
 
               {selectedPO && (
