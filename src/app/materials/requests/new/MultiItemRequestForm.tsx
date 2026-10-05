@@ -20,6 +20,7 @@ import {
   Search,
 } from "lucide-react";
 import { submitMultiItemRequest } from "../actions";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 export interface MaterialOption {
   id: string;
@@ -94,6 +95,63 @@ export function MultiItemRequestForm({
     if (categoryFilter === "ALL") return materials;
     return materials.filter((m) => m.category === categoryFilter);
   }, [materials, categoryFilter]);
+
+  // Searchable Select Option Mappers
+  const projectOptions: SelectOption[] = useMemo(
+    () =>
+      projects.map((p) => ({
+        value: p.id,
+        label: p.name,
+        subLabel: p.code,
+        badge: "Site",
+        badgeColor: "blue" as const,
+      })),
+    [projects]
+  );
+
+  const assetOptions: SelectOption[] = useMemo(() => {
+    const opts: SelectOption[] = [];
+    equipment.forEach((eq) => {
+      opts.push({
+        value: `eq-${eq.id}`,
+        label: `${eq.name} [${eq.equipmentCode}]`,
+        subLabel: eq.plateNumber ? `Plate: ${eq.plateNumber} • ${eq.category}` : eq.category,
+        badge: "Machinery",
+        badgeColor: "amber" as const,
+      });
+    });
+    vehicles.forEach((vh) => {
+      opts.push({
+        value: `vh-${vh.id}`,
+        label: `${vh.plateNumber} • ${vh.make} ${vh.model}`,
+        subLabel: "Fleet Vehicle / Tipper",
+        badge: "Vehicle",
+        badgeColor: "blue" as const,
+      });
+    });
+    return opts;
+  }, [equipment, vehicles]);
+
+  const materialSelectOptions: SelectOption[] = useMemo(
+    () =>
+      filteredMaterials.map((m) => {
+        const badgeColor: "emerald" | "amber" | "red" =
+          m.stockOnHand === 0 ? "red" : m.stockOnHand <= 5 ? "amber" : "emerald";
+        const extraInfo: string[] = [];
+        if (m.code) extraInfo.push(`SKU: ${m.code}`);
+        if (m.partNumber) extraInfo.push(`P/N: ${m.partNumber}`);
+        if (m.compatibleModels) extraInfo.push(`For: ${m.compatibleModels}`);
+
+        return {
+          value: m.id,
+          label: m.name,
+          subLabel: extraInfo.join(" • "),
+          badge: `${m.stockOnHand.toLocaleString()} ${m.uom}`,
+          badgeColor,
+        };
+      }),
+    [filteredMaterials]
+  );
 
   // Rows State
   const [rows, setRows] = useState<RowItem[]>([
@@ -311,27 +369,12 @@ export function MultiItemRequestForm({
             <label className="block text-xs font-bold text-amber-900 dark:text-amber-300 mb-1.5">
               Quick Pick from Company Fleet / Heavy Machinery Registry
             </label>
-            <select
+            <SearchableSelect
+              options={assetOptions}
               value={selectedAssetKey}
-              onChange={(e) => handleAssetSelect(e.target.value)}
-              className="w-full text-xs rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 p-2.5 text-gray-900 dark:text-white font-medium"
-            >
-              <option value="">-- Select Registered Equipment or Fleet Vehicle (Optional) --</option>
-              <optgroup label="Heavy Machinery (ከባድ ማሽነሪዎች)">
-                {equipment.map((eq) => (
-                  <option key={`eq-${eq.id}`} value={`eq-${eq.id}`}>
-                    {eq.name} [{eq.equipmentCode}] {eq.plateNumber ? `• Plate: ${eq.plateNumber}` : ""} ({eq.category})
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Fleet Vehicles & Heavy Tippers (ተሽከርካሪዎች)">
-                {vehicles.map((vh) => (
-                  <option key={`vh-${vh.id}`} value={`vh-${vh.id}`}>
-                    {vh.plateNumber} • {vh.make} {vh.model}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+              onChange={(val) => handleAssetSelect(val)}
+              placeholder="Search registered equipment or fleet vehicle..."
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
@@ -422,19 +465,13 @@ export function MultiItemRequestForm({
         <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-2">
           Allocated Construction Project Site / የሚወጣበት ፕሮጀክት *
         </label>
-        <select
+        <SearchableSelect
+          options={projectOptions}
           value={projectId}
-          onChange={(e) => setProjectId(e.target.value)}
+          onChange={(val) => setProjectId(val)}
+          placeholder="Select allocated construction project site..."
           required
-          className="w-full text-sm rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 text-gray-900 dark:text-white font-medium"
-        >
-          <option value="">-- Select Project Site --</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} ({p.code})
-            </option>
-          ))}
-        </select>
+        />
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
           Materials will be allocated and debited to this project site code upon Store Issue Voucher (SIV) execution.
         </p>
@@ -499,21 +536,13 @@ export function MultiItemRequestForm({
 
                   {/* Material Item Selector with Part No & Vehicle Disambiguation */}
                   <div className="flex-1 w-full">
-                    <select
+                    <SearchableSelect
+                      options={materialSelectOptions}
                       value={row.materialId}
-                      onChange={(e) => updateRow(row.id, "materialId", e.target.value)}
+                      onChange={(val) => updateRow(row.id, "materialId", val)}
                       required
-                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
-                    >
-                      {filteredMaterials.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name} [{m.code}]
-                          {m.partNumber ? ` • Part: ${m.partNumber}` : ""}
-                          {m.compatibleModels ? ` • For: ${m.compatibleModels}` : ""}
-                          {` • (Stock: ${m.stockOnHand.toLocaleString()} ${m.uom})`}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Search material SKU, name, part number..."
+                    />
                   </div>
 
                   {/* Quantity Input */}

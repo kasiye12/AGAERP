@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useMemo } from "react";
 import {
   PackageCheck,
   Plus,
@@ -15,6 +15,7 @@ import {
   Building,
 } from "lucide-react";
 import { updateRequestStatus, issueStoreVoucher, receiveStoreGoods } from "./actions";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 interface StoreOption {
   id: string;
@@ -50,6 +51,19 @@ export function StoreIssueModal({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [selectedStoreId, setSelectedStoreId] = useState(stores[0]?.id || "");
+
+  const storeOptions: SelectOption[] = useMemo(
+    () =>
+      stores.map((s) => ({
+        value: s.id,
+        label: s.name,
+        subLabel: s.location || "Store Depot",
+        badge: "Depot",
+        badgeColor: "blue" as const,
+      })),
+    [stores]
+  );
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -122,17 +136,14 @@ export function StoreIssueModal({
                 <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                   Issuing Warehouse / Store Depot *
                 </label>
-                <select
+                <SearchableSelect
+                  options={storeOptions}
+                  value={selectedStoreId}
+                  onChange={(val) => setSelectedStoreId(val)}
                   name="storeId"
                   required
-                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
-                >
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} {s.location ? `(${s.location})` : ""}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select issuing store depot..."
+                />
               </div>
 
               {/* Remarks */}
@@ -184,6 +195,53 @@ export function GoodsReceiptModal({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [selectedStoreId, setSelectedStoreId] = useState(stores[0]?.id || "");
+  const [selectedMaterialId, setSelectedMaterialId] = useState(materials[0]?.id || "");
+  const [selectedProjectId, setSelectedProjectId] = useState("NONE");
+
+  const storeOptions: SelectOption[] = useMemo(
+    () =>
+      stores.map((s) => ({
+        value: s.id,
+        label: s.name,
+        subLabel: s.location || "Store Depot",
+        badge: "Depot",
+        badgeColor: "blue" as const,
+      })),
+    [stores]
+  );
+
+  const materialOptions: SelectOption[] = useMemo(
+    () =>
+      materials.map((m) => ({
+        value: m.id,
+        label: m.name,
+        subLabel: m.code,
+        badge: m.uom,
+        badgeColor: "emerald" as const,
+      })),
+    [materials]
+  );
+
+  const projectOptions: SelectOption[] = useMemo(
+    () => [
+      {
+        value: "NONE",
+        label: "-- Central Stock Reserve (Unallocated) --",
+        subLabel: "General Warehouse Buffer",
+        badge: "Central",
+        badgeColor: "amber" as const,
+      },
+      ...projects.map((p) => ({
+        value: p.id,
+        label: p.name,
+        subLabel: p.code,
+        badge: "Project",
+        badgeColor: "blue" as const,
+      })),
+    ],
+    [projects]
+  );
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -241,17 +299,14 @@ export function GoodsReceiptModal({
                 <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                   Receiving Warehouse / Yard *
                 </label>
-                <select
+                <SearchableSelect
+                  options={storeOptions}
+                  value={selectedStoreId}
+                  onChange={(val) => setSelectedStoreId(val)}
                   name="storeId"
                   required
-                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
-                >
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} {s.location ? `(${s.location})` : ""}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select receiving warehouse store / yard..."
+                />
               </div>
 
               {/* Material Item & Quantity */}
@@ -260,17 +315,14 @@ export function GoodsReceiptModal({
                   <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     Material Item *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={materialOptions}
+                    value={selectedMaterialId}
+                    onChange={(val) => setSelectedMaterialId(val)}
                     name="materialId"
                     required
-                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
-                  >
-                    {materials.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} ({m.uom})
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Search material SKU or name..."
+                  />
                 </div>
 
                 <div>
@@ -321,17 +373,13 @@ export function GoodsReceiptModal({
                 <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                   Allocated Project Site (Optional)
                 </label>
-                <select
+                <SearchableSelect
+                  options={projectOptions}
+                  value={selectedProjectId}
+                  onChange={(val) => setSelectedProjectId(val)}
                   name="projectId"
-                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
-                >
-                  <option value="NONE">-- Central Stock Reserve (Unallocated) --</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.code})
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select allocated construction project site (Optional)..."
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
