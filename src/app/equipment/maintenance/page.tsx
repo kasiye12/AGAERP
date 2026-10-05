@@ -53,6 +53,7 @@ export default async function JobCardsPage() {
         id: true,
         name: true,
         equipmentCode: true,
+        category: true,
         status: true,
         plateNumber: true,
         rentalAgreements: {
@@ -115,6 +116,8 @@ export default async function JobCardsPage() {
       name: e.name,
       code: e.equipmentCode,
       plateNumber: e.plateNumber,
+      category: e.category,
+      status: e.status,
       ownershipRole,
       activeAgreementNo: activeAg?.agreementNo || null,
       vendorOrCustomerName: activeAg?.vendorOrCustomerName || null,
@@ -125,12 +128,18 @@ export default async function JobCardsPage() {
     id: v.id,
     plateNumber: v.plateNumber,
     model: `${v.make} ${v.model}`,
+    make: v.make,
+    status: v.status,
   }));
 
   const materialList = materials.map((m) => ({
     id: m.id,
+    code: m.code,
     name: m.name,
+    category: m.category,
     unit: m.uom,
+    unitCost: m.unitCost ? Number(m.unitCost) : 0,
+    partNumber: m.partNumber || null,
     quantityOnHand: m.inventory.reduce((acc, inv) => acc + Number(inv.quantityOnHand), 0),
   }));
 

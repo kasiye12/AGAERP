@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useMemo } from "react";
 import {
   Plus,
   X,
@@ -14,6 +14,7 @@ import {
   Printer,
   ShieldAlert,
   ArrowRight,
+  Package,
 } from "lucide-react";
 import {
   logBreakdownReport,
@@ -26,31 +27,168 @@ import {
   createCannibalizationRequest,
   createPMScheduleEntry,
 } from "./eamd-actions";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 export interface EquipmentOption {
   id: string;
   name: string;
   code: string;
   plateNumber?: string | null;
+  category?: string;
+  status?: string;
+  ownershipRole?: "OWNED" | "HIRED_IN" | "HIRED_OUT";
+  activeAgreementNo?: string | null;
+  vendorOrCustomerName?: string | null;
+}
+
+export interface VehicleOption {
+  id: string;
+  plateNumber: string;
+  model: string;
+  make?: string;
+  status?: string;
+}
+
+export interface MaterialOption {
+  id: string;
+  code?: string;
+  name: string;
+  category?: string;
+  unit: string;
+  unitCost?: number;
+  partNumber?: string | null;
+  quantityOnHand: number;
+}
+
+// Helper: Build Fleet Options for Combobox
+export function buildFleetSelectOptions(
+  equipmentList: EquipmentOption[] = [],
+  vehicleList: VehicleOption[] = []
+): SelectOption[] {
+  const eqOpts: SelectOption[] = equipmentList.map((eq) => {
+    const plate = eq.plateNumber || eq.code;
+    return {
+      value: plate,
+      label: `${eq.name} (${plate})`,
+      subLabel: `Code: ${eq.code} • Category: ${eq.category || "Heavy Plant"} • Status: ${eq.status || "ACTIVE"}`,
+      badge: eq.category || "HEAVY_EQUIPMENT",
+      badgeColor: "blue" as const,
+      data: {
+        type: "EQUIPMENT",
+        id: eq.id,
+        name: eq.name,
+        code: eq.code,
+        plate: plate,
+        category: eq.category || "EARTH_MOVING",
+      },
+    };
+  });
+
+  const vehOpts: SelectOption[] = vehicleList.map((v) => {
+    return {
+      value: v.plateNumber,
+      label: `${v.model} (${v.plateNumber})`,
+      subLabel: `Make: ${v.make || "Fleet"} • Status: ${v.status || "ACTIVE"}`,
+      badge: "FLEET_VEHICLE",
+      badgeColor: "emerald" as const,
+      data: {
+        type: "VEHICLE",
+        id: v.id,
+        name: v.model,
+        code: v.plateNumber,
+        plate: v.plateNumber,
+        category: "DUMP_TRUCK",
+      },
+    };
+  });
+
+  return [...eqOpts, ...vehOpts];
+}
+
+// Helper: Build Product / Material Options for Combobox
+export function buildProductSelectOptions(
+  materialList: MaterialOption[] = []
+): SelectOption[] {
+  return materialList.map((m) => {
+    return {
+      value: m.name,
+      label: m.name,
+      subLabel: `Item Code: ${m.code || "N/A"} • Category: ${m.category || "Spare Parts"} • Stock: ${m.quantityOnHand} ${m.unit}`,
+      badge: m.unitCost ? `ETB ${Number(m.unitCost).toLocaleString()}` : `${m.quantityOnHand} ${m.unit}`,
+      badgeColor: (m.quantityOnHand > 0 ? "emerald" : "amber") as "emerald" | "amber",
+      data: {
+        id: m.id,
+        code: m.code,
+        name: m.name,
+        category: m.category,
+        unit: m.unit,
+        unitCost: m.unitCost || 0,
+        quantityOnHand: m.quantityOnHand,
+        partNumber: m.partNumber,
+      },
+    };
+  });
 }
 
 // -------------------------------------------------------------
 // 1. Log Breakdown Modal (OF/TNT/EAMD/030)
 // -------------------------------------------------------------
-export function LogBreakdownButton({ equipmentList }: { equipmentList: EquipmentOption[] }) {
+export function LogBreakdownButton({
+  equipmentList = [],
+  vehicleList = [],
+}: {
+  equipmentList?: EquipmentOption[];
+  vehicleList?: VehicleOption[];
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Form Field State for Select Search linkage
+  const [selectedPlate, setSelectedPlate] = useState("");
+  const [equipmentType, setEquipmentType] = useState("");
+  const [category, setCategory] = useState("EARTH_MOVING");
+  const [equipmentId, setEquipmentId] = useState("");
+
+  const fleetOptions = useMemo(
+    () => buildFleetSelectOptions(equipmentList, vehicleList),
+    [equipmentList, vehicleList]
+  );
+
+  const handleFleetChange = (val: string, opt?: SelectOption) => {
+    setSelectedPlate(val);
+    if (opt?.data) {
+      setEquipmentId(opt.data.id || "");
+      // Infer category & equipmentType
+      const nameUpper = (opt.data.name || "").toUpperCase();
+      if (opt.data.type === "VEHICLE" || nameUpper.includes("TRUCK") || nameUpper.includes("HOWO") || nameUpper.includes("SINO")) {
+        setCategory("DUMP_TRUCK");
+        setEquipmentType("DUMP TRUCK");
+      } else if (nameUpper.includes("PICKUP") || nameUpper.includes("HILUX") || nameUpper.includes("PLATZ") || nameUpper.includes("MITSUBISHI")) {
+        setCategory("LIGHT_VEHICLE");
+        setEquipmentType("LIGHT VEHICLE");
+      } else {
+        setCategory("EARTH_MOVING");
+        setEquipmentType(opt.data.name || "EXCAVATOR");
+      }
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     const formData = new FormData(e.currentTarget);
+    if (equipmentId) {
+      formData.set("equipmentId", equipmentId);
+    }
 
     startTransition(async () => {
       const res = await logBreakdownReport(formData);
       if (res.success) {
         setIsOpen(false);
+        setSelectedPlate("");
+        setEquipmentType("");
+        setEquipmentId("");
       } else {
         setErrorMsg(res.message || "Failed to record breakdown.");
       }
@@ -99,6 +237,24 @@ export function LogBreakdownButton({ equipmentList }: { equipmentList: Equipment
                 </div>
               )}
 
+              {/* Equipment Searchable Select */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  Select Machine or Vehicle (Live Search) *
+                </label>
+                <SearchableSelect
+                  options={fleetOptions}
+                  value={selectedPlate}
+                  onChange={handleFleetChange}
+                  placeholder="Search machinery or vehicle by plate, code, model..."
+                  name="plateNo"
+                  required
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Search by plate number (e.g. EX-0889, 3-85965, 3-32675) or type custom plate.
+                </p>
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
@@ -106,6 +262,8 @@ export function LogBreakdownButton({ equipmentList }: { equipmentList: Equipment
                   </label>
                   <select
                     name="category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
                     required
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                   >
@@ -122,6 +280,8 @@ export function LogBreakdownButton({ equipmentList }: { equipmentList: Equipment
                   <input
                     type="text"
                     name="equipmentType"
+                    value={equipmentType}
+                    onChange={(e) => setEquipmentType(e.target.value)}
                     required
                     placeholder="e.g. EXCAVATOR, DUMP TRUCK, CARMIX"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
@@ -132,19 +292,6 @@ export function LogBreakdownButton({ equipmentList }: { equipmentList: Equipment
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Plate No / Serial No *
-                  </label>
-                  <input
-                    type="text"
-                    name="plateNo"
-                    required
-                    placeholder="e.g. EX-0889, 3-85965, 3-32675"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono uppercase"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
                     Down Date *
                   </label>
                   <input
@@ -153,6 +300,19 @@ export function LogBreakdownButton({ equipmentList }: { equipmentList: Equipment
                     required
                     defaultValue={new Date().toISOString().split("T")[0]}
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Location / Project *
+                  </label>
+                  <input
+                    type="text"
+                    name="location"
+                    required
+                    placeholder="e.g. CENTRAL, AMBO RIFFERAL, MEGA, BISHOFTU"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white uppercase"
                   />
                 </div>
               </div>
@@ -170,7 +330,7 @@ export function LogBreakdownButton({ equipmentList }: { equipmentList: Equipment
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
                     Action Taken
@@ -181,19 +341,6 @@ export function LogBreakdownButton({ equipmentList }: { equipmentList: Equipment
                     defaultValue="DOWN"
                     placeholder="DOWN / under maintenance"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Location / Project *
-                  </label>
-                  <input
-                    type="text"
-                    name="location"
-                    required
-                    placeholder="e.g. CENTRAL, AMBO RIFFERAL, MEGA, BISHOFTU"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white uppercase"
                   />
                 </div>
 
@@ -263,21 +410,22 @@ export function ResolveBreakdownModal({
     id: string;
     plateNo: string;
     equipmentType: string;
-    reasonOfDown: string;
     repairStatus: string;
+    actionTaken: string;
     location: string;
-  };
+  } | null;
   isOpen: boolean;
   onClose: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  if (!isOpen || !report) return null;
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     const formData = new FormData(e.currentTarget);
-    formData.append("id", report.id);
 
     startTransition(async () => {
       const res = await resolveBreakdownStatus(formData);
@@ -289,19 +437,22 @@ export function ResolveBreakdownModal({
     });
   };
 
-  if (!isOpen) return null;
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
-          <div>
-            <h3 className="font-bold text-slate-900 dark:text-white text-base">
-              Update Repair Status
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {report.plateNo} ({report.equipmentType}) • {report.reasonOfDown}
-            </p>
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-blue-50/50 dark:bg-blue-950/20">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-400 rounded-lg">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                Update Repair Status
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                {report.plateNo} &bull; {report.equipmentType}
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -318,6 +469,8 @@ export function ResolveBreakdownModal({
             </div>
           )}
 
+          <input type="hidden" name="id" value={report.id} />
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
               New Repair Status *
@@ -325,39 +478,38 @@ export function ResolveBreakdownModal({
             <select
               name="repairStatus"
               defaultValue={report.repairStatus}
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium"
             >
               <option value="DOWN">DOWN</option>
-              <option value="PROFORMA">PROFORMA (Awaiting Supplier Proforma)</option>
-              <option value="PURCHASE">PURCHASE (PO Dispatched)</option>
-              <option value="UNDER_MAINTENANCE">UNDER MAINTENANCE (Work in Progress)</option>
-              <option value="REPAIRED">REPAIRED (Ready & Operational)</option>
+              <option value="PROFORMA">PROFORMA (Quotation Pending)</option>
+              <option value="PURCHASE">PURCHASE (Procurement In Progress)</option>
+              <option value="UNDER_MAINTENANCE">UNDER MAINTENANCE (Being Worked On)</option>
+              <option value="REPAIRED">REPAIRED (Ready for Operation)</option>
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                Action Taken
-              </label>
-              <input
-                type="text"
-                name="actionTaken"
-                placeholder="e.g. Overhaul completed, parts fitted"
-                className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+              Updated Action Taken
+            </label>
+            <input
+              type="text"
+              name="actionTaken"
+              defaultValue={report.actionTaken}
+              placeholder="e.g. Under maintenance in Central Workshop"
+              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+            />
+          </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                Finished Date (If Complete)
-              </label>
-              <input
-                type="date"
-                name="finishedDate"
-                className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+              Finished Date (If Complete)
+            </label>
+            <input
+              type="date"
+              name="finishedDate"
+              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+            />
           </div>
 
           <div>
@@ -398,26 +550,80 @@ export function ResolveBreakdownModal({
 // -------------------------------------------------------------
 // 3. Record Spare Part Expense Modal (Daily Report 2016)
 // -------------------------------------------------------------
-export function LogSparePartExpenseButton() {
+export function LogSparePartExpenseButton({
+  equipmentList = [],
+  vehicleList = [],
+  materialList = [],
+}: {
+  equipmentList?: EquipmentOption[];
+  vehicleList?: VehicleOption[];
+  materialList?: MaterialOption[];
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Form Field State for Select Search linkage
+  const [selectedPlate, setSelectedPlate] = useState("");
+  const [equipmentType, setEquipmentType] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState("");
+  const [selectedMaterialId, setSelectedMaterialId] = useState("");
+  const [unit, setUnit] = useState("PCS");
   const [qty, setQty] = useState(1);
   const [unitCost, setUnitCost] = useState(0);
+  const [stockInfo, setStockInfo] = useState<string | null>(null);
+
+  const fleetOptions = useMemo(
+    () => buildFleetSelectOptions(equipmentList, vehicleList),
+    [equipmentList, vehicleList]
+  );
+
+  const productOptions = useMemo(
+    () => buildProductSelectOptions(materialList),
+    [materialList]
+  );
 
   const totalWithVat = Math.round(qty * unitCost * 1.15 * 100) / 100;
+
+  const handleFleetChange = (val: string, opt?: SelectOption) => {
+    setSelectedPlate(val);
+    if (opt?.data) {
+      setEquipmentType(opt.data.name || opt.data.type || "");
+    }
+  };
+
+  const handleProductChange = (val: string, opt?: SelectOption) => {
+    setSelectedProduct(val);
+    if (opt?.data) {
+      setSelectedMaterialId(opt.data.id || "");
+      if (opt.data.unit) setUnit(opt.data.unit.toUpperCase());
+      if (opt.data.unitCost) setUnitCost(Number(opt.data.unitCost));
+      setStockInfo(`Available Stock: ${opt.data.quantityOnHand} ${opt.data.unit}`);
+    } else {
+      setSelectedMaterialId("");
+      setStockInfo(null);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     const formData = new FormData(e.currentTarget);
     formData.set("totalCostWithVat", String(totalWithVat));
+    if (selectedMaterialId) {
+      formData.set("materialId", selectedMaterialId);
+    }
 
     startTransition(async () => {
       const res = await logSparePartExpense(formData);
       if (res.success) {
         setIsOpen(false);
+        setSelectedPlate("");
+        setEquipmentType("");
+        setSelectedProduct("");
+        setSelectedMaterialId("");
+        setQty(1);
+        setUnitCost(0);
       } else {
         setErrorMsg(res.message || "Failed to record spare part expense.");
       }
@@ -466,20 +672,22 @@ export function LogSparePartExpenseButton() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Equipment / Vehicle Plate No *
-                  </label>
-                  <input
-                    type="text"
-                    name="equipmentPlate"
-                    required
-                    placeholder="e.g. 3-50327, 3-A44801, EX-0601"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono uppercase"
-                  />
-                </div>
+              {/* Equipment Searchable Select */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  Target Equipment / Vehicle (Live Search) *
+                </label>
+                <SearchableSelect
+                  options={fleetOptions}
+                  value={selectedPlate}
+                  onChange={handleFleetChange}
+                  placeholder="Search fleet by plate number or model..."
+                  name="equipmentPlate"
+                  required
+                />
+              </div>
 
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
                     Equipment Type *
@@ -487,79 +695,81 @@ export function LogSparePartExpenseButton() {
                   <input
                     type="text"
                     name="equipmentType"
+                    value={equipmentType}
+                    onChange={(e) => setEquipmentType(e.target.value)}
                     required
-                    placeholder="e.g. sino truck, toyota pickup, EXCAVATOR"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Spare Part Name / Service Performed *
-                </label>
-                <input
-                  type="text"
-                  name="sparePartName"
-                  required
-                  placeholder="e.g. CLUTCH BOOSTER, WHEEL BOLT, PISTON STD, HYDRAULIC OIL TOPUP"
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Purchase Order (PO No)
-                  </label>
-                  <input
-                    type="text"
-                    name="poNo"
-                    placeholder="e.g. POEQ/16/00006"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono uppercase"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Unit
-                  </label>
-                  <input
-                    type="text"
-                    name="unit"
-                    defaultValue="PCS"
-                    placeholder="PCS / LIT / SET"
+                    placeholder="e.g. SINO TRUCK, EXCAVATOR, PICK UP"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white uppercase"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Date *
+                    PO Number (Optional)
                   </label>
                   <input
-                    type="date"
-                    name="expenseDate"
-                    required
-                    defaultValue={new Date().toISOString().split("T")[0]}
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    type="text"
+                    name="poNo"
+                    placeholder="e.g. EQ-MPR000035, POEQ/16/00008"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono uppercase"
                   />
                 </div>
               </div>
 
+              {/* Product / Spare Part Searchable Select */}
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase">
+                    Select Spare Part / Product (Live Search) *
+                  </label>
+                  {stockInfo && (
+                    <span className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                      {stockInfo}
+                    </span>
+                  )}
+                </div>
+                <SearchableSelect
+                  options={productOptions}
+                  value={selectedProduct}
+                  onChange={handleProductChange}
+                  placeholder="Search spare parts catalog by name, code or category..."
+                  name="sparePartName"
+                  required
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Select from catalog or type custom part / repair service name.
+                </p>
+              </div>
+
               <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Unit *
+                  </label>
+                  <input
+                    type="text"
+                    name="unit"
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    required
+                    placeholder="pcs, LIT, SET, ASSY"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white uppercase font-mono"
+                  />
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
                     Quantity *
                   </label>
                   <input
                     type="number"
-                    step="0.01"
                     name="quantity"
-                    required
+                    min="1"
+                    step="1"
                     value={qty}
-                    onChange={(e) => setQty(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+                    onChange={(e) => setQty(Number(e.target.value) || 1)}
+                    required
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
                   />
                 </div>
 
@@ -571,34 +781,61 @@ export function LogSparePartExpenseButton() {
                     type="number"
                     step="0.01"
                     name="unitCost"
-                    required
                     value={unitCost}
-                    onChange={(e) => setUnitCost(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+                    onChange={(e) => setUnitCost(Number(e.target.value) || 0)}
+                    required
+                    placeholder="e.g. 1956.52"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono font-bold"
+                  />
+                </div>
+              </div>
+
+              {/* VAT & Total Auto-Calculation Display */}
+              <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-lg border border-emerald-200 dark:border-emerald-800 flex justify-between items-center text-xs">
+                <div>
+                  <span className="text-slate-600 dark:text-slate-400 block font-medium">
+                    Base Subtotal: ETB {(qty * unitCost).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
+                    Standard VAT (15%): ETB {(qty * unitCost * 0.15).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 uppercase font-bold block">
+                    Total with VAT
+                  </span>
+                  <span className="text-lg font-black font-mono text-emerald-700 dark:text-emerald-300">
+                    ETB {totalWithVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Supplier / Workshop *
+                  </label>
+                  <input
+                    type="text"
+                    name="supplier"
+                    required
+                    placeholder="e.g. Kasma Engineering, Abiye Eshetu, Paulo"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Total with 15% VAT
+                    Expense Date *
                   </label>
-                  <div className="px-3 py-2 text-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                    ETB {totalWithVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                  </div>
+                  <input
+                    type="date"
+                    name="expenseDate"
+                    required
+                    defaultValue={new Date().toISOString().split("T")[0]}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                  />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Supplier / Workshop Vendor *
-                </label>
-                <input
-                  type="text"
-                  name="supplier"
-                  required
-                  placeholder="e.g. KASMA ENGI, abiye eshetu, JS CONST., PAULO"
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                />
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
@@ -629,20 +866,62 @@ export function LogSparePartExpenseButton() {
 // -------------------------------------------------------------
 // 4. Create Maintenance Requisition Modal (OF/TNT/EAMD/018)
 // -------------------------------------------------------------
-export function CreateMaintenanceRequisitionButton() {
+export function CreateMaintenanceRequisitionButton({
+  equipmentList = [],
+  vehicleList = [],
+  materialList = [],
+}: {
+  equipmentList?: EquipmentOption[];
+  vehicleList?: VehicleOption[];
+  materialList?: MaterialOption[];
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [selectedPlate, setSelectedPlate] = useState("");
+  const [equipmentType, setEquipmentType] = useState("");
+  const [equipmentId, setEquipmentId] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState("");
+
+  const fleetOptions = useMemo(
+    () => buildFleetSelectOptions(equipmentList, vehicleList),
+    [equipmentList, vehicleList]
+  );
+
+  const productOptions = useMemo(
+    () => buildProductSelectOptions(materialList),
+    [materialList]
+  );
+
+  const handleFleetChange = (val: string, opt?: SelectOption) => {
+    setSelectedPlate(val);
+    if (opt?.data) {
+      setEquipmentId(opt.data.id || "");
+      setEquipmentType(opt.data.name || opt.data.type || "");
+    }
+  };
+
+  const handleProductChange = (val: string) => {
+    setSelectedProduct(val);
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     const formData = new FormData(e.currentTarget);
+    if (equipmentId) {
+      formData.set("equipmentId", equipmentId);
+    }
 
     startTransition(async () => {
       const res = await createMaintenanceRequisition(formData);
       if (res.success) {
         setIsOpen(false);
+        setSelectedPlate("");
+        setEquipmentType("");
+        setEquipmentId("");
+        setSelectedProduct("");
       } else {
         setErrorMsg(res.message || "Failed to create maintenance requisition.");
       }
@@ -691,6 +970,21 @@ export function CreateMaintenanceRequisitionButton() {
                 </div>
               )}
 
+              {/* Equipment Searchable Select */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  Machinery / Vehicle Plate (Live Search) *
+                </label>
+                <SearchableSelect
+                  options={fleetOptions}
+                  value={selectedPlate}
+                  onChange={handleFleetChange}
+                  placeholder="Search fleet by plate or machine code..."
+                  name="plateOrCode"
+                  required
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
@@ -711,6 +1005,8 @@ export function CreateMaintenanceRequisitionButton() {
                   <input
                     type="text"
                     name="equipmentType"
+                    value={equipmentType}
+                    onChange={(e) => setEquipmentType(e.target.value)}
                     required
                     placeholder="e.g. EXCAVATOR, LOADER, DUMP TRUCK"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
@@ -718,80 +1014,69 @@ export function CreateMaintenanceRequisitionButton() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Plate / Code (የመለያ ቁጥር / ታርጋ ቁጥር) *
-                  </label>
-                  <input
-                    type="text"
-                    name="plateOrCode"
-                    required
-                    placeholder="e.g. EX-0601, 3-85965"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono uppercase"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  Odometer / SMU (የመሣሪያው ኪ.ሜ/ሠዓት)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  name="meterReading"
+                  placeholder="e.g. 6420.5"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
+                />
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Odometer / SMU (የመሣሪያው ኪ.ሜ/ሠዓት)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    name="meterReading"
-                    placeholder="e.g. 6420.5"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
-                  />
-                </div>
+              {/* Spare Part / Assembly Hint Searchable Select */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  Suspected Defective Part / Subassembly (Product Catalog)
+                </label>
+                <SearchableSelect
+                  options={productOptions}
+                  value={selectedProduct}
+                  onChange={handleProductChange}
+                  placeholder="Select part from catalog to reference in scope..."
+                  allowCustom={true}
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Required Maintenance / እንዲጠገን የተፈለገው *
+                  Required Maintenance Scope (እንዲጠገን የተፈለገው የብልሽት ዓይነት) *
                 </label>
                 <textarea
                   name="requiredMaintenance"
                   required
                   rows={3}
-                  placeholder="Describe defects observed by operator or driver..."
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium"
+                  defaultValue={selectedProduct ? `Inspection, diagnosis and replacement for ${selectedProduct}.` : ""}
+                  key={selectedProduct}
+                  placeholder="Detail operator failure observation, engine knocking, hydraulic fluid leakage, or brake loss..."
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Driver / Operator (የሾፌር ስም)
+                    Operator / Driver (የሾፌር/ኦፕሬተር ስም)
                   </label>
                   <input
                     type="text"
                     name="driverOrOperatorName"
-                    placeholder="Full Name"
+                    placeholder="e.g. Kebede Alemu"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Verified By (ያረጋገጠው ስም)
+                    Mechanic / Technician
                   </label>
                   <input
                     type="text"
-                    name="verifiedByName"
-                    placeholder="Site Inspector / Mechanic"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Approved By (ያጸደቀው ስም)
-                  </label>
-                  <input
-                    type="text"
-                    name="approvedByName"
-                    placeholder="Resident Engineer"
+                    name="mechanicName"
+                    placeholder="e.g. Lead Mechanic Tadesse"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                   />
                 </div>
@@ -811,7 +1096,7 @@ export function CreateMaintenanceRequisitionButton() {
                   className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm disabled:opacity-50"
                 >
                   {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Submit Requisition
+                  Issue Requisition
                 </button>
               </div>
             </form>
@@ -825,10 +1110,29 @@ export function CreateMaintenanceRequisitionButton() {
 // -------------------------------------------------------------
 // 5. Checkout Workshop Tool Modal (OF/TNT/EAMD/025)
 // -------------------------------------------------------------
-export function CheckoutToolButton() {
+export function CheckoutToolButton({
+  materialList = [],
+}: {
+  materialList?: MaterialOption[];
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [selectedToolName, setSelectedToolName] = useState("");
+  const [toolCode, setToolCode] = useState("");
+
+  const toolOptions = useMemo(() => {
+    // Show tools, hardware and all materials
+    return buildProductSelectOptions(materialList);
+  }, [materialList]);
+
+  const handleToolChange = (val: string, opt?: SelectOption) => {
+    setSelectedToolName(val);
+    if (opt?.data) {
+      setToolCode(opt.data.code || "");
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -839,6 +1143,8 @@ export function CheckoutToolButton() {
       const res = await checkoutWorkshopTool(formData);
       if (res.success) {
         setIsOpen(false);
+        setSelectedToolName("");
+        setToolCode("");
       } else {
         setErrorMsg(res.message || "Failed to checkout tool.");
       }
@@ -900,20 +1206,22 @@ export function CheckoutToolButton() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Tool Type / የመሣሪያው ዓይነት *
-                  </label>
-                  <input
-                    type="text"
-                    name="toolType"
-                    required
-                    placeholder="e.g. 1-inch Impact Wrench, Torque Multiplier, Pin Pusher"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium"
-                  />
-                </div>
+              {/* Tool Searchable Select */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  Select Workshop Tool or Equipment (Live Search) *
+                </label>
+                <SearchableSelect
+                  options={toolOptions}
+                  value={selectedToolName}
+                  onChange={handleToolChange}
+                  placeholder="Search tool by name or code..."
+                  name="toolType"
+                  required
+                />
+              </div>
 
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
                     Tool Asset Code (Optional)
@@ -921,34 +1229,35 @@ export function CheckoutToolButton() {
                   <input
                     type="text"
                     name="toolCode"
-                    placeholder="e.g. TL-IW-001"
+                    value={toolCode}
+                    onChange={(e) => setToolCode(e.target.value)}
+                    placeholder="e.g. TL-IMP-001, TOOL-TRQ-001"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono uppercase"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Borrower / Mechanic (የወሰደው ሠራተኛ) *
+                  </label>
+                  <input
+                    type="text"
+                    name="recipientEmployee"
+                    required
+                    placeholder="e.g. Tadesse Bekele"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Recipient Employee / የወሰደው ሠራተኛ *
+                  Inspection / Checkout Condition Remarks
                 </label>
                 <input
                   type="text"
-                  name="recipientEmployee"
-                  required
-                  placeholder="e.g. Getachew Assefa (Heavy Mechanic)"
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Checkout / Borrowed Date *
-                </label>
-                <input
-                  type="date"
-                  name="borrowedDate"
-                  required
-                  defaultValue={new Date().toISOString().split("T")[0]}
+                  name="inspectionRemarks"
+                  defaultValue="Issued in good working condition."
                   className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                 />
               </div>
@@ -967,7 +1276,7 @@ export function CheckoutToolButton() {
                   className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm disabled:opacity-50"
                 >
                   {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Checkout Tool
+                  Confirm Checkout
                 </button>
               </div>
             </form>
@@ -979,18 +1288,22 @@ export function CheckoutToolButton() {
 }
 
 // -------------------------------------------------------------
-// 6. Return Tool Action Button
+// 6. Return Workshop Tool Modal
 // -------------------------------------------------------------
 export function ReturnToolButton({ toolId }: { toolId: string }) {
   const [isPending, startTransition] = useTransition();
 
   const handleReturn = () => {
+    if (!confirm("Confirm return of this tool to workshop custody?")) return;
     const formData = new FormData();
-    formData.append("id", toolId);
-    formData.append("status", "RETURNED");
+    formData.set("id", toolId);
+    formData.set("inspectionRemarks", "Returned and inspected in good condition.");
 
     startTransition(async () => {
-      await returnWorkshopTool(formData);
+      const res = await returnWorkshopTool(formData);
+      if (!res.success) {
+        alert(res.message || "Failed to process tool return.");
+      }
     });
   };
 
@@ -998,31 +1311,60 @@ export function ReturnToolButton({ toolId }: { toolId: string }) {
     <button
       onClick={handleReturn}
       disabled={isPending}
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-md transition-colors disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition disabled:opacity-50"
     >
       {isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
-      Mark Returned
+      Return
     </button>
   );
 }
 
 // -------------------------------------------------------------
-// 7. Create External Repair Order (OF/TNT/EAMD/022)
+// 7. Create External Repair Order Modal (OF/TNT/EAMD/022)
 // -------------------------------------------------------------
-export function CreateExternalRepairOrderButton() {
+export function CreateExternalRepairOrderButton({
+  equipmentList = [],
+  vehicleList = [],
+}: {
+  equipmentList?: EquipmentOption[];
+  vehicleList?: VehicleOption[];
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [selectedPlate, setSelectedPlate] = useState("");
+  const [equipmentType, setEquipmentType] = useState("");
+  const [equipmentId, setEquipmentId] = useState("");
+
+  const fleetOptions = useMemo(
+    () => buildFleetSelectOptions(equipmentList, vehicleList),
+    [equipmentList, vehicleList]
+  );
+
+  const handleFleetChange = (val: string, opt?: SelectOption) => {
+    setSelectedPlate(val);
+    if (opt?.data) {
+      setEquipmentId(opt.data.id || "");
+      setEquipmentType(opt.data.name || opt.data.type || "");
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMsg(null);
     const formData = new FormData(e.currentTarget);
+    if (equipmentId) {
+      formData.set("equipmentId", equipmentId);
+    }
 
     startTransition(async () => {
       const res = await createExternalRepairOrder(formData);
       if (res.success) {
         setIsOpen(false);
+        setSelectedPlate("");
+        setEquipmentType("");
+        setEquipmentId("");
       } else {
         setErrorMsg(res.message || "Failed to create external repair order.");
       }
@@ -1071,6 +1413,21 @@ export function CreateExternalRepairOrderButton() {
                 </div>
               )}
 
+              {/* Equipment Searchable Select */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  Machine or Vehicle for External Repair (Live Search) *
+                </label>
+                <SearchableSelect
+                  options={fleetOptions}
+                  value={selectedPlate}
+                  onChange={handleFleetChange}
+                  placeholder="Search fleet by plate number or code..."
+                  name="plateOrSn"
+                  required
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
@@ -1078,89 +1435,39 @@ export function CreateExternalRepairOrderButton() {
                   </label>
                   <input
                     type="text"
-                    name="outsourceGarageName"
+                    name="outsourceGarage"
                     required
-                    placeholder="e.g. MOENCO Workshop, Nyala Motors, KASMA Engineering"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    placeholder="e.g. MOENCO Workshop, Kasma Engineering, Paulo Diesel"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Addressed To (Recipient)
+                    Equipment Type *
                   </label>
                   <input
                     type="text"
-                    name="recipient"
-                    defaultValue="Service Manager"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Plate Number / Code *
-                  </label>
-                  <input
-                    type="text"
-                    name="plateNo"
+                    name="equipmentType"
+                    value={equipmentType}
+                    onChange={(e) => setEquipmentType(e.target.value)}
                     required
-                    placeholder="e.g. 3-85963, EX-0601"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono uppercase"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Make and Model
-                  </label>
-                  <input
-                    type="text"
-                    name="makeAndModel"
-                    placeholder="e.g. Iveco Trakker 380, CAT 320D"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Engine Number
-                  </label>
-                  <input
-                    type="text"
-                    name="engineNo"
-                    placeholder="e.g. F3BEE0681B"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Chassis Number
-                  </label>
-                  <input
-                    type="text"
-                    name="chassisNo"
-                    placeholder="e.g. WJME380A900123"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
+                    placeholder="e.g. EXCAVATOR, DUMP TRUCK"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white uppercase"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Maintenance Scope / የተጠየቀው የጥገና ዝርዝር *
+                  Specialized External Repair Work Description *
                 </label>
                 <textarea
-                  name="maintenanceScope"
+                  name="workDescription"
                   required
-                  rows={3}
-                  placeholder="Detail outsourced repair instructions (e.g. Injector pump calibration, crankshaft grinding, lathe line boring)..."
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium"
+                  rows={2}
+                  placeholder="e.g. Cylinder block line boring, hydraulic pump bench test and recalibration, injector testing..."
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -1173,57 +1480,20 @@ export function CreateExternalRepairOrderButton() {
                     type="number"
                     step="0.01"
                     name="estimatedCost"
-                    placeholder="e.g. 45000"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
+                    defaultValue="0"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono font-bold"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Requested By
+                    Order Date
                   </label>
                   <input
-                    type="text"
-                    name="requestedBy"
-                    placeholder="Workshop Foreman"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Approved By
-                  </label>
-                  <input
-                    type="text"
-                    name="approvedBy"
-                    placeholder="EAMD Head"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Inspected By
-                  </label>
-                  <input
-                    type="text"
-                    name="inspectedBy"
-                    placeholder="QC Inspector"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Authorized By
-                  </label>
-                  <input
-                    type="text"
-                    name="authorizedBy"
-                    placeholder="Operation Manager"
+                    type="date"
+                    name="orderDate"
+                    required
+                    defaultValue={new Date().toISOString().split("T")[0]}
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                   />
                 </div>
@@ -1255,12 +1525,65 @@ export function CreateExternalRepairOrderButton() {
 }
 
 // -------------------------------------------------------------
-// 8. Create Cannibalization Request (OF/TNT/EAMD/027)
+// 8. Create Cannibalization Request Modal (OF/TNT/EAMD/027)
 // -------------------------------------------------------------
-export function CreateCannibalizationRequestButton() {
+export function CreateCannibalizationRequestButton({
+  equipmentList = [],
+  vehicleList = [],
+  materialList = [],
+}: {
+  equipmentList?: EquipmentOption[];
+  vehicleList?: VehicleOption[];
+  materialList?: MaterialOption[];
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Donor & Recipient state
+  const [donorPlate, setDonorPlate] = useState("");
+  const [donorType, setDonorType] = useState("");
+  const [recipientPlate, setRecipientPlate] = useState("");
+  const [recipientType, setRecipientType] = useState("");
+
+  // Spare Part state
+  const [partName, setPartName] = useState("");
+  const [partNo, setPartNo] = useState("");
+  const [unit, setUnit] = useState("PCS");
+  const [estimatedPrice, setEstimatedPrice] = useState(0);
+
+  const fleetOptions = useMemo(
+    () => buildFleetSelectOptions(equipmentList, vehicleList),
+    [equipmentList, vehicleList]
+  );
+
+  const productOptions = useMemo(
+    () => buildProductSelectOptions(materialList),
+    [materialList]
+  );
+
+  const handleDonorChange = (val: string, opt?: SelectOption) => {
+    setDonorPlate(val);
+    if (opt?.data) {
+      setDonorType(opt.data.name || opt.data.type || "");
+    }
+  };
+
+  const handleRecipientChange = (val: string, opt?: SelectOption) => {
+    setRecipientPlate(val);
+    if (opt?.data) {
+      setRecipientType(opt.data.name || opt.data.type || "");
+    }
+  };
+
+  const handleProductChange = (val: string, opt?: SelectOption) => {
+    setPartName(val);
+    if (opt?.data) {
+      setPartNo(opt.data.partNumber || opt.data.code || "");
+      if (opt.data.unit) setUnit(opt.data.unit.toUpperCase());
+      if (opt.data.unitCost) setEstimatedPrice(Number(opt.data.unitCost));
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -1271,6 +1594,12 @@ export function CreateCannibalizationRequestButton() {
       const res = await createCannibalizationRequest(formData);
       if (res.success) {
         setIsOpen(false);
+        setDonorPlate("");
+        setDonorType("");
+        setRecipientPlate("");
+        setRecipientType("");
+        setPartName("");
+        setPartNo("");
       } else {
         setErrorMsg(res.message || "Failed to record cannibalization request.");
       }
@@ -1322,9 +1651,22 @@ export function CreateCannibalizationRequestButton() {
               {/* Donor Equipment (From) */}
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3">
                 <h4 className="text-xs font-bold uppercase text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
-                  <ShieldAlert className="w-3.5 h-3.5" /> From Donor Machine (ዕቃው የሚወሰድበት)
+                  <ShieldAlert className="w-3.5 h-3.5" /> From Donor Machine (ዕቃው የሚወሰድበት ማሽን)
                 </h4>
-                <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Select Donor Machine (Live Search) *
+                  </label>
+                  <SearchableSelect
+                    options={fleetOptions}
+                    value={donorPlate}
+                    onChange={handleDonorChange}
+                    placeholder="Search donor equipment by plate or model..."
+                    name="fromPlateNo"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
                       Type *
@@ -1332,6 +1674,8 @@ export function CreateCannibalizationRequestButton() {
                     <input
                       type="text"
                       name="fromEquipmentType"
+                      value={donorType}
+                      onChange={(e) => setDonorType(e.target.value)}
                       required
                       placeholder="e.g. EXCAVATOR"
                       className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg"
@@ -1339,36 +1683,37 @@ export function CreateCannibalizationRequestButton() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                      Plate / Serial No *
-                    </label>
-                    <input
-                      type="text"
-                      name="fromPlateNo"
-                      required
-                      placeholder="e.g. EX-0889"
-                      className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg font-mono uppercase"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                      Assigned Site
+                      Current Site
                     </label>
                     <input
                       type="text"
                       name="fromAssignedSite"
-                      placeholder="e.g. CENTRAL YARD"
+                      placeholder="e.g. Central Yard"
                       className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Recipient Equipment (To) */}
+              {/* Target Equipment (To) */}
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3">
                 <h4 className="text-xs font-bold uppercase text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                  <ArrowRight className="w-3.5 h-3.5" /> To Target Machine (ዕቃው የሚገጠምለት)
+                  <ArrowRight className="w-3.5 h-3.5" /> To Recipient Machine (ዕቃው የሚገጠምበት ማሽን)
                 </h4>
-                <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Select Recipient Machine (Live Search) *
+                  </label>
+                  <SearchableSelect
+                    options={fleetOptions}
+                    value={recipientPlate}
+                    onChange={handleRecipientChange}
+                    placeholder="Search recipient equipment by plate or model..."
+                    name="toPlateNo"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
                       Type *
@@ -1376,32 +1721,95 @@ export function CreateCannibalizationRequestButton() {
                     <input
                       type="text"
                       name="toEquipmentType"
+                      value={recipientType}
+                      onChange={(e) => setRecipientType(e.target.value)}
                       required
-                      placeholder="e.g. EXCAVATOR"
+                      placeholder="e.g. DUMP TRUCK"
                       className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                      Plate / Serial No *
-                    </label>
-                    <input
-                      type="text"
-                      name="toPlateNo"
-                      required
-                      placeholder="e.g. EX-0601"
-                      className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg font-mono uppercase"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                      Assigned Site
+                      Operational Site
                     </label>
                     <input
                       type="text"
                       name="toAssignedSite"
-                      placeholder="e.g. AMBO RIFFERAL PROJECT"
+                      placeholder="e.g. Ambo Project"
                       className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Transferred Part / Assembly Searchable Select */}
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3">
+                <h4 className="text-xs font-bold uppercase text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5" /> Transferred Spare Part / Subassembly
+                </h4>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Select Part from Catalog (Live Search) *
+                  </label>
+                  <SearchableSelect
+                    options={productOptions}
+                    value={partName}
+                    onChange={handleProductChange}
+                    placeholder="Search part name or part number..."
+                    name="partName"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                      Part No
+                    </label>
+                    <input
+                      type="text"
+                      name="partNo"
+                      value={partNo}
+                      onChange={(e) => setPartNo(e.target.value)}
+                      placeholder="e.g. 1R-0716"
+                      className="w-full px-2 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                      Qty *
+                    </label>
+                    <input
+                      type="number"
+                      name="quantity"
+                      min="1"
+                      defaultValue="1"
+                      required
+                      className="w-full px-2 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                      Unit
+                    </label>
+                    <input
+                      type="text"
+                      name="unit"
+                      value={unit}
+                      onChange={(e) => setUnit(e.target.value)}
+                      className="w-full px-2 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg font-mono uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                      Est. Price (ETB)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      name="estimatedPrice"
+                      value={estimatedPrice}
+                      onChange={(e) => setEstimatedPrice(Number(e.target.value) || 0)}
+                      className="w-full px-2 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg font-mono font-bold"
                     />
                   </div>
                 </div>
@@ -1409,53 +1817,15 @@ export function CreateCannibalizationRequestButton() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Parts To Be Cannibalized / የተወሰዱ ዕቃዎች *
-                </label>
-                <textarea
-                  name="partsListJson"
-                  required
-                  rows={2}
-                  placeholder="e.g. 1pc Hydraulic Main Pump, 2pcs Solenoid Valves"
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Emergency Operational Justification / ምክንያቱ *
+                  Technical Justification (ምክንያት) *
                 </label>
                 <textarea
                   name="reasonOfCannibalization"
                   required
                   rows={2}
-                  placeholder="e.g. High-priority earthwork deadline at Ambo site while donor machine is in scheduled major engine overhaul."
+                  placeholder="Explain why part transfer is urgently required (e.g. concrete pour deadline, road section stoppage)..."
                   className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                 />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Requested By Name
-                  </label>
-                  <input
-                    type="text"
-                    name="requestedByName"
-                    placeholder="Site Master Mechanic"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Approved By (EAMD Head)
-                  </label>
-                  <input
-                    type="text"
-                    name="approvedByName"
-                    placeholder="Chief Equipment Division Manager"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
@@ -1484,12 +1854,50 @@ export function CreateCannibalizationRequestButton() {
 }
 
 // -------------------------------------------------------------
-// 9. Create PM Schedule Entry (OF/TNT/EAMD/074)
+// 9. Create Preventive Maintenance Schedule Modal (OF/TNT/EAMD/074)
 // -------------------------------------------------------------
-export function CreatePMScheduleEntryButton() {
+export function CreatePMScheduleEntryButton({
+  equipmentList = [],
+  vehicleList = [],
+}: {
+  equipmentList?: EquipmentOption[];
+  vehicleList?: VehicleOption[];
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [selectedPlate, setSelectedPlate] = useState("");
+  const [equipmentType, setEquipmentType] = useState("");
+  const [make, setMake] = useState("");
+  const [model, setModel] = useState("");
+  const [scheduleCategory, setScheduleCategory] = useState("EARTH_MOVING_MACHINE");
+
+  const fleetOptions = useMemo(
+    () => buildFleetSelectOptions(equipmentList, vehicleList),
+    [equipmentList, vehicleList]
+  );
+
+  const handleFleetChange = (val: string, opt?: SelectOption) => {
+    setSelectedPlate(val);
+    if (opt?.data) {
+      setEquipmentType(opt.data.name || opt.data.type || "");
+      const nameUpper = (opt.data.name || "").toUpperCase();
+      if (opt.data.type === "VEHICLE" || nameUpper.includes("TRUCK")) {
+        setScheduleCategory("TRUCKS");
+        setMake("Sinotruk");
+        setModel(opt.data.name || "Howo 371");
+      } else if (nameUpper.includes("PICKUP") || nameUpper.includes("PLATZ")) {
+        setScheduleCategory("LIGHT_VEHICLES");
+        setMake("Toyota");
+        setModel(opt.data.name || "Hilux");
+      } else {
+        setScheduleCategory("EARTH_MOVING_MACHINE");
+        setMake("Caterpillar");
+        setModel(opt.data.name || "320D");
+      }
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -1500,6 +1908,10 @@ export function CreatePMScheduleEntryButton() {
       const res = await createPMScheduleEntry(formData);
       if (res.success) {
         setIsOpen(false);
+        setSelectedPlate("");
+        setEquipmentType("");
+        setMake("");
+        setModel("");
       } else {
         setErrorMsg(res.message || "Failed to create PM schedule entry.");
       }
@@ -1548,7 +1960,39 @@ export function CreatePMScheduleEntryButton() {
                 </div>
               )}
 
+              {/* Machine Searchable Select */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  Select Machine or Vehicle (Live Search) *
+                </label>
+                <SearchableSelect
+                  options={fleetOptions}
+                  value={selectedPlate}
+                  onChange={handleFleetChange}
+                  placeholder="Search machinery or vehicle by plate, code, model..."
+                  name="plateOrSerialNo"
+                  required
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    PM Category *
+                  </label>
+                  <select
+                    name="scheduleCategory"
+                    value={scheduleCategory}
+                    onChange={(e) => setScheduleCategory(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                  >
+                    <option value="EARTH_MOVING_MACHINE">EARTH MOVING MACHINE</option>
+                    <option value="TRUCKS">DUMP TRUCKS & HEAVY VEHICLES</option>
+                    <option value="LIGHT_VEHICLES">LIGHT VEHICLES & PICKUPS</option>
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
                     Equipment Type *
@@ -1556,22 +2000,11 @@ export function CreatePMScheduleEntryButton() {
                   <input
                     type="text"
                     name="equipmentType"
+                    value={equipmentType}
+                    onChange={(e) => setEquipmentType(e.target.value)}
                     required
                     placeholder="e.g. EXCAVATOR, DUMP TRUCK, LOADER"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Plate / Serial No *
-                  </label>
-                  <input
-                    type="text"
-                    name="plateOrSerialNo"
-                    required
-                    placeholder="e.g. EX-0601, 3-85965"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono uppercase"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white uppercase"
                   />
                 </div>
               </div>
@@ -1584,7 +2017,9 @@ export function CreatePMScheduleEntryButton() {
                   <input
                     type="text"
                     name="make"
-                    placeholder="e.g. CAT, Komatsu, Sinotruk"
+                    value={make}
+                    onChange={(e) => setMake(e.target.value)}
+                    placeholder="e.g. CAT, KOMATSU, HOWO"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                   />
                 </div>
@@ -1596,50 +2031,68 @@ export function CreatePMScheduleEntryButton() {
                   <input
                     type="text"
                     name="model"
-                    placeholder="e.g. 320D, Howo 371"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder="e.g. 320D, PC200-8"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Current Location / Site
+                    Project / Location
                   </label>
                   <input
                     type="text"
                     name="location"
-                    placeholder="e.g. AMBO RIFFERAL, KALITY"
+                    placeholder="e.g. Central Yard, Ambo"
                     className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Current Reading (Hours/KM) *
+                    Last Service Reading (Hours/KM)
                   </label>
                   <input
                     type="number"
                     step="0.1"
-                    name="currentReading"
-                    required
-                    placeholder="e.g. 5240"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono font-bold"
+                    name="lastServiceReading"
+                    defaultValue="0"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Next Service Reading *
+                    Last Service Type
+                  </label>
+                  <select
+                    name="lastServiceType"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                  >
+                    <option value="A">Cycle A (250h / Engine Oil & Filters)</option>
+                    <option value="B">Cycle B (500h / Fuel & Hydraulic Filters)</option>
+                    <option value="C">Cycle C (1000h / Full Transmission & Drivetrain)</option>
+                    <option value="D">Cycle D (2000h / Major Comprehensive Overhaul)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Next Due Reading (Hours/KM) *
                   </label>
                   <input
                     type="number"
                     step="0.1"
                     name="nextServiceReading"
                     required
-                    placeholder="e.g. 5250"
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono font-bold text-teal-600 dark:text-teal-400"
+                    placeholder="e.g. 250"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono font-bold"
                   />
                 </div>
 
@@ -1650,30 +2103,45 @@ export function CreatePMScheduleEntryButton() {
                   <select
                     name="nextServiceType"
                     required
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
                   >
-                    <option value="A">Service A (250 Hours)</option>
-                    <option value="B">Service B (500 Hours)</option>
-                    <option value="C">Service C (1,000 Hours)</option>
-                    <option value="D">Service D (2,000 Hours Major)</option>
-                    <option value="A2">Service A2 (250 Hours Followup)</option>
-                    <option value="B2">Service B2 (500 Hours Followup)</option>
-                    <option value="C2">Service C2 (1,000 Hours Followup)</option>
-                    <option value="D2">Service D2 (2,000 Hours Followup)</option>
+                    <option value="A">Cycle A (250h - Engine Oil & Filter)</option>
+                    <option value="B">Cycle B (500h - Fuel & Hyd. Filters)</option>
+                    <option value="C">Cycle C (1000h - Transmission & Final Drive)</option>
+                    <option value="D">Cycle D (2000h - Major System Overhaul)</option>
+                    <option value="A2">Cycle A2 (2250h Service)</option>
+                    <option value="B2">Cycle B2 (2500h Service)</option>
+                    <option value="C2">Cycle C2 (3000h Service)</option>
+                    <option value="D2">Cycle D2 (4000h Major Service)</option>
                   </select>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Remarks / Maintenance Notes
-                </label>
-                <textarea
-                  name="remarks"
-                  rows={2}
-                  placeholder="e.g. Oil filter and fuel water separator scheduled for change."
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Current Engine Meter Reading (Hours/KM)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    name="currentReading"
+                    defaultValue="0"
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Current Reading Date
+                  </label>
+                  <input
+                    type="date"
+                    name="currentReadingDate"
+                    defaultValue={new Date().toISOString().split("T")[0]}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
@@ -1690,7 +2158,7 @@ export function CreatePMScheduleEntryButton() {
                   className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm disabled:opacity-50"
                 >
                   {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Save PM Schedule
+                  Save Schedule Entry
                 </button>
               </div>
             </form>

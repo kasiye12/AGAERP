@@ -248,6 +248,9 @@ export interface EquipmentOption {
   id: string;
   name: string;
   code: string;
+  plateNumber?: string | null;
+  category?: string;
+  status?: string;
   ownershipRole?: "OWNED" | "HIRED_IN" | "HIRED_OUT";
   activeAgreementNo?: string | null;
   vendorOrCustomerName?: string | null;
@@ -257,12 +260,18 @@ export interface VehicleOption {
   id: string;
   plateNumber: string;
   model: string;
+  make?: string;
+  status?: string;
 }
 
 export interface MaterialOption {
   id: string;
+  code?: string;
   name: string;
+  category?: string;
   unit: string;
+  unitCost?: number;
+  partNumber?: string | null;
   quantityOnHand: number;
 }
 
@@ -1660,7 +1669,7 @@ export default function MaintenanceClientView({
                   <FileText className="w-3.5 h-3.5" />
                   Official Printable Report (OF-030)
                 </Link>
-                <LogBreakdownButton equipmentList={equipmentList} />
+                <LogBreakdownButton equipmentList={equipmentList} vehicleList={vehicleList} />
               </div>
             </div>
 
@@ -1823,7 +1832,11 @@ export default function MaintenanceClientView({
                   <Download className="w-3.5 h-3.5" />
                   Export Ledger (CSV)
                 </button>
-                <LogSparePartExpenseButton />
+                <LogSparePartExpenseButton
+                  equipmentList={equipmentList}
+                  vehicleList={vehicleList}
+                  materialList={materialList}
+                />
               </div>
             </div>
 
@@ -1928,7 +1941,10 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <CreatePMScheduleEntryButton />
+                <CreatePMScheduleEntryButton
+                  equipmentList={equipmentList}
+                  vehicleList={vehicleList}
+                />
               </div>
             </div>
 
@@ -2032,7 +2048,11 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <CreateMaintenanceRequisitionButton />
+                <CreateMaintenanceRequisitionButton
+                  equipmentList={equipmentList}
+                  vehicleList={vehicleList}
+                  materialList={materialList}
+                />
               </div>
             </div>
 
@@ -2112,7 +2132,10 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <CreateExternalRepairOrderButton />
+                <CreateExternalRepairOrderButton
+                  equipmentList={equipmentList}
+                  vehicleList={vehicleList}
+                />
               </div>
             </div>
 
@@ -2193,7 +2216,11 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <CreateCannibalizationRequestButton />
+                <CreateCannibalizationRequestButton
+                  equipmentList={equipmentList}
+                  vehicleList={vehicleList}
+                  materialList={materialList}
+                />
               </div>
             </div>
 
@@ -2279,7 +2306,7 @@ export default function MaintenanceClientView({
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <CheckoutToolButton />
+                <CheckoutToolButton materialList={materialList} />
               </div>
             </div>
 

@@ -1,25 +1,35 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useMemo, useEffect } from "react";
 import { Plus, Wrench, X, Loader2, CheckCircle2, AlertTriangle, Package, Check } from "lucide-react";
 import { createJobCard, addServiceInput, completeJobCard } from "./actions";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
-interface EquipmentOption {
+export interface EquipmentOption {
   id: string;
   name: string;
   code: string;
+  plateNumber?: string | null;
+  category?: string;
+  status?: string;
 }
 
-interface VehicleOption {
+export interface VehicleOption {
   id: string;
   plateNumber: string;
   model: string;
+  make?: string;
+  status?: string;
 }
 
-interface MaterialOption {
+export interface MaterialOption {
   id: string;
+  code?: string;
   name: string;
+  category?: string;
   unit: string;
+  unitCost?: number;
+  partNumber?: string | null;
   quantityOnHand: number;
 }
 
@@ -33,6 +43,53 @@ export function OpenJobCardButton({
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [targetType, setTargetType] = useState<"EQUIPMENT" | "VEHICLE">("EQUIPMENT");
+  const [selectedTargetId, setSelectedTargetId] = useState("");
+
+  const equipmentOptions: SelectOption[] = useMemo(() => {
+    return equipmentList.map((eq) => {
+      const plate = eq.plateNumber || eq.code;
+      return {
+        value: eq.id,
+        label: `${eq.name} (${plate})`,
+        subLabel: `Code: ${eq.code} • Category: ${eq.category || "Heavy Plant"} • Status: ${eq.status || "ACTIVE"}`,
+        badge: eq.category || "EQUIPMENT",
+        badgeColor: "blue" as const,
+        data: eq,
+      };
+    });
+  }, [equipmentList]);
+
+  const vehicleOptions: SelectOption[] = useMemo(() => {
+    return vehicleList.map((v) => {
+      return {
+        value: v.id,
+        label: `${v.model} (${v.plateNumber})`,
+        subLabel: `Make: ${v.make || "Fleet"} • Status: ${v.status || "ACTIVE"}`,
+        badge: "FLEET_VEHICLE",
+        badgeColor: "emerald" as const,
+        data: v,
+      };
+    });
+  }, [vehicleList]);
+
+  const activeOptions = targetType === "EQUIPMENT" ? equipmentOptions : vehicleOptions;
+
+  // Auto-select first asset when opened or when type changes
+  useEffect(() => {
+    if (activeOptions.length > 0 && !selectedTargetId) {
+      setSelectedTargetId(activeOptions[0].value);
+    }
+  }, [activeOptions, selectedTargetId]);
+
+  const handleTypeSwitch = (type: "EQUIPMENT" | "VEHICLE") => {
+    setTargetType(type);
+    const opts = type === "EQUIPMENT" ? equipmentOptions : vehicleOptions;
+    if (opts.length > 0) {
+      setSelectedTargetId(opts[0].value);
+    } else {
+      setSelectedTargetId("");
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -52,7 +109,10 @@ export function OpenJobCardButton({
   return (
     <>
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={() => {
+          setIsOpen(true);
+          if (equipmentOptions.length > 0) setSelectedTargetId(equipmentOptions[0].value);
+        }}
         className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm font-medium text-sm transition-colors"
       >
         <Plus className="w-4 h-4" />
@@ -84,60 +144,47 @@ export function OpenJobCardButton({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setTargetType("EQUIPMENT")}
+                    onClick={() => handleTypeSwitch("EQUIPMENT")}
                     className={`py-2 text-xs font-medium rounded-lg border transition-colors ${
                       targetType === "EQUIPMENT"
                         ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 font-bold"
                         : "border-gray-200 dark:border-slate-800 text-gray-600 dark:text-gray-400"
                     }`}
                   >
-                    Heavy Machinery / Plant
+                    Heavy Machinery / Plant ({equipmentList.length})
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTargetType("VEHICLE")}
+                    onClick={() => handleTypeSwitch("VEHICLE")}
                     className={`py-2 text-xs font-medium rounded-lg border transition-colors ${
                       targetType === "VEHICLE"
                         ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 font-bold"
                         : "border-gray-200 dark:border-slate-800 text-gray-600 dark:text-gray-400"
                     }`}
                   >
-                    Fleet Vehicle / Truck
+                    Fleet Vehicle / Truck ({vehicleList.length})
                   </button>
                 </div>
                 <input type="hidden" name="targetType" value={targetType} />
               </div>
 
-              {/* Target Asset Dropdown */}
+              {/* Target Asset Searchable Combobox */}
               <div>
                 <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Select Specific Machinery or Vehicle *
+                  Select Specific Machinery or Vehicle (Search by Name, Code, Plate) *
                 </label>
-                <select
+                <SearchableSelect
                   name="targetId"
+                  options={activeOptions}
+                  value={selectedTargetId}
+                  onChange={(val) => setSelectedTargetId(val)}
+                  placeholder={
+                    targetType === "EQUIPMENT"
+                      ? "Search equipment (e.g., EX-0889, Excavator, Carmix)..."
+                      : "Search fleet vehicles (e.g., 3-50327, Sino Truck, Toyota)..."
+                  }
                   required
-                  className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
-                >
-                  {targetType === "EQUIPMENT" ? (
-                    equipmentList.length === 0 ? (
-                      <option value="">No equipment available</option>
-                    ) : (
-                      equipmentList.map((eq) => (
-                        <option key={eq.id} value={eq.id}>
-                          {eq.name} ({eq.code})
-                        </option>
-                      ))
-                    )
-                  ) : vehicleList.length === 0 ? (
-                    <option value="">No vehicles available</option>
-                  ) : (
-                    vehicleList.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.model} - Plate: {v.plateNumber}
-                      </option>
-                    ))
-                  )}
-                </select>
+                />
               </div>
 
               {/* Service Type */}
@@ -195,7 +242,7 @@ export function OpenJobCardButton({
                 </button>
                 <button
                   type="submit"
-                  disabled={isPending}
+                  disabled={isPending || !selectedTargetId}
                   className="px-5 py-2 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -222,6 +269,46 @@ export function JobCardActions({
   const [isInputOpen, setIsInputOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  // Searchable select state
+  const [selectedMaterialId, setSelectedMaterialId] = useState("NONE");
+  const [description, setDescription] = useState("");
+  const [selectedProductData, setSelectedProductData] = useState<MaterialOption | null>(null);
+
+  const materialOptions: SelectOption[] = useMemo(() => {
+    const list: SelectOption[] = [
+      {
+        value: "NONE",
+        label: "-- Custom / Uncataloged Part --",
+        subLabel: "Manual entry without warehouse inventory deduction",
+        badge: "MANUAL",
+        badgeColor: "slate" as const,
+      },
+    ];
+
+    materialList.forEach((m) => {
+      list.push({
+        value: m.id,
+        label: m.name,
+        subLabel: `Item Code: ${m.code || "N/A"} • Category: ${m.category || "Spare Part"} • Stock: ${m.quantityOnHand} ${m.unit}${m.unitCost ? ` • ETB ${Number(m.unitCost).toLocaleString()}` : ""}`,
+        badge: `${m.quantityOnHand} ${m.unit}`,
+        badgeColor: (m.quantityOnHand > 0 ? "emerald" : "amber") as "emerald" | "amber",
+        data: m,
+      });
+    });
+
+    return list;
+  }, [materialList]);
+
+  const handleProductSelect = (val: string, opt?: SelectOption) => {
+    setSelectedMaterialId(val);
+    if (opt && opt.value !== "NONE" && opt.data) {
+      setSelectedProductData(opt.data as MaterialOption);
+      setDescription(opt.data.name || opt.label);
+    } else {
+      setSelectedProductData(null);
+    }
+  };
+
   const handleInputSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -231,6 +318,9 @@ export function JobCardActions({
       const res = await addServiceInput(formData);
       if (res.success) {
         setIsInputOpen(false);
+        setSelectedMaterialId("NONE");
+        setDescription("");
+        setSelectedProductData(null);
       } else {
         alert(res.message || "Failed to log service input.");
       }
@@ -261,7 +351,12 @@ export function JobCardActions({
   return (
     <div className="flex items-center gap-2">
       <button
-        onClick={() => setIsInputOpen(true)}
+        onClick={() => {
+          setIsInputOpen(true);
+          setSelectedMaterialId("NONE");
+          setDescription("");
+          setSelectedProductData(null);
+        }}
         disabled={isPending}
         className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-300 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300 transition-colors"
       >
@@ -300,19 +395,26 @@ export function JobCardActions({
 
               <div>
                 <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Inventory Material (Optional)
+                  Inventory Spare Part Catalog (Select &amp; Search)
                 </label>
-                <select
+                <SearchableSelect
                   name="materialId"
-                  className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
-                >
-                  <option value="NONE">-- Custom / Uncataloged Part --</option>
-                  {materialList.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} (Stock: {Number(m.quantityOnHand)} {m.unit})
-                    </option>
-                  ))}
-                </select>
+                  options={materialOptions}
+                  value={selectedMaterialId}
+                  onChange={handleProductSelect}
+                  placeholder="Search spare parts catalog, lubricants, or filters..."
+                />
+                {selectedProductData && (
+                  <div className="mt-2 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-emerald-800 dark:text-emerald-300">Catalog Item:</span>{" "}
+                      <span className="font-mono text-emerald-700 dark:text-emerald-400">{selectedProductData.code}</span>
+                    </div>
+                    <div className="font-mono text-emerald-700 dark:text-emerald-300 font-bold">
+                      Stock: {selectedProductData.quantityOnHand} {selectedProductData.unit}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -323,6 +425,8 @@ export function JobCardActions({
                   type="text"
                   name="description"
                   required
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
                   placeholder="e.g. Hydraulic Cylinder Seal Kit, 15W-40 Engine Oil"
                   className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
                 />
@@ -330,7 +434,7 @@ export function JobCardActions({
 
               <div>
                 <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Quantity Used *
+                  Quantity Used {selectedProductData ? `(${selectedProductData.unit})` : ""} *
                 </label>
                 <input
                   type="number"
@@ -339,7 +443,7 @@ export function JobCardActions({
                   min="0.1"
                   defaultValue="1"
                   required
-                  className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
+                  className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white font-mono"
                 />
               </div>
 
@@ -357,7 +461,7 @@ export function JobCardActions({
                   className="px-4 py-1.5 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 disabled:opacity-50"
                 >
                   {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Deduct & Log Input
+                  Deduct &amp; Log Input
                 </button>
               </div>
             </form>
