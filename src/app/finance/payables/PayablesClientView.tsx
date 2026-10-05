@@ -157,6 +157,8 @@ export default function PayablesClientView({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [whtSearchQuery, setWhtSearchQuery] = useState("");
+  const [whtStatusFilter, setWhtStatusFilter] = useState("ALL");
 
   // Certificate Modal States
   const [selectedVoucherForModal, setSelectedVoucherForModal] = useState<PaymentVoucherCertificateData | null>(null);
@@ -209,6 +211,33 @@ export default function PayablesClientView({
         createdAt: v.createdAt,
       }));
   }, [vouchers]);
+
+  // Filtered Withholding Receipts
+  const filteredWithholdingReceipts = useMemo(() => {
+    return withholdingReceipts.filter((r) => {
+      const q = whtSearchQuery.trim().toLowerCase();
+      const matchesSearch =
+        q === "" ||
+        r.receiptNo.toLowerCase().includes(q) ||
+        r.paymentVoucherNo.toLowerCase().includes(q) ||
+        r.payeeName.toLowerCase().includes(q) ||
+        (r.payeeTin && r.payeeTin.toLowerCase().includes(q)) ||
+        (r.morevBatchRef && r.morevBatchRef.toLowerCase().includes(q));
+
+      let matchesStatus = true;
+      if (whtStatusFilter === "REMITTED") {
+        matchesStatus = r.remittedToMoREV;
+      } else if (whtStatusFilter === "PENDING") {
+        matchesStatus = !r.remittedToMoREV;
+      } else if (whtStatusFilter === "TIN_2") {
+        matchesStatus = r.taxRate === 2;
+      } else if (whtStatusFilter === "NON_TIN_30") {
+        matchesStatus = r.taxRate === 30;
+      }
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [withholdingReceipts, whtSearchQuery, whtStatusFilter]);
 
   // Executive AP KPIs
   const stats = useMemo(() => {
@@ -288,6 +317,13 @@ export default function PayablesClientView({
           >
             <Printer className="w-3.5 h-3.5" />
             Official Payment Voucher Suite (OF-001)
+          </Link>
+          <Link
+            href="/finance/payables/reports/withholding-tax"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-xs transition-colors"
+          >
+            <FileCheck className="w-3.5 h-3.5" />
+            Withholding Tax Suite (OF-002)
           </Link>
           {purchaseOrders.length > 0 && (
             <ThreeWayMatchVoucherModal purchaseOrders={purchaseOrders} />
@@ -714,16 +750,26 @@ export default function PayablesClientView({
                                 <span>PV-01</span>
                               </button>
 
-                              {/* Withholding Receipt Print Modal Button */}
+                              {/* Withholding Receipt Print Buttons */}
                               {v.whtReceiptNo && (
-                                <button
-                                  onClick={() => handleOpenWhtFromVoucher(v.whtReceiptNo!)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors shadow-xs"
-                                  title="Print Model WHT-01 Receipt"
-                                >
-                                  <FileText className="w-3 h-3" />
-                                  <span>WHT</span>
-                                </button>
+                                <>
+                                  <Link
+                                    href={`/finance/payables/reports/withholding-tax?q=${v.voucherNo}`}
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-blue-900 dark:text-blue-300 bg-blue-100 hover:bg-blue-200 dark:bg-blue-950 dark:hover:bg-blue-900 rounded transition-colors shadow-xs border border-blue-300 dark:border-blue-800"
+                                    title="Print Official Withholding Tax Certificate OF/TNT/FIN/002"
+                                  >
+                                    <FileCheck className="w-3 h-3" />
+                                    <span>OF-002</span>
+                                  </Link>
+                                  <button
+                                    onClick={() => handleOpenWhtFromVoucher(v.whtReceiptNo!)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors shadow-xs"
+                                    title="Print Model WHT-01 Receipt Modal"
+                                  >
+                                    <FileText className="w-3 h-3" />
+                                    <span>WHT</span>
+                                  </button>
+                                </>
                               )}
 
                               {/* Equipment Payment Certificate Link Button */}
@@ -950,15 +996,78 @@ export default function PayablesClientView({
       {/* TAB 2: WITHHOLDING TAX LEDGER (MODEL WHT-01) */}
       {activeTab === "withholding" && (
         <div className="space-y-4">
-          <div className="p-4 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-800 text-xs text-blue-950 dark:text-blue-200 flex justify-between items-center">
+          {/* Official ISO Document Suite Banner - OF/TNT/FIN/002 */}
+          <div className="bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-900 text-white p-4 rounded-2xl shadow-sm border border-blue-800/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-blue-600/30 border border-blue-400/40 rounded-xl text-blue-300 shrink-0">
+                <FileCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-sm text-blue-200">
+                    Official ISO Withholding Tax Engine • OF/TNT/FIN/002
+                  </span>
+                  <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                    MoREV Art. 92 &amp; Art. 95 Proclamation No. 979/2016
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  Print official bounded Ethiopian Ministry of Revenues Withholding Tax Certificates (Model WHT-01) with electronic tax remittance clearance.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <Link
+                href="/finance/payables/reports/withholding-tax"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-blue-950 bg-blue-300 hover:bg-blue-200 rounded-xl shadow-xs transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Open WHT Engine
+              </Link>
+            </div>
+          </div>
+
+          {/* MoREV Statutory Pool Header */}
+          <div className="p-4 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-800 text-xs text-blue-950 dark:text-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h4 className="font-bold">Statutory Ministry of Revenues (MoREV) Withholding Tax Pool</h4>
               <p className="text-[11px] text-blue-800 dark:text-blue-300 mt-0.5">
-                Proclamation No. 979/2016 Art. 92: TNT is designated as a withholding agent. 2% deducted on goods (≥ 10,000 ETB) and services (≥ 3,000 ETB). Non-TIN payees deducted at 30%.
+                Proclamation No. 979/2016 Art. 92: TNT is designated as a withholding agent. 2% deducted on goods (&ge; 10,000 ETB) and services (&ge; 3,000 ETB). Non-TIN payees deducted at 30%.
               </p>
             </div>
-            <div className="text-right font-mono font-bold text-sm text-blue-900 dark:text-blue-100">
+            <div className="text-left sm:text-right font-mono font-bold text-sm text-blue-900 dark:text-blue-100 shrink-0">
               Total Pool: {stats.totalWhtPool.toLocaleString()} ETB
+            </div>
+          </div>
+
+          {/* SEARCH & FILTER BAR */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+              <input
+                type="text"
+                value={whtSearchQuery}
+                onChange={(e) => setWhtSearchQuery(e.target.value)}
+                placeholder="Search by Receipt No, PV No, Payee Name, TIN, or e-Tax Batch Ref..."
+                className="w-full text-xs pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="w-full sm:w-64">
+              <SearchableSelect
+                options={[
+                  { value: "ALL", label: "All Receipts (All Statuses)", badge: "ALL", badgeColor: "slate" },
+                  { value: "PENDING", label: "Pending Remittance to MoREV", badge: "PENDING", badgeColor: "amber" },
+                  { value: "REMITTED", label: "Remitted & Clearance Verified", badge: "REMITTED", badgeColor: "emerald" },
+                  { value: "TIN_2", label: "2% Standard Withholding (TIN)", badge: "2% WHT", badgeColor: "blue" },
+                  { value: "NON_TIN_30", label: "30% Non-TIN Statutory Penalty", badge: "30% WHT", badgeColor: "red" },
+                ]}
+                value={whtStatusFilter}
+                onChange={(val) => setWhtStatusFilter(val)}
+                placeholder="Filter MoREV Status..."
+                allowCustom={false}
+              />
             </div>
           </div>
 
@@ -979,14 +1088,14 @@ export default function PayablesClientView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
-                  {withholdingReceipts.length === 0 ? (
+                  {filteredWithholdingReceipts.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-slate-400 font-sans text-xs">
-                        No statutory withholding tax receipts issued yet.
+                        No statutory withholding tax receipts found matching your query.
                       </td>
                     </tr>
                   ) : (
-                    withholdingReceipts.map((r) => (
+                    filteredWithholdingReceipts.map((r) => (
                       <tr key={r.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                         <td className="py-3 px-4 font-bold text-blue-900 dark:text-blue-300">
                           {r.receiptNo}
@@ -1036,13 +1145,24 @@ export default function PayablesClientView({
                           )}
                         </td>
                         <td className="py-3 px-4 text-right font-sans">
-                          <button
-                            onClick={() => handleOpenWhtModal(r)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors shadow-xs"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            <span>WHT-01</span>
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Link
+                              href={`/finance/payables/reports/withholding-tax?id=${r.id}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-blue-900 dark:text-blue-300 bg-blue-100 hover:bg-blue-200 dark:bg-blue-950 dark:hover:bg-blue-900 rounded transition-colors shadow-xs border border-blue-300 dark:border-blue-800"
+                              title="Print Official ISO Certificate OF/TNT/FIN/002"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>OF-002</span>
+                            </Link>
+                            <button
+                              onClick={() => handleOpenWhtModal(r)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded transition-colors shadow-xs"
+                              title="Preview / Print Model WHT-01 Modal"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>WHT-01</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
