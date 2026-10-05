@@ -2,30 +2,38 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateBidProposalSchema,
+  UpdateBidProposalSchema,
+} from "@/lib/validation";
 
 export async function createBidProposal(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const projectName = (formData.get("projectName") as string)?.trim();
-    const clientName = (formData.get("clientName") as string)?.trim();
-    const submissionDateStr = formData.get("submissionDate") as string;
-    const boqAmountStr = formData.get("boqAmount") as string;
-    let bidCode = (formData.get("bidCode") as string)?.trim();
-    const status = (formData.get("status") as string) || "PREPARATION";
-    const bankGuarantee = formData.get("bankGuarantee") === "true" || formData.get("bankGuarantee") === "on";
-    const technicalPass = formData.get("technicalPass") === "true" || formData.get("technicalPass") === "on";
-    const siteVisitDone = formData.get("siteVisitDone") === "true" || formData.get("siteVisitDone") === "on";
-
-    if (!projectName || !clientName || !submissionDateStr) {
-      return { success: false, message: "Project title, client organization, and submission date are required." };
+    const validation = validateFormData(CreateBidProposalSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
 
+    const {
+      projectName,
+      clientName,
+      submissionDate: submissionDateStr,
+      boqAmount,
+      bidCode: rawBidCode,
+      status = "PREPARATION",
+      bankGuarantee,
+      technicalPass,
+      siteVisitDone,
+    } = validation.data;
+
+    let bidCode = rawBidCode;
     if (!bidCode) {
       const currentYear = new Date().getFullYear();
       const count = await prisma.bidProposal.count();
       bidCode = `BID-${currentYear}-${String(count + 1).padStart(3, "0")}`;
     }
 
-    const boqAmount = boqAmountStr ? parseFloat(boqAmountStr) : null;
     const submissionDate = new Date(submissionDateStr);
 
     const bid = await prisma.bidProposal.create({
@@ -70,11 +78,12 @@ export async function createBidProposal(formData: FormData): Promise<{ success: 
 
 export async function updateBidStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const bidId = formData.get("bidId") as string;
-    const status = formData.get("status") as string;
+    const bidId = (formData.get("bidId") as string)?.trim();
+    const status = (formData.get("status") as string)?.trim();
 
-    if (!bidId || !status) {
-      return { success: false, message: "Bid ID and status are required." };
+    const validStatuses = ["PREPARATION", "SUBMITTED", "UNDER_EVALUATION", "AWARDED", "LOST", "CANCELLED"];
+    if (!bidId || !status || !validStatuses.includes(status)) {
+      return { success: false, message: `Valid bid ID and status (${validStatuses.join(", ")}) are required.` };
     }
 
     const bid = await prisma.bidProposal.update({
@@ -105,20 +114,22 @@ export async function updateBidStatus(formData: FormData): Promise<{ success: bo
 
 export async function toggleBidMilestone(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const bidId = formData.get("bidId") as string;
-    const field = formData.get("field") as string;
+    const bidId = (formData.get("bidId") as string)?.trim();
+    const field = (formData.get("field") as string)?.trim();
     const value = formData.get("value") === "true";
 
     if (!bidId || !field) {
       return { success: false, message: "Bid ID and milestone field are required." };
     }
 
-    const updateData: Record<string, boolean> = {};
-    if (field === "bankGuarantee" || field === "technicalPass" || field === "siteVisitDone") {
-      updateData[field] = value;
-    } else {
+    const allowedFields = ["bankGuarantee", "technicalPass", "siteVisitDone"];
+    if (!allowedFields.includes(field)) {
       return { success: false, message: "Invalid milestone field." };
     }
+
+    const updateData: Record<string, boolean> = {
+      [field]: value,
+    };
 
     const bid = await prisma.bidProposal.update({
       where: { id: bidId },
@@ -147,21 +158,23 @@ export async function toggleBidMilestone(formData: FormData): Promise<{ success:
 
 export async function updateBidProposal(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const bidId = formData.get("bidId") as string;
-    const projectName = (formData.get("projectName") as string)?.trim();
-    const clientName = (formData.get("clientName") as string)?.trim();
-    const submissionDateStr = formData.get("submissionDate") as string;
-    const boqAmountStr = formData.get("boqAmount") as string;
-    const status = (formData.get("status") as string) || "PREPARATION";
-    const bankGuarantee = formData.get("bankGuarantee") === "true" || formData.get("bankGuarantee") === "on";
-    const technicalPass = formData.get("technicalPass") === "true" || formData.get("technicalPass") === "on";
-    const siteVisitDone = formData.get("siteVisitDone") === "true" || formData.get("siteVisitDone") === "on";
-
-    if (!bidId || !projectName || !clientName || !submissionDateStr) {
-      return { success: false, message: "Please fill in all mandatory fields." };
+    const validation = validateFormData(UpdateBidProposalSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
 
-    const boqAmount = boqAmountStr ? parseFloat(boqAmountStr) : null;
+    const {
+      bidId,
+      projectName,
+      clientName,
+      submissionDate: submissionDateStr,
+      boqAmount,
+      status = "PREPARATION",
+      bankGuarantee,
+      technicalPass,
+      siteVisitDone,
+    } = validation.data;
+
     const submissionDate = new Date(submissionDateStr);
 
     const bid = await prisma.bidProposal.update({

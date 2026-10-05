@@ -2,30 +2,51 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  validateInput,
+  CreatePurchaseRequisitionSchema,
+  ApprovePurchaseRequisitionSchema,
+  RejectPurchaseRequisitionSchema,
+} from "@/lib/validation";
 
 export async function createPurchaseRequisition(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const materialRequestId = (formData.get("materialRequestId") as string)?.trim() || null;
-    const projectId = (formData.get("projectId") as string)?.trim() || null;
-    const department = (formData.get("department") as string) || "SITE_OPERATIONS";
-    const purpose = (formData.get("purpose") as string)?.trim() || null;
-    const urgency = (formData.get("urgency") as string) || "NORMAL";
-    const requiredDateStr = formData.get("requiredDate") as string;
-    const itemsJson = formData.get("itemsJson") as string;
-
-    if (!itemsJson) {
-      return { success: false, message: "Please specify at least one material requisition line item." };
+    const vResult = validateFormData(CreatePurchaseRequisitionSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const items: Array<{
+    const {
+      materialRequestId,
+      projectId,
+      department,
+      purpose,
+      urgency,
+      requiredDate: requiredDateStr,
+      itemsJson,
+    } = vResult.data;
+
+    let items: Array<{
       materialId: string;
       quantityRequested: number;
       estimatedUnitPrice?: number;
       specifications?: string;
-    }> = JSON.parse(itemsJson);
+    }> = [];
 
-    if (!items || items.length === 0) {
+    try {
+      items = JSON.parse(itemsJson);
+    } catch {
+      return { success: false, message: "Invalid JSON format for requisition items." };
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
       return { success: false, message: "At least one line item is required." };
+    }
+
+    const validItems = items.filter((it) => it.quantityRequested > 0 && it.materialId);
+    if (validItems.length === 0) {
+      return { success: false, message: "All items must specify a material and positive requested quantity." };
     }
 
     // Default to first user if auth session not active in server action
@@ -37,7 +58,6 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
     const year = new Date().getFullYear();
     const count = await prisma.purchaseRequisition.count();
     const prNumber = `PR-${year}-${String(count + 1).padStart(4, "0")}`;
-
     const ethDate = new Date().toLocaleDateString("en-GB");
 
     const pr = await prisma.$transaction(async (tx) => {
@@ -49,13 +69,13 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
           materialRequestId: materialRequestId || null,
           projectId: projectId || null,
           requestedById: defaultUser.id,
-          department,
+          department: department || undefined,
           purpose,
-          urgency,
+          urgency: urgency || undefined,
           requiredDate: requiredDateStr ? new Date(requiredDateStr) : null,
           status: "PENDING_APPROVAL",
           items: {
-            create: items.map((item) => ({
+            create: validItems.map((item) => ({
               materialId: item.materialId,
               quantityRequested: item.quantityRequested,
               estimatedUnitPrice: item.estimatedUnitPrice || 0,
@@ -81,7 +101,7 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
         changes: {
           prNumber,
           materialRequestId,
-          itemsCount: items.length,
+          itemsCount: validItems.length,
           department,
           urgency,
         },
@@ -99,16 +119,21 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
 
 export async function approvePurchaseRequisition(id: string, remarks?: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const vResult = validateInput(ApprovePurchaseRequisitionSchema, { id, remarks });
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
     const adminUser = await prisma.user.findFirst({
       where: { role: { name: "Admin" } },
     }) || await prisma.user.findFirst();
 
     const pr = await prisma.purchaseRequisition.update({
-      where: { id },
+      where: { id: vResult.data.id },
       data: {
         status: "APPROVED",
         approvedById: adminUser?.id || null,
-        approvalRemarks: remarks || "Approved for RFQ price quotation solicitation",
+        approvalRemarks: vResult.data.remarks || "Approved for RFQ price quotation solicitation",
       },
     });
 
@@ -120,7 +145,7 @@ export async function approvePurchaseRequisition(id: string, remarks?: string): 
         changes: {
           prNumber: pr.prNumber,
           newStatus: "APPROVED",
-          remarks,
+          remarks: vResult.data.remarks,
         },
       },
     });
@@ -135,11 +160,16 @@ export async function approvePurchaseRequisition(id: string, remarks?: string): 
 
 export async function rejectPurchaseRequisition(id: string, reason: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const vResult = validateInput(RejectPurchaseRequisitionSchema, { id, reason });
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
     const pr = await prisma.purchaseRequisition.update({
-      where: { id },
+      where: { id: vResult.data.id },
       data: {
         status: "REJECTED",
-        approvalRemarks: reason,
+        approvalRemarks: vResult.data.reason,
       },
     });
 
@@ -151,7 +181,7 @@ export async function rejectPurchaseRequisition(id: string, reason: string): Pro
         changes: {
           prNumber: pr.prNumber,
           newStatus: "REJECTED",
-          reason,
+          reason: vResult.data.reason,
         },
       },
     });

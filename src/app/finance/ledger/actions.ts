@@ -2,26 +2,22 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  validateInput,
+  CreateAccountSchema,
+  PostBalancedJournalSchema,
+} from "@/lib/validation";
 
 export async function createAccount(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const accountCode = (formData.get("accountCode") as string)?.trim();
-    const accountName = (formData.get("accountName") as string)?.trim();
-    const type = (formData.get("type") as string) || "ASSET";
-    const initialBalanceStr = formData.get("initialBalance") as string;
-
-    if (!accountCode || !accountName) {
-      return {
-        success: false,
-        message: "Account code and account name are required.",
-      };
+    const validation = validateFormData(CreateAccountSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
-
-    const initialBalance = initialBalanceStr
-      ? parseFloat(initialBalanceStr)
-      : 0.0;
+    const { accountCode, accountName, type, initialBalance } = validation.data;
 
     const existing = await prisma.account.findUnique({
       where: { accountCode },
@@ -39,7 +35,7 @@ export async function createAccount(
         accountCode,
         accountName,
         type,
-        balance: initialBalance,
+        balance: initialBalance || 0.0,
       },
     });
 
@@ -87,14 +83,11 @@ export async function postBalancedJournal(
   }
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const { reference, description, transactionDate, projectId, entries } = voucherData;
-
-    if (!entries || entries.length < 2) {
-      return {
-        success: false,
-        message: "A double-entry voucher requires at least one Debit and one Credit line.",
-      };
+    const validation = validateInput(PostBalancedJournalSchema, voucherData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { reference, description, transactionDate, projectId, entries } = validation.data;
 
     const totalDebit = entries
       .filter((e) => e.type === "DEBIT")
@@ -103,13 +96,6 @@ export async function postBalancedJournal(
     const totalCredit = entries
       .filter((e) => e.type === "CREDIT")
       .reduce((sum, e) => sum + Number(e.amount), 0);
-
-    if (Math.abs(totalDebit - totalCredit) > 0.01) {
-      return {
-        success: false,
-        message: `Unbalanced journal voucher! Total Debits (${totalDebit.toFixed(2)}) must equal Total Credits (${totalCredit.toFixed(2)}).`,
-      };
-    }
 
     const txDate = transactionDate ? new Date(transactionDate) : new Date();
 

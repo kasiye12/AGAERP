@@ -7,6 +7,7 @@ import {
   calculateMeritCompensation,
   generateAppraisalNumber,
 } from "@/lib/performanceAppraisal";
+import { validateFormData, CreatePerformanceAppraisalSchema } from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -20,30 +21,31 @@ export async function createPerformanceAppraisal(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; appraisalNo?: string }> {
   try {
-    const employeeId = (formData.get("employeeId") as string)?.trim();
-    const reviewPeriod = (formData.get("reviewPeriod") as string)?.trim();
-    const cycleType = (formData.get("cycleType") as string)?.trim() || "ANNUAL";
-    const qualityScore = parseFloat((formData.get("qualityScore") as string) || "4.0");
-    const timelinessScore = parseFloat((formData.get("timelinessScore") as string) || "4.0");
-    const safetyScore = parseFloat((formData.get("safetyScore") as string) || "4.0");
-    const leadershipScore = parseFloat((formData.get("leadershipScore") as string) || "4.0");
-    const resourceScore = parseFloat((formData.get("resourceScore") as string) || "4.0");
-
-    const feedback = (formData.get("feedback") as string)?.trim();
-    const strengths = (formData.get("strengths") as string)?.trim() || null;
-    const improvements = (formData.get("improvements") as string)?.trim() || null;
-    const recommendedAction = (formData.get("recommendedAction") as string)?.trim() || "SALARY_INCREMENT";
-    const customIncrementStr = formData.get("incrementPercent") as string;
-    const customBonusStr = formData.get("bonusAmount") as string;
-    const proposedGrade = (formData.get("proposedGrade") as string)?.trim() || null;
-
-    const evaluatorName = (formData.get("evaluatorName") as string)?.trim() || "Resident Project Engineer";
-    const evaluatorTitle = (formData.get("evaluatorTitle") as string)?.trim() || "Site Supervisor";
-    const reviewerId = (formData.get("reviewerId") as string)?.trim() || "REV-ADMIN";
-
-    if (!employeeId || !reviewPeriod || !feedback) {
-      return { success: false, message: "Employee, review period, and qualitative feedback are required." };
+    const vResult = validateFormData(CreatePerformanceAppraisalSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      employeeId,
+      reviewPeriod,
+      cycleType,
+      qualityScore,
+      timelinessScore,
+      safetyScore,
+      leadershipScore,
+      resourceScore,
+      feedback,
+      strengths,
+      improvements,
+      recommendedAction,
+      incrementPercent: customIncrement,
+      bonusAmount: customBonus,
+      proposedGrade,
+      evaluatorName,
+      evaluatorTitle,
+      reviewerId,
+    } = vResult.data;
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -62,14 +64,11 @@ export async function createPerformanceAppraisal(
       resourceScore,
     });
 
-    const customIncrement = customIncrementStr ? parseFloat(customIncrementStr) : undefined;
-    const customBonus = customBonusStr ? parseFloat(customBonusStr) : undefined;
-
     const merit = calculateMeritCompensation(
       Number(employee.basicSalary),
       scoring.overallScore,
-      customIncrement,
-      customBonus
+      customIncrement !== null ? customIncrement : undefined,
+      customBonus !== null ? customBonus : undefined
     );
 
     const count = await prisma.performanceReview.count();
@@ -95,7 +94,7 @@ export async function createPerformanceAppraisal(
         incrementPercent: merit.incrementPercent,
         bonusAmount: merit.bonusAmount,
         proposedGrade,
-        reviewerId,
+        reviewerId: reviewerId || "REV-ADMIN",
         evaluatorName,
         evaluatorTitle,
         status: "APPROVED",
@@ -141,8 +140,12 @@ export async function submitEmployeeComments(
   comments: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim() || !comments || typeof comments !== "string" || !comments.trim()) {
+      return { success: false, message: "Valid appraisal ID and employee comments are required." };
+    }
+
     const review = await prisma.performanceReview.findUnique({
-      where: { id },
+      where: { id: id.trim() },
       include: { employee: true },
     });
 
@@ -151,9 +154,9 @@ export async function submitEmployeeComments(
     }
 
     await prisma.performanceReview.update({
-      where: { id },
+      where: { id: id.trim() },
       data: {
-        employeeComments: comments,
+        employeeComments: comments.trim(),
       },
     });
 
@@ -161,11 +164,11 @@ export async function submitEmployeeComments(
       data: {
         action: "SUBMIT_APPRAISEE_COMMENTS",
         entity: "PerformanceReview",
-        entityId: id,
+        entityId: id.trim(),
         changes: {
           appraisalNo: review.appraisalNo,
           employee: `${review.employee.firstName} ${review.employee.lastName}`,
-          employeeComments: comments,
+          employeeComments: comments.trim(),
         },
       },
     });
@@ -184,8 +187,12 @@ export async function deletePerformanceAppraisal(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid appraisal ID is required." };
+    }
+
     const review = await prisma.performanceReview.findUnique({
-      where: { id },
+      where: { id: id.trim() },
       include: { employee: true },
     });
 
@@ -194,7 +201,7 @@ export async function deletePerformanceAppraisal(
     }
 
     await prisma.performanceReview.delete({
-      where: { id },
+      where: { id: id.trim() },
     });
 
     await prisma.auditLog.create({

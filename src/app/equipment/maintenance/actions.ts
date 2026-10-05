@@ -2,18 +2,19 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateMaintenanceJobCardSchema,
+  AddServiceInputSchema,
+} from "@/lib/validation";
 
 export async function createJobCard(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const targetType = formData.get("targetType") as string; // "EQUIPMENT" or "VEHICLE"
-    const targetId = formData.get("targetId") as string;
-    const serviceType = (formData.get("serviceType") as string) || "PREVENTIVE";
-    const complaint = formData.get("complaint") as string;
-    const mechanicName = (formData.get("mechanicName") as string) || null;
-
-    if (!targetType || !targetId || !complaint) {
-      return { success: false, message: "Missing required job card fields." };
+    const validation = validateFormData(CreateMaintenanceJobCardSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { targetType, targetId, serviceType, complaint, mechanicName } = validation.data;
 
     const jobNumber = `JC-${Date.now().toString().slice(-6)}`;
 
@@ -70,14 +71,11 @@ export async function createJobCard(formData: FormData): Promise<{ success: bool
 
 export async function addServiceInput(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const jobCardId = formData.get("jobCardId") as string;
-    const description = formData.get("description") as string;
-    const materialId = (formData.get("materialId") as string) || null;
-    const quantityUsed = parseFloat(formData.get("quantityUsed") as string) || 1;
-
-    if (!jobCardId || !description) {
-      return { success: false, message: "Missing required service input fields." };
+    const validation = validateFormData(AddServiceInputSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { jobCardId, description, materialId, quantityUsed } = validation.data;
 
     const input = await prisma.serviceInput.create({
       data: {
@@ -128,6 +126,10 @@ export async function addServiceInput(formData: FormData): Promise<{ success: bo
 
 export async function completeJobCard(jobCardId: string): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!jobCardId || typeof jobCardId !== "string") {
+      return { success: false, message: "Valid Job Card ID is required." };
+    }
+
     const job = await prisma.jobCard.findUnique({
       where: { id: jobCardId },
     });

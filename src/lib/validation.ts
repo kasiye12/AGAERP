@@ -1,0 +1,1891 @@
+import { z } from "zod";
+
+/**
+ * Enterprise Validation Engine for TNT Construction & Trading ERP
+ * Compatible with modern TypeScript and Zod schema validation.
+ */
+
+export function formatZodError(error: z.ZodError): string {
+  const issues = (error as any).issues || (error as any).errors || [];
+  return issues.map((i: any) => i.message || "Invalid input").join("; ");
+}
+
+export function validateInput<T>(
+  schema: z.ZodType<T>,
+  data: unknown
+): { success: true; data: T } | { success: false; error: string } {
+  const result = schema.safeParse(data);
+  if (!result.success) {
+    return { success: false, error: formatZodError(result.error) };
+  }
+  return { success: true, data: result.data };
+}
+
+export function formDataToObject(formData: FormData): Record<string, any> {
+  const obj: Record<string, any> = {};
+  formData.forEach((value, key) => {
+    if (obj[key] !== undefined) {
+      if (Array.isArray(obj[key])) {
+        obj[key].push(value);
+      } else {
+        obj[key] = [obj[key], value];
+      }
+    } else {
+      obj[key] = value;
+    }
+  });
+  return obj;
+}
+
+export function validateFormData<T>(
+  schema: z.ZodType<T>,
+  formData: FormData
+): { success: true; data: T } | { success: false; error: string } {
+  const raw = formDataToObject(formData);
+  return validateInput(schema, raw);
+}
+
+// -------------------------------------------------------------
+// Core Field Building Blocks
+// -------------------------------------------------------------
+
+export const stringNonEmpty = (fieldName: string) =>
+  z
+    .string({ message: `${fieldName} is mandatory.` })
+    .trim()
+    .min(1, `${fieldName} cannot be empty.`);
+
+export const optionalString = z
+  .string()
+  .trim()
+  .optional()
+  .nullable()
+  .transform((val) => (val === "" || val === undefined ? null : val));
+
+export const numberCoerce = (fieldName: string, min = 0) =>
+  z.preprocess((val) => {
+    if (val === "" || val === null || val === undefined) return undefined;
+    const num = Number(val);
+    return isNaN(num) ? val : num;
+  }, z.number({ message: `${fieldName} must be a number.` }).min(min, `${fieldName} cannot be less than ${min}.`));
+
+export const positiveNumberCoerce = (fieldName: string) =>
+  z.preprocess((val) => {
+    if (val === "" || val === null || val === undefined) return undefined;
+    const num = Number(val);
+    return isNaN(num) ? val : num;
+  }, z.number({ message: `${fieldName} must be a number.` }).gt(0, `${fieldName} must be greater than 0.`));
+
+export const optionalNumberCoerce = (fieldName: string, min = 0) =>
+  z.preprocess((val) => {
+    if (val === "" || val === null || val === undefined) return null;
+    const num = Number(val);
+    return isNaN(num) ? null : num;
+  }, z.number({ message: `${fieldName} must be a valid number.` }).min(min, `${fieldName} cannot be less than ${min}.`).nullable().optional());
+
+export const validDateString = (fieldName: string) =>
+  z
+    .string({ message: `${fieldName} is mandatory.` })
+    .trim()
+    .min(1, `${fieldName} is mandatory.`)
+    .refine((val) => !isNaN(Date.parse(val)), {
+      message: `${fieldName} must be a valid calendar date format (YYYY-MM-DD).`,
+    });
+
+export const optionalDateString = (fieldName: string) =>
+  z.preprocess((val) => {
+    if (!val || val === "") return null;
+    return val;
+  }, z.string().refine((val) => !isNaN(Date.parse(val)), {
+    message: `${fieldName} must be a valid calendar date format.`,
+  }).nullable().optional());
+
+export const tinSchema = z
+  .string()
+  .trim()
+  .optional()
+  .nullable()
+  .refine((val) => !val || /^[0-9A-Za-z-]{8,15}$/.test(val), {
+    message: "TIN must be a valid 8-15 digit taxpayer identification number.",
+  });
+
+// -------------------------------------------------------------
+// Domain Schemas: Equipment & Rental Management
+// -------------------------------------------------------------
+
+export const CreateRentalAgreementSchema = z.object({
+  agreementType: z.enum(["HIRED_IN", "HIRED_OUT"]).default("HIRED_IN"),
+  vendorOrCustomerName: stringNonEmpty("Lessor or Customer Partner Name"),
+  vendorOrCustomerTin: tinSchema,
+  licenseNumber: optionalString,
+  contactPhone: optionalString,
+  contactPerson: optionalString,
+  bankName: optionalString,
+  bankAccount: optionalString,
+  location: optionalString,
+  projectId: optionalString,
+  equipmentId: optionalString,
+  equipmentName: stringNonEmpty("Equipment / Machinery Name"),
+  equipmentCode: optionalString,
+  plateNumber: optionalString,
+  chassisNo: optionalString,
+  category: optionalString,
+  fuelMode: z.enum(["DRY_LEASE", "WET_LEASE"]).default("DRY_LEASE"),
+  operatorIncluded: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+  operatorName: optionalString,
+  agreedHourlyRate: positiveNumberCoerce("Contract agreed hourly rate"),
+  agreedDailyRate: optionalNumberCoerce("Agreed daily rate"),
+  minMonthlyHours: optionalNumberCoerce("Minimum monthly guaranteed hours"),
+  overtimeMultiplier: optionalNumberCoerce("Overtime multiplier", 1.0).default(1.25),
+  advancePaymentAmount: optionalNumberCoerce("Advance payment pool").default(0),
+  advanceRecoveryRatePercent: optionalNumberCoerce("Advance recovery rate %", 0).default(20),
+  mobilizationFee: optionalNumberCoerce("Mobilization fee").default(0),
+  demobilizationFee: optionalNumberCoerce("Demobilization fee").default(0),
+  startDate: validDateString("Agreement start date"),
+  endDate: optionalDateString("Agreement end date"),
+  termsAndConditions: optionalString,
+  preparedBy: stringNonEmpty("Author / Officer Name"),
+}).refine((data) => {
+  if (data.startDate && data.endDate) {
+    return new Date(data.startDate) <= new Date(data.endDate);
+  }
+  return true;
+}, {
+  message: "Agreement start date cannot be later than end date.",
+  path: ["endDate"],
+});
+
+export const IssuePaymentCertificateSchema = z.object({
+  agreementId: stringNonEmpty("Governing Rental Agreement"),
+  periodStart: validDateString("Billing period start date"),
+  periodEnd: validDateString("Billing period end date"),
+  openingSmu: numberCoerce("Opening Service Meter Unit (SMU)"),
+  closingSmu: numberCoerce("Closing Service Meter Unit (SMU)"),
+  workingHours: numberCoerce("Billable working hours"),
+  idleHours: optionalNumberCoerce("Client standby / idle hours").default(0),
+  breakdownHours: optionalNumberCoerce("Mechanical breakdown hours").default(0),
+  fuelDeductions: optionalNumberCoerce("Fuel contra-charge deductions").default(0),
+  fuelLitersSupplied: optionalNumberCoerce("Fuel liters supplied").default(0),
+  otherDeductions: optionalNumberCoerce("Other site operational deductions").default(0),
+  deductionRemarks: optionalString,
+  timekeeperName: optionalString,
+  residentEngineerName: optionalString,
+  approvedByName: optionalString,
+  remarks: optionalString,
+}).refine((data) => data.closingSmu >= data.openingSmu, {
+  message: "Closing SMU meter reading cannot be lower than Opening SMU.",
+  path: ["closingSmu"],
+}).refine((data) => new Date(data.periodStart) <= new Date(data.periodEnd), {
+  message: "Billing period start date cannot be after end date.",
+  path: ["periodEnd"],
+});
+
+export const RegisterEquipmentSchema = z.object({
+  equipmentCode: stringNonEmpty("Equipment Asset Code"),
+  name: stringNonEmpty("Equipment Name"),
+  category: stringNonEmpty("Asset Category"),
+  plateNumber: optionalString,
+  purchaseDate: optionalDateString("Purchase date"),
+  status: z.enum(["AVAILABLE", "DEPLOYED", "MAINTENANCE", "RETIRED", "IDLE"]).default("AVAILABLE"),
+});
+
+export const DispatchEquipmentSchema = z.object({
+  equipmentId: stringNonEmpty("Equipment asset"),
+  projectId: stringNonEmpty("Destination project"),
+  deployDate: validDateString("Dispatch date"),
+  meterReading: optionalNumberCoerce("Opening meter reading"),
+  rentalRate: optionalNumberCoerce("Internal or commercial rental rate"),
+});
+
+export const TransferEquipmentSchema = z.object({
+  currentDeploymentId: stringNonEmpty("Active deployment record"),
+  targetProjectId: stringNonEmpty("Target project"),
+  transferDate: validDateString("Transfer date"),
+  meterReading: optionalNumberCoerce("Transfer meter reading"),
+  rentalRate: optionalNumberCoerce("Rental rate"),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Maintenance Job Cards
+// -------------------------------------------------------------
+
+export const CreateJobCardSchema = z.object({
+  equipmentId: optionalString,
+  vehicleId: optionalString,
+  serviceType: z.enum(["PREVENTIVE", "BREAKDOWN", "REGULAR", "OVERHAUL"]),
+  complaint: stringNonEmpty("Maintenance scope / driver defect report"),
+  issueDate: validDateString("Job card issue date"),
+  mechanicName: optionalString,
+}).refine((data) => !!data.equipmentId || !!data.vehicleId, {
+  message: "A job card must be assigned to either an equipment or fleet vehicle.",
+  path: ["equipmentId"],
+});
+
+export const CreateMaintenanceJobCardSchema = z.object({
+  targetType: z.enum(["EQUIPMENT", "VEHICLE"]),
+  targetId: stringNonEmpty("Target asset (Equipment or Vehicle)"),
+  serviceType: z.enum(["PREVENTIVE", "BREAKDOWN", "REGULAR", "OVERHAUL"]).default("PREVENTIVE"),
+  complaint: stringNonEmpty("Maintenance complaint / defect report"),
+  mechanicName: optionalString,
+});
+
+export const AddServiceInputSchema = z.object({
+  jobCardId: stringNonEmpty("Job card ID"),
+  materialId: optionalString,
+  quantityUsed: positiveNumberCoerce("Quantity used").default(1),
+  description: stringNonEmpty("Service input description / work performed"),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Accounts Payable & Payment Vouchers
+// -------------------------------------------------------------
+
+export const CreatePaymentVoucherSchema = z.object({
+  payeeType: z.enum(["SUPPLIER", "SUBCONTRACTOR", "EQUIPMENT_LESSOR", "OTHER"]).default("SUPPLIER"),
+  payeeName: stringNonEmpty("Payee Beneficiary Name"),
+  payeeNameAmharic: optionalString,
+  payeeTin: tinSchema,
+  payeeVatNo: optionalString,
+  bankName: stringNonEmpty("Disbursement Bank Name"),
+  bankAccountNo: optionalString,
+  paymentMethod: z.enum(["BANK_TRANSFER", "CASH", "CHECK", "TELEBIRR", "CPO"]).default("BANK_TRANSFER"),
+  checkOrReferenceNo: optionalString,
+  projectId: optionalString,
+  supplierId: optionalString,
+  subContractorId: optionalString,
+  purchaseOrderId: optionalString,
+  equipmentPaymentCertificateId: optionalString,
+  invoiceRef: optionalString,
+  poNumber: optionalString,
+  ipcNumber: optionalString,
+  description: stringNonEmpty("Expenditure Purpose & Description"),
+  category: z.enum([
+    "MATERIAL_SUPPLY",
+    "SUBCONTRACT_WORK",
+    "EQUIPMENT_RENTAL",
+    "SITE_OPERATIONS",
+    "PROFESSIONAL_FEES",
+    "UTILITY",
+  ]).default("MATERIAL_SUPPLY"),
+  grossAmount: positiveNumberCoerce("Gross payment amount"),
+  applyVat: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(true)),
+  hasExemptionCert: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+  retentionRate: optionalNumberCoerce("Contract retention rate %", 0).default(0),
+  advanceRecovery: optionalNumberCoerce("Advance recovery amortization", 0).default(0),
+  otherDeductions: optionalNumberCoerce("Operational & contra-charge deductions", 0).default(0),
+  voucherDate: validDateString("Voucher date"),
+  voucherDateEth: optionalString,
+  preparedBy: stringNonEmpty("Preparing Officer"),
+  remarks: optionalString,
+});
+
+export const DisbursePaymentVoucherSchema = z.object({
+  voucherId: stringNonEmpty("Voucher ID"),
+  disbursedBy: stringNonEmpty("Disbursing Cashier / Officer"),
+  paymentMethod: z.enum(["BANK_TRANSFER", "CASH", "CHECK", "TELEBIRR", "CPO"]).default("BANK_TRANSFER"),
+  checkOrReferenceNo: optionalString,
+  postGeneralLedger: z.preprocess((val) => val !== false && val !== "false", z.boolean().default(true)),
+});
+
+export const AuditPaymentVoucherSchema = z.object({
+  voucherId: stringNonEmpty("Voucher ID"),
+  auditedBy: optionalString.default("Internal Auditor"),
+  auditRemarks: optionalString,
+});
+
+export const ApprovePaymentVoucherSchema = z.object({
+  voucherId: stringNonEmpty("Voucher ID"),
+  approvedBy: optionalString.default("General Manager"),
+});
+
+export const MarkWithholdingRemittedSchema = z.object({
+  receiptId: stringNonEmpty("Withholding Tax Receipt ID"),
+  morevBatchRef: optionalString.default("MoREV-MONTHLY-DECLARATION"),
+});
+
+export const DeletePaymentVoucherSchema = z.object({
+  voucherId: stringNonEmpty("Voucher ID"),
+});
+
+export const CreateThreeWayMatchVoucherSchema = z.object({
+  purchaseOrderId: stringNonEmpty("Purchase Order"),
+  invoiceRef: stringNonEmpty("Supplier Commercial Invoice Reference"),
+  invoiceDate: optionalDateString("Invoice date"),
+  voucherDateEth: optionalString.default("12/04/2016 ዓ.ም"),
+  preparedBy: optionalString.default("Finance Cost Controller"),
+  remarks: optionalString,
+  grossAmount: optionalNumberCoerce("Gross amount override"),
+});
+
+export const CreateAccountSchema = z.object({
+  accountCode: stringNonEmpty("Account Code"),
+  accountName: stringNonEmpty("Account Name"),
+  type: z.enum(["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"]).default("ASSET"),
+  initialBalance: optionalNumberCoerce("Initial Balance", 0).default(0),
+});
+
+export const PostJournalEntrySchema = z.object({
+  accountId: stringNonEmpty("Account"),
+  type: z.enum(["DEBIT", "CREDIT"]),
+  amount: positiveNumberCoerce("Transaction amount"),
+  description: stringNonEmpty("Journal description"),
+  reference: optionalString,
+  projectId: optionalString,
+  transactionDate: optionalDateString("Transaction date"),
+});
+
+export const PostBalancedJournalSchema = z.object({
+  reference: stringNonEmpty("Journal Reference / Voucher No"),
+  description: stringNonEmpty("Journal Entry Purpose"),
+  transactionDate: optionalDateString("Transaction Date"),
+  projectId: optionalString,
+  entries: z.array(z.object({
+    accountId: stringNonEmpty("Account ID"),
+    type: z.enum(["DEBIT", "CREDIT"]),
+    amount: positiveNumberCoerce("Line Amount"),
+  })).min(2, "Balanced journal entries require at least two lines."),
+}).refine((data) => {
+  const debits = data.entries.filter((e) => e.type === "DEBIT").reduce((s, e) => s + e.amount, 0);
+  const credits = data.entries.filter((e) => e.type === "CREDIT").reduce((s, e) => s + e.amount, 0);
+  return Math.abs(debits - credits) <= 0.01;
+}, {
+  message: "Journal is unbalanced: Total Debits must equal Total Credits.",
+  path: ["entries"],
+});
+
+export const CreateBudgetAllocationSchema = z.object({
+  fiscalYear: stringNonEmpty("Fiscal Year"),
+  budgetType: z.enum(["PROJECT", "DEPARTMENT"]).default("PROJECT"),
+  projectId: optionalString,
+  department: optionalString,
+  totalAmount: positiveNumberCoerce("Total Budget Ceiling"),
+  allocatedAmount: optionalNumberCoerce("Allocated Budget Amount"),
+  budgetCode: optionalString,
+  status: z.enum(["APPROVED", "DRAFT", "REVISED", "CLOSED"]).default("APPROVED"),
+}).refine((data) => {
+  if (data.budgetType === "PROJECT" && !data.projectId) return false;
+  if (data.budgetType === "DEPARTMENT" && !data.department) return false;
+  return true;
+}, {
+  message: "Target project or corporate department must be specified.",
+  path: ["budgetType"],
+});
+
+export const RecordBudgetExpenditureSchema = z.object({
+  budgetId: stringNonEmpty("Budget ID"),
+  amount: positiveNumberCoerce("Expense amount"),
+  description: stringNonEmpty("Expenditure Purpose"),
+});
+
+export const ReviseBudgetAllocationSchema = z.object({
+  budgetId: stringNonEmpty("Budget ID"),
+  totalAmount: positiveNumberCoerce("Revised Total Ceiling"),
+  allocatedAmount: optionalNumberCoerce("Revised Allocated Amount"),
+  reason: stringNonEmpty("Justification Reason"),
+});
+
+export const TransferBudgetFundsSchema = z.object({
+  sourceBudgetId: stringNonEmpty("Source Budget Allocation"),
+  targetBudgetId: stringNonEmpty("Destination Budget Allocation"),
+  amount: positiveNumberCoerce("Transfer Amount"),
+  justification: stringNonEmpty("Transfer Justification"),
+}).refine((data) => data.sourceBudgetId !== data.targetBudgetId, {
+  message: "Source and destination budgets cannot be identical.",
+  path: ["targetBudgetId"],
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Equipment Deployment, Operations & Maintenance
+// -------------------------------------------------------------
+
+export const UpdateEquipmentSchema = z.object({
+  name: stringNonEmpty("Equipment Name"),
+  category: optionalString.default("Heavy Earthmoving"),
+  plateNumber: optionalString,
+  purchaseDate: optionalDateString("Purchase Date"),
+  status: z.enum(["AVAILABLE", "DEPLOYED", "MAINTENANCE", "RETIRED", "IDLE"]).default("AVAILABLE"),
+});
+
+export const DemobilizeEquipmentSchema = z.object({
+  deploymentId: stringNonEmpty("Deployment Record ID"),
+  returnDate: optionalDateString("Demobilization / Return Date"),
+  finalMeterReading: optionalNumberCoerce("Final hour meter / odometer reading"),
+});
+
+export const RecordCommercialRentalSchema = z.object({
+  deploymentId: optionalString,
+  equipmentId: optionalString,
+  projectId: optionalString,
+  customerName: stringNonEmpty("Client / Lessee Name"),
+  customerTin: tinSchema,
+  licenseNumber: optionalString,
+  agreementDate: optionalDateString("Agreement Date"),
+  agreementCost: optionalNumberCoerce("Total Agreement Cost"),
+  hourlyRate: optionalNumberCoerce("Hourly Rental Rate"),
+  dailyRate: optionalNumberCoerce("Daily Rental Rate"),
+  durationDays: optionalNumberCoerce("Duration in days", 1).default(30),
+  location: optionalString,
+  operatorName: optionalString,
+  openingSmu: optionalNumberCoerce("Opening SMU reading"),
+  vatPercent: optionalNumberCoerce("VAT Rate %", 0).default(15.0),
+  whtPercent: optionalNumberCoerce("WHT Rate %", 0).default(2.0),
+});
+
+export const LogEquipmentTimeSheetSchema = z.object({
+  deploymentId: stringNonEmpty("Deployment ID"),
+  openingSmu: optionalNumberCoerce("Opening SMU"),
+  closingSmu: optionalNumberCoerce("Closing SMU"),
+  totalWorkingHours: optionalNumberCoerce("Working hours"),
+  idleHours: optionalNumberCoerce("Standby / idle hours", 0).default(0),
+  breakdownHours: optionalNumberCoerce("Mechanical breakdown hours", 0).default(0),
+  fuelSuppliedLiters: optionalNumberCoerce("Fuel supplied (liters)", 0).default(0),
+  fuelBurnRate: optionalNumberCoerce("Fuel burn rate (L/hr)", 0),
+  totalTrips: optionalNumberCoerce("Total haul trips", 0),
+  totalKm: optionalNumberCoerce("Total km covered", 0),
+}).refine((data) => {
+  if (data.openingSmu != null && data.closingSmu != null) {
+    return data.closingSmu >= data.openingSmu;
+  }
+  return true;
+}, {
+  message: "Closing SMU meter cannot be less than Opening SMU.",
+  path: ["closingSmu"],
+});
+
+export const LogEquipmentDailyShiftSchema = z.object({
+  equipmentId: stringNonEmpty("Equipment Asset"),
+  deploymentId: optionalString,
+  projectId: optionalString,
+  logDate: optionalDateString("Shift Date"),
+  shiftType: z.enum(["DAY", "NIGHT", "SPECIAL"]).default("DAY"),
+  workingStation: optionalString,
+  operatorName: stringNonEmpty("Machinery Operator Name"),
+  operatorId: optionalString,
+  activityDesc: stringNonEmpty("Operational Activity Description"),
+  openingSmu: numberCoerce("Opening SMU reading", 0),
+  closingSmu: numberCoerce("Closing SMU reading", 0),
+  workingHours: optionalNumberCoerce("Working hours"),
+  idleHours: optionalNumberCoerce("Idle hours", 0).default(0),
+  idleReason: optionalString,
+  breakdownHours: optionalNumberCoerce("Breakdown hours", 0).default(0),
+  breakdownReason: optionalString,
+  fuelCouponNo: optionalString,
+  fuelLiters: optionalNumberCoerce("Fuel liters supplied", 0).default(0),
+  dispenserRef: optionalString,
+  tripsCount: optionalNumberCoerce("Trips count", 0).default(0),
+  hauledDistanceKm: optionalNumberCoerce("Hauled distance (km)", 0),
+  verifiedBy: optionalString,
+  approvedBy: optionalString,
+  remarks: optionalString,
+}).refine((data) => data.closingSmu >= data.openingSmu, {
+  message: "Closing SMU hour meter cannot be less than Opening SMU.",
+  path: ["closingSmu"],
+});
+
+export const CompleteJobCardSchema = z.object({
+  jobCardId: stringNonEmpty("Job Card ID"),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Materials Catalog & Requests
+// -------------------------------------------------------------
+
+export const CreateMaterialItemSchema = z.object({
+  code: stringNonEmpty("Material Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Material Name"),
+  category: optionalString.default("Construction"),
+  uom: optionalString.default("Piece"),
+  unitCost: optionalNumberCoerce("Unit Cost (ETB)", 0).default(0),
+  storeId: optionalString,
+  initialQuantity: optionalNumberCoerce("Initial Quantity", 0).default(0),
+  reorderLevel: optionalNumberCoerce("Reorder Threshold", 0).default(0),
+});
+
+export const UpdateMaterialItemSchema = z.object({
+  id: stringNonEmpty("Material ID"),
+  code: stringNonEmpty("Material Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Material Name"),
+  category: optionalString.default("Construction"),
+  uom: optionalString.default("Piece"),
+  unitCost: optionalNumberCoerce("Unit Cost (ETB)", 0).default(0),
+});
+
+export const DeleteMaterialItemSchema = z.object({
+  id: stringNonEmpty("Material ID"),
+});
+
+export const SubmitMaterialRequestSchema = z.object({
+  projectId: optionalString,
+  requestType: z.enum(["GENERAL", "MR_EQ", "URGENT", "TRANSFER"]).default("GENERAL"),
+  chassisNo: optionalString,
+  modelNo: optionalString,
+  plateNumber: optionalString,
+  currentSmu: optionalNumberCoerce("Current SMU Reading"),
+  purposeDescription: optionalString,
+  items: z.preprocess((val) => {
+    if (typeof val === "string") {
+      try {
+        return JSON.parse(val);
+      } catch {
+        return val;
+      }
+    }
+    return val;
+  }, z.array(z.object({
+    materialId: stringNonEmpty("Material ID"),
+    quantity: positiveNumberCoerce("Requisition Quantity"),
+  })).min(1, "At least one material item is required.")),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Procurement & Vendors
+// -------------------------------------------------------------
+
+export const CreatePurchaseOrderSchema = z.object({
+  supplierId: stringNonEmpty("Supplier / Vendor"),
+  projectId: optionalString,
+  orderDate: validDateString("Order Date"),
+  poNumber: optionalString,
+  status: z.enum(["DRAFT", "PENDING_APPROVAL", "APPROVED", "ISSUED", "COMPLETED", "CANCELLED"]).default("DRAFT"),
+  quotationId: optionalString,
+  prId: optionalString,
+  taxConfigId: optionalString,
+  deliveryTerms: optionalString,
+  deliveryDueDate: optionalDateString("Delivery Due Date"),
+  itemsJson: stringNonEmpty("Material Line Items JSON"),
+});
+
+export const UpdatePOStatusSchema = z.object({
+  poId: stringNonEmpty("Purchase Order ID"),
+  status: z.enum(["DRAFT", "PENDING_APPROVAL", "APPROVED", "ISSUED", "COMPLETED", "CANCELLED"]),
+});
+
+export const RegisterVendorSchema = z.object({
+  name: stringNonEmpty("Vendor Commercial Name"),
+  contactPerson: optionalString,
+  phone: optionalString,
+  email: optionalString,
+  tinNumber: tinSchema,
+  address: optionalString,
+  supplierCode: optionalString,
+  category: optionalString.default("GENERAL_SUPPLIES"),
+  prequalificationTier: z.enum(["APPROVED", "PROVISIONAL", "PREFERRED", "BLACKLISTED"]).default("APPROVED"),
+  taxClearanceExpiry: optionalDateString("Tax Clearance Expiry"),
+  status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED", "BLACKLISTED"]).default("ACTIVE"),
+});
+
+export const UpdateVendorSchema = z.object({
+  vendorId: stringNonEmpty("Vendor ID"),
+  name: stringNonEmpty("Vendor Commercial Name"),
+  contactPerson: optionalString,
+  phone: optionalString,
+  email: optionalString,
+  tinNumber: tinSchema,
+  address: optionalString,
+  category: optionalString.default("GENERAL_SUPPLIES"),
+  prequalificationTier: z.enum(["APPROVED", "PROVISIONAL", "PREFERRED", "BLACKLISTED"]).default("APPROVED"),
+  taxClearanceExpiry: optionalDateString("Tax Clearance Expiry"),
+  status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED", "BLACKLISTED"]).default("ACTIVE"),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Projects & Engineering Contracts
+// -------------------------------------------------------------
+
+export const CreateProjectSchema = z.object({
+  code: stringNonEmpty("Project Code"),
+  name: stringNonEmpty("Project Name"),
+  description: optionalString,
+  location: optionalString,
+  status: z.enum(["PLANNING", "ACTIVE", "SUSPENDED", "COMPLETED", "CLOSING"]).default("PLANNING"),
+  budget: optionalNumberCoerce("Project Budget (ETB)"),
+  startDate: optionalDateString("Project Start Date"),
+  endDate: optionalDateString("Project Completion Date"),
+  managerId: optionalString,
+}).refine((data) => {
+  if (data.startDate && data.endDate) {
+    return new Date(data.startDate) <= new Date(data.endDate);
+  }
+  return true;
+}, {
+  message: "Project start date cannot be later than completion date.",
+  path: ["endDate"],
+});
+
+export const UpdateProjectSchema = z.object({
+  name: stringNonEmpty("Project Name"),
+  description: optionalString,
+  location: optionalString,
+  status: z.enum(["PLANNING", "ACTIVE", "SUSPENDED", "COMPLETED", "CLOSING"]).default("PLANNING"),
+  budget: optionalNumberCoerce("Project Budget (ETB)"),
+  startDate: optionalDateString("Project Start Date"),
+  endDate: optionalDateString("Project Completion Date"),
+  managerId: optionalString,
+});
+
+export const CreateContractSchema = z.object({
+  contractNo: optionalString,
+  title: stringNonEmpty("Contract Title"),
+  clientName: stringNonEmpty("Client / Employer Commercial Name"),
+  contractType: z.enum(["PRIME_CONTRACT", "SUBCONTRACT", "CONSULTANCY", "FRAMEWORK"]).default("PRIME_CONTRACT"),
+  projectId: optionalString,
+  contractValue: positiveNumberCoerce("Contract Value (ETB)"),
+  signingDate: optionalDateString("Signing Date"),
+  startDate: optionalDateString("Commencement Date"),
+  completionDate: optionalDateString("Completion Date"),
+  clientTin: tinSchema,
+  clientContact: optionalString,
+  consultantName: optionalString,
+  advancePayment: optionalNumberCoerce("Advance Payment Pool", 0),
+  advancePaymentCpo: optionalString,
+  retentionPercent: optionalNumberCoerce("Retention Percentage %", 0).default(5.0),
+  performanceBondNo: optionalString,
+  performanceBondExpiry: optionalDateString("Performance Bond Expiry"),
+  scopeDescription: optionalString,
+  status: z.enum(["ACTIVE", "PENDING_SIGNING", "ON_HOLD", "COMPLETED", "TERMINATED"]).default("ACTIVE"),
+});
+
+export const UpdateContractSchema = z.object({
+  contractId: stringNonEmpty("Contract ID"),
+  title: stringNonEmpty("Contract Title"),
+  clientName: stringNonEmpty("Client / Employer Commercial Name"),
+  contractType: z.enum(["PRIME_CONTRACT", "SUBCONTRACT", "CONSULTANCY", "FRAMEWORK"]).default("PRIME_CONTRACT"),
+  projectId: optionalString,
+  contractValue: optionalNumberCoerce("Contract Value"),
+  signingDate: optionalDateString("Signing Date"),
+  startDate: optionalDateString("Commencement Date"),
+  completionDate: optionalDateString("Completion Date"),
+  clientTin: tinSchema,
+  clientContact: optionalString,
+  consultantName: optionalString,
+  advancePayment: optionalNumberCoerce("Advance Payment Pool"),
+  advancePaymentCpo: optionalString,
+  retentionPercent: optionalNumberCoerce("Retention Percentage %"),
+  performanceBondNo: optionalString,
+  scopeDescription: optionalString,
+  status: z.enum(["ACTIVE", "PENDING_SIGNING", "ON_HOLD", "COMPLETED", "TERMINATED"]).default("ACTIVE"),
+});
+
+export const RecordVariationOrderSchema = z.object({
+  contractId: stringNonEmpty("Contract ID"),
+  voNumber: optionalString,
+  title: optionalString,
+  description: stringNonEmpty("Variation Scope & Description"),
+  amount: numberCoerce("Cost Impact / Amount (ETB)"),
+  eotDays: optionalNumberCoerce("Time Extension (days)", 0).default(0),
+  approvalDate: optionalDateString("Approval Date"),
+  approvedBy: optionalString.default("Supervising Engineer"),
+  status: z.enum(["APPROVED", "PENDING", "REJECTED"]).default("APPROVED"),
+  justification: optionalString,
+});
+
+export const CreateBankGuaranteeSchema = z.object({
+  contractId: stringNonEmpty("Associated Contract"),
+  guaranteeNo: stringNonEmpty("Guarantee Reference / CPO No"),
+  guaranteeType: z.string().default("ADVANCE_PAYMENT"),
+  issuingBank: stringNonEmpty("Issuing Financial Institution / Bank"),
+  bankBranch: optionalString,
+  beneficiary: stringNonEmpty("Beneficiary Name"),
+  amount: positiveNumberCoerce("Guarantee Amount"),
+  issueDate: optionalDateString("Issue Date"),
+  effectiveDate: optionalDateString("Effective Date"),
+  expiryDate: validDateString("Expiry Date"),
+  claimPeriodDays: optionalNumberCoerce("Claim Grace Period Days", 0).default(28),
+  cpoNumber: optionalString,
+  collateralRef: optionalString,
+  remarks: optionalString,
+}).refine((data) => {
+  if (data.issueDate && data.expiryDate) {
+    return new Date(data.issueDate) <= new Date(data.expiryDate);
+  }
+  return true;
+}, {
+  message: "Guarantee issue date cannot be after expiry date.",
+  path: ["expiryDate"],
+});
+
+export const AmortizeBankGuaranteeSchema = z.object({
+  id: stringNonEmpty("Bank Guarantee ID"),
+  recoveryAmount: positiveNumberCoerce("Recovery Amount"),
+  ipcReference: optionalString.default("Interim Certificate"),
+  deductionNotes: optionalString,
+});
+
+export const ExtendBankGuaranteeSchema = z.object({
+  id: stringNonEmpty("Bank Guarantee ID"),
+  newExpiryDate: validDateString("New Expiry Date"),
+  riderReference: optionalString.default("Bank Extension Rider"),
+  reason: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Fixed Assets & Fleet Management
+// -------------------------------------------------------------
+
+export const CreateFixedAssetSchema = z.object({
+  assetCode: stringNonEmpty("Asset Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Fixed Asset Name"),
+  category: stringNonEmpty("Asset Class / Category"),
+  subCategory: optionalString,
+  purchaseValue: positiveNumberCoerce("Purchase Acquisition Cost"),
+  salvageValue: optionalNumberCoerce("Residual / Salvage Value", 0).default(0),
+  usefulLifeYears: optionalNumberCoerce("Useful life in years", 1),
+  purchaseDate: validDateString("Acquisition Date"),
+  serviceStart: optionalDateString("Service Commissioning Date"),
+  depreciationRate: numberCoerce("Annual Depreciation Rate %", 0),
+  location: optionalString,
+  custodian: optionalString,
+  ownershipType: optionalString.default("TNT"),
+});
+
+export const UpdateAssetStatusSchema = z.object({
+  assetId: stringNonEmpty("Asset ID"),
+  status: z.enum(["IN_USE", "UNDER_MAINTENANCE", "DISPOSED", "RETIRED", "IDLE"]),
+  location: optionalString,
+  custodian: optionalString,
+});
+
+export const LogFuelTransactionSchema = z.object({
+  vehicleId: stringNonEmpty("Vehicle"),
+  driverId: stringNonEmpty("Driver"),
+  provider: optionalString.default("National Oil Ethiopia (NOC)"),
+  voucherNumber: optionalString.default("NOC-VOUCHER"),
+  liters: positiveNumberCoerce("Fuel volume (liters)"),
+  pricePerLiter: optionalNumberCoerce("Price per liter (ETB)", 0).default(105.5),
+  odometer: optionalNumberCoerce("Current Odometer (km)", 0),
+  fuelType: z.enum(["DIESEL_AGO", "PETROL_MGR", "HEAVY_FUEL_OIL", "LUBRICANT"]).default("DIESEL_AGO"),
+});
+
+export const UpdateDriverStatusSchema = z.object({
+  driverId: stringNonEmpty("Driver ID"),
+  status: z.enum(["ACTIVE", "ON_LEAVE", "SUSPENDED", "TERMINATED"]),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR & Payroll
+// -------------------------------------------------------------
+
+export const GenerateMonthlyPayrollSchema = z.object({
+  month: numberCoerce("Payroll Month (1-12)", 1).refine((m) => m >= 1 && m <= 12, "Month must be between 1 and 12."),
+  year: numberCoerce("Payroll Year", 2000),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Bids & Proposals
+// -------------------------------------------------------------
+
+export const CreateBidProposalSchema = z.object({
+  projectName: stringNonEmpty("Project title"),
+  clientName: stringNonEmpty("Client organization"),
+  submissionDate: validDateString("Submission date"),
+  boqAmount: optionalNumberCoerce("BOQ amount (ETB)", 0),
+  bidCode: optionalString,
+  status: z.enum(["PREPARATION", "SUBMITTED", "UNDER_EVALUATION", "AWARDED", "LOST", "CANCELLED"]).default("PREPARATION"),
+  bankGuarantee: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+  technicalPass: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+  siteVisitDone: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+});
+
+export const UpdateBidProposalSchema = z.object({
+  bidId: stringNonEmpty("Bid ID"),
+  projectName: stringNonEmpty("Project title"),
+  clientName: stringNonEmpty("Client organization"),
+  submissionDate: validDateString("Submission date"),
+  boqAmount: optionalNumberCoerce("BOQ amount (ETB)", 0),
+  status: z.enum(["PREPARATION", "SUBMITTED", "UNDER_EVALUATION", "AWARDED", "LOST", "CANCELLED"]).default("PREPARATION"),
+  bankGuarantee: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+  technicalPass: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+  siteVisitDone: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Fleet Operations & Dispatch
+// -------------------------------------------------------------
+
+export const CreateDispatchRequestSchema = z.object({
+  vehicleId: stringNonEmpty("Vehicle"),
+  driverId: stringNonEmpty("Driver"),
+  projectId: optionalString,
+  destination: stringNonEmpty("Destination"),
+  purpose: stringNonEmpty("Mission / Purpose"),
+  departureTime: optionalDateString("Departure time"),
+});
+
+export const CompleteTripSchema = z.object({
+  tripId: stringNonEmpty("Trip ID"),
+  mileage: optionalNumberCoerce("Closing mileage / odometer", 0),
+  fuelConsumed: optionalNumberCoerce("Fuel consumed (liters)", 0),
+  arrivalTime: optionalDateString("Arrival time"),
+});
+
+export const RegisterVehicleSchema = z.object({
+  plateNumber: stringNonEmpty("Plate Number").transform((v) => v.toUpperCase()),
+  make: stringNonEmpty("Vehicle Make / Manufacturer"),
+  model: stringNonEmpty("Vehicle Model"),
+  year: numberCoerce("Manufacturing Year", 1950),
+});
+
+export const RegisterDriverSchema = z.object({
+  firstName: stringNonEmpty("Driver First Name"),
+  lastName: stringNonEmpty("Driver Last Name"),
+  licenseNumber: stringNonEmpty("Driving License Number").transform((v) => v.toUpperCase()),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Directory & Master Data
+// -------------------------------------------------------------
+
+export const CreateEmployeeSchema = z.object({
+  employeeCode: stringNonEmpty("Employee Code"),
+  firstName: stringNonEmpty("First Name"),
+  lastName: stringNonEmpty("Last Name"),
+  nameAmharic: optionalString,
+  department: stringNonEmpty("Department"),
+  departmentAmharic: optionalString,
+  position: stringNonEmpty("Job Position"),
+  positionAmharic: optionalString,
+  basicSalary: numberCoerce("Basic Salary (ETB)", 0).default(0),
+  hireDate: optionalDateString("Hire Date"),
+  dateOfBirth: optionalDateString("Date of Birth"),
+  maritalStatus: optionalString,
+  employmentType: z.enum(["PERMANENT", "CONTRACT", "TEMPORARY", "DAILY_LABORER"]).default("PERMANENT"),
+  gender: optionalString,
+  grade: optionalString,
+  scale: optionalString,
+  tinNumber: tinSchema,
+  pensionId: optionalString,
+  bankAccount: optionalString,
+  educationLevel: optionalString,
+  fieldOfStudy: optionalString,
+  emergencyContact: optionalString,
+});
+
+export const UpdateEmployeeSchema = z.object({
+  firstName: stringNonEmpty("First Name"),
+  lastName: stringNonEmpty("Last Name"),
+  nameAmharic: optionalString,
+  department: stringNonEmpty("Department"),
+  departmentAmharic: optionalString,
+  position: stringNonEmpty("Job Position"),
+  positionAmharic: optionalString,
+  basicSalary: numberCoerce("Basic Salary (ETB)", 0).default(0),
+  hireDate: optionalDateString("Hire Date"),
+  dateOfBirth: optionalDateString("Date of Birth"),
+  maritalStatus: optionalString,
+  employmentType: z.enum(["PERMANENT", "CONTRACT", "TEMPORARY", "DAILY_LABORER"]).default("PERMANENT"),
+  gender: optionalString,
+  grade: optionalString,
+  scale: optionalString,
+  tinNumber: tinSchema,
+  pensionId: optionalString,
+  bankAccount: optionalString,
+  educationLevel: optionalString,
+  fieldOfStudy: optionalString,
+  emergencyContact: optionalString,
+});
+
+export const CreateUserSchema = z.object({
+  username: stringNonEmpty("Username").min(3, "Username must be at least 3 characters."),
+  password: stringNonEmpty("Password").min(6, "Password must be at least 6 characters."),
+  firstName: stringNonEmpty("First Name"),
+  lastName: stringNonEmpty("Last Name"),
+  roleId: stringNonEmpty("Role"),
+  email: optionalString.refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), {
+    message: "Invalid email address format.",
+  }),
+});
+
+export const CreateDepartmentSchema = z.object({
+  code: stringNonEmpty("Department Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Department Name"),
+  nameAmharic: optionalString,
+  division: optionalString,
+  headOfDepartment: optionalString,
+  costCenterCode: optionalString,
+  description: optionalString,
+});
+
+export const CreateJobPositionSchema = z.object({
+  code: stringNonEmpty("Position Code").transform((v) => v.toUpperCase()),
+  title: stringNonEmpty("Position Title"),
+  titleAmharic: optionalString,
+  departmentId: optionalString,
+  gradeLevel: optionalString,
+  minSalary: optionalNumberCoerce("Minimum salary", 0),
+  maxSalary: optionalNumberCoerce("Maximum salary", 0),
+  educationRequirement: optionalString,
+  experienceYears: numberCoerce("Experience years", 0).default(0),
+  jobType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT"]).default("FULL_TIME"),
+  description: optionalString,
+});
+
+export const CreateSalaryGradeSchema = z.object({
+  code: stringNonEmpty("Grade Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Grade Name"),
+  minBasicSalary: numberCoerce("Minimum basic salary", 0),
+  midBasicSalary: numberCoerce("Mid basic salary", 0),
+  maxBasicSalary: numberCoerce("Maximum basic salary", 0),
+  transportAllowance: numberCoerce("Transport allowance", 0).default(2200),
+  responsibilityAllowance: numberCoerce("Responsibility allowance", 0).default(0),
+  description: optionalString,
+});
+
+export const CreateWorkLocationSchema = z.object({
+  code: stringNonEmpty("Location Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Location Name"),
+  nameAmharic: optionalString,
+  region: optionalString,
+  locationType: z.enum(["HEAD_OFFICE", "PROJECT_SITE", "BRANCH_OFFICE", "WORKSHOP", "STORE"]).default("PROJECT_SITE"),
+  siteAllowancePercent: numberCoerce("Site Allowance %", 0).default(0),
+  address: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Recruitment
+// -------------------------------------------------------------
+
+export const CreateJobPostingSchema = z.object({
+  title: stringNonEmpty("Job Title"),
+  department: stringNonEmpty("Department"),
+  location: stringNonEmpty("Job Location"),
+  description: stringNonEmpty("Job Description"),
+  requirements: stringNonEmpty("Job Requirements / Qualifications"),
+  closingDate: optionalDateString("Closing Date"),
+  status: z.enum(["OPEN", "CLOSED", "DRAFT", "ARCHIVED"]).default("OPEN"),
+});
+
+export const CreateApplicantSchema = z.object({
+  jobPostingId: stringNonEmpty("Target Job Requisition"),
+  firstName: stringNonEmpty("Candidate First Name"),
+  lastName: stringNonEmpty("Candidate Last Name"),
+  email: stringNonEmpty("Email Address").refine((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), {
+    message: "Invalid candidate email address.",
+  }),
+  phone: optionalString,
+  resumeUrl: optionalString,
+  status: z.enum(["NEW", "SHORTLISTED", "INTERVIEW", "OFFERED", "HIRED", "REJECTED"]).default("NEW"),
+});
+
+export const UpdateJobPostingSchema = z.object({
+  id: stringNonEmpty("Job Posting ID"),
+  title: stringNonEmpty("Job Title"),
+  department: stringNonEmpty("Department"),
+  location: stringNonEmpty("Job Location"),
+  description: stringNonEmpty("Job Description"),
+  requirements: stringNonEmpty("Job Requirements / Qualifications"),
+  closingDate: optionalDateString("Closing Date"),
+  status: z.enum(["OPEN", "CLOSED", "DRAFT", "ARCHIVED"]).default("OPEN"),
+});
+
+export const HireAndOnboardApplicantSchema = z.object({
+  applicantId: stringNonEmpty("Applicant ID"),
+  employeeCode: stringNonEmpty("Employee Code"),
+  firstName: stringNonEmpty("Candidate First Name"),
+  lastName: stringNonEmpty("Candidate Last Name"),
+  department: stringNonEmpty("Department"),
+  position: stringNonEmpty("Job Position"),
+  basicSalary: numberCoerce("Basic Salary (ETB)", 0).default(0),
+  employmentType: z.enum(["PERMANENT", "CONTRACT", "TEMPORARY", "DAILY_LABORER"]).default("PERMANENT"),
+  hireDate: optionalDateString("Hire Date"),
+  gender: optionalString.default("MALE"),
+  grade: optionalString,
+  scale: optionalString,
+  tinNumber: tinSchema,
+  pensionId: optionalString,
+  bankAccount: optionalString,
+  educationLevel: optionalString,
+  fieldOfStudy: optionalString,
+  emergencyContact: optionalString,
+});
+
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Payroll & Compensation
+// -------------------------------------------------------------
+
+export const UpdatePayrollRecordSchema = z.object({
+  id: stringNonEmpty("Payroll Record ID"),
+  basicSalary: positiveNumberCoerce("Basic Salary (ETB)"),
+  allowances: numberCoerce("Allowances (ETB)", 0),
+});
+
+export const UpdatePayrollStatusSchema = z.object({
+  id: stringNonEmpty("Payroll Record ID"),
+  status: z.enum(["DRAFT", "CHECKED", "VERIFIED", "APPROVED", "PAID"]),
+});
+
+export const BatchUpdatePayrollStatusSchema = z.object({
+  month: z.coerce.number().int().min(1).max(12),
+  year: z.coerce.number().int().min(1900).max(2100),
+  status: z.enum(["DRAFT", "CHECKED", "VERIFIED", "APPROVED", "PAID"]),
+  postGeneralLedger: z.coerce.boolean().optional().default(false),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Statutory Leave & Attendance
+// -------------------------------------------------------------
+
+export const SubmitLeaveRequestSchema = z.object({
+  employeeId: stringNonEmpty("Employee"),
+  leaveType: z.string().trim().default("ANNUAL"),
+  startDate: stringNonEmpty("Leave Start Date"),
+  endDate: stringNonEmpty("Leave End Date"),
+  reason: optionalString,
+  medicalCertNo: optionalString,
+  hospitalName: optionalString,
+}).refine(
+  (data) => {
+    const s = new Date(data.startDate);
+    const e = new Date(data.endDate);
+    return !isNaN(s.getTime()) && !isNaN(e.getTime()) && e >= s;
+  },
+  {
+    message: "End date must be a valid date and cannot precede start date.",
+    path: ["endDate"],
+  }
+);
+
+export const ReviewLeaveRequestSchema = z.object({
+  id: stringNonEmpty("Leave Request ID"),
+  status: z.enum(["APPROVED", "REJECTED"]),
+  remarks: optionalString,
+  reviewerName: optionalString.default("HR Manager"),
+});
+
+export const SuspendAnnualLeaveSchema = z.object({
+  leaveId: stringNonEmpty("Leave Request ID"),
+  hospitalizationStartDateStr: stringNonEmpty("Hospitalization Start Date"),
+  hospitalizationEndDateStr: stringNonEmpty("Hospitalization End Date"),
+  medicalCertNo: stringNonEmpty("Medical Certificate Number"),
+  hospitalName: stringNonEmpty("Hospital / Clinic Name"),
+  justificationNotes: optionalString,
+});
+
+export const CreateLeaveRosterSchema = z.object({
+  employeeId: stringNonEmpty("Employee"),
+  projectId: optionalString,
+  calendarYear: z.coerce.number().int().min(1900).max(2100).default(new Date().getFullYear()),
+  calendarYearEth: optionalString.default("2016/2017 ዓ.ም"),
+  staggeredBatch: optionalString.default("BATCH_Q1"),
+  scheduledStart: stringNonEmpty("Scheduled Vacation Start Date"),
+  scheduledEnd: stringNonEmpty("Scheduled Vacation End Date"),
+  reliefEmployeeId: optionalString,
+  handoverPlan: optionalString,
+  supervisorName: optionalString,
+}).refine(
+  (data) => {
+    const s = new Date(data.scheduledStart);
+    const e = new Date(data.scheduledEnd);
+    return !isNaN(s.getTime()) && !isNaN(e.getTime()) && e >= s;
+  },
+  {
+    message: "Vacation end date cannot precede start date.",
+    path: ["scheduledEnd"],
+  }
+);
+
+export const PostponeAnnualLeaveSchema = z.object({
+  id: stringNonEmpty("Roster Entry ID"),
+  postponementReason: z.enum(["OPERATIONAL_REQUIREMENT", "EMPLOYEE_REQUEST"]),
+  postponedToDateStr: stringNonEmpty("Postponed Target Date"),
+  postponementJustification: stringNonEmpty("Postponement Justification"),
+  approvedBy: optionalString.default("Resident Engineer / HR Manager"),
+});
+
+export const EndorseRosterSchema = z.object({
+  id: stringNonEmpty("Roster Entry ID"),
+  status: z.enum(["SUPERVISOR_ENDORSED", "HR_APPROVED", "COMPLETED_TAKEN"]),
+  endorserName: stringNonEmpty("Endorser Name"),
+});
+
+export const RecordMonthlyTimesheetSchema = z.object({
+  employeeId: stringNonEmpty("Employee"),
+  projectId: optionalString,
+  month: z.coerce.number().int().min(1).max(12).default(new Date().getMonth() + 1),
+  year: z.coerce.number().int().min(1900).max(2100).default(new Date().getFullYear()),
+  periodName: optionalString,
+  scheduledDays: numberCoerce("Scheduled Days", 26).default(26),
+  daysPresent: numberCoerce("Days Present", 26).default(26),
+  daysOnLeave: numberCoerce("Days on Leave", 0).default(0),
+  daysAbsent: numberCoerce("Days Absent", 0).default(0),
+  regularHours: numberCoerce("Regular Working Hours", 208).default(208),
+  dayOtHours: numberCoerce("Day Overtime Hours", 0).default(0),
+  nightOtHours: numberCoerce("Night Overtime Hours", 0).default(0),
+  restDayOtHours: numberCoerce("Rest Day Overtime Hours", 0).default(0),
+  holidayOtHours: numberCoerce("Public Holiday Overtime Hours", 0).default(0),
+  workLocation: optionalString,
+  dutyDescription: optionalString,
+  timekeeperName: optionalString.default("Site Attendance Clerk"),
+  supervisorName: optionalString.default("Resident Project Engineer"),
+  remarks: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Discipline & Hearings
+// -------------------------------------------------------------
+
+export const RecordDisciplinaryHearingSchema = z.object({
+  employeeId: stringNonEmpty("Employee"),
+  projectId: optionalString,
+  incidentDate: stringNonEmpty("Incident Date"),
+  location: stringNonEmpty("Incident Location / Site"),
+  offenseCategory: stringNonEmpty("Offense Classification"),
+  statutoryArticle: stringNonEmpty("Statutory Article / Code Reference"),
+  offenseDetails: stringNonEmpty("Detailed Offense Particulars"),
+  witnesses: optionalString,
+  employeeStatement: optionalString,
+  plea: z.enum(["ADMITTED", "DENIED", "NO_CONTEST"]).default("DENIED"),
+  sanctionType: stringNonEmpty("Sanction Type"),
+  fineAmount: optionalNumberCoerce("Fine Amount (ETB)"),
+  fineDays: optionalNumberCoerce("Fine in Equivalent Days"),
+  suspensionDays: optionalNumberCoerce("Suspension Duration (Days)"),
+  committeeChair: optionalString.default("Ato Solomon Girma"),
+  unionRepName: optionalString,
+  hearingDate: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Clearance & Terminal Benefits
+// -------------------------------------------------------------
+
+export const InitiateClearanceSchema = z.object({
+  employeeId: stringNonEmpty("Employee"),
+  projectId: optionalString,
+  terminationDate: stringNonEmpty("Termination / Last Working Date"),
+  terminationType: stringNonEmpty("Termination Type / Category"),
+  reasonDescription: optionalString,
+  unusedLeaveDays: optionalNumberCoerce("Unused Leave Days", 0),
+  noticeDays: optionalNumberCoerce("Notice In Lieu Days", 0),
+  deductions: optionalNumberCoerce("Outstanding Liabilities / Deductions (ETB)", 0),
+  jobSummary: optionalString,
+  conductGrade: z.enum(["EXCELLENT", "VERY_GOOD", "GOOD", "SATISFACTORY", "UNSATISFACTORY"]).default("EXCELLENT"),
+  certificateNotes: optionalString,
+});
+
+export const ToggleDepartmentClearanceSchema = z.object({
+  clearanceId: stringNonEmpty("Clearance Record ID"),
+  departmentKey: z.enum(["siteTools", "store", "fleet", "finance", "it", "security"]),
+  officerName: stringNonEmpty("Clearing Officer Name"),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Performance Appraisals
+// -------------------------------------------------------------
+
+export const CreatePerformanceAppraisalSchema = z.object({
+  employeeId: stringNonEmpty("Employee"),
+  reviewPeriod: stringNonEmpty("Appraisal Review Period"),
+  cycleType: z.enum(["PROBATION", "ANNUAL", "MID_YEAR", "PROJECT_CLOSURE"]).default("ANNUAL"),
+  qualityScore: numberCoerce("Quality Score", 4.0),
+  timelinessScore: numberCoerce("Timeliness Score", 4.0),
+  safetyScore: numberCoerce("Safety Score", 4.0),
+  leadershipScore: numberCoerce("Leadership Score", 4.0),
+  resourceScore: numberCoerce("Resource Score", 4.0),
+  feedback: stringNonEmpty("Qualitative Evaluator Feedback"),
+  strengths: optionalString,
+  improvements: optionalString,
+  recommendedAction: z.enum([
+    "SALARY_INCREMENT",
+    "MERIT_PROMOTION",
+    "PERFORMANCE_BONUS",
+    "TRAINING_INTERVENTION",
+    "PROBATION_EXTENSION",
+    "PERFORMANCE_IMPROVEMENT_PLAN",
+    "DEMOTION_OR_TERMINATION",
+  ]).default("SALARY_INCREMENT"),
+  incrementPercent: optionalNumberCoerce("Recommended Increment %"),
+  bonusAmount: optionalNumberCoerce("Bonus Amount (ETB)"),
+  proposedGrade: optionalString,
+  evaluatorName: optionalString.default("Resident Project Engineer"),
+  evaluatorTitle: optionalString.default("Site Supervisor"),
+  reviewerId: optionalString.default("REV-ADMIN"),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Official Letters
+// -------------------------------------------------------------
+
+export const CreateOfficialLetterSchema = z.object({
+  referenceNo: stringNonEmpty("Reference Number"),
+  employeeId: optionalString,
+  recipientName: stringNonEmpty("Recipient Name"),
+  recipientAddress: optionalString,
+  letterType: stringNonEmpty("Letter Type"),
+  subject: stringNonEmpty("Letter Subject"),
+  bodyText: stringNonEmpty("Letter Body"),
+  signatoryName: stringNonEmpty("Signatory Name"),
+  signatoryTitle: stringNonEmpty("Signatory Title"),
+  ccRecipients: z.array(z.string()).optional().nullable(),
+  dateEt: optionalString,
+  status: optionalString.default("ISSUED"),
+});
+
+export const UpdateOfficialLetterSchema = z.object({
+  recipientName: optionalString,
+  recipientAddress: optionalString,
+  letterType: optionalString,
+  subject: optionalString,
+  bodyText: optionalString,
+  signatoryName: optionalString,
+  signatoryTitle: optionalString,
+  ccRecipients: z.array(z.string()).optional().nullable(),
+  dateEt: optionalString,
+  status: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HR Master Data
+// -------------------------------------------------------------
+
+export const CreateEmployeeGroupSchema = z.object({
+  code: stringNonEmpty("Group Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Group Name"),
+  nameAmharic: optionalString,
+  pensionApplicable: z.coerce.boolean().default(true),
+  overtimeApplicable: z.coerce.boolean().default(true),
+  leaveAccrualApplicable: z.coerce.boolean().default(true),
+  noticePeriodDays: numberCoerce("Notice Period (Days)", 30).default(30),
+});
+
+export const CreateEmployeeDocTypeSchema = z.object({
+  code: stringNonEmpty("Doc Type Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Document Type Name"),
+  nameAmharic: optionalString,
+  category: z.enum(["IDENTIFICATION", "EDUCATIONAL", "EXPERIENCE", "CONTRACT", "MEDICAL", "OTHER"]).default("IDENTIFICATION"),
+  isMandatory: z.coerce.boolean().default(false),
+  hasExpiry: z.coerce.boolean().default(false),
+});
+
+export const CreateDisciplinaryTypeSchema = z.object({
+  code: stringNonEmpty("Disciplinary Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Disciplinary Violation Name"),
+  nameAmharic: optionalString,
+  severity: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).default("MEDIUM"),
+  labourLawArticle: optionalString,
+  description: optionalString,
+});
+
+export const CreateMasterSkillSchema = z.object({
+  code: stringNonEmpty("Skill Code").transform((v) => v.toUpperCase()),
+  name: stringNonEmpty("Skill Name"),
+  category: z.enum(["TECHNICAL", "OPERATIONAL", "SAFETY", "LEADERSHIP", "TRADES"]).default("TECHNICAL"),
+  description: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Procurement & Requisitions
+// -------------------------------------------------------------
+
+export const CreatePurchaseRequisitionSchema = z.object({
+  materialRequestId: optionalString,
+  projectId: optionalString,
+  department: optionalString.default("SITE_OPERATIONS"),
+  purpose: optionalString,
+  urgency: optionalString.default("NORMAL"),
+  requiredDate: optionalDateString("Required Date"),
+  itemsJson: stringNonEmpty("Line items JSON"),
+});
+
+export const ApprovePurchaseRequisitionSchema = z.object({
+  id: stringNonEmpty("Purchase Requisition ID"),
+  remarks: optionalString,
+});
+
+export const RejectPurchaseRequisitionSchema = z.object({
+  id: stringNonEmpty("Purchase Requisition ID"),
+  reason: stringNonEmpty("Rejection reason"),
+});
+
+export const CreateQuotationSchema = z.object({
+  prId: stringNonEmpty("Purchase Requisition ID"),
+  supplierId: stringNonEmpty("Supplier ID"),
+  quotationNo: optionalString,
+  deliveryTimeDays: optionalNumberCoerce("Delivery Time (Days)", 1).default(7),
+  paymentTerms: optionalString.default("30_DAYS_CREDIT"),
+  warrantyPeriod: optionalString,
+  taxConfigId: optionalString,
+  itemsJson: stringNonEmpty("Quoted items JSON"),
+});
+
+export const EvaluateAndAwardQuotationSchema = z.object({
+  quotationId: stringNonEmpty("Quotation ID"),
+  technicalScore: numberCoerce("Technical Score", 0),
+  commercialScore: numberCoerce("Commercial Score", 0),
+  deliveryScore: numberCoerce("Delivery Score", 0),
+  remarks: optionalString.default("Awarded based on weighted evaluation"),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Materials Inventory & Depot Transactions
+// -------------------------------------------------------------
+
+export const ReceiveGoodsNoteSchema = z.object({
+  materialId: stringNonEmpty("Material"),
+  storeId: stringNonEmpty("Store"),
+  quantity: positiveNumberCoerce("Received Quantity"),
+  unitPrice: optionalNumberCoerce("Unit Price"),
+  remarks: optionalString,
+  supplierInvoice: optionalString,
+});
+
+export const ReceiveGoodsFromPOSchema = z.object({
+  poId: stringNonEmpty("Purchase Order"),
+  storeId: stringNonEmpty("Store"),
+  deliveryNoteNo: optionalString,
+  inspectionStatus: optionalString.default("PASSED"),
+  inspectedBy: optionalString.default("Quality Inspector"),
+  remarks: optionalString,
+  itemsJson: stringNonEmpty("Line items JSON"),
+});
+
+export const IssueStoreVoucherSchema = z.object({
+  materialId: stringNonEmpty("Material"),
+  storeId: stringNonEmpty("Store"),
+  projectId: optionalString,
+  quantity: positiveNumberCoerce("Issue Quantity"),
+  remarks: optionalString,
+});
+
+export const TransferStoreVoucherSchema = z.object({
+  materialId: stringNonEmpty("Material"),
+  sourceStoreId: stringNonEmpty("Source Store"),
+  destinationStoreId: stringNonEmpty("Destination Store"),
+  quantity: positiveNumberCoerce("Transfer Quantity"),
+  remarks: optionalString,
+}).refine((data) => data.sourceStoreId !== data.destinationStoreId, {
+  message: "Source store and destination store cannot be identical.",
+  path: ["destinationStoreId"],
+});
+
+export const ReturnMaterialVoucherSchema = z.object({
+  materialId: stringNonEmpty("Material"),
+  storeId: stringNonEmpty("Store"),
+  projectId: optionalString,
+  quantity: positiveNumberCoerce("Return Quantity"),
+  remarks: optionalString,
+});
+
+export const ReconcileStockBalanceSchema = z.object({
+  materialId: stringNonEmpty("Material"),
+  storeId: stringNonEmpty("Store"),
+  countedQuantity: numberCoerce("Counted physical quantity", 0),
+  reason: optionalString.default("PHYSICAL_AUDIT_ADJUSTMENT"),
+  auditedBy: optionalString.default("Store Controller / Inventory Auditor"),
+  remarks: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Project Progress, Subcontractors, WBS & Closure
+// -------------------------------------------------------------
+
+export const CreateProgressReportSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  reportType: z.preprocess((v) => (!v ? "DAILY" : String(v)), z.string()).default("DAILY"),
+  reportDate: optionalDateString("Report Date"),
+  completionLevel: numberCoerce("Completion Level (%)", 0).refine((n) => n >= 0 && n <= 100, "Completion must be between 0 and 100%"),
+  activitiesDone: stringNonEmpty("Activities Performed"),
+});
+
+export const CreateQualityInspectionSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  inspectionType: stringNonEmpty("Inspection Type"),
+  date: optionalDateString("Inspection Date"),
+  inspector: stringNonEmpty("Inspector Name"),
+  result: z.preprocess((v) => (!v ? "PASS" : String(v)), z.string()).default("PASS"),
+  remarks: optionalString,
+});
+
+export const RegisterSubContractorSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  name: stringNonEmpty("Subcontractor Name"),
+  trade: stringNonEmpty("Trade Specialization"),
+  agreementNo: optionalString,
+  agreementDate: optionalDateString("Agreement Date"),
+  contractSum: optionalNumberCoerce("Contract Sum", 0),
+  tinNumber: optionalString,
+  vatNumber: optionalString,
+  advancePayment: optionalNumberCoerce("Advance Payment", 0).default(0),
+  advanceRecoveryRate: optionalNumberCoerce("Advance Recovery Rate (%)", 0).default(20.0),
+  retentionRate: optionalNumberCoerce("Retention Rate (%)", 0).default(5.0),
+  contactPerson: optionalString,
+  contactPhone: optionalString,
+  status: z.preprocess((v) => (!v ? "ACTIVE" : String(v)), z.string()).default("ACTIVE"),
+  performanceRating: optionalNumberCoerce("Performance Rating", 1).default(4),
+  adequateManpower: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+  qualityOfWork: optionalString.default("GOOD"),
+  evaluationNotes: optionalString,
+});
+
+export const UpdateSubContractorAgreementSchema = z.object({
+  subContractorId: stringNonEmpty("Subcontractor ID"),
+  projectId: optionalString,
+  name: stringNonEmpty("Subcontractor Name"),
+  trade: stringNonEmpty("Trade Specialization"),
+  agreementNo: optionalString,
+  tinNumber: optionalString,
+  vatNumber: optionalString,
+  contractSum: optionalNumberCoerce("Contract Sum", 0),
+  advancePayment: optionalNumberCoerce("Advance Payment", 0).default(0),
+  advanceRecoveryRate: optionalNumberCoerce("Advance Recovery Rate (%)", 0).default(20.0),
+  retentionRate: optionalNumberCoerce("Retention Rate (%)", 0).default(5.0),
+  contactPerson: optionalString,
+  contactPhone: optionalString,
+  status: optionalString.default("ACTIVE"),
+});
+
+export const RateSubContractorPerformanceSchema = z.object({
+  subContractorId: stringNonEmpty("Subcontractor ID"),
+  performanceRating: numberCoerce("Performance Rating (1-5)", 1).refine((r) => r >= 1 && r <= 5, "Rating must be between 1 and 5"),
+  adequateManpower: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+  qualityOfWork: optionalString.default("GOOD"),
+  evaluationNotes: optionalString,
+});
+
+export const CreateSubContractorCertificateSchema = z.object({
+  subContractorId: stringNonEmpty("Subcontractor"),
+  certificateNo: stringNonEmpty("Certificate No"),
+  description: stringNonEmpty("Work Description"),
+  unit: optionalString.default("LS"),
+  rate: optionalNumberCoerce("Unit Rate", 0).default(0),
+  previousQty: optionalNumberCoerce("Previous Quantity", 0).default(0),
+  currentQty: positiveNumberCoerce("Current Quantity"),
+  materialFuelDeduction: optionalNumberCoerce("Material / Fuel Deduction", 0).default(0),
+  otherDeductions: optionalNumberCoerce("Other Deductions", 0).default(0),
+});
+
+export const InitiateProjectClosureSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  retentionTotalAmount: optionalNumberCoerce("Retention Total Amount", 0),
+  dlpDurationMonths: optionalNumberCoerce("DLP Duration Months", 1).default(12),
+  engineerSignOff: optionalString,
+  clientSignOff: optionalString,
+  contractorSignOff: optionalString,
+  snagRemarks: optionalString,
+});
+
+export const IssueSubstantialCompletionSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  takingOverCertNo: stringNonEmpty("Taking Over Certificate No"),
+  substantialDate: validDateString("Substantial Completion Date"),
+  asBuiltDrawingUrl: optionalString,
+  engineerSignOff: optionalString,
+  clientSignOff: optionalString,
+  releaseFirstRetention: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+});
+
+export const AddSnagItemSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  description: stringNonEmpty("Defect / Snag Description"),
+  location: optionalString,
+  tradeCategory: optionalString.default("CIVIL"),
+  severity: optionalString.default("MEDIUM"),
+  deadlineDate: optionalDateString("Rectification Deadline"),
+  identifiedBy: optionalString.default("Site Inspector"),
+});
+
+export const UpdateDemobilizationStatusSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  demobilizationStatus: optionalString.default("IN_PROGRESS"),
+  notes: optionalString,
+});
+
+export const IssueFinalAcceptanceSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  facNo: stringNonEmpty("Final Acceptance Certificate No"),
+  completionDate: validDateString("Final Acceptance Date"),
+  releaseFinalRetention: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+  engineerSignOff: optionalString,
+  clientSignOff: optionalString,
+});
+
+export const CreateProjectPhaseSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  name: stringNonEmpty("Phase Name"),
+  wbsCode: optionalString,
+  startDate: optionalDateString("Start Date"),
+  endDate: optionalDateString("End Date"),
+  allocatedBudget: optionalNumberCoerce("Allocated Budget", 0),
+  weightage: optionalNumberCoerce("Weightage (%)", 0).default(10.0),
+  status: optionalString.default("PENDING"),
+});
+
+export const UpdateProjectPhaseSchema = z.object({
+  phaseId: stringNonEmpty("Phase ID"),
+  projectId: optionalString,
+  name: stringNonEmpty("Phase Name"),
+  wbsCode: optionalString,
+  startDate: optionalDateString("Start Date"),
+  endDate: optionalDateString("End Date"),
+  allocatedBudget: optionalNumberCoerce("Allocated Budget", 0),
+  weightage: optionalNumberCoerce("Weightage (%)", 0),
+  status: optionalString.default("PENDING"),
+});
+
+export const CreateProjectTaskSchema = z.object({
+  phaseId: stringNonEmpty("Phase"),
+  projectId: optionalString,
+  name: stringNonEmpty("Task Name"),
+  description: optionalString,
+  plannedStartDate: optionalDateString("Planned Start Date"),
+  plannedEndDate: optionalDateString("Planned End Date"),
+  estimatedHours: optionalNumberCoerce("Estimated Hours", 0),
+  assignedTo: optionalString,
+  priority: optionalString.default("MEDIUM"),
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: HSE, Facilities & Health Services
+// -------------------------------------------------------------
+
+export const RecordSafetyIncidentSchema = z.object({
+  employeeId: stringNonEmpty("Employee"),
+  projectId: optionalString,
+  incidentDate: validDateString("Incident Date"),
+  incidentDateEth: stringNonEmpty("Ethiopian Date"),
+  timeOfDay: stringNonEmpty("Time of Day"),
+  exactLocation: stringNonEmpty("Exact Location"),
+  shiftType: z.preprocess((v) => (!v ? "DAY" : String(v)), z.string()).default("DAY"),
+  severity: stringNonEmpty("Severity"),
+  injuryNature: stringNonEmpty("Injury Nature"),
+  bodyPartAffected: stringNonEmpty("Body Part Affected"),
+  incidentDescription: stringNonEmpty("Incident Description"),
+  immediateCauses: stringNonEmpty("Immediate Causes"),
+  rootCauses: stringNonEmpty("Root Causes"),
+  correctiveActions: stringNonEmpty("Corrective Actions"),
+  preventativeMeasures: stringNonEmpty("Preventative Measures"),
+  treatingHospital: optionalString,
+  attendingPhysician: optionalString,
+  medicalCertificateNo: optionalString,
+  disabilityPercentage: z.preprocess((v) => (v === "" || v === null || v === undefined ? 0 : Number(v)), z.number().default(0)),
+  lostWorkDays: z.preprocess((v) => (v === "" || v === null || v === undefined ? 0 : Number(v)), z.number().int().default(0)),
+  safetyOfficerName: stringNonEmpty("Safety Officer Name"),
+  residentEngineerName: stringNonEmpty("Resident Engineer Name"),
+});
+
+export const UpdateIncidentInvestigationSchema = z.object({
+  incidentId: stringNonEmpty("Incident ID"),
+  investigationStatus: optionalString.default("IN_PROGRESS"),
+  investigatedBy: optionalString,
+  findings: optionalString,
+  preventativeAction: optionalString,
+});
+
+export const LodgeMedicalClaimSchema = z.object({
+  employeeId: stringNonEmpty("Employee"),
+  facilityId: stringNonEmpty("Health Facility"),
+  claimType: stringNonEmpty("Claim Type"),
+  description: stringNonEmpty("Description"),
+  amountClaimed: positiveNumberCoerce("Claim Amount (ETB)"),
+  incidentDate: validDateString("Incident Date"),
+});
+
+export const AdjudicateMedicalClaimSchema = z.object({
+  claimId: stringNonEmpty("Claim ID"),
+  decision: z.enum(["APPROVED", "REJECTED", "PARTIALLY_APPROVED"]),
+  approvedAmount: optionalNumberCoerce("Approved Amount", 0),
+  remarks: optionalString,
+});
+
+export const RegisterHealthFacilitySchema = z.object({
+  name: stringNonEmpty("Facility Name"),
+  facilityType: optionalString.default("CLINIC"),
+  tinNumber: optionalString,
+  licenseNumber: optionalString,
+  contactPerson: optionalString,
+  phone: optionalString,
+  city: optionalString,
+  subCity: optionalString,
+  isNetworkProvider: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+});
+
+export const LogUtilityBillSchema = z.object({
+  utilityType: stringNonEmpty("Utility Type"),
+  billingPeriod: stringNonEmpty("Billing Period"),
+  amount: positiveNumberCoerce("Bill Amount (ETB)"),
+  dueDate: validDateString("Due Date"),
+});
+
+export const PayUtilityBillSchema = z.object({
+  billId: stringNonEmpty("Bill ID"),
+  paymentMethod: optionalString.default("BANK_TRANSFER"),
+  paymentReference: stringNonEmpty("Payment Reference / CPO No"),
+  paidDate: optionalDateString("Payment Date"),
+});
+
+export const RegisterServiceStaffSchema = z.object({
+  fullName: stringNonEmpty("Full Name"),
+  role: stringNonEmpty("Role / Trade"),
+  phone: optionalString,
+  nationalId: optionalString,
+  facilityId: optionalString,
+  shiftType: optionalString.default("DAY"),
+});
+
+export const AssignShiftSchema = z.object({
+  staffId: stringNonEmpty("Staff"),
+  facilityId: optionalString,
+  shiftDate: validDateString("Shift Date"),
+  shiftType: optionalString.default("DAY"),
+  startTime: optionalString,
+  endTime: optionalString,
+  locationZone: optionalString,
+  notes: optionalString,
+});
+
+export const CreateFacilityRequestSchema = z.object({
+  requestType: stringNonEmpty("Request Type"),
+  description: stringNonEmpty("Description"),
+  facilityId: optionalString,
+  priority: optionalString.default("MEDIUM"),
+  requestedBy: optionalString,
+});
+
+export const OpenLetterOfCreditSchema = z.object({
+  lcNumber: stringNonEmpty("L/C Number"),
+  bankName: stringNonEmpty("Bank Name"),
+  amount: positiveNumberCoerce("L/C Amount"),
+  currency: z.preprocess((v) => (!v ? "USD" : String(v)), z.string()).default("USD"),
+  issueDate: validDateString("Issue Date"),
+  expiryDate: validDateString("Expiry Date"),
+});
+
+export const CreateShipmentSchema = z.object({
+  shipmentNo: optionalString,
+  lcId: optionalString,
+  carrierName: stringNonEmpty("Carrier / Shipping Line"),
+  billOfLadingNo: stringNonEmpty("Bill of Lading / Airway Bill No"),
+  originPort: stringNonEmpty("Port of Loading"),
+  destinationPort: optionalString.default("Modjo Dry Port"),
+  departureDate: optionalDateString("ETD Date"),
+  arrivalDate: optionalDateString("ETA Date"),
+  customsDeclarationNo: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Documents, Audit, Roles, Taxes & System
+// -------------------------------------------------------------
+
+export const CreateDocumentRecordSchema = z.object({
+  title: stringNonEmpty("Document Title"),
+  documentType: stringNonEmpty("Document Type"),
+  classId: stringNonEmpty("Class ID"),
+  subClassId: optionalString,
+  referenceNumber: stringNonEmpty("Reference Number"),
+  department: stringNonEmpty("Department"),
+  tags: optionalString,
+  issueDate: optionalDateString("Issue Date"),
+  status: z.preprocess((v) => (!v ? "ACTIVE" : String(v)), z.string()).default("ACTIVE"),
+});
+
+export const CreateAuditPlanSchema = z.object({
+  title: stringNonEmpty("Audit Title"),
+  auditType: optionalString.default("INTERNAL_QUALITY"),
+  fiscalYear: stringNonEmpty("Fiscal Year"),
+  startDate: validDateString("Audit Start Date"),
+  endDate: validDateString("Audit End Date"),
+  leadAuditor: stringNonEmpty("Lead Auditor"),
+  scope: stringNonEmpty("Audit Scope"),
+  department: optionalString,
+});
+
+export const CreateAuditFindingSchema = z.object({
+  auditPlanId: stringNonEmpty("Audit Plan"),
+  findingTitle: stringNonEmpty("Finding Title"),
+  severity: optionalString.default("MEDIUM"),
+  findingDetails: stringNonEmpty("Finding Description"),
+  rootCause: optionalString,
+  correctiveAction: stringNonEmpty("Corrective Action"),
+  responsiblePerson: stringNonEmpty("Responsible Person"),
+  targetDate: validDateString("Target Rectification Date"),
+});
+
+export const CreateRoleSchema = z.object({
+  name: stringNonEmpty("Role Name"),
+  description: optionalString,
+});
+
+export const CreateTaxConfigSchema = z.object({
+  name: stringNonEmpty("Tax Name"),
+  nameAmharic: optionalString,
+  code: stringNonEmpty("Tax Code").transform((v) => v.toUpperCase()),
+  rate: numberCoerce("Tax Rate (%)", 0).refine((r) => r >= 0 && r <= 100, "Tax rate must be between 0 and 100%"),
+  taxType: z.preprocess((v) => (!v ? "VAT" : String(v)), z.string()).default("VAT"),
+  applicableTo: z.preprocess((v) => (!v ? "ALL" : String(v)), z.string()).default("ALL"),
+  thresholdAmount: numberCoerce("Threshold Amount", 0).default(0),
+  isStatutory: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(true)),
+  legalArticle: optionalString,
+  description: optionalString,
+  isWithholding: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+  isRecoverable: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+});
+
+export const UpdateTaxConfigSchema = z.object({
+  id: stringNonEmpty("Tax Config ID"),
+  name: stringNonEmpty("Tax Name"),
+  code: stringNonEmpty("Tax Code").transform((v) => v.toUpperCase()),
+  rate: numberCoerce("Tax Rate (%)", 0).refine((r) => r >= 0 && r <= 100, "Tax rate must be between 0 and 100%"),
+  taxType: z.enum(["VAT", "WITHHOLDING", "TOT", "INCOME_TAX", "CUSTOMS", "EXCISE"]).default("VAT"),
+  description: optionalString,
+  isWithholding: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+  isRecoverable: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+});
+
+export const CreateApiTokenSchema = z.object({
+  name: stringNonEmpty("Token Description / App Name"),
+  scopes: optionalString.default("read,write"),
+  expiresInDays: optionalNumberCoerce("Expiry Days", 1).default(90),
+});
+
+export const CreateWebhookEndpointSchema = z.object({
+  url: stringNonEmpty("Webhook URL").url("Valid URL required"),
+  events: stringNonEmpty("Event Topics"),
+  description: optionalString,
+});
+
+export const CreateSystemAlertSchema = z.object({
+  title: stringNonEmpty("Alert Title"),
+  message: stringNonEmpty("Alert Message"),
+  type: optionalString.default("INFO"),
+  userId: optionalString,
+  targetRole: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: TNT EAMD Operational Maintenance Forms & Reports
+// -------------------------------------------------------------
+
+// Document OF/TNT/EAMD/030: Maintenance Report & Breakdown Tracking
+export const CreateBreakdownReportSchema = z.object({
+  category: z.enum(["EARTH_MOVING", "DUMP_TRUCK", "LIGHT_VEHICLE"]),
+  equipmentType: stringNonEmpty("Equipment Type"),
+  plateNo: stringNonEmpty("Plate / Serial No"),
+  downDate: validDateString("Down Date"),
+  reasonOfDown: stringNonEmpty("Reason for Breakdown"),
+  actionTaken: optionalString.default("DOWN"),
+  location: stringNonEmpty("Location / Site"),
+  repairStatus: z.enum(["DOWN", "PROFORMA", "PURCHASE", "UNDER_MAINTENANCE", "REPAIRED"]).default("DOWN"),
+  finishedDate: optionalDateString("Finished Date"),
+  remarks: optionalString,
+  equipmentId: optionalString,
+});
+
+export const UpdateBreakdownStatusSchema = z.object({
+  id: stringNonEmpty("Report ID"),
+  repairStatus: z.enum(["DOWN", "PROFORMA", "PURCHASE", "UNDER_MAINTENANCE", "REPAIRED"]),
+  actionTaken: optionalString,
+  finishedDate: optionalDateString("Finished Date"),
+  remarks: optionalString,
+});
+
+// Daily Report 2016: Equipment Spare Parts & Maintenance Expenses
+export const RecordSparePartExpenseSchema = z.object({
+  equipmentType: stringNonEmpty("Equipment Type"),
+  equipmentPlate: stringNonEmpty("Equipment Plate No"),
+  sparePartName: stringNonEmpty("Spare Part / Service Description"),
+  poNo: optionalString,
+  unit: optionalString.default("PCS"),
+  quantity: positiveNumberCoerce("Quantity"),
+  unitCost: positiveNumberCoerce("Unit Cost"),
+  totalCostWithVat: optionalNumberCoerce("Total Cost with VAT"),
+  supplier: stringNonEmpty("Supplier / Vendor"),
+  expenseDate: validDateString("Expense Date"),
+  equipmentId: optionalString,
+});
+
+// Document OF/TNT/EAMD/018: Maintenance Requisition Form (የጥገና መጠየቂያ ፎርም)
+export const CreateMaintenanceRequisitionSchema = z.object({
+  workOrderNo: optionalString,
+  recipient: optionalString,
+  equipmentType: stringNonEmpty("Equipment Type"),
+  plateOrCode: stringNonEmpty("Plate / Equipment Code"),
+  meterReading: optionalNumberCoerce("Current KM / SMU Hour Reading", 0),
+  requiredMaintenance: stringNonEmpty("Required Maintenance Scope"),
+  driverOrOperatorName: optionalString,
+  verifiedByName: optionalString,
+  approvedByName: optionalString,
+  dateIn: optionalDateString("Date In"),
+  dateOut: optionalDateString("Date Out"),
+  maintenancePerformed: optionalString,
+  sparePartsReplaced: optionalString,
+  additionalRemarks: optionalString,
+  mechanicName: optionalString,
+  handoverToName: optionalString,
+  status: z.enum(["REQUESTED", "VERIFIED", "IN_REPAIR", "COMPLETED", "CANCELLED"]).default("REQUESTED"),
+});
+
+// Document OF/TNT/EAMD/022: External Repair Order (የውጪ ጥገና ማዘዣ ፎርም)
+export const CreateExternalRepairOrderSchema = z.object({
+  orderNo: optionalString,
+  recipient: optionalString,
+  makeAndModel: stringNonEmpty("Make & Model"),
+  engineNo: optionalString,
+  chassisNo: optionalString,
+  plateNo: stringNonEmpty("Plate No"),
+  maintenanceScope: stringNonEmpty("Type of Maintenance to be Carried Out"),
+  outsourceGarageName: optionalString,
+  requestedBy: optionalString,
+  approvedBy: optionalString,
+  inspectedBy: optionalString,
+  authorizedBy: optionalString,
+  estimatedCost: optionalNumberCoerce("Estimated Cost", 0),
+});
+
+// Document OF/TNT/EAMD/025: Tools Controlling Form (የመፍቻ መቆጣጠሪያ ፎርም)
+export const WorkshopToolControlSchema = z.object({
+  assignedWorkstation: stringNonEmpty("Assigned Workstation / Bay"),
+  toolType: stringNonEmpty("Tool Type / Description"),
+  toolCode: optionalString,
+  recipientEmployee: stringNonEmpty("Recipient Employee Name"),
+  borrowedDate: optionalDateString("Borrowed Date"),
+  inspectionRemarks: optionalString,
+});
+
+export const ReturnWorkshopToolSchema = z.object({
+  id: stringNonEmpty("Tool Record ID"),
+  returnedDate: optionalDateString("Returned Date"),
+  inspectionRemarks: optionalString,
+  status: z.enum(["RETURNED", "DAMAGED", "LOST"]).default("RETURNED"),
+});
+
+// Document OF/TNT/EAMD/027: Cannibalization Request Form
+export const CreateCannibalizationRequestSchema = z.object({
+  requestNo: optionalString,
+  requestDate: optionalDateString("Request Date"),
+  fromEquipmentType: stringNonEmpty("Source Equipment Type"),
+  fromEquipmentMake: optionalString,
+  fromModel: optionalString,
+  fromPlateNo: stringNonEmpty("Source Equipment Plate No"),
+  fromAssignedSite: optionalString,
+  fromEquipmentStatus: optionalString,
+  toEquipmentType: stringNonEmpty("Target Equipment Type"),
+  toEquipmentMake: optionalString,
+  toModel: optionalString,
+  toPlateNo: stringNonEmpty("Target Equipment Plate No"),
+  toAssignedSite: optionalString,
+  toEquipmentStatus: optionalString,
+  partsListJson: stringNonEmpty("Parts List JSON"),
+  reasonOfCannibalization: stringNonEmpty("Reason for Cannibalization"),
+  requestedByName: optionalString,
+  approvedByName: optionalString,
+  authorizationComment: optionalString,
+});
+
+// Document OF/TNT/EAMD/074: Preventive Maintenance Schedule
+export const CreatePMScheduleEntrySchema = z.object({
+  scheduleCategory: optionalString.default("EARTH_MOVING_MACHINE"),
+  equipmentType: stringNonEmpty("Equipment Type"),
+  make: optionalString,
+  model: optionalString,
+  plateOrSerialNo: stringNonEmpty("Plate / Serial No"),
+  serialNo: optionalString,
+  location: optionalString,
+  lastServiceReading: optionalNumberCoerce("Last Service Reading", 0),
+  lastServiceDate: optionalDateString("Last Service Date"),
+  lastServiceType: optionalString,
+  nextServiceReading: optionalNumberCoerce("Next Service Reading", 0),
+  nextServiceType: optionalString,
+  currentReading: optionalNumberCoerce("Current Reading", 0),
+  currentReadingDate: optionalDateString("Current Reading Date"),
+  remarks: optionalString,
+});
+

@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { validateFormData, LogUtilityBillSchema } from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -13,16 +14,12 @@ function safeRevalidate(path: string) {
 
 export async function logUtilityBill(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const utilityType = formData.get("utilityType") as string;
-    const billingPeriod = (formData.get("billingPeriod") as string)?.trim();
-    const amountStr = formData.get("amount") as string;
-    const dueDateStr = formData.get("dueDate") as string;
-
-    if (!utilityType || !billingPeriod || !amountStr || !dueDateStr) {
-      return { success: false, message: "Please fill in all mandatory utility bill fields." };
+    const vResult = validateFormData(LogUtilityBillSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const amount = parseFloat(amountStr);
+    const { utilityType, billingPeriod, amount, dueDate: dueDateStr } = vResult.data;
     const dueDate = new Date(dueDateStr);
 
     const bill = await prisma.utilityBill.create({

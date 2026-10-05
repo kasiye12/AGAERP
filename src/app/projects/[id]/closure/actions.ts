@@ -2,20 +2,28 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  InitiateProjectClosureSchema,
+  IssueSubstantialCompletionSchema,
+} from "@/lib/validation";
 
 export async function initiateProjectClosure(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const projectId = (formData.get("projectId") as string)?.trim();
-    const retentionTotalAmountStr = formData.get("retentionTotalAmount") as string;
-    const dlpDurationMonthsStr = formData.get("dlpDurationMonths") as string;
-    const engineerSignOff = (formData.get("engineerSignOff") as string)?.trim() || null;
-    const clientSignOff = (formData.get("clientSignOff") as string)?.trim() || null;
-    const contractorSignOff = (formData.get("contractorSignOff") as string)?.trim() || null;
-    const snagRemarks = (formData.get("snagRemarks") as string)?.trim() || null;
-
-    if (!projectId) {
-      return { success: false, message: "Project ID is required." };
+    const vResult = validateFormData(InitiateProjectClosureSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      projectId,
+      retentionTotalAmount: userRetention,
+      dlpDurationMonths,
+      engineerSignOff,
+      clientSignOff,
+      contractorSignOff,
+      snagRemarks,
+    } = vResult.data;
 
     const project = await prisma.project.findUnique({
       where: { id: projectId },
@@ -26,15 +34,19 @@ export async function initiateProjectClosure(formData: FormData): Promise<{ succ
       return { success: false, message: "Target project not found." };
     }
 
-    const retentionTotalAmount = retentionTotalAmountStr ? parseFloat(retentionTotalAmountStr) : (project.budget ? Number(project.budget) * 0.05 : 0);
-    const dlpDurationMonths = dlpDurationMonthsStr ? parseInt(dlpDurationMonthsStr, 10) : 12;
+    const retentionTotalAmount =
+      userRetention !== undefined && userRetention !== null
+        ? userRetention
+        : project.budget
+        ? Number(project.budget) * 0.05
+        : 0;
 
     const closure = await prisma.projectClosure.upsert({
       where: { projectId },
       create: {
         projectId,
         retentionTotalAmount,
-        dlpDurationMonths,
+        dlpDurationMonths: dlpDurationMonths || 12,
         engineerSignOff,
         clientSignOff,
         contractorSignOff,
@@ -44,7 +56,7 @@ export async function initiateProjectClosure(formData: FormData): Promise<{ succ
       },
       update: {
         retentionTotalAmount,
-        dlpDurationMonths,
+        dlpDurationMonths: dlpDurationMonths || 12,
         engineerSignOff,
         clientSignOff,
         contractorSignOff,
@@ -79,17 +91,20 @@ export async function initiateProjectClosure(formData: FormData): Promise<{ succ
 
 export async function issueSubstantialCompletion(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const projectId = (formData.get("projectId") as string)?.trim();
-    const takingOverCertNo = (formData.get("takingOverCertNo") as string)?.trim();
-    const substantialDateStr = formData.get("substantialDate") as string;
-    const asBuiltDrawingUrl = (formData.get("asBuiltDrawingUrl") as string)?.trim() || null;
-    const engineerSignOff = (formData.get("engineerSignOff") as string)?.trim() || null;
-    const clientSignOff = (formData.get("clientSignOff") as string)?.trim() || null;
-    const releaseFirstRetention = formData.get("releaseFirstRetention") === "true" || formData.get("releaseFirstRetention") === "on";
-
-    if (!projectId || !takingOverCertNo || !substantialDateStr) {
-      return { success: false, message: "Certificate Number and Substantial Completion Date are required." };
+    const vResult = validateFormData(IssueSubstantialCompletionSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      projectId,
+      takingOverCertNo,
+      substantialDate: substantialDateStr,
+      asBuiltDrawingUrl,
+      engineerSignOff,
+      clientSignOff,
+      releaseFirstRetention,
+    } = vResult.data;
 
     const substantialDate = new Date(substantialDateStr);
 

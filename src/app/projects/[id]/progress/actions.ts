@@ -2,20 +2,21 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateProgressReportSchema,
+  CreateQualityInspectionSchema,
+} from "@/lib/validation";
 
 export async function createProgressReport(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const projectId = formData.get("projectId") as string;
-    const reportType = (formData.get("reportType") as string) || "DAILY";
-    const reportDateStr = formData.get("reportDate") as string;
-    const reportDate = reportDateStr ? new Date(reportDateStr) : new Date();
-    const completionLevelStr = formData.get("completionLevel") as string;
-    const completionLevel = parseFloat(completionLevelStr);
-    const activitiesDone = formData.get("activitiesDone") as string;
-
-    if (!projectId || isNaN(completionLevel) || !activitiesDone) {
-      return { success: false, message: "Missing required progress report fields." };
+    const vResult = validateFormData(CreateProgressReportSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const { projectId, reportType, reportDate: reportDateStr, completionLevel, activitiesDone } = vResult.data;
+    const reportDate = reportDateStr ? new Date(reportDateStr) : new Date();
 
     const report = await prisma.progressReport.create({
       data: {
@@ -52,17 +53,13 @@ export async function createProgressReport(formData: FormData): Promise<{ succes
 
 export async function createQualityInspection(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const projectId = formData.get("projectId") as string;
-    const inspectionType = formData.get("inspectionType") as string;
-    const dateStr = formData.get("date") as string;
-    const date = dateStr ? new Date(dateStr) : new Date();
-    const inspector = formData.get("inspector") as string;
-    const result = (formData.get("result") as string) || "PASS";
-    const remarks = (formData.get("remarks") as string) || null;
-
-    if (!projectId || !inspectionType || !inspector) {
-      return { success: false, message: "Missing required inspection fields." };
+    const vResult = validateFormData(CreateQualityInspectionSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const { projectId, inspectionType, date: dateStr, inspector, result, remarks } = vResult.data;
+    const date = dateStr ? new Date(dateStr) : new Date();
 
     const inspection = await prisma.qualityInspection.create({
       data: {

@@ -2,28 +2,42 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreatePurchaseOrderSchema,
+  UpdatePOStatusSchema,
+} from "@/lib/validation";
 
 export async function createPurchaseOrder(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const supplierId = formData.get("supplierId") as string;
-    const projectId = (formData.get("projectId") as string)?.trim() || null;
-    const orderDateStr = formData.get("orderDate") as string;
-    let poNumber = (formData.get("poNumber") as string)?.trim();
-    const status = (formData.get("status") as string) || "DRAFT";
-    const quotationId = (formData.get("quotationId") as string)?.trim() || null;
-    const prId = (formData.get("prId") as string)?.trim() || null;
-    const taxConfigId = (formData.get("taxConfigId") as string)?.trim() || null;
-    const deliveryTerms = (formData.get("deliveryTerms") as string)?.trim() || null;
-    const deliveryDueDateStr = formData.get("deliveryDueDate") as string;
-    const itemsJson = formData.get("itemsJson") as string;
-
-    if (!supplierId || !orderDateStr || !itemsJson) {
-      return { success: false, message: "Supplier, order date, and material items are required." };
+    const validation = validateFormData(CreatePurchaseOrderSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const {
+      supplierId,
+      projectId,
+      orderDate: orderDateStr,
+      poNumber: rawPoNumber,
+      status,
+      quotationId,
+      prId,
+      taxConfigId,
+      deliveryTerms,
+      deliveryDueDate: deliveryDueDateStr,
+      itemsJson,
+    } = validation.data;
 
-    const items: Array<{ materialId: string; quantity: number; unitPrice: number }> = JSON.parse(itemsJson);
-    if (!items || items.length === 0) {
-      return { success: false, message: "Please specify at least one material line item." };
+    let poNumber = rawPoNumber;
+
+    let items: Array<{ materialId: string; quantity: number; unitPrice: number }>;
+    try {
+      items = JSON.parse(itemsJson);
+      if (!Array.isArray(items) || items.length === 0) {
+        return { success: false, message: "Please specify at least one material line item." };
+      }
+    } catch {
+      return { success: false, message: "Invalid material items format." };
     }
 
     const orderDate = new Date(orderDateStr);
@@ -142,12 +156,11 @@ export async function createPurchaseOrder(formData: FormData): Promise<{ success
 
 export async function updatePOStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const poId = formData.get("poId") as string;
-    const status = formData.get("status") as string;
-
-    if (!poId || !status) {
-      return { success: false, message: "Purchase Order ID and status are required." };
+    const validation = validateFormData(UpdatePOStatusSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { poId, status } = validation.data;
 
     const po = await prisma.purchaseOrder.update({
       where: { id: poId },

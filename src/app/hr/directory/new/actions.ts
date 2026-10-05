@@ -4,29 +4,36 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { validateFormData, CreateEmployeeSchema } from "@/lib/validation";
+
 export async function createEmployee(formData: FormData) {
-  const firstName = formData.get("firstName") as string;
-  const lastName = formData.get("lastName") as string;
-  const employeeCode = formData.get("employeeCode") as string;
-  const email = formData.get("email") as string;
-  const phone = formData.get("phone") as string;
-  const department = formData.get("department") as string;
-  const position = formData.get("position") as string;
-  const basicSalary = formData.get("basicSalary") as string;
-  const hireDate = formData.get("hireDate") as string;
+  const vResult = validateFormData(CreateEmployeeSchema, formData);
+  if (!vResult.success) {
+    throw new Error(vResult.error);
+  }
+
+  const data = vResult.data;
+
+  const existing = await prisma.employee.findUnique({
+    where: { employeeCode: data.employeeCode },
+  });
+
+  if (existing) {
+    throw new Error(`Employee with code "${data.employeeCode}" already exists.`);
+  }
 
   await prisma.employee.create({
     data: {
-      firstName,
-      lastName,
-      employeeCode,
-      emergencyContact: phone || null,
-      department,
-      position,
-      basicSalary: basicSalary ? parseFloat(basicSalary) : 0.00,
-      hireDate: hireDate ? new Date(hireDate) : new Date(),
-      status: "ACTIVE"
-    }
+      firstName: data.firstName,
+      lastName: data.lastName,
+      employeeCode: data.employeeCode,
+      emergencyContact: data.emergencyContact || null,
+      department: data.department,
+      position: data.position,
+      basicSalary: data.basicSalary ?? 0.0,
+      hireDate: data.hireDate ? new Date(data.hireDate) : new Date(),
+      status: "ACTIVE",
+    },
   });
 
   revalidatePath("/hr");

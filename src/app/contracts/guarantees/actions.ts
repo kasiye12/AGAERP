@@ -2,27 +2,36 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateBankGuaranteeSchema,
+  AmortizeBankGuaranteeSchema,
+  ExtendBankGuaranteeSchema,
+} from "@/lib/validation";
 
 export async function createBankGuarantee(formData: FormData) {
   try {
-    const contractId = formData.get("contractId") as string;
-    const guaranteeNo = (formData.get("guaranteeNo") as string)?.trim();
-    const guaranteeType = (formData.get("guaranteeType") as string) || "ADVANCE_PAYMENT";
-    const issuingBank = (formData.get("issuingBank") as string)?.trim();
-    const bankBranch = (formData.get("bankBranch") as string)?.trim() || null;
-    const beneficiary = (formData.get("beneficiary") as string)?.trim();
-    const amount = parseFloat(formData.get("amount") as string) || 0;
-    const issueDateStr = formData.get("issueDate") as string;
-    const effectiveDateStr = formData.get("effectiveDate") as string;
-    const expiryDateStr = formData.get("expiryDate") as string;
-    const claimPeriodDays = parseInt(formData.get("claimPeriodDays") as string) || 28;
-    const cpoNumber = (formData.get("cpoNumber") as string)?.trim() || null;
-    const collateralRef = (formData.get("collateralRef") as string)?.trim() || null;
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!contractId || !guaranteeNo || !issuingBank || !beneficiary || amount <= 0 || !expiryDateStr) {
-      return { success: false, error: "Please provide all required fields (Guarantee No, Bank, Beneficiary, Amount, Expiry Date)." };
+    const validation = validateFormData(CreateBankGuaranteeSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
     }
+
+    const {
+      contractId,
+      guaranteeNo,
+      guaranteeType,
+      issuingBank,
+      bankBranch,
+      beneficiary,
+      amount,
+      issueDate: issueDateStr,
+      effectiveDate: effectiveDateStr,
+      expiryDate: expiryDateStr,
+      claimPeriodDays = 28,
+      cpoNumber,
+      collateralRef,
+      remarks,
+    } = validation.data;
 
     const issueDate = issueDateStr ? new Date(issueDateStr) : new Date();
     const effectiveDate = effectiveDateStr ? new Date(effectiveDateStr) : issueDate;
@@ -48,7 +57,7 @@ export async function createBankGuarantee(formData: FormData) {
         issueDate,
         effectiveDate,
         expiryDate,
-        claimPeriodDays,
+        claimPeriodDays: claimPeriodDays ?? 28,
         status: "ACTIVE",
         cpoNumber,
         collateralRef,
@@ -68,14 +77,12 @@ export async function createBankGuarantee(formData: FormData) {
 
 export async function amortizeBankGuarantee(formData: FormData) {
   try {
-    const id = formData.get("id") as string;
-    const recoveryAmount = parseFloat(formData.get("recoveryAmount") as string) || 0;
-    const ipcReference = (formData.get("ipcReference") as string)?.trim() || "Interim Certificate";
-    const deductionNotes = (formData.get("deductionNotes") as string)?.trim();
-
-    if (!id || recoveryAmount <= 0) {
-      return { success: false, error: "Please enter a valid recovery amount greater than 0 ETB." };
+    const validation = validateFormData(AmortizeBankGuaranteeSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
     }
+
+    const { id, recoveryAmount, ipcReference, deductionNotes } = validation.data;
 
     const current = await prisma.bankGuarantee.findUnique({
       where: { id },
@@ -122,14 +129,12 @@ export async function amortizeBankGuarantee(formData: FormData) {
 
 export async function extendBankGuarantee(formData: FormData) {
   try {
-    const id = formData.get("id") as string;
-    const newExpiryDateStr = formData.get("newExpiryDate") as string;
-    const riderReference = (formData.get("riderReference") as string)?.trim() || "Bank Extension Rider";
-    const reason = (formData.get("reason") as string)?.trim();
-
-    if (!id || !newExpiryDateStr) {
-      return { success: false, error: "Please provide a valid new expiry date." };
+    const validation = validateFormData(ExtendBankGuaranteeSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
     }
+
+    const { id, newExpiryDate: newExpiryDateStr, riderReference, reason } = validation.data;
 
     const current = await prisma.bankGuarantee.findUnique({
       where: { id },
@@ -167,6 +172,10 @@ export async function extendBankGuarantee(formData: FormData) {
 
 export async function releaseBankGuarantee(id: string, dischargeReason?: string) {
   try {
+    if (!id || typeof id !== "string") {
+      return { success: false, error: "Valid Bank Guarantee ID is required." };
+    }
+
     const current = await prisma.bankGuarantee.findUnique({
       where: { id },
     });
@@ -197,6 +206,10 @@ export async function releaseBankGuarantee(id: string, dischargeReason?: string)
 
 export async function deleteBankGuarantee(id: string) {
   try {
+    if (!id || typeof id !== "string") {
+      return { success: false, error: "Valid Bank Guarantee ID is required." };
+    }
+
     await prisma.bankGuarantee.delete({
       where: { id },
     });

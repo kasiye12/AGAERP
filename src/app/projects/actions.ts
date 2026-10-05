@@ -2,24 +2,31 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateProjectSchema,
+  UpdateProjectSchema,
+} from "@/lib/validation";
 
 export async function createProject(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; projectId?: string }> {
   try {
-    const code = (formData.get("code") as string)?.trim();
-    const name = (formData.get("name") as string)?.trim();
-    const description = (formData.get("description") as string)?.trim() || null;
-    const location = (formData.get("location") as string)?.trim() || null;
-    const status = (formData.get("status") as string) || "PLANNING";
-    const budgetStr = formData.get("budget") as string;
-    const startDateStr = formData.get("startDate") as string;
-    const endDateStr = formData.get("endDate") as string;
-    const managerId = (formData.get("managerId") as string)?.trim() || null;
-
-    if (!code || !name) {
-      return { success: false, message: "Project code and name are required." };
+    const validation = validateFormData(CreateProjectSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const {
+      code,
+      name,
+      description,
+      location,
+      status,
+      budget,
+      startDate: startDateStr,
+      endDate: endDateStr,
+      managerId,
+    } = validation.data;
 
     const existing = await prisma.project.findUnique({
       where: { code },
@@ -32,7 +39,6 @@ export async function createProject(
       };
     }
 
-    const budget = budgetStr ? parseFloat(budgetStr) : null;
     const startDate = startDateStr ? new Date(startDateStr) : null;
     const endDate = endDateStr ? new Date(endDateStr) : null;
 
@@ -40,13 +46,13 @@ export async function createProject(
       data: {
         code,
         name,
-        description,
-        location,
+        description: description || null,
+        location: location || null,
         status,
-        budget,
+        budget: budget ?? null,
         startDate,
         endDate,
-        managerId,
+        managerId: managerId || null,
       },
     });
 
@@ -86,20 +92,25 @@ export async function updateProject(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const name = (formData.get("name") as string)?.trim();
-    const description = (formData.get("description") as string)?.trim() || null;
-    const location = (formData.get("location") as string)?.trim() || null;
-    const status = (formData.get("status") as string) || "PLANNING";
-    const budgetStr = formData.get("budget") as string;
-    const startDateStr = formData.get("startDate") as string;
-    const endDateStr = formData.get("endDate") as string;
-    const managerId = (formData.get("managerId") as string)?.trim() || null;
-
-    if (!name) {
-      return { success: false, message: "Project name is required." };
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Project ID is required." };
     }
 
-    const budget = budgetStr ? parseFloat(budgetStr) : null;
+    const validation = validateFormData(UpdateProjectSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+    const {
+      name,
+      description,
+      location,
+      status,
+      budget,
+      startDate: startDateStr,
+      endDate: endDateStr,
+      managerId,
+    } = validation.data;
+
     const startDate = startDateStr ? new Date(startDateStr) : null;
     const endDate = endDateStr ? new Date(endDateStr) : null;
 
@@ -107,13 +118,13 @@ export async function updateProject(
       where: { id },
       data: {
         name,
-        description,
-        location,
+        description: description || null,
+        location: location || null,
         status,
-        budget,
+        budget: budget ?? null,
         startDate,
         endDate,
-        managerId,
+        managerId: managerId || null,
       },
     });
 

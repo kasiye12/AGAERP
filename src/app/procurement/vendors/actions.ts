@@ -2,25 +2,34 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  RegisterVendorSchema,
+  UpdateVendorSchema,
+} from "@/lib/validation";
 
 export async function registerVendor(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const name = (formData.get("name") as string)?.trim();
-    const contactPerson = (formData.get("contactPerson") as string)?.trim() || null;
-    const phone = (formData.get("phone") as string)?.trim() || null;
-    const email = (formData.get("email") as string)?.trim() || null;
-    const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
-    const address = (formData.get("address") as string)?.trim() || null;
-    let supplierCode = (formData.get("supplierCode") as string)?.trim();
-    const category = (formData.get("category") as string)?.trim() || "GENERAL_SUPPLIES";
-    const prequalificationTier = (formData.get("prequalificationTier") as string)?.trim() || "APPROVED";
-    const taxClearanceExpiryRaw = formData.get("taxClearanceExpiry") as string;
-    const taxClearanceExpiry = taxClearanceExpiryRaw ? new Date(taxClearanceExpiryRaw) : null;
-    const status = (formData.get("status") as string) || (prequalificationTier === "BLACKLISTED" ? "BLACKLISTED" : "ACTIVE");
-
-    if (!name) {
-      return { success: false, message: "Vendor commercial name is required." };
+    const validation = validateFormData(RegisterVendorSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const {
+      name,
+      contactPerson,
+      phone,
+      email,
+      tinNumber,
+      address,
+      supplierCode: rawSupplierCode,
+      category,
+      prequalificationTier,
+      taxClearanceExpiry: taxClearanceExpiryRaw,
+      status,
+    } = validation.data;
+
+    let supplierCode = rawSupplierCode;
+    const taxClearanceExpiry = taxClearanceExpiryRaw ? new Date(taxClearanceExpiryRaw) : null;
 
     if (!supplierCode) {
       const count = await prisma.supplier.count();
@@ -31,12 +40,12 @@ export async function registerVendor(formData: FormData): Promise<{ success: boo
       data: {
         supplierCode,
         name,
-        contactPerson,
-        phone,
-        email,
-        tinNumber,
-        address,
-        category,
+        contactPerson: contactPerson || null,
+        phone: phone || null,
+        email: email || null,
+        tinNumber: tinNumber || null,
+        address: address || null,
+        category: category || "GENERAL_SUPPLIES",
         prequalificationTier,
         rating: 4.0,
         taxClearanceExpiry,
@@ -74,33 +83,36 @@ export async function registerVendor(formData: FormData): Promise<{ success: boo
 
 export async function updateVendor(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const vendorId = formData.get("vendorId") as string;
-    const name = (formData.get("name") as string)?.trim();
-    const contactPerson = (formData.get("contactPerson") as string)?.trim() || null;
-    const phone = (formData.get("phone") as string)?.trim() || null;
-    const email = (formData.get("email") as string)?.trim() || null;
-    const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
-    const address = (formData.get("address") as string)?.trim() || null;
-    const category = (formData.get("category") as string)?.trim() || "GENERAL_SUPPLIES";
-    const prequalificationTier = (formData.get("prequalificationTier") as string)?.trim() || "APPROVED";
-    const taxClearanceExpiryRaw = formData.get("taxClearanceExpiry") as string;
-    const taxClearanceExpiry = taxClearanceExpiryRaw ? new Date(taxClearanceExpiryRaw) : null;
-    const status = (formData.get("status") as string) || (prequalificationTier === "BLACKLISTED" ? "BLACKLISTED" : "ACTIVE");
-
-    if (!vendorId || !name) {
-      return { success: false, message: "Vendor ID and commercial name are required." };
+    const validation = validateFormData(UpdateVendorSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const {
+      vendorId,
+      name,
+      contactPerson,
+      phone,
+      email,
+      tinNumber,
+      address,
+      category,
+      prequalificationTier,
+      taxClearanceExpiry: taxClearanceExpiryRaw,
+      status,
+    } = validation.data;
+
+    const taxClearanceExpiry = taxClearanceExpiryRaw ? new Date(taxClearanceExpiryRaw) : null;
 
     const supplier = await prisma.supplier.update({
       where: { id: vendorId },
       data: {
         name,
-        contactPerson,
-        phone,
-        email,
-        tinNumber,
-        address,
-        category,
+        contactPerson: contactPerson || null,
+        phone: phone || null,
+        email: email || null,
+        tinNumber: tinNumber || null,
+        address: address || null,
+        category: category || "GENERAL_SUPPLIES",
         prequalificationTier,
         taxClearanceExpiry,
         status,

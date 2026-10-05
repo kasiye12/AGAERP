@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { validateFormData, CreateDocumentRecordSchema } from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -15,22 +16,22 @@ export async function createDocumentRecord(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; documentId?: string }> {
   try {
-    const title = (formData.get("title") as string)?.trim();
-    const documentType = (formData.get("documentType") as string)?.trim();
-    const classId = (formData.get("classId") as string)?.trim();
-    const subClassId = (formData.get("subClassId") as string)?.trim() || null;
-    const referenceNumber = (formData.get("referenceNumber") as string)?.trim();
-    const department = (formData.get("department") as string)?.trim();
-    const tags = (formData.get("tags") as string)?.trim() || null;
-    const issueDateStr = formData.get("issueDate") as string;
-    const status = (formData.get("status") as string) || "ACTIVE";
-
-    if (!title || !documentType || !classId || !referenceNumber || !department) {
-      return {
-        success: false,
-        message: "Missing mandatory fields: Title, Document Type, Class ID, Reference Number, and Department are required.",
-      };
+    const vResult = validateFormData(CreateDocumentRecordSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      title,
+      documentType,
+      classId,
+      subClassId,
+      referenceNumber,
+      department,
+      tags,
+      issueDate: issueDateStr,
+      status,
+    } = vResult.data;
 
     const existing = await prisma.documentRecord.findUnique({
       where: { referenceNumber },

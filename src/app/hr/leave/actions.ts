@@ -11,6 +11,13 @@ import {
   generateLeaveCertificateNumber,
   validateLeaveApplication,
 } from "@/lib/statutoryLeave";
+import {
+  validateInput,
+  validateFormData,
+  SubmitLeaveRequestSchema,
+  ReviewLeaveRequestSchema,
+  SuspendAnnualLeaveSchema,
+} from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -24,30 +31,23 @@ export async function submitLeaveRequest(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; certificateNo?: string }> {
   try {
-    const employeeId = (formData.get("employeeId") as string)?.trim();
-    const leaveType = (formData.get("leaveType") as string)?.trim() || "ANNUAL";
-    const startDateStr = formData.get("startDate") as string;
-    const endDateStr = formData.get("endDate") as string;
-    const reason = (formData.get("reason") as string)?.trim() || null;
-
-    // Statutory Fields
-    const medicalCertNo = (formData.get("medicalCertNo") as string)?.trim() || null;
-    const hospitalName = (formData.get("hospitalName") as string)?.trim() || null;
-
-    if (!employeeId || !startDateStr || !endDateStr) {
-      return { success: false, message: "Employee, start date, and end date are required." };
+    const vResult = validateFormData(SubmitLeaveRequestSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      employeeId,
+      leaveType,
+      startDate: startDateStr,
+      endDate: endDateStr,
+      reason,
+      medicalCertNo,
+      hospitalName,
+    } = vResult.data;
 
     const startDate = new Date(startDateStr);
     const endDate = new Date(endDateStr);
-
-    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-      return { success: false, message: "Invalid date format." };
-    }
-
-    if (endDate < startDate) {
-      return { success: false, message: "End date cannot precede start date." };
-    }
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -185,6 +185,16 @@ export async function reviewLeaveRequest(
   reviewerName: string = "HR Manager"
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validation = validateInput(ReviewLeaveRequestSchema, {
+      id,
+      status,
+      remarks,
+      reviewerName,
+    });
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
     const leave = await prisma.leaveRequest.findUnique({
       where: { id },
       include: { employee: true },
@@ -256,6 +266,18 @@ export async function suspendAnnualLeaveForInpatientSickness(
   justificationNotes?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validation = validateInput(SuspendAnnualLeaveSchema, {
+      leaveId,
+      hospitalizationStartDateStr,
+      hospitalizationEndDateStr,
+      medicalCertNo,
+      hospitalName,
+      justificationNotes,
+    });
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
     const leave = await prisma.leaveRequest.findUnique({
       where: { id: leaveId },
       include: { employee: true },
@@ -374,8 +396,12 @@ export async function calculateTerminationLeavePayoutAction(
   };
 }> {
   try {
+    if (!employeeId || typeof employeeId !== "string" || !employeeId.trim()) {
+      return { success: false, message: "Valid employee ID is required." };
+    }
+
     const employee = await prisma.employee.findUnique({
-      where: { id: employeeId },
+      where: { id: employeeId.trim() },
       include: {
         leaveRequests: {
           where: { status: "APPROVED", leaveType: "ANNUAL" },
@@ -427,8 +453,12 @@ export async function deleteLeaveRequest(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid leave request ID is required." };
+    }
+
     const leave = await prisma.leaveRequest.findUnique({
-      where: { id },
+      where: { id: id.trim() },
       include: { employee: true },
     });
 

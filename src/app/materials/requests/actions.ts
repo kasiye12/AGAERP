@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { validateFormData, SubmitMaterialRequestSchema } from "@/lib/validation";
 
 export async function submitMultiItemRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -18,24 +19,20 @@ export async function submitMultiItemRequest(formData: FormData): Promise<{ succ
       else return { success: false, message: "No authorized user found." };
     }
 
-    const projectId = (formData.get("projectId") as string) || null;
-    const requestType = (formData.get("requestType") as string) || "GENERAL";
-    const chassisNo = (formData.get("chassisNo") as string) || null;
-    const modelNo = (formData.get("modelNo") as string) || null;
-    const plateNumber = (formData.get("plateNumber") as string) || null;
-    const currentSmuStr = formData.get("currentSmu") as string;
-    const currentSmu = currentSmuStr ? parseFloat(currentSmuStr) : null;
-    const purposeDescription = (formData.get("purposeDescription") as string) || null;
-    const itemsJson = formData.get("items") as string;
-
-    if (!itemsJson) {
-      return { success: false, message: "At least one material item is required." };
+    const validation = validateFormData(SubmitMaterialRequestSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
-
-    const items: { materialId: string; quantity: number }[] = JSON.parse(itemsJson);
-    if (!Array.isArray(items) || items.length === 0) {
-      return { success: false, message: "Invalid materials list." };
-    }
+    const {
+      projectId,
+      requestType,
+      chassisNo,
+      modelNo,
+      plateNumber,
+      currentSmu,
+      purposeDescription,
+      items,
+    } = validation.data;
 
     const prefix = requestType === "MR_EQ" ? "MREQ" : "REQ";
     const requestNo = `${prefix}-${Date.now().toString().slice(-6)}`;
@@ -45,11 +42,11 @@ export async function submitMultiItemRequest(formData: FormData): Promise<{ succ
         requestNo,
         status: "PENDING_PM",
         requestType,
-        chassisNo,
-        modelNo,
-        plateNumber,
-        currentSmu,
-        purposeDescription,
+        chassisNo: chassisNo || null,
+        modelNo: modelNo || null,
+        plateNumber: plateNumber || null,
+        currentSmu: currentSmu ?? null,
+        purposeDescription: purposeDescription || null,
         projectId: projectId && projectId !== "NONE" ? projectId : null,
         requestorId,
         items: {
@@ -90,6 +87,14 @@ export async function updateRequestStatus(
   newStatus: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!requestId || typeof requestId !== "string") {
+      return { success: false, message: "Valid Request ID is required." };
+    }
+    const allowedStatuses = ["PENDING_PM", "PENDING_PROCUREMENT", "APPROVED", "REJECTED", "ISSUED", "CANCELLED"];
+    if (!allowedStatuses.includes(newStatus)) {
+      return { success: false, message: `Invalid status: must be one of ${allowedStatuses.join(", ")}.` };
+    }
+
     const session = await getServerSession(authOptions);
     let approverId = (session?.user as any)?.id;
 
@@ -124,12 +129,12 @@ export async function updateRequestStatus(
 
 export async function issueStoreVoucher(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const requestId = formData.get("requestId") as string;
-    const storeId = formData.get("storeId") as string;
+    const requestId = (formData.get("requestId") as string)?.trim();
+    const storeId = (formData.get("storeId") as string)?.trim();
     const remarks = (formData.get("remarks") as string)?.trim() || "Issued per approved requisition";
 
     if (!requestId || !storeId) {
-      return { success: false, message: "Missing request ID or issuing store." };
+      return { success: false, message: "Request ID and issuing store are required." };
     }
 
     const request = await prisma.materialRequest.findUnique({

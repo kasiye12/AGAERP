@@ -2,22 +2,25 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  DispatchEquipmentSchema,
+  TransferEquipmentSchema,
+  DemobilizeEquipmentSchema,
+  RecordCommercialRentalSchema,
+  LogEquipmentTimeSheetSchema,
+  LogEquipmentDailyShiftSchema,
+} from "@/lib/validation";
 
 export async function dispatchEquipmentToSite(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const equipmentId = formData.get("equipmentId") as string;
-    const projectId = formData.get("projectId") as string;
-    const deployDateStr = formData.get("deployDate") as string;
-    const meterReadingStr = formData.get("meterReading") as string;
-    const rentalRateStr = formData.get("rentalRate") as string;
-
-    if (!equipmentId || !projectId || !deployDateStr) {
-      return { success: false, message: "Please select equipment, destination project, and deployment date." };
+    const validation = validateFormData(DispatchEquipmentSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { equipmentId, projectId, deployDate: deployDateStr, meterReading, rentalRate } = validation.data;
 
     const deployDate = new Date(deployDateStr);
-    const meterReading = meterReadingStr ? parseFloat(meterReadingStr) : null;
-    const rentalRate = rentalRateStr ? parseFloat(rentalRateStr) : null;
 
     // Check if equipment is currently in maintenance or deployed
     const equipment = await prisma.equipment.findUnique({ where: { id: equipmentId } });
@@ -72,19 +75,13 @@ export async function dispatchEquipmentToSite(formData: FormData): Promise<{ suc
 
 export async function transferEquipmentSiteToSite(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const currentDeploymentId = formData.get("currentDeploymentId") as string;
-    const targetProjectId = formData.get("targetProjectId") as string;
-    const transferDateStr = formData.get("transferDate") as string;
-    const meterReadingStr = formData.get("meterReading") as string;
-    const rentalRateStr = formData.get("rentalRate") as string;
-
-    if (!currentDeploymentId || !targetProjectId || !transferDateStr) {
-      return { success: false, message: "Current deployment, target project, and transfer date are required." };
+    const validation = validateFormData(TransferEquipmentSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { currentDeploymentId, targetProjectId, transferDate: transferDateStr, meterReading, rentalRate } = validation.data;
 
     const transferDate = new Date(transferDateStr);
-    const meterReading = meterReadingStr ? parseFloat(meterReadingStr) : null;
-    const rentalRate = rentalRateStr ? parseFloat(rentalRateStr) : null;
 
     const currentDep = await prisma.equipmentDeployment.findUnique({
       where: { id: currentDeploymentId },
@@ -149,16 +146,13 @@ export async function transferEquipmentSiteToSite(formData: FormData): Promise<{
 
 export async function demobilizeEquipment(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const deploymentId = formData.get("deploymentId") as string;
-    const returnDateStr = formData.get("returnDate") as string;
-    const finalMeterReadingStr = formData.get("finalMeterReading") as string;
-
-    if (!deploymentId) {
-      return { success: false, message: "Deployment ID is required." };
+    const validation = validateFormData(DemobilizeEquipmentSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { deploymentId, returnDate: returnDateStr, finalMeterReading } = validation.data;
 
     const returnDate = returnDateStr ? new Date(returnDateStr) : new Date();
-    const finalMeterReading = finalMeterReadingStr ? parseFloat(finalMeterReadingStr) : null;
 
     const dep = await prisma.equipmentDeployment.findUnique({
       where: { id: deploymentId },
@@ -210,33 +204,32 @@ export async function demobilizeEquipment(formData: FormData): Promise<{ success
 
 export async function recordCommercialRental(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const deploymentId = formData.get("deploymentId") as string;
-    const equipmentId = formData.get("equipmentId") as string;
-    const projectId = formData.get("projectId") as string;
-    const customerName = formData.get("customerName") as string;
-    const customerTin = formData.get("customerTin") as string;
-    const licenseNumber = formData.get("licenseNumber") as string;
-    const agreementDateStr = formData.get("agreementDate") as string;
-    const agreementCostStr = formData.get("agreementCost") as string;
-    const hourlyRateStr = formData.get("hourlyRate") as string;
-    const dailyRateStr = formData.get("dailyRate") as string;
-    const durationDaysStr = formData.get("durationDays") as string;
-    const location = formData.get("location") as string;
-    const operatorName = formData.get("operatorName") as string;
-    const openingSmuStr = formData.get("openingSmu") as string;
-    const vatPercentStr = formData.get("vatPercent") as string;
-    const whtPercentStr = formData.get("whtPercent") as string;
+    const validation = validateFormData(RecordCommercialRentalSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+    const {
+      deploymentId,
+      equipmentId,
+      projectId,
+      customerName,
+      customerTin,
+      licenseNumber,
+      agreementDate: agreementDateStr,
+      agreementCost,
+      hourlyRate,
+      dailyRate,
+      durationDays,
+      location,
+      operatorName,
+      openingSmu,
+      vatPercent,
+      whtPercent,
+    } = validation.data;
 
     const agreementDate = agreementDateStr ? new Date(agreementDateStr) : new Date();
-    const agreementCost = agreementCostStr ? parseFloat(agreementCostStr) : null;
-    const hourlyRate = hourlyRateStr ? parseFloat(hourlyRateStr) : null;
-    const dailyRate = dailyRateStr ? parseFloat(dailyRateStr) : null;
-    const durationDays = durationDaysStr ? parseInt(durationDaysStr) : 30;
-    const openingSmu = openingSmuStr ? parseFloat(openingSmuStr) : null;
-    const vatPercent = vatPercentStr ? parseFloat(vatPercentStr) : 15.0;
-    const whtPercent = whtPercentStr ? parseFloat(whtPercentStr) : 2.0;
 
-    let targetDeploymentId = deploymentId;
+    let targetDeploymentId = deploymentId || undefined;
 
     if (!targetDeploymentId) {
       if (!equipmentId || !projectId) {
@@ -319,38 +312,27 @@ export async function recordCommercialRental(formData: FormData): Promise<{ succ
 
 export async function logEquipmentTimeSheet(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const deploymentId = formData.get("deploymentId") as string;
-    const openingSmuStr = formData.get("openingSmu") as string;
-    const closingSmuStr = formData.get("closingSmu") as string;
-    const totalWorkingHoursStr = formData.get("totalWorkingHours") as string;
-    const idleHoursStr = formData.get("idleHours") as string;
-    const breakdownHoursStr = formData.get("breakdownHours") as string;
-    const fuelSuppliedLitersStr = formData.get("fuelSuppliedLiters") as string;
-    const fuelBurnRateStr = formData.get("fuelBurnRate") as string;
-    const totalTripsStr = formData.get("totalTrips") as string;
-    const totalKmStr = formData.get("totalKm") as string;
-
-    if (!deploymentId) {
-      return { success: false, message: "Deployment record ID is required." };
+    const validation = validateFormData(LogEquipmentTimeSheetSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const {
+      deploymentId,
+      openingSmu,
+      closingSmu,
+      totalWorkingHours: rawWork,
+      idleHours,
+      breakdownHours,
+      fuelSuppliedLiters,
+      fuelBurnRate: rawBurn,
+      totalTrips,
+      totalKm,
+    } = validation.data;
 
-    const openingSmu = openingSmuStr ? parseFloat(openingSmuStr) : null;
-    const closingSmu = closingSmuStr ? parseFloat(closingSmuStr) : null;
-    const totalWorkingHours = totalWorkingHoursStr
-      ? parseFloat(totalWorkingHoursStr)
-      : closingSmu && openingSmu
-      ? closingSmu - openingSmu
-      : null;
-    const idleHours = idleHoursStr ? parseFloat(idleHoursStr) : null;
-    const breakdownHours = breakdownHoursStr ? parseFloat(breakdownHoursStr) : null;
-    const fuelSuppliedLiters = fuelSuppliedLitersStr ? parseFloat(fuelSuppliedLitersStr) : null;
-    const fuelBurnRate = fuelBurnRateStr
-      ? parseFloat(fuelBurnRateStr)
-      : fuelSuppliedLiters && totalWorkingHours && totalWorkingHours > 0
+    const totalWorkingHours = rawWork ?? (closingSmu != null && openingSmu != null ? closingSmu - openingSmu : null);
+    const fuelBurnRate = rawBurn ?? (fuelSuppliedLiters && totalWorkingHours && totalWorkingHours > 0
       ? parseFloat((fuelSuppliedLiters / totalWorkingHours).toFixed(2))
-      : null;
-    const totalTrips = totalTripsStr ? parseInt(totalTripsStr) : null;
-    const totalKm = totalKmStr ? parseFloat(totalKmStr) : null;
+      : null);
 
     const dep = await prisma.equipmentDeployment.update({
       where: { id: deploymentId },
@@ -396,64 +378,43 @@ export async function logEquipmentTimeSheet(formData: FormData): Promise<{ succe
 
 export async function logEquipmentDailyShift(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const equipmentId = formData.get("equipmentId") as string;
-    const deploymentId = (formData.get("deploymentId") as string) || null;
-    const projectId = (formData.get("projectId") as string) || null;
-    const logDateStr = formData.get("logDate") as string;
-    const shiftType = (formData.get("shiftType") as string) || "DAY";
-    const workingStation = (formData.get("workingStation") as string) || null;
-    const operatorName = formData.get("operatorName") as string;
-    const operatorId = (formData.get("operatorId") as string) || null;
-    const activityDesc = formData.get("activityDesc") as string;
-
-    const openingSmuStr = formData.get("openingSmu") as string;
-    const closingSmuStr = formData.get("closingSmu") as string;
-    const workingHoursStr = formData.get("workingHours") as string;
-    const idleHoursStr = formData.get("idleHours") as string;
-    const idleReason = (formData.get("idleReason") as string) || null;
-    const breakdownHoursStr = formData.get("breakdownHours") as string;
-    const breakdownReason = (formData.get("breakdownReason") as string) || null;
-
-    const fuelCouponNo = (formData.get("fuelCouponNo") as string) || null;
-    const fuelLitersStr = formData.get("fuelLiters") as string;
-    const dispenserRef = (formData.get("dispenserRef") as string) || null;
-
-    const tripsCountStr = formData.get("tripsCount") as string;
-    const hauledDistanceKmStr = formData.get("hauledDistanceKm") as string;
-    const verifiedBy = (formData.get("verifiedBy") as string) || null;
-    const approvedBy = (formData.get("approvedBy") as string) || null;
-    const remarks = (formData.get("remarks") as string) || null;
-
-    if (!equipmentId || !operatorName || !activityDesc || !openingSmuStr || !closingSmuStr) {
-      return {
-        success: false,
-        message: "Please fill in all required fields (Equipment, Operator, Activity, Opening & Closing SMU).",
-      };
+    const validation = validateFormData(LogEquipmentDailyShiftSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const {
+      equipmentId,
+      deploymentId,
+      projectId,
+      logDate: logDateStr,
+      shiftType,
+      workingStation,
+      operatorName,
+      operatorId,
+      activityDesc,
+      openingSmu,
+      closingSmu,
+      workingHours: rawWorking,
+      idleHours,
+      idleReason,
+      breakdownHours,
+      breakdownReason,
+      fuelCouponNo,
+      fuelLiters,
+      dispenserRef,
+      tripsCount,
+      hauledDistanceKm,
+      verifiedBy,
+      approvedBy,
+      remarks,
+    } = validation.data;
 
     const logDate = logDateStr ? new Date(logDateStr) : new Date();
-    const openingSmu = parseFloat(openingSmuStr);
-    const closingSmu = parseFloat(closingSmuStr);
-
-    if (closingSmu < openingSmu) {
-      return { success: false, message: "Closing SMU hour meter cannot be less than Opening SMU." };
-    }
-
     const totalHours = parseFloat((closingSmu - openingSmu).toFixed(2));
-    const idleHours = idleHoursStr ? parseFloat(idleHoursStr) : 0;
-    const breakdownHours = breakdownHoursStr ? parseFloat(breakdownHoursStr) : 0;
-    const workingHours = workingHoursStr
-      ? parseFloat(workingHoursStr)
-      : Math.max(0, parseFloat((totalHours - idleHours - breakdownHours).toFixed(2)));
-
-    const fuelLiters = fuelLitersStr ? parseFloat(fuelLitersStr) : 0;
-    const fuelBurnRate =
-      workingHours > 0 && fuelLiters > 0
-        ? parseFloat((fuelLiters / workingHours).toFixed(2))
-        : null;
-
-    const tripsCount = tripsCountStr ? parseInt(tripsCountStr) : 0;
-    const hauledDistanceKm = hauledDistanceKmStr ? parseFloat(hauledDistanceKmStr) : null;
+    const workingHours = rawWorking ?? Math.max(0, parseFloat((totalHours - (idleHours || 0) - (breakdownHours || 0)).toFixed(2)));
+    const fuelBurnRate = workingHours > 0 && (fuelLiters || 0) > 0
+      ? parseFloat(((fuelLiters || 0) / workingHours).toFixed(2))
+      : null;
 
     // Resolve project and deployment if not explicitly passed
     let resolvedProjectId = projectId;
@@ -491,15 +452,15 @@ export async function logEquipmentDailyShift(formData: FormData): Promise<{ succ
         closingSmu,
         totalHours,
         workingHours,
-        idleHours,
+        idleHours: idleHours ?? 0,
         idleReason,
-        breakdownHours,
+        breakdownHours: breakdownHours ?? 0,
         breakdownReason,
         fuelCouponNo,
-        fuelLiters,
+        fuelLiters: fuelLiters ?? 0,
         dispenserRef,
         fuelBurnRate,
-        tripsCount,
+        tripsCount: tripsCount ?? 0,
         hauledDistanceKm,
         verifiedBy,
         approvedBy,
@@ -527,7 +488,7 @@ export async function logEquipmentDailyShift(formData: FormData): Promise<{ succ
         const prevKm = Number(dep.totalKm || 0);
 
         const newWork = prevWork + workingHours;
-        const newFuel = prevFuel + fuelLiters;
+        const newFuel = prevFuel + (fuelLiters || 0);
         const newBurn = newWork > 0 ? parseFloat((newFuel / newWork).toFixed(2)) : null;
 
         await prisma.equipmentDeployment.update({
@@ -536,11 +497,11 @@ export async function logEquipmentDailyShift(formData: FormData): Promise<{ succ
             closingSmu: newClosingSmu,
             meterReading: newClosingSmu,
             totalWorkingHours: newWork,
-            idleHours: prevIdle + idleHours,
-            breakdownHours: prevBreakdown + breakdownHours,
+            idleHours: prevIdle + (idleHours || 0),
+            breakdownHours: prevBreakdown + (breakdownHours || 0),
             fuelSuppliedLiters: newFuel,
             fuelBurnRate: newBurn,
-            totalTrips: prevTrips + tripsCount,
+            totalTrips: prevTrips + (tripsCount || 0),
             totalKm: prevKm + (hauledDistanceKm || 0),
           },
         });
@@ -553,7 +514,7 @@ export async function logEquipmentDailyShift(formData: FormData): Promise<{ succ
         entity: "EquipmentShiftLog",
         entityId: shiftLog.id,
         changes: {
-          equipment: shiftLog.equipment.name,
+          equipment: (shiftLog as any).equipment?.name || shiftLog.equipmentId,
           shiftType,
           logDate: logDate.toISOString(),
           operatorName,
@@ -577,6 +538,10 @@ export async function logEquipmentDailyShift(formData: FormData): Promise<{ succ
 
 export async function deleteEquipmentDailyShift(id: string): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Shift Log ID is required." };
+    }
+
     const shift = await prisma.equipmentShiftLog.findUnique({
       where: { id },
       include: { equipment: true },

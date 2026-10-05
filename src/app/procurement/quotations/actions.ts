@@ -2,31 +2,52 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  validateInput,
+  CreateQuotationSchema,
+  EvaluateAndAwardQuotationSchema,
+} from "@/lib/validation";
 
 export async function createQuotation(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const prId = formData.get("prId") as string;
-    const supplierId = formData.get("supplierId") as string;
-    let quotationNo = (formData.get("quotationNo") as string)?.trim();
-    const deliveryTimeDaysStr = formData.get("deliveryTimeDays") as string;
-    const paymentTerms = (formData.get("paymentTerms") as string) || "30_DAYS_CREDIT";
-    const warrantyPeriod = (formData.get("warrantyPeriod") as string)?.trim() || null;
-    const taxConfigId = (formData.get("taxConfigId") as string)?.trim() || null;
-    const itemsJson = formData.get("itemsJson") as string;
-
-    if (!prId || !supplierId || !itemsJson) {
-      return { success: false, message: "Purchase Requisition, Supplier, and quoted line items are required." };
+    const vResult = validateFormData(CreateQuotationSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const items: Array<{
+    const {
+      prId,
+      supplierId,
+      deliveryTimeDays,
+      paymentTerms,
+      warrantyPeriod,
+      taxConfigId,
+      itemsJson,
+    } = vResult.data;
+
+    let quotationNo = vResult.data.quotationNo;
+
+    let items: Array<{
       materialId: string;
       quantity: number;
       unitPrice: number;
       brandOrigin?: string;
-    }> = JSON.parse(itemsJson);
+    }> = [];
 
-    if (!items || items.length === 0) {
+    try {
+      items = JSON.parse(itemsJson);
+    } catch {
+      return { success: false, message: "Invalid JSON format for quotation line items." };
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
       return { success: false, message: "At least one quoted line item is required." };
+    }
+
+    const validItems = items.filter((it) => it.quantity > 0 && it.unitPrice >= 0 && it.materialId);
+    if (validItems.length === 0) {
+      return { success: false, message: "All quoted items must specify a material, positive quantity, and valid unit price." };
     }
 
     if (!quotationNo) {
@@ -46,10 +67,9 @@ export async function createQuotation(formData: FormData): Promise<{ success: bo
       }
     }
 
-    const subtotal = items.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0), 0);
+    const subtotal = validItems.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0), 0);
     const taxAmount = (subtotal * taxRate) / 100;
     const grandTotal = subtotal + taxAmount;
-    const deliveryTimeDays = deliveryTimeDaysStr ? parseInt(deliveryTimeDaysStr, 10) : 7;
 
     const quote = await prisma.$transaction(async (tx) => {
       const created = await tx.quotation.create({
@@ -58,8 +78,8 @@ export async function createQuotation(formData: FormData): Promise<{ success: bo
           prId,
           supplierId,
           quotationDate: new Date(),
-          deliveryTimeDays: isNaN(deliveryTimeDays) ? 7 : deliveryTimeDays,
-          paymentTerms,
+          deliveryTimeDays: deliveryTimeDays ?? 7,
+          paymentTerms: paymentTerms || "30_DAYS_CREDIT",
           warrantyPeriod,
           subtotal,
           taxConfigId: taxConfigId || null,
@@ -68,7 +88,7 @@ export async function createQuotation(formData: FormData): Promise<{ success: bo
           grandTotal,
           status: "PENDING_EVALUATION",
           items: {
-            create: items.map((it) => ({
+            create: validItems.map((it) => ({
               materialId: it.materialId,
               quantity: it.quantity,
               unitPrice: it.unitPrice,
@@ -116,8 +136,27 @@ export async function evaluateAndAwardQuotation(
   remarks: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const vResult = validateInput(EvaluateAndAwardQuotationSchema, {
+      quotationId,
+      technicalScore,
+      commercialScore,
+      deliveryScore,
+      remarks,
+    });
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const {
+      quotationId: validQuoteId,
+      technicalScore: tScore,
+      commercialScore: cScore,
+      deliveryScore: dScore,
+      remarks: validRemarks,
+    } = vResult.data;
+
     const targetQuote = await prisma.quotation.findUnique({
-      where: { id: quotationId },
+      where: { id: validQuoteId },
       include: { supplier: true, purchaseRequisition: true },
     });
 
@@ -127,18 +166,18 @@ export async function evaluateAndAwardQuotation(
 
     // Weighted composite score under FDRE Procurement Directive No. 433/2021:
     // Technical (40%), Commercial (40%), Delivery / Reliability (20%)
-    const totalScore = technicalScore * 0.4 + commercialScore * 0.4 + deliveryScore * 0.2;
+    const totalScore = tScore * 0.4 + cScore * 0.4 + dScore * 0.2;
 
     await prisma.$transaction(async (tx) => {
       // 1. Mark this quotation as winning bid
       await tx.quotation.update({
-        where: { id: quotationId },
+        where: { id: validQuoteId },
         data: {
-          technicalScore,
-          commercialScore,
-          deliveryScore,
+          technicalScore: tScore,
+          commercialScore: cScore,
+          deliveryScore: dScore,
           totalScore,
-          evaluationRemarks: remarks,
+          evaluationRemarks: validRemarks,
           isWinningBid: true,
           status: "ACCEPTED_WINNER",
         },
@@ -148,7 +187,7 @@ export async function evaluateAndAwardQuotation(
       await tx.quotation.updateMany({
         where: {
           prId: targetQuote.prId,
-          id: { not: quotationId },
+          id: { not: validQuoteId },
         },
         data: {
           isWinningBid: false,
@@ -167,13 +206,13 @@ export async function evaluateAndAwardQuotation(
       data: {
         action: "AWARD_WINNING_QUOTATION",
         entity: "Quotation",
-        entityId: quotationId,
+        entityId: validQuoteId,
         changes: {
           quotationNo: targetQuote.quotationNo,
           supplier: targetQuote.supplier.name,
           prNumber: targetQuote.purchaseRequisition.prNumber,
           totalScore,
-          remarks,
+          remarks: validRemarks,
         },
       },
     });

@@ -5,31 +5,36 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 
+import { validateFormData, CreateUserSchema } from "@/lib/validation";
+
 export async function createUser(formData: FormData): Promise<void> {
-  const username = formData.get("username") as string;
-  const passwordRaw = formData.get("password") as string;
-  const firstName = formData.get("firstName") as string;
-  const lastName = formData.get("lastName") as string;
-  const roleId = formData.get("roleId") as string;
-  const email = (formData.get("email") as string) || null;
-  
-  if (!username || !passwordRaw || !firstName || !lastName || !roleId) {
-    throw new Error("Required fields missing");
+  const vResult = validateFormData(CreateUserSchema, formData);
+  if (!vResult.success) {
+    throw new Error(vResult.error);
+  }
+
+  const { username, password, firstName, lastName, roleId, email } = vResult.data;
+
+  const existing = await prisma.user.findUnique({
+    where: { username },
+  });
+  if (existing) {
+    throw new Error(`Username "${username}" is already taken.`);
   }
 
   // Hash password
-  const passwordHash = await bcrypt.hash(passwordRaw, 10);
+  const passwordHash = await bcrypt.hash(password, 10);
 
   await prisma.user.create({
     data: {
       username,
-      email,
+      email: email || null,
       passwordHash,
       firstName,
       lastName,
       roleId,
-      isActive: true
-    }
+      isActive: true,
+    },
   });
 
   revalidatePath("/hr");

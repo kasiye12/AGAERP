@@ -1,0 +1,806 @@
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+async function main() {
+  console.log("🚀 Starting TNT EAMD (Equipment & Asset Management) Data Seeding...");
+
+  // 1. Ensure Equipment and Vehicles exist for the real historical records
+  const equipmentData = [
+    { equipmentCode: "EX-0889", name: "Caterpillar 330D Excavator", category: "Heavy Earthmoving", plateNumber: "EX-0889", status: "MAINTENANCE" },
+    { equipmentCode: "EX-0601", name: "Komatsu PC200-8 Excavator", category: "Heavy Earthmoving", plateNumber: "EX-0601", status: "MAINTENANCE" },
+    { equipmentCode: "CMM-0095", name: "Carmix 3.5 TT Self-Loading Concrete Mixer", category: "Concrete & Plant", plateNumber: "CMM-0095", status: "MAINTENANCE" },
+    { equipmentCode: "LD-2232", name: "JCB 3DX Backhoe Loader", category: "Heavy Earthmoving", plateNumber: "LD-2232", status: "MAINTENANCE" },
+    { equipmentCode: "LD-1633", name: "SDLG 956L Wheel Loader", category: "Heavy Earthmoving", plateNumber: "ld-1633", status: "MAINTENANCE" },
+    { equipmentCode: "EX-0246", name: "Hitachi ZAXIS 210 Excavator", category: "Heavy Earthmoving", plateNumber: "EX-0246", status: "MAINTENANCE" },
+    { equipmentCode: "CM-0562", name: "Bomag BW 211D-40 Vibratory Roller", category: "Compaction Equipment", plateNumber: "CM-0562", status: "MAINTENANCE" },
+    { equipmentCode: "3-32675", name: "Sinotruk HOWO Water Truck (15,000L)", category: "Dump & Tanker Trucks", plateNumber: "3-32675", status: "MAINTENANCE" },
+    { equipmentCode: "3-99425", name: "Nissan Diesel UD Heavy Dump Truck", category: "Dump & Tanker Trucks", plateNumber: "3-99425", status: "MAINTENANCE" },
+    { equipmentCode: "3-85963", name: "Iveco Trakker 380 Dump Truck", category: "Dump & Tanker Trucks", plateNumber: "3-85963", status: "MAINTENANCE" },
+    { equipmentCode: "3-85965", name: "Sinotruk HOWO 16m3 Dump Truck", category: "Dump & Tanker Trucks", plateNumber: "3-85965", status: "MAINTENANCE" },
+    { equipmentCode: "3-87170", name: "Sinotruk HOWO 16m3 Dump Truck", category: "Dump & Tanker Trucks", plateNumber: "3-87170", status: "MAINTENANCE" },
+    { equipmentCode: "2-A47404", name: "Mitsubishi L200 4x4 Double Cab", category: "Light Vehicles", plateNumber: "2-A47404", status: "MAINTENANCE" },
+    { equipmentCode: "3-A22996", name: "Toyota Platz 1.3L Sedan", category: "Light Vehicles", plateNumber: "3-A22996", status: "MAINTENANCE" },
+    { equipmentCode: "3-50327", name: "Sinotruk HOWO Tipper", category: "Dump & Tanker Trucks", plateNumber: "3-50327", status: "AVAILABLE" },
+    { equipmentCode: "3-A44801", name: "Toyota Hilux Pickup 4x4", category: "Light Vehicles", plateNumber: "3-A44801", status: "AVAILABLE" },
+    { equipmentCode: "3-A53404", name: "Isuzu FSR Cargo Truck", category: "Light Vehicles", plateNumber: "3-A53404", status: "AVAILABLE" },
+    { equipmentCode: "3-71050", name: "Toyota Land Cruiser Pickup", category: "Light Vehicles", plateNumber: "3-71050", status: "AVAILABLE" },
+    { equipmentCode: "3-A43688", name: "Nissan Hardbody Pickup", category: "Light Vehicles", plateNumber: "3-A43688", status: "AVAILABLE" },
+    { equipmentCode: "2-78921", name: "Mitsubishi Canter Truck", category: "Light Vehicles", plateNumber: "2-78921", status: "AVAILABLE" },
+    { equipmentCode: "3-47866", name: "Toyota Hilux Single Cab Pickup", category: "Light Vehicles", plateNumber: "3-47866", status: "AVAILABLE" },
+    { equipmentCode: "3-99464", name: "Nissan Diesel UD Heavy Tipper", category: "Dump & Tanker Trucks", plateNumber: "3-99464", status: "AVAILABLE" },
+  ];
+
+  for (const eq of equipmentData) {
+    await prisma.equipment.upsert({
+      where: { equipmentCode: eq.equipmentCode },
+      create: {
+        equipmentCode: eq.equipmentCode,
+        name: eq.name,
+        category: eq.category,
+        plateNumber: eq.plateNumber,
+        status: eq.status,
+      },
+      update: {
+        name: eq.name,
+        category: eq.category,
+        plateNumber: eq.plateNumber,
+      },
+    });
+  }
+
+  // 2. Clear previous EAMD seed data to keep fresh
+  await prisma.equipmentBreakdownReport.deleteMany({});
+  await prisma.sparePartDailyExpense.deleteMany({});
+  await prisma.preventiveMaintenanceSchedule.deleteMany({});
+  await prisma.workshopToolControl.deleteMany({});
+  await prisma.cannibalizationRecord.deleteMany({});
+  await prisma.externalRepairOrder.deleteMany({});
+  await prisma.maintenanceRequisition.deleteMany({});
+
+  // 3. Seed OF/TNT/EAMD/030 - Maintenance Report / Equipment Breakdown Tracking
+  const breakdownRecords = [
+    // EARTH MOVING MACHINE AND PLANT
+    {
+      category: "EARTH_MOVING",
+      equipmentType: "EXCAVATOR",
+      plateNo: "EX-0889",
+      downDate: new Date("2014-02-13"),
+      downDateStr: "02/13/2014",
+      reasonOfDown: "ENGINE OVERHAUL",
+      actionTaken: "DOWN",
+      location: "CENTRAL",
+      repairStatus: "DOWN",
+      remarks: "Engine block assembly and crank overhaul required; awaiting parts clearance.",
+    },
+    {
+      category: "EARTH_MOVING",
+      equipmentType: "EXCAVATOR",
+      plateNo: "EX-0601",
+      downDate: new Date("2016-09-04"),
+      downDateStr: "9/4/2016",
+      reasonOfDown: "OVERHEATING",
+      actionTaken: "DOWN",
+      location: "AMBO RIFFERAL",
+      repairStatus: "DOWN",
+      remarks: "Radiator core clogging and defective thermostat housing.",
+    },
+    {
+      category: "EARTH_MOVING",
+      equipmentType: "CARMIX",
+      plateNo: "CMM-0095",
+      downDate: new Date("2017-06-24"),
+      downDateStr: "24/6/2017",
+      reasonOfDown: "HYDRAULIC PUMP",
+      actionTaken: "DOWN",
+      location: "AMBO RIFFERAL",
+      repairStatus: "DOWN",
+      remarks: "Main hydraulic drive pump loss of pressure during drum rotation.",
+    },
+    {
+      category: "EARTH_MOVING",
+      equipmentType: "BACKHOE LOADER",
+      plateNo: "LD-2232",
+      downDate: new Date("2017-09-20"),
+      downDateStr: "20/9/2017",
+      reasonOfDown: "HUB REDUCTION",
+      actionTaken: "DOWN",
+      location: "ARBAMINCH",
+      repairStatus: "PROFORMA",
+      remarks: "Planetary gear teeth broken; proforma invoice requested from authorized dealer.",
+    },
+    {
+      category: "EARTH_MOVING",
+      equipmentType: "LOADER",
+      plateNo: "ld-1633",
+      downDate: new Date("2018-03-20"),
+      downDateStr: "20/3/2018",
+      reasonOfDown: "POWER LOSE",
+      actionTaken: "DOWN",
+      location: "MEGA",
+      repairStatus: "DOWN",
+      remarks: "Severe power loss under bucket load; fuel injection pump recalibration needed.",
+    },
+    {
+      category: "EARTH_MOVING",
+      equipmentType: "HITACHI EXCAVATOR",
+      plateNo: "EX-0246",
+      downDate: new Date("2018-10-25"),
+      downDateStr: "25/10/2018",
+      reasonOfDown: "JACK HAMMER",
+      actionTaken: "DOWN",
+      location: "PIASSA",
+      repairStatus: "DOWN",
+      remarks: "Hydraulic breaker breaker seal kit burst; piston scored.",
+    },
+    {
+      category: "EARTH_MOVING",
+      equipmentType: "ROLLER",
+      plateNo: "CM-0562",
+      downDate: new Date("2018-08-20"),
+      downDateStr: "20/8/2018",
+      reasonOfDown: "FEED PUMP / JACK HAMMER",
+      actionTaken: "DOWN",
+      location: "SOUTH CAMPUS",
+      repairStatus: "DOWN",
+      remarks: "Fuel transfer feed pump diaphragm ruptured.",
+    },
+
+    // DUMP TRUCK
+    {
+      category: "DUMP_TRUCK",
+      equipmentType: "WATER TRUCK",
+      plateNo: "3-32675",
+      downDate: new Date("2017-06-25"),
+      downDateStr: "25/6/2017",
+      reasonOfDown: "GEAR BOX",
+      actionTaken: "DOWN",
+      location: "BISHOFTU",
+      repairStatus: "DOWN",
+      remarks: "Main countershaft synchro gear locked in 3rd gear.",
+    },
+    {
+      category: "DUMP_TRUCK",
+      equipmentType: "UD-TRUCK",
+      plateNo: "3-99425",
+      downDate: new Date("2017-07-22"),
+      downDateStr: "22/7/2017",
+      reasonOfDown: "DIFFERENTIAL",
+      actionTaken: "DOWN",
+      location: "MEGA",
+      repairStatus: "DOWN",
+      remarks: "Differential crown wheel and pinion gear backlash excessive.",
+    },
+    {
+      category: "DUMP_TRUCK",
+      equipmentType: "DUMP TRUCK",
+      plateNo: "3-85963",
+      downDate: new Date("2017-07-22"),
+      downDateStr: "22/7/2017",
+      reasonOfDown: "BATTERY",
+      actionTaken: "DOWN",
+      location: "MEGA",
+      repairStatus: "DOWN",
+      remarks: "Two 12V 200Ah heavy duty battery banks completely depleted / dead cells.",
+    },
+    {
+      category: "DUMP_TRUCK",
+      equipmentType: "DUMP TRUCK",
+      plateNo: "3-85965",
+      downDate: new Date("2018-10-28"),
+      downDateStr: "28/10/2018",
+      reasonOfDown: "STARTO",
+      actionTaken: "DOWN",
+      location: "CENTRAL",
+      repairStatus: "DOWN",
+      remarks: "Starter motor solenoid coil burnt; starter bendix drive worn out.",
+    },
+    {
+      category: "DUMP_TRUCK",
+      equipmentType: "DUMP TRUCK",
+      plateNo: "3-87170",
+      downDate: new Date("2018-10-28"),
+      downDateStr: "28/10/2018",
+      reasonOfDown: "AUXILIARY GEARBOX",
+      actionTaken: "DOWN",
+      location: "SUGAR",
+      repairStatus: "DOWN",
+      remarks: "Auxiliary range gearbox high-low air valve leak.",
+    },
+
+    // LIGHT VEHICLES
+    {
+      category: "LIGHT_VEHICLE",
+      equipmentType: "MITSUBISHI",
+      plateNo: "2-A47404",
+      downDate: new Date("2016-08-12"),
+      downDateStr: "12-08-2016",
+      reasonOfDown: "ENGINE OVERHAUL",
+      actionTaken: "under maintenance",
+      location: "CENTRAL",
+      repairStatus: "DOWN",
+      remarks: "Piston compression dropped below 70 psi; outsourced to specialized garage.",
+    },
+    {
+      category: "LIGHT_VEHICLE",
+      equipmentType: "TOYOTA PLATZ",
+      plateNo: "3-A22996",
+      downDate: new Date("2018-05-05"),
+      downDateStr: "05-05-2018",
+      reasonOfDown: "ENGINE OVERHAUL",
+      actionTaken: "under maintenance",
+      location: "CENTRAL",
+      repairStatus: "PURCHASE",
+      remarks: "Engine replacement cylinder head purchase order submitted to procurement.",
+    },
+  ];
+
+  for (const b of breakdownRecords) {
+    const eq = await prisma.equipment.findFirst({
+      where: {
+        OR: [
+          { plateNumber: { equals: b.plateNo, mode: "insensitive" } },
+          { equipmentCode: { equals: b.plateNo, mode: "insensitive" } },
+        ],
+      },
+    });
+
+    await prisma.equipmentBreakdownReport.create({
+      data: {
+        reportNo: "OF/TNT/EAMD/030",
+        category: b.category,
+        equipmentType: b.equipmentType,
+        plateNo: b.plateNo,
+        downDate: b.downDate,
+        downDateStr: b.downDateStr,
+        reasonOfDown: b.reasonOfDown,
+        actionTaken: b.actionTaken,
+        location: b.location,
+        repairStatus: b.repairStatus,
+        remarks: b.remarks,
+        equipmentId: eq?.id || null,
+      },
+    });
+  }
+  console.log("✅ Seeded OF/TNT/EAMD/030 Maintenance Breakdown Records (14 machines).");
+
+  // 4. Seed Daily Report 2016 - Spare Part Expenses
+  const dailyExpenses = [
+    {
+      equipmentType: "sino truck",
+      equipmentPlate: "3-50327",
+      sparePartName: "maintenance",
+      poNo: "EQ-MPR000035",
+      unit: "pcs",
+      quantity: 1,
+      unitCost: 1956.52,
+      totalCostWithVat: 2250.0,
+      supplier: "abiye eshetu",
+      expenseDate: new Date("2015-11-01"),
+      expenseDateEth: "11-01-2015",
+    },
+    {
+      equipmentType: "toyota pickup",
+      equipmentPlate: "3-A44801",
+      sparePartName: "AXLE SHAFT EXTRACT AND REPLACE / DIFERENTIAL HOUSING WELDING / DIFFERENTIAL STRAIGHTING",
+      poNo: "eq-mpr000036",
+      unit: "pcs",
+      quantity: 4,
+      unitCost: 2542.5,
+      totalCostWithVat: 10170.0,
+      supplier: "KASMA ENGI",
+      expenseDate: new Date("2015-11-01"),
+      expenseDateEth: "11-01-2015",
+    },
+    {
+      equipmentType: "ISUZU",
+      equipmentPlate: "3-A53404",
+      sparePartName: "BRAKEPADLINING & RIVETE",
+      poNo: "EQ-MPR000034",
+      unit: "PCS",
+      quantity: 4,
+      unitCost: 750,
+      totalCostWithVat: 3450.0,
+      supplier: "PAULO",
+      expenseDate: new Date("2015-11-01"),
+      expenseDateEth: "11-01-2015",
+    },
+    {
+      equipmentType: "sino truck",
+      equipmentPlate: "3-50327",
+      sparePartName: "RETURN SPRING WORK ADV.",
+      poNo: "NI-EQU000356",
+      unit: "PCS",
+      quantity: 1,
+      unitCost: 500,
+      totalCostWithVat: 500.0,
+      supplier: "WORK ADVA",
+      expenseDate: new Date("2015-11-01"),
+      expenseDateEth: "11-01-2015",
+    },
+    {
+      equipmentType: "EXCAVATOR",
+      equipmentPlate: "EX-0601",
+      sparePartName: "HYDRAULIC OIL, TOPUP",
+      poNo: "PBR-EQ000116",
+      unit: "LIT",
+      quantity: 10,
+      unitCost: 250,
+      totalCostWithVat: 2500.0,
+      supplier: "AMBO",
+      expenseDate: new Date("2015-11-01"),
+      expenseDateEth: "11-01-2015",
+    },
+    {
+      equipmentType: "toyota PICUP",
+      equipmentPlate: "3-71050",
+      sparePartName: "DIFERENTIAL HOUSING WELDING / DIFFERENTIAL STRAIGNTING",
+      poNo: "EQ-MPR/16/00003",
+      unit: "PCS",
+      quantity: 2,
+      unitCost: 4520,
+      totalCostWithVat: 9040.0,
+      supplier: "KASMA ENGI",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "CONCRET MAIN.",
+      equipmentPlate: "MAIN.",
+      sparePartName: "VIBRATOR HOSE MAIN.",
+      poNo: "PBR-EQ/16/00001",
+      unit: "PCS",
+      quantity: 4,
+      unitCost: 800,
+      totalCostWithVat: 3200.0,
+      supplier: "WOMEN",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "WORK ADVANCE",
+      equipmentPlate: "PETTY",
+      sparePartName: "MAINTENANCE PETTY CASH",
+      poNo: "PBR-EQ/16/00002",
+      unit: "PCS",
+      quantity: 1,
+      unitCost: 5000,
+      totalCostWithVat: 5000.0,
+      supplier: "AUGUSTA",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "NISSAN PICK UP",
+      equipmentPlate: "3-A43688",
+      sparePartName: "CARBON BRUSH & MAIN LABOUR COST",
+      poNo: "PBR-EQ/16/00003",
+      unit: "PCS",
+      quantity: 2,
+      unitCost: 800,
+      totalCostWithVat: 1600.0,
+      supplier: "DEBRE MARKOS",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "PICK UP",
+      equipmentPlate: "3-71050",
+      sparePartName: "AXLE SHAFT EXTRACT AND REPLACE & BEARING AND DISC REFACE",
+      poNo: "EQ-MPR/16/00002",
+      unit: "PCS",
+      quantity: 3,
+      unitCost: 498.33,
+      totalCostWithVat: 1495.0,
+      supplier: "KASMA ENGI",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "ROLLO COMPACTOR",
+      equipmentPlate: "CM-0562",
+      sparePartName: "CLUTCH BOOSTER & CALIPER PISTON SEAL",
+      poNo: "POEQ/16/00006",
+      unit: "PCS",
+      quantity: 9,
+      unitCost: 1779.61,
+      totalCostWithVat: 16016.52,
+      supplier: "JS CONST.",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "IVECO TRUCK",
+      equipmentPlate: "3-85963",
+      sparePartName: "AIR DRYER & FOUR WAY VALVE",
+      poNo: "POEQ/16/00007",
+      unit: "PCS",
+      quantity: 2,
+      unitCost: 4887.5,
+      totalCostWithVat: 9775.0,
+      supplier: "MITIKU",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "MITSUBISH",
+      equipmentPlate: "2-78921",
+      sparePartName: "PISTON STD & PISTON RING STD",
+      poNo: "POEQ/16/00008",
+      unit: "PCS",
+      quantity: 5,
+      unitCost: 22826.0,
+      totalCostWithVat: 114130.0,
+      supplier: "ABEBECH",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "UD-TRUCK",
+      equipmentPlate: "3-99425",
+      sparePartName: "WHEEL BOLT",
+      poNo: "POEQ/16/00010",
+      unit: "PCS",
+      quantity: 5,
+      unitCost: 4500,
+      totalCostWithVat: 25425.0,
+      supplier: "DERE UD VSP",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "PICK UP",
+      equipmentPlate: "3-47866",
+      sparePartName: "BATTERY12V-70AH",
+      poNo: "POEQ/16/00009",
+      unit: "PCS",
+      quantity: 1,
+      unitCost: 11304.35,
+      totalCostWithVat: 12773.92,
+      supplier: "MAEREG",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "sino truck",
+      equipmentPlate: "3-50327",
+      sparePartName: "bolt wheel",
+      poNo: "POEQ/16/00005",
+      unit: "PCS",
+      quantity: 30,
+      unitCost: 278.26,
+      totalCostWithVat: 9600.0,
+      supplier: "DANIEL ABEBE",
+      expenseDate: new Date("2015-11-03"),
+      expenseDateEth: "11-03-2015",
+    },
+    {
+      equipmentType: "UD-TRUCK",
+      equipmentPlate: "3-99464",
+      sparePartName: "LEAF SPRING FRONT NO 1, 3, 5, LEAF SPRING ASSY FRONT, CENTER BOLT",
+      poNo: "POEQ/16/00011",
+      unit: "PCS",
+      quantity: 6,
+      unitCost: 3051.0,
+      totalCostWithVat: 18306.0,
+      supplier: "DAWIT BONGER",
+      expenseDate: new Date("2015-11-04"),
+      expenseDateEth: "11-04-2015",
+    },
+  ];
+
+  for (const exp of dailyExpenses) {
+    const eq = await prisma.equipment.findFirst({
+      where: {
+        OR: [
+          { plateNumber: { equals: exp.equipmentPlate, mode: "insensitive" } },
+          { equipmentCode: { equals: exp.equipmentPlate, mode: "insensitive" } },
+        ],
+      },
+    });
+
+    await prisma.sparePartDailyExpense.create({
+      data: {
+        reportName: "Daily Report 2016",
+        equipmentType: exp.equipmentType,
+        equipmentPlate: exp.equipmentPlate,
+        sparePartName: exp.sparePartName,
+        poNo: exp.poNo,
+        unit: exp.unit,
+        quantity: exp.quantity,
+        unitCost: exp.unitCost,
+        totalCostWithVat: exp.totalCostWithVat,
+        supplier: exp.supplier,
+        expenseDate: exp.expenseDate,
+        expenseDateEth: exp.expenseDateEth,
+        equipmentId: eq?.id || null,
+      },
+    });
+  }
+  console.log("✅ Seeded Daily Report 2016 Equipment Spare Parts Expenses (17 records).");
+
+  // 5. Seed OF/TNT/EAMD/074 - Preventive Maintenance Schedule
+  const pmSchedules = [
+    {
+      itemNo: 1,
+      equipmentType: "EXCAVATOR",
+      make: "Caterpillar",
+      model: "330D",
+      plateOrSerialNo: "EX-0889",
+      serialNo: "CAT330D-9812",
+      location: "CENTRAL",
+      lastServiceReading: 4800,
+      lastServiceDate: new Date("2018-05-10"),
+      lastServiceType: "C",
+      nextServiceReading: 5050,
+      nextServiceType: "A",
+      currentReading: 4980,
+      currentReadingDate: new Date("2018-08-25"),
+      remainingReading: 70,
+      serviceStatus: "DUE_SOON",
+      remarks: "Hydraulic filter & engine oil replacement due in 70 SMU hours.",
+    },
+    {
+      itemNo: 2,
+      equipmentType: "CARMIX",
+      make: "Carmix",
+      model: "3.5 TT",
+      plateOrSerialNo: "CMM-0095",
+      serialNo: "CMM35-4421",
+      location: "AMBO RIFFERAL",
+      lastServiceReading: 2200,
+      lastServiceDate: new Date("2018-04-12"),
+      lastServiceType: "B",
+      nextServiceReading: 2450,
+      nextServiceType: "A2",
+      currentReading: 2470,
+      currentReadingDate: new Date("2018-08-28"),
+      remainingReading: -20,
+      serviceStatus: "OVERDUE",
+      remarks: "Overdue by 20 hours. Planetary hub fluid and drum drive grease urgent.",
+    },
+    {
+      itemNo: 3,
+      equipmentType: "BACKHOE LOADER",
+      make: "JCB",
+      model: "3DX",
+      plateOrSerialNo: "LD-2232",
+      serialNo: "JCB-88310",
+      location: "ARBAMINCH",
+      lastServiceReading: 3100,
+      lastServiceDate: new Date("2018-06-01"),
+      lastServiceType: "A",
+      nextServiceReading: 3350,
+      nextServiceType: "B",
+      currentReading: 3200,
+      currentReadingDate: new Date("2018-08-20"),
+      remainingReading: 150,
+      serviceStatus: "ON_SCHEDULE",
+      remarks: "Routine inspection complete. Next B-Service at 3,350 hrs.",
+    },
+    {
+      itemNo: 4,
+      equipmentType: "DUMP TRUCK",
+      make: "Sinotruk",
+      model: "HOWO 371",
+      plateOrSerialNo: "3-85965",
+      serialNo: "ZZ3257N3847",
+      location: "CENTRAL",
+      lastServiceReading: 65400,
+      lastServiceDate: new Date("2018-07-15"),
+      lastServiceType: "B2",
+      nextServiceReading: 70000,
+      nextServiceType: "C2",
+      currentReading: 68900,
+      currentReadingDate: new Date("2018-08-29"),
+      remainingReading: 1100,
+      serviceStatus: "ON_SCHEDULE",
+      remarks: "Air filter blowing and differential oil top-up completed.",
+    },
+  ];
+
+  for (const pm of pmSchedules) {
+    await prisma.preventiveMaintenanceSchedule.create({
+      data: {
+        formDocNo: "OF/EAMD/074",
+        issueNo: 1,
+        scheduleCategory: "EARTH_MOVING_MACHINE",
+        itemNo: pm.itemNo,
+        equipmentType: pm.equipmentType,
+        make: pm.make,
+        model: pm.model,
+        plateOrSerialNo: pm.plateOrSerialNo,
+        serialNo: pm.serialNo,
+        location: pm.location,
+        lastServiceReading: pm.lastServiceReading,
+        lastServiceDate: pm.lastServiceDate,
+        lastServiceType: pm.lastServiceType,
+        nextServiceReading: pm.nextServiceReading,
+        nextServiceType: pm.nextServiceType,
+        currentReading: pm.currentReading,
+        currentReadingDate: pm.currentReadingDate,
+        remainingReading: pm.remainingReading,
+        serviceStatus: pm.serviceStatus,
+        remarks: pm.remarks,
+      },
+    });
+  }
+  console.log("✅ Seeded OF/TNT/EAMD/074 Preventive Maintenance Schedule.");
+
+  // 6. Seed OF/TNT/EAMD/018 - Maintenance Requisition Form
+  await prisma.maintenanceRequisition.create({
+    data: {
+      formDocNo: "OF/TNT/EAMD/018",
+      issueNo: 1,
+      workOrderNo: "MR-2018-0018",
+      recipient: "Ato Tsegaye Bekele (Head of Workshop)",
+      equipmentType: "EXCAVATOR",
+      plateOrCode: "EX-0601",
+      meterReading: 6420.5,
+      requiredMaintenance: "Radiator high temperature alarm triggers after 20 minutes under rock excavating load. Cooling water boils out of expansion tank.",
+      driverOrOperatorName: "Kassahun Tadesse (Operator)",
+      verifiedByName: "Abebe Mengistu (Site Mechanic)",
+      approvedByName: "Eng. Dawit Kebede (Resident Engineer)",
+      dateIn: new Date("2016-09-04T08:30:00Z"),
+      dateOut: new Date("2016-09-09T17:00:00Z"),
+      maintenancePerformed: "Disassembled radiator, chemical flushed cooling channels, replaced water pump impeller and thermostat valve.",
+      sparePartsReplaced: JSON.stringify([
+        { partName: "Radiator Thermostat 82°C", unitPrice: 1250, qty: 1 },
+        { partName: "Water Pump Seal & Bearing Kit", unitPrice: 3800, qty: 1 },
+        { partName: "Heavy Duty Radiator Coolant 20L", unitPrice: 2400, qty: 2 },
+      ]),
+      additionalRemarks: "Machine test run for 4 continuous hours; operating temp stabilized at 84°C.",
+      mechanicName: "Solomon Wolde (Senior Mechanic)",
+      handoverToName: "Kassahun Tadesse (Operator)",
+      status: "COMPLETED",
+    },
+  });
+  console.log("✅ Seeded OF/TNT/EAMD/018 Maintenance Requisition Form.");
+
+  // 7. Seed OF/TNT/EAMD/022 - External Repair Order
+  await prisma.externalRepairOrder.create({
+    data: {
+      formDocNo: "OF/TNT/EAMD/022",
+      issueNo: 1,
+      orderNo: "ERO-2016-0022",
+      recipient: "To: Modern Precision Automotive Machine Shop (Kality)",
+      makeAndModel: "Mitsubishi L200 Double Cab (4D56 Engine)",
+      engineNo: "4D56-UB90123",
+      chassisNo: "MMBJRKB408D-11923",
+      plateNo: "2-A47404",
+      maintenanceScope:
+        "1. Complete engine block re-boring to 0.50mm oversize.\n2. Crankshaft journal grinding and polishing.\n3. Cylinder head pressure testing and valve seat lacing.\n4. Connecting rod alignment check.",
+      outsourceGarageName: "Modern Precision Engine Rebuilders PLC",
+      requestedBy: "Worku Gemechu (Equip. Main. Div.)",
+      approvedBy: "Ato Sisay Desta (Equip. Adm. Dept.)",
+      inspectedBy: "Haile Fisseha (Main. Planner & Moni.)",
+      authorizedBy: "W/ro Almaz Tefera (Operations Director)",
+      estimatedCost: 35000.0,
+      actualCost: 32500.0,
+      status: "IN_GARAGE",
+    },
+  });
+  console.log("✅ Seeded OF/TNT/EAMD/022 External Repair Order.");
+
+  // 8. Seed OF/TNT/EAMD/025 - Tools Controlling Form
+  const tools = [
+    {
+      assignedWorkstation: "Bays 1-3 Heavy Diesel Maintenance",
+      toolType: "1-inch Drive Heavy Pneumatic Impact Wrench",
+      toolCode: "TL-IW-001",
+      recipientEmployee: "Getachew Assefa (Heavy Mechanic)",
+      borrowedDate: new Date("2018-08-25"),
+      returnedDate: new Date("2018-08-28"),
+      inspectionRemarks: "Anvil square drive checked, oiled and torque output nominal.",
+      status: "RETURNED",
+    },
+    {
+      assignedWorkstation: "Under-carriage & Track Repair Shop",
+      toolType: "50-Ton Hydraulic Master Pin Pusher / Track Pin Press",
+      toolCode: "TL-PP-004",
+      recipientEmployee: "Daniel Hailu (Track Specialist)",
+      borrowedDate: new Date("2018-08-28"),
+      returnedDate: null,
+      inspectionRemarks: "Active on Excavator EX-0889 track chain assembly.",
+      status: "BORROWED",
+    },
+    {
+      assignedWorkstation: "Electrical & Injection Shop",
+      toolType: "Electronic Common-Rail Diesel Injector Tester & Calibrator",
+      toolCode: "TL-INJ-002",
+      recipientEmployee: "Moges Tadesse (Auto Electrician)",
+      borrowedDate: new Date("2018-08-27"),
+      returnedDate: new Date("2018-08-29"),
+      inspectionRemarks: "Calibration certificate valid until 2027.",
+      status: "RETURNED",
+    },
+  ];
+
+  for (const t of tools) {
+    await prisma.workshopToolControl.create({
+      data: {
+        formDocNo: "OF/TNT/EAMD/025",
+        issueNo: 1,
+        assignedWorkstation: t.assignedWorkstation,
+        toolType: t.toolType,
+        toolCode: t.toolCode,
+        recipientEmployee: t.recipientEmployee,
+        borrowedDate: t.borrowedDate,
+        returnedDate: t.returnedDate,
+        inspectionRemarks: t.inspectionRemarks,
+        status: t.status,
+      },
+    });
+  }
+  console.log("✅ Seeded OF/TNT/EAMD/025 Tools Controlling Form.");
+
+  // 9. Seed OF/TNT/EAMD/027 - Cannibalization Request Form
+  await prisma.cannibalizationRecord.create({
+    data: {
+      formDocNo: "OF/TNT/EAMD/027",
+      issueNo: 1,
+      requestNo: "PQEQ/17/00262",
+      requestDate: new Date("2017-09-22"),
+      requestDateEth: "22/9/2017",
+      fromEquipmentType: "BACKHOE LOADER",
+      fromEquipmentMake: "JCB",
+      fromModel: "3DX",
+      fromPlateNo: "LD-2232",
+      fromAssignedSite: "ARBAMINCH WATER SUPPLY PROJECT",
+      fromEquipmentStatus: "DOWN (Awaiting Proforma Import)",
+      toEquipmentType: "HITACHI EXCAVATOR",
+      toEquipmentMake: "Hitachi",
+      toModel: "ZAXIS 210",
+      toPlateNo: "EX-0246",
+      toAssignedSite: "PIASSA METRO ROAD INTERCHANGE",
+      toEquipmentStatus: "CRITICAL OPERATIONAL - BLOCKED EXCAVATION",
+      partsListJson: JSON.stringify([
+        {
+          itemNo: 1,
+          description: "Main Hydraulic Relief Valve Assembly",
+          partNumber: "JCB-25/222579",
+          unit: "PCS",
+          qty: 1,
+          mrNo: "MR-PIASSA-089",
+          mrDate: "21/09/2017",
+          estPrice: 28500,
+          estDeliveryTime: "45 Days",
+          supplier: "Equatorial Business Group (EBG)",
+          remark: "Emergency cannibalization to prevent \$15,000/day project delay liquidated damages.",
+        },
+        {
+          itemNo: 2,
+          description: "Auxiliary High-Pressure Hydraulic Hose 1-1/4\"",
+          partNumber: "HPH-125-90",
+          unit: "PCS",
+          qty: 2,
+          mrNo: "MR-PIASSA-090",
+          mrDate: "21/09/2017",
+          estPrice: 4200,
+          estDeliveryTime: "7 Days",
+          supplier: "Kasma Engineering",
+          remark: "Fitted with flanged adapters.",
+        },
+      ]),
+      reasonOfCannibalization:
+        "Excavator EX-0246 at Piassa Interchange is on critical path for trench excavation; downtime penalty is imminent. Donor Backhoe LD-2232 is already parked at Arbaminch with hub reduction failure awaiting overseas replacement parts.",
+      requestedByName: "Mulugeta Kebede (Equip. Main. Division)",
+      approvedByName: "Eng. Girma Hailu (Head of Equipment Admin Dept.)",
+      authorizationComment:
+        "Approved under emergency authority directive EAMD-04. Procurement requisition POEQ/17/00262 issued immediately to replenish donor machine.",
+      status: "APPROVED",
+    },
+  });
+  console.log("✅ Seeded OF/TNT/EAMD/027 Cannibalization Request Form.");
+
+  console.log("🎉 All TNT EAMD Maintenance and Equipment Records Successfully Seeded!");
+}
+
+main()
+  .catch((e) => {
+    console.error("Error seeding EAMD data:", e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

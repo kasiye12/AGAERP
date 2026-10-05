@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { validateFormData, CreateEmployeeSchema, UpdateEmployeeSchema } from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -15,73 +16,51 @@ export async function createEmployee(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; employeeId?: string }> {
   try {
-    const firstName = (formData.get("firstName") as string)?.trim();
-    const lastName = (formData.get("lastName") as string)?.trim();
-    const employeeCode = (formData.get("employeeCode") as string)?.trim();
-    const department = (formData.get("department") as string)?.trim();
-    const position = (formData.get("position") as string)?.trim();
-    const basicSalaryStr = formData.get("basicSalary") as string;
-    const hireDateStr = formData.get("hireDate") as string;
-    const employmentType = (formData.get("employmentType") as string) || "PERMANENT";
-    const gender = (formData.get("gender") as string) || null;
-    const grade = (formData.get("grade") as string)?.trim() || null;
-    const scale = (formData.get("scale") as string)?.trim() || null;
-    const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
-    const pensionId = (formData.get("pensionId") as string)?.trim() || null;
-    const bankAccount = (formData.get("bankAccount") as string)?.trim() || null;
-    const educationLevel = (formData.get("educationLevel") as string)?.trim() || null;
-    const fieldOfStudy = (formData.get("fieldOfStudy") as string)?.trim() || null;
-    const emergencyContact = (formData.get("emergencyContact") as string)?.trim() || null;
-
-    const nameAmharic = (formData.get("nameAmharic") as string)?.trim() || null;
-    const positionAmharic = (formData.get("positionAmharic") as string)?.trim() || null;
-    const departmentAmharic = (formData.get("departmentAmharic") as string)?.trim() || null;
-    const maritalStatus = (formData.get("maritalStatus") as string)?.trim() || null;
-    const dateOfBirthStr = (formData.get("dateOfBirth") as string)?.trim() || null;
-    const dateOfBirth = dateOfBirthStr ? new Date(dateOfBirthStr) : null;
-
-    if (!firstName || !lastName || !employeeCode || !department || !position) {
-      return { success: false, message: "Required fields are missing." };
+    const vResult = validateFormData(CreateEmployeeSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+    const data = vResult.data;
 
     const existing = await prisma.employee.findUnique({
-      where: { employeeCode },
+      where: { employeeCode: data.employeeCode },
     });
 
     if (existing) {
       return {
         success: false,
-        message: `Employee with code "${employeeCode}" already exists (${existing.firstName} ${existing.lastName}).`,
+        message: `Employee with code "${data.employeeCode}" already exists (${existing.firstName} ${existing.lastName}).`,
       };
     }
 
-    const basicSalary = parseFloat(basicSalaryStr) || 0;
-    const hireDate = hireDateStr ? new Date(hireDateStr) : new Date();
+    const basicSalary = data.basicSalary ?? 0;
+    const hireDate = data.hireDate ? new Date(data.hireDate) : new Date();
+    const dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
 
     const emp = await prisma.employee.create({
       data: {
-        employeeCode,
-        firstName,
-        lastName,
-        nameAmharic,
-        department,
-        departmentAmharic,
-        position,
-        positionAmharic,
+        employeeCode: data.employeeCode,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        nameAmharic: data.nameAmharic,
+        department: data.department,
+        departmentAmharic: data.departmentAmharic,
+        position: data.position,
+        positionAmharic: data.positionAmharic,
         basicSalary,
         hireDate,
         dateOfBirth,
-        maritalStatus,
-        employmentType,
-        gender,
-        grade,
-        scale,
-        tinNumber,
-        pensionId,
-        bankAccount,
-        educationLevel,
-        fieldOfStudy,
-        emergencyContact,
+        maritalStatus: data.maritalStatus,
+        employmentType: data.employmentType,
+        gender: data.gender,
+        grade: data.grade,
+        scale: data.scale,
+        tinNumber: data.tinNumber,
+        pensionId: data.pensionId,
+        bankAccount: data.bankAccount,
+        educationLevel: data.educationLevel,
+        fieldOfStudy: data.fieldOfStudy,
+        emergencyContact: data.emergencyContact,
         status: "ACTIVE",
       },
     });
@@ -92,13 +71,13 @@ export async function createEmployee(
         entity: "Employee",
         entityId: emp.id,
         changes: {
-          employeeCode,
-          name: `${firstName} ${lastName}`,
-          department,
-          position,
+          employeeCode: data.employeeCode,
+          name: `${data.firstName} ${data.lastName}`,
+          department: data.department,
+          position: data.position,
           basicSalary,
-          tinNumber,
-          pensionId,
+          tinNumber: data.tinNumber,
+          pensionId: data.pensionId,
         },
       },
     });
@@ -108,7 +87,7 @@ export async function createEmployee(
     safeRevalidate("/hr/payroll");
     return {
       success: true,
-      message: `Employee "${firstName} ${lastName}" (${employeeCode}) onboarded successfully.`,
+      message: `Employee "${data.firstName} ${data.lastName}" (${data.employeeCode}) onboarded successfully.`,
       employeeId: emp.id,
     };
   } catch (error: any) {
@@ -122,61 +101,44 @@ export async function updateEmployee(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const firstName = (formData.get("firstName") as string)?.trim();
-    const lastName = (formData.get("lastName") as string)?.trim();
-    const department = (formData.get("department") as string)?.trim();
-    const position = (formData.get("position") as string)?.trim();
-    const basicSalaryStr = formData.get("basicSalary") as string;
-    const hireDateStr = formData.get("hireDate") as string;
-    const employmentType = (formData.get("employmentType") as string) || "PERMANENT";
-    const gender = (formData.get("gender") as string) || null;
-    const grade = (formData.get("grade") as string)?.trim() || null;
-    const scale = (formData.get("scale") as string)?.trim() || null;
-    const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
-    const pensionId = (formData.get("pensionId") as string)?.trim() || null;
-    const bankAccount = (formData.get("bankAccount") as string)?.trim() || null;
-    const educationLevel = (formData.get("educationLevel") as string)?.trim() || null;
-    const fieldOfStudy = (formData.get("fieldOfStudy") as string)?.trim() || null;
-    const emergencyContact = (formData.get("emergencyContact") as string)?.trim() || null;
-
-    const nameAmharic = (formData.get("nameAmharic") as string)?.trim() || null;
-    const positionAmharic = (formData.get("positionAmharic") as string)?.trim() || null;
-    const departmentAmharic = (formData.get("departmentAmharic") as string)?.trim() || null;
-    const maritalStatus = (formData.get("maritalStatus") as string)?.trim() || null;
-    const dateOfBirthStr = (formData.get("dateOfBirth") as string)?.trim() || null;
-    const dateOfBirth = dateOfBirthStr ? new Date(dateOfBirthStr) : undefined;
-
-    if (!firstName || !lastName || !department || !position) {
-      return { success: false, message: "Required fields are missing." };
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid employee ID is required." };
     }
 
-    const basicSalary = parseFloat(basicSalaryStr) || 0;
-    const hireDate = hireDateStr ? new Date(hireDateStr) : undefined;
+    const vResult = validateFormData(UpdateEmployeeSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+    const data = vResult.data;
+
+    const basicSalary = data.basicSalary ?? 0;
+    const hireDate = data.hireDate ? new Date(data.hireDate) : undefined;
+    const dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : undefined;
 
     const updated = await prisma.employee.update({
-      where: { id },
+      where: { id: id.trim() },
       data: {
-        firstName,
-        lastName,
-        nameAmharic,
-        department,
-        departmentAmharic,
-        position,
-        positionAmharic,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        nameAmharic: data.nameAmharic,
+        department: data.department,
+        departmentAmharic: data.departmentAmharic,
+        position: data.position,
+        positionAmharic: data.positionAmharic,
         basicSalary,
         ...(hireDate && { hireDate }),
         ...(dateOfBirth && { dateOfBirth }),
-        maritalStatus,
-        employmentType,
-        gender,
-        grade,
-        scale,
-        tinNumber,
-        pensionId,
-        bankAccount,
-        educationLevel,
-        fieldOfStudy,
-        emergencyContact,
+        maritalStatus: data.maritalStatus,
+        employmentType: data.employmentType,
+        gender: data.gender,
+        grade: data.grade,
+        scale: data.scale,
+        tinNumber: data.tinNumber,
+        pensionId: data.pensionId,
+        bankAccount: data.bankAccount,
+        educationLevel: data.educationLevel,
+        fieldOfStudy: data.fieldOfStudy,
+        emergencyContact: data.emergencyContact,
       },
     });
 
@@ -186,13 +148,13 @@ export async function updateEmployee(
         entity: "Employee",
         entityId: id,
         changes: {
-          name: `${firstName} ${lastName}`,
-          department,
-          position,
+          name: `${data.firstName} ${data.lastName}`,
+          department: data.department,
+          position: data.position,
           basicSalary,
-          tinNumber,
-          pensionId,
-          bankAccount,
+          tinNumber: data.tinNumber,
+          pensionId: data.pensionId,
+          bankAccount: data.bankAccount,
         },
       },
     });
@@ -203,7 +165,7 @@ export async function updateEmployee(
     safeRevalidate("/hr/payroll");
     return {
       success: true,
-      message: `Employee record for "${firstName} ${lastName}" updated successfully.`,
+      message: `Employee record for "${data.firstName} ${data.lastName}" updated successfully.`,
     };
   } catch (error: any) {
     console.error("Error updating employee:", error);
@@ -216,8 +178,12 @@ export async function toggleEmployeeStatus(
   newStatus: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim() || !newStatus || typeof newStatus !== "string") {
+      return { success: false, message: "Valid employee ID and new status are required." };
+    }
+
     const emp = await prisma.employee.findUnique({
-      where: { id },
+      where: { id: id.trim() },
       select: { employeeCode: true, firstName: true, lastName: true, status: true },
     });
 
@@ -226,7 +192,7 @@ export async function toggleEmployeeStatus(
     }
 
     await prisma.employee.update({
-      where: { id },
+      where: { id: id.trim() },
       data: { status: newStatus },
     });
 
@@ -265,8 +231,8 @@ export async function recordEmployeeTransfer(
     const newPosition = (formData.get("newPosition") as string)?.trim();
     const notes = (formData.get("notes") as string)?.trim();
 
-    if (!newDepartment) {
-      return { success: false, message: "New department/project site is required." };
+    if (!id || typeof id !== "string" || !id.trim() || !newDepartment) {
+      return { success: false, message: "Valid employee ID and new department/site are required." };
     }
 
     const emp = await prisma.employee.findUnique({
@@ -325,8 +291,8 @@ export async function recordDisciplinaryAction(
     const sanctionType = (formData.get("sanctionType") as string)?.trim();
     const incidentDetails = (formData.get("incidentDetails") as string)?.trim();
 
-    if (!sanctionType || !incidentDetails) {
-      return { success: false, message: "Sanction type and incident details are required." };
+    if (!id || typeof id !== "string" || !id.trim() || !sanctionType || !incidentDetails) {
+      return { success: false, message: "Valid employee ID, sanction type, and incident details are required." };
     }
 
     const emp = await prisma.employee.findUnique({

@@ -34,6 +34,17 @@ import {
   FileText,
 } from "lucide-react";
 import { OpenJobCardButton, JobCardActions } from "./MaintenanceModals";
+import {
+  LogBreakdownButton,
+  ResolveBreakdownModal,
+  LogSparePartExpenseButton,
+  CreateMaintenanceRequisitionButton,
+  CheckoutToolButton,
+  ReturnToolButton,
+  CreateExternalRepairOrderButton,
+  CreateCannibalizationRequestButton,
+  CreatePMScheduleEntryButton,
+} from "./EAMDModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { JobCardModal, JobCardData } from "@/components/common/JobCardModal";
 
@@ -96,6 +107,143 @@ export interface SerializedJobCard {
   }>;
 }
 
+export interface SerializedBreakdownReport {
+  id: string;
+  reportNo: string;
+  category: string;
+  equipmentType: string;
+  plateNo: string;
+  downDate: string;
+  downDateStr?: string | null;
+  reasonOfDown: string;
+  actionTaken: string;
+  location: string;
+  repairStatus: string;
+  finishedDate?: string | null;
+  remarks?: string | null;
+}
+
+export interface SerializedSparePartExpense {
+  id: string;
+  reportName: string;
+  equipmentType: string;
+  equipmentPlate: string;
+  sparePartName: string;
+  poNo?: string | null;
+  unit: string;
+  quantity: number;
+  unitCost: number;
+  totalCostWithVat: number;
+  supplier: string;
+  expenseDate: string;
+  expenseDateEth?: string | null;
+}
+
+export interface SerializedPMSchedule {
+  id: string;
+  formDocNo: string;
+  scheduleCategory: string;
+  itemNo: number;
+  equipmentType: string;
+  make?: string | null;
+  model?: string | null;
+  plateOrSerialNo: string;
+  serialNo?: string | null;
+  location?: string | null;
+  lastServiceReading: number;
+  lastServiceDate?: string | null;
+  lastServiceType?: string | null;
+  nextServiceReading: number;
+  nextServiceType?: string | null;
+  currentReading: number;
+  currentReadingDate?: string | null;
+  remainingReading: number;
+  serviceStatus: string;
+  remarks?: string | null;
+}
+
+export interface SerializedMaintenanceReq {
+  id: string;
+  formDocNo: string;
+  workOrderNo: string;
+  requisitionDate: string;
+  recipient?: string | null;
+  equipmentType: string;
+  plateOrCode: string;
+  meterReading: number;
+  requiredMaintenance: string;
+  driverOrOperatorName?: string | null;
+  verifiedByName?: string | null;
+  approvedByName?: string | null;
+  dateIn?: string | null;
+  dateOut?: string | null;
+  maintenancePerformed?: string | null;
+  sparePartsReplaced?: string | null;
+  additionalRemarks?: string | null;
+  mechanicName?: string | null;
+  handoverToName?: string | null;
+  status: string;
+}
+
+export interface SerializedExternalOrder {
+  id: string;
+  formDocNo: string;
+  orderNo: string;
+  orderDate: string;
+  recipient?: string | null;
+  makeAndModel?: string | null;
+  engineNo?: string | null;
+  chassisNo?: string | null;
+  plateNo: string;
+  maintenanceScope: string;
+  outsourceGarageName?: string | null;
+  requestedBy?: string | null;
+  approvedBy?: string | null;
+  inspectedBy?: string | null;
+  authorizedBy?: string | null;
+  estimatedCost: number;
+  actualCost: number;
+  status: string;
+}
+
+export interface SerializedToolControl {
+  id: string;
+  formDocNo: string;
+  assignedWorkstation: string;
+  toolType: string;
+  toolCode?: string | null;
+  recipientEmployee: string;
+  borrowedDate: string;
+  returnedDate?: string | null;
+  inspectionRemarks?: string | null;
+  status: string;
+}
+
+export interface SerializedCannibalization {
+  id: string;
+  formDocNo: string;
+  requestNo: string;
+  requestDate: string;
+  fromEquipmentType: string;
+  fromEquipmentMake?: string | null;
+  fromModel?: string | null;
+  fromPlateNo: string;
+  fromAssignedSite?: string | null;
+  fromEquipmentStatus?: string | null;
+  toEquipmentType: string;
+  toEquipmentMake?: string | null;
+  toModel?: string | null;
+  toPlateNo: string;
+  toAssignedSite?: string | null;
+  toEquipmentStatus?: string | null;
+  partsListJson?: string | null;
+  reasonOfCannibalization: string;
+  requestedByName?: string | null;
+  approvedByName?: string | null;
+  authorizationComment?: string | null;
+  status: string;
+}
+
 export interface EquipmentOption {
   id: string;
   name: string;
@@ -125,6 +273,13 @@ export interface MaintenanceClientViewProps {
   materialList: MaterialOption[];
   totalEquipmentCount: number;
   totalVehicleCount: number;
+  breakdownReports: SerializedBreakdownReport[];
+  sparePartExpenses: SerializedSparePartExpense[];
+  pmSchedules: SerializedPMSchedule[];
+  maintenanceReqs: SerializedMaintenanceReq[];
+  externalOrders: SerializedExternalOrder[];
+  toolControls: SerializedToolControl[];
+  cannibalizationRecords: SerializedCannibalization[];
 }
 
 export default function MaintenanceClientView({
@@ -134,6 +289,13 @@ export default function MaintenanceClientView({
   materialList,
   totalEquipmentCount,
   totalVehicleCount,
+  breakdownReports = [],
+  sparePartExpenses = [],
+  pmSchedules = [],
+  maintenanceReqs = [],
+  externalOrders = [],
+  toolControls = [],
+  cannibalizationRecords = [],
 }: MaintenanceClientViewProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -141,8 +303,20 @@ export default function MaintenanceClientView({
   const [assetTypeFilter, setAssetTypeFilter] = useState("ALL");
   const [ownershipRoleFilter, setOwnershipRoleFilter] = useState("ALL");
   const [mechanicFilter, setMechanicFilter] = useState("ALL");
+  const [breakdownCategoryFilter, setBreakdownCategoryFilter] = useState("ALL");
+  const [resolvingReport, setResolvingReport] = useState<SerializedBreakdownReport | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "orders" | "intervals" | "parts" | "crew"
+    | "orders"
+    | "breakdowns"
+    | "spare_parts"
+    | "pm_schedule"
+    | "requisitions"
+    | "external_orders"
+    | "cannibalization"
+    | "tools"
+    | "intervals"
+    | "parts"
+    | "crew"
   >("orders");
   const [selectedJobCard, setSelectedJobCard] = useState<JobCardData | null>(null);
 
@@ -543,50 +717,122 @@ export default function MaintenanceClientView({
       <div className="flex items-center gap-2 overflow-x-auto border-b border-gray-200 dark:border-slate-800 pb-2">
         <button
           onClick={() => setActiveTab("orders")}
-          className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
             activeTab === "orders"
               ? "bg-blue-600 text-white shadow-sm"
               : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
           }`}
         >
-          <Wrench className="w-4 h-4" />
-          <span>Work Orders &amp; Service Console ({totalCards})</span>
+          <Wrench className="w-3.5 h-3.5" />
+          <span>Work Orders ({totalCards})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("breakdowns")}
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
+            activeTab === "breakdowns"
+              ? "bg-red-600 text-white shadow-sm"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+          <span>OF/030 Breakdowns ({breakdownReports.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("spare_parts")}
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
+            activeTab === "spare_parts"
+              ? "bg-emerald-600 text-white shadow-sm"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Package className="w-3.5 h-3.5" />
+          <span>Spare Parts 2016 ({sparePartExpenses.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("pm_schedule")}
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
+            activeTab === "pm_schedule"
+              ? "bg-teal-600 text-white shadow-sm"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Calendar className="w-3.5 h-3.5" />
+          <span>OF/074 PM Schedule ({pmSchedules.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("requisitions")}
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
+            activeTab === "requisitions"
+              ? "bg-indigo-600 text-white shadow-sm"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          <span>OF/018 Requisitions ({maintenanceReqs.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("external_orders")}
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
+            activeTab === "external_orders"
+              ? "bg-purple-600 text-white shadow-sm"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Truck className="w-3.5 h-3.5" />
+          <span>OF/022 External Orders ({externalOrders.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("cannibalization")}
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
+            activeTab === "cannibalization"
+              ? "bg-rose-600 text-white shadow-sm"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>OF/027 Cannibalization ({cannibalizationRecords.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("tools")}
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
+            activeTab === "tools"
+              ? "bg-amber-600 text-white shadow-sm"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Wrench className="w-3.5 h-3.5" />
+          <span>OF/025 Tools Crib ({toolControls.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab("intervals")}
-          className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
             activeTab === "intervals"
               ? "bg-blue-600 text-white shadow-sm"
               : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
           }`}
         >
-          <Gauge className="w-4 h-4" />
-          <span>CAT &amp; Komatsu OEM PM Schedules</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("parts")}
-          className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
-            activeTab === "parts"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <Package className="w-4 h-4" />
-          <span>Spare Parts &amp; Cost Allocation Ledger</span>
+          <Gauge className="w-3.5 h-3.5" />
+          <span>CAT &amp; Komatsu OEM PM</span>
         </button>
 
         <button
           onClick={() => setActiveTab("crew")}
-          className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
+          className={`px-3.5 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 whitespace-nowrap ${
             activeTab === "crew"
               ? "bg-blue-600 text-white shadow-sm"
               : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
           }`}
         >
-          <HardHat className="w-4 h-4" />
-          <span>Mechanic Crew &amp; Safety Radar</span>
+          <HardHat className="w-3.5 h-3.5" />
+          <span>Mechanic Crew</span>
         </button>
       </div>
 
@@ -1333,6 +1579,700 @@ export default function MaintenanceClientView({
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: OF/TNT/EAMD/030 - EQUIPMENT BREAKDOWN REPORT */}
+      {activeTab === "breakdowns" && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800 font-mono">
+                    Document №: OF/TNT/EAMD/030 &bull; Issue №: 1 &bull; Page 1 of 1
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
+                  ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች &bull; Maintenance Report (29/8/2018)
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Earth Moving Machine &amp; Plant, Dump Trucks, and Light Vehicles downtime tracking, breakdown diagnosis, and repair disposition.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <LogBreakdownButton equipmentList={equipmentList} />
+              </div>
+            </div>
+
+            {/* Filter by Category */}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                onClick={() => setBreakdownCategoryFilter("ALL")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition ${
+                  breakdownCategoryFilter === "ALL"
+                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300"
+                }`}
+              >
+                All Categories ({breakdownReports.length})
+              </button>
+              <button
+                onClick={() => setBreakdownCategoryFilter("EARTH_MOVING")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition ${
+                  breakdownCategoryFilter === "EARTH_MOVING"
+                    ? "bg-amber-600 text-white"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300"
+                }`}
+              >
+                Earth Moving &amp; Plant ({breakdownReports.filter((b) => b.category === "EARTH_MOVING").length})
+              </button>
+              <button
+                onClick={() => setBreakdownCategoryFilter("DUMP_TRUCK")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition ${
+                  breakdownCategoryFilter === "DUMP_TRUCK"
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300"
+                }`}
+              >
+                Dump Trucks ({breakdownReports.filter((b) => b.category === "DUMP_TRUCK").length})
+              </button>
+              <button
+                onClick={() => setBreakdownCategoryFilter("LIGHT_VEHICLE")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition ${
+                  breakdownCategoryFilter === "LIGHT_VEHICLE"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300"
+                }`}
+              >
+                Light Vehicles ({breakdownReports.filter((b) => b.category === "LIGHT_VEHICLE").length})
+              </button>
+            </div>
+
+            {/* Table */}
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3">No</th>
+                    <th className="py-3 px-3">Category</th>
+                    <th className="py-3 px-3">Equipment Type</th>
+                    <th className="py-3 px-3">Plate / SN</th>
+                    <th className="py-3 px-3">Down Date</th>
+                    <th className="py-3 px-3">Reason of Down</th>
+                    <th className="py-3 px-3">Action Taken</th>
+                    <th className="py-3 px-3">Location / Project</th>
+                    <th className="py-3 px-3 text-center">Repair Status</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {breakdownReports
+                    .filter((b) => breakdownCategoryFilter === "ALL" || b.category === breakdownCategoryFilter)
+                    .map((report, idx) => (
+                      <tr key={report.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                        <td className="py-3 px-3 font-mono font-bold text-gray-500">{idx + 1}</td>
+                        <td className="py-3 px-3">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
+                            {report.category.replace(/_/g, " ")}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 font-bold text-gray-900 dark:text-white uppercase">
+                          {report.equipmentType}
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400 uppercase">
+                          {report.plateNo}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-gray-600 dark:text-gray-400">
+                          {report.downDateStr || formatDeterministicDate(report.downDate)}
+                        </td>
+                        <td className="py-3 px-3 font-medium text-red-600 dark:text-red-400">
+                          {report.reasonOfDown}
+                        </td>
+                        <td className="py-3 px-3 uppercase text-gray-700 dark:text-gray-300">
+                          {report.actionTaken}
+                        </td>
+                        <td className="py-3 px-3 font-semibold text-gray-800 dark:text-gray-200 uppercase">
+                          {report.location}
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                              report.repairStatus === "DOWN"
+                                ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-900"
+                                : report.repairStatus === "PROFORMA"
+                                ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900"
+                                : report.repairStatus === "PURCHASE"
+                                ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-400 dark:border-purple-900"
+                                : report.repairStatus === "UNDER_MAINTENANCE"
+                                ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-900"
+                                : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900"
+                            }`}
+                          >
+                            {report.repairStatus.replace(/_/g, " ")}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setResolvingReport(report)}
+                            className="inline-flex items-center px-2 py-1 text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 rounded-md transition-colors"
+                          >
+                            Update Status
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+
+            {resolvingReport && (
+              <ResolveBreakdownModal
+                report={resolvingReport}
+                isOpen={!!resolvingReport}
+                onClose={() => setResolvingReport(null)}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: DAILY RECORD 2016 - SPARE PART & MAINTENANCE EXPENSES */}
+      {activeTab === "spare_parts" && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 font-mono">
+                    Audit Archive &bull; Daily Report 2016
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
+                  Equipment Spare Parts &amp; Maintenance Daily Expense Ledger
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  17 procurement records with unit costs, standard 15% VAT calculations, verified PO references, and workshop vendor attribution.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <LogSparePartExpenseButton />
+              </div>
+            </div>
+
+            {/* KPI Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <span className="text-[11px] font-bold uppercase text-slate-500">Total Spend with 15% VAT</span>
+                <div className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+                  ETB{" "}
+                  {sparePartExpenses
+                    .reduce((sum, s) => sum + s.totalCostWithVat, 0)
+                    .toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                </div>
+              </div>
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <span className="text-[11px] font-bold uppercase text-slate-500">Total Line Items</span>
+                <div className="text-2xl font-black font-mono text-blue-600 dark:text-blue-400 mt-1">
+                  {sparePartExpenses.length} Records
+                </div>
+              </div>
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <span className="text-[11px] font-bold uppercase text-slate-500">Key Vendors</span>
+                <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
+                  KASMA ENGI, ABEBECH, JS CONST., DERE UD VSP
+                </div>
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3">S/No</th>
+                    <th className="py-3 px-3">Equipment Type</th>
+                    <th className="py-3 px-3">Equipment Plate</th>
+                    <th className="py-3 px-3">Spare Part Name</th>
+                    <th className="py-3 px-3">PO No</th>
+                    <th className="py-3 px-3 text-center">Unit</th>
+                    <th className="py-3 px-3 text-right">Qty</th>
+                    <th className="py-3 px-3 text-right">Unit Cost</th>
+                    <th className="py-3 px-3 text-right">Total with VAT</th>
+                    <th className="py-3 px-3">Supplier</th>
+                    <th className="py-3 px-3 text-right">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {sparePartExpenses.map((exp, idx) => (
+                    <tr key={exp.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                      <td className="py-3 px-3 font-mono font-bold text-gray-500">{idx + 1}</td>
+                      <td className="py-3 px-3 font-bold uppercase text-gray-900 dark:text-white">
+                        {exp.equipmentType}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400 uppercase">
+                        {exp.equipmentPlate}
+                      </td>
+                      <td className="py-3 px-3 font-medium text-gray-800 dark:text-gray-200 uppercase">
+                        {exp.sparePartName}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-[11px] text-gray-500 uppercase">
+                        {exp.poNo || "—"}
+                      </td>
+                      <td className="py-3 px-3 text-center uppercase font-mono">{exp.unit}</td>
+                      <td className="py-3 px-3 text-right font-mono font-bold">{exp.quantity}</td>
+                      <td className="py-3 px-3 text-right font-mono text-gray-600 dark:text-gray-400">
+                        {exp.unitCost.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        ETB {exp.totalCostWithVat.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-3 uppercase font-semibold text-gray-700 dark:text-gray-300">
+                        {exp.supplier}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-gray-500">
+                        {exp.expenseDateEth || formatDeterministicDate(exp.expenseDate)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: OF/TNT/EAMD/074 - PREVENTIVE MAINTENANCE SCHEDULE */}
+      {activeTab === "pm_schedule" && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800 font-mono">
+                    Document №: OF/TNT/EAMD/074 &bull; Service Cycles A, B, C, D, A2, B2, C2, D2
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
+                  Preventive Maintenance Schedule &bull; Earth Moving &amp; Vehicle Fleet
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Interval countdown based on engine hours (SMU) and odometer readings for 250h, 500h, 1000h, and 2000h major services.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <CreatePMScheduleEntryButton />
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3">Item</th>
+                    <th className="py-3 px-3">Category</th>
+                    <th className="py-3 px-3">Machine / Make / Model</th>
+                    <th className="py-3 px-3">Plate / SN</th>
+                    <th className="py-3 px-3">Location</th>
+                    <th className="py-3 px-3">Last Service</th>
+                    <th className="py-3 px-3">Next Service</th>
+                    <th className="py-3 px-3">Current Reading</th>
+                    <th className="py-3 px-3">Remaining</th>
+                    <th className="py-3 px-3 text-center">Status</th>
+                    <th className="py-3 px-3">Remarks</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {pmSchedules.map((pm) => (
+                    <tr key={pm.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                      <td className="py-3 px-3 font-mono font-bold text-gray-500">{pm.itemNo}</td>
+                      <td className="py-3 px-3 font-semibold text-gray-600 dark:text-gray-400 uppercase">
+                        {pm.scheduleCategory.replace(/_/g, " ")}
+                      </td>
+                      <td className="py-3 px-3 font-bold text-gray-900 dark:text-white uppercase">
+                        {pm.equipmentType} {pm.make} {pm.model}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400 uppercase">
+                        {pm.plateOrSerialNo}
+                      </td>
+                      <td className="py-3 px-3 font-medium uppercase text-gray-700 dark:text-gray-300">
+                        {pm.location || "CENTRAL"}
+                      </td>
+                      <td className="py-3 px-3 font-mono">
+                        {pm.lastServiceReading} hrs ({pm.lastServiceType || "A"})
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-teal-600 dark:text-teal-400">
+                        {pm.nextServiceReading} hrs ({pm.nextServiceType})
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-gray-900 dark:text-white">
+                        {pm.currentReading} hrs
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold">
+                        <span
+                          className={
+                            pm.remainingReading <= 0
+                              ? "text-red-600 dark:text-red-400"
+                              : pm.remainingReading <= 50
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-emerald-600 dark:text-emerald-400"
+                          }
+                        >
+                          {pm.remainingReading} hrs
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                            pm.serviceStatus === "OVERDUE"
+                              ? "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-900"
+                              : pm.serviceStatus === "DUE_SOON"
+                              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900"
+                          }`}
+                        >
+                          {pm.serviceStatus.replace(/_/g, " ")}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-gray-500 text-[11px] truncate max-w-xs">
+                        {pm.remarks || "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: OF/TNT/EAMD/018 - MAINTENANCE REQUISITION */}
+      {activeTab === "requisitions" && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 font-mono">
+                    Document №: OF/TNT/EAMD/018 &bull; Issue №: 1
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
+                  የጥገና መጠየቂያ ፎርም / Maintenance Requisition Form
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Formal work order request documenting observed defects, verification by inspector, resident engineer approvals, and handover.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <CreateMaintenanceRequisitionButton />
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3">Order No</th>
+                    <th className="py-3 px-3">Date</th>
+                    <th className="py-3 px-3">Equipment</th>
+                    <th className="py-3 px-3">Plate / Code</th>
+                    <th className="py-3 px-3">Odometer / SMU</th>
+                    <th className="py-3 px-3">Required Maintenance</th>
+                    <th className="py-3 px-3">Driver / Operator</th>
+                    <th className="py-3 px-3">Approved By</th>
+                    <th className="py-3 px-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {maintenanceReqs.map((req) => (
+                    <tr key={req.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                      <td className="py-3 px-3 font-mono font-bold text-indigo-600 dark:text-indigo-400 uppercase">
+                        {req.workOrderNo}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-gray-600 dark:text-gray-400">
+                        {formatDeterministicDate(req.requisitionDate)}
+                      </td>
+                      <td className="py-3 px-3 font-bold uppercase text-gray-900 dark:text-white">
+                        {req.equipmentType}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400 uppercase">
+                        {req.plateOrCode}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-medium">
+                        {req.meterReading ? `${req.meterReading} hrs/km` : "—"}
+                      </td>
+                      <td className="py-3 px-3 font-medium text-gray-800 dark:text-gray-200 max-w-sm truncate">
+                        {req.requiredMaintenance}
+                      </td>
+                      <td className="py-3 px-3 text-gray-700 dark:text-gray-300">
+                        {req.driverOrOperatorName || "—"}
+                      </td>
+                      <td className="py-3 px-3 font-semibold text-gray-800 dark:text-gray-200">
+                        {req.approvedByName || "Resident Engineer"}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-400 dark:border-indigo-900">
+                          {req.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: OF/TNT/EAMD/022 - EXTERNAL REPAIR ORDER */}
+      {activeTab === "external_orders" && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800 font-mono">
+                    Document №: OF/TNT/EAMD/022 &bull; Issue №: 1
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
+                  የውጪ ጥገና ማዘዣ ፎርም / External Repair Order
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Authorization of specialized off-site maintenance (hydraulic pumps, line boring, injector calibration) with 4-tier signature approvals.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <CreateExternalRepairOrderButton />
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3">Order No</th>
+                    <th className="py-3 px-3">Date</th>
+                    <th className="py-3 px-3">Outsource Garage</th>
+                    <th className="py-3 px-3">Make / Model</th>
+                    <th className="py-3 px-3">Plate / SN</th>
+                    <th className="py-3 px-3">Maintenance Scope</th>
+                    <th className="py-3 px-3 text-right">Est. Cost</th>
+                    <th className="py-3 px-3">Approvals</th>
+                    <th className="py-3 px-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {externalOrders.map((ord) => (
+                    <tr key={ord.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                      <td className="py-3 px-3 font-mono font-bold text-purple-600 dark:text-purple-400 uppercase">
+                        {ord.orderNo}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-gray-600 dark:text-gray-400">
+                        {formatDeterministicDate(ord.orderDate)}
+                      </td>
+                      <td className="py-3 px-3 font-bold uppercase text-gray-900 dark:text-white">
+                        {ord.outsourceGarageName || "Specialist Garage"}
+                      </td>
+                      <td className="py-3 px-3 font-semibold text-gray-700 dark:text-gray-300">
+                        {ord.makeAndModel || "—"}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400 uppercase">
+                        {ord.plateNo}
+                      </td>
+                      <td className="py-3 px-3 font-medium text-gray-800 dark:text-gray-200 max-w-sm truncate">
+                        {ord.maintenanceScope}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-bold text-purple-600 dark:text-purple-400">
+                        ETB {ord.estimatedCost.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-3 text-[11px] text-gray-500">
+                        {ord.requestedBy && `Req: ${ord.requestedBy}`}
+                        {ord.approvedBy && ` | Appr: ${ord.approvedBy}`}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-400 dark:border-purple-900">
+                          {ord.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: OF/TNT/EAMD/027 - CANNIBALIZATION REQUEST */}
+      {activeTab === "cannibalization" && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-mono">
+                    Document №: OF/TNT/EAMD/027 &bull; Form PQEQ
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
+                  የዕቃ መለዋወጫ ማዘዋወሪያ / Cannibalization Request Form
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Inter-machine spare part extraction authorization to safeguard mission-critical site production targets during emergency supply gaps.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <CreateCannibalizationRequestButton />
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3">Request No</th>
+                    <th className="py-3 px-3">Date</th>
+                    <th className="py-3 px-3">Donor Machine (From)</th>
+                    <th className="py-3 px-3">Target Machine (To)</th>
+                    <th className="py-3 px-3">Parts Cannibalized</th>
+                    <th className="py-3 px-3">Operational Justification</th>
+                    <th className="py-3 px-3">Authorized By</th>
+                    <th className="py-3 px-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {cannibalizationRecords.map((rec) => (
+                    <tr key={rec.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                      <td className="py-3 px-3 font-mono font-bold text-rose-600 dark:text-rose-400 uppercase">
+                        {rec.requestNo}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-gray-600 dark:text-gray-400">
+                        {formatDeterministicDate(rec.requestDate)}
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-gray-900 dark:text-white font-mono text-red-600 dark:text-red-400">
+                          {rec.fromPlateNo}
+                        </div>
+                        <div className="text-[10px] text-gray-500 uppercase">
+                          {rec.fromEquipmentType} ({rec.fromAssignedSite || "Central"})
+                        </div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-gray-900 dark:text-white font-mono text-emerald-600 dark:text-emerald-400">
+                          {rec.toPlateNo}
+                        </div>
+                        <div className="text-[10px] text-gray-500 uppercase">
+                          {rec.toEquipmentType} ({rec.toAssignedSite || "Project"})
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 font-medium text-gray-800 dark:text-gray-200">
+                        {rec.partsListJson}
+                      </td>
+                      <td className="py-3 px-3 text-gray-600 dark:text-gray-400 max-w-xs truncate">
+                        {rec.reasonOfCannibalization}
+                      </td>
+                      <td className="py-3 px-3 font-semibold text-gray-800 dark:text-gray-200">
+                        {rec.approvedByName || "EAMD Head"}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-900">
+                          {rec.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: OF/TNT/EAMD/025 - WORKSHOP TOOLS CONTROL */}
+      {activeTab === "tools" && (
+        <div className="space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 font-mono">
+                    Document №: OF/TNT/EAMD/025 &bull; Issue №: 1
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
+                  የመፍቻ መቆጣጠሪያ ፎርም / Workshop Tools Controlling Form
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Custody log for heavy workshop pneumatic tools, impact wrenches, diagnostic testers, and specialty pullers across workstation bays.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <CheckoutToolButton />
+              </div>
+            </div>
+
+            {/* Table */}
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-3">Assigned Workstation</th>
+                    <th className="py-3 px-3">Tool Type</th>
+                    <th className="py-3 px-3">Tool Code</th>
+                    <th className="py-3 px-3">Recipient Employee</th>
+                    <th className="py-3 px-3">Borrowed Date</th>
+                    <th className="py-3 px-3">Returned Date</th>
+                    <th className="py-3 px-3 text-center">Status</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {toolControls.map((tool) => (
+                    <tr key={tool.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                      <td className="py-3 px-3 font-semibold text-gray-800 dark:text-gray-200 uppercase">
+                        {tool.assignedWorkstation}
+                      </td>
+                      <td className="py-3 px-3 font-bold text-gray-900 dark:text-white uppercase">
+                        {tool.toolType}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-[11px] text-gray-500 uppercase">
+                        {tool.toolCode || "—"}
+                      </td>
+                      <td className="py-3 px-3 font-medium text-gray-700 dark:text-gray-300">
+                        {tool.recipientEmployee}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-gray-600 dark:text-gray-400">
+                        {formatDeterministicDate(tool.borrowedDate)}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-gray-500">
+                        {tool.returnedDate ? formatDeterministicDate(tool.returnedDate) : "—"}
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                            tool.status === "BORROWED"
+                              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900"
+                          }`}
+                        >
+                          {tool.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        {tool.status === "BORROWED" && <ReturnToolButton toolId={tool.id} />}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

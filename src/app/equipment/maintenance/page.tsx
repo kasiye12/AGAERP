@@ -1,10 +1,33 @@
 import { prisma } from "@/lib/prisma";
-import MaintenanceClientView, { SerializedJobCard } from "./MaintenanceClientView";
+import MaintenanceClientView, {
+  SerializedJobCard,
+  SerializedBreakdownReport,
+  SerializedSparePartExpense,
+  SerializedPMSchedule,
+  SerializedMaintenanceReq,
+  SerializedExternalOrder,
+  SerializedToolControl,
+  SerializedCannibalization,
+} from "./MaintenanceClientView";
 
 export const dynamic = "force-dynamic";
 
 export default async function JobCardsPage() {
-  const [jobCards, equipments, vehicles, materials, totalEquipmentCount, totalVehicleCount] = await Promise.all([
+  const [
+    jobCards,
+    equipments,
+    vehicles,
+    materials,
+    totalEquipmentCount,
+    totalVehicleCount,
+    breakdownReports,
+    sparePartExpenses,
+    pmSchedules,
+    maintenanceReqs,
+    externalOrders,
+    toolControls,
+    cannibalizationRecords,
+  ] = await Promise.all([
     prisma.jobCard.findMany({
       include: {
         equipment: {
@@ -58,6 +81,27 @@ export default async function JobCardsPage() {
     }),
     prisma.equipment.count(),
     prisma.vehicle.count(),
+    prisma.equipmentBreakdownReport.findMany({
+      orderBy: { downDate: "desc" },
+    }),
+    prisma.sparePartDailyExpense.findMany({
+      orderBy: { expenseDate: "desc" },
+    }),
+    prisma.preventiveMaintenanceSchedule.findMany({
+      orderBy: [{ scheduleCategory: "asc" }, { itemNo: "asc" }],
+    }),
+    prisma.maintenanceRequisition.findMany({
+      orderBy: { requisitionDate: "desc" },
+    }),
+    prisma.externalRepairOrder.findMany({
+      orderBy: { orderDate: "desc" },
+    }),
+    prisma.workshopToolControl.findMany({
+      orderBy: { borrowedDate: "desc" },
+    }),
+    prisma.cannibalizationRecord.findMany({
+      orderBy: { requestDate: "desc" },
+    }),
   ]);
 
   const equipmentList = equipments.map((e) => {
@@ -70,6 +114,7 @@ export default async function JobCardsPage() {
       id: e.id,
       name: e.name,
       code: e.equipmentCode,
+      plateNumber: e.plateNumber,
       ownershipRole,
       activeAgreementNo: activeAg?.agreementNo || null,
       vendorOrCustomerName: activeAg?.vendorOrCustomerName || null,
@@ -137,33 +182,170 @@ export default async function JobCardsPage() {
             activeRentalAgreement,
           }
         : null,
-    vehicle: c.vehicle
-      ? {
-          id: c.vehicle.id,
-          plateNumber: c.vehicle.plateNumber,
-          make: c.vehicle.make,
-          model: c.vehicle.model,
-          status: c.vehicle.status,
-        }
-      : null,
-    serviceInputs: c.serviceInputs.map((inp) => ({
-      id: inp.id,
-      description: inp.description,
-      quantityUsed: Number(inp.quantityUsed),
-      materialId: inp.materialId,
-      material: inp.material
+      vehicle: c.vehicle
         ? {
-            id: inp.material.id,
-            code: inp.material.code,
-            name: inp.material.name,
-            category: inp.material.category,
-            uom: inp.material.uom,
-            unitCost: Number(inp.material.unitCost),
+            id: c.vehicle.id,
+            plateNumber: c.vehicle.plateNumber,
+            make: c.vehicle.make,
+            model: c.vehicle.model,
+            status: c.vehicle.status,
           }
         : null,
-    })),
-  };
+      serviceInputs: c.serviceInputs.map((inp) => ({
+        id: inp.id,
+        description: inp.description,
+        quantityUsed: Number(inp.quantityUsed),
+        materialId: inp.materialId,
+        material: inp.material
+          ? {
+              id: inp.material.id,
+              code: inp.material.code,
+              name: inp.material.name,
+              category: inp.material.category,
+              uom: inp.material.uom,
+              unitCost: Number(inp.material.unitCost),
+            }
+          : null,
+      })),
+    };
   });
+
+  const serializedBreakdownReports: SerializedBreakdownReport[] = breakdownReports.map((b) => ({
+    id: b.id,
+    reportNo: b.reportNo,
+    category: b.category,
+    equipmentType: b.equipmentType,
+    plateNo: b.plateNo,
+    downDate: b.downDate.toISOString(),
+    downDateStr: b.downDateStr,
+    reasonOfDown: b.reasonOfDown,
+    actionTaken: b.actionTaken,
+    location: b.location,
+    repairStatus: b.repairStatus,
+    finishedDate: b.finishedDate ? b.finishedDate.toISOString() : null,
+    remarks: b.remarks,
+  }));
+
+  const serializedSparePartExpenses: SerializedSparePartExpense[] = sparePartExpenses.map((s) => ({
+    id: s.id,
+    reportName: s.reportName,
+    equipmentType: s.equipmentType,
+    equipmentPlate: s.equipmentPlate,
+    sparePartName: s.sparePartName,
+    poNo: s.poNo,
+    unit: s.unit,
+    quantity: Number(s.quantity),
+    unitCost: Number(s.unitCost),
+    totalCostWithVat: Number(s.totalCostWithVat),
+    supplier: s.supplier,
+    expenseDate: s.expenseDate.toISOString(),
+    expenseDateEth: s.expenseDateEth,
+  }));
+
+  const serializedPMSchedules: SerializedPMSchedule[] = pmSchedules.map((p) => ({
+    id: p.id,
+    formDocNo: p.formDocNo,
+    scheduleCategory: p.scheduleCategory,
+    itemNo: p.itemNo,
+    equipmentType: p.equipmentType,
+    make: p.make,
+    model: p.model,
+    plateOrSerialNo: p.plateOrSerialNo,
+    serialNo: p.serialNo,
+    location: p.location,
+    lastServiceReading: Number(p.lastServiceReading || 0),
+    lastServiceDate: p.lastServiceDate ? p.lastServiceDate.toISOString() : null,
+    lastServiceType: p.lastServiceType,
+    nextServiceReading: Number(p.nextServiceReading || 0),
+    nextServiceType: p.nextServiceType,
+    currentReading: Number(p.currentReading || 0),
+    currentReadingDate: p.currentReadingDate ? p.currentReadingDate.toISOString() : null,
+    remainingReading: Number(p.remainingReading || 0),
+    serviceStatus: p.serviceStatus,
+    remarks: p.remarks,
+  }));
+
+  const serializedMaintenanceReqs: SerializedMaintenanceReq[] = maintenanceReqs.map((m) => ({
+    id: m.id,
+    formDocNo: m.formDocNo,
+    workOrderNo: m.workOrderNo,
+    requisitionDate: m.requisitionDate.toISOString(),
+    recipient: m.recipient,
+    equipmentType: m.equipmentType,
+    plateOrCode: m.plateOrCode,
+    meterReading: Number(m.meterReading || 0),
+    requiredMaintenance: m.requiredMaintenance,
+    driverOrOperatorName: m.driverOrOperatorName,
+    verifiedByName: m.verifiedByName,
+    approvedByName: m.approvedByName,
+    dateIn: m.dateIn ? m.dateIn.toISOString() : null,
+    dateOut: m.dateOut ? m.dateOut.toISOString() : null,
+    maintenancePerformed: m.maintenancePerformed,
+    sparePartsReplaced: m.sparePartsReplaced,
+    additionalRemarks: m.additionalRemarks,
+    mechanicName: m.mechanicName,
+    handoverToName: m.handoverToName,
+    status: m.status,
+  }));
+
+  const serializedExternalOrders: SerializedExternalOrder[] = externalOrders.map((e) => ({
+    id: e.id,
+    formDocNo: e.formDocNo,
+    orderNo: e.orderNo,
+    orderDate: e.orderDate.toISOString(),
+    recipient: e.recipient,
+    makeAndModel: e.makeAndModel,
+    engineNo: e.engineNo,
+    chassisNo: e.chassisNo,
+    plateNo: e.plateNo,
+    maintenanceScope: e.maintenanceScope,
+    outsourceGarageName: e.outsourceGarageName,
+    requestedBy: e.requestedBy,
+    approvedBy: e.approvedBy,
+    inspectedBy: e.inspectedBy,
+    authorizedBy: e.authorizedBy,
+    estimatedCost: Number(e.estimatedCost || 0),
+    actualCost: Number(e.actualCost || 0),
+    status: e.status,
+  }));
+
+  const serializedToolControls: SerializedToolControl[] = toolControls.map((t) => ({
+    id: t.id,
+    formDocNo: t.formDocNo,
+    assignedWorkstation: t.assignedWorkstation,
+    toolType: t.toolType,
+    toolCode: t.toolCode,
+    recipientEmployee: t.recipientEmployee,
+    borrowedDate: t.borrowedDate.toISOString(),
+    returnedDate: t.returnedDate ? t.returnedDate.toISOString() : null,
+    inspectionRemarks: t.inspectionRemarks,
+    status: t.status,
+  }));
+
+  const serializedCannibalizations: SerializedCannibalization[] = cannibalizationRecords.map((c) => ({
+    id: c.id,
+    formDocNo: c.formDocNo,
+    requestNo: c.requestNo,
+    requestDate: c.requestDate.toISOString(),
+    fromEquipmentType: c.fromEquipmentType,
+    fromEquipmentMake: c.fromEquipmentMake,
+    fromModel: c.fromModel,
+    fromPlateNo: c.fromPlateNo,
+    fromAssignedSite: c.fromAssignedSite,
+    fromEquipmentStatus: c.fromEquipmentStatus,
+    toEquipmentType: c.toEquipmentType,
+    toEquipmentMake: c.toEquipmentMake,
+    toModel: c.toModel,
+    toPlateNo: c.toPlateNo,
+    toAssignedSite: c.toAssignedSite,
+    toEquipmentStatus: c.toEquipmentStatus,
+    partsListJson: c.partsListJson,
+    reasonOfCannibalization: c.reasonOfCannibalization,
+    requestedByName: c.requestedByName,
+    approvedByName: c.approvedByName,
+    authorizationComment: c.authorizationComment,
+    status: c.status,
+  }));
 
   return (
     <MaintenanceClientView
@@ -173,6 +355,13 @@ export default async function JobCardsPage() {
       materialList={materialList}
       totalEquipmentCount={totalEquipmentCount}
       totalVehicleCount={totalVehicleCount}
+      breakdownReports={serializedBreakdownReports}
+      sparePartExpenses={serializedSparePartExpenses}
+      pmSchedules={serializedPMSchedules}
+      maintenanceReqs={serializedMaintenanceReqs}
+      externalOrders={serializedExternalOrders}
+      toolControls={serializedToolControls}
+      cannibalizationRecords={serializedCannibalizations}
     />
   );
 }

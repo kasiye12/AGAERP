@@ -355,6 +355,10 @@ model Equipment {
   jobCards        JobCard[]
   fixedAsset      FixedAsset?
   rentalAgreements EquipmentRentalAgreement[]
+  breakdownReports   EquipmentBreakdownReport[]
+  sparePartExpenses  SparePartDailyExpense[]
+  maintenanceReqs    MaintenanceRequisition[]
+  externalOrders     ExternalRepairOrder[]
 }
 
 model EquipmentDeployment {
@@ -2147,6 +2151,215 @@ model EquipmentPaymentCertificate {
   @@index([certificateNo])
   @@index([status])
 }
+
+// ==========================================
+// TNT EAMD OPERATIONAL WORKSHOP & FORMS SYSTEM
+// ==========================================
+
+// Document OF/TNT/EAMD/030: Maintenance Report & Breakdown Tracking
+model EquipmentBreakdownReport {
+  id           String    @id @default(uuid())
+  reportNo     String    @default("OF/TNT/EAMD/030")
+  category     String    // EARTH_MOVING, DUMP_TRUCK, LIGHT_VEHICLE
+  equipmentType String
+  plateNo      String
+  downDate     DateTime
+  downDateStr  String?
+  reasonOfDown String
+  actionTaken  String    @default("DOWN") // DOWN, under maintenance, etc.
+  location     String    // CENTRAL, AMBO RIFFERAL, ARBAMINCH, MEGA, PIASSA, SOUTH CAMPUS, BISHOFTU, SUGAR, etc.
+  repairStatus String    @default("DOWN") // DOWN, PROFORMA, PURCHASE, UNDER_MAINTENANCE, REPAIRED
+  finishedDate DateTime?
+  remarks      String?   @db.Text
+  equipmentId  String?
+  equipment    Equipment? @relation(fields: [equipmentId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([category])
+  @@index([repairStatus])
+  @@index([plateNo])
+}
+
+// Daily Report 2016: Equipment Spare Parts & Maintenance Expenses
+model SparePartDailyExpense {
+  id               String    @id @default(uuid())
+  reportName       String    @default("Daily Report 2016")
+  equipmentType    String
+  equipmentPlate   String
+  sparePartName    String
+  poNo             String?
+  unit             String    @default("PCS")
+  quantity         Decimal   @db.Decimal(10, 2)
+  unitCost         Decimal   @db.Decimal(15, 2)
+  totalCostWithVat Decimal   @db.Decimal(15, 2)
+  supplier         String
+  expenseDate      DateTime
+  expenseDateEth   String?
+  equipmentId      String?
+  equipment        Equipment? @relation(fields: [equipmentId], references: [id])
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([equipmentPlate])
+  @@index([poNo])
+  @@index([expenseDate])
+}
+
+// Document OF/TNT/EAMD/018: Maintenance Requisition Form (የጥገና መጠየቂያ ፎርም)
+model MaintenanceRequisition {
+  id                   String    @id @default(uuid())
+  formDocNo            String    @default("OF/TNT/EAMD/018")
+  issueNo              Int       @default(1)
+  workOrderNo          String    @unique
+  requisitionDate      DateTime  @default(now())
+  requisitionDateEth   String?
+  recipient            String?   // ለ
+  equipmentType        String    // የመሣሪያው ዓይነት
+  plateOrCode          String    // የመሣሪያው መለያ ቁጥር (ታርጋ ቁጥር)
+  meterReading         Decimal?  @default(0.00) @db.Decimal(12, 2) // የመሣሪያው ኪ.ሜ/ሠዓት
+  requiredMaintenance  String    @db.Text // እንዲጠገን የተፈለገው
+  driverOrOperatorName String?   // የሾፌር(ኦፕሬተር) ስም
+  verifiedByName       String?   // ያረጋገጠው ስም
+  approvedByName       String?   // ያጸደቀው ስም
+  dateIn               DateTime? // ለጥገና የገባበት ቀንና ሠዓት
+  dateOut              DateTime? // ከጥገና የወጣበት ቀንና ሠዓት
+  maintenancePerformed String?   @db.Text // የተከናወነው የጥገና ዓይነት
+  sparePartsReplaced   String?   @db.Text // JSON list of replaced parts
+  additionalRemarks    String?   @db.Text // የሚያስፈልገው ካለ
+  mechanicName         String?   // የጠጋነው ባለሙያ ስም
+  handoverToName       String?   // ጥገናው ከተጠናቀቀ በኋላ...
+  status               String    @default("REQUESTED") // REQUESTED, VERIFIED, IN_REPAIR, COMPLETED, CANCELLED
+  equipmentId          String?
+  equipment            Equipment? @relation(fields: [equipmentId], references: [id])
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([workOrderNo])
+  @@index([status])
+  @@index([plateOrCode])
+}
+
+// Document OF/TNT/EAMD/022: External Repair Order (የውጪ ጥገና ማዘዣ ፎርም)
+model ExternalRepairOrder {
+  id                  String    @id @default(uuid())
+  formDocNo           String    @default("OF/TNT/EAMD/022")
+  issueNo             Int       @default(1)
+  orderNo             String    @unique
+  orderDate           DateTime  @default(now())
+  orderDateEth        String?
+  recipient           String?   // TO
+  makeAndModel        String
+  engineNo            String?
+  chassisNo           String?
+  plateNo             String
+  maintenanceScope    String    @db.Text // Type of maintenance to be carried out
+  outsourceGarageName String?
+  requestedBy         String?   // Req. by Equip Main. Div
+  approvedBy          String?   // Approved by Equip. Admi. Dept
+  inspectedBy         String?   // Insp by main. Planner & moni
+  authorizedBy        String?   // Authorized by
+  estimatedCost       Decimal?  @default(0.00) @db.Decimal(15, 2)
+  actualCost          Decimal?  @default(0.00) @db.Decimal(15, 2)
+  status              String    @default("ISSUED") // ISSUED, IN_GARAGE, INSPECTED, COMPLETED, PAID
+  equipmentId         String?
+  equipment           Equipment? @relation(fields: [equipmentId], references: [id])
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([orderNo])
+  @@index([status])
+  @@index([plateNo])
+}
+
+// Document OF/TNT/EAMD/025: Tools Controlling Form (የመፍቻ መቆጣጠሪያ ፎርም)
+model WorkshopToolControl {
+  id                  String    @id @default(uuid())
+  formDocNo           String    @default("OF/TNT/EAMD/025")
+  issueNo             Int       @default(1)
+  assignedWorkstation String    // የተመደበበት (Location / Workshop Bay)
+  toolType            String    // የመሣሪያው ዓይነት
+  toolCode            String?
+  recipientEmployee   String    // የወሰደው ሠራተኛ
+  borrowedDate        DateTime  @default(now())
+  returnedDate        DateTime? // ዕቃው የተመለሰበት ቀን
+  inspectionRemarks   String?   @db.Text // ምርመራ
+  status              String    @default("BORROWED") // BORROWED, RETURNED, DAMAGED, LOST
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([assignedWorkstation])
+  @@index([status])
+}
+
+// Document OF/TNT/EAMD/027: Cannibalization Request Form
+model CannibalizationRecord {
+  id                     String    @id @default(uuid())
+  formDocNo              String    @default("OF/TNT/EAMD/027")
+  issueNo                Int       @default(1)
+  requestNo              String    @unique // e.g. PQEQ/17/00262
+  requestDate            DateTime  @default(now())
+  requestDateEth         String?
+  // Source Equipment
+  fromEquipmentType      String
+  fromEquipmentMake      String?
+  fromModel              String?
+  fromPlateNo            String
+  fromAssignedSite       String?
+  fromEquipmentStatus    String?
+  // Target Equipment
+  toEquipmentType        String
+  toEquipmentMake        String?
+  toModel                String?
+  toPlateNo              String
+  toAssignedSite         String?
+  toEquipmentStatus      String?
+  // Parts Detail JSON
+  partsListJson          String    @db.Text
+  reasonOfCannibalization String   @db.Text
+  requestedByName        String?
+  approvedByName         String?
+  authorizationComment   String?   @db.Text
+  status                 String    @default("APPROVED") // PENDING, APPROVED, TRANSFERRED, REPLACED_AND_CLOSED
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([requestNo])
+  @@index([fromPlateNo])
+  @@index([toPlateNo])
+}
+
+// Document OF/TNT/EAMD/074: Preventive Maintenance Schedule
+model PreventiveMaintenanceSchedule {
+  id                  String    @id @default(uuid())
+  formDocNo           String    @default("OF/EAMD/074")
+  issueNo             Int       @default(1)
+  scheduleCategory    String    @default("EARTH_MOVING_MACHINE") // EARTH_MOVING_MACHINE, TRUCKS, LIGHT_VEHICLES
+  itemNo              Int       @default(1)
+  equipmentType       String
+  make                String?
+  model               String?
+  plateOrSerialNo     String
+  serialNo            String?
+  location            String?
+  lastServiceReading  Decimal?  @default(0.00) @db.Decimal(12, 2)
+  lastServiceDate     DateTime?
+  lastServiceType     String?   // A, B, C, D, A2, B2, C2, D2
+  nextServiceReading  Decimal?  @default(0.00) @db.Decimal(12, 2)
+  nextServiceType     String?   // A, B, C, D, A2, B2, C2, D2
+  currentReading      Decimal?  @default(0.00) @db.Decimal(12, 2)
+  currentReadingDate  DateTime?
+  remainingReading    Decimal?  @default(0.00) @db.Decimal(12, 2)
+  serviceStatus       String    @default("ON_SCHEDULE") // ON_SCHEDULE, DUE_SOON, OVERDUE, UNDER_SERVICE
+  remarks             String?   @db.Text
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([scheduleCategory])
+  @@index([plateOrSerialNo])
+  @@index([serviceStatus])
+}
+
 
 
 

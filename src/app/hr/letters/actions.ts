@@ -2,6 +2,11 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateInput,
+  CreateOfficialLetterSchema,
+  UpdateOfficialLetterSchema,
+} from "@/lib/validation";
 
 export async function createOfficialLetter(formData: {
   referenceNo: string;
@@ -18,22 +23,28 @@ export async function createOfficialLetter(formData: {
   status?: string;
 }) {
   try {
+    const validation = validateInput(CreateOfficialLetterSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+    const data = validation.data;
+
     const letter = await prisma.officialLetter.create({
       data: {
-        referenceNo: formData.referenceNo,
-        employeeId: formData.employeeId || null,
-        recipientName: formData.recipientName,
-        recipientAddress: formData.recipientAddress || null,
-        letterType: formData.letterType,
-        subject: formData.subject,
-        bodyText: formData.bodyText,
-        signatoryName: formData.signatoryName,
-        signatoryTitle: formData.signatoryTitle,
-        ccRecipients: formData.ccRecipients
-          ? JSON.stringify(formData.ccRecipients)
+        referenceNo: data.referenceNo,
+        employeeId: data.employeeId || null,
+        recipientName: data.recipientName,
+        recipientAddress: data.recipientAddress || null,
+        letterType: data.letterType,
+        subject: data.subject,
+        bodyText: data.bodyText,
+        signatoryName: data.signatoryName,
+        signatoryTitle: data.signatoryTitle,
+        ccRecipients: data.ccRecipients
+          ? JSON.stringify(data.ccRecipients)
           : null,
-        dateEt: formData.dateEt || null,
-        status: formData.status || "ISSUED",
+        dateEt: data.dateEt || null,
+        status: data.status || "ISSUED",
       },
     });
 
@@ -84,29 +95,39 @@ export async function updateOfficialLetter(
   }
 ) {
   try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, error: "Valid letter ID is required." };
+    }
+
+    const validation = validateInput(UpdateOfficialLetterSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+    const data = validation.data;
+
     const updated = await prisma.officialLetter.update({
-      where: { id },
+      where: { id: id.trim() },
       data: {
-        ...(formData.recipientName && { recipientName: formData.recipientName }),
-        ...(formData.recipientAddress !== undefined && {
-          recipientAddress: formData.recipientAddress,
+        ...(data.recipientName && { recipientName: data.recipientName }),
+        ...(data.recipientAddress !== undefined && {
+          recipientAddress: data.recipientAddress,
         }),
-        ...(formData.letterType && { letterType: formData.letterType }),
-        ...(formData.subject && { subject: formData.subject }),
-        ...(formData.bodyText && { bodyText: formData.bodyText }),
-        ...(formData.signatoryName && {
-          signatoryName: formData.signatoryName,
+        ...(data.letterType && { letterType: data.letterType }),
+        ...(data.subject && { subject: data.subject }),
+        ...(data.bodyText && { bodyText: data.bodyText }),
+        ...(data.signatoryName && {
+          signatoryName: data.signatoryName,
         }),
-        ...(formData.signatoryTitle && {
-          signatoryTitle: formData.signatoryTitle,
+        ...(data.signatoryTitle && {
+          signatoryTitle: data.signatoryTitle,
         }),
-        ...(formData.ccRecipients !== undefined && {
-          ccRecipients: formData.ccRecipients
-            ? JSON.stringify(formData.ccRecipients)
+        ...(data.ccRecipients !== undefined && {
+          ccRecipients: data.ccRecipients
+            ? JSON.stringify(data.ccRecipients)
             : null,
         }),
-        ...(formData.dateEt !== undefined && { dateEt: formData.dateEt }),
-        ...(formData.status && { status: formData.status }),
+        ...(data.dateEt !== undefined && { dateEt: data.dateEt }),
+        ...(data.status && { status: data.status }),
       },
     });
 
@@ -137,15 +158,19 @@ export async function updateOfficialLetter(
 
 export async function deleteOfficialLetter(id: string) {
   try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, error: "Valid letter ID is required." };
+    }
+
     const letter = await prisma.officialLetter.delete({
-      where: { id },
+      where: { id: id.trim() },
     });
 
     await prisma.auditLog.create({
       data: {
         action: "DELETE_OFFICIAL_LETTER",
         entity: "OfficialLetter",
-        entityId: id,
+        entityId: id.trim(),
         changes: {
           referenceNo: letter.referenceNo,
         },

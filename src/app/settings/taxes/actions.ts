@@ -2,30 +2,27 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { validateFormData, CreateTaxConfigSchema } from "@/lib/validation";
 
 export async function createTaxConfig(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const code = (formData.get("code") as string)?.trim().toUpperCase();
-    const name = (formData.get("name") as string)?.trim();
-    const nameAmharic = (formData.get("nameAmharic") as string)?.trim() || null;
-    const rateStr = formData.get("rate") as string;
-    const taxType = (formData.get("taxType") as string) || "VAT";
-    const applicableTo = (formData.get("applicableTo") as string) || "ALL";
-    const thresholdStr = formData.get("thresholdAmount") as string;
-    const isStatutory = formData.get("isStatutory") === "true";
-    const legalArticle = (formData.get("legalArticle") as string)?.trim() || null;
-    const description = (formData.get("description") as string)?.trim() || null;
-
-    if (!code || !name || !rateStr) {
-      return { success: false, message: "Tax code, name, and rate percentage are required." };
+    const vResult = validateFormData(CreateTaxConfigSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const rate = parseFloat(rateStr);
-    if (isNaN(rate) || rate < 0 || rate > 100) {
-      return { success: false, message: "Please provide a valid rate percentage between 0 and 100%." };
-    }
-
-    const thresholdAmount = thresholdStr ? parseFloat(thresholdStr) : 0;
+    const {
+      code,
+      name,
+      nameAmharic,
+      rate,
+      taxType,
+      applicableTo,
+      thresholdAmount,
+      isStatutory,
+      legalArticle,
+      description,
+    } = vResult.data;
 
     const existing = await prisma.taxConfig.findUnique({
       where: { code },

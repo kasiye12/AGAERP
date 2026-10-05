@@ -3,6 +3,11 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import {
+  validateInput,
+  CreateRentalAgreementSchema,
+  IssuePaymentCertificateSchema,
+} from "@/lib/validation";
 
 export interface CreateRentalAgreementInput {
   agreementType?: "HIRED_IN" | "HIRED_OUT";
@@ -140,25 +145,18 @@ export async function createRentalAgreement(
   input: CreateRentalAgreementInput
 ): Promise<{ success: boolean; agreement?: any; error?: string }> {
   try {
-    if (!input.vendorOrCustomerName?.trim()) {
-      return { success: false, error: "Vendor / Lessor name is mandatory." };
+    const validation = validateInput(CreateRentalAgreementSchema, input);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
     }
-    if (!input.equipmentName?.trim()) {
-      return { success: false, error: "Machinery / Equipment name is mandatory." };
-    }
-    if (!input.agreedHourlyRate || input.agreedHourlyRate <= 0) {
-      return { success: false, error: "Contractual agreed hourly rate must be greater than zero." };
-    }
-    if (!input.startDate) {
-      return { success: false, error: "Agreement start date is mandatory." };
-    }
+    const validated = validation.data;
 
     const agreementNo = await generateAgreementNo();
     const now = new Date();
     const ethDateStr = formatEthiopianDate(now, "short");
 
-    let equipmentId = input.equipmentId || null;
-    let equipmentCode = input.equipmentCode?.trim() || null;
+    let equipmentId = validated.equipmentId || null;
+    let equipmentCode = validated.equipmentCode?.trim() || null;
 
     // Automatically resolve or register the machinery in Equipment Master so all rented machines are managed by agreement role
     if (!equipmentId) {
@@ -274,22 +272,15 @@ export async function issueEquipmentPaymentCertificate(
   input: IssuePaymentCertificateInput
 ): Promise<{ success: boolean; certificate?: any; error?: string }> {
   try {
-    if (!input.agreementId) {
-      return { success: false, error: "Rental Agreement must be selected." };
+    const validation = validateInput(IssuePaymentCertificateSchema, input);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
     }
-    if (!input.periodStart || !input.periodEnd) {
-      return { success: false, error: "Certificate billing period (start & end dates) is mandatory." };
-    }
-    if (input.closingSmu < input.openingSmu) {
-      return { success: false, error: "Closing SMU meter reading cannot be lower than Opening SMU." };
-    }
-    if (input.workingHours < 0) {
-      return { success: false, error: "Billable working hours cannot be negative." };
-    }
+    const validated = validation.data;
 
     // 1. Fetch Agreement with current recovery balances
     const agreement = await prisma.equipmentRentalAgreement.findUnique({
-      where: { id: input.agreementId },
+      where: { id: validated.agreementId },
       include: {
         project: true,
         equipment: true,

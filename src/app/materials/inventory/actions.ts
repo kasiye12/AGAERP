@@ -2,29 +2,35 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  ReceiveGoodsNoteSchema,
+  ReceiveGoodsFromPOSchema,
+  IssueStoreVoucherSchema,
+  TransferStoreVoucherSchema,
+  ReturnMaterialVoucherSchema,
+  ReconcileStockBalanceSchema,
+} from "@/lib/validation";
 
 export async function receiveGoodsNote(formData: FormData): Promise<{
   success: boolean;
   message?: string;
 }> {
   try {
-    const materialId = formData.get("materialId") as string;
-    const storeId = formData.get("storeId") as string;
-    const quantityStr = formData.get("quantity") as string;
-    const unitPriceStr = formData.get("unitPrice") as string;
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-    const supplierInvoice = (formData.get("supplierInvoice") as string)?.trim() || "";
-
-    if (!materialId || !storeId || !quantityStr) {
-      return { success: false, message: "Material, Store, and Quantity are required." };
+    const vResult = validateFormData(ReceiveGoodsNoteSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const quantity = parseFloat(quantityStr);
-    if (isNaN(quantity) || quantity <= 0) {
-      return { success: false, message: "Valid positive quantity is required." };
-    }
+    const {
+      materialId,
+      storeId,
+      quantity,
+      unitPrice,
+      remarks,
+      supplierInvoice,
+    } = vResult.data;
 
-    const unitPrice = unitPriceStr ? parseFloat(unitPriceStr) : null;
     const voucherNo = `GRN-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
 
     await prisma.$transaction(async (tx) => {
@@ -114,26 +120,35 @@ export async function receiveGoodsFromPurchaseOrder(formData: FormData): Promise
   voucherNo?: string;
 }> {
   try {
-    const poId = formData.get("poId") as string;
-    const storeId = formData.get("storeId") as string;
-    const deliveryNoteNo = (formData.get("deliveryNoteNo") as string)?.trim() || null;
-    const inspectionStatus = (formData.get("inspectionStatus") as string) || "PASSED";
-    const inspectedBy = (formData.get("inspectedBy") as string)?.trim() || "Quality Inspector";
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-    const itemsJson = formData.get("itemsJson") as string;
-
-    if (!poId || !storeId || !itemsJson) {
-      return { success: false, message: "Purchase Order, Store, and receiving items are required." };
+    const vResult = validateFormData(ReceiveGoodsFromPOSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const items: Array<{
+    const {
+      poId,
+      storeId,
+      deliveryNoteNo,
+      inspectionStatus,
+      inspectedBy,
+      remarks,
+      itemsJson,
+    } = vResult.data;
+
+    let items: Array<{
       poLineId: string;
       materialId: string;
       quantityReceived: number;
       unitPrice: number;
-    }> = JSON.parse(itemsJson);
+    }> = [];
 
-    const validItems = items.filter((it) => it.quantityReceived > 0);
+    try {
+      items = JSON.parse(itemsJson);
+    } catch {
+      return { success: false, message: "Invalid JSON format for received items." };
+    }
+
+    const validItems = items.filter((it) => it.quantityReceived > 0 && it.materialId);
     if (validItems.length === 0) {
       return { success: false, message: "Please specify positive received quantity for at least one item." };
     }
@@ -248,20 +263,18 @@ export async function issueStoreVoucher(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
-    const materialId = formData.get("materialId") as string;
-    const storeId = formData.get("storeId") as string;
-    const projectId = (formData.get("projectId") as string) || null;
-    const quantityStr = formData.get("quantity") as string;
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!materialId || !storeId || !quantityStr) {
-      return { success: false, message: "Material, Store, and Quantity are required." };
+    const vResult = validateFormData(IssueStoreVoucherSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const quantity = parseFloat(quantityStr);
-    if (isNaN(quantity) || quantity <= 0) {
-      return { success: false, message: "Valid positive quantity is required." };
-    }
+    const {
+      materialId,
+      storeId,
+      projectId,
+      quantity,
+      remarks,
+    } = vResult.data;
 
     const existing = await prisma.inventory.findUnique({
       where: {
@@ -344,30 +357,18 @@ export async function transferStoreVoucher(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
-    const materialId = formData.get("materialId") as string;
-    const sourceStoreId = formData.get("sourceStoreId") as string;
-    const destinationStoreId = formData.get("destinationStoreId") as string;
-    const quantityStr = formData.get("quantity") as string;
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!materialId || !sourceStoreId || !destinationStoreId || !quantityStr) {
-      return {
-        success: false,
-        message: "Material, Source Store, Destination Store, and Quantity are required.",
-      };
+    const vResult = validateFormData(TransferStoreVoucherSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    if (sourceStoreId === destinationStoreId) {
-      return {
-        success: false,
-        message: "Source store and Destination store cannot be identical.",
-      };
-    }
-
-    const quantity = parseFloat(quantityStr);
-    if (isNaN(quantity) || quantity <= 0) {
-      return { success: false, message: "Valid positive quantity is required." };
-    }
+    const {
+      materialId,
+      sourceStoreId,
+      destinationStoreId,
+      quantity,
+      remarks,
+    } = vResult.data;
 
     const sourceInv = await prisma.inventory.findUnique({
       where: {
@@ -479,20 +480,18 @@ export async function returnMaterialVoucher(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
-    const materialId = formData.get("materialId") as string;
-    const storeId = formData.get("storeId") as string;
-    const projectId = (formData.get("projectId") as string) || null;
-    const quantityStr = formData.get("quantity") as string;
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!materialId || !storeId || !quantityStr) {
-      return { success: false, message: "Material, Store, and Quantity are required." };
+    const vResult = validateFormData(ReturnMaterialVoucherSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const quantity = parseFloat(quantityStr);
-    if (isNaN(quantity) || quantity <= 0) {
-      return { success: false, message: "Valid positive quantity is required." };
-    }
+    const {
+      materialId,
+      storeId,
+      projectId,
+      quantity,
+      remarks,
+    } = vResult.data;
 
     const voucherNo = `SRV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
 
@@ -573,21 +572,19 @@ export async function reconcileStockBalance(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
-    const materialId = formData.get("materialId") as string;
-    const storeId = formData.get("storeId") as string;
-    const countedQuantityStr = formData.get("countedQuantity") as string;
-    const reason = (formData.get("reason") as string)?.trim() || "PHYSICAL_AUDIT_ADJUSTMENT";
-    const auditedBy = (formData.get("auditedBy") as string)?.trim() || "Store Controller / Inventory Auditor";
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!materialId || !storeId || countedQuantityStr === null || countedQuantityStr === undefined) {
-      return { success: false, message: "Material, Store Depot, and Counted Physical Quantity are required." };
+    const vResult = validateFormData(ReconcileStockBalanceSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const countedQuantity = parseFloat(countedQuantityStr);
-    if (isNaN(countedQuantity) || countedQuantity < 0) {
-      return { success: false, message: "Physical counted quantity must be a non-negative number (>= 0)." };
-    }
+    const {
+      materialId,
+      storeId,
+      countedQuantity,
+      reason,
+      auditedBy,
+      remarks,
+    } = vResult.data;
 
     const material = await prisma.materialItem.findUnique({
       where: { id: materialId },

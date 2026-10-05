@@ -2,35 +2,41 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  RegisterSubContractorSchema,
+  UpdateSubContractorAgreementSchema,
+} from "@/lib/validation";
 
 export async function registerSubContractor(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const projectId = (formData.get("projectId") as string)?.trim();
-    const name = (formData.get("name") as string)?.trim();
-    const trade = (formData.get("trade") as string)?.trim();
-    const agreementDateStr = formData.get("agreementDate") as string;
-    const contractSumStr = formData.get("contractSum") as string;
-    const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
-    const contactPerson = (formData.get("contactPerson") as string)?.trim() || null;
-    const contactPhone = (formData.get("contactPhone") as string)?.trim() || null;
-    const status = (formData.get("status") as string) || "ACTIVE";
-    const performanceRatingStr = formData.get("performanceRating") as string;
-    const adequateManpower = formData.get("adequateManpower") === "true" || formData.get("adequateManpower") === "on";
-    const qualityOfWork = (formData.get("qualityOfWork") as string) || "GOOD";
-    const evaluationNotes = (formData.get("evaluationNotes") as string)?.trim() || null;
-
-    if (!projectId || !name || !trade) {
-      return { success: false, message: "Project ID, subcontractor name, and trade specialization are required." };
+    const vResult = validateFormData(RegisterSubContractorSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
+    const {
+      projectId,
+      name,
+      trade,
+      agreementNo,
+      agreementDate: agreementDateStr,
+      contractSum,
+      tinNumber,
+      vatNumber,
+      advancePayment,
+      advanceRecoveryRate,
+      retentionRate,
+      contactPerson,
+      contactPhone,
+      status,
+      performanceRating,
+      adequateManpower,
+      qualityOfWork,
+      evaluationNotes,
+    } = vResult.data;
+
     const agreementDate = agreementDateStr ? new Date(agreementDateStr) : new Date();
-    const agreementNo = (formData.get("agreementNo") as string)?.trim() || null;
-    const vatNumber = (formData.get("vatNumber") as string)?.trim() || null;
-    const contractSum = contractSumStr ? parseFloat(contractSumStr) : null;
-    const advancePayment = formData.get("advancePayment") ? parseFloat(formData.get("advancePayment") as string) : 0;
-    const advanceRecoveryRate = formData.get("advanceRecoveryRate") ? parseFloat(formData.get("advanceRecoveryRate") as string) : 20.0;
-    const retentionRate = formData.get("retentionRate") ? parseFloat(formData.get("retentionRate") as string) : 5.0;
-    const performanceRating = performanceRatingStr ? parseInt(performanceRatingStr, 10) : 4;
 
     const subContractor = await prisma.subContractor.create({
       data: {
@@ -65,7 +71,7 @@ export async function registerSubContractor(formData: FormData): Promise<{ succe
           name,
           trade,
           agreementNo,
-          projectName: subContractor.project.name,
+          projectName: (subContractor as any).project?.name || projectId,
           contractSum,
           advancePayment,
           advanceRecoveryRate,
@@ -88,28 +94,26 @@ export async function registerSubContractor(formData: FormData): Promise<{ succe
 
 export async function updateSubContractorAgreement(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const subContractorId = (formData.get("subContractorId") as string)?.trim();
-    const projectId = (formData.get("projectId") as string)?.trim();
-    const name = (formData.get("name") as string)?.trim();
-    const trade = (formData.get("trade") as string)?.trim();
-    const agreementNo = (formData.get("agreementNo") as string)?.trim() || null;
-    const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
-    const vatNumber = (formData.get("vatNumber") as string)?.trim() || null;
-    const contractSumStr = formData.get("contractSum") as string;
-    const advancePaymentStr = formData.get("advancePayment") as string;
-    const advanceRecoveryRateStr = formData.get("advanceRecoveryRate") as string;
-    const retentionRateStr = formData.get("retentionRate") as string;
-    const contactPerson = (formData.get("contactPerson") as string)?.trim() || null;
-    const contactPhone = (formData.get("contactPhone") as string)?.trim() || null;
-
-    if (!subContractorId) {
-      return { success: false, message: "Subcontractor ID is required." };
+    const vResult = validateFormData(UpdateSubContractorAgreementSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const contractSum = contractSumStr ? parseFloat(contractSumStr) : null;
-    const advancePayment = advancePaymentStr ? parseFloat(advancePaymentStr) : 0;
-    const advanceRecoveryRate = advanceRecoveryRateStr ? parseFloat(advanceRecoveryRateStr) : 20.0;
-    const retentionRate = retentionRateStr ? parseFloat(retentionRateStr) : 5.0;
+    const {
+      subContractorId,
+      projectId,
+      name,
+      trade,
+      agreementNo,
+      tinNumber,
+      vatNumber,
+      contractSum,
+      advancePayment,
+      advanceRecoveryRate,
+      retentionRate,
+      contactPerson,
+      contactPhone,
+    } = vResult.data;
 
     const updated = await prisma.subContractor.update({
       where: { id: subContractorId },

@@ -2,37 +2,43 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateContractSchema,
+  UpdateContractSchema,
+  RecordVariationOrderSchema,
+} from "@/lib/validation";
 
 export async function createContract(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    let contractNo = (formData.get("contractNo") as string)?.trim();
-    const title = (formData.get("title") as string)?.trim();
-    const clientName = (formData.get("clientName") as string)?.trim();
-    const contractType = (formData.get("contractType") as string) || "PRIME_CONTRACT";
-    const projectId = (formData.get("projectId") as string)?.trim() || null;
-    const contractValueStr = formData.get("contractValue") as string;
-    const signingDateStr = formData.get("signingDate") as string;
-    const startDateStr = formData.get("startDate") as string;
-    const completionDateStr = formData.get("completionDate") as string;
-    const clientTin = (formData.get("clientTin") as string)?.trim() || null;
-    const clientContact = (formData.get("clientContact") as string)?.trim() || null;
-    const consultantName = (formData.get("consultantName") as string)?.trim() || null;
-    const advancePaymentStr = formData.get("advancePayment") as string;
-    const advancePaymentCpo = (formData.get("advancePaymentCpo") as string)?.trim() || null;
-    const retentionPercentStr = formData.get("retentionPercent") as string;
-    const performanceBondNo = (formData.get("performanceBondNo") as string)?.trim() || null;
-    const performanceBondExpiryStr = formData.get("performanceBondExpiry") as string;
-    const scopeDescription = (formData.get("scopeDescription") as string)?.trim() || null;
-    const status = (formData.get("status") as string) || "ACTIVE";
-
-    if (!title || !clientName || !contractValueStr) {
-      return { success: false, message: "Contract title, client name, and contract value are required." };
+    const validation = validateFormData(CreateContractSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
 
-    const contractValue = parseFloat(contractValueStr);
-    const advancePayment = advancePaymentStr ? parseFloat(advancePaymentStr) : null;
-    const retentionPercent = retentionPercentStr ? parseFloat(retentionPercentStr) : 5.0;
+    const {
+      contractNo: rawContractNo,
+      title,
+      clientName,
+      contractType,
+      projectId,
+      contractValue,
+      signingDate: signingDateStr,
+      startDate: startDateStr,
+      completionDate: completionDateStr,
+      clientTin,
+      clientContact,
+      consultantName,
+      advancePayment,
+      advancePaymentCpo,
+      retentionPercent = 5.0,
+      performanceBondNo,
+      performanceBondExpiry: performanceBondExpiryStr,
+      scopeDescription,
+      status = "ACTIVE",
+    } = validation.data;
 
+    let contractNo = rawContractNo;
     const signingDate = signingDateStr ? new Date(signingDateStr) : new Date();
     const startDate = startDateStr ? new Date(startDateStr) : null;
     const completionDate = completionDateStr ? new Date(completionDateStr) : null;
@@ -100,28 +106,31 @@ export async function createContract(formData: FormData): Promise<{ success: boo
 
 export async function updateContract(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const contractId = (formData.get("contractId") as string)?.trim();
-    const title = (formData.get("title") as string)?.trim();
-    const clientName = (formData.get("clientName") as string)?.trim();
-    const contractType = (formData.get("contractType") as string) || "PRIME_CONTRACT";
-    const projectId = (formData.get("projectId") as string)?.trim() || null;
-    const contractValueStr = formData.get("contractValue") as string;
-    const signingDateStr = formData.get("signingDate") as string;
-    const startDateStr = formData.get("startDate") as string;
-    const completionDateStr = formData.get("completionDate") as string;
-    const clientTin = (formData.get("clientTin") as string)?.trim() || null;
-    const clientContact = (formData.get("clientContact") as string)?.trim() || null;
-    const consultantName = (formData.get("consultantName") as string)?.trim() || null;
-    const advancePaymentStr = formData.get("advancePayment") as string;
-    const advancePaymentCpo = (formData.get("advancePaymentCpo") as string)?.trim() || null;
-    const retentionPercentStr = formData.get("retentionPercent") as string;
-    const performanceBondNo = (formData.get("performanceBondNo") as string)?.trim() || null;
-    const scopeDescription = (formData.get("scopeDescription") as string)?.trim() || null;
-    const status = (formData.get("status") as string) || "ACTIVE";
-
-    if (!contractId || !title || !clientName) {
-      return { success: false, message: "Contract ID, title, and client name are required." };
+    const validation = validateFormData(UpdateContractSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+
+    const {
+      contractId,
+      title,
+      clientName,
+      contractType,
+      projectId,
+      contractValue: rawContractValue,
+      signingDate: signingDateStr,
+      startDate: startDateStr,
+      completionDate: completionDateStr,
+      clientTin,
+      clientContact,
+      consultantName,
+      advancePayment: rawAdvancePayment,
+      advancePaymentCpo,
+      retentionPercent: rawRetentionPercent,
+      performanceBondNo,
+      scopeDescription,
+      status = "ACTIVE",
+    } = validation.data;
 
     const existing = await prisma.contract.findUnique({
       where: { id: contractId },
@@ -132,9 +141,9 @@ export async function updateContract(formData: FormData): Promise<{ success: boo
       return { success: false, message: "Contract not found." };
     }
 
-    const contractValue = contractValueStr ? parseFloat(contractValueStr) : Number(existing.contractValue);
-    const advancePayment = advancePaymentStr ? parseFloat(advancePaymentStr) : (existing.advancePayment ? Number(existing.advancePayment) : null);
-    const retentionPercent = retentionPercentStr ? parseFloat(retentionPercentStr) : (existing.retentionPercent ? Number(existing.retentionPercent) : 5.0);
+    const contractValue = rawContractValue != null ? rawContractValue : Number(existing.contractValue);
+    const advancePayment = rawAdvancePayment != null ? rawAdvancePayment : (existing.advancePayment ? Number(existing.advancePayment) : null);
+    const retentionPercent = rawRetentionPercent != null ? rawRetentionPercent : (existing.retentionPercent ? Number(existing.retentionPercent) : 5.0);
 
     const approvedVOSum = existing.variationOrders
       .filter((v) => v.status === "APPROVED")
@@ -201,20 +210,23 @@ export async function updateContract(formData: FormData): Promise<{ success: boo
 
 export async function recordVariationOrder(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const contractId = (formData.get("contractId") as string)?.trim();
-    let voNumber = (formData.get("voNumber") as string)?.trim();
-    const title = (formData.get("title") as string)?.trim();
-    const description = (formData.get("description") as string)?.trim();
-    const amountStr = formData.get("amount") as string;
-    const eotDaysStr = formData.get("eotDays") as string;
-    const approvalDateStr = formData.get("approvalDate") as string;
-    const approvedBy = (formData.get("approvedBy") as string)?.trim();
-    const justification = (formData.get("justification") as string)?.trim() || null;
-    const status = (formData.get("status") as string) || "APPROVED";
-
-    if (!contractId || !title || !description || !amountStr || !approvedBy) {
-      return { success: false, message: "Contract, title, description, amount, and approving engineer are required." };
+    const validation = validateFormData(RecordVariationOrderSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+
+    const {
+      contractId,
+      voNumber: rawVoNumber,
+      title,
+      description,
+      amount,
+      eotDays = 0,
+      approvalDate: approvalDateStr,
+      approvedBy,
+      justification,
+      status = "APPROVED",
+    } = validation.data;
 
     const contract = await prisma.contract.findUnique({
       where: { id: contractId },
@@ -225,25 +237,24 @@ export async function recordVariationOrder(formData: FormData): Promise<{ succes
       return { success: false, message: "Associated contract not found." };
     }
 
+    let voNumber = rawVoNumber;
     if (!voNumber) {
       const voCount = contract.variationOrders.length;
       voNumber = `VO-${String(voCount + 1).padStart(3, "0")}`;
     }
 
-    const amount = parseFloat(amountStr);
-    const eotDays = eotDaysStr ? parseInt(eotDaysStr, 10) : 0;
     const approvalDate = approvalDateStr ? new Date(approvalDateStr) : new Date();
 
     const vo = await prisma.variationOrder.create({
       data: {
         contractId,
         voNumber,
-        title,
+        title: title || `Variation Order ${voNumber}`,
         description,
         amount,
-        eotDays,
+        eotDays: eotDays ?? undefined,
         approvalDate,
-        approvedBy,
+        approvedBy: approvedBy || "Supervising Engineer",
         status,
         justification,
       },
@@ -280,7 +291,7 @@ export async function recordVariationOrder(formData: FormData): Promise<{ succes
         changes: {
           contractNo: contract.contractNo,
           voNumber,
-          title,
+          title: title || `Variation Order ${voNumber}`,
           amount,
           eotDays,
           approvedBy,
@@ -306,6 +317,11 @@ export async function toggleContractStatus(
   newStatus: "ACTIVE" | "PENDING_SIGNING" | "ON_HOLD" | "COMPLETED" | "TERMINATED"
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validStatuses = ["ACTIVE", "PENDING_SIGNING", "ON_HOLD", "COMPLETED", "TERMINATED"];
+    if (!contractId || !newStatus || !validStatuses.includes(newStatus)) {
+      return { success: false, message: "Valid contract ID and status are required." };
+    }
+
     const contract = await prisma.contract.update({
       where: { id: contractId },
       data: { status: newStatus },
@@ -339,6 +355,10 @@ export async function deleteVariationOrder(
   contractId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!voId || !contractId) {
+      return { success: false, message: "Variation Order ID and Contract ID are required." };
+    }
+
     const vo = await prisma.variationOrder.delete({
       where: { id: voId },
     });

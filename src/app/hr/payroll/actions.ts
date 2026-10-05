@@ -2,6 +2,13 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateInput,
+  GenerateMonthlyPayrollSchema,
+  UpdatePayrollRecordSchema,
+  UpdatePayrollStatusSchema,
+  BatchUpdatePayrollStatusSchema,
+} from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -57,6 +64,10 @@ export async function generateMonthlyPayroll(
   year: number
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validation = validateInput(GenerateMonthlyPayrollSchema, { month, year });
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
     const activeEmployees = await prisma.employee.findMany({
       where: { status: "ACTIVE" },
       orderBy: { employeeCode: "asc" },
@@ -155,12 +166,17 @@ export async function updatePayrollRecord(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const basicSalary = parseFloat(formData.get("basicSalary") as string);
-    const allowances = parseFloat(formData.get("allowances") as string);
+    const validation = validateInput(UpdatePayrollRecordSchema, {
+      id,
+      basicSalary: formData.get("basicSalary"),
+      allowances: formData.get("allowances"),
+    });
 
-    if (isNaN(basicSalary) || isNaN(allowances)) {
-      return { success: false, message: "Valid basic salary and allowances are required." };
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+
+    const { basicSalary, allowances } = validation.data;
 
     const employeePension = Math.round(basicSalary * 0.07 * 100) / 100;
     const taxableAllowance = Math.max(0, allowances - 2200);
@@ -209,6 +225,11 @@ export async function updatePayrollStatus(
   status: PayrollBatchStatus
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validation = validateInput(UpdatePayrollStatusSchema, { id, status });
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
     await prisma.payrollRecord.update({
       where: { id },
       data: { status },
@@ -238,6 +259,15 @@ export async function batchUpdatePayrollStatus(
   postGeneralLedger: boolean = false
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validation = validateInput(BatchUpdatePayrollStatusSchema, {
+      month,
+      year,
+      status,
+      postGeneralLedger,
+    });
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
     const records = await prisma.payrollRecord.findMany({
       where: { month, year },
       include: { employee: true },

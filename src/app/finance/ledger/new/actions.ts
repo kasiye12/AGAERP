@@ -3,21 +3,25 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { validateFormData, PostJournalEntrySchema } from "@/lib/validation";
 
 export async function postJournalEntry(formData: FormData): Promise<void> {
-  const accountId = formData.get("accountId") as string;
-  const type = formData.get("type") as "DEBIT" | "CREDIT";
-  const amount = parseFloat(formData.get("amount") as string);
-  const description = formData.get("description") as string;
-  const reference = (formData.get("reference") as string) || `JV-${Date.now().toString().slice(-5)}`;
-  const projectIdRaw = formData.get("projectId") as string;
-  const projectId = projectIdRaw || null;
-  const dateStr = formData.get("transactionDate") as string;
-  const transactionDate = dateStr ? new Date(dateStr) : new Date();
-
-  if (!accountId || !type || isNaN(amount) || amount <= 0 || !description) {
-    throw new Error("Invalid journal entry details.");
+  const validation = validateFormData(PostJournalEntrySchema, formData);
+  if (!validation.success) {
+    throw new Error(validation.error);
   }
+  const {
+    accountId,
+    type,
+    amount,
+    description,
+    reference: rawRef,
+    projectId,
+    transactionDate: dateStr,
+  } = validation.data;
+
+  const reference = rawRef || `JV-${Date.now().toString().slice(-5)}`;
+  const transactionDate = dateStr ? new Date(dateStr) : new Date();
 
   const account = await prisma.account.findUnique({
     where: { id: accountId }

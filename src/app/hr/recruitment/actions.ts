@@ -2,6 +2,13 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateJobPostingSchema,
+  UpdateJobPostingSchema,
+  CreateApplicantSchema,
+  HireAndOnboardApplicantSchema,
+} from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -15,17 +22,20 @@ export async function createJobPosting(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; jobPostingId?: string }> {
   try {
-    const title = (formData.get("title") as string)?.trim();
-    const department = (formData.get("department") as string)?.trim();
-    const location = (formData.get("location") as string)?.trim();
-    const description = (formData.get("description") as string)?.trim();
-    const requirements = (formData.get("requirements") as string)?.trim();
-    const closingDateStr = formData.get("closingDate") as string;
-    const status = (formData.get("status") as string) || "OPEN";
-
-    if (!title || !department || !location || !description || !requirements) {
-      return { success: false, message: "Please fill in all mandatory job requisition fields." };
+    const vResult = validateFormData(CreateJobPostingSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      title,
+      department,
+      location,
+      description,
+      requirements,
+      status,
+      closingDate: closingDateStr,
+    } = vResult.data;
 
     const closingDate = closingDateStr ? new Date(closingDateStr) : null;
 
@@ -68,18 +78,21 @@ export async function updateJobPosting(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const id = formData.get("id") as string;
-    const title = (formData.get("title") as string)?.trim();
-    const department = (formData.get("department") as string)?.trim();
-    const location = (formData.get("location") as string)?.trim();
-    const description = (formData.get("description") as string)?.trim();
-    const requirements = (formData.get("requirements") as string)?.trim();
-    const status = (formData.get("status") as string) || "OPEN";
-    const closingDateStr = formData.get("closingDate") as string;
-
-    if (!id || !title || !department || !location || !description || !requirements) {
-      return { success: false, message: "Required fields cannot be empty." };
+    const vResult = validateFormData(UpdateJobPostingSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      id,
+      title,
+      department,
+      location,
+      description,
+      requirements,
+      status,
+      closingDate: closingDateStr,
+    } = vResult.data;
 
     const closingDate = closingDateStr ? new Date(closingDateStr) : null;
 
@@ -124,9 +137,13 @@ export async function updateJobPostingStatus(
   status: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim() || !status || typeof status !== "string") {
+      return { success: false, message: "Valid job posting ID and status are required." };
+    }
+
     const posting = await prisma.jobPosting.update({
-      where: { id },
-      data: { status },
+      where: { id: id.trim() },
+      data: { status: status.trim() },
     });
 
     await prisma.auditLog.create({
@@ -150,20 +167,24 @@ export async function deleteJobPosting(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid job posting ID is required." };
+    }
+
     // Delete applicants first to maintain referential integrity
     await prisma.applicant.deleteMany({
-      where: { jobPostingId: id },
+      where: { jobPostingId: id.trim() },
     });
 
     await prisma.jobPosting.delete({
-      where: { id },
+      where: { id: id.trim() },
     });
 
     await prisma.auditLog.create({
       data: {
         action: "DELETE_JOB_POSTING",
         entity: "JobPosting",
-        entityId: id,
+        entityId: id.trim(),
         changes: { deleted: true },
       },
     });
@@ -180,17 +201,20 @@ export async function createApplicant(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; applicantId?: string }> {
   try {
-    const jobPostingId = formData.get("jobPostingId") as string;
-    const firstName = (formData.get("firstName") as string)?.trim();
-    const lastName = (formData.get("lastName") as string)?.trim();
-    const email = (formData.get("email") as string)?.trim();
-    const phone = (formData.get("phone") as string)?.trim() || null;
-    const resumeUrl = (formData.get("resumeUrl") as string)?.trim() || null;
-    const status = (formData.get("status") as string) || "NEW";
-
-    if (!jobPostingId || !firstName || !lastName || !email) {
-      return { success: false, message: "Candidate name, email, and target position are mandatory." };
+    const vResult = validateFormData(CreateApplicantSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      jobPostingId,
+      firstName,
+      lastName,
+      email,
+      phone,
+      resumeUrl,
+      status,
+    } = vResult.data;
 
     const applicant = await prisma.applicant.create({
       data: {
@@ -232,9 +256,13 @@ export async function updateApplicantStage(
   status: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim() || !status || typeof status !== "string") {
+      return { success: false, message: "Valid applicant ID and stage are required." };
+    }
+
     const applicant = await prisma.applicant.update({
-      where: { id },
-      data: { status },
+      where: { id: id.trim() },
+      data: { status: status.trim() },
       include: { jobPosting: true },
     });
 
@@ -263,28 +291,31 @@ export async function hireAndOnboardApplicant(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; employeeId?: string }> {
   try {
-    const applicantId = formData.get("applicantId") as string;
-    const employeeCode = (formData.get("employeeCode") as string)?.trim();
-    const firstName = (formData.get("firstName") as string)?.trim();
-    const lastName = (formData.get("lastName") as string)?.trim();
-    const department = (formData.get("department") as string)?.trim();
-    const position = (formData.get("position") as string)?.trim();
-    const basicSalaryStr = formData.get("basicSalary") as string;
-    const employmentType = (formData.get("employmentType") as string) || "PERMANENT";
-    const hireDateStr = formData.get("hireDate") as string;
-    const gender = (formData.get("gender") as string) || "MALE";
-    const grade = (formData.get("grade") as string)?.trim() || null;
-    const scale = (formData.get("scale") as string)?.trim() || null;
-    const tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
-    const pensionId = (formData.get("pensionId") as string)?.trim() || null;
-    const bankAccount = (formData.get("bankAccount") as string)?.trim() || null;
-    const educationLevel = (formData.get("educationLevel") as string)?.trim() || null;
-    const fieldOfStudy = (formData.get("fieldOfStudy") as string)?.trim() || null;
-    const emergencyContact = (formData.get("emergencyContact") as string)?.trim() || null;
-
-    if (!applicantId || !employeeCode || !firstName || !lastName || !department || !position) {
-      return { success: false, message: "Missing required onboarding credentials." };
+    const vResult = validateFormData(HireAndOnboardApplicantSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      applicantId,
+      employeeCode,
+      firstName,
+      lastName,
+      department,
+      position,
+      basicSalary,
+      employmentType,
+      hireDate: hireDateStr,
+      gender,
+      grade,
+      scale,
+      tinNumber,
+      pensionId,
+      bankAccount,
+      educationLevel,
+      fieldOfStudy,
+      emergencyContact,
+    } = vResult.data;
 
     // Verify employeeCode uniqueness
     const existingEmp = await prisma.employee.findUnique({
@@ -298,7 +329,6 @@ export async function hireAndOnboardApplicant(
       };
     }
 
-    const basicSalary = parseFloat(basicSalaryStr) || 0;
     const hireDate = hireDateStr ? new Date(hireDateStr) : new Date();
 
     const [emp, updatedApplicant] = await prisma.$transaction([
@@ -307,7 +337,7 @@ export async function hireAndOnboardApplicant(
           employeeCode,
           firstName,
           lastName,
-          gender,
+          gender: gender || "MALE",
           department,
           position,
           basicSalary,
@@ -364,15 +394,19 @@ export async function deleteApplicant(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid applicant ID is required." };
+    }
+
     const applicant = await prisma.applicant.delete({
-      where: { id },
+      where: { id: id.trim() },
     });
 
     await prisma.auditLog.create({
       data: {
         action: "DELETE_APPLICANT",
         entity: "Applicant",
-        entityId: id,
+        entityId: id.trim(),
         changes: {
           deleted: true,
           candidate: `${applicant.firstName} ${applicant.lastName}`,

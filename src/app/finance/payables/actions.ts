@@ -7,6 +7,16 @@ import {
   generatePaymentVoucherNumber,
   generateWithholdingReceiptNumber,
 } from "@/lib/statutoryPayables";
+import {
+  validateFormData,
+  CreatePaymentVoucherSchema,
+  AuditPaymentVoucherSchema,
+  ApprovePaymentVoucherSchema,
+  DisbursePaymentVoucherSchema,
+  MarkWithholdingRemittedSchema,
+  DeletePaymentVoucherSchema,
+  CreateThreeWayMatchVoucherSchema,
+} from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -18,46 +28,41 @@ function safeRevalidate(path: string) {
 
 export async function createPaymentVoucher(formData: FormData) {
   try {
-    const payeeType = (formData.get("payeeType") as string) || "SUPPLIER";
-    const payeeName = (formData.get("payeeName") as string)?.trim();
-    const payeeNameAmharic = (formData.get("payeeNameAmharic") as string)?.trim() || null;
-    const payeeTin = (formData.get("payeeTin") as string)?.trim() || null;
-    const payeeVatNo = (formData.get("payeeVatNo") as string)?.trim() || null;
-    const bankName = (formData.get("bankName") as string)?.trim() || "Commercial Bank of Ethiopia";
-    const bankAccountNo = (formData.get("bankAccountNo") as string)?.trim() || null;
-    const paymentMethod = (formData.get("paymentMethod") as string) || "BANK_TRANSFER";
-    const checkOrReferenceNo = (formData.get("checkOrReferenceNo") as string)?.trim() || null;
-
-    const projectId = (formData.get("projectId") as string) || null;
-    const supplierId = (formData.get("supplierId") as string) || null;
-    const subContractorId = (formData.get("subContractorId") as string) || null;
-    const purchaseOrderId = (formData.get("purchaseOrderId") as string) || null;
-    const equipmentPaymentCertificateId = (formData.get("equipmentPaymentCertificateId") as string) || null;
-
-    const invoiceRef = (formData.get("invoiceRef") as string)?.trim() || null;
-    const poNumber = (formData.get("poNumber") as string)?.trim() || null;
-    const ipcNumber = (formData.get("ipcNumber") as string)?.trim() || null;
-    const description = (formData.get("description") as string)?.trim();
-    const category = (formData.get("category") as string) || "MATERIAL_SUPPLY";
-
-    const grossAmount = parseFloat(formData.get("grossAmount") as string) || 0;
-    const applyVat = formData.get("applyVat") === "true" || formData.get("applyVat") === "on";
-    const hasExemptionCert = formData.get("hasExemptionCert") === "true";
-    const retentionRate = parseFloat(formData.get("retentionRate") as string) || 0;
-    const advanceRecovery = parseFloat(formData.get("advanceRecovery") as string) || 0;
-    const otherDeductions = parseFloat(formData.get("otherDeductions") as string) || 0;
-
-    const voucherDateStr = formData.get("voucherDate") as string;
-    const voucherDateEth = (formData.get("voucherDateEth") as string)?.trim() || "12/04/2016 ዓ.ም";
-    const preparedBy = (formData.get("preparedBy") as string)?.trim() || "Finance Officer";
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!payeeName || grossAmount <= 0 || !description) {
-      return {
-        success: false,
-        error: "Payee Name, Description and a positive Gross Amount are mandatory.",
-      };
+    const validation = validateFormData(CreatePaymentVoucherSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
     }
+    const {
+      payeeType,
+      payeeName,
+      payeeNameAmharic,
+      payeeTin,
+      payeeVatNo,
+      bankName,
+      bankAccountNo,
+      paymentMethod,
+      checkOrReferenceNo,
+      projectId,
+      supplierId,
+      subContractorId,
+      purchaseOrderId,
+      equipmentPaymentCertificateId,
+      invoiceRef,
+      poNumber,
+      ipcNumber,
+      description,
+      category,
+      grossAmount,
+      applyVat,
+      hasExemptionCert,
+      retentionRate,
+      advanceRecovery,
+      otherDeductions,
+      voucherDate: voucherDateStr,
+      voucherDateEth,
+      preparedBy,
+      remarks,
+    } = validation.data;
 
     const voucherDate = voucherDateStr ? new Date(voucherDateStr) : new Date();
 
@@ -68,9 +73,9 @@ export async function createPaymentVoucher(formData: FormData) {
       applyVat,
       payeeTin,
       hasExemptionCert,
-      retentionRate,
-      advanceRecovery,
-      otherDeductions,
+      retentionRate: retentionRate ?? undefined,
+      advanceRecovery: advanceRecovery ?? undefined,
+      otherDeductions: otherDeductions ?? undefined,
     });
 
     const totalVouchers = await prisma.paymentVoucher.count();
@@ -86,7 +91,7 @@ export async function createPaymentVoucher(formData: FormData) {
       data: {
         voucherNo,
         voucherDate,
-        voucherDateEth,
+        voucherDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
         payeeType,
         payeeName,
         payeeNameAmharic,
@@ -96,10 +101,10 @@ export async function createPaymentVoucher(formData: FormData) {
         bankAccountNo,
         paymentMethod,
         checkOrReferenceNo,
-        projectId: projectId || undefined,
-        supplierId: supplierId || undefined,
-        subContractorId: subContractorId || undefined,
-        purchaseOrderId: purchaseOrderId || undefined,
+        projectId: projectId || null,
+        supplierId: supplierId || null,
+        subContractorId: subContractorId || null,
+        purchaseOrderId: purchaseOrderId || null,
         invoiceRef,
         poNumber,
         ipcNumber,
@@ -127,7 +132,7 @@ export async function createPaymentVoucher(formData: FormData) {
                 create: {
                   receiptNo: whtReceiptNo,
                   receiptDate: voucherDate,
-                  receiptDateEth: voucherDateEth,
+                  receiptDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
                   withholdingAgentName: "TNT Construction & Trading",
                   withholdingAgentTin: "0004589211",
                   payeeName,
@@ -146,7 +151,7 @@ export async function createPaymentVoucher(formData: FormData) {
                   grossBase: calc.grossAmount,
                   taxRate: calc.whtRate,
                   taxWithheld: calc.whtAmount,
-                  certifiedBy: preparedBy,
+                  certifiedBy: preparedBy || "Finance Officer",
                 },
               },
             }
@@ -199,9 +204,11 @@ export async function createPaymentVoucher(formData: FormData) {
 
 export async function auditPaymentVoucher(formData: FormData) {
   try {
-    const voucherId = formData.get("voucherId") as string;
-    const auditedBy = (formData.get("auditedBy") as string)?.trim() || "Internal Auditor";
-    const auditRemarks = (formData.get("auditRemarks") as string)?.trim();
+    const validation = validateFormData(AuditPaymentVoucherSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+    const { voucherId, auditedBy, auditRemarks } = validation.data;
 
     const voucher = await prisma.paymentVoucher.findUnique({
       where: { id: voucherId },
@@ -215,7 +222,7 @@ export async function auditPaymentVoucher(formData: FormData) {
       where: { id: voucherId },
       data: {
         status: "AUDITED",
-        auditedBy,
+        auditedBy: auditedBy || "Internal Auditor",
         remarks: auditRemarks
           ? `${voucher.remarks ? voucher.remarks + " | " : ""}Audit: ${auditRemarks}`
           : voucher.remarks,
@@ -244,8 +251,11 @@ export async function auditPaymentVoucher(formData: FormData) {
 
 export async function approvePaymentVoucher(formData: FormData) {
   try {
-    const voucherId = formData.get("voucherId") as string;
-    const approvedBy = (formData.get("approvedBy") as string)?.trim() || "General Manager";
+    const validation = validateFormData(ApprovePaymentVoucherSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+    const { voucherId, approvedBy } = validation.data;
 
     const voucher = await prisma.paymentVoucher.findUnique({
       where: { id: voucherId },
@@ -259,7 +269,7 @@ export async function approvePaymentVoucher(formData: FormData) {
       where: { id: voucherId },
       data: {
         status: "APPROVED",
-        approvedBy,
+        approvedBy: approvedBy || "General Manager",
       },
     });
 
@@ -285,11 +295,11 @@ export async function approvePaymentVoucher(formData: FormData) {
 
 export async function disbursePaymentVoucher(formData: FormData) {
   try {
-    const voucherId = formData.get("voucherId") as string;
-    const disbursedBy = (formData.get("disbursedBy") as string)?.trim() || "Disbursing Cashier";
-    const paymentMethod = (formData.get("paymentMethod") as string) || "BANK_TRANSFER";
-    const checkOrReferenceNo = (formData.get("checkOrReferenceNo") as string)?.trim() || null;
-    const postGl = formData.get("postGeneralLedger") !== "false";
+    const validation = validateFormData(DisbursePaymentVoucherSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+    const { voucherId, disbursedBy, paymentMethod, checkOrReferenceNo, postGeneralLedger: postGl } = validation.data;
 
     const voucher = await prisma.paymentVoucher.findUnique({
       where: { id: voucherId },
@@ -580,8 +590,11 @@ export async function disbursePaymentVoucher(formData: FormData) {
 
 export async function markWithholdingRemitted(formData: FormData) {
   try {
-    const receiptId = formData.get("receiptId") as string;
-    const morevBatchRef = (formData.get("morevBatchRef") as string)?.trim() || "MoREV-MONTHLY-DECLARATION";
+    const validation = validateFormData(MarkWithholdingRemittedSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+    const { receiptId, morevBatchRef } = validation.data;
 
     const receipt = await prisma.withholdingTaxReceipt.findUnique({
       where: { id: receiptId },
@@ -596,7 +609,7 @@ export async function markWithholdingRemitted(formData: FormData) {
       data: {
         remittedToMoREV: true,
         remittanceDate: new Date(),
-        morevBatchRef,
+        morevBatchRef: morevBatchRef || "MoREV-MONTHLY-DECLARATION",
       },
     });
 
@@ -621,7 +634,11 @@ export async function markWithholdingRemitted(formData: FormData) {
 
 export async function deletePaymentVoucher(formData: FormData) {
   try {
-    const voucherId = formData.get("voucherId") as string;
+    const validation = validateFormData(DeletePaymentVoucherSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+    const { voucherId } = validation.data;
 
     const voucher = await prisma.paymentVoucher.findUnique({
       where: { id: voucherId },
@@ -667,17 +684,19 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
   voucherNo?: string;
 }> {
   try {
-    const purchaseOrderId = formData.get("purchaseOrderId") as string;
-    const invoiceRef = (formData.get("invoiceRef") as string)?.trim();
-    const invoiceDateStr = formData.get("invoiceDate") as string;
-    const voucherDateEth = (formData.get("voucherDateEth") as string)?.trim() || "12/04/2016 ዓ.ም";
-    const preparedBy = (formData.get("preparedBy") as string)?.trim() || "Finance Cost Controller";
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-    const grossAmountOverride = formData.get("grossAmount") ? parseFloat(formData.get("grossAmount") as string) : null;
-
-    if (!purchaseOrderId || !invoiceRef) {
-      return { success: false, message: "Purchase Order and Commercial Tax Invoice Reference are required." };
+    const validation = validateFormData(CreateThreeWayMatchVoucherSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const {
+      purchaseOrderId,
+      invoiceRef,
+      invoiceDate: invoiceDateStr,
+      voucherDateEth,
+      preparedBy,
+      remarks,
+      grossAmount: grossAmountOverride,
+    } = validation.data;
 
     const po = await prisma.purchaseOrder.findUnique({
       where: { id: purchaseOrderId },
@@ -744,7 +763,7 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
         data: {
           voucherNo,
           voucherDate,
-          voucherDateEth,
+          voucherDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
           payeeType: "SUPPLIER",
           payeeName: po.supplier.name,
           payeeNameAmharic: null,
@@ -753,7 +772,7 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
           bankName: "Commercial Bank of Ethiopia",
           bankAccountNo: null,
           paymentMethod: "BANK_TRANSFER",
-          projectId: po.projectId || undefined,
+          projectId: po.projectId || null,
           supplierId: po.supplierId,
           purchaseOrderId: po.id,
           poNumber: po.poNumber,
@@ -774,7 +793,7 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
           netPayable,
           currency: "ETB",
           status: "AUDITED",
-          preparedBy,
+          preparedBy: preparedBy || "Finance Cost Controller",
           auditedBy: "Automated 3-Way Matching Engine",
           remarks: remarks || `3-Way Match Verified (PO ${po.poNumber} <-> GRN Model 19 <-> Invoice ${invoiceRef})`,
           ...(whtReceiptNo && whtAmount > 0
@@ -783,7 +802,7 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
                   create: {
                     receiptNo: whtReceiptNo,
                     receiptDate: voucherDate,
-                    receiptDateEth: voucherDateEth,
+                    receiptDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
                     withholdingAgentName: "TNT Construction & Trading",
                     withholdingAgentTin: "0004589211",
                     payeeName: po.supplier.name,
@@ -796,7 +815,7 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
                     grossBase: grossAmount,
                     taxRate: whtRate,
                     taxWithheld: whtAmount,
-                    certifiedBy: preparedBy,
+                    certifiedBy: preparedBy || "Finance Cost Controller",
                   },
                 },
               }

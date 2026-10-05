@@ -2,21 +2,16 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { validateFormData, LodgeMedicalClaimSchema } from "@/lib/validation";
 
 export async function lodgeMedicalClaim(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const employeeId = formData.get("employeeId") as string;
-    const facilityId = formData.get("facilityId") as string;
-    const claimType = (formData.get("claimType") as string) || "WORKPLACE_ACCIDENT";
-    const description = (formData.get("description") as string)?.trim();
-    const amountClaimedStr = formData.get("amountClaimed") as string;
-    const incidentDateStr = formData.get("incidentDate") as string;
-
-    if (!employeeId || !facilityId || !description || !amountClaimedStr || !incidentDateStr) {
-      return { success: false, message: "Please fill in all mandatory claim details." };
+    const vResult = validateFormData(LodgeMedicalClaimSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const amountClaimed = parseFloat(amountClaimedStr);
+    const { employeeId, facilityId, claimType, description, amountClaimed, incidentDate: incidentDateStr } = vResult.data;
     const incidentDate = new Date(incidentDateStr);
     const claimNumber = `CLM-${Date.now().toString().slice(-6)}`;
 

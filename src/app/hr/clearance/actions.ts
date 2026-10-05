@@ -8,26 +8,35 @@ import {
   calculateStatutoryDailyWage,
 } from "@/lib/statutoryClearance";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import {
+  validateInput,
+  validateFormData,
+  InitiateClearanceSchema,
+  ToggleDepartmentClearanceSchema,
+} from "@/lib/validation";
 
 export async function initiateClearanceProcess(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; clearanceId?: string }> {
   try {
-    const employeeId = (formData.get("employeeId") as string)?.trim();
-    const projectId = (formData.get("projectId") as string)?.trim() || null;
-    const terminationDateStr = (formData.get("terminationDate") as string)?.trim();
-    const terminationType = (formData.get("terminationType") as string)?.trim();
-    const reasonDescription = (formData.get("reasonDescription") as string)?.trim() || null;
-    const unusedLeaveDaysInput = formData.get("unusedLeaveDays");
-    const noticeDaysInput = formData.get("noticeDays");
-    const deductionsInput = formData.get("deductions");
-    const jobSummary = (formData.get("jobSummary") as string)?.trim() || null;
-    const conductGrade = (formData.get("conductGrade") as string)?.trim() || "EXCELLENT";
-    const certificateNotes = (formData.get("certificateNotes") as string)?.trim() || null;
-
-    if (!employeeId || !terminationDateStr || !terminationType) {
-      return { success: false, message: "Missing required clearance fields." };
+    const vResult = validateFormData(InitiateClearanceSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      employeeId,
+      projectId,
+      terminationDate: terminationDateStr,
+      terminationType,
+      reasonDescription,
+      unusedLeaveDays,
+      noticeDays,
+      deductions,
+      jobSummary,
+      conductGrade,
+      certificateNotes,
+    } = vResult.data;
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -42,19 +51,15 @@ export async function initiateClearanceProcess(
     const hireDate = new Date(employee.hireDate);
     const basicSalary = Number(employee.basicSalary);
 
-    const unusedLeaveDays = unusedLeaveDaysInput ? Number(unusedLeaveDaysInput) : 0;
-    const noticeDays = noticeDaysInput ? Number(noticeDaysInput) : 0;
-    const deductions = deductionsInput ? Number(deductionsInput) : 0;
-
     const calc = calculateStatutorySeverance(
       basicSalary,
       hireDate,
       terminationDate,
       terminationType,
       {
-        unusedLeaveDays,
-        noticeDays,
-        deductions,
+        unusedLeaveDays: unusedLeaveDays ?? 0,
+        noticeDays: noticeDays ?? 0,
+        deductions: deductions ?? 0,
       }
     );
 
@@ -132,8 +137,17 @@ export async function toggleDepartmentClearance(
   officerName: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validation = validateInput(ToggleDepartmentClearanceSchema, {
+      clearanceId,
+      departmentKey,
+      officerName,
+    });
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
     const existing = await prisma.clearanceRecord.findUnique({
-      where: { id: clearanceId },
+      where: { id: clearanceId.trim() },
     });
 
     if (!existing) {
@@ -187,7 +201,7 @@ export async function toggleDepartmentClearance(
     }
 
     await prisma.clearanceRecord.update({
-      where: { id: clearanceId },
+      where: { id: clearanceId.trim() },
       data: updateData,
     });
 
@@ -195,7 +209,7 @@ export async function toggleDepartmentClearance(
       data: {
         action: "TOGGLE_DEPARTMENT_CLEARANCE",
         entity: "ClearanceRecord",
-        entityId: clearanceId,
+        entityId: clearanceId.trim(),
         changes: {
           department: departmentKey,
           cleared: newCleared,
@@ -223,8 +237,12 @@ export async function disburseTerminalBenefit(
   approvedBy: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!clearanceId || typeof clearanceId !== "string" || !clearanceId.trim()) {
+      return { success: false, message: "Valid clearance ID is required." };
+    }
+
     const existing = await prisma.clearanceRecord.findUnique({
-      where: { id: clearanceId },
+      where: { id: clearanceId.trim() },
     });
 
     if (!existing) {
@@ -232,7 +250,7 @@ export async function disburseTerminalBenefit(
     }
 
     await prisma.clearanceRecord.update({
-      where: { id: clearanceId },
+      where: { id: clearanceId.trim() },
       data: {
         status: "TERMINAL_PAY_DISBURSED",
         disbursedAt: new Date(),
@@ -244,7 +262,7 @@ export async function disburseTerminalBenefit(
       data: {
         action: "DISBURSE_TERMINAL_BENEFIT",
         entity: "ClearanceRecord",
-        entityId: clearanceId,
+        entityId: clearanceId.trim(),
         changes: {
           netTerminalPay: Number(existing.netTerminalPay),
           approvedBy,
@@ -267,8 +285,12 @@ export async function deleteClearanceRecord(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid clearance ID is required." };
+    }
+
     const existing = await prisma.clearanceRecord.findUnique({
-      where: { id },
+      where: { id: id.trim() },
       select: { id: true, clearanceNo: true, employeeId: true },
     });
 

@@ -2,26 +2,31 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  LogFuelTransactionSchema,
+  UpdateDriverStatusSchema,
+} from "@/lib/validation";
 
 export async function logFuelTransaction(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const vehicleId = formData.get("vehicleId") as string;
-    const driverId = formData.get("driverId") as string;
-    const provider = (formData.get("provider") as string)?.trim() || "National Oil Ethiopia (NOC)";
-    const voucherNumber = (formData.get("voucherNumber") as string)?.trim() || "NOC-VOUCHER";
-    const litersStr = formData.get("liters") as string;
-    const pricePerLiterStr = formData.get("pricePerLiter") as string;
-    const odometerStr = formData.get("odometer") as string;
-    const fuelType = (formData.get("fuelType") as string) || "DIESEL_AGO";
-
-    if (!vehicleId || !driverId || !litersStr) {
-      return { success: false, message: "Vehicle, driver, and fuel volume are required." };
+    const validation = validateFormData(LogFuelTransactionSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
 
-    const liters = parseFloat(litersStr);
-    const pricePerLiter = pricePerLiterStr ? parseFloat(pricePerLiterStr) : 105.5; // ETB / liter market baseline
-    const totalCost = liters * pricePerLiter;
-    const odometer = odometerStr ? parseInt(odometerStr, 10) : null;
+    const {
+      vehicleId,
+      driverId,
+      provider = "National Oil Ethiopia (NOC)",
+      voucherNumber = "NOC-VOUCHER",
+      liters,
+      pricePerLiter = 105.5,
+      odometer = 0,
+      fuelType = "DIESEL_AGO",
+    } = validation.data;
+
+    const totalCost = liters * (pricePerLiter || 105.5);
 
     const vehicle = await prisma.vehicle.findUnique({
       where: { id: vehicleId },
@@ -79,12 +84,12 @@ export async function logFuelTransaction(formData: FormData): Promise<{ success:
 
 export async function updateDriverStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const driverId = formData.get("driverId") as string;
-    const status = formData.get("status") as string;
-
-    if (!driverId || !status) {
-      return { success: false, message: "Driver ID and status are required." };
+    const validation = validateFormData(UpdateDriverStatusSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+
+    const { driverId, status } = validation.data;
 
     const driver = await prisma.driver.update({
       where: { id: driverId },
@@ -114,11 +119,12 @@ export async function updateDriverStatus(formData: FormData): Promise<{ success:
 
 export async function updateVehicleStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const vehicleId = formData.get("vehicleId") as string;
-    const status = formData.get("status") as string;
+    const vehicleId = (formData.get("vehicleId") as string)?.trim();
+    const status = (formData.get("status") as string)?.trim();
 
-    if (!vehicleId || !status) {
-      return { success: false, message: "Vehicle ID and status are required." };
+    const validStatuses = ["AVAILABLE", "ON_TRIP", "MAINTENANCE", "RETIRED"];
+    if (!vehicleId || !status || !validStatuses.includes(status)) {
+      return { success: false, message: `Valid Vehicle ID and status (${validStatuses.join(", ")}) are required.` };
     }
 
     const vehicle = await prisma.vehicle.update({

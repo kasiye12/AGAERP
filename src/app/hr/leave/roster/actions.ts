@@ -7,6 +7,13 @@ import {
   generateRosterNumber,
   STAGGERED_LEAVE_BATCHES,
 } from "@/lib/statutoryLeaveRoster";
+import {
+  validateInput,
+  validateFormData,
+  CreateLeaveRosterSchema,
+  PostponeAnnualLeaveSchema,
+  EndorseRosterSchema,
+} from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -20,31 +27,26 @@ export async function createLeaveRosterEntry(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; rosterNo?: string }> {
   try {
-    const employeeId = (formData.get("employeeId") as string)?.trim();
-    const projectId = (formData.get("projectId") as string)?.trim() || null;
-    const calendarYear = parseInt(String(formData.get("calendarYear")), 10) || new Date().getFullYear();
-    const calendarYearEth = (formData.get("calendarYearEth") as string)?.trim() || "2016/2017 ዓ.ም";
-    const staggeredBatch = (formData.get("staggeredBatch") as string)?.trim() || "BATCH_Q1";
-    const scheduledStartStr = (formData.get("scheduledStart") as string)?.trim();
-    const scheduledEndStr = (formData.get("scheduledEnd") as string)?.trim();
-    const reliefEmployeeId = (formData.get("reliefEmployeeId") as string)?.trim() || null;
-    const handoverPlan = (formData.get("handoverPlan") as string)?.trim() || null;
-    const supervisorName = (formData.get("supervisorName") as string)?.trim() || null;
-
-    if (!employeeId || !scheduledStartStr || !scheduledEndStr) {
-      return { success: false, message: "Employee, start date, and end date are mandatory." };
+    const vResult = validateFormData(CreateLeaveRosterSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      employeeId,
+      projectId,
+      calendarYear,
+      calendarYearEth,
+      staggeredBatch,
+      scheduledStart: scheduledStartStr,
+      scheduledEnd: scheduledEndStr,
+      reliefEmployeeId,
+      handoverPlan,
+      supervisorName,
+    } = vResult.data;
 
     const scheduledStart = new Date(scheduledStartStr);
     const scheduledEnd = new Date(scheduledEndStr);
-
-    if (isNaN(scheduledStart.getTime()) || isNaN(scheduledEnd.getTime())) {
-      return { success: false, message: "Invalid date format." };
-    }
-
-    if (scheduledEnd < scheduledStart) {
-      return { success: false, message: "Vacation end date cannot precede start date." };
-    }
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -94,7 +96,7 @@ export async function createLeaveRosterEntry(
         employeeId,
         projectId,
         calendarYear,
-        calendarYearEth,
+        calendarYearEth: calendarYearEth || "2016/2017 ዓ.ም",
         department: employee.department,
         hireDateSnapshot: employee.hireDate,
         tenureYears: entitlement.tenureYears,
@@ -103,7 +105,7 @@ export async function createLeaveRosterEntry(
         statutoryDays: entitlement.statutoryDays,
         carriedOverDays: 0,
         totalEntitlementDays: entitlement.totalEntitlementDays,
-        staggeredBatch,
+        staggeredBatch: staggeredBatch ?? undefined,
         scheduledStart,
         scheduledEnd,
         scheduledDurationDays: diffDays,
@@ -155,6 +157,17 @@ export async function postponeAnnualLeave(
   approvedBy: string = "Resident Engineer / HR Manager"
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validation = validateInput(PostponeAnnualLeaveSchema, {
+      id,
+      postponementReason,
+      postponedToDateStr,
+      postponementJustification,
+      approvedBy,
+    });
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
     const existing = await prisma.annualLeaveRoster.findUnique({
       where: { id },
       include: { employee: true },
@@ -226,6 +239,15 @@ export async function endorseRosterEntry(
   endorserName: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const validation = validateInput(EndorseRosterSchema, {
+      id,
+      status,
+      endorserName,
+    });
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
     const existing = await prisma.annualLeaveRoster.findUnique({
       where: { id },
     });
@@ -276,8 +298,12 @@ export async function deleteRosterEntry(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid roster entry ID is required." };
+    }
+
     const existing = await prisma.annualLeaveRoster.findUnique({
-      where: { id },
+      where: { id: id.trim() },
     });
 
     if (!existing) {
@@ -289,7 +315,7 @@ export async function deleteRosterEntry(
     }
 
     await prisma.annualLeaveRoster.delete({
-      where: { id },
+      where: { id: id.trim() },
     });
 
     await prisma.auditLog.create({
@@ -326,6 +352,9 @@ export async function autoGenerateDepartmentRoster(
   calendarYearEth: string = "2016/2017 ዓ.ም"
 ): Promise<{ success: boolean; message: string; count: number }> {
   try {
+    if (!department || typeof department !== "string" || !department.trim()) {
+      return { success: false, count: 0, message: "Valid department is required." };
+    }
     const employees = await prisma.employee.findMany({
       where: {
         status: { in: ["ACTIVE", "ON_LEAVE"] },

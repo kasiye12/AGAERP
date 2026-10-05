@@ -2,21 +2,16 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { validateFormData, OpenLetterOfCreditSchema } from "@/lib/validation";
 
 export async function openLetterOfCredit(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const lcNumber = (formData.get("lcNumber") as string)?.trim().toUpperCase();
-    const bankName = (formData.get("bankName") as string)?.trim();
-    const amountStr = formData.get("amount") as string;
-    const currency = (formData.get("currency") as string) || "USD";
-    const issueDateStr = formData.get("issueDate") as string;
-    const expiryDateStr = formData.get("expiryDate") as string;
-
-    if (!lcNumber || !bankName || !amountStr || !issueDateStr || !expiryDateStr) {
-      return { success: false, message: "Please fill in all mandatory Letter of Credit fields." };
+    const vResult = validateFormData(OpenLetterOfCreditSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
 
-    const amount = parseFloat(amountStr);
+    const { lcNumber, bankName, amount, currency, issueDate: issueDateStr, expiryDate: expiryDateStr } = vResult.data;
     const issueDate = new Date(issueDateStr);
     const expiryDate = new Date(expiryDateStr);
 

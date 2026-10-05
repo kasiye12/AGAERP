@@ -7,6 +7,7 @@ import {
   calculateRegularHourlyRate,
   generateTimesheetNumber,
 } from "@/lib/statutoryOvertime";
+import { validateFormData, RecordMonthlyTimesheetSchema } from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -20,34 +21,34 @@ export async function recordMonthlyTimesheet(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; timesheetNo?: string }> {
   try {
-    const employeeId = (formData.get("employeeId") as string)?.trim();
-    const projectId = (formData.get("projectId") as string)?.trim() || null;
-    const month = parseInt((formData.get("month") as string) || "8", 10);
-    const year = parseInt((formData.get("year") as string) || "2024", 10);
-    const periodName =
-      (formData.get("periodName") as string)?.trim() ||
-      `Month ${month} / ${year}`;
-
-    const scheduledDays = parseInt((formData.get("scheduledDays") as string) || "26", 10);
-    const daysPresent = parseInt((formData.get("daysPresent") as string) || "26", 10);
-    const daysOnLeave = parseInt((formData.get("daysOnLeave") as string) || "0", 10);
-    const daysAbsent = parseInt((formData.get("daysAbsent") as string) || "0", 10);
-    const regularHours = parseFloat((formData.get("regularHours") as string) || "208.0");
-
-    const dayOtHours = parseFloat((formData.get("dayOtHours") as string) || "0");
-    const nightOtHours = parseFloat((formData.get("nightOtHours") as string) || "0");
-    const restDayOtHours = parseFloat((formData.get("restDayOtHours") as string) || "0");
-    const holidayOtHours = parseFloat((formData.get("holidayOtHours") as string) || "0");
-
-    const workLocation = (formData.get("workLocation") as string)?.trim() || null;
-    const dutyDescription = (formData.get("dutyDescription") as string)?.trim() || null;
-    const timekeeperName = (formData.get("timekeeperName") as string)?.trim() || "Site Attendance Clerk";
-    const supervisorName = (formData.get("supervisorName") as string)?.trim() || "Resident Project Engineer";
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!employeeId) {
-      return { success: false, message: "Employee selection is required." };
+    const vResult = validateFormData(RecordMonthlyTimesheetSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      employeeId,
+      projectId,
+      month,
+      year,
+      periodName: inputPeriodName,
+      scheduledDays,
+      daysPresent,
+      daysOnLeave,
+      daysAbsent,
+      regularHours,
+      dayOtHours,
+      nightOtHours,
+      restDayOtHours,
+      holidayOtHours,
+      workLocation,
+      dutyDescription,
+      timekeeperName,
+      supervisorName,
+      remarks,
+    } = vResult.data;
+
+    const periodName = inputPeriodName || `Month ${month} / ${year}`;
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -188,8 +189,12 @@ export async function syncTimesheetToMonthlyPayroll(
   timesheetId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!timesheetId || typeof timesheetId !== "string" || !timesheetId.trim()) {
+      return { success: false, message: "Valid timesheet ID is required." };
+    }
+
     const timesheet = await prisma.timeSheet.findUnique({
-      where: { id: timesheetId },
+      where: { id: timesheetId.trim() },
       include: { employee: true },
     });
 
@@ -306,8 +311,12 @@ export async function deleteTimesheet(
   timesheetId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!timesheetId || typeof timesheetId !== "string" || !timesheetId.trim()) {
+      return { success: false, message: "Valid timesheet ID is required." };
+    }
+
     const timesheet = await prisma.timeSheet.findUnique({
-      where: { id: timesheetId },
+      where: { id: timesheetId.trim() },
       include: { employee: true },
     });
 

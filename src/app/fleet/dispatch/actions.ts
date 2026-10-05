@@ -2,19 +2,29 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateDispatchRequestSchema,
+  CompleteTripSchema,
+  RegisterVehicleSchema,
+  RegisterDriverSchema,
+} from "@/lib/validation";
 
 export async function createDispatchRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const vehicleId = formData.get("vehicleId") as string;
-    const driverId = formData.get("driverId") as string;
-    const projectId = (formData.get("projectId") as string) || null;
-    const destination = formData.get("destination") as string;
-    const purpose = formData.get("purpose") as string;
-    const departureTimeStr = formData.get("departureTime") as string;
-
-    if (!vehicleId || !driverId || !destination || !purpose) {
-      return { success: false, message: "Please fill in all mandatory dispatch fields." };
+    const validation = validateFormData(CreateDispatchRequestSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+
+    const {
+      vehicleId,
+      driverId,
+      projectId,
+      destination,
+      purpose,
+      departureTime: departureTimeStr,
+    } = validation.data;
 
     const departureTime = departureTimeStr ? new Date(departureTimeStr) : new Date();
 
@@ -65,17 +75,18 @@ export async function createDispatchRequest(formData: FormData): Promise<{ succe
 
 export async function completeTrip(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const tripId = formData.get("tripId") as string;
-    const mileageStr = formData.get("mileage") as string;
-    const fuelConsumedStr = formData.get("fuelConsumed") as string;
-    const arrivalTimeStr = formData.get("arrivalTime") as string;
-
-    if (!tripId) {
-      return { success: false, message: "Missing trip ID." };
+    const validation = validateFormData(CompleteTripSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
 
-    const mileage = mileageStr ? parseInt(mileageStr, 10) : null;
-    const fuelConsumed = fuelConsumedStr ? parseFloat(fuelConsumedStr) : null;
+    const {
+      tripId,
+      mileage,
+      fuelConsumed,
+      arrivalTime: arrivalTimeStr,
+    } = validation.data;
+
     const arrivalTime = arrivalTimeStr ? new Date(arrivalTimeStr) : new Date();
 
     const trip = await prisma.tripLog.findUnique({
@@ -92,8 +103,8 @@ export async function completeTrip(formData: FormData): Promise<{ success: boole
       where: { id: tripId },
       data: {
         arrivalTime,
-        mileage,
-        fuelConsumed,
+        mileage: mileage != null ? mileage : null,
+        fuelConsumed: fuelConsumed != null ? fuelConsumed : null,
       },
     });
 
@@ -128,16 +139,12 @@ export async function completeTrip(formData: FormData): Promise<{ success: boole
 
 export async function registerVehicle(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const plateNumber = (formData.get("plateNumber") as string)?.trim().toUpperCase();
-    const make = (formData.get("make") as string)?.trim();
-    const model = (formData.get("model") as string)?.trim();
-    const yearStr = formData.get("year") as string;
-
-    if (!plateNumber || !make || !model || !yearStr) {
-      return { success: false, message: "Missing required vehicle parameters." };
+    const validation = validateFormData(RegisterVehicleSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
 
-    const year = parseInt(yearStr, 10);
+    const { plateNumber, make, model, year } = validation.data;
 
     const vehicle = await prisma.vehicle.create({
       data: {
@@ -168,13 +175,12 @@ export async function registerVehicle(formData: FormData): Promise<{ success: bo
 
 export async function registerDriver(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    const firstName = (formData.get("firstName") as string)?.trim();
-    const lastName = (formData.get("lastName") as string)?.trim();
-    const licenseNumber = (formData.get("licenseNumber") as string)?.trim().toUpperCase();
-
-    if (!firstName || !lastName || !licenseNumber) {
-      return { success: false, message: "Missing required driver fields." };
+    const validation = validateFormData(RegisterDriverSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+
+    const { firstName, lastName, licenseNumber } = validation.data;
 
     const driver = await prisma.driver.create({
       data: {

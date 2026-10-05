@@ -2,21 +2,21 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  RegisterEquipmentSchema,
+  UpdateEquipmentSchema,
+} from "@/lib/validation";
 
 export async function registerEquipment(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const equipmentCode = (formData.get("equipmentCode") as string)?.trim();
-    const name = (formData.get("name") as string)?.trim();
-    const category = (formData.get("category") as string) || "Heavy Earthmoving";
-    const plateNumber = (formData.get("plateNumber") as string)?.trim() || null;
-    const purchaseDateStr = formData.get("purchaseDate") as string;
-    const status = (formData.get("status") as string) || "AVAILABLE";
-
-    if (!equipmentCode || !name) {
-      return { success: false, message: "Equipment code and name are required." };
+    const validation = validateFormData(RegisterEquipmentSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { equipmentCode, name, category, plateNumber, purchaseDate: purchaseDateStr, status } = validation.data;
 
     const existing = await prisma.equipment.findUnique({
       where: { equipmentCode },
@@ -36,7 +36,7 @@ export async function registerEquipment(
         equipmentCode,
         name,
         category,
-        plateNumber,
+        plateNumber: plateNumber || null,
         purchaseDate,
         status,
       },
@@ -78,15 +78,15 @@ export async function updateEquipment(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const name = (formData.get("name") as string)?.trim();
-    const category = (formData.get("category") as string) || "Heavy Earthmoving";
-    const plateNumber = (formData.get("plateNumber") as string)?.trim() || null;
-    const purchaseDateStr = formData.get("purchaseDate") as string;
-    const status = (formData.get("status") as string) || "AVAILABLE";
-
-    if (!name) {
-      return { success: false, message: "Equipment name is required." };
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Equipment ID is required." };
     }
+
+    const validation = validateFormData(UpdateEquipmentSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+    const { name, category, plateNumber, purchaseDate: purchaseDateStr, status } = validation.data;
 
     const purchaseDate = purchaseDateStr ? new Date(purchaseDateStr) : null;
 
@@ -94,8 +94,8 @@ export async function updateEquipment(
       where: { id },
       data: {
         name,
-        category,
-        plateNumber,
+        category: category || "Heavy Earthmoving",
+        plateNumber: plateNumber || null,
         purchaseDate,
         status,
       },
@@ -136,6 +136,15 @@ export async function updateEquipmentStatus(
   newStatus: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id) {
+      return { success: false, message: "Equipment ID is required." };
+    }
+
+    const validStatuses = ["AVAILABLE", "DEPLOYED", "MAINTENANCE", "RETIRED", "IDLE"];
+    if (!validStatuses.includes(newStatus)) {
+      return { success: false, message: `Invalid status: must be one of ${validStatuses.join(", ")}.` };
+    }
+
     const eq = await prisma.equipment.findUnique({
       where: { id },
       select: { equipmentCode: true, status: true },
@@ -182,6 +191,10 @@ export async function deleteEquipment(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Equipment ID is required." };
+    }
+
     const eq = await prisma.equipment.findUnique({
       where: { id },
       include: {

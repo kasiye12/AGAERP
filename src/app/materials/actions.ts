@@ -2,6 +2,11 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import {
+  validateFormData,
+  CreateMaterialItemSchema,
+  UpdateMaterialItemSchema,
+} from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -15,18 +20,24 @@ export async function createMaterialItem(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; materialId?: string }> {
   try {
-    const code = (formData.get("code") as string)?.trim().toUpperCase();
-    const name = (formData.get("name") as string)?.trim();
-    const category = (formData.get("category") as string)?.trim() || "Construction";
-    const uom = (formData.get("uom") as string)?.trim() || "Piece";
-    const unitCostStr = formData.get("unitCost") as string;
-    const storeId = (formData.get("storeId") as string)?.trim() || null;
-    const initialQtyStr = formData.get("initialQuantity") as string;
-    const reorderLevelStr = formData.get("reorderLevel") as string;
-
-    if (!code || !name) {
-      return { success: false, message: "Material Code and Name are mandatory." };
+    const validation = validateFormData(CreateMaterialItemSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const {
+      code,
+      name,
+      category,
+      uom,
+      unitCost: rawUnitCost,
+      storeId,
+      initialQuantity: rawInitialQty,
+      reorderLevel: rawReorderLevel,
+    } = validation.data;
+
+    const unitCost = rawUnitCost || 0;
+    const initialQty = rawInitialQty || 0;
+    const reorderLevel = rawReorderLevel || 0;
 
     const existing = await prisma.materialItem.findUnique({
       where: { code },
@@ -39,17 +50,13 @@ export async function createMaterialItem(
       };
     }
 
-    const unitCost = parseFloat(unitCostStr) || 0;
-    const initialQty = parseFloat(initialQtyStr) || 0;
-    const reorderLevel = parseFloat(reorderLevelStr) || 0;
-
     const result = await prisma.$transaction(async (tx) => {
       const item = await tx.materialItem.create({
         data: {
           code,
           name,
-          category,
-          uom,
+          category: category || "Construction",
+          uom: uom || "Piece",
           unitCost,
         },
       });
@@ -114,16 +121,11 @@ export async function updateMaterialItem(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const id = formData.get("id") as string;
-    const code = (formData.get("code") as string)?.trim().toUpperCase();
-    const name = (formData.get("name") as string)?.trim();
-    const category = (formData.get("category") as string)?.trim() || "Construction";
-    const uom = (formData.get("uom") as string)?.trim() || "Piece";
-    const unitCostStr = formData.get("unitCost") as string;
-
-    if (!id || !code || !name) {
-      return { success: false, message: "Required fields cannot be empty." };
+    const validation = validateFormData(UpdateMaterialItemSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
     }
+    const { id, code, name, category, uom, unitCost } = validation.data;
 
     const existing = await prisma.materialItem.findUnique({
       where: { code },
@@ -136,16 +138,14 @@ export async function updateMaterialItem(
       };
     }
 
-    const unitCost = parseFloat(unitCostStr) || 0;
-
     const item = await prisma.materialItem.update({
       where: { id },
       data: {
         code,
         name,
-        category,
-        uom,
-        unitCost,
+        category: category || "Construction",
+        uom: uom || "Piece",
+        unitCost: unitCost || 0,
       },
     });
 
@@ -177,6 +177,10 @@ export async function deleteMaterialItem(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Material ID is required." };
+    }
+
     // Check if referenced in purchase order lines or requests
     const [poCount, reqCount] = await Promise.all([
       prisma.purchaseOrderLine.count({ where: { materialId: id } }),

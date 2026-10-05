@@ -7,6 +7,7 @@ import {
   generateIncidentNumber,
   INCIDENT_SEVERITY_LEVELS,
 } from "@/lib/statutorySafety";
+import { validateFormData, RecordSafetyIncidentSchema } from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -20,40 +21,35 @@ export async function recordSafetyIncident(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; incidentNo?: string }> {
   try {
-    const employeeId = (formData.get("employeeId") as string)?.trim();
-    const projectId = (formData.get("projectId") as string)?.trim() || null;
-    const incidentDateStr = (formData.get("incidentDate") as string)?.trim();
-    const incidentDateEth = (formData.get("incidentDateEth") as string)?.trim() || "18/01/2016 ዓ.ም";
-    const timeOfDay = (formData.get("timeOfDay") as string)?.trim() || "10:30 AM";
-    const exactLocation = (formData.get("exactLocation") as string)?.trim();
-    const shiftType = (formData.get("shiftType") as string)?.trim() || "DAY";
-
-    const severity = (formData.get("severity") as string)?.trim() || "FIRST_AID";
-    const injuryNature = (formData.get("injuryNature") as string)?.trim() || "NONE_NEAR_MISS";
-    const bodyPartAffected = (formData.get("bodyPartAffected") as string)?.trim() || "NONE";
-
-    const incidentDescription = (formData.get("incidentDescription") as string)?.trim();
-    const immediateCauses = (formData.get("immediateCauses") as string)?.trim() || "UNSAFE_ACT";
-    const rootCauses = (formData.get("rootCauses") as string)?.trim() || "SUPERVISORY_LAPSE";
-    const correctiveActions = (formData.get("correctiveActions") as string)?.trim() || "Site safety inspection enforced.";
-    const preventativeMeasures = (formData.get("preventativeMeasures") as string)?.trim() || "Tool-box briefing conducted.";
-
-    const treatingHospital = (formData.get("treatingHospital") as string)?.trim() || null;
-    const attendingPhysician = (formData.get("attendingPhysician") as string)?.trim() || null;
-    const medicalCertificateNo = (formData.get("medicalCertificateNo") as string)?.trim() || null;
-
-    const disabilityPercentageRaw = formData.get("disabilityPercentage");
-    const disabilityPercentage = disabilityPercentageRaw ? Number(disabilityPercentageRaw) : 0;
-
-    const lostWorkDaysRaw = formData.get("lostWorkDays");
-    const lostWorkDays = lostWorkDaysRaw ? parseInt(String(lostWorkDaysRaw), 10) : 0;
-
-    const safetyOfficerName = (formData.get("safetyOfficerName") as string)?.trim() || "Safety Inspector";
-    const residentEngineerName = (formData.get("residentEngineerName") as string)?.trim() || "Resident Project Engineer";
-
-    if (!employeeId || !incidentDateStr || !exactLocation || !incidentDescription) {
-      return { success: false, message: "Employee, incident date, exact location, and description are mandatory." };
+    const vResult = validateFormData(RecordSafetyIncidentSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
     }
+
+    const {
+      employeeId,
+      projectId,
+      incidentDate: incidentDateStr,
+      incidentDateEth,
+      timeOfDay,
+      exactLocation,
+      shiftType,
+      severity,
+      injuryNature,
+      bodyPartAffected,
+      incidentDescription,
+      immediateCauses,
+      rootCauses,
+      correctiveActions,
+      preventativeMeasures,
+      treatingHospital,
+      attendingPhysician,
+      medicalCertificateNo,
+      disabilityPercentage,
+      lostWorkDays,
+      safetyOfficerName,
+      residentEngineerName,
+    } = vResult.data;
 
     const incidentDate = new Date(incidentDateStr);
     if (isNaN(incidentDate.getTime())) {
