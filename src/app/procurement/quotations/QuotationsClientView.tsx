@@ -149,12 +149,23 @@ export function QuotationsClientView({
           </p>
         </div>
 
-        <button
-          onClick={() => setIsNewModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-purple-600/20 whitespace-nowrap"
-        >
-          <span>＋</span> Record Supplier Bid / Quote
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/procurement/quotations/reports/quotation-analysis"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition-colors shadow-sm"
+            title="Official Quotation Analysis Sheet Engine (OF/TNT/PRO/002)"
+          >
+            <span>🖨️</span>
+            <span>Official QAS Report (OF-002)</span>
+          </Link>
+
+          <button
+            onClick={() => setIsNewModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-purple-600/20 whitespace-nowrap"
+          >
+            <span>＋</span> Record Supplier Bid / Quote
+          </button>
+        </div>
       </div>
 
       {/* Metrics Row */}
@@ -181,6 +192,35 @@ export function QuotationsClientView({
           <div className="text-xs font-medium text-slate-400">Admin Tax Types</div>
           <div className="text-2xl font-bold text-purple-400 mt-1">{taxConfigs.length}</div>
           <div className="text-[11px] text-purple-400 mt-1">VAT, TOT, Withholding rules</div>
+        </div>
+      </div>
+
+      {/* Official Quotation Analysis Sheet (QAS) Banner */}
+      <div className="bg-gradient-to-r from-purple-950 via-slate-900 to-indigo-950 text-white p-5 rounded-2xl shadow-sm border border-purple-900/50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="bg-amber-400 text-purple-950 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded font-mono">
+              PPPA &amp; ISO 9001:2015
+            </span>
+            <span className="text-xs font-bold text-purple-200 uppercase tracking-wider">
+              Official Bid Evaluation &amp; Quotation Analysis Suite
+            </span>
+          </div>
+          <h2 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
+            የዋጋ ማወዳደሪያ ሠንጠረዥ • Quotation Analysis Sheet (OF/TNT/PRO/002)
+          </h2>
+          <p className="text-xs text-purple-200/80 max-w-2xl">
+            Compliant 3-column ISO bounded corporate analysis engine featuring multi-vendor comparative pricing, 40/40/20 multi-criteria scoring, statutory Ethiopian tax computation, and 4-tier procurement evaluation committee award minutes.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/procurement/quotations/reports/quotation-analysis"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl transition shadow-sm"
+          >
+            <span>🖨️</span>
+            <span>Open QAS Engine</span>
+          </Link>
         </div>
       </div>
 
@@ -215,7 +255,15 @@ export function QuotationsClientView({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/procurement/quotations/reports/quotation-analysis?prId=${prId}`}
+                      className="px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
+                      title="Print Official Document OF/TNT/PRO/002 for this Tender"
+                    >
+                      <span>🖨️</span> Print QAS (OF-002)
+                    </Link>
+
                     <button
                       onClick={() => openComparisonMatrix(prId)}
                       className="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/30 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"

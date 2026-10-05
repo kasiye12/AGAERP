@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { createQuotation, evaluateAndAwardQuotation } from "./actions";
 import { formatETB } from "@/lib/statutoryTaxes";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 interface PRSummaryOpt {
   id: string;
@@ -59,6 +60,42 @@ export function NewQuotationModal({
   const selectedPR = purchaseRequisitions.find((p) => p.id === selectedPrId);
   const selectedTax = taxConfigs.find((t) => t.id === selectedTaxConfigId);
   const taxRate = selectedTax ? selectedTax.rate : 15.0;
+
+  const prOptions: SelectOption[] = useMemo(
+    () =>
+      purchaseRequisitions.map((pr) => ({
+        value: pr.id,
+        label: pr.prNumber,
+        subLabel: `Project: ${pr.projectName || "Central Headquarters"}`,
+        badge: `${pr.items.length} line(s)`,
+        badgeColor: "blue" as const,
+      })),
+    [purchaseRequisitions]
+  );
+
+  const supplierOptions: SelectOption[] = useMemo(
+    () =>
+      suppliers.map((s) => ({
+        value: s.id,
+        label: s.name,
+        subLabel: `TIN: ${s.tinNumber || "Verified"}`,
+        badge: s.supplierCode,
+        badgeColor: "emerald" as const,
+      })),
+    [suppliers]
+  );
+
+  const taxConfigOptions: SelectOption[] = useMemo(
+    () =>
+      taxConfigs.map((t) => ({
+        value: t.id,
+        label: t.name,
+        subLabel: `Type: ${t.taxType.replace(/_/g, " ")}`,
+        badge: `${t.rate}%`,
+        badgeColor: "purple" as const,
+      })),
+    [taxConfigs]
+  );
 
   const [lines, setLines] = useState<Array<{
     materialId: string;
@@ -185,36 +222,28 @@ export function NewQuotationModal({
               <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Purchase Requisition (PR) <span className="text-rose-400">*</span>
               </label>
-              <select
+              <SearchableSelect
+                options={prOptions}
                 value={selectedPrId}
-                onChange={(e) => handlePrChange(e.target.value)}
-                required
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono"
-              >
-                {purchaseRequisitions.map((pr) => (
-                  <option key={pr.id} value={pr.id}>
-                    {pr.prNumber} ({pr.projectName || "Central"})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => handlePrChange(val)}
+                placeholder="Select Purchase Requisition..."
+                className="w-full"
+                buttonClassName="py-2 text-xs bg-slate-950 border-slate-800"
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Bidding Supplier <span className="text-rose-400">*</span>
               </label>
-              <select
+              <SearchableSelect
+                options={supplierOptions}
                 value={selectedSupplierId}
-                onChange={(e) => setSelectedSupplierId(e.target.value)}
-                required
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-medium"
-              >
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.supplierCode})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSelectedSupplierId(val)}
+                placeholder="Select Bidding Supplier..."
+                className="w-full"
+                buttonClassName="py-2 text-xs bg-slate-950 border-slate-800"
+              />
             </div>
           </div>
 
@@ -267,18 +296,15 @@ export function NewQuotationModal({
               </p>
             </div>
 
-            <div className="w-56">
-              <select
+            <div className="w-64">
+              <SearchableSelect
+                options={taxConfigOptions}
                 value={selectedTaxConfigId}
-                onChange={(e) => setSelectedTaxConfigId(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500 font-medium"
-              >
-                {taxConfigs.map((tax) => (
-                  <option key={tax.id} value={tax.id}>
-                    {tax.name} ({tax.rate}%)
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSelectedTaxConfigId(val)}
+                placeholder="Select Tax Schedule..."
+                className="w-full"
+                buttonClassName="py-1.5 text-xs bg-slate-900 border-slate-700"
+              />
             </div>
           </div>
 
