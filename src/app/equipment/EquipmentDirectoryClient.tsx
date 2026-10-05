@@ -82,6 +82,45 @@ export interface SerializedEquipment {
   } | null;
   deploymentsCount: number;
   jobCardsCount: number;
+  // EAMD Maintenance Extensions
+  activeBreakdown?: {
+    id: string;
+    downDate: string;
+    reasonOfDown: string;
+    actionTaken: string;
+    location: string;
+    repairStatus: string;
+  } | null;
+  latestMaintenanceReq?: {
+    id: string;
+    workOrderNo: string;
+    requisitionDate: string;
+    requiredMaintenance: string;
+    status: string;
+  } | null;
+  latestExternalOrder?: {
+    id: string;
+    orderNo: string;
+    outsourceGarageName: string | null;
+    maintenanceScope: string;
+    estimatedCost: number;
+    status: string;
+  } | null;
+  pmSchedule?: {
+    id: string;
+    serviceStatus: string;
+    lastServiceReading: number;
+    lastServiceType: string | null;
+    nextServiceReading: number;
+    nextServiceType: string | null;
+    currentReading: number;
+    remainingReading: number;
+    location: string | null;
+  } | null;
+  breakdownReportsCount?: number;
+  maintenanceReqsCount?: number;
+  externalOrdersCount?: number;
+  sparePartExpensesCount?: number;
 }
 
 interface EquipmentDirectoryClientProps {
@@ -109,7 +148,31 @@ export default function EquipmentDirectoryClient({
     const hiredInCount = equipmentList.filter((e) => e.ownershipRole === "HIRED_IN").length;
     const hiredOutCount = equipmentList.filter((e) => e.ownershipRole === "HIRED_OUT").length;
 
-    return { total, deployed, available, maintenance, mobilizationRate, ownedCount, hiredInCount, hiredOutCount };
+    const eamdDownCount = equipmentList.filter(
+      (e) => e.activeBreakdown && e.activeBreakdown.repairStatus.toUpperCase() !== "REPAIRED"
+    ).length;
+    const pmAlertCount = equipmentList.filter(
+      (e) =>
+        e.pmSchedule &&
+        (e.pmSchedule.serviceStatus === "OVERDUE" || e.pmSchedule.serviceStatus === "DUE_SOON")
+    ).length;
+    const outsourceCount = equipmentList.filter(
+      (e) => e.latestExternalOrder && e.latestExternalOrder.status !== "COMPLETED"
+    ).length;
+
+    return {
+      total,
+      deployed,
+      available,
+      maintenance,
+      mobilizationRate,
+      ownedCount,
+      hiredInCount,
+      hiredOutCount,
+      eamdDownCount,
+      pmAlertCount,
+      outsourceCount,
+    };
   }, [equipmentList]);
 
   // Extract distinct categories
@@ -133,6 +196,10 @@ export default function EquipmentDirectoryClient({
         eq.category.toLowerCase().includes(q) ||
         eq.status.toLowerCase().includes(q) ||
         eq.ownershipRole.toLowerCase().includes(q) ||
+        (eq.activeBreakdown?.reasonOfDown && eq.activeBreakdown.reasonOfDown.toLowerCase().includes(q)) ||
+        (eq.activeBreakdown?.repairStatus && eq.activeBreakdown.repairStatus.toLowerCase().includes(q)) ||
+        (eq.pmSchedule?.serviceStatus && eq.pmSchedule.serviceStatus.toLowerCase().includes(q)) ||
+        (eq.latestExternalOrder?.outsourceGarageName && eq.latestExternalOrder.outsourceGarageName.toLowerCase().includes(q)) ||
         (eq.ownershipRole === "HIRED_IN" && ("hired-in rent leased lessor vendor commercial".includes(q))) ||
         (eq.ownershipRole === "HIRED_OUT" && ("hired-out rent client subcontractor customer".includes(q))) ||
         (eq.activeRentalAgreement?.agreementNo && eq.activeRentalAgreement.agreementNo.toLowerCase().includes(q)) ||
@@ -147,7 +214,12 @@ export default function EquipmentDirectoryClient({
         (eq.latestJobCard?.mechanicName && eq.latestJobCard.mechanicName.toLowerCase().includes(q));
 
       const matchesStatus =
-        statusFilter === "ALL" || eq.status === statusFilter;
+        statusFilter === "ALL" ||
+        (statusFilter === "EAMD_DOWN"
+          ? Boolean(eq.activeBreakdown && eq.activeBreakdown.repairStatus.toUpperCase() !== "REPAIRED")
+          : statusFilter === "PM_ALERT"
+          ? Boolean(eq.pmSchedule && (eq.pmSchedule.serviceStatus === "OVERDUE" || eq.pmSchedule.serviceStatus === "DUE_SOON"))
+          : eq.status === statusFilter);
 
       const matchesCategory =
         categoryFilter === "ALL" || eq.category === categoryFilter;
@@ -276,6 +348,66 @@ export default function EquipmentDirectoryClient({
         </div>
       </div>
 
+      {/* EAMD Fleet Health & Downtime Telemetry Banner */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-900 text-white dark:bg-slate-950 border border-slate-800 shadow-md">
+        <div className="flex items-center justify-between border-b sm:border-b-0 sm:border-r border-slate-800 pb-2 sm:pb-0 sm:pr-4">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs text-rose-400 font-bold uppercase tracking-wider">
+              <AlertTriangle className="w-4 h-4" />
+              EAMD Breakdown Downtime (OF-030)
+            </div>
+            <div className="text-xl font-black font-mono mt-0.5">
+              {stats.eamdDownCount} <span className="text-xs font-normal text-slate-400">Machines Down</span>
+            </div>
+          </div>
+          <Link
+            href="/equipment/maintenance/reports/of-030"
+            className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition flex items-center gap-1 shrink-0"
+          >
+            <span>OF-030</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        <div className="flex items-center justify-between border-b sm:border-b-0 sm:border-r border-slate-800 pb-2 sm:pb-0 sm:px-4">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs text-teal-400 font-bold uppercase tracking-wider">
+              <Clock className="w-4 h-4" />
+              PM Service Schedule (OF-074)
+            </div>
+            <div className="text-xl font-black font-mono mt-0.5">
+              {stats.pmAlertCount} <span className="text-xs font-normal text-slate-400">Due / Overdue</span>
+            </div>
+          </div>
+          <Link
+            href="/equipment/maintenance/reports/of-074"
+            className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white transition flex items-center gap-1 shrink-0"
+          >
+            <span>OF-074</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        <div className="flex items-center justify-between sm:pl-4">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs text-purple-400 font-bold uppercase tracking-wider">
+              <Wrench className="w-4 h-4" />
+              EAMD Maintenance Suite
+            </div>
+            <div className="text-xs text-slate-400 mt-0.5">
+              OF-018 Work Orders &bull; OF-022 Garages &bull; OF-025 Tools
+            </div>
+          </div>
+          <Link
+            href="/equipment/maintenance"
+            className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition flex items-center gap-1 shrink-0"
+          >
+            <span>Console</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+      </div>
+
       {/* Action Toolbar & Sub-Module Shortcuts */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
@@ -284,7 +416,7 @@ export default function EquipmentDirectoryClient({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors shadow-2xs"
           >
             <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            Rental Agreements (ERA-01) & EPCs
+            Rental Agreements (ERA-01) &amp; EPCs
             <ArrowRight className="w-3 h-3 ml-0.5" />
           </Link>
           <Link
@@ -292,7 +424,7 @@ export default function EquipmentDirectoryClient({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
           >
             <MapPin className="w-3.5 h-3.5" />
-            Dispatch & Transfer Register
+            Dispatch &amp; Transfer Register
             <ArrowRight className="w-3 h-3 ml-0.5" />
           </Link>
           <Link
@@ -300,15 +432,22 @@ export default function EquipmentDirectoryClient({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors"
           >
             <Wrench className="w-3.5 h-3.5" />
-            Workshop Job Cards
+            EAMD Maintenance Hub
             <ArrowRight className="w-3 h-3 ml-0.5" />
           </Link>
           <Link
-            href="/assets"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-slate-700 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors"
+            href="/equipment/maintenance/reports/of-030"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Fixed Asset Capitalization
+            <FileText className="w-3.5 h-3.5" />
+            OF-030 Report
+          </Link>
+          <Link
+            href="/equipment/maintenance/reports/of-074"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-50 dark:bg-teal-950/30 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-colors"
+          >
+            <Clock className="w-3.5 h-3.5" />
+            OF-074 PM Matrix
           </Link>
         </div>
 
@@ -332,6 +471,8 @@ export default function EquipmentDirectoryClient({
                 { id: "AVAILABLE", label: "Available in Depot", count: stats.available },
                 { id: "DEPLOYED", label: "Deployed on Site", count: stats.deployed },
                 { id: "MAINTENANCE", label: "In Maintenance", count: stats.maintenance },
+                { id: "EAMD_DOWN", label: "EAMD Down (OF-030)", count: stats.eamdDownCount },
+                { id: "PM_ALERT", label: "PM Due / Overdue (OF-074)", count: stats.pmAlertCount },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -609,6 +750,110 @@ export default function EquipmentDirectoryClient({
                   )}
                 </div>
 
+                {/* EAMD Fleet Health & Downtime Telemetry Dossier (OF-030 / OF-074 / OF-018 / OF-022) */}
+                {(eq.activeBreakdown || eq.pmSchedule || eq.latestMaintenanceReq || eq.latestExternalOrder) && (
+                  <div className="mt-3 space-y-2">
+                    {/* Active Breakdown Alert (OF/TNT/EAMD/030) */}
+                    {eq.activeBreakdown && (
+                      <div className="p-2.5 bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900 rounded-xl space-y-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                            OF-030: Breakdown Down
+                          </span>
+                          <span className="text-[10px] font-mono font-bold uppercase bg-rose-200 dark:bg-rose-800 text-rose-800 dark:text-rose-100 px-1.5 py-0.5 rounded">
+                            {eq.activeBreakdown.repairStatus}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-rose-700 dark:text-rose-300 line-clamp-1 italic">
+                          &ldquo;{eq.activeBreakdown.reasonOfDown}&rdquo;
+                        </p>
+                        <div className="flex items-center justify-between pt-1 border-t border-rose-200/60 dark:border-rose-900/60 text-[10px] text-rose-600 dark:text-rose-400">
+                          <span>Down: {eq.activeBreakdown.downDate.split("T")[0]} ({eq.activeBreakdown.location})</span>
+                          <Link
+                            href="/equipment/maintenance/reports/of-030"
+                            className="font-bold hover:underline inline-flex items-center gap-0.5 text-rose-800 dark:text-rose-200"
+                          >
+                            OF-030 <ExternalLink className="w-2.5 h-2.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Preventive Maintenance Interval (OF/EAMD/074) */}
+                    {eq.pmSchedule && (
+                      <div
+                        className={`p-2.5 rounded-xl border space-y-1 text-[11px] ${
+                          eq.pmSchedule.remainingReading <= 0 || eq.pmSchedule.serviceStatus === "OVERDUE"
+                            ? "bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800"
+                            : "bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`font-bold flex items-center gap-1 ${
+                              eq.pmSchedule.remainingReading <= 0 || eq.pmSchedule.serviceStatus === "OVERDUE"
+                                ? "text-amber-900 dark:text-amber-200"
+                                : "text-blue-900 dark:text-blue-200"
+                            }`}
+                          >
+                            <Gauge className="w-3.5 h-3.5" />
+                            OF-074: {eq.pmSchedule.nextServiceType || "PM Service"}
+                          </span>
+                          <span
+                            className={`text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded ${
+                              eq.pmSchedule.remainingReading <= 0 || eq.pmSchedule.serviceStatus === "OVERDUE"
+                                ? "bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-100"
+                                : "bg-blue-200 dark:bg-blue-800 text-blue-900 dark:text-blue-100"
+                            }`}
+                          >
+                            {eq.pmSchedule.remainingReading <= 0
+                              ? `${Math.abs(eq.pmSchedule.remainingReading)}h OVERDUE`
+                              : `${eq.pmSchedule.remainingReading}h Rem.`}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-gray-600 dark:text-gray-300">
+                          <span>Current SMU: {eq.pmSchedule.currentReading.toLocaleString()}h</span>
+                          <span>Next: {eq.pmSchedule.nextServiceReading.toLocaleString()}h</span>
+                        </div>
+                        <div className="flex items-center justify-between pt-1 border-t border-gray-200/60 dark:border-slate-800 text-[10px]">
+                          <span className="text-gray-500">Status: {eq.pmSchedule.serviceStatus}</span>
+                          <Link
+                            href="/equipment/maintenance/reports/of-074"
+                            className="font-bold hover:underline inline-flex items-center gap-0.5 text-blue-700 dark:text-blue-300"
+                          >
+                            PM Matrix (OF-074) <ExternalLink className="w-2.5 h-2.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Requisition / Outsource badges if present */}
+                    {(eq.latestMaintenanceReq || eq.latestExternalOrder) && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {eq.latestMaintenanceReq && (
+                          <Link
+                            href="/equipment/maintenance/reports/of-018"
+                            className="text-[10px] px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 font-semibold hover:bg-emerald-100 inline-flex items-center gap-1"
+                          >
+                            <FileText className="w-2.5 h-2.5" />
+                            WO #{eq.latestMaintenanceReq.workOrderNo} ({eq.latestMaintenanceReq.status})
+                          </Link>
+                        )}
+                        {eq.latestExternalOrder && (
+                          <Link
+                            href="/equipment/maintenance/reports/of-022"
+                            className="text-[10px] px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 font-semibold hover:bg-indigo-100 inline-flex items-center gap-1"
+                          >
+                            <Truck className="w-2.5 h-2.5" />
+                            Outsource #{eq.latestExternalOrder.orderNo}
+                          </Link>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Active Commercial Rental Agreement Dossier */}
                 {eq.activeRentalAgreement && (
                   <div className="mt-3 p-3 bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/60 rounded-xl space-y-2">
@@ -738,6 +983,9 @@ export default function EquipmentDirectoryClient({
                     Active Deployment / Location
                   </th>
                   <th scope="col" className="px-3 py-3.5 text-left">
+                    EAMD Downtime & PM
+                  </th>
+                  <th scope="col" className="px-3 py-3.5 text-left">
                     Latest Service
                   </th>
                   <th scope="col" className="relative py-3.5 pl-3 pr-4 sm:pr-6 text-right">
@@ -847,6 +1095,62 @@ export default function EquipmentDirectoryClient({
                           Central Storage Yard
                         </div>
                       )}
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <div className="space-y-1">
+                        {eq.activeBreakdown ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                            <Link
+                              href="/equipment/maintenance/reports/of-030"
+                              className="text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:underline"
+                            >
+                              OF-030: DOWN
+                            </Link>
+                            <span className="text-[9px] uppercase px-1 py-0.2 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 font-semibold">
+                              {eq.activeBreakdown.repairStatus}
+                            </span>
+                          </div>
+                        ) : null}
+
+                        {eq.pmSchedule ? (
+                          <div className="flex items-center gap-1">
+                            <Gauge className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+                            <Link
+                              href="/equipment/maintenance/reports/of-074"
+                              className="text-[10px] font-medium text-gray-700 dark:text-slate-300 hover:underline"
+                            >
+                              {eq.pmSchedule.nextServiceType || "PM"}:{" "}
+                              <span
+                                className={`font-mono font-bold ${
+                                  eq.pmSchedule.remainingReading <= 0
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : eq.pmSchedule.remainingReading <= 50
+                                    ? "text-amber-600 dark:text-amber-400"
+                                    : "text-emerald-600 dark:text-emerald-400"
+                                }`}
+                              >
+                                {eq.pmSchedule.remainingReading <= 0
+                                  ? `${Math.abs(eq.pmSchedule.remainingReading)}h OVERDUE`
+                                  : `${eq.pmSchedule.remainingReading}h left`}
+                              </span>
+                            </Link>
+                          </div>
+                        ) : null}
+
+                        {!eq.activeBreakdown && !eq.pmSchedule && (
+                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" /> EAMD Normal
+                          </span>
+                        )}
+
+                        {eq.latestMaintenanceReq && (
+                          <div className="text-[9px] text-gray-500 font-mono">
+                            WO: {eq.latestMaintenanceReq.workOrderNo} ({eq.latestMaintenanceReq.status})
+                          </div>
+                        )}
+                      </div>
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-3">

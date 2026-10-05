@@ -4,38 +4,79 @@ import EquipmentDirectoryClient, { SerializedEquipment } from "./EquipmentDirect
 export const dynamic = "force-dynamic";
 
 export default async function EquipmentPage() {
-  const equipments = await prisma.equipment.findMany({
-    orderBy: {
-      equipmentCode: "asc",
-    },
-    include: {
-      deployments: {
-        orderBy: { deployDate: "desc" },
-        take: 1,
-        include: { project: true },
+  const [equipments, pmSchedules, allMaintenanceReqs, allExternalOrders] = await Promise.all([
+    prisma.equipment.findMany({
+      orderBy: {
+        equipmentCode: "asc",
       },
-      jobCards: {
-        orderBy: { issueDate: "desc" },
-        take: 1,
-      },
-      rentalAgreements: {
-        where: { status: "ACTIVE" },
-        orderBy: { agreementDate: "desc" },
-        take: 1,
-        include: {
-          project: {
-            select: { id: true, code: true, name: true, location: true },
+      include: {
+        deployments: {
+          orderBy: { deployDate: "desc" },
+          take: 1,
+          include: { project: true },
+        },
+        jobCards: {
+          orderBy: { issueDate: "desc" },
+          take: 1,
+        },
+        rentalAgreements: {
+          where: { status: "ACTIVE" },
+          orderBy: { agreementDate: "desc" },
+          take: 1,
+          include: {
+            project: {
+              select: { id: true, code: true, name: true, location: true },
+            },
+          },
+        },
+        breakdownReports: {
+          orderBy: { downDate: "desc" },
+          take: 1,
+        },
+        maintenanceReqs: {
+          orderBy: { requisitionDate: "desc" },
+          take: 1,
+        },
+        externalOrders: {
+          orderBy: { orderDate: "desc" },
+          take: 1,
+        },
+        _count: {
+          select: {
+            deployments: true,
+            jobCards: true,
+            rentalAgreements: true,
+            breakdownReports: true,
+            maintenanceReqs: true,
+            externalOrders: true,
+            sparePartExpenses: true,
           },
         },
       },
-      _count: {
-        select: {
-          deployments: true,
-          jobCards: true,
-          rentalAgreements: true,
-        },
-      },
-    },
+    }),
+    prisma.preventiveMaintenanceSchedule.findMany(),
+    prisma.maintenanceRequisition.findMany({
+      orderBy: { requisitionDate: "desc" },
+    }),
+    prisma.externalRepairOrder.findMany({
+      orderBy: { orderDate: "desc" },
+    }),
+  ]);
+
+  // Lookup maps by plate and code for resilient linking
+  const pmMap = new Map<string, (typeof pmSchedules)[0]>();
+  pmSchedules.forEach((pm) => {
+    pmMap.set(pm.plateOrSerialNo.toUpperCase().trim(), pm);
+  });
+
+  const reqMap = new Map<string, (typeof allMaintenanceReqs)[0]>();
+  allMaintenanceReqs.forEach((req) => {
+    reqMap.set(req.plateOrCode.toUpperCase().trim(), req);
+  });
+
+  const extMap = new Map<string, (typeof allExternalOrders)[0]>();
+  allExternalOrders.forEach((ext) => {
+    extMap.set(ext.plateNo.toUpperCase().trim(), ext);
   });
 
   const serialized: SerializedEquipment[] = equipments.map((eq) => {
@@ -96,6 +137,62 @@ export default async function EquipmentPage() {
         }
       : null;
 
+    // EAMD Breakdown Linkage (OF/TNT/EAMD/030)
+    const breakdown = eq.breakdownReports[0] || null;
+    const activeBreakdown = breakdown
+      ? {
+          id: breakdown.id,
+          downDate: breakdown.downDate.toISOString(),
+          reasonOfDown: breakdown.reasonOfDown,
+          actionTaken: breakdown.actionTaken,
+          location: breakdown.location,
+          repairStatus: breakdown.repairStatus,
+        }
+      : null;
+
+    // EAMD Preventive Maintenance Linkage (OF/EAMD/074)
+    const plateKey = (eq.plateNumber || "").toUpperCase().trim();
+    const codeKey = eq.equipmentCode.toUpperCase().trim();
+    const pm = pmMap.get(plateKey) || pmMap.get(codeKey) || null;
+    const pmSchedule = pm
+      ? {
+          id: pm.id,
+          serviceStatus: pm.serviceStatus,
+          lastServiceReading: Number(pm.lastServiceReading || 0),
+          lastServiceType: pm.lastServiceType || null,
+          nextServiceReading: Number(pm.nextServiceReading || 0),
+          nextServiceType: pm.nextServiceType || null,
+          currentReading: Number(pm.currentReading || 0),
+          remainingReading: Number(pm.remainingReading || 0),
+          location: pm.location || null,
+        }
+      : null;
+
+    // EAMD Maintenance Requisition Linkage (OF/TNT/EAMD/018)
+    const req = eq.maintenanceReqs[0] || reqMap.get(plateKey) || reqMap.get(codeKey) || null;
+    const latestMaintenanceReq = req
+      ? {
+          id: req.id,
+          workOrderNo: req.workOrderNo,
+          requisitionDate: req.requisitionDate.toISOString(),
+          requiredMaintenance: req.requiredMaintenance,
+          status: req.status,
+        }
+      : null;
+
+    // EAMD External Repair Order Linkage (OF/TNT/EAMD/022)
+    const ext = eq.externalOrders[0] || extMap.get(plateKey) || extMap.get(codeKey) || null;
+    const latestExternalOrder = ext
+      ? {
+          id: ext.id,
+          orderNo: ext.orderNo,
+          outsourceGarageName: ext.outsourceGarageName || null,
+          maintenanceScope: ext.maintenanceScope,
+          estimatedCost: Number(ext.estimatedCost || 0),
+          status: ext.status,
+        }
+      : null;
+
     return {
       id: eq.id,
       equipmentCode: eq.equipmentCode,
@@ -110,6 +207,14 @@ export default async function EquipmentPage() {
       ownershipRole,
       deploymentsCount: eq._count.deployments,
       jobCardsCount: eq._count.jobCards,
+      activeBreakdown,
+      pmSchedule,
+      latestMaintenanceReq,
+      latestExternalOrder,
+      breakdownReportsCount: eq._count.breakdownReports,
+      maintenanceReqsCount: eq._count.maintenanceReqs,
+      externalOrdersCount: eq._count.externalOrders,
+      sparePartExpensesCount: eq._count.sparePartExpenses,
     };
   });
 
@@ -118,10 +223,10 @@ export default async function EquipmentPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-          Plant, Machinery & Heavy Equipment Asset Master
+          Plant, Machinery &amp; Heavy Equipment Asset Master
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Central fleet registry, project mobilization dispatch, Service Meter Units (SMU), and workshop job card maintenance.
+          Central fleet registry, project mobilization dispatch, Service Meter Units (SMU), EAMD downtime diagnostics, and official ISO maintenance records.
         </p>
       </div>
 
