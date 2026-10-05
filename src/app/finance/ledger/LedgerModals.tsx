@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import Link from "next/link";
 import { createAccount, postBalancedJournal } from "./actions";
 import {
   Plus,
@@ -14,7 +15,12 @@ import {
   Trash2,
   Scale,
   Calendar,
+  Printer,
 } from "lucide-react";
+import {
+  SearchableSelect,
+  SelectOption,
+} from "@/components/common/SearchableSelect";
 
 interface AccountSummary {
   id: string;
@@ -30,15 +36,55 @@ interface ProjectSummary {
   code: string;
 }
 
+const accountTypeOptions: SelectOption[] = [
+  {
+    value: "ASSET",
+    label: "ASSET (1000 - 1999)",
+    subLabel: "Cash, Bank, Receivables, WIP & Fixed Assets",
+    badge: "1xxx",
+    badgeColor: "blue",
+  },
+  {
+    value: "LIABILITY",
+    label: "LIABILITY (2000 - 2999)",
+    subLabel: "Trade Payables, Retentions, Taxes & Provisions",
+    badge: "2xxx",
+    badgeColor: "red",
+  },
+  {
+    value: "EQUITY",
+    label: "EQUITY (3000 - 3999)",
+    subLabel: "Share Capital, Retained Earnings, Reserves",
+    badge: "3xxx",
+    badgeColor: "purple",
+  },
+  {
+    value: "REVENUE",
+    label: "REVENUE (4000 - 4999)",
+    subLabel: "Contract Billings, Variation Orders, Plant Rentals",
+    badge: "4xxx",
+    badgeColor: "emerald",
+  },
+  {
+    value: "EXPENSE",
+    label: "EXPENSE (5000 - 6999)",
+    subLabel: "Direct Materials, Labor, Subcontracts & Overheads",
+    badge: "5xxx/6xxx",
+    badgeColor: "amber",
+  },
+];
+
 export function NewAccountModal() {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [accountType, setAccountType] = useState("ASSET");
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     const formData = new FormData(e.currentTarget);
+    formData.set("type", accountType);
 
     startTransition(async () => {
       const res = await createAccount(formData);
@@ -111,18 +157,14 @@ export function NewAccountModal() {
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Account Classification *
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={accountTypeOptions}
+                    value={accountType}
+                    onChange={(val) => setAccountType(val)}
+                    placeholder="Select Classification..."
                     name="type"
-                    required
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    <option value="ASSET">ASSET (1000 - 1999)</option>
-                    <option value="LIABILITY">LIABILITY (2000 - 2999)</option>
-                    <option value="EQUITY">EQUITY (3000 - 3999)</option>
-                    <option value="REVENUE">REVENUE (4000 - 4999)</option>
-                    <option value="EXPENSE">DIRECT EXPENSE (5000 - 5999)</option>
-                    <option value="EXPENSE">OVERHEAD EXPENSE (6000 - 6999)</option>
-                  </select>
+                    buttonClassName="text-xs py-2"
+                  />
                 </div>
               </div>
 
@@ -235,6 +277,39 @@ export function BalancedJournalModal({
   const difference = Math.abs(totalDebit - totalCredit);
   const isBalanced = difference < 0.01 && totalDebit > 0;
 
+  const projectOptions: SelectOption[] = [
+    {
+      value: "",
+      label: "None (HQ Overhead)",
+      subLabel: "Central Corporate Accounts",
+      badge: "HQ",
+      badgeColor: "slate",
+    },
+    ...projects.map((p) => ({
+      value: p.id,
+      label: `${p.code} - ${p.name}`,
+      subLabel: p.name,
+      badge: p.code,
+      badgeColor: "blue" as const,
+    })),
+  ];
+
+  const accountOptions: SelectOption[] = accounts.map((acc) => ({
+    value: acc.id,
+    label: `${acc.accountCode} - ${acc.accountName}`,
+    subLabel: `${acc.type} • Bal: ${Number(acc.balance || 0).toLocaleString()} ETB`,
+    badge: acc.type,
+    badgeColor: (acc.type === "ASSET"
+      ? "blue"
+      : acc.type === "LIABILITY"
+      ? "red"
+      : acc.type === "EQUITY"
+      ? "purple"
+      : acc.type === "REVENUE"
+      ? "emerald"
+      : "amber") as any,
+  }));
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -284,11 +359,20 @@ export function BalancedJournalModal({
                   <Scale className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                    Post Double-Entry Journal Voucher (JV)
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                      Post Double-Entry Journal Voucher (JV)
+                    </h3>
+                    <Link
+                      href={`/finance/ledger/reports/journal-voucher?ref=${encodeURIComponent(reference)}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900"
+                    >
+                      <Printer className="w-3 h-3" /> OF-003 🖨️
+                    </Link>
+                  </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Balanced multi-line debit and credit posting with audit logging
+                    Balanced multi-line debit and credit posting under Ethiopian AABE &amp; IFRS standards
                   </p>
                 </div>
               </div>
@@ -339,18 +423,13 @@ export function BalancedJournalModal({
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Project Tag (Optional)
                   </label>
-                  <select
+                  <SearchableSelect
+                    options={projectOptions}
                     value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">None (HQ Overhead)</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.code} - {p.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setProjectId(val)}
+                    placeholder="Select Project or HQ..."
+                    buttonClassName="text-xs py-2"
+                  />
                 </div>
               </div>
 
@@ -389,20 +468,14 @@ export function BalancedJournalModal({
                       key={idx}
                       className="flex items-center gap-2 p-2 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-200 dark:border-slate-700 text-xs"
                     >
-                      <div className="flex-1">
-                        <select
+                      <div className="flex-1 min-w-[200px]">
+                        <SearchableSelect
+                          options={accountOptions}
                           value={line.accountId}
-                          onChange={(e) =>
-                            updateLine(idx, "accountId", e.target.value)
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-medium"
-                        >
-                          {accounts.map((acc) => (
-                            <option key={acc.id} value={acc.id}>
-                              {acc.accountCode} - {acc.accountName} ({acc.type})
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => updateLine(idx, "accountId", val)}
+                          placeholder="Select Account..."
+                          buttonClassName="text-xs py-1.5"
+                        />
                       </div>
 
                       <div className="w-28">

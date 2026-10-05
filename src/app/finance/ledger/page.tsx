@@ -4,7 +4,7 @@ import { LedgerClientView } from "./LedgerClientView";
 export const dynamic = "force-dynamic";
 
 export default async function LedgerPage() {
-  const [accounts, projects] = await Promise.all([
+  const [accounts, projects, recentTransactions] = await Promise.all([
     prisma.account.findMany({
       orderBy: { accountCode: "asc" },
       include: {
@@ -17,6 +17,14 @@ export default async function LedgerPage() {
     prisma.project.findMany({
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
+    }),
+    prisma.transaction.findMany({
+      orderBy: { transactionDate: "desc" },
+      include: {
+        account: true,
+        project: true,
+      },
+      take: 200,
     }),
   ]);
 
@@ -47,6 +55,7 @@ export default async function LedgerPage() {
       <LedgerClientView
         accounts={accounts}
         projects={projects}
+        transactions={recentTransactions}
         totalAssets={totalAssets}
         totalLiabilities={totalLiabilities}
         totalEquity={totalEquity}
