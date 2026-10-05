@@ -28,6 +28,7 @@ import {
   issueEquipmentPaymentCertificate,
   getShiftLogsForAgreementPeriod,
 } from "./actions";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 export interface ProjectOption {
   id: string;
@@ -186,21 +187,40 @@ export function NewRentalAgreementModal({
     "Standard Ethiopian Commercial Equipment Rental Agreement. Dry lease fuel supplied by hirer; routine greasing and daily operator maintenance by lessor. Advance payment recovered at 20% on each payment certificate until fully amortized."
   );
 
-  const [equipmentSearch, setEquipmentSearch] = useState("");
-  const selectableEquipment = useMemo(() => {
-    if (!equipmentSearch.trim()) return availableEquipment;
-    const q = equipmentSearch.toLowerCase().trim();
-    return availableEquipment.filter(
-      (e) =>
-        e.equipmentCode.toLowerCase().includes(q) ||
-        e.name.toLowerCase().includes(q) ||
-        (e.plateNumber || "").toLowerCase().includes(q) ||
-        e.category.toLowerCase().includes(q)
-    );
-  }, [availableEquipment, equipmentSearch]);
+  const projectOptions: SelectOption[] = useMemo(() => [
+    {
+      value: "",
+      label: "-- No Specific Project / Head Office Fleet --",
+      badge: "HQ",
+      badgeColor: "slate",
+    },
+    ...projects.map((p) => ({
+      value: p.id,
+      label: `[${p.code}] ${p.name}`,
+      badge: p.code,
+      badgeColor: "emerald" as const,
+    })),
+  ], [projects]);
+
+  const equipmentOptions: SelectOption[] = useMemo(() => [
+    {
+      value: "",
+      label: "-- Manual Entry / External Rental Asset --",
+      badge: "External",
+      badgeColor: "slate",
+    },
+    ...availableEquipment.map((eq) => ({
+      value: eq.id,
+      label: `${eq.equipmentCode} - ${eq.name} (${eq.plateNumber || "No Plate"})`,
+      subLabel: `Category: ${eq.category}`,
+      badge: eq.category,
+      badgeColor: "blue" as const,
+    })),
+  ], [availableEquipment]);
 
   const handleSelectExistingEquipment = (eqId: string) => {
     setEquipmentId(eqId);
+    if (!eqId) return;
     const found = availableEquipment.find((e) => e.id === eqId);
     if (found) {
       setEquipmentName(found.name);
@@ -334,18 +354,12 @@ export function NewRentalAgreementModal({
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Assigned Project Site
                 </label>
-                <select
+                <SearchableSelect
                   value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500"
-                >
-                  <option value="">-- No Specific Project / Head Office Fleet --</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} - {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setProjectId}
+                  options={projectOptions}
+                  placeholder="Select or search project site..."
+                />
               </div>
 
               <div>
@@ -472,33 +486,15 @@ export function NewRentalAgreementModal({
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               {availableEquipment.length > 0 && (
                 <div className="md:col-span-2 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Link to Company Asset (Optional)
-                    </label>
-                    <div className="relative w-40">
-                      <Search className="absolute left-2 top-1.5 h-3 w-3 text-slate-400" />
-                      <input
-                        type="text"
-                        placeholder="Search machine..."
-                        value={equipmentSearch}
-                        onChange={(e) => setEquipmentSearch(e.target.value)}
-                        className="w-full pl-6 pr-2 py-0.5 text-[10px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-850 text-slate-900 dark:text-white focus:ring-1 focus:ring-emerald-500"
-                      />
-                    </div>
-                  </div>
-                  <select
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Link to Company Asset (Optional)
+                  </label>
+                  <SearchableSelect
                     value={equipmentId}
-                    onChange={(e) => handleSelectExistingEquipment(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option value="">-- Manual Entry / External Rental Asset --</option>
-                    {selectableEquipment.map((eq) => (
-                      <option key={eq.id} value={eq.id}>
-                        {eq.equipmentCode} - {eq.name} ({eq.plateNumber || "No Plate"})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={handleSelectExistingEquipment}
+                    options={equipmentOptions}
+                    placeholder="Search company machine by code, name, or plate..."
+                  />
                 </div>
               )}
 
@@ -790,21 +786,13 @@ export function IssuePaymentCertificateModal({
     }
   }, [preselectedAgreementId]);
 
-  const [agreementSearch, setAgreementSearch] = useState("");
-  const filteredSelectableAgreements = useMemo(() => {
-    if (!agreementSearch.trim()) return agreements;
-    const q = agreementSearch.toLowerCase().trim();
-    return agreements.filter(
-      (a) =>
-        a.agreementNo.toLowerCase().includes(q) ||
-        a.equipmentName.toLowerCase().includes(q) ||
-        (a.plateNumber || "").toLowerCase().includes(q) ||
-        (a.equipmentCode || "").toLowerCase().includes(q) ||
-        a.vendorOrCustomerName.toLowerCase().includes(q) ||
-        (a.vendorOrCustomerTin || "").toLowerCase().includes(q) ||
-        (a.project?.name || "").toLowerCase().includes(q)
-    );
-  }, [agreements, agreementSearch]);
+  const agreementOptions: SelectOption[] = useMemo(() => agreements.map((a) => ({
+    value: a.id,
+    label: `${a.agreementNo} - ${a.equipmentName} (${a.plateNumber || "No Plate"})`,
+    subLabel: `${a.agreementType === "HIRED_IN" ? "Lessor" : "Client"}: ${a.vendorOrCustomerName} • Rate: ${Number(a.agreedHourlyRate).toLocaleString()} ETB/hr`,
+    badge: a.agreementNo,
+    badgeColor: (a.agreementType === "HIRED_IN" ? "purple" : "blue") as "purple" | "blue",
+  })), [agreements]);
 
   const activeAgreement = useMemo(() => {
     return agreements.find((a) => a.id === selectedAgreementId);
@@ -1014,36 +1002,18 @@ export function IssuePaymentCertificateModal({
 
           {/* Section 1: Agreement Selection (Binds the Certificate) */}
           <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                 Select Governing Rental Agreement (ውል ስምምነት) *
               </label>
-              <div className="relative sm:w-64">
-                <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Filter agreements or machine..."
-                  value={agreementSearch}
-                  onChange={(e) => setAgreementSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
+              <SearchableSelect
+                value={selectedAgreementId}
+                onChange={setSelectedAgreementId}
+                options={agreementOptions}
+                placeholder="Search agreement by agreement number, machine name, or vendor/customer..."
+                required
+              />
             </div>
-            <select
-              value={selectedAgreementId}
-              onChange={(e) => setSelectedAgreementId(e.target.value)}
-              className="w-full px-3 py-2.5 text-xs font-semibold rounded-lg border border-blue-400 dark:border-blue-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-            >
-              {filteredSelectableAgreements.length === 0 ? (
-                <option value="">No rental agreements match &ldquo;{agreementSearch}&rdquo;</option>
-              ) : (
-                filteredSelectableAgreements.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.agreementNo} - {a.equipmentName} ({a.plateNumber || "No Plate"}) | {a.vendorOrCustomerName} | Rate: {Number(a.agreedHourlyRate).toLocaleString()} ETB/hr
-                  </option>
-                ))
-              )}
-            </select>
 
             {/* Agreement Context Badge Grid */}
             {activeAgreement && (

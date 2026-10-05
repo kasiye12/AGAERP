@@ -413,6 +413,14 @@ export default function FleetDispatchClientView({
 
         {/* Global Action Modals */}
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/fleet/dispatch/reports/trip-ticket"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-semibold shadow-2xs transition-colors"
+            title="Print Official Vehicle Trip Ticket & Gate Pass (OF/TNT/LOG/005)"
+          >
+            <Printer className="w-3.5 h-3.5 text-blue-600" />
+            Trip Ticket (OF-005)
+          </Link>
           <button
             onClick={handleExportCSV}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl text-xs font-semibold shadow-xs transition-colors"

@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   Calendar,
 } from "lucide-react";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 export function DispatchModal({
   availableEquipment,
@@ -63,7 +64,30 @@ export function DispatchModal({
     }
   }
 
+  const [selectedEquipmentId, setSelectedEquipmentId] = useState<string>(
+    availableEquipment[0]?.id || ""
+  );
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    projects[0]?.id || ""
+  );
+
   const today = new Date().toISOString().split("T")[0];
+
+  const equipmentOptions: SelectOption[] = availableEquipment.map((eq) => ({
+    value: eq.id,
+    label: `${eq.name} (${eq.plateNumber || "No Plate"})`,
+    subLabel: `Category: ${eq.category}`,
+    badge: eq.category,
+    badgeColor: "blue",
+  }));
+
+  const projectOptions: SelectOption[] = projects.map((p) => ({
+    value: p.id,
+    label: `[${p.code}] ${p.name}`,
+    subLabel: p.location ? `Location: ${p.location}` : undefined,
+    badge: p.code,
+    badgeColor: "emerald",
+  }));
 
   return (
     <>
@@ -110,38 +134,28 @@ export function DispatchModal({
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                   Select Available Equipment Asset *
                 </label>
-                <select
+                <SearchableSelect
                   name="equipmentId"
+                  value={selectedEquipmentId}
+                  onChange={setSelectedEquipmentId}
+                  options={equipmentOptions}
+                  placeholder="Search available machinery by name or plate..."
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  {availableEquipment.length === 0 ? (
-                    <option value="">No machinery currently available in depot</option>
-                  ) : (
-                    availableEquipment.map((eq) => (
-                      <option key={eq.id} value={eq.id}>
-                        {eq.name} ({eq.plateNumber || "No Plate"}) — {eq.category}
-                      </option>
-                    ))
-                  )}
-                </select>
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                   Destination Project Site *
                 </label>
-                <select
+                <SearchableSelect
                   name="projectId"
+                  value={selectedProjectId}
+                  onChange={setSelectedProjectId}
+                  options={projectOptions}
+                  placeholder="Search project site by code or name..."
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      [{p.code}] {p.name} {p.location ? `• ${p.location}` : ""}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -258,7 +272,29 @@ export function TransferModal({
     }
   }
 
+  const [selectedDeploymentId, setSelectedDeploymentId] = useState<string>(
+    activeDeployments[0]?.id || ""
+  );
+  const [selectedTargetProjectId, setSelectedTargetProjectId] = useState<string>(
+    projects[0]?.id || ""
+  );
+
   const today = new Date().toISOString().split("T")[0];
+
+  const deploymentOptions: SelectOption[] = activeDeployments.map((dep) => ({
+    value: dep.id,
+    label: `${dep.equipment.name} (${dep.equipment.plateNumber || "No Plate"})`,
+    subLabel: `Currently at: ${dep.project.name} • SMU: ${dep.meterReading ?? "N/A"}h`,
+    badge: dep.project.name,
+    badgeColor: "amber",
+  }));
+
+  const targetProjectOptions: SelectOption[] = projects.map((p) => ({
+    value: p.id,
+    label: `[${p.code}] ${p.name}`,
+    badge: p.code,
+    badgeColor: "emerald",
+  }));
 
   return (
     <>
@@ -305,38 +341,28 @@ export function TransferModal({
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                   Select Active Deployed Machine *
                 </label>
-                <select
+                <SearchableSelect
                   name="currentDeploymentId"
+                  value={selectedDeploymentId}
+                  onChange={setSelectedDeploymentId}
+                  options={deploymentOptions}
+                  placeholder="Search active machine by name, plate, or site..."
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none"
-                >
-                  {activeDeployments.length === 0 ? (
-                    <option value="">No active machinery deployments available</option>
-                  ) : (
-                    activeDeployments.map((dep) => (
-                      <option key={dep.id} value={dep.id}>
-                        {dep.equipment.name} ({dep.equipment.plateNumber || "No Plate"}) — Currently at: {dep.project.name}
-                      </option>
-                    ))
-                  )}
-                </select>
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
                   Target Destination Project *
                 </label>
-                <select
+                <SearchableSelect
                   name="targetProjectId"
+                  value={selectedTargetProjectId}
+                  onChange={setSelectedTargetProjectId}
+                  options={targetProjectOptions}
+                  placeholder="Search target project site..."
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-orange-500 focus:outline-none"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      [{p.code}] {p.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -428,6 +454,28 @@ export function LogRentalModal({
     }
   }
 
+  const [selectedEquipmentId, setSelectedEquipmentId] = useState<string>(
+    availableEquipment[0]?.id || ""
+  );
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    projects[0]?.id || ""
+  );
+
+  const equipmentOptions: SelectOption[] = availableEquipment.map((eq) => ({
+    value: eq.id,
+    label: `${eq.name} (${eq.plateNumber || "No Plate"})`,
+    subLabel: `Category: ${eq.category}`,
+    badge: eq.category,
+    badgeColor: "blue",
+  }));
+
+  const projectOptions: SelectOption[] = projects.map((p) => ({
+    value: p.id,
+    label: `[${p.code}] ${p.name}`,
+    badge: p.code,
+    badgeColor: "emerald",
+  }));
+
   const today = new Date().toISOString().split("T")[0];
 
   return (
@@ -518,31 +566,25 @@ export function LogRentalModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold mb-1">Machinery to Lease *</label>
-                    <select
+                    <SearchableSelect
                       name="equipmentId"
+                      value={selectedEquipmentId}
+                      onChange={setSelectedEquipmentId}
+                      options={equipmentOptions}
+                      placeholder="Search available machinery..."
                       required
-                      className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                    >
-                      {availableEquipment.map((eq) => (
-                        <option key={eq.id} value={eq.id}>
-                          {eq.name} ({eq.plateNumber || "No Plate"}) • {eq.category}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div>
                     <label className="block font-semibold mb-1">Subcontract Project / Account *</label>
-                    <select
+                    <SearchableSelect
                       name="projectId"
+                      value={selectedProjectId}
+                      onChange={setSelectedProjectId}
+                      options={projectOptions}
+                      placeholder="Search project site..."
                       required
-                      className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900"
-                    >
-                      {projects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          [{p.code}] {p.name}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                 </div>
 
@@ -978,6 +1020,14 @@ export function LogDailyShiftModal({
   const netWorkingHours = Math.max(0, parseFloat((totalShiftHours - idleHours - breakdownHours).toFixed(2)));
   const burnRate = netWorkingHours > 0 && fuelLiters > 0 ? (fuelLiters / netWorkingHours).toFixed(2) : null;
 
+  const deploymentOptions: SelectOption[] = activeDeployments.map((d) => ({
+    value: d.id,
+    label: `${d.equipment.equipmentCode} — ${d.equipment.name} (${d.equipment.plateNumber || "No Plate"})`,
+    subLabel: `Assigned Site: ${d.project.name} • Last SMU: ${d.closingSmu || d.openingSmu || 0}h`,
+    badge: d.project.name,
+    badgeColor: "amber",
+  }));
+
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
@@ -1041,19 +1091,14 @@ export function LogDailyShiftModal({
               <label className="block font-semibold mb-1 text-gray-700 dark:text-gray-300">
                 Deployed Equipment Asset & Site *
               </label>
-              <select
+              <SearchableSelect
                 name="deploymentId"
                 value={selectedDepId}
-                onChange={(e) => handleDeploymentChange(e.target.value)}
+                onChange={handleDeploymentChange}
+                options={deploymentOptions}
+                placeholder="Search deployed machinery or site..."
                 required
-                className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 font-semibold"
-              >
-                {activeDeployments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.equipment.equipmentCode} — {d.equipment.name} ({d.equipment.plateNumber || "No Plate"}) ➔ {d.project.name}
-                  </option>
-                ))}
-              </select>
+              />
               <input type="hidden" name="equipmentId" value={activeDep?.equipmentId || ""} />
               <input type="hidden" name="projectId" value={activeDep?.projectId || ""} />
             </div>

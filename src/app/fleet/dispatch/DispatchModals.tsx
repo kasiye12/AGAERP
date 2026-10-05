@@ -21,6 +21,7 @@ import {
   registerVehicle,
   registerDriver,
 } from "./actions";
+import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
 interface VehicleItem {
   id: string;
@@ -72,6 +73,48 @@ export function NewDispatchButton({
 
   const availableVehicles = vehicles.filter((v) => v.status === "AVAILABLE");
 
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
+    availableVehicles[0]?.id || ""
+  );
+  const [selectedDriverId, setSelectedDriverId] = useState<string>(
+    drivers[0]?.id || ""
+  );
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("NONE");
+
+  const vehicleOptions: SelectOption[] = vehicles.map((v) => {
+    const isAvail = v.status === "AVAILABLE";
+    return {
+      value: v.id,
+      label: `${v.plateNumber} • ${v.make} ${v.model}`,
+      subLabel: `Status: ${v.status} ${!isAvail ? "(Unavailable)" : "(Ready for Dispatch)"}`,
+      badge: v.status,
+      badgeColor: isAvail ? "emerald" : "red",
+    };
+  });
+
+  const driverOptions: SelectOption[] = drivers.map((d) => ({
+    value: d.id,
+    label: d.name,
+    subLabel: `License: ${d.license} • Status: ${d.status}`,
+    badge: d.status,
+    badgeColor: d.status === "ACTIVE" ? "emerald" : "slate",
+  }));
+
+  const projectOptions: SelectOption[] = [
+    {
+      value: "NONE",
+      label: "-- General / HQ / Central Workshop --",
+      badge: "HQ",
+      badgeColor: "slate",
+    },
+    ...projects.map((p) => ({
+      value: p.id,
+      label: `[${p.code}] ${p.name}`,
+      badge: p.code,
+      badgeColor: "blue" as const,
+    })),
+  ];
+
   return (
     <>
       <button
@@ -113,21 +156,14 @@ export function NewDispatchButton({
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                   Assigned Fleet Vehicle *
                 </label>
-                <select
+                <SearchableSelect
                   name="vehicleId"
+                  value={selectedVehicleId}
+                  onChange={setSelectedVehicleId}
+                  options={vehicleOptions}
+                  placeholder="Search vehicle by plate or make/model..."
                   required
-                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
-                >
-                  <option value="">-- Select Available Vehicle --</option>
-                  {vehicles.map((v) => {
-                    const isAvail = v.status === "AVAILABLE";
-                    return (
-                      <option key={v.id} value={v.id} disabled={!isAvail}>
-                        {v.plateNumber} • {v.make} {v.model} {!isAvail ? `(${v.status})` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
+                />
                 {availableVehicles.length === 0 && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5" /> All vehicles currently dispatched or in maintenance.
@@ -140,18 +176,14 @@ export function NewDispatchButton({
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                   Designated Driver *
                 </label>
-                <select
+                <SearchableSelect
                   name="driverId"
+                  value={selectedDriverId}
+                  onChange={setSelectedDriverId}
+                  options={driverOptions}
+                  placeholder="Search driver by name or license..."
                   required
-                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
-                >
-                  <option value="">-- Select Certified Driver --</option>
-                  {drivers.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} (License: {d.license})
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               {/* Associated Project (Optional) */}
@@ -159,17 +191,13 @@ export function NewDispatchButton({
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                   Associated Project Site
                 </label>
-                <select
+                <SearchableSelect
                   name="projectId"
-                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
-                >
-                  <option value="NONE">-- General / HQ / Central Workshop --</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.code})
-                    </option>
-                  ))}
-                </select>
+                  value={selectedProjectId}
+                  onChange={setSelectedProjectId}
+                  options={projectOptions}
+                  placeholder="Select or search project site..."
+                />
               </div>
 
               {/* Destination & Purpose */}
