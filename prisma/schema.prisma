@@ -346,6 +346,10 @@ model Employee {
   clearanceRecords    ClearanceRecord[]
   safetyIncidents     SafetyIncident[]
   annualLeaveRosters  AnnualLeaveRoster[]
+  personnelActions    PersonnelAction[]
+  passportRecords     PassportRecord[]
+  reimbursements      ReimbursementRequest[]
+  airlineTickets      AirlineTicket[]
 }
 
 // ==========================================
@@ -2402,4 +2406,193 @@ model DailyDeliveryLog {
   @@index([fromSource])
   @@index([receiptVoucherNo])
 }
+
+// ==========================================
+// PHASE 161: PERSONNEL LIFECYCLE & MOBILITY OPERATIONS
+// ==========================================
+
+model PersonnelAction {
+  id                String    @id @default(uuid())
+  actionNumber      String    @unique // PA-2026-0001, TRF-2026-0001, etc.
+  actionType        String    // GENERAL_ACTIVITY, TRANSFER_EMPLOYEE, ABSCONDING_EMPLOYEE, CANCELLATION_REQUEST, CANCEL_EMPLOYEE, PROMOTE_EMPLOYEE, REHIRE_EMPLOYEE, BULK_TRANSFER, CHANGE_REQUEST
+  title             String    // Short title/summary
+  status            String    @default("PENDING") // PENDING, APPROVED, REJECTED, COMPLETED, CANCELLED
+  effectiveDate     DateTime  @default(now())
+  
+  employeeId        String
+  employee          Employee  @relation(fields: [employeeId], references: [id])
+  
+  // Transfer / Bulk Transfer fields
+  fromProjectId     String?
+  toProjectId       String?
+  fromProjectName   String?
+  toProjectName     String?
+  fromLocation      String?
+  toLocation        String?
+  transferAllowance Decimal?  @default(0.00) @db.Decimal(12, 2)
+  housingType       String?   // CAMP, PER_DIEM, SELF_ACCOMMODATION
+  bulkBatchRef      String?   // Group reference if part of bulk transfer
+  
+  // Promotion fields
+  previousPosition  String?
+  newPosition       String?
+  previousGrade     String?
+  newGrade          String?
+  previousSalary    Decimal?  @db.Decimal(12, 2)
+  newSalary         Decimal?  @db.Decimal(12, 2)
+  salaryIncrement   Decimal?  @db.Decimal(12, 2)
+  
+  // Absconding (AWOL) fields
+  lastDutyDate      DateTime?
+  policeReportRef   String?
+  laborOfficeDate   DateTime?
+  payrollFrozen     Boolean   @default(false)
+  unreturnedAssets  String?   // Tools, PPE, Laptop, ID
+  
+  // Cancellation / Exit fields
+  cancellationType  String?   // RESIGNATION, TERMINATION, END_OF_CONTRACT, MUTUAL_AGREEMENT, RETIREMENT
+  noticePeriodDays  Int?
+  clearanceRef      String?
+  gratuityAmount    Decimal?  @db.Decimal(12, 2)
+  leaveEncashment   Decimal?  @db.Decimal(12, 2)
+  deductionsAmount  Decimal?  @db.Decimal(12, 2)
+  netSettlement     Decimal?  @db.Decimal(12, 2)
+  
+  // Rehire fields
+  previousServiceYears Decimal? @db.Decimal(6, 2)
+  rehireDesignation String?
+  rehireSalary      Decimal?  @db.Decimal(12, 2)
+  contractType      String?   // PERMANENT, CONTRACTUAL
+  
+  // Change Request fields
+  changeField       String?   // BANK_ACCOUNT, MARITAL_STATUS, EMERGENCY_CONTACT, PHONE, ADDRESS, EDUCATION
+  oldValue          String?
+  newValue          String?
+  
+  // Universal Action Metadata
+  reason            String?   @db.Text
+  remarks           String?   @db.Text
+  requestedBy       String?   @default("System HR")
+  approvedBy        String?
+  approvedAt        DateTime?
+  officialLetterRef String?
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([actionType])
+  @@index([status])
+  @@index([employeeId])
+  @@index([effectiveDate])
+}
+
+model PassportRecord {
+  id                  String    @id @default(uuid())
+  recordNumber        String    @unique // PASS-2026-0001
+  employeeId          String
+  employee            Employee  @relation(fields: [employeeId], references: [id])
+  
+  passportNumber      String
+  nationality         String    @default("Ethiopian")
+  issueDate           DateTime?
+  expiryDate          DateTime
+  issuingAuthority    String?   @default("Immigration and Citizenship Service (ICS) - Ethiopia")
+  
+  // Custody tracking in company safe
+  custodyStatus       String    @default("IN_COMPANY_CUSTODY") // IN_COMPANY_CUSTODY, RELEASED_TO_EMPLOYEE, RENEWAL_IN_PROGRESS, EXPIRED
+  safeBoxLocation     String?   @default("HQ-SAFE-A1")
+  releasedDate        DateTime?
+  releasedTo          String?
+  releaseReason       String?   // ANNUAL_LEAVE, OFFICIAL_TRAVEL, EMBASSY_VISA, EMERGENCY
+  expectedReturnDate  DateTime?
+  actualReturnDate    DateTime?
+  
+  // Visa & Work Permit (for Expatriates and International Mobility)
+  visaNumber          String?
+  visaType            String?   // WORK_VISA, BUSINESS, RESIDENCE
+  visaExpiryDate      DateTime?
+  workPermitNumber    String?
+  workPermitExpiry    DateTime?
+  
+  remarks             String?   @db.Text
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([custodyStatus])
+  @@index([expiryDate])
+}
+
+model ReimbursementRequest {
+  id                  String    @id @default(uuid())
+  claimNumber         String    @unique // REIMB-2026-0001
+  employeeId          String
+  employee            Employee  @relation(fields: [employeeId], references: [id])
+  
+  category            String    // SITE_EMERGENCY_PURCHASE, TRAVEL_PER_DIEM, MEDICAL_OUT_OF_POCKET, TRANSPORT_FUEL, CELL_COMMUNICATION, CLIENT_ENTERTAINMENT, OTHER
+  title               String
+  description         String    @db.Text
+  expenseDate         DateTime  @default(now())
+  
+  amount              Decimal   @db.Decimal(12, 2)
+  currency            String    @default("ETB")
+  receiptInvoiceNo    String?   // Commercial invoice / Cash receipt ref
+  merchantName        String?   // Vendor / service provider
+  projectName         String?   // Attributed construction project
+  
+  status              String    @default("PENDING") // PENDING, PM_APPROVED, HR_VERIFIED, FINANCE_PAID, REJECTED
+  approvedAmount      Decimal?  @db.Decimal(12, 2)
+  paymentVoucherNo    String?   // Linked PV-01 payment voucher
+  paymentDate         DateTime?
+  
+  approvedBy          String?
+  approvalNotes       String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+  @@index([category])
+}
+
+model AirlineTicket {
+  id                  String    @id @default(uuid())
+  requestNumber       String    @unique // TKT-2026-0001
+  employeeId          String
+  employee            Employee  @relation(fields: [employeeId], references: [id])
+  
+  tripType            String    @default("ONE_WAY") // ONE_WAY, ROUND_TRIP
+  purpose             String    // ANNUAL_LEAVE, SITE_MOBILIZATION, SITE_DEMOBILIZATION, OFFICIAL_MISSION, EMERGENCY_EVACUATION
+  urgency             String    @default("ROUTINE") // ROUTINE, URGENT, EMERGENCY
+  
+  departureCity       String    // e.g. Addis Ababa (ADD)
+  destinationCity     String    // e.g. Hawassa, Mekelle, Dire Dawa, Dubai
+  departureDate       DateTime
+  returnDate          DateTime?
+  preferredTime       String?   // MORNING, AFTERNOON, EVENING, ANY
+  travelClass         String    @default("ECONOMY") // ECONOMY, BUSINESS
+  passengerCount      Int       @default(1)
+  passengerNames      String?   // If accompanying family or crew
+  
+  status              String    @default("REQUESTED") // REQUESTED, APPROVED_BY_HR, ISSUED, COMPLETED, CANCELLED
+  
+  // Issue / Booking Execution details
+  airlineName         String?   // Ethiopian Airlines, Emirates, FlyDubai
+  flightNumber        String?   // ET 102
+  pnrNumber           String?   // ET6YQ8
+  eTicketNumber       String?   // 071-2489012345
+  ticketFare          Decimal?  @db.Decimal(12, 2)
+  baggageAllowance    String?   @default("2 x 23kg")
+  issuedAt            DateTime?
+  issuedBy            String?
+  ticketNotes         String?   @db.Text
+  
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+  @@index([departureDate])
+}
+
 

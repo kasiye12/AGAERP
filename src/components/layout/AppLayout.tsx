@@ -38,6 +38,7 @@ import {
   Clock,
   Calendar,
   Receipt,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 
@@ -107,6 +108,7 @@ const navigationGroups = [
     icon: Users,
     items: [
       { name: 'Workforce Operations', href: '/hr', icon: Users },
+      { name: 'Personnel Actions & Mobility', href: '/hr/actions', icon: ArrowRightLeft },
       { name: 'Employee Directory', href: '/hr/directory', icon: Users },
       { name: 'Timesheet & Overtime', href: '/hr/timesheet', icon: Clock },
       { name: 'Payroll Processing', href: '/hr/payroll', icon: Wallet },
