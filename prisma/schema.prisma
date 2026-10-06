@@ -122,6 +122,7 @@ model Project {
   purchaseRequisitions  PurchaseRequisition[]
   equipmentRentalAgreements EquipmentRentalAgreement[]
   siteDiaries           SiteDailyDiary[]
+  imprestFloats         SiteImprestFloat[]
 }
 
 model ProjectPhase {
@@ -2666,6 +2667,101 @@ model SiteDailyDiary {
   @@index([logDate])
   @@index([status])
 }
+
+// ==========================================
+// PHASE 163: SITE IMPREST & PETTY CASH FLOAT MANAGEMENT
+// ==========================================
+
+model SiteImprestFloat {
+  id                          String    @id @default(uuid())
+  floatCode                   String    @unique // e.g. IMP-AWASH-01, IMP-BOLE-01
+  projectId                   String
+  project                     Project   @relation(fields: [projectId], references: [id])
+  
+  custodianName               String    // Site Cashier / Project Accountant
+  custodianPhone              String?
+  location                    String    // Site Office Vault Location
+  authorizedCeiling           Decimal   @db.Decimal(15, 2) // Total authorized float (e.g. 150,000 ETB)
+  currentCashBalance          Decimal   @db.Decimal(15, 2) // Current physical cash in safe
+  unreplenishedVouchersTotal  Decimal   @default(0.00) @db.Decimal(15, 2) // Total spent waiting for HO replenishment
+  lowFloatThreshold           Decimal   @default(30000.00) @db.Decimal(15, 2) // Warning alert limit
+  bankAccountRef              String?   // Linked local site bank branch
+  status                      String    @default("ACTIVE") // ACTIVE, FROZEN, CLOSED
+  
+  lastReplenishedDate         DateTime?
+  lastAuditDate               DateTime?
+  
+  vouchers                    PettyCashVoucher[]
+  replenishments              ImprestReplenishment[]
+  
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([status])
+}
+
+model PettyCashVoucher {
+  id                          String    @id @default(uuid())
+  voucherNo                   String    @unique // e.g. PCV/AWASH/2026/0045
+  docRef                      String    @default("OF/TNT/FIN/042") // Official Form OF-042
+  
+  imprestFloatId              String
+  imprestFloat                SiteImprestFloat @relation(fields: [imprestFloatId], references: [id])
+  
+  voucherDate                 DateTime  @default(now())
+  payeeName                   String
+  category                    String    // EMERGENCY_PARTS, SITE_RATIONS, LOCAL_TRANSPORT_FUEL, MUNICIPALITY_KEBELE_FEES, CASUAL_LABOR, MEDICAL_FIRST_AID, COMMUNICATIONS_AIRTIME, OTHER
+  description                 String    @db.Text
+  amount                      Decimal   @db.Decimal(15, 2)
+  receiptRef                  String?   // Receipt slip reference
+  
+  paidBy                      String    // Site Cashier
+  verifiedBy                  String?   // Site Resident Engineer
+  approvedBy                  String?   // Project Manager
+  status                      String    @default("SETTLED") // PENDING, SETTLED, INCLUDED_IN_REPLENISHMENT, VOIDED
+  
+  replenishmentId             String?
+  replenishment               ImprestReplenishment? @relation(fields: [replenishmentId], references: [id])
+  
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([imprestFloatId])
+  @@index([voucherDate])
+  @@index([status])
+  @@index([category])
+}
+
+model ImprestReplenishment {
+  id                          String    @id @default(uuid())
+  replenishmentNo             String    @unique // e.g. IMP-REP/2026/0012
+  docRef                      String    @default("OF/TNT/FIN/043") // Form OF-043
+  
+  imprestFloatId              String
+  imprestFloat                SiteImprestFloat @relation(fields: [imprestFloatId], references: [id])
+  
+  requestDate                 DateTime  @default(now())
+  amountRequested             Decimal   @db.Decimal(15, 2)
+  vouchersCount               Int       @default(0)
+  status                      String    @default("REQUESTED") // REQUESTED, HO_VERIFIED, APPROVED_BY_GM, DISBURSED, REJECTED
+  
+  linkedPaymentVoucherNo      String?   // Linked Head Office PV-01 voucher
+  disbursementMethod          String?   @default("BANK_TRANSFER") // BANK_TRANSFER, CPO, CASH_COURIER
+  disbursementDate            DateTime?
+  
+  requestedBy                 String
+  approvedBy                  String?
+  vouchers                    PettyCashVoucher[]
+  remarks                     String?   @db.Text
+  
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([imprestFloatId])
+  @@index([status])
+}
+
 
 
 

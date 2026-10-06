@@ -98,6 +98,7 @@ const navigationGroups = [
     icon: Scale,
     items: [
       { name: 'Accounts Payable (PV-01)', href: '/finance/payables', icon: Receipt },
+      { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign },
       { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign },
       { name: 'Financial Statements (P&L/BS)', href: '/finance/statements', icon: Scale },
       { name: 'General Ledger & Trial Balance', href: '/finance/ledger', icon: Wallet },
