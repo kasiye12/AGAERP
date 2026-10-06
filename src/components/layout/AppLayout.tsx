@@ -39,6 +39,7 @@ import {
   Calendar,
   Receipt,
   ArrowRightLeft,
+  ShieldCheck,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 
@@ -62,6 +63,7 @@ const navigationGroups = [
       { name: 'Site Daily Diary (OF-028)', href: '/projects/diary', icon: ClipboardCheck },
       { name: 'Bids & Tendering', href: '/contracts/bids', icon: Briefcase },
       { name: 'Contract Admin', href: '/contracts', icon: FileText },
+      { name: 'Retention & Guarantees (FIDIC)', href: '/contracts/retention', icon: ShieldCheck },
       { name: 'Document Vault', href: '/documents', icon: FileText },
       { name: 'Digital Pads Studio (Vouchers)', href: '/documents/pads', icon: Receipt },
     ]

@@ -123,6 +123,7 @@ model Project {
   equipmentRentalAgreements EquipmentRentalAgreement[]
   siteDiaries           SiteDailyDiary[]
   imprestFloats         SiteImprestFloat[]
+  retentionAccounts     SubcontractorRetentionAccount[]
 }
 
 model ProjectPhase {
@@ -704,6 +705,7 @@ model SubContractor {
 
   paymentCertificates PaymentCertificate[]
   paymentVouchers     PaymentVoucher[]
+  retentionAccounts   SubcontractorRetentionAccount[]
 }
 
 model PaymentCertificate {
@@ -2761,6 +2763,109 @@ model ImprestReplenishment {
   @@index([imprestFloatId])
   @@index([status])
 }
+
+// ==========================================
+// PHASE 164: SUBCONTRACTOR RETENTION MONEY & BANK GUARANTEE MANAGEMENT
+// FIDIC Red Book Clause 14.9 & PPPA Directives
+// ==========================================
+
+model SubcontractorRetentionAccount {
+  id                          String    @id @default(uuid())
+  accountNo                   String    @unique // e.g. RET-AWASH-001
+  
+  subContractorId             String
+  subContractor               SubContractor @relation(fields: [subContractorId], references: [id])
+  
+  projectId                   String
+  project                     Project   @relation(fields: [projectId], references: [id])
+  
+  subcontractSum              Decimal   @db.Decimal(15, 2) // Base subcontract sum
+  retentionRate               Decimal   @default(5.00) @db.Decimal(5, 2) // Standard 5.00%
+  retentionCeiling            Decimal   @db.Decimal(15, 2) // Max retention limit (5% of sum)
+  
+  totalWithheld               Decimal   @default(0.00) @db.Decimal(15, 2) // Total accumulated from IPC deductions
+  totalReleased               Decimal   @default(0.00) @db.Decimal(15, 2) // Total disbursed back
+  currentBalance              Decimal   @default(0.00) @db.Decimal(15, 2) // In escrow holding
+  bankGuaranteeSecured        Decimal   @default(0.00) @db.Decimal(15, 2) // Value substituted by BG
+  
+  dlpDurationMonths           Int       @default(12) // Defects Liability Period (12 months standard)
+  dlpStartDate                DateTime? // Commences on Taking-Over Certificate (TOC)
+  dlpEndDate                  DateTime? // Expiry date of warranty
+  dlpStatus                   String    @default("ACTIVE_WORKS") // ACTIVE_WORKS, DLP_IN_PROGRESS, DLP_EXPIRED_CLEARED
+  
+  status                      String    @default("HOLDING") // HOLDING, TRANCHE_1_RELEASED, FULLY_RELEASED, BG_SUBSTITUTED
+  
+  releases                    RetentionReleaseCertificate[]
+  bankGuarantees              RetentionBankGuarantee[]
+  
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([subContractorId])
+  @@index([projectId])
+  @@index([status])
+}
+
+model RetentionReleaseCertificate {
+  id                          String    @id @default(uuid())
+  releaseCertNo               String    @unique // e.g. RET-REL/2026/001
+  docRef                      String    @default("OF/TNT/CON/054") // Form OF-054
+  
+  retentionAccountId          String
+  retentionAccount            SubcontractorRetentionAccount @relation(fields: [retentionAccountId], references: [id])
+  
+  releaseType                 String    // TRANCHE_1_TOC, TRANCHE_2_DLC, BG_SUBSTITUTION, AD_HOC_PARTIAL
+  releaseDate                 DateTime  @default(now())
+  amountReleased              Decimal   @db.Decimal(15, 2)
+  
+  completionCertRef           String?   // TOC # or DLC #
+  linkedPaymentVoucherNo      String?   // Linked Head Office PV-01
+  disbursementMethod          String?   @default("BANK_TRANSFER") // BANK_TRANSFER, CHECK, CPO
+  
+  preparedBy                  String    // Quantity Surveyor / Resident Engineer
+  verifiedBy                  String?   // Project Manager
+  approvedBy                  String?   // Finance Director / GM
+  
+  status                      String    @default("APPROVED") // DRAFT, APPROVED, DISBURSED
+  disbursedDate               DateTime?
+  remarks                     String?   @db.Text
+  
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([retentionAccountId])
+  @@index([status])
+}
+
+model RetentionBankGuarantee {
+  id                          String    @id @default(uuid())
+  guaranteeNo                 String    @unique // e.g. BG-CBE-2026-0912
+  
+  retentionAccountId          String
+  retentionAccount            SubcontractorRetentionAccount @relation(fields: [retentionAccountId], references: [id])
+  
+  issuingBank                 String    // Commercial Bank of Ethiopia, Awash Bank, Dashen Bank, etc.
+  branchName                  String?
+  guaranteeType               String    @default("RETENTION_BOND") // RETENTION_BOND, PERFORMANCE_BOND
+  guaranteeAmount             Decimal   @db.Decimal(15, 2)
+  
+  issueDate                   DateTime
+  expiryDate                  DateTime
+  claimPeriodDays             Int       @default(30) // Extra grace period
+  physicalCopyLocation        String?   // e.g. Head Office Finance Vault Safe #2
+  
+  status                      String    @default("ACTIVE") // ACTIVE, EXPIRED, RETURNED, INVOKED
+  verifiedBy                  String    // Legal / Finance Officer
+  notes                       String?   @db.Text
+  
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([retentionAccountId])
+  @@index([status])
+  @@index([expiryDate])
+}
+
 
 
 
