@@ -65,6 +65,7 @@ const navigationGroups = [
       { name: 'Bids & Tendering', href: '/contracts/bids', icon: Briefcase },
       { name: 'Contract Admin', href: '/contracts', icon: FileText },
       { name: 'Retention & Guarantees (FIDIC)', href: '/contracts/retention', icon: ShieldCheck },
+      { name: 'Advance Recovery & APG (14.2)', href: '/contracts/advance', icon: DollarSign },
       { name: 'Document Vault', href: '/documents', icon: FileText },
       { name: 'Digital Pads Studio (Vouchers)', href: '/documents/pads', icon: Receipt },
     ]

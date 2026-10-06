@@ -128,6 +128,7 @@ model Project {
   toolboxTalks          ToolboxTalkRecord[]
   hazardObservations    HazardObservationCard[]
   ppeAudits             DailyPpeAudit[]
+  advanceAccounts       SubcontractorAdvanceAccount[]
 }
 
 model ProjectPhase {
@@ -711,6 +712,7 @@ model SubContractor {
   paymentCertificates PaymentCertificate[]
   paymentVouchers     PaymentVoucher[]
   retentionAccounts   SubcontractorRetentionAccount[]
+  advanceAccounts     SubcontractorAdvanceAccount[]
 }
 
 model PaymentCertificate {
@@ -3123,6 +3125,109 @@ model DailyPpeAudit {
   @@index([projectId])
   @@index([auditDate])
 }
+
+// ==========================================
+// PHASE 167: SUBCONTRACTOR ADVANCE PAYMENT RECOVERY & AMORTIZATION ENGINE
+// Under FIDIC Red Book Clause 14.2 & PPPA Standard Subcontract Conditions
+// ==========================================
+model SubcontractorAdvanceAccount {
+  id                    String    @id @default(uuid())
+  advanceAccountNo      String    @unique // e.g. ADV-AWASH-SUR-001, ADV-BOLE-ALS-001
+  
+  subContractorId       String
+  subContractor         SubContractor @relation(fields: [subContractorId], references: [id])
+  
+  projectId             String
+  project               Project   @relation(fields: [projectId], references: [id])
+  
+  contractAgreementRef  String?   // e.g. SCA-2026-0001
+  subcontractSum        Decimal   @db.Decimal(15, 2) // Total subcontract sum in ETB
+  advanceRate           Decimal   @default(20.00) @db.Decimal(5, 2) // Mobilization advance % (e.g. 20.00% or 10.00%)
+  totalAdvanceDisbursed Decimal   @db.Decimal(15, 2) // Total advance paid to subcontractor in ETB
+  disbursementDate      DateTime  @default(now())
+  paymentVoucherRef     String?   // Linked PV-01 payment voucher
+  
+  amortizationRate      Decimal   @default(20.00) @db.Decimal(5, 2) // Deduction percentage per IPC (e.g. 20.00%)
+  cumulativeAmortized   Decimal   @default(0.00) @db.Decimal(15, 2) // Total amortized recovery to date
+  unamortizedBalance    Decimal   @db.Decimal(15, 2) // totalAdvanceDisbursed - cumulativeAmortized
+  
+  status                String    @default("ACTIVE_DISBURSED") // ACTIVE_DISBURSED, AMORTIZING, FULLY_RECOVERED, SUSPENDED
+  notes                 String?   @db.Text
+  
+  recoveries            AdvanceAmortizationRecovery[]
+  bankGuarantees        AdvanceBankGuarantee[]
+  
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([subContractorId])
+  @@index([projectId])
+  @@index([status])
+}
+
+model AdvanceAmortizationRecovery {
+  id                      String    @id @default(uuid())
+  recoveryRef             String    @unique // e.g. ADV-REC/2026/001
+  docRef                  String    @default("OF/TNT/CON/055") // ISO Form OF-055 standard
+  
+  advanceAccountId        String
+  advanceAccount          SubcontractorAdvanceAccount @relation(fields: [advanceAccountId], references: [id])
+  
+  ipcReference            String    // e.g. IPC-001, IPC-002, IPC-009
+  ipcGrossCertified       Decimal   @db.Decimal(15, 2) // Gross certified value of the IPC
+  amortizationRateApplied Decimal   @default(20.00) @db.Decimal(5, 2) // Amortization % applied
+  recoveryAmount          Decimal   @db.Decimal(15, 2) // Deducted advance amount in ETB
+  balanceBefore           Decimal   @db.Decimal(15, 2) // Unamortized advance balance before deduction
+  balanceAfter            Decimal   @db.Decimal(15, 2) // Unamortized advance balance after deduction
+  recoveryDate            DateTime  @default(now())
+  
+  guaranteeReductionRef   String?   // Linked Advance Bank Guarantee Reduction Cert
+  preparedBy              String    // Quantity Surveyor / Resident Engineer
+  verifiedBy              String?   // Project Manager
+  approvedBy              String?   // Finance Director / General Manager
+  
+  status                  String    @default("CERTIFIED") // DRAFT, CERTIFIED, RECONCILED
+  remarks                 String?   @db.Text
+  
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([advanceAccountId])
+  @@index([ipcReference])
+  @@index([status])
+}
+
+model AdvanceBankGuarantee {
+  id                      String    @id @default(uuid())
+  guaranteeNo             String    @unique // e.g. APG-CBE-2026-9912, APG-AWASH-2026-004
+  
+  advanceAccountId        String
+  advanceAccount          SubcontractorAdvanceAccount @relation(fields: [advanceAccountId], references: [id])
+  
+  issuingBank             String    // Commercial Bank of Ethiopia, Awash Bank, Dashen Bank, etc.
+  branchName              String?
+  guaranteeType           String    @default("ADVANCE_PAYMENT_GUARANTEE") // ADVANCE_PAYMENT_GUARANTEE (APG), CPO_CASHIER_ORDER
+  initialGuaranteeAmount  Decimal   @db.Decimal(15, 2) // Initial face value in ETB (100% of advance)
+  currentGuaranteeAmount  Decimal   @db.Decimal(15, 2) // Progressively reduced guarantee value
+  cumulativeReduction     Decimal   @default(0.00) @db.Decimal(15, 2) // initial - current
+  
+  issueDate               DateTime
+  expiryDate              DateTime
+  reductionCertRef        String?   // Latest Reduction Certificate ref
+  physicalCopyLocation    String?   // e.g. Head Office Finance Vault Safe #1
+  
+  status                  String    @default("ACTIVE") // ACTIVE, REDUCED, DISCHARGED, EXPIRED, INVOKED
+  verifiedBy              String    // Legal / Finance Officer
+  notes                   String?   @db.Text
+  
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([advanceAccountId])
+  @@index([status])
+  @@index([expiryDate])
+}
+
 
 
 

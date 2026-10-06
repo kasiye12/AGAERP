@@ -1,0 +1,360 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
+
+export async function getNextRecoveryNumber() {
+  try {
+    const count = await prisma.advanceAmortizationRecovery.count();
+    return `ADV-REC/2026/${String(count + 1).padStart(3, "0")}`;
+  } catch (error) {
+    console.error("Error generating recovery number:", error);
+    return `ADV-REC/2026/001`;
+  }
+}
+
+export async function getNextAdvanceAccountNumber(subcontractorName: string) {
+  try {
+    const prefix = subcontractorName.slice(0, 3).toUpperCase().replace(/[^A-Z]/g, "SUB");
+    const count = await prisma.subcontractorAdvanceAccount.count();
+    return `ADV-${prefix}-${String(count + 1).padStart(3, "0")}`;
+  } catch (error) {
+    console.error("Error generating advance account number:", error);
+    return `ADV-ACC-2026-001`;
+  }
+}
+
+export async function getNextReductionCertNumber() {
+  try {
+    const count = await prisma.advanceAmortizationRecovery.count({
+      where: { guaranteeReductionRef: { not: null } },
+    });
+    return `APG-RED/2026/${String(count + 1).padStart(3, "0")}`;
+  } catch (error) {
+    console.error("Error generating reduction cert number:", error);
+    return `APG-RED/2026/001`;
+  }
+}
+
+export async function createAdvanceAccount(formData: {
+  subContractorId: string;
+  projectId: string;
+  contractAgreementRef?: string;
+  subcontractSum: number;
+  advanceRate?: number;
+  totalAdvanceDisbursed?: number;
+  amortizationRate?: number;
+  paymentVoucherRef?: string;
+  disbursementDate?: Date;
+  notes?: string;
+}) {
+  try {
+    const sub = await prisma.subContractor.findUnique({
+      where: { id: formData.subContractorId },
+    });
+    if (!sub) return { success: false, error: "Subcontractor not found." };
+
+    const project = await prisma.project.findUnique({
+      where: { id: formData.projectId },
+    });
+    if (!project) return { success: false, error: "Project not found." };
+
+    const advRate = formData.advanceRate || 20.0;
+    const amortRate = formData.amortizationRate || 20.0;
+    const disbursed =
+      formData.totalAdvanceDisbursed !== undefined && formData.totalAdvanceDisbursed > 0
+        ? formData.totalAdvanceDisbursed
+        : (formData.subcontractSum * advRate) / 100;
+
+    const accountNo = await getNextAdvanceAccountNumber(sub.name);
+
+    const account = await prisma.subcontractorAdvanceAccount.create({
+      data: {
+        advanceAccountNo: accountNo,
+        subContractorId: formData.subContractorId,
+        projectId: formData.projectId,
+        contractAgreementRef: formData.contractAgreementRef || sub.agreementNo || null,
+        subcontractSum: formData.subcontractSum,
+        advanceRate: advRate,
+        totalAdvanceDisbursed: disbursed,
+        disbursementDate: formData.disbursementDate || new Date(),
+        paymentVoucherRef: formData.paymentVoucherRef || null,
+        amortizationRate: amortRate,
+        cumulativeAmortized: 0.0,
+        unamortizedBalance: disbursed,
+        status: "ACTIVE_DISBURSED",
+        notes: formData.notes || null,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE",
+        entity: "SubcontractorAdvanceAccount",
+        entityId: account.id,
+        changes: {
+          summary: `Created Advance Account ${accountNo} for ${sub.name} (Disbursed: ${disbursed.toLocaleString()} ETB @ ${advRate}%).`,
+          subcontractSum: formData.subcontractSum,
+          totalAdvanceDisbursed: disbursed,
+          amortizationRate: amortRate,
+        },
+      },
+    });
+
+    revalidatePath("/contracts/advance");
+    return { success: true, account };
+  } catch (error: any) {
+    console.error("Error creating advance account:", error);
+    return { success: false, error: error.message || "Failed to create advance account." };
+  }
+}
+
+export async function recordAmortizationRecovery(formData: {
+  advanceAccountId: string;
+  ipcReference: string;
+  ipcGrossCertified: number;
+  amortizationRateApplied?: number;
+  preparedBy: string;
+  verifiedBy?: string;
+  approvedBy?: string;
+  remarks?: string;
+}) {
+  try {
+    const account = await prisma.subcontractorAdvanceAccount.findUnique({
+      where: { id: formData.advanceAccountId },
+      include: {
+        subContractor: true,
+        project: true,
+        bankGuarantees: { where: { status: { in: ["ACTIVE", "REDUCED"] } } },
+      },
+    });
+
+    if (!account) return { success: false, error: "Advance account not found." };
+
+    const currentUnamortized = Number(account.unamortizedBalance);
+    if (currentUnamortized <= 0) {
+      return { success: false, error: "Advance payment is already 100% amortized and recovered." };
+    }
+
+    const rate = formData.amortizationRateApplied || Number(account.amortizationRate) || 20.0;
+    const computedRecovery = (formData.ipcGrossCertified * rate) / 100;
+    const actualRecovery = Math.min(computedRecovery, currentUnamortized);
+    const balanceAfter = Math.max(0, currentUnamortized - actualRecovery);
+
+    const recoveryRef = await getNextRecoveryNumber();
+    const reductionCertRef = await getNextReductionCertNumber();
+
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Create Amortization Recovery Record
+      const recovery = await tx.advanceAmortizationRecovery.create({
+        data: {
+          recoveryRef,
+          docRef: "OF/TNT/CON/055",
+          advanceAccountId: formData.advanceAccountId,
+          ipcReference: formData.ipcReference,
+          ipcGrossCertified: formData.ipcGrossCertified,
+          amortizationRateApplied: rate,
+          recoveryAmount: actualRecovery,
+          balanceBefore: currentUnamortized,
+          balanceAfter,
+          recoveryDate: new Date(),
+          guaranteeReductionRef: reductionCertRef,
+          preparedBy: formData.preparedBy,
+          verifiedBy: formData.verifiedBy || null,
+          approvedBy: formData.approvedBy || null,
+          status: "CERTIFIED",
+          remarks:
+            formData.remarks ||
+            `Amortization deduction of ${actualRecovery.toLocaleString()} ETB (${rate}%) from gross IPC ${formData.ipcReference}.`,
+        },
+      });
+
+      // 2. Update Advance Account Balances and Status
+      const newStatus = balanceAfter === 0 ? "FULLY_RECOVERED" : "AMORTIZING";
+      const updatedAccount = await tx.subcontractorAdvanceAccount.update({
+        where: { id: formData.advanceAccountId },
+        data: {
+          cumulativeAmortized: { increment: actualRecovery },
+          unamortizedBalance: balanceAfter,
+          status: newStatus,
+        },
+      });
+
+      // 3. Progressively reduce linked Advance Payment Guarantee (APG) if available
+      if (account.bankGuarantees && account.bankGuarantees.length > 0) {
+        const activeBg = account.bankGuarantees[0];
+        const newBgAmount = Math.max(0, Number(activeBg.currentGuaranteeAmount) - actualRecovery);
+        const bgStatus = newBgAmount === 0 ? "DISCHARGED" : "REDUCED";
+
+        await tx.advanceBankGuarantee.update({
+          where: { id: activeBg.id },
+          data: {
+            currentGuaranteeAmount: newBgAmount,
+            cumulativeReduction: { increment: actualRecovery },
+            reductionCertRef,
+            status: bgStatus,
+          },
+        });
+      }
+
+      // 4. Update Subcontractor Master recoveredAdvance cache
+      await tx.subContractor.update({
+        where: { id: account.subContractorId },
+        data: {
+          recoveredAdvance: { increment: actualRecovery },
+        },
+      });
+
+      // 5. Audit Log
+      await tx.auditLog.create({
+        data: {
+          action: "CREATE",
+          entity: "AdvanceAmortizationRecovery",
+          entityId: recovery.id,
+          changes: {
+            summary: `Certified Advance Recovery ${recoveryRef} (${actualRecovery.toLocaleString()} ETB) from ${formData.ipcReference} for ${account.subContractor.name}. Remaining balance: ${balanceAfter.toLocaleString()} ETB.`,
+            recoveryAmount: actualRecovery,
+            balanceAfter,
+            ipcReference: formData.ipcReference,
+            reductionCertRef,
+          },
+        },
+      });
+
+      return { recovery, updatedAccount };
+    });
+
+    revalidatePath("/contracts/advance");
+    revalidatePath("/contracts");
+    return { success: true, recovery: result.recovery };
+  } catch (error: any) {
+    console.error("Error recording amortization recovery:", error);
+    return { success: false, error: error.message || "Failed to record amortization recovery." };
+  }
+}
+
+export async function registerAdvanceGuarantee(formData: {
+  advanceAccountId: string;
+  guaranteeNo: string;
+  issuingBank: string;
+  branchName?: string;
+  guaranteeType?: string;
+  initialGuaranteeAmount: number;
+  issueDate: Date;
+  expiryDate: Date;
+  physicalCopyLocation?: string;
+  verifiedBy: string;
+  notes?: string;
+}) {
+  try {
+    const account = await prisma.subcontractorAdvanceAccount.findUnique({
+      where: { id: formData.advanceAccountId },
+      include: { subContractor: true },
+    });
+    if (!account) return { success: false, error: "Advance account not found." };
+
+    const bg = await prisma.$transaction(async (tx) => {
+      const guarantee = await tx.advanceBankGuarantee.create({
+        data: {
+          guaranteeNo: formData.guaranteeNo,
+          advanceAccountId: formData.advanceAccountId,
+          issuingBank: formData.issuingBank,
+          branchName: formData.branchName || null,
+          guaranteeType: formData.guaranteeType || "ADVANCE_PAYMENT_GUARANTEE",
+          initialGuaranteeAmount: formData.initialGuaranteeAmount,
+          currentGuaranteeAmount: formData.initialGuaranteeAmount,
+          cumulativeReduction: 0.0,
+          issueDate: formData.issueDate,
+          expiryDate: formData.expiryDate,
+          physicalCopyLocation: formData.physicalCopyLocation || "HQ Central Finance Vault Safe #01",
+          status: "ACTIVE",
+          verifiedBy: formData.verifiedBy,
+          notes: formData.notes || null,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "CREATE",
+          entity: "AdvanceBankGuarantee",
+          entityId: guarantee.id,
+          changes: {
+            summary: `Registered Advance Payment Guarantee ${formData.guaranteeNo} (${formData.initialGuaranteeAmount.toLocaleString()} ETB) from ${formData.issuingBank} for ${account.subContractor.name}.`,
+            amount: formData.initialGuaranteeAmount,
+            bank: formData.issuingBank,
+          },
+        },
+      });
+
+      return guarantee;
+    });
+
+    revalidatePath("/contracts/advance");
+    return { success: true, guarantee: bg };
+  } catch (error: any) {
+    console.error("Error registering advance guarantee:", error);
+    return { success: false, error: error.message || "Failed to register advance guarantee." };
+  }
+}
+
+export async function issueGuaranteeReductionCertificate(formData: {
+  guaranteeId: string;
+  reductionAmount: number;
+  reductionCertRef?: string;
+  authorizedBy: string;
+  notes?: string;
+}) {
+  try {
+    const guarantee = await prisma.advanceBankGuarantee.findUnique({
+      where: { id: formData.guaranteeId },
+      include: { advanceAccount: { include: { subContractor: true } } },
+    });
+    if (!guarantee) return { success: false, error: "Advance guarantee not found." };
+
+    const currentAmount = Number(guarantee.currentGuaranteeAmount);
+    if (formData.reductionAmount > currentAmount) {
+      return {
+        success: false,
+        error: `Reduction amount (${formData.reductionAmount.toLocaleString()} ETB) exceeds active guarantee sum of ${currentAmount.toLocaleString()} ETB.`,
+      };
+    }
+
+    const certRef = formData.reductionCertRef || (await getNextReductionCertNumber());
+    const newAmount = Math.max(0, currentAmount - formData.reductionAmount);
+    const newStatus = newAmount === 0 ? "DISCHARGED" : "REDUCED";
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const g = await tx.advanceBankGuarantee.update({
+        where: { id: formData.guaranteeId },
+        data: {
+          currentGuaranteeAmount: newAmount,
+          cumulativeReduction: { increment: formData.reductionAmount },
+          reductionCertRef: certRef,
+          status: newStatus,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "UPDATE",
+          entity: "AdvanceBankGuarantee",
+          entityId: g.id,
+          changes: {
+            summary: `Endorsed Guarantee Reduction Cert ${certRef}: Reduced ${formData.reductionAmount.toLocaleString()} ETB. New active bond sum: ${newAmount.toLocaleString()} ETB (${newStatus}).`,
+            reductionAmount: formData.reductionAmount,
+            newAmount,
+            authorizedBy: formData.authorizedBy,
+          },
+        },
+      });
+
+      return g;
+    });
+
+    revalidatePath("/contracts/advance");
+    return { success: true, guarantee: updated };
+  } catch (error: any) {
+    console.error("Error issuing guarantee reduction certificate:", error);
+    return { success: false, error: error.message || "Failed to issue reduction certificate." };
+  }
+}
