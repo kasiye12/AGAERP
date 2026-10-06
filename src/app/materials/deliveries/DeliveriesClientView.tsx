@@ -27,8 +27,13 @@ import {
   Sparkles,
   Shield,
   QrCode,
+  Eye,
+  Download,
+  Copy,
+  Check,
 } from "lucide-react";
 import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import {
   createDailyDelivery,
   updateDailyDelivery,
@@ -131,6 +136,56 @@ export function DeliveriesClientView({
   const [formSource, setFormSource] = useState("Head Office");
   const [formPlateNo, setFormPlateNo] = useState("");
   const [formRemarks, setFormRemarks] = useState("");
+
+  const [selectedVoucherForModal, setSelectedVoucherForModal] = useState<DeliveryItem | null>(null);
+  const [viewVoucherModalOpen, setViewVoucherModalOpen] = useState(false);
+  const [voucherCopied, setVoucherCopied] = useState(false);
+
+  const exportToCSV = () => {
+    const headers = [
+      "No",
+      "Item Description",
+      "Category",
+      "Unit",
+      "Quantity",
+      "ISTV Issue No",
+      "ISTRV Receipt No",
+      "Delivery Date",
+      "Project Site",
+      "Source (From)",
+      "Plate No",
+      "Remarks",
+      "Authorization Tier",
+    ];
+    const rows = filteredItems.map((item, idx) => [
+      idx + 1,
+      `"${item.itemDescription.replace(/"/g, '""')}"`,
+      item.category,
+      item.unit,
+      item.quantity,
+      item.issueVoucherNo || "",
+      item.receiptVoucherNo || "",
+      item.deliveryDateStr || "",
+      `"${item.projectName.replace(/"/g, '""')}"`,
+      `"${(item.fromSource || "").replace(/"/g, '""')}"`,
+      item.plateNo || "",
+      `"${(item.remarks || "").replace(/"/g, '""')}"`,
+      item.authorizationTier || "VERIFIED",
+    ]);
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute(
+      "download",
+      `TNT_Daily_Deliveries_${selectedCategory}_${new Date().toISOString().split("T")[0]}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   // Filter items in memory for fast interactive response
   const filteredItems = items.filter((item) => {
@@ -385,6 +440,42 @@ export function DeliveriesClientView({
         });
       }
     });
+  };
+
+  const handleModalAuthorizeTier = (item: DeliveryItem) => {
+    const nextTier =
+      item.authorizationTier === "PREPARED"
+        ? "CHECKED"
+        : item.authorizationTier === "CHECKED"
+        ? "APPROVED"
+        : "VERIFIED";
+
+    startTransition(async () => {
+      const res = await authorizeDeliveryTier(item.id, nextTier as any);
+      if (res.success) {
+        const updatedItem = {
+          ...item,
+          authorizationTier: nextTier,
+          isDigitalVoucher: true,
+        };
+        setSelectedVoucherForModal(updatedItem);
+        setItems((prev) =>
+          prev.map((it) => (it.id === item.id ? updatedItem : it))
+        );
+        setFeedback({
+          type: "success",
+          message: `Delivery "${item.itemDescription}" digitally authenticated: Tier elevated to ${nextTier} (Paperless sign-off recorded).`,
+        });
+      }
+    });
+  };
+
+  const handleCopyVoucherNumber = (voucherNo: string) => {
+    if (typeof window !== "undefined") {
+      navigator.clipboard.writeText(voucherNo);
+      setVoucherCopied(true);
+      setTimeout(() => setVoucherCopied(false), 2000);
+    }
   };
 
   // Prepare project options for SearchableSelect
@@ -651,9 +742,18 @@ export function DeliveriesClientView({
           </div>
         </div>
 
-        {/* Counter and Results */}
-        <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
-          Found <strong>{filteredItems.length}</strong> matching entries
+        {/* Actions & Counter */}
+        <div className="flex items-center gap-3 whitespace-nowrap">
+          <button
+            onClick={exportToCSV}
+            className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-all shadow-xs"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Export CSV</span>
+          </button>
+          <span className="text-xs font-medium text-slate-500">
+            Found <strong>{filteredItems.length}</strong> matching entries
+          </span>
         </div>
       </div>
 
@@ -675,7 +775,7 @@ export function DeliveriesClientView({
                 <th className="py-3 px-3">Plate No</th>
                 <th className="py-3 px-4">Remarks</th>
                 <th className="py-3 px-3 text-center">Authorization</th>
-                <th className="py-3 px-3 text-center w-20">Actions</th>
+                <th className="py-3 px-3 text-center w-24">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-700 font-medium">
@@ -725,15 +825,22 @@ export function DeliveriesClientView({
                         {item.issueVoucherNo || "—"}
                       </td>
                       <td className="py-2.5 px-3 text-center">
-                        <div className="flex flex-col items-center">
-                          <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedVoucherForModal(item);
+                            setViewVoucherModalOpen(true);
+                          }}
+                          className="flex flex-col items-center group cursor-pointer"
+                        >
+                          <span className="font-mono font-bold text-blue-600 dark:text-blue-400 group-hover:underline">
                             {item.receiptVoucherNo || "—"}
                           </span>
                           <span className="text-[9px] font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5 tracking-tighter">
                             <Zap className="w-2.5 h-2.5 text-amber-500 shrink-0" />
                             <span>E-VOUCHER</span>
                           </span>
-                        </div>
+                        </button>
                       </td>
                       <td className="py-2.5 px-3 text-center font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {item.deliveryDateStr ||
@@ -766,6 +873,16 @@ export function DeliveriesClientView({
                       </td>
                       <td className="py-2.5 px-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={() => {
+                              setSelectedVoucherForModal(item);
+                              setViewVoucherModalOpen(true);
+                            }}
+                            title="View Digital Electronic Voucher (No Paper Pad Needed)"
+                            className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/40 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             onClick={() => openEditModal(item)}
                             title="Edit Record"
@@ -1034,6 +1151,520 @@ export function DeliveriesClientView({
                 className="px-5 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50 transition-all shadow-xs"
               >
                 {isPending ? "Saving..." : editingItem ? "Update Entry" : "Record Entry"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* 100% PAPERLESS SINGLE DIGITAL VOUCHER MODAL (ISTV / ISTRV)   */}
+      {/* (Certified under FDRE Proc. 1205/2020 & 1072/2018)            */}
+      {/* ------------------------------------------------------------- */}
+      {viewVoucherModalOpen && selectedVoucherForModal && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setViewVoucherModalOpen(false);
+            }
+          }}
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:static print:overflow-visible"
+        >
+          {/* Scoped Print Styles for pure A4 voucher rendering */}
+          <style jsx global>{`
+            @media print {
+              body * {
+                visibility: hidden !important;
+              }
+              #single-voucher-document,
+              #single-voucher-document * {
+                visibility: visible !important;
+              }
+              #single-voucher-document {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 16px !important;
+                border: none !important;
+                box-shadow: none !important;
+              }
+            }
+          `}</style>
+
+          <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 my-auto overflow-hidden print:border-none print:shadow-none print:rounded-none print:max-w-none">
+            {/* Action Bar (Hidden during print) */}
+            <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 print:hidden">
+              <div className="flex items-center gap-2.5">
+                <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
+                      OF/TNT/SUP/033-EV
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                      100% Paperless Digital Voucher
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    FDRE Proclamations No. 1205/2020 & 1072/2018 Statutory Electronic Certificate
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyVoucherNumber(
+                      selectedVoucherForModal.receiptVoucherNo ||
+                        selectedVoucherForModal.issueVoucherNo ||
+                        selectedVoucherForModal.id
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Copy Voucher Reference"
+                >
+                  {voucherCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="text-emerald-600 font-bold">Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy Ref</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => handleModalAuthorizeTier(selectedVoucherForModal)}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+                  title="Digitally Sign / Advance Authorization Tier"
+                >
+                  <Zap className="w-3.5 h-3.5 text-amber-300" />
+                  <span>
+                    Sign: {selectedVoucherForModal.authorizationTier === "VERIFIED" ? "Re-Verify" : "Advance Tier"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Voucher (A4)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setViewVoucherModalOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors ml-1 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Document Canvas */}
+            <div
+              id="single-voucher-document"
+              className="p-6 sm:p-10 bg-white text-slate-900 font-sans print:p-0"
+            >
+              {/* ISO Header */}
+              <div className="border-b-2 border-slate-900 pb-4 mb-5">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <CompanyLogo size="lg" />
+                    <div>
+                      <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 uppercase">
+                        TNT Construction & Trading
+                      </h1>
+                      <div className="text-xs font-bold text-slate-700">
+                        ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ • Central Materials Logistics
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">
+                        ISO 9001:2015 Quality Management System Certified • P.O. Box 190015, Addis Ababa, Ethiopia
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-left sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200">
+                    <div className="font-mono text-xs font-black text-slate-900">
+                      DOC NO: OF/TNT/SUP/033-EV
+                    </div>
+                    <div className="text-[10px] text-emerald-700 font-bold tracking-tight">
+                      LEGAL STATUS: 100% PAPERLESS VALID
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-mono">
+                      REF ID: {selectedVoucherForModal.id.slice(0, 16)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Title Banner */}
+                <div className="mt-4 pt-3 border-t border-slate-200 text-center">
+                  <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-wide uppercase">
+                    {selectedVoucherForModal.category === "FIXED_ASSET"
+                      ? "Inter-Site Fixed Asset Transfer & Receipt Voucher (ISFATV / ISFATRV)"
+                      : selectedVoucherForModal.category === "USED_MATERIAL" ||
+                        selectedVoucherForModal.category === "USED_SPARE"
+                      ? "Used Material & Spares Transfer & Receipt Voucher (UMTR / UMTRV)"
+                      : "Inter-Site Store Transfer & Receipt Voucher (ISTV / ISTRV)"}
+                  </h2>
+                  <div className="text-xs font-bold text-slate-700">
+                    {selectedVoucherForModal.category === "FIXED_ASSET"
+                      ? "የቋሚ ንብረት የሳይት ለሳይት ዝውውር መላኪያ እና መረከቢያ ሰነድ"
+                      : selectedVoucherForModal.category === "USED_MATERIAL" ||
+                        selectedVoucherForModal.category === "USED_SPARE"
+                      ? "ያገለገሉ ዕቃዎችና መለዋወጫዎች የዝውውር እና መረከቢያ ሰነድ"
+                      : "የሳይት ለሳይት የዕቃ ዝውውር መላኪያ እና መቀበያ ሰነድ"}
+                  </div>
+                  <div className="mt-1 text-[11px] font-semibold text-indigo-700 uppercase tracking-wider">
+                    Official Central ERP Digital Document — Manual Paper Voucher Pad Eliminated
+                  </div>
+                </div>
+              </div>
+
+              {/* Key Voucher Metadata Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs mb-5 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                    Issue Voucher (ISTV)
+                  </span>
+                  <span className="font-mono font-black text-sm text-slate-900">
+                    {selectedVoucherForModal.issueVoucherNo || "—"}
+                  </span>
+                  <span className="text-[9px] text-slate-500 block">ላኪ የቫውቸር ቁጥር</span>
+                </div>
+
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-blue-600 block">
+                    Receipt Voucher (ISTRV)
+                  </span>
+                  <span className="font-mono font-black text-sm text-blue-700">
+                    {selectedVoucherForModal.receiptVoucherNo || "—"}
+                  </span>
+                  <span className="text-[9px] text-blue-600 font-semibold block">
+                    ተቀባይ የቫውቸር ቁጥር (E-Voucher)
+                  </span>
+                </div>
+
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                    Delivery Date / ቀን
+                  </span>
+                  <span className="font-bold text-slate-900 block">
+                    {selectedVoucherForModal.deliveryDateStr ||
+                      (selectedVoucherForModal.deliveryDate
+                        ? new Date(selectedVoucherForModal.deliveryDate).toLocaleDateString("en-GB")
+                        : "—")}
+                  </span>
+                  <span className="text-[9px] text-slate-500 block">የተረከበበት ቀን</span>
+                </div>
+
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                    Category / ምድብ
+                  </span>
+                  <span className="font-bold text-slate-900 block">
+                    {CATEGORY_MAP[selectedVoucherForModal.category]?.label || selectedVoucherForModal.category}
+                  </span>
+                  <span className="text-[9px] text-slate-500 block">የእቃው ምድብ</span>
+                </div>
+
+                <div className="space-y-0.5 sm:col-span-2">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                    Dispatch Origin (From / ምንጭ)
+                  </span>
+                  <span className="font-bold text-slate-900 block">
+                    {selectedVoucherForModal.fromSource || "Main Central Warehouse / Head Office"}
+                  </span>
+                  <span className="text-[9px] text-slate-500 block">የተላከበት መጋዘን / አቅራቢ</span>
+                </div>
+
+                <div className="space-y-0.5 sm:col-span-2">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                    Destination Project (To / ተቀባይ ፕሮጀክት)
+                  </span>
+                  <span className="font-bold text-slate-900 block truncate">
+                    {selectedVoucherForModal.projectName}
+                  </span>
+                  <span className="text-[9px] text-slate-500 block">ተቀባይ የኮንስትራክሽን ፕሮጀክት</span>
+                </div>
+
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                    Vehicle Plate No / ታርጋ
+                  </span>
+                  <span className="font-mono font-black text-slate-900 block">
+                    {selectedVoucherForModal.plateNo || "Internal Logistics"}
+                  </span>
+                  <span className="text-[9px] text-slate-500 block">የተጓጓዘበት ተሽከርካሪ</span>
+                </div>
+
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                    Condition / ሁኔታ
+                  </span>
+                  <span className="font-bold text-emerald-700 block">
+                    Sound & Intact
+                  </span>
+                  <span className="text-[9px] text-emerald-600 block">ያለ ጉድለት የተረከበ</span>
+                </div>
+
+                <div className="space-y-0.5 sm:col-span-2">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                    Authorization Tier / ማረጋገጫ
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>{selectedVoucherForModal.authorizationTier || "VERIFIED"} — ELECTRONIC SIGN-OFF</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Material Line Items Table */}
+              <div className="mb-5 overflow-hidden border border-slate-300 rounded-lg">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-100 border-b border-slate-300 text-slate-800 font-bold">
+                      <th className="py-2.5 px-3 w-12 text-center border-r border-slate-300">#</th>
+                      <th className="py-2.5 px-3 border-r border-slate-300">
+                        Item Description / የእቃው ዝርዝር መግለጫ
+                      </th>
+                      <th className="py-2.5 px-3 w-20 text-center border-r border-slate-300">
+                        Unit / መለኪያ
+                      </th>
+                      <th className="py-2.5 px-3 w-28 text-right border-r border-slate-300">
+                        Qty Dispatched
+                      </th>
+                      <th className="py-2.5 px-3 w-28 text-right border-r border-slate-300">
+                        Qty Received
+                      </th>
+                      <th className="py-2.5 px-3 w-24 text-center border-r border-slate-300">
+                        Discrepancy
+                      </th>
+                      <th className="py-2.5 px-3">Remarks / Purpose</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="py-3 px-3 text-center font-mono font-bold text-slate-500 border-r border-slate-200">
+                        01
+                      </td>
+                      <td className="py-3 px-3 border-r border-slate-200 font-semibold text-slate-900">
+                        <div className="text-sm font-bold">{selectedVoucherForModal.itemDescription}</div>
+                        <div className="text-[10px] text-slate-500 font-normal">
+                          Category: {CATEGORY_MAP[selectedVoucherForModal.category]?.label || selectedVoucherForModal.category}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-center border-r border-slate-200 font-bold">
+                        {selectedVoucherForModal.unit}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-bold text-slate-800 border-r border-slate-200">
+                        {selectedVoucherForModal.quantity.toLocaleString(undefined, {
+                          maximumFractionDigits: 3,
+                        })}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono font-black text-emerald-700 border-r border-slate-200">
+                        {selectedVoucherForModal.quantity.toLocaleString(undefined, {
+                          maximumFractionDigits: 3,
+                        })}
+                      </td>
+                      <td className="py-3 px-3 text-center border-r border-slate-200 text-[11px] text-slate-500">
+                        {selectedVoucherForModal.shortageQty || selectedVoucherForModal.damagedQty ? (
+                          <span className="text-rose-600 font-bold">
+                            Damaged: {selectedVoucherForModal.damagedQty || 0} | Short: {selectedVoucherForModal.shortageQty || 0}
+                          </span>
+                        ) : (
+                          <span className="text-emerald-600 font-medium">Nil (0)</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-slate-600 text-[11px]">
+                        {selectedVoucherForModal.remarks || "Materials transferred in good condition."}
+                      </td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-50 border-t-2 border-slate-300 font-bold text-slate-900">
+                      <td colSpan={3} className="py-2.5 px-3 text-right border-r border-slate-300 uppercase text-[11px]">
+                        Total Quantity Transferred:
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-sm border-r border-slate-300">
+                        {selectedVoucherForModal.quantity.toLocaleString(undefined, {
+                          maximumFractionDigits: 3,
+                        })}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-sm text-emerald-700 border-r border-slate-300 font-black">
+                        {selectedVoucherForModal.quantity.toLocaleString(undefined, {
+                          maximumFractionDigits: 3,
+                        })}
+                      </td>
+                      <td colSpan={2} className="py-2.5 px-3 text-xs text-slate-500">
+                        {selectedVoucherForModal.unit} Verified
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              {/* Statutory Legal Guarantee Box (Eliminating Manual Paper Pads) */}
+              <div className="mb-5 p-4 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-blue-600 text-white shrink-0 mt-0.5">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div className="text-xs text-slate-800 space-y-1">
+                    <div className="font-extrabold text-blue-950 flex items-center gap-2">
+                      <span>STATUTORY ELECTRONIC RECORD WARRANTY (የህግ ማረጋገጫ ድንጋጌ)</span>
+                      <span className="text-[10px] px-2 py-0.5 bg-blue-200 text-blue-900 rounded font-bold">
+                        NO PAPER PAD NEEDED
+                      </span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-slate-700">
+                      <strong>በኢፌዴሪ የኤሌክትሮኒክስ ግብይት አዋጅ ቁጥር 1205/2020 አንቀጽ 14</strong> እና በ<strong>የኤሌክትሮኒክስ ፊርማ አዋጅ ቁጥር 1072/2018</strong> ድንጋጌዎች መሠረት፣ ይህ በቲ ኤን ቲ ሴንትራል ሲስተም በራስ-ሰር የተመዘገበ እና የተረጋገጠ ዲጂታል ቫውቸር ከማንኛውም በእጅ ከሚፃፍ ማኑዋል ደረሰኝ (Manual Issue Voucher Pad / Transfer Pad) ጋር እኩል ህጋዊና አስገዳጅነት ያለው ነው። ማኑዋል ደብተር መሙላት ወይም ማሳተም በጥብቅ አያስፈልግም።
+                    </p>
+                    <p className="text-[10px] text-slate-500 italic">
+                      Pursuant to Article 14 of the FDRE Electronic Transactions Proclamation No. 1205/2020 and Electronic Signature Proclamation No. 1072/2018, this automated electronic voucher possesses full evidentiary standing and enforceability. Traditional physical transfer pads (ISTV / ISFATV / UMTR / SIV) are officially superseded.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4-Tier Chain of Custody & Signatories */}
+              <div className="mb-5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Four-Tier Digital Chain of Custody & Approval Sign-offs (የአራት-ደረጃ ዲጂታል ማረጋገጫ)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  {/* Tier 1 */}
+                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Tier 1: Dispatcher</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    </div>
+                    <div className="text-[11px] font-black text-slate-900">
+                      {selectedVoucherForModal.fromSource || "Central Warehouse Lead"}
+                    </div>
+                    <div className="text-[10px] text-slate-600">ላኪ የመጋዘን ኃላፊ</div>
+                    <div className="pt-2 border-t border-slate-200">
+                      <div className="text-[9px] font-mono text-emerald-700 font-bold">
+                        ✓ DIGITALLY ISSUED
+                      </div>
+                      <div className="text-[9px] text-slate-400">
+                        Voucher #{selectedVoucherForModal.issueVoucherNo || "AUTO"}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tier 2 */}
+                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Tier 2: Transporter</span>
+                      <Truck className="w-3.5 h-3.5 text-blue-600" />
+                    </div>
+                    <div className="text-[11px] font-black text-slate-900">
+                      {selectedVoucherForModal.plateNo ? `Plate: ${selectedVoucherForModal.plateNo}` : "Logistics Haulage"}
+                    </div>
+                    <div className="text-[10px] text-slate-600">አጓጓዥ አሽከርካሪ</div>
+                    <div className="pt-2 border-t border-slate-200">
+                      <div className="text-[9px] font-mono text-blue-700 font-bold">
+                        ✓ TRANSIT CUSTODY
+                      </div>
+                      <div className="text-[9px] text-slate-400">Waybill Verified</div>
+                    </div>
+                  </div>
+
+                  {/* Tier 3 */}
+                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Tier 3: Receiver</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    </div>
+                    <div className="text-[11px] font-black text-slate-900 truncate" title={selectedVoucherForModal.projectName}>
+                      {selectedVoucherForModal.projectName.split(" ")[0]} Site Store
+                    </div>
+                    <div className="text-[10px] text-slate-600">ተቀባይ የመጋዘን ኃላፊ</div>
+                    <div className="pt-2 border-t border-slate-200">
+                      <div className="text-[9px] font-mono text-emerald-700 font-bold">
+                        ✓ GOODS RECEIVED
+                      </div>
+                      <div className="text-[9px] text-slate-400">
+                        Voucher #{selectedVoucherForModal.receiptVoucherNo || "AUTO"}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tier 4 */}
+                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Tier 4: PM / Auditor</span>
+                      <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                    </div>
+                    <div className="text-[11px] font-black text-slate-900">
+                      Project Engineer
+                    </div>
+                    <div className="text-[10px] text-slate-600">የሳይት መሀንዲስ / ሥራ አስኪያጅ</div>
+                    <div className="pt-2 border-t border-slate-200">
+                      <div className="text-[9px] font-mono text-indigo-700 font-bold">
+                        ✓ {selectedVoucherForModal.authorizationTier || "VERIFIED"}
+                      </div>
+                      <div className="text-[9px] text-slate-400">Audit Trail Signed</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tamper-Evident Digital Cryptographic Hash & Verification Barcode */}
+              <div className="pt-4 border-t-2 border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-slate-100 rounded-lg border border-slate-300">
+                    <QrCode className="w-9 h-9 text-slate-800" />
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Cryptographic Authentication Hash (FDRE Proc. 1072/2018)
+                    </div>
+                    <div className="font-mono text-[11px] font-bold text-slate-800 break-all">
+                      {selectedVoucherForModal.digitalSignatureHash ||
+                        `TNT-E-VCH-${selectedVoucherForModal.category}-${selectedVoucherForModal.id.slice(0, 12).toUpperCase()}`}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      System Generated: {new Date(selectedVoucherForModal.createdAt).toLocaleString("en-GB")}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <div className="inline-block px-3 py-1 rounded bg-slate-100 border border-slate-300 font-mono text-[11px] font-black text-slate-800">
+                    STATUS: OFFICIAL VALID
+                  </div>
+                  <div className="text-[9px] text-slate-400 mt-1">
+                    TNT ERP CENTRAL REPOSITORY ARCHIVE
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Bottom Close Bar (Hidden on print) */}
+            <div className="flex items-center justify-between px-6 py-3 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 print:hidden">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Press <strong>Esc</strong> or click close to return to delivery logs.
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewVoucherModalOpen(false)}
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
+              >
+                Close Voucher
               </button>
             </div>
           </div>

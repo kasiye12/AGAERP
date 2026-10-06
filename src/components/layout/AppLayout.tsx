@@ -84,6 +84,7 @@ const navigationGroups = [
       { name: 'Quotations & Bids (RFQ)', href: '/procurement/quotations', icon: Scale },
       { name: 'Purchase Orders (PO)', href: '/procurement/orders', icon: ShoppingCart },
       { name: 'Central Inventory & GRN (M-19)', href: '/materials/inventory', icon: Package },
+      { name: 'Daily Deliveries (OF-033)', href: '/materials/deliveries', icon: Truck },
       { name: 'Approved Vendors', href: '/procurement/vendors', icon: Building2 },
       { name: 'Material Master Catalog', href: '/materials', icon: Layers },
       { name: 'Import/Export & LC', href: '/import-export', icon: Globe },
