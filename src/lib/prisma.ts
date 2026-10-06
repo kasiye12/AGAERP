@@ -15,7 +15,8 @@ if (
     !(globalForPrisma.prisma as any).quotation ||
     !(globalForPrisma.prisma as any).paymentVoucher ||
     !(globalForPrisma.prisma as any).personnelAction ||
-    !(globalForPrisma.prisma as any).passportRecord)
+    !(globalForPrisma.prisma as any).passportRecord ||
+    !(globalForPrisma.prisma as any).siteDailyDiary)
 ) {
   globalForPrisma.prisma = undefined
 }

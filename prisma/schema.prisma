@@ -121,6 +121,7 @@ model Project {
   paymentVouchers       PaymentVoucher[]
   purchaseRequisitions  PurchaseRequisition[]
   equipmentRentalAgreements EquipmentRentalAgreement[]
+  siteDiaries           SiteDailyDiary[]
 }
 
 model ProjectPhase {
@@ -2594,5 +2595,77 @@ model AirlineTicket {
   @@index([status])
   @@index([departureDate])
 }
+
+// ==========================================
+// PHASE 162: PROJECT SITE DAILY DIARY & WORKS LOG (FORM OF-028)
+// ==========================================
+
+model SiteDailyDiary {
+  id                        String    @id @default(uuid())
+  diaryNumber               String    @unique // e.g. OF-028/TNT/2026/0001
+  docRef                    String    @default("OF/TNT/ENG/028")
+  logDate                   DateTime  @default(now())
+  
+  projectId                 String
+  project                   Project   @relation(fields: [projectId], references: [id])
+  
+  // Weather & Site Environmental Conditions
+  weather                   String    @default("CLEAR_SUNNY") // CLEAR_SUNNY, PARTLY_CLOUDY, RAINY, HEAVY_DOWNPOUR, DUSTY_WINDY
+  siteCondition             String    @default("DRY") // DRY, WET, MUDDY_SLIPPERY, IMPASSABLE_FLOODED
+  workHaltedRain            Boolean   @default(false)
+  rainHoursLost             Decimal?  @default(0.00) @db.Decimal(5, 2)
+  temperatureCelsius        Int?      @default(24)
+  shiftType                 String    @default("DAY_SHIFT") // DAY_SHIFT, NIGHT_SHIFT, EXTENDED_OVERTIME
+  workingHours              Decimal   @default(8.00) @db.Decimal(5, 2)
+  
+  // Workforce / Manpower Breakdown
+  totalManpower             Int       @default(0)
+  engineersCount            Int       @default(0)
+  foremenCount              Int       @default(0)
+  operatorsCount            Int       @default(0)
+  driversCount              Int       @default(0)
+  skilledTradesCount        Int       @default(0)
+  unskilledLaborCount       Int       @default(0)
+  manpowerLog               String?   @db.Text
+  
+  // Heavy Equipment & Machinery Logs
+  totalEquipments           Int       @default(0)
+  activeEquipments          Int       @default(0)
+  standbyEquipments         Int       @default(0)
+  breakdownEquipments       Int       @default(0)
+  equipmentLog              String?   @db.Text
+  
+  // Materials Consumed Today
+  materialsLog              String?   @db.Text
+  
+  // Work Activities & BOQ Execution
+  chainageLocation          String?
+  activitiesDone            String    @db.Text
+  boqOutputLog              String?   @db.Text
+  
+  // Quality, Safety & Consultant Observations
+  safetyIncidents           String?   @default("No accidents or HSE incidents reported")
+  qaTestsConducted          String?
+  instructionsReceived      String?   @db.Text
+  siteVisitors              String?
+  
+  // Sign-off Matrix & Digital Institutional Verification
+  preparedBy                String    @default("Site Resident Engineer")
+  preparedDate              DateTime  @default(now())
+  consultantRepresentative  String?   @default("Consultant Resident Engineer")
+  consultantApprovalStatus  String    @default("VERIFIED") // PENDING_REVIEW, APPROVED, COMMENTS_NOTED, VERIFIED
+  consultantComments        String?   @db.Text
+  consultantSignedDate      DateTime?
+  digitalSealHash           String?
+  status                    String    @default("APPROVED") // DRAFT, SUBMITTED, APPROVED, ARCHIVED
+  
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([logDate])
+  @@index([status])
+}
+
 
 
