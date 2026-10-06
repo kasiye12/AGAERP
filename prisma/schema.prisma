@@ -124,6 +124,7 @@ model Project {
   siteDiaries           SiteDailyDiary[]
   imprestFloats         SiteImprestFloat[]
   retentionAccounts     SubcontractorRetentionAccount[]
+  fuelBowsers           FuelBowser[]
 }
 
 model ProjectPhase {
@@ -377,6 +378,7 @@ model Equipment {
   sparePartExpenses  SparePartDailyExpense[]
   maintenanceReqs    MaintenanceRequisition[]
   externalOrders     ExternalRepairOrder[]
+  fuelDispenseLogs   FuelDispenseLog[]
 }
 
 model EquipmentDeployment {
@@ -2865,6 +2867,151 @@ model RetentionBankGuarantee {
   @@index([status])
   @@index([expiryDate])
 }
+
+// ==========================================
+// PHASE 165: EQUIPMENT FUEL CONSUMPTION & TANKER BOWSERS LOGISTICS ENGINE
+// ==========================================
+model FuelBowser {
+  id                    String    @id @default(uuid())
+  bowserCode            String    @unique // e.g. FB-AWASH-01, FB-BOLE-02, TANK-MODJO-01
+  name                  String    // e.g. "Mercedes Actros 3340 Fuel Bowser (15,000L)"
+  bowserType            String    @default("MOBILE_BOWSER") // MOBILE_BOWSER, STATIC_TANK, SERVICE_TRUCK
+  plateNumber           String?   // e.g. ET-3-48192
+  capacityLiters        Decimal   @db.Decimal(12, 2) // e.g. 15000.00
+  currentFuelBalance    Decimal   @db.Decimal(12, 2) // Current liters in tank, e.g. 8450.00
+  meterCurrentTotalizer Decimal   @db.Decimal(12, 2) // Cumulative dispenser meter in Liters
+  dispenserFlowMeterNo  String?   // Meter Serial / Model e.g. FM-PIUSI-8821
+  assignedDriver        String?   // Bowser driver / dispenser technician
+  assignedDriverPhone   String?
+  status                String    @default("ACTIVE") // ACTIVE, REPLENISHING, MAINTENANCE, DECOMMISSIONED
+  
+  projectId             String
+  project               Project   @relation(fields: [projectId], references: [id])
+  
+  intakes               FuelIntakeRecord[]
+  dispenseLogs          FuelDispenseLog[]
+  reconciliations       FuelDipstickReconciliation[]
+  
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([status])
+}
+
+model FuelIntakeRecord {
+  id                    String      @id @default(uuid())
+  intakeNumber          String      @unique // e.g. FIN-2026-0042
+  
+  bowserId              String
+  bowser                FuelBowser  @relation(fields: [bowserId], references: [id])
+  
+  supplierName          String      // TotalEnergies, NOC, OLA Energy, YBP
+  deliveryNoteNumber    String      // Waybill / Delivery Note Ref
+  quantityLiters        Decimal     @db.Decimal(12, 2) // Liters delivered
+  unitPriceETB          Decimal     @db.Decimal(10, 2) // e.g. 96.50 ETB/L
+  totalCostETB          Decimal     @db.Decimal(15, 2) // e.g. 965,000.00 ETB
+  intakeDate            DateTime    @default(now())
+  
+  meterReadingBefore    Decimal?    @db.Decimal(12, 2)
+  meterReadingAfter     Decimal?    @db.Decimal(12, 2)
+  densityCheck          Decimal?    @db.Decimal(6, 4) // e.g. 0.8350 kg/L
+  waterDipCheck         Boolean     @default(false)
+  
+  receivedBy            String      // Site Storekeeper / Bowser Custodian
+  verifiedBy            String?     // Resident Engineer / Plant Inspector
+  invoiceRef            String?
+  remarks               String?     @db.Text
+  
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([bowserId])
+  @@index([intakeDate])
+}
+
+model FuelDispenseLog {
+  id                    String      @id @default(uuid())
+  voucherNumber         String      @unique // e.g. FIV/AWASH/2026/0129 (Form OF-033 standard)
+  
+  bowserId              String
+  bowser                FuelBowser  @relation(fields: [bowserId], references: [id])
+  
+  equipmentId           String?
+  equipment             Equipment?  @relation(fields: [equipmentId], references: [id])
+  
+  equipmentCode         String      // e.g. EQ-CAT-330D or vehicle plate or hired asset
+  equipmentName         String      // e.g. Caterpillar 330D Hydraulic Excavator
+  equipmentCategory     String      // HEAVY_EXCAVATOR, BULLDOZER, WHEEL_LOADER, MOTOR_GRADER, DUMP_TRUCK, GENERATOR, CRUSHER, LIGHT_VEHICLE
+  
+  dispenseDate          DateTime    @default(now())
+  meterBefore           Decimal     @db.Decimal(12, 2) // Dispenser flow meter reading before
+  meterAfter            Decimal     @db.Decimal(12, 2) // Dispenser flow meter reading after
+  quantityLiters        Decimal     @db.Decimal(10, 2) // Liters dispensed
+  unitPriceETB          Decimal?    @db.Decimal(10, 2) // Cost per liter (e.g. 96.50)
+  totalValueETB         Decimal?    @db.Decimal(14, 2) // Quantity * unit price
+  
+  currentSMU            Decimal?    @db.Decimal(10, 2) // Hour meter (hrs)
+  previousSMU           Decimal?    @db.Decimal(10, 2)
+  currentOdometer       Int?        // km for trucks
+  previousOdometer      Int?
+  
+  operatingHoursDiff    Decimal?    @db.Decimal(10, 2) // Hours elapsed
+  distanceDiffKm        Int?        // Km driven
+  burnRatePerHour       Decimal?    @db.Decimal(8, 2) // Liters / SMU hour
+  efficiencyKmPerL      Decimal?    @db.Decimal(8, 2) // Km / Liter
+  benchmarkRate         Decimal?    @db.Decimal(8, 2) // Standard expected rate
+  anomalyStatus         String      @default("NORMAL") // NORMAL, HIGH_CONSUMPTION, SUSPECTED_THEFT_OR_LEAK, LOW_UTILIZATION
+  
+  workActivity          String      // e.g. "Riverbed pier excavation Ch. 12+400"
+  siteLocation          String      // Sector A - Pier 3
+  
+  equipmentOperator     String      // Operator who received fuel
+  dispenserOperator     String      // Bowser technician who pumped fuel
+  verifiedBy            String?     // Site Mechanical Foreman
+  approvedBy            String?     // Project Manager / Resident Engineer
+  
+  status                String      @default("ISSUED") // ISSUED, VERIFIED, FLAGGED_AUDIT, VOIDED
+  remarks               String?     @db.Text
+  
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([bowserId])
+  @@index([equipmentId])
+  @@index([dispenseDate])
+  @@index([anomalyStatus])
+}
+
+model FuelDipstickReconciliation {
+  id                    String      @id @default(uuid())
+  auditCode             String      @unique // e.g. FDIP-2026-0089
+  
+  bowserId              String
+  bowser                FuelBowser  @relation(fields: [bowserId], references: [id])
+  
+  auditDate             DateTime    @default(now())
+  shiftType             String      @default("DAY_SHIFT") // DAY_SHIFT, NIGHT_SHIFT
+  dipstickHeightCm      Decimal     @db.Decimal(8, 2) // Physical dipstick measurement in cm
+  dipstickLiters        Decimal     @db.Decimal(12, 2) // Calculated physical liters
+  ledgerExpectedBalance Decimal     @db.Decimal(12, 2) // Book ledger expected balance
+  varianceLiters        Decimal     @db.Decimal(10, 2) // Physical - Expected
+  variancePercentage    Decimal     @db.Decimal(6, 2) // Variance %
+  flowMeterReading      Decimal     @db.Decimal(12, 2) // Totalizer at audit time
+  
+  auditVerdict          String      @default("ACCEPTABLE_TOLERANCE") // ACCEPTABLE_TOLERANCE, INVESTIGATION_REQUIRED, LOSS_CONFIRMED
+  inspectorName         String      // Auditor / Equipment Inspector
+  bowserOperatorName    String
+  notes                 String?     @db.Text
+  
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  @@index([bowserId])
+  @@index([auditDate])
+  @@index([auditVerdict])
+}
+
 
 
 

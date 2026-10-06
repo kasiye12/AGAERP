@@ -19,7 +19,8 @@ if (
     !(globalForPrisma.prisma as any).siteDailyDiary ||
     !(globalForPrisma.prisma as any).siteImprestFloat ||
     !(globalForPrisma.prisma as any).pettyCashVoucher ||
-    !(globalForPrisma.prisma as any).subcontractorRetentionAccount)
+    !(globalForPrisma.prisma as any).subcontractorRetentionAccount ||
+    !(globalForPrisma.prisma as any).fuelBowser)
 ) {
   globalForPrisma.prisma = undefined
 }

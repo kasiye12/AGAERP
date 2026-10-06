@@ -40,6 +40,7 @@ import {
   Receipt,
   ArrowRightLeft,
   ShieldCheck,
+  Fuel,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 
@@ -75,6 +76,7 @@ const navigationGroups = [
       { name: 'Heavy Equipment Master', href: '/equipment', icon: Wrench },
       { name: 'Time Tracking & Deployment', href: '/equipment/deployment', icon: Layers },
       { name: 'Rental Agreements & EPCs', href: '/equipment/rentals', icon: FileText },
+      { name: 'Fuel & Bowsers Logistics', href: '/equipment/fuel', icon: Fuel },
       { name: 'Maintenance & Job Cards', href: '/equipment/maintenance', icon: Wrench },
       { name: 'Fleet Dispatch & Waybills', href: '/fleet/dispatch', icon: Truck },
       { name: 'Fleet Overview', href: '/fleet', icon: Truck },
