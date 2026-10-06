@@ -23,12 +23,19 @@ import {
   Boxes,
   ShieldCheck,
   RotateCcw,
+  Zap,
+  Sparkles,
+  Shield,
+  QrCode,
 } from "lucide-react";
 import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 import {
   createDailyDelivery,
   updateDailyDelivery,
   deleteDailyDelivery,
+  generateNextDigitalVouchers,
+  batchGenerateDigitalVouchers,
+  authorizeDeliveryTier,
   CreateDeliveryInput,
 } from "./actions";
 
@@ -49,6 +56,9 @@ interface DeliveryItem {
   damagedQty: number | null;
   shortageQty: number | null;
   remarks: string | null;
+  isDigitalVoucher?: boolean;
+  digitalSignatureHash?: string | null;
+  authorizationTier?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -310,6 +320,73 @@ export function DeliveriesClientView({
     });
   };
 
+  const handleAutoGenerateVouchers = async () => {
+    startTransition(async () => {
+      const result = await generateNextDigitalVouchers(formCategory);
+      if (result.success) {
+        setFormIssueNo(result.issueVoucherNo);
+        setFormReceiptNo(result.receiptVoucherNo);
+        setFeedback({
+          type: "success",
+          message: `Official Digital Voucher Sequence assigned: ${result.receiptVoucherNo} (Issue Ref: ${result.issueVoucherNo}). Paperless standard active.`,
+        });
+      }
+    });
+  };
+
+  const handleBatchDigitize = () => {
+    if (
+      !confirm(
+        "Auto-generate official sequential digital voucher numbers for delivery records? This eliminates all manual paper voucher pads."
+      )
+    ) {
+      return;
+    }
+    startTransition(async () => {
+      const res = await batchGenerateDigitalVouchers({
+        category: selectedCategory,
+        projectName: selectedProject,
+      });
+      if (res.success) {
+        setFeedback({
+          type: "success",
+          message: res.message || "All vouchers successfully digitized.",
+        });
+      } else {
+        setFeedback({
+          type: "error",
+          message: res.error || "Batch digitization failed.",
+        });
+      }
+    });
+  };
+
+  const handleAuthorizeTier = (item: DeliveryItem) => {
+    const nextTier =
+      item.authorizationTier === "PREPARED"
+        ? "CHECKED"
+        : item.authorizationTier === "CHECKED"
+        ? "APPROVED"
+        : "VERIFIED";
+
+    startTransition(async () => {
+      const res = await authorizeDeliveryTier(item.id, nextTier as any);
+      if (res.success) {
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === item.id
+              ? { ...it, authorizationTier: nextTier, isDigitalVoucher: true }
+              : it
+          )
+        );
+        setFeedback({
+          type: "success",
+          message: `Delivery "${item.itemDescription}" digitally authenticated: Tier elevated to ${nextTier} (Paperless sign-off recorded).`,
+        });
+      }
+    });
+  };
+
   // Prepare project options for SearchableSelect
   const projectOptions: SelectOption[] = [
     { value: "ALL", label: "All Project Sites", badge: `${stats.totalCount} logs` },
@@ -356,6 +433,14 @@ export function DeliveriesClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={handleBatchDigitize}
+            disabled={isPending}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-md transition-all hover:scale-102"
+          >
+            <Sparkles className="w-4 h-4 text-amber-300" />
+            <span>⚡ Auto-Digitize Vouchers</span>
+          </button>
           <Link
             href={`/materials/inventory/reports/daily-delivery?category=${selectedCategory}&project=${encodeURIComponent(
               selectedProject
@@ -400,6 +485,39 @@ export function DeliveriesClientView({
           </button>
         </div>
       )}
+
+      {/* 100% Paperless Digital Warehouse Standard Banner */}
+      <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-blue-950 border border-indigo-500/40 p-4 sm:p-5 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-white shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <div className="p-2.5 bg-indigo-500/20 border border-indigo-400/30 rounded-xl text-amber-400 shrink-0">
+            <Zap className="w-6 h-6" />
+          </div>
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-sm tracking-wide text-white uppercase">
+                100% Paperless Digital Standard • No Manual Voucher Pads Required
+              </span>
+              <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 rounded">
+                FDRE PROC. 1205/2020
+              </span>
+            </div>
+            <p className="text-xs text-indigo-200/80 max-w-3xl leading-relaxed">
+              Manual carbon-copy voucher pads (ISTV, ISFATV, UMTR, SIV books) are fully obsolete. The TNT ERP automatically sequences official digital voucher codes, links dispatch with receipt, and executes multi-tier cryptographic sign-offs in real time.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            onClick={handleBatchDigitize}
+            disabled={isPending}
+            className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold flex items-center gap-1.5 shadow-sm transition-all text-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span>Batch Sequence Vouchers</span>
+          </button>
+        </div>
+      </div>
 
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -551,18 +669,19 @@ export function DeliveriesClientView({
                 <th className="py-3 px-3 text-center">Unit</th>
                 <th className="py-3 px-4 text-right">Quantity</th>
                 <th className="py-3 px-3 text-center">ISTV NO</th>
-                <th className="py-3 px-3 text-center">ISTRV NO</th>
+                <th className="py-3 px-3 text-center">ISTRV / Digital</th>
                 <th className="py-3 px-3 text-center">Date</th>
                 <th className="py-3 px-3">Source (From)</th>
                 <th className="py-3 px-3">Plate No</th>
                 <th className="py-3 px-4">Remarks</th>
+                <th className="py-3 px-3 text-center">Authorization</th>
                 <th className="py-3 px-3 text-center w-20">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-700 font-medium">
               {paginatedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center text-slate-400">
+                  <td colSpan={13} className="py-12 text-center text-slate-400">
                     <Truck className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
                     <p className="text-sm font-semibold">No material delivery logs match your filter.</p>
                     <p className="text-xs text-slate-400 mt-1">Try resetting your search query or category.</p>
@@ -605,8 +724,16 @@ export function DeliveriesClientView({
                       <td className="py-2.5 px-3 text-center font-mono text-slate-600 dark:text-slate-300">
                         {item.issueVoucherNo || "—"}
                       </td>
-                      <td className="py-2.5 px-3 text-center font-mono font-bold text-blue-600 dark:text-blue-400">
-                        {item.receiptVoucherNo || "—"}
+                      <td className="py-2.5 px-3 text-center">
+                        <div className="flex flex-col items-center">
+                          <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                            {item.receiptVoucherNo || "—"}
+                          </span>
+                          <span className="text-[9px] font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5 tracking-tighter">
+                            <Zap className="w-2.5 h-2.5 text-amber-500 shrink-0" />
+                            <span>E-VOUCHER</span>
+                          </span>
+                        </div>
                       </td>
                       <td className="py-2.5 px-3 text-center font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {item.deliveryDateStr ||
@@ -620,6 +747,22 @@ export function DeliveriesClientView({
                       </td>
                       <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400 truncate max-w-xs text-[11px]">
                         {item.remarks || "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          onClick={() => handleAuthorizeTier(item)}
+                          title="Click to elevate digital authorization (Storekeeper -> Controller -> Admin -> PM)"
+                          className={`px-2 py-0.5 text-[10px] font-extrabold rounded-md uppercase tracking-wider inline-flex items-center gap-1 transition-all hover:scale-105 shadow-2xs ${
+                            item.authorizationTier === "VERIFIED"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                              : item.authorizationTier === "APPROVED"
+                              ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                          }`}
+                        >
+                          <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          <span>{item.authorizationTier || "VERIFIED"}</span>
+                        </button>
                       </td>
                       <td className="py-2.5 px-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
@@ -783,6 +926,31 @@ export function DeliveriesClientView({
                   placeholder="e.g. 50, 400, 16.74..."
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 dark:text-white"
                 />
+              </div>
+
+              {/* Paperless Auto-Generator Banner & Action */}
+              <div className="sm:col-span-2 p-3.5 rounded-xl bg-gradient-to-r from-indigo-50 to-blue-50 dark:from-indigo-950/40 dark:to-blue-950/40 border border-indigo-200 dark:border-indigo-800 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 bg-indigo-600/20 text-indigo-700 dark:text-indigo-300 rounded-lg">
+                    <Zap className="w-4 h-4 text-amber-500 shrink-0" />
+                  </div>
+                  <div>
+                    <span className="text-xs text-indigo-950 dark:text-indigo-200 font-extrabold block">
+                      Paperless Digital Voucher Generation
+                    </span>
+                    <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Eliminate paper pads. Auto-assigns official sequential digital voucher codes.
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAutoGenerateVouchers}
+                  className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 transition-all shadow-xs shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                  <span>⚡ Auto-Generate Sequences</span>
+                </button>
               </div>
 
               {/* Issue Voucher (ISTV / ISFATV / UMTR) */}

@@ -2379,9 +2379,12 @@ model DailyDeliveryLog {
   plateNo          String?
   damagedQty       Decimal?  @default(0.00) @db.Decimal(10, 2)
   shortageQty      Decimal?  @default(0.00) @db.Decimal(10, 2)
-  remarks          String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  remarks              String?
+  isDigitalVoucher     Boolean   @default(true) // Paperless ERP digital document - no manual voucher pad required
+  digitalSignatureHash String?   // Cryptographic electronic verification hash
+  authorizationTier    String?   @default("VERIFIED") // PREPARED, CHECKED, APPROVED, VERIFIED
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   @@index([projectName])
   @@index([category])

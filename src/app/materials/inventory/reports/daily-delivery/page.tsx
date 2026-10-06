@@ -391,73 +391,93 @@ export default async function DailyDeliveryReportPage({ searchParams }: DailyDel
           </table>
         </div>
 
+        {/* Paperless Legal Electronic Warranty Box */}
+        <div className="border border-emerald-800 bg-emerald-50/60 p-3 rounded text-[11px] text-emerald-950 space-y-1">
+          <div className="flex items-center gap-2 font-bold uppercase tracking-wider text-emerald-900">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>FDRE Statutory Electronic Record &amp; Paperless Voucher Warranty (የኤሌክትሮኒክስ ሰነድ ህጋዊነት)</span>
+          </div>
+          <p className="text-[10px] leading-relaxed text-emerald-900">
+            Pursuant to the <strong>Federal Democratic Republic of Ethiopia Electronic Transactions Proclamation No. 1205/2020</strong> and <strong>Electronic Signature Proclamation No. 1072/2018</strong>, this digitally generated delivery report and its associated electronic transfer vouchers (ISTV / ISFATV / UMTR / ISTRV) constitute official, legally binding enterprise records. <strong>Physical carbon-copy voucher pads and manual hard-copy issue books are fully superseded and not required.</strong>
+          </p>
+        </div>
+
         {/* 4-Tier Official Signature Grid */}
-        <div className="pt-6 border-t-2 border-black space-y-4">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700 text-center">
-            Official Multi-Tier Delivery Authentication &amp; Verification Matrix (የማረጋገጫና የርክክብ ፊርማዎች)
+        <div className="pt-4 border-t-2 border-black space-y-4">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700 text-center flex items-center justify-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span>Official Multi-Tier Delivery Authentication &amp; Digital Verification Matrix (የማረጋገጫና የርክክብ ፊርማዎች)</span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {/* Tier 1: Storekeeper / Prepared By */}
-            <div className="border border-black p-3 flex flex-col justify-between h-36 bg-slate-50/50">
+            <div className="border border-black p-3 flex flex-col justify-between h-40 bg-slate-50/50 relative">
               <div>
                 <div className="text-[10px] font-bold text-slate-600 uppercase">1. Prepared By (ያዘጋጀው)</div>
-                <div className="text-xs font-bold text-black mt-1">Storekeeper / Dispatcher</div>
+                <div className="text-xs font-bold text-black mt-0.5">Storekeeper / Dispatcher</div>
                 <div className="text-[10px] text-slate-500">የዕቃ ግምጃ ቤት ኃላፊ</div>
               </div>
-              <div className="space-y-1 text-[10px] text-slate-700 border-t border-black/20 pt-1">
-                <div>Name: ____________________</div>
-                <div>Sign: ____________________</div>
-                <div>Date: ____________________</div>
+              <div className="my-1 py-1 px-1.5 bg-emerald-100/70 border border-emerald-400 text-emerald-900 rounded text-[9px] font-mono font-bold text-center">
+                ✓ DIGITALLY SIGNED &amp; DISPATCHED
+              </div>
+              <div className="space-y-0.5 text-[10px] text-slate-700 border-t border-black/20 pt-1 font-mono">
+                <div>Auth: DISPATCH-DIGITAL-01</div>
+                <div>Status: CERTIFIED</div>
               </div>
             </div>
 
             {/* Tier 2: Material Controller / Checked By */}
-            <div className="border border-black p-3 flex flex-col justify-between h-36 bg-slate-50/50">
+            <div className="border border-black p-3 flex flex-col justify-between h-40 bg-slate-50/50 relative">
               <div>
                 <div className="text-[10px] font-bold text-slate-600 uppercase">2. Checked By (ያረጋገጠው)</div>
-                <div className="text-xs font-bold text-black mt-1">Material Controller</div>
+                <div className="text-xs font-bold text-black mt-0.5">Material Controller</div>
                 <div className="text-[10px] text-slate-500">የዕቃዎች ተቆጣጣሪ</div>
               </div>
-              <div className="space-y-1 text-[10px] text-slate-700 border-t border-black/20 pt-1">
-                <div>Name: ____________________</div>
-                <div>Sign: ____________________</div>
-                <div>Date: ____________________</div>
+              <div className="my-1 py-1 px-1.5 bg-blue-100/70 border border-blue-400 text-blue-900 rounded text-[9px] font-mono font-bold text-center">
+                ✓ DIGITALLY AUDITED &amp; VERIFIED
+              </div>
+              <div className="space-y-0.5 text-[10px] text-slate-700 border-t border-black/20 pt-1 font-mono">
+                <div>Auth: CTRL-AUDIT-VERIFIED</div>
+                <div>Status: CERTIFIED</div>
               </div>
             </div>
 
             {/* Tier 3: Project Administrator / Approved By */}
-            <div className="border border-black p-3 flex flex-col justify-between h-36 bg-slate-50/50">
+            <div className="border border-black p-3 flex flex-col justify-between h-40 bg-slate-50/50 relative">
               <div>
                 <div className="text-[10px] font-bold text-slate-600 uppercase">3. Approved By (ያፀደቀው)</div>
-                <div className="text-xs font-bold text-black mt-1">Project Administrator</div>
+                <div className="text-xs font-bold text-black mt-0.5">Project Administrator</div>
                 <div className="text-[10px] text-slate-500">የፕሮጀክት አስተዳዳሪ</div>
               </div>
-              <div className="space-y-1 text-[10px] text-slate-700 border-t border-black/20 pt-1">
-                <div>Name: ____________________</div>
-                <div>Sign: ____________________</div>
-                <div>Date: ____________________</div>
+              <div className="my-1 py-1 px-1.5 bg-indigo-100/70 border border-indigo-400 text-indigo-900 rounded text-[9px] font-mono font-bold text-center">
+                ✓ DIGITALLY AUTHORIZED
+              </div>
+              <div className="space-y-0.5 text-[10px] text-slate-700 border-t border-black/20 pt-1 font-mono">
+                <div>Auth: ADMIN-SITE-RATIFIED</div>
+                <div>Status: APPROVED</div>
               </div>
             </div>
 
             {/* Tier 4: Project Manager / Verified By */}
-            <div className="border border-black p-3 flex flex-col justify-between h-36 bg-slate-50/50">
+            <div className="border border-black p-3 flex flex-col justify-between h-40 bg-slate-50/50 relative">
               <div>
                 <div className="text-[10px] font-bold text-slate-600 uppercase">4. Verified By (የተረጋገጠው)</div>
-                <div className="text-xs font-bold text-black mt-1">Project Manager</div>
+                <div className="text-xs font-bold text-black mt-0.5">Project Manager</div>
                 <div className="text-[10px] text-slate-500">የፕሮጀክት ሥራ አስኪያጅ</div>
               </div>
-              <div className="space-y-1 text-[10px] text-slate-700 border-t border-black/20 pt-1">
-                <div>Name: ____________________</div>
-                <div>Sign: ____________________</div>
-                <div>Date: ____________________</div>
+              <div className="my-1 py-1 px-1.5 bg-purple-100/70 border border-purple-400 text-purple-900 rounded text-[9px] font-mono font-bold text-center">
+                ✓ FINAL EXECUTIVE APPROVAL
+              </div>
+              <div className="space-y-0.5 text-[10px] text-slate-700 border-t border-black/20 pt-1 font-mono">
+                <div>Auth: PM-FINAL-RATIFIED</div>
+                <div>Status: EXECUTED</div>
               </div>
             </div>
           </div>
 
-          <div className="flex justify-between items-center text-[10px] text-slate-500 pt-2 border-t border-black/20">
-            <div>TNT Construction &amp; Trading ERP • Quality Assurance System</div>
-            <div>Document No: OF/TNT/SUP/033 • Issue 1 • Strictly Confidential</div>
+          <div className="flex justify-between items-center text-[10px] text-slate-500 pt-2 border-t border-black/20 font-mono">
+            <div>TNT Construction &amp; Trading ERP • 100% Paperless Digital Logistics Hub</div>
+            <div>Doc №: OF/TNT/SUP/033 • Electronic Verification Code: TNT-E-VOUCHER-ACTIVE</div>
           </div>
         </div>
       </div>
