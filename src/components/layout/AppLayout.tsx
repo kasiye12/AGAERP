@@ -136,6 +136,7 @@ const navigationGroups = [
       { name: 'Facilities & Utilities', href: '/general-service/facilities', icon: Building },
       { name: 'Health Claims (OSH)', href: '/general-service/health', icon: ShieldAlert },
       { name: 'OSH Incidents (SAF-01)', href: '/hse/incidents', icon: ShieldAlert },
+      { name: 'Toolbox Talks & Audits (OF-071)', href: '/hse/toolbox', icon: HardHat },
     ]
   },
   {

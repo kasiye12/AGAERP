@@ -125,6 +125,9 @@ model Project {
   imprestFloats         SiteImprestFloat[]
   retentionAccounts     SubcontractorRetentionAccount[]
   fuelBowsers           FuelBowser[]
+  toolboxTalks          ToolboxTalkRecord[]
+  hazardObservations    HazardObservationCard[]
+  ppeAudits             DailyPpeAudit[]
 }
 
 model ProjectPhase {
@@ -3011,6 +3014,116 @@ model FuelDipstickReconciliation {
   @@index([auditDate])
   @@index([auditVerdict])
 }
+
+// ==========================================
+// PHASE 166: SITE SAFETY AUDIT, HAZARD OBSERVATIONS & TOOLBOX TALKS (FORM OF-071)
+// ==========================================
+model ToolboxTalkRecord {
+  id                    String    @id @default(uuid())
+  tbtNumber             String    @unique // e.g. TBT/AWASH/2026/0142 (Form OF-071 standard)
+  
+  projectId             String
+  project               Project   @relation(fields: [projectId], references: [id])
+  
+  talkDate              DateTime  @default(now())
+  timeOfDay             String    @default("07:00 AM")
+  siteLocation          String    // e.g. "Awash Bridge Sector A - Pier 3 Footing"
+  tradeCrew             String    // e.g. "Structural Concrete & Rebar Crew"
+  
+  topicCategory         String    // WORKING_AT_HEIGHTS, EXCAVATION_TRENCHING, CRANE_LIFTING_RIGGING, PPE_COMPLIANCE, ELECTRICAL_SAFETY, TRAFFIC_PLANT_SEGREGATION, HEAT_STRESS_HYDRATION, HOT_WORKS_WELDING, HOUSEKEEPING_SLIPS
+  topicTitle            String    // e.g. "Safe Rigging, Sling Inspection & Crane Blind Spots"
+  keyHazardsIdentified  String    @db.Text
+  controlMeasuresAgreed String    @db.Text
+  
+  attendeesCount        Int       @default(0)
+  attendeeNames         String?   @db.Text
+  
+  leaderName            String    // Site Safety Officer / HSE Inspector
+  supervisorName        String    // Trade Foreman
+  verifiedBy            String?   // Resident Engineer / Project Manager
+  
+  safetyPledgeSigned    Boolean   @default(true)
+  status                String    @default("COMPLETED") // DRAFT, COMPLETED, ARCHIVED
+  
+  observations          HazardObservationCard[]
+  
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([talkDate])
+  @@index([topicCategory])
+}
+
+model HazardObservationCard {
+  id                        String             @id @default(uuid())
+  cardReference             String             @unique // e.g. HOC/2026/0204
+  
+  projectId                 String
+  project                   Project            @relation(fields: [projectId], references: [id])
+  
+  tbtId                     String?
+  toolboxTalk               ToolboxTalkRecord? @relation(fields: [tbtId], references: [id])
+  
+  observationDate           DateTime           @default(now())
+  siteLocation              String             // e.g. "Modjo Camp Batching Plant Silo #2"
+  observationType           String             // UNSAFE_ACT, UNSAFE_CONDITION, NEAR_MISS, POSITIVE_PRACTICE
+  riskSeverity              String             @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL_STOP_WORK
+  
+  description               String             @db.Text
+  immediateActionTaken      String             @db.Text
+  preventiveActionRequired  String?            @db.Text
+  actionAssignedTo          String             // e.g. "Abebe Belay - Civil Foreman"
+  targetClosureDate         DateTime?
+  
+  stopWorkIssued            Boolean            @default(false)
+  stopWorkClearedAt         DateTime?
+  
+  status                    String             @default("OPEN") // OPEN, ACTION_TAKEN, VERIFIED_CLOSED
+  reportedBy                String             // Observer Name
+  closedBy                  String?            // Verifying HSE Manager
+  
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+
+  @@index([projectId])
+  @@index([observationType])
+  @@index([riskSeverity])
+  @@index([status])
+}
+
+model DailyPpeAudit {
+  id                      String    @id @default(uuid())
+  auditCode               String    @unique // e.g. PPE-2026-0091
+  
+  projectId               String
+  project                 Project   @relation(fields: [projectId], references: [id])
+  
+  auditDate               DateTime  @default(now())
+  siteSector              String    // e.g. "Awash Bridge Sector A - Superstructure"
+  totalWorkersInspected   Int
+  
+  helmetCompliant         Int
+  vestCompliant           Int
+  bootsCompliant          Int
+  glovesCompliant         Int
+  eyeProtectionCompliant  Int
+  harnessCompliant        Int
+  
+  overallScore            Decimal   @db.Decimal(5, 2) // Compliance % (e.g. 96.50%)
+  warningsIssued          Int       @default(0)
+  
+  auditorName             String    // HSE Auditor
+  foremanName             String    // Site Foreman
+  remarks                 String?   @db.Text
+  
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([auditDate])
+}
+
 
 
 
