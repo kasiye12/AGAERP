@@ -812,7 +812,7 @@ export default function SubcontractorsClientView({
                           {sc.tinNumber ? (
                             <span className="inline-flex items-center gap-1 font-mono text-gray-700 dark:text-gray-300">
                               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                              TIN: {sc.tinNumber} (2% WHT)
+                              TIN: {sc.tinNumber} (3% WHT)
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
@@ -1202,9 +1202,9 @@ export default function SubcontractorsClientView({
               <p className="text-[10px] text-gray-500 mt-0.5">DLP & Defect Guarantee</p>
             </div>
             <div>
-              <span className="text-gray-400 uppercase font-bold text-[10px] block">2% WHT Remittance (MoREV)</span>
+              <span className="text-gray-400 uppercase font-bold text-[10px] block">3% WHT Remittance (MoREV)</span>
               <span className="text-base font-black font-mono text-indigo-600 dark:text-indigo-400">
-                {(totalCertifiedAmount * 0.02).toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                {(totalCertifiedAmount * 0.03).toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
               </span>
               <p className="text-[10px] text-gray-500 mt-0.5">Tax Withholding Pool</p>
             </div>
@@ -1276,7 +1276,7 @@ export default function SubcontractorsClientView({
                     <th className="px-4 py-3.5 text-right">Valuation Qty</th>
                     <th className="px-4 py-3.5 text-right">Gross Valuation</th>
                     <th className="px-4 py-3.5 text-right">5% Retention</th>
-                    <th className="px-4 py-3.5 text-right">2% WHT</th>
+                    <th className="px-4 py-3.5 text-right">3% WHT</th>
                     <th className="px-4 py-3.5 text-right">Net Payable</th>
                     <th className="px-4 py-3.5 text-center">Status</th>
                     <th className="px-4 py-3.5 text-center">Action</th>
@@ -1292,7 +1292,7 @@ export default function SubcontractorsClientView({
                   ) : (
                     filteredIpcs.map((cert) => {
                       const retention = cert.amount * 0.05;
-                      const wht = cert.amount * 0.02;
+                      const wht = cert.amount * 0.03;
                       const netPayable = cert.amount - retention - wht;
 
                       return (
@@ -1463,7 +1463,7 @@ export default function SubcontractorsClientView({
                         <div className="flex justify-between py-1 border-b border-gray-200/60 dark:border-slate-700/60">
                           <span className="text-gray-500">TIN & Tax Verification:</span>
                           <span className="font-semibold text-gray-900 dark:text-white">
-                            {sc.tinNumber ? "Registered (2% WHT)" : "Missing TIN"}
+                            {sc.tinNumber ? "Registered (3% WHT)" : "Missing TIN"}
                           </span>
                         </div>
                       </div>
@@ -1537,12 +1537,12 @@ export default function SubcontractorsClientView({
                   </h4>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Primary contractor TNT is designated as a withholding agent. For payments exceeding 10,000 ETB for trade services and supplies, a mandatory 2% withholding tax must be deducted and remitted monthly to the Ministry of Revenues.
+                  Primary contractor TNT is designated as a withholding agent. For payments exceeding 10,000 ETB for trade services and supplies, a mandatory 3% withholding tax must be deducted and remitted monthly to the Ministry of Revenues.
                 </p>
                 <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 text-xs font-mono space-y-1">
                   <div className="flex justify-between">
                     <span className="text-gray-500">Verified 10-Digit TIN Rate:</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">2% Gross Deduction</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">3% Gross Deduction</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-500">Unregistered Trade Penalty:</span>

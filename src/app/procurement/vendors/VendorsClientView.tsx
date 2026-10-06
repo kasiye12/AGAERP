@@ -572,7 +572,7 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
               <FileText className="w-4 h-4 text-blue-600" /> TIN & VAT 15% Verification
             </div>
             <p className="text-[11px] leading-relaxed">
-              All supplier payments require valid 10-digit Tax Identification Numbers (TIN) and Value Added Tax (VAT 15%) registration certificates. Payments without valid electronic tax invoices trigger mandatory 2% withholding tax deduction.
+              All supplier payments require valid 10-digit Tax Identification Numbers (TIN) and Value Added Tax (VAT 15%) registration certificates. Payments without valid electronic tax invoices trigger mandatory 3% withholding tax deduction.
             </p>
             <div className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
               Statutory Law: Proclamation No. 979/2016

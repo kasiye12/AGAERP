@@ -1306,7 +1306,7 @@ export function ProjectsClientView({
                 <li className="flex items-start gap-1.5">
                   <span className="text-blue-600 font-bold">•</span>
                   <span>
-                    <strong>MoREV Tax Withholding:</strong> Mandatory deduction of 2% Withholding Tax on all verified trade subcontractor payment certificates and 15% Value Added Tax (VAT) remittances.
+                    <strong>MoREV Tax Withholding:</strong> Mandatory deduction of 3% Withholding Tax on all verified trade subcontractor payment certificates and 15% Value Added Tax (VAT) remittances.
                   </span>
                 </li>
               </ul>

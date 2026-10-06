@@ -3,7 +3,7 @@
  * Under:
  * 1. Value Added Tax Proclamation No. 285/2002 (15% standard rate)
  * 2. Turnover Tax Proclamation No. 308/2002 (2% goods, 10% services)
- * 3. Federal Income Tax Proclamation No. 979/2016 Art. 92 (2% WHT on goods >= 10k, services >= 3k; 30% non-TIN penalty)
+ * 3. Federal Income Tax Proclamation No. 979/2016 Art. 92 (3% WHT on goods >= 10k, services >= 3k; 30% non-TIN penalty)
  * 4. Ethiopian Public Procurement Directive No. 433/2021 (3-way vendor comparison & technical/commercial bid evaluation)
  * 5. MoWUD / PPA Standard Conditions of Contract (5% - 10% retention)
  */
@@ -84,10 +84,10 @@ export function calculateTaxBreakdown(
       whtAmount = 0;
     }
   } else {
-    // Default 2% WHT if >= 10,000 ETB
+    // Default 3% WHT if >= 10,000 ETB
     if (safeSubtotal >= 10000) {
-      whtRate = 2.0;
-      whtName = "Withholding Tax (2%)";
+      whtRate = 3.0;
+      whtName = "Withholding Tax (3%)";
       whtAmount = (safeSubtotal * whtRate) / 100;
     }
   }

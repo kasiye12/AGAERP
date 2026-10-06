@@ -252,7 +252,7 @@ export function ProcurementClientView({
             </span>
           </div>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Purchase orders (LPO), supplier performance scorecards, 3-way matching, and statutory Ministry of Revenues 2% withholding compliance.
+            Purchase orders (LPO), supplier performance scorecards, 3-way matching, and statutory Ministry of Revenues 3% withholding compliance.
           </p>
         </div>
 
@@ -870,10 +870,10 @@ export function ProcurementClientView({
 
             <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 space-y-1.5 shadow-2xs">
               <span className="font-bold text-emerald-600 dark:text-emerald-400 block">
-                2. Mandatory 2% Withholding Tax (WHT)
+                2. Mandatory 3% Withholding Tax (WHT)
               </span>
               <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                Pursuant to Ministry of Revenues (MoREV) directives, a mandatory <strong>2% Withholding Tax</strong> is deducted 
+                Pursuant to Ministry of Revenues (MoREV) directives, a mandatory <strong>3% Withholding Tax</strong> is deducted 
                 from all supplier invoices exceeding 10,000 ETB for goods and 3,000 ETB for services, with monthly remittance 
                 accompanied by official withholding receipts.
               </p>

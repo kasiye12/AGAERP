@@ -68,12 +68,12 @@ export async function createPurchaseOrder(formData: FormData): Promise<{ success
     const taxAmount = (subtotal * taxRate) / 100;
     const totalAmount = subtotal + taxAmount;
 
-    // 2% WHT if goods/services >= 10,000 ETB, or 30% if supplier has no TIN
+    // 3% WHT if goods/services >= 10,000 ETB, or 30% if supplier has no TIN
     let whtRate = 0;
     if (!supplier?.tinNumber) {
       whtRate = 30.0;
     } else if (subtotal >= 10000) {
-      whtRate = 2.0;
+      whtRate = 3.0;
     }
     const whtAmount = (subtotal * whtRate) / 100;
     const netPayable = Math.max(0, totalAmount - whtAmount);

@@ -209,7 +209,7 @@ export function NewPOModal({
   // Selected supplier TIN check
   const activeSupplier = suppliers.find((s) => s.id === supplierId);
   const hasTin = Boolean(activeSupplier?.tinNumber);
-  const whtRate = !hasTin ? 30.0 : subtotal >= 10000 ? 2.0 : 0.0;
+  const whtRate = !hasTin ? 30.0 : subtotal >= 10000 ? 3.0 : 0.0;
   const whtAmount = (subtotal * whtRate) / 100;
   const netPayable = Math.max(0, totalAmount - whtAmount);
 

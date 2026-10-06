@@ -739,7 +739,7 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
     if (!po.supplier.tinNumber) {
       whtRate = 30.0;
     } else if (grossAmount >= 10000) {
-      whtRate = 2.0;
+      whtRate = 3.0;
     }
     const whtAmount = (grossAmount * whtRate) / 100;
     const netPayable = Math.max(0, totalInvoiceAmount - whtAmount);

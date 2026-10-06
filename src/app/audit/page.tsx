@@ -466,7 +466,7 @@ export default async function AuditPage() {
             <ul className="list-disc pl-4 space-y-1 text-gray-500">
               <li>Site Resident Engineer physical progress confirmation</li>
               <li>Storekeeper verified material deductions (SIV/MDV)</li>
-              <li>Finance verified 2% withholding tax & 5% retention deductions</li>
+              <li>Finance verified 3% withholding tax & 5% retention deductions</li>
             </ul>
           </div>
 

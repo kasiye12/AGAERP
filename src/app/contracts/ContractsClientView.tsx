@@ -1438,7 +1438,7 @@ export function ContractsClientView({
                 <li className="flex items-start gap-1.5">
                   <span className="text-emerald-600 font-bold">•</span>
                   <span>
-                    <strong>Tax Withholding (MoREV):</strong> 2% withholding on local payments and 15% VAT documentation compliance.
+                    <strong>Tax Withholding (MoREV):</strong> 3% withholding on local payments and 15% VAT documentation compliance.
                   </span>
                 </li>
               </ul>

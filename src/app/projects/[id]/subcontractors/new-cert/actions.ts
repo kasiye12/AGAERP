@@ -81,9 +81,9 @@ export async function createCertificate(
   const vatRate = 15.0;
   const vatAmount = Math.round(grossAmount * 0.15 * 100) / 100;
 
-  // Withholding Tax 2% (Proc. 979/2016 Art. 92)
-  const whtRate = 2.0;
-  const whtAmount = Math.round(grossAmount * 0.02 * 100) / 100;
+  // Withholding Tax 3% (Proc. 979/2016 Art. 92)
+  const whtRate = 3.0;
+  const whtAmount = Math.round(grossAmount * 0.03 * 100) / 100;
 
   // 5. Deductions & Net Payable
   const totalDeductions =

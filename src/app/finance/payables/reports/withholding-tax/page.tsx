@@ -453,7 +453,7 @@ export default async function WithholdingTaxReportPage({
                         <td className="py-2.5 px-3 font-sans text-blue-900">
                           {taxRate === 30
                             ? "FDRE Income Tax Proclamation 979/2016 Art. 92(3) Non-TIN 30% Penalty"
-                            : "FDRE Income Tax Proclamation 979/2016 Art. 92(1) Standard 2% Withholding"}
+                            : `FDRE Income Tax Proclamation 979/2016 Art. 92(1) Standard ${taxRate}% Withholding`}
                         </td>
                         <td className="py-2.5 px-3 text-center font-bold text-blue-900">
                           <span className="inline-block px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-300">

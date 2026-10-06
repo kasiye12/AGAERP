@@ -443,7 +443,7 @@ export function PurchaseOrdersClientView({
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Generate and print legally compliant 3-column bounded Local Purchase Order (LPO) contracts with statutory Ethiopian VAT &amp; 2% withholding deductions.
+              Generate and print legally compliant 3-column bounded Local Purchase Order (LPO) contracts with statutory Ethiopian VAT &amp; 3% withholding deductions.
             </p>
           </div>
         </div>
@@ -1049,10 +1049,10 @@ export function PurchaseOrdersClientView({
 
               <div className="space-y-2 border-l-2 border-purple-500 pl-4">
                 <h4 className="font-bold text-gray-900 dark:text-white uppercase text-[11px]">
-                  Income Tax Proclamation No. 979/2016: 2% Withholding Tax
+                  Income Tax Proclamation No. 979/2016: 3% Withholding Tax
                 </h4>
                 <p>
-                  TNT Construction is legally mandated as a withholding agent to deduct 2% Withholding Tax (WHT) from the gross invoice amount for all supply transactions exceeding 10,000 ETB.
+                  TNT Construction is legally mandated as a withholding agent to deduct 3% Withholding Tax (WHT) from the gross invoice amount for all supply transactions exceeding 10,000 ETB.
                 </p>
                 <p className="text-gray-500">
                   If the supplier fails to produce a valid TIN number and renewed trade license, a penalty rate of 30% WHT applies. Deductions must be remitted to MoREV within 30 days.

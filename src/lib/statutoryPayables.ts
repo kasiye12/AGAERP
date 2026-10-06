@@ -30,8 +30,8 @@
  */
 
 export const STATUTORY_VAT_RATE = 15.0; // 15% Value Added Tax
-export const STATUTORY_WHT_GOODS_RATE = 2.0; // 2% on Goods >= 10,000 ETB
-export const STATUTORY_WHT_SERVICES_RATE = 2.0; // 2% on Services >= 3,000 ETB
+export const STATUTORY_WHT_GOODS_RATE = 3.0; // 3% on Goods >= 10,000 ETB
+export const STATUTORY_WHT_SERVICES_RATE = 3.0; // 3% on Services >= 3,000 ETB
 export const STATUTORY_WHT_NON_TIN_RATE = 30.0; // 30% Penalty if No Valid TIN (Art. 92(3))
 
 export const WHT_GOODS_THRESHOLD_ETB = 10000.0;
@@ -120,7 +120,7 @@ export function calculatePaymentVoucherFinancials({
   } else if (gross >= threshold) {
     whtRate = isServiceCategory ? STATUTORY_WHT_SERVICES_RATE : STATUTORY_WHT_GOODS_RATE;
     isWhtApplicable = true;
-    whtArticleExplanation = `Statutory 2% Withholding: ${isServiceCategory ? "Services" : "Goods supply"} transaction exceeds threshold of ETB ${threshold.toLocaleString()} (Proclamation 979/2016 Art. 92(1))`;
+    whtArticleExplanation = `Statutory 3% Withholding: ${isServiceCategory ? "Services" : "Goods supply"} transaction exceeds threshold of ETB ${threshold.toLocaleString()} (Proclamation 979/2016 Art. 92(1))`;
   } else {
     whtRate = 0;
     whtArticleExplanation = `Below Statutory Threshold (ETB ${threshold.toLocaleString()}): No withholding required under Art. 92(1)`;

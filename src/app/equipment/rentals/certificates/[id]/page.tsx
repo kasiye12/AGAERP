@@ -72,6 +72,7 @@ export default async function EquipmentPaymentCertificateDetailPage({
   const netBeforeTax = Number(cert.netBeforeTax);
   const vatAmount = Number(cert.vatAmount);
   const whtAmount = Number(cert.whtAmount);
+  const whtRate = Number(agreement.whtRate) || 3.0;
   const netPayable = Number(cert.netPayable);
 
   const totalAdvancePool = Number(agreement.advancePaymentAmount);
@@ -425,7 +426,7 @@ export default async function EquipmentPaymentCertificateDetailPage({
           <div className="font-bold text-black text-xs uppercase mb-1.5 flex items-center justify-between">
             <span>2. Statement of Certified Valuation, Advance Amortization &amp; Deductions</span>
             <span className="text-[11px] text-gray-600 font-normal">
-              Statutory Taxes: 15% VAT (Proc. 285/2002) &amp; 2% Withholding Tax (Proc. 979/2016 Art. 92)
+              Statutory Taxes: 15% VAT (Proc. 285/2002) &amp; 3% Withholding Tax (Proc. 979/2016 Art. 92)
             </span>
           </div>
 
@@ -551,19 +552,19 @@ export default async function EquipmentPaymentCertificateDetailPage({
                 </td>
               </tr>
 
-              {/* Row 7: 2% Withholding Tax */}
+              {/* Row 7: 3% Withholding Tax */}
               <tr className="bg-purple-50/50">
                 <td className="border border-black p-2 text-center font-bold font-mono">7.0</td>
                 <td className="border border-black p-2">
                   <div className="font-semibold text-purple-950">
-                    Less: 2% Withholding Tax (WHT / የገቢ ግብር ተቀናሽ - Model WHT-01)
+                    Less: {whtRate}% Withholding Tax (WHT / የገቢ ግብር ተቀናሽ - Model WHT-01)
                   </div>
                   <div className="text-[10px] text-purple-900 font-normal">
                     Federal Income Tax Proclamation No. 979/2016 Article 92 (Payments for Category &#39;A&#39; Machinery Rentals)
                   </div>
                 </td>
                 <td className="border border-black p-2 text-center font-mono text-[11px] text-purple-900">
-                  2.00% of Base
+                  {whtRate.toFixed(2)}% of Base
                 </td>
                 <td className="border border-black p-2 text-right font-mono font-bold text-purple-900">
                   - {whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}

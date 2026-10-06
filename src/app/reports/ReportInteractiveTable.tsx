@@ -224,7 +224,7 @@ export function ReportInteractiveTable({
                 Eth. Comm. Code Art. 2896
               </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-medium">
-                MoREV 15% VAT / 2% WHT
+                MoREV 15% VAT / 3% WHT
               </span>
             </div>
           </div>
@@ -899,7 +899,7 @@ export function ReportInteractiveTable({
                     const rate = Number(d.hourlyRate || d.rentalRate || 0);
                     const gross = Number(d.grossAmount || (workingHrs * rate));
                     const vat = Number(d.vatAmount || (gross * (Number(d.vatPercent || 15) / 100)));
-                    const wht = Number(d.whtAmount || (gross * (Number(d.whtPercent || 2) / 100)));
+                    const wht = Number(d.whtAmount || (gross * (Number(d.whtPercent || 3) / 100)));
                     const netCertified = Number(d.netPayable || (gross + vat - wht));
                     const fuelLiters = Number(d.fuelSuppliedLiters || 0);
                     const burnRate = Number(d.fuelBurnRate || 0);

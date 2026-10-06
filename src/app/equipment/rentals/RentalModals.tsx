@@ -715,7 +715,7 @@ export function NewRentalAgreementModal({
                     VAT: 15%
                   </span>
                   <span className="px-2 py-0.5 bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded">
-                    WHT: 2% (Art. 92)
+                    WHT: 3% (Art. 92)
                   </span>
                 </div>
               </div>
@@ -898,11 +898,11 @@ export function IssuePaymentCertificateModal({
   // Net Before Tax
   const netBeforeTax = Math.max(0, Math.round((grossAmount - totalDeductions) * 100) / 100);
 
-  // Statutory Ethiopian Taxes (15% VAT and 2% WHT under Proclamation No. 979/2016 Art. 92)
+  // Statutory Ethiopian Taxes (15% VAT and 3% WHT under Proclamation No. 979/2016 Art. 92)
   const vatRate = activeAgreement ? Number(activeAgreement.vatRate) || 15 : 15;
   const vatAmount = Math.round(netBeforeTax * (vatRate / 100) * 100) / 100;
 
-  const whtRate = activeAgreement ? Number(activeAgreement.whtRate) || 2 : 2;
+  const whtRate = activeAgreement ? Number(activeAgreement.whtRate) || 3 : 3;
   const whtAmount = Math.round(netBeforeTax * (whtRate / 100) * 100) / 100;
 
   // Final Net Payable to Lessor
@@ -980,7 +980,7 @@ export function IssuePaymentCertificateModal({
                 Issue Equipment Payment Certificate (የማሽነሪ ኪራይ ክፍያ ማረጋገጫ ሰነድ)
               </h2>
               <p className="text-xs text-slate-400">
-                Model EPC-01 • Contract Rate Lock, Advance Recovery Amortization & Statutory 2% WHT
+                Model EPC-01 • Contract Rate Lock, Advance Recovery Amortization & Statutory 3% WHT
               </p>
             </div>
           </div>
@@ -1340,7 +1340,7 @@ export function IssuePaymentCertificateModal({
 
               <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
                 <span className="text-purple-600 dark:text-purple-400 block text-[10px] uppercase font-bold">
-                  - 2% Withholding Tax (ታክስ ተቀናሽ)
+                  - 3% Withholding Tax (ታክስ ተቀናሽ)
                 </span>
                 <span className="text-sm font-bold text-purple-700 dark:text-purple-300">
                   - {whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
@@ -1657,7 +1657,7 @@ export function PrintablePaymentCertificateModal({
                 </tr>
                 <tr>
                   <td className="border border-slate-300 p-2 text-purple-800 font-medium">
-                    Less: 2% Withholding Tax (WHT / የገቢ ግብር ተቀናሽ - Proc. No. 979/2016 Art. 92)
+                    Less: 3% Withholding Tax (WHT / የገቢ ግብር ተቀናሽ - Proc. No. 979/2016 Art. 92)
                   </td>
                   <td className="border border-slate-300 p-2 text-right font-mono font-bold text-purple-800">
                     - {Number(certificate.whtAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB

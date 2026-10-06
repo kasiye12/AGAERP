@@ -89,7 +89,7 @@ export default async function PurchaseOrderDetailPage({
   const grandTotal = subtotal + taxAmount;
 
   const hasTin = !!po.supplier.tinNumber;
-  const whtRate = po.whtRate ? Number(po.whtRate) : hasTin ? 2.0 : 30.0;
+  const whtRate = po.whtRate ? Number(po.whtRate) : hasTin ? 3.0 : 30.0;
   const whtAmount = po.whtAmount ? Number(po.whtAmount) : subtotal >= 10000 ? (subtotal * whtRate) / 100 : 0;
   const netPayableToSupplier = po.netPayable ? Number(po.netPayable) : grandTotal - whtAmount;
 

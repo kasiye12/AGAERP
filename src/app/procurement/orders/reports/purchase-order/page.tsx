@@ -204,7 +204,7 @@ export default async function PurchaseOrderReportPage({
             const poSubtotal = Number(po.subtotal || 0);
             const poTaxRate = Number(po.taxRate || 15);
             const poTaxAmount = Number(po.taxAmount || 0);
-            const poWhtRate = Number(po.whtRate || 2);
+            const poWhtRate = Number(po.whtRate || 3);
             const poWhtAmount = Number(po.whtAmount || 0);
             const poTotalAmount = Number(po.totalAmount || 0);
             const poNetPayable = Number(po.netPayable || poTotalAmount - poWhtAmount);
@@ -375,7 +375,7 @@ export default async function PurchaseOrderReportPage({
                         <strong>Fiscal Invoicing:</strong> Supplier must issue official Ethiopian Ministry of Revenue (MoREV) VAT cash register invoice referencing PO № <strong>{po.poNumber}</strong> before accounts payable settlement.
                       </p>
                       <p>
-                        <strong>Withholding Directive:</strong> Statutory 2% withholding is deducted under Proclamation № 979/2016 for supply of goods exceeding ETB 10,000.
+                        <strong>Withholding Directive:</strong> Statutory 3% withholding is deducted under Proclamation № 979/2016 for supply of goods exceeding ETB 10,000.
                       </p>
                     </div>
                   </div>
@@ -398,7 +398,7 @@ export default async function PurchaseOrderReportPage({
                     </div>
                     <div className="p-2 flex justify-between text-slate-700">
                       <span className="font-sans text-red-700">
-                        Statutory 2% Withholding Tax (WHT):
+                        Statutory {poWhtRate}% Withholding Tax (WHT):
                       </span>
                       <span className="text-red-700 font-bold">-{formatETB(poWhtAmount)}</span>
                     </div>

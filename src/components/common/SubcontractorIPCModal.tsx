@@ -110,8 +110,8 @@ export function SubcontractorIPCModal({
   const retentionTranche1 = retentionTotal * 0.5; // 2.5% Taking-over
   const retentionTranche2 = retentionTotal * 0.5; // 2.5% DLP 365 days
 
-  // 2% Statutory Withholding Tax on Services (MoREV Proclamation 979/2016)
-  const wht2 = executedAmount * 0.02;
+  // 3% Statutory Withholding Tax on Services (MoREV Proclamation 979/2016)
+  const wht3 = executedAmount * 0.03;
 
   const advanceDeduction = Number(ipc.advanceDeduction || 0);
   const materialFuelDeduction = Number(ipc.materialsFuelDeduction || 0);
@@ -120,7 +120,7 @@ export function SubcontractorIPCModal({
 
   const totalDeductions =
     retentionTotal +
-    wht2 +
+    wht3 +
     advanceDeduction +
     materialFuelDeduction +
     otherDeductions +
@@ -177,7 +177,7 @@ export function SubcontractorIPCModal({
       ["5% Retention Deduction (ETB)", retentionTotal.toFixed(2)],
       ["  - Tranche 1: 2.5% Taking-over (ETB)", retentionTranche1.toFixed(2)],
       ["  - Tranche 2: 2.5% DLP 365d (ETB)", retentionTranche2.toFixed(2)],
-      ["2% Withholding Tax Deduction (ETB)", wht2.toFixed(2)],
+      ["3% Withholding Tax Deduction (ETB)", wht3.toFixed(2)],
       ["Advance Repayment Deduction (ETB)", advanceDeduction.toFixed(2)],
       ["Materials & Fuel Deduction (ETB)", materialFuelDeduction.toFixed(2)],
       ["Previous Payments Certified (ETB)", previousPayments.toFixed(2)],
@@ -493,10 +493,10 @@ export function SubcontractorIPCModal({
                     </tr>
                     <tr className="border-b border-black">
                       <td className="p-1.5 text-indigo-800">
-                        &bull; Less 2% Withholding Tax (MoREV Procl. 979/2016):
+                        &bull; Less 3% Withholding Tax (MoREV Procl. 979/2016):
                       </td>
                       <td className="p-1.5 text-right font-mono text-indigo-900 font-semibold">
-                        -{wht2.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+                        -{wht3.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
                       </td>
                     </tr>
                     {advanceDeduction > 0 && (
@@ -667,7 +667,7 @@ export function SubcontractorIPCModal({
                 Standard Form of Subcontract Agreement &bull; Ethiopian Ministry of Urban Development &amp; Construction (MoUDC)
               </span>
               <span>
-                Retention: 5% FIDIC Clause 14.9 &bull; Withholding: 2% MoREV Procl. 979/2016
+                Retention: 5% FIDIC Clause 14.9 &bull; Withholding: 3% MoREV Procl. 979/2016
               </span>
             </div>
 

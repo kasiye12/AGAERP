@@ -168,7 +168,7 @@ export function EquipmentRentalPaymentModal({
   const fuelAdjustment = 0; // wet lease benchmark
   const subtotalBeforeTax = grossMachineAmount + operatorAllowance - fuelAdjustment;
   const vatRate = (data.vatPercent !== undefined && data.vatPercent !== null) ? Number(data.vatPercent) : 15.0;
-  const whtRate = (data.whtPercent !== undefined && data.whtPercent !== null) ? Number(data.whtPercent) : 2.0;
+  const whtRate = (data.whtPercent !== undefined && data.whtPercent !== null) ? Number(data.whtPercent) : 3.0;
 
   const vatAmount = subtotalBeforeTax * (vatRate / 100);
   const whtAmount = subtotalBeforeTax * (whtRate / 100);
@@ -230,7 +230,7 @@ export function EquipmentRentalPaymentModal({
       "KM",
       "Gross Amount (ETB)",
       "15% VAT (ETB)",
-      "2% WHT (ETB)",
+      "3% WHT (ETB)",
       "Net Payable (ETB)",
     ];
     const values = [
@@ -520,8 +520,8 @@ export function EquipmentRentalPaymentModal({
                   </p>
                   <p>
                     <span className="font-bold text-slate-900">3. የታክስ ጉዳዮች (Tax &amp; Statutory Deductions):</span> በዚህ
-                    ውል መሰረት የሚከናወኑ ክፍያዎች በሙሉ 15% የተጨማሪ እሴት ታክስ (15% VAT) የሚታከልባቸው ሲሆን፣ ተከራይ 2%
-                    የቅድመ ግብር ተቀናሽ (2% Withholding Tax) የመቀነስና ህጋዊ ደረሰኝ የማስረከብ ግዴታ አለበት።
+                    ውል መሰረት የሚከናወኑ ክፍያዎች በሙሉ 15% የተጨማሪ እሴት ታክስ (15% VAT) የሚታከልባቸው ሲሆን፣ ተከራይ 3%
+                    የቅድመ ግብር ተቀናሽ (3% Withholding Tax) የመቀነስና ህጋዊ ደረሰኝ የማስረከብ ግዴታ አለበት።
                   </p>
                   <p>
                     <span className="font-bold text-slate-900">4. የኦፕሬተር አበልና እንክብካቤ (HR &amp; Daily Allowance):</span> አከራይ
@@ -623,7 +623,7 @@ export function EquipmentRentalPaymentModal({
                         </tr>
                         <tr className="hover:bg-slate-50">
                           <td className="p-2 font-medium text-red-800">
-                            - 2% የቅድመ ግብር ተቀናሽ / Less: 2% Withholding Tax (WHT):
+                            - 3% የቅድመ ግብር ተቀናሽ / Less: 3% Withholding Tax (WHT):
                           </td>
                           <td className="p-2 text-right font-mono font-bold text-red-800">
                             -{whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB

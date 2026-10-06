@@ -382,7 +382,7 @@ export function PaymentVoucherModal({
                       )}
                     </td>
                     <td className="py-2 px-3 text-center text-[10px] font-sans text-slate-500">
-                      {data.whtRate === 30 ? "Art. 92(3) Non-TIN 30%" : "Art. 92(1) MoREV 2%"}
+                      {data.whtRate === 30 ? "Art. 92(3) Non-TIN 30%" : `Art. 92(1) MoREV ${data.whtRate || 3}%`}
                     </td>
                     <td className="py-2 px-4 text-right text-slate-400">—</td>
                     <td className="py-2 px-4 text-right font-bold">

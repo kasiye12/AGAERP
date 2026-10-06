@@ -79,7 +79,7 @@ export default async function SubContractorsPage({
       otherDeductions: c.otherDeductions ? Number(c.otherDeductions) : 0,
       vatRate: c.vatRate ? Number(c.vatRate) : 15,
       vatAmount: c.vatAmount ? Number(c.vatAmount) : 0,
-      whtRate: c.whtRate ? Number(c.whtRate) : 2,
+      whtRate: c.whtRate ? Number(c.whtRate) : 3,
       whtAmount: c.whtAmount ? Number(c.whtAmount) : 0,
       netPayable: c.netPayable ? Number(c.netPayable) : Number(c.amount),
       paymentVoucherId: c.paymentVoucherId,

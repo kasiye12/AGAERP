@@ -438,7 +438,7 @@ export default async function ReportsPage({
       const rate = Number(d.hourlyRate || d.rentalRate || 0);
       const gross = workingHrs * rate;
       const vatPercent = Number(d.vatPercent || 15);
-      const whtPercent = Number(d.whtPercent || 2);
+      const whtPercent = Number(d.whtPercent || 3);
       const vatAmount = gross * (vatPercent / 100);
       const whtAmount = gross * (whtPercent / 100);
       const netPayable = gross + vatAmount - whtAmount;
@@ -725,7 +725,7 @@ export default async function ReportsPage({
               2. MoREV Tax & WHT Reconciliation
             </span>
             <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
-              Subcontractor IPC valuations and vendor purchase orders reflect statutory 2% WHT and 15% VAT breakdown for quarterly tax filings.
+              Subcontractor IPC valuations and vendor purchase orders reflect statutory 3% WHT and 15% VAT breakdown for quarterly tax filings.
             </p>
           </div>
 

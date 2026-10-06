@@ -1171,7 +1171,7 @@ export function ThreeWayMatchVoucherModal({
         vatRate: 15.0,
         vatAmount: 0,
         totalInvoice: 0,
-        whtRate: 2.0,
+        whtRate: 3.0,
         whtAmount: 0,
         netPayable: 0,
         items: [] as Array<{
@@ -1214,12 +1214,12 @@ export function ThreeWayMatchVoucherModal({
     const vatAmount = (grossDelivered * vatRate) / 100;
     const totalInvoice = grossDelivered + vatAmount;
 
-    // 2% WHT on goods supply >= 10,000 ETB, or 30% if no TIN
+    // 3% WHT on goods supply >= 10,000 ETB, or 30% if no TIN
     let whtRate = 0;
     if (!selectedPO.supplierTin) {
       whtRate = 30.0;
     } else if (grossDelivered >= 10000) {
-      whtRate = 2.0;
+      whtRate = 3.0;
     }
     const whtAmount = (grossDelivered * whtRate) / 100;
     const netPayable = Math.max(0, totalInvoice - whtAmount);

@@ -428,7 +428,7 @@ export const RecordCommercialRentalSchema = z.object({
   operatorName: optionalString,
   openingSmu: optionalNumberCoerce("Opening SMU reading"),
   vatPercent: optionalNumberCoerce("VAT Rate %", 0).default(15.0),
-  whtPercent: optionalNumberCoerce("WHT Rate %", 0).default(2.0),
+  whtPercent: optionalNumberCoerce("WHT Rate %", 0).default(3.0),
 });
 
 export const LogEquipmentTimeSheetSchema = z.object({

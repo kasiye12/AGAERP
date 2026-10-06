@@ -306,7 +306,7 @@ export const FREQUENT_QUESTIONS: FaqItem[] = [
     domain: "Finance & Taxation",
     question: "What are the statutory withholding tax (WHT) rates on subcontract payments?",
     answer:
-      "A 2% Withholding Tax (WHT) is legally deducted from all payments made to resident Ethiopian subcontractors and suppliers with payments exceeding 10,000 ETB per invoice, remitted directly to the Ministry of Revenue (MoREV).",
+      "A 3% Withholding Tax (WHT) is legally deducted from all payments made to resident Ethiopian subcontractors and suppliers with payments exceeding 10,000 ETB per invoice, remitted directly to the Ministry of Revenue (MoREV).",
     reference: "Income Tax Proclamation No. 979/2016",
   },
   {

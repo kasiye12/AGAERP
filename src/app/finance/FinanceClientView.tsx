@@ -803,10 +803,10 @@ export function FinanceClientView({
 
             <div className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 space-y-1.5 shadow-2xs">
               <span className="font-bold text-indigo-600 dark:text-indigo-400 block">
-                4. Mandatory 2% Withholding Tax (WHT)
+                4. Mandatory 3% Withholding Tax (WHT)
               </span>
               <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                Pursuant to Ministry of Revenues directives, a mandatory <strong>2% Withholding Tax</strong> is deducted from 
+                Pursuant to Ministry of Revenues directives, a mandatory <strong>3% Withholding Tax</strong> is deducted from 
                 all trade supplier and subcontractor payments exceeding 10,000 ETB, with monthly remittance to MoREV.
               </p>
             </div>

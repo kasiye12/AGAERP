@@ -236,7 +236,7 @@ export async function createRentalAgreement(
         mobilizationFee: input.mobilizationFee || 0,
         demobilizationFee: input.demobilizationFee || 0,
         vatRate: 15.0,
-        whtRate: 2.0, // MoREV Proclamation No. 979/2016 Art. 92
+        whtRate: 3.0, // MoREV Proclamation No. 979/2016 Art. 92
         status: "ACTIVE",
         startDate: new Date(input.startDate),
         endDate: input.endDate ? new Date(input.endDate) : null,
@@ -265,7 +265,7 @@ export async function createRentalAgreement(
  * 1. Rates are locked from the agreement (read-only and server-validated).
  * 2. Advance payment is amortized automatically: min(gross * recoveryRate%, remainingAdvanceBalance).
  * 3. Deducts fuel/other site deductions.
- * 4. Applies statutory 15% VAT and 2% Withholding Tax (MoREV Proclamation No. 979/2016 Art. 92).
+ * 4. Applies statutory 15% VAT and 3% Withholding Tax (MoREV Proclamation No. 979/2016 Art. 92).
  * 5. Atomically increments recovered amount on agreement and posts Payment Voucher in Accounts Payable.
  */
 export async function issueEquipmentPaymentCertificate(
@@ -326,11 +326,11 @@ export async function issueEquipmentPaymentCertificate(
       Math.round((grossAmount - advanceRecoveryAmount - fuelDeductions - otherDeductions) * 100) / 100
     );
 
-    // 7. Statutory Taxes (15% VAT and 2% WHT under Proclamation No. 979/2016 Art. 92)
+    // 7. Statutory Taxes (15% VAT and 3% WHT under Proclamation No. 979/2016 Art. 92)
     const vatRate = Number(agreement.vatRate) || 15.0;
     const vatAmount = Math.round(netBeforeTax * (vatRate / 100) * 100) / 100;
 
-    const whtRate = Number(agreement.whtRate) || 2.0;
+    const whtRate = Number(agreement.whtRate) || 3.0;
     const whtAmount = Math.round(netBeforeTax * (whtRate / 100) * 100) / 100;
 
     // 8. Net Disbursable Amount

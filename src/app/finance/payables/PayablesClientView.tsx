@@ -229,8 +229,8 @@ export default function PayablesClientView({
         matchesStatus = r.remittedToMoREV;
       } else if (whtStatusFilter === "PENDING") {
         matchesStatus = !r.remittedToMoREV;
-      } else if (whtStatusFilter === "TIN_2") {
-        matchesStatus = r.taxRate === 2;
+      } else if (whtStatusFilter === "TIN_3" || whtStatusFilter === "TIN_2") {
+        matchesStatus = r.taxRate === 3 || r.taxRate === 2;
       } else if (whtStatusFilter === "NON_TIN_30") {
         matchesStatus = r.taxRate === 30;
       }
@@ -1060,7 +1060,7 @@ export default function PayablesClientView({
                   { value: "ALL", label: "All Receipts (All Statuses)", badge: "ALL", badgeColor: "slate" },
                   { value: "PENDING", label: "Pending Remittance to MoREV", badge: "PENDING", badgeColor: "amber" },
                   { value: "REMITTED", label: "Remitted & Clearance Verified", badge: "REMITTED", badgeColor: "emerald" },
-                  { value: "TIN_2", label: "2% Standard Withholding (TIN)", badge: "2% WHT", badgeColor: "blue" },
+                  { value: "TIN_3", label: "3% Standard Withholding (TIN)", badge: "3% WHT", badgeColor: "blue" },
                   { value: "NON_TIN_30", label: "30% Non-TIN Statutory Penalty", badge: "30% WHT", badgeColor: "red" },
                 ]}
                 value={whtStatusFilter}
@@ -1225,7 +1225,7 @@ export default function PayablesClientView({
             </h4>
             <p className="text-xs text-slate-600 dark:text-slate-400">
               TNT Construction &amp; Trading aligns supplier disbursements with milestone interim payment certificates (IPC)
-              certified by consulting engineers. Statutory withholding taxes (2% / 30%) are segregated upon voucher creation
+              certified by consulting engineers. Statutory withholding taxes (3% / 30%) are segregated upon voucher creation
               and liquidated via electronic bank transfer to the Ministry of Revenues on a monthly cycle.
             </p>
           </div>
@@ -1253,10 +1253,10 @@ export default function PayablesClientView({
                 1. Income Tax Proclamation No. 979/2016 Article 92
               </h4>
               <p className="text-slate-700 dark:text-slate-300">
-                <strong>Supply of Goods:</strong> Requires 2% withholding from gross payment for any supply of goods exceeding ETB 10,000 in a single transaction.
+                <strong>Supply of Goods:</strong> Requires 3% withholding from gross payment for any supply of goods exceeding ETB 10,000 in a single transaction.
               </p>
               <p className="text-slate-700 dark:text-slate-300">
-                <strong>Supply of Services:</strong> Requires 2% withholding from gross payment for subcontract works, consulting, and equipment rental exceeding ETB 3,000.
+                <strong>Supply of Services:</strong> Requires 3% withholding from gross payment for subcontract works, consulting, and equipment rental exceeding ETB 3,000.
               </p>
               <p className="text-red-700 dark:text-red-300 font-semibold">
                 <strong>Non-TIN Punitive Rate:</strong> If payee does not possess a valid TIN, the withholding agent MUST deduct 30% from the gross payment (Art. 92(3)).

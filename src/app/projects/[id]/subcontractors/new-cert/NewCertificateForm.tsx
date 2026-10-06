@@ -97,8 +97,8 @@ export default function NewCertificateForm({
   const vatAmount = Math.round(grossValuation * 0.15 * 100) / 100;
   const totalGrossWithVat = grossValuation + vatAmount;
 
-  const whtRate = 2.0; // Proc. 979/2016 Art. 92
-  const whtAmount = Math.round(grossValuation * 0.02 * 100) / 100;
+  const whtRate = 3.0; // Proc. 979/2016 Art. 92
+  const whtAmount = Math.round(grossValuation * 0.03 * 100) / 100;
 
   // Total deductions
   const totalDeductions =
@@ -402,7 +402,7 @@ export default function NewCertificateForm({
                 </div>
 
                 <div className="flex justify-between items-center text-slate-300">
-                  <span>Withholding Tax (2% Proc. 979):</span>
+                  <span>Withholding Tax (3% Proc. 979):</span>
                   <span className="font-mono text-red-400 font-semibold">
                     -ETB {whtAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                   </span>
@@ -452,7 +452,7 @@ export default function NewCertificateForm({
             </div>
             <p className="text-blue-800 dark:text-blue-300 text-[11px] leading-relaxed">
               Upon approval, this IPC automatically amortizes the Subcontractor Advance pool and generates a linked{" "}
-              <strong>Model PV-01 Payment Voucher</strong> in Accounts Payable, tagged to {selectedSub?.name || "the subcontractor"} with 2% Withholding Tax deduction.
+              <strong>Model PV-01 Payment Voucher</strong> in Accounts Payable, tagged to {selectedSub?.name || "the subcontractor"} with 3% Withholding Tax deduction.
             </p>
           </div>
         </div>

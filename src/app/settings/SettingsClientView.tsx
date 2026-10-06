@@ -140,7 +140,7 @@ export function SettingsClientView({
       mottoEn: "Striving for Building The Future",
       mottoAm: "የጥራት ሥራ አመራረት የተከበረ",
       vatRate: 15.0,
-      whtRate: 2.0,
+      whtRate: 3.0,
       whtNonTinRate: 30.0,
       pensionEmpRate: 7.0,
       pensionOrgRate: 11.0,
@@ -326,7 +326,7 @@ export function SettingsClientView({
             </span>
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-3xl">
-            Centralized corporate profile, Ethiopian fiscal policies (VAT 15%, WHT 2%, POEPA 18%), RBAC security matrices, PostgreSQL engine telemetry, and immutable audit trails.
+            Centralized corporate profile, Ethiopian fiscal policies (VAT 15%, WHT 3%, POEPA 18%), RBAC security matrices, PostgreSQL engine telemetry, and immutable audit trails.
           </p>
         </div>
 
@@ -391,7 +391,7 @@ export function SettingsClientView({
             </h3>
             <div className="flex items-center gap-1 mt-1 text-xs text-blue-600 dark:text-blue-400 font-medium">
               <Scale className="w-3.5 h-3.5" />
-              <span>VAT 15% • WHT 2% • POEPA 18%</span>
+              <span>VAT 15% • WHT 3% • POEPA 18%</span>
             </div>
           </div>
           <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">

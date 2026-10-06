@@ -263,7 +263,7 @@ export default function RentalAgreementsClientView({
             Model ERA-01 & EPC-01 Compliance
           </span>
           <span className="text-xs text-slate-500 dark:text-slate-400">
-            Ethiopian Proclamation No. 979/2016 Art. 92 (2% WHT)
+            Ethiopian Proclamation No. 979/2016 Art. 92 (3% WHT)
           </span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-1">
@@ -723,7 +723,7 @@ export default function RentalAgreementsClientView({
                       <td className="p-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20">
                         {Number(cert.netPayable).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                         <span className="text-[9px] text-slate-400 block font-normal">
-                          VAT 15% - WHT 2%
+                          VAT 15% - WHT 3%
                         </span>
                       </td>
 

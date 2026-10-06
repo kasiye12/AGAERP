@@ -330,7 +330,7 @@ export function ExportButtons({
           "Total Working Hours (SMU)",
           "Gross Billed (ETB)",
           "15% VAT (ETB)",
-          "2% WHT (ETB)",
+          "3% WHT (ETB)",
           "Net Certified (ETB)",
           "Status",
         ];
@@ -339,7 +339,7 @@ export function ExportButtons({
           const rate = Number(d.hourlyRate || d.rentalRate || 0);
           const gross = Number(d.grossAmount || (workingHrs * rate));
           const vat = Number(d.vatAmount || (gross * (Number(d.vatPercent || 15) / 100)));
-          const wht = Number(d.whtAmount || (gross * (Number(d.whtPercent || 2) / 100)));
+          const wht = Number(d.whtAmount || (gross * (Number(d.whtPercent || 3) / 100)));
           const netCertified = Number(d.netPayable || (gross + vat - wht));
 
           return [

@@ -669,9 +669,9 @@ export function LogRentalModal({
                     <input type="hidden" name="vatPercent" value="15.00" />
                   </div>
                   <div className="flex items-center gap-2 p-2 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-700">
-                    <span className="font-bold text-red-600">- 2% WHT:</span>
+                    <span className="font-bold text-red-600">- 3% WHT:</span>
                     <span className="text-[11px] text-gray-500">Withholding Tax Remittance</span>
-                    <input type="hidden" name="whtPercent" value="2.00" />
+                    <input type="hidden" name="whtPercent" value="3.00" />
                   </div>
                 </div>
               </div>

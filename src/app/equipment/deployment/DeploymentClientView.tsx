@@ -216,7 +216,7 @@ export default function DeploymentClientView({
       dailyRate: dep.dailyRate || (dep.rentalRate ? Number(dep.rentalRate) * 8 : 28000),
       agreementCost: dep.agreementCost || (dep.rentalRate ? Number(dep.rentalRate) * 240 : 840000),
       vatPercent: dep.vatPercent ?? 15,
-      whtPercent: dep.whtPercent ?? 2,
+      whtPercent: dep.whtPercent ?? 3,
       operatorName: dep.operatorName || "Tsegaye Woldemariam (Grade 5 Heavy Plant Operator)",
       openingSmu: dep.openingSmu ?? dep.meterReading ?? 3210,
       closingSmu:
@@ -1475,8 +1475,8 @@ export default function DeploymentClientView({
                       const workingHours = Number(dep.totalWorkingHours || 160);
                       const gross = rate * workingHours;
                       const vat15 = gross * 0.15;
-                      const wht2 = gross * 0.02;
-                      const netPayable = gross + vat15 - wht2;
+                      const wht3 = gross * (Number(dep.whtPercent ?? 3) / 100);
+                      const netPayable = gross + vat15 - wht3;
 
                       return (
                         <tr
@@ -1522,7 +1522,7 @@ export default function DeploymentClientView({
                               Daily: {(rate * 8).toLocaleString()} ETB
                             </div>
                             <div className="text-[9px] text-emerald-600 font-bold uppercase">
-                              15% VAT &bull; 2% WHT
+                              15% VAT &bull; 3% WHT
                             </div>
                           </td>
 
@@ -1564,7 +1564,7 @@ export default function DeploymentClientView({
                               Gross: {gross.toLocaleString()} ETB
                             </div>
                             <div className="text-[9px] text-emerald-700 font-mono">
-                              +VAT: {vat15.toLocaleString()} | -WHT: {wht2.toLocaleString()}
+                              +VAT: {vat15.toLocaleString()} | -WHT: {wht3.toLocaleString()}
                             </div>
                           </td>
 

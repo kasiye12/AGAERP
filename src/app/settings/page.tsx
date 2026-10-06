@@ -84,7 +84,7 @@ export default async function SettingsPage() {
     mottoEn: companySetting?.mottoEn || "Striving for Building The Future",
     mottoAm: companySetting?.mottoAm || "የጥራት ሥራ አመራረት የተከበረ",
     vatRate: Number(companySetting?.vatRate || 15.0),
-    whtRate: Number(companySetting?.whtRate || 2.0),
+    whtRate: Number(companySetting?.whtRate || 3.0),
     whtNonTinRate: Number(companySetting?.whtNonTinRate || 30.0),
     pensionEmpRate: Number(companySetting?.pensionEmpRate || 7.0),
     pensionOrgRate: Number(companySetting?.pensionOrgRate || 11.0),

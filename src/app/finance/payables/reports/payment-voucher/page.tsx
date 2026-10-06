@@ -266,7 +266,7 @@ export default async function PaymentVoucherReportPage({
             const vatRate = Number(v.vatRate || 15);
             const vatAmount = Number(v.vatAmount || 0);
             const totalInvoiceAmount = Number(v.totalInvoiceAmount || grossAmount + vatAmount);
-            const whtRate = Number(v.whtRate || 2);
+            const whtRate = Number(v.whtRate || 3);
             const whtAmount = Number(v.whtAmount || 0);
             const retentionRate = Number(v.retentionRate || 0);
             const retentionAmount = Number(v.retentionAmount || 0);
@@ -559,7 +559,7 @@ export default async function PaymentVoucherReportPage({
                             )}
                           </td>
                           <td className="py-2 px-3 text-center text-[10px] font-sans text-slate-600">
-                            {whtRate === 30 ? "Art. 92(3) Non-TIN 30%" : "Art. 92(1) MoREV 2%"}
+                            {whtRate === 30 ? "Art. 92(3) Non-TIN 30%" : `Art. 92(1) MoREV ${whtRate}%`}
                           </td>
                           <td className="py-2 px-3 text-right text-slate-400">—</td>
                           <td className="py-2 px-3 text-right font-bold text-red-900">
