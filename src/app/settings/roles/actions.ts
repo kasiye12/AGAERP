@@ -3,7 +3,31 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import {
+  CANONICAL_PERMISSIONS,
+  CANONICAL_ROLES,
+} from "@/lib/rbac-defaults";
 
+/**
+ * Get current session user for security audit attribution
+ */
+async function getAuditActor() {
+  try {
+    const session = await getServerSession(authOptions);
+    return {
+      userId: session?.user ? (session.user as any).id : null,
+      username: session?.user ? (session.user as any).username || session.user.name : "System",
+    };
+  } catch {
+    return { userId: null, username: "System" };
+  }
+}
+
+/**
+ * 1. Toggle an individual permission for a role
+ */
 export async function toggleRolePermission(
   roleId: string,
   permissionId: string
@@ -18,14 +42,23 @@ export async function toggleRolePermission(
       return { success: false, message: "Role not found." };
     }
 
-    if (role.name === "Admin" || role.name === "System Administrator") {
+    if (role.isProtected && role.code === "ROLE_SYS_ADMIN") {
       return {
         success: false,
-        message: "System Administrator permissions cannot be modified.",
+        message: "System Administrator root privileges cannot be altered.",
       };
     }
 
+    const permission = await prisma.permission.findUnique({
+      where: { id: permissionId },
+    });
+
+    if (!permission) {
+      return { success: false, message: "Permission not found." };
+    }
+
     const hasPermission = role.permissions.some((p) => p.id === permissionId);
+    const actor = await getAuditActor();
 
     if (hasPermission) {
       await prisma.role.update({
@@ -47,16 +80,21 @@ export async function toggleRolePermission(
       });
     }
 
-    // Log to Audit trail
+    // Write immutable audit log
     await prisma.auditLog.create({
       data: {
         action: hasPermission ? "REVOKE_PERMISSION" : "GRANT_PERMISSION",
         entity: "Role",
         entityId: roleId,
+        userId: actor.userId,
         changes: {
+          operator: actor.username,
           roleName: role.name,
-          permissionId,
-          newStatus: !hasPermission,
+          roleCode: role.code,
+          permissionName: permission.name,
+          permissionCode: permission.code,
+          module: permission.module,
+          action: hasPermission ? "REVOKED" : "GRANTED",
         },
       },
     });
@@ -66,55 +104,387 @@ export async function toggleRolePermission(
   } catch (error: any) {
     return {
       success: false,
-      message: error?.message || "Failed to update permission.",
+      message: error?.message || "Failed to update role permission.",
     };
   }
 }
 
+/**
+ * 2. Bulk Grant or Revoke all permissions in a module for a role
+ */
+export async function batchToggleModulePermissions(
+  roleId: string,
+  moduleKey: string,
+  grant: boolean
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const role = await prisma.role.findUnique({
+      where: { id: roleId },
+      include: { permissions: true },
+    });
+
+    if (!role) {
+      return { success: false, message: "Role not found." };
+    }
+
+    if (role.isProtected && role.code === "ROLE_SYS_ADMIN") {
+      return {
+        success: false,
+        message: "System Administrator root permissions are immutable.",
+      };
+    }
+
+    const modulePermissions = await prisma.permission.findMany({
+      where: { module: moduleKey },
+    });
+
+    if (modulePermissions.length === 0) {
+      return { success: false, message: `No permissions found for module ${moduleKey}.` };
+    }
+
+    const actor = await getAuditActor();
+
+    if (grant) {
+      // Connect all in module
+      await prisma.role.update({
+        where: { id: roleId },
+        data: {
+          permissions: {
+            connect: modulePermissions.map((p) => ({ id: p.id })),
+          },
+        },
+      });
+    } else {
+      // Disconnect all in module
+      await prisma.role.update({
+        where: { id: roleId },
+        data: {
+          permissions: {
+            disconnect: modulePermissions.map((p) => ({ id: p.id })),
+          },
+        },
+      });
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: grant ? "BATCH_GRANT_MODULE" : "BATCH_REVOKE_MODULE",
+        entity: "Role",
+        entityId: roleId,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          roleName: role.name,
+          roleCode: role.code,
+          module: moduleKey,
+          affectedCount: modulePermissions.length,
+          operation: grant ? "ALL_GRANTED" : "ALL_REVOKED",
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return {
+      success: true,
+      message: `${grant ? "Granted" : "Revoked"} all ${modulePermissions.length} permissions in ${moduleKey}.`,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to batch update module permissions.",
+    };
+  }
+}
+
+/**
+ * 3. Create a new Enterprise Role
+ */
+export async function createEnterpriseRole(payload: {
+  name: string;
+  code?: string;
+  description?: string;
+  category?: string;
+  financialLimit?: number | null;
+  permissionIds?: string[];
+}): Promise<{ success: boolean; message?: string; roleId?: string }> {
+  try {
+    const { name, description, category = "OPERATIONAL", financialLimit, permissionIds = [] } = payload;
+
+    if (!name || !name.trim()) {
+      return { success: false, message: "Role name is required." };
+    }
+
+    const trimmedName = name.trim();
+    const roleCode =
+      payload.code?.trim() ||
+      `ROLE_${trimmedName
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "_")
+        .replace(/_+/g, "_")}`;
+
+    // Check uniqueness
+    const existing = await prisma.role.findFirst({
+      where: {
+        OR: [{ name: trimmedName }, { code: roleCode }],
+      },
+    });
+
+    if (existing) {
+      return {
+        success: false,
+        message: `A role with name "${trimmedName}" or code "${roleCode}" already exists.`,
+      };
+    }
+
+    const actor = await getAuditActor();
+
+    const role = await prisma.role.create({
+      data: {
+        name: trimmedName,
+        code: roleCode,
+        description: description?.trim() || null,
+        category: category,
+        financialLimit: financialLimit !== undefined ? financialLimit : null,
+        isProtected: false,
+        permissions: {
+          connect: permissionIds.map((id) => ({ id })),
+        },
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_ROLE",
+        entity: "Role",
+        entityId: role.id,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          name: role.name,
+          code: role.code,
+          category: role.category,
+          financialLimit: role.financialLimit,
+          permissionCount: permissionIds.length,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return { success: true, message: `Role "${role.name}" created successfully.`, roleId: role.id };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to create role.",
+    };
+  }
+}
+
+/**
+ * FormData compatible wrapper for standard HTML form submissions
+ */
 export async function createRole(formData: FormData): Promise<void> {
   const name = formData.get("name") as string;
-  const description = (formData.get("description") as string) || null;
+  const code = (formData.get("code") as string) || undefined;
+  const description = (formData.get("description") as string) || undefined;
+  const category = (formData.get("category") as string) || "OPERATIONAL";
+  const limitStr = formData.get("financialLimit") as string;
+  const financialLimit = limitStr && !isNaN(Number(limitStr)) ? Number(limitStr) : null;
   const permissionIds = formData.getAll("permissions") as string[];
 
-  if (!name || !name.trim()) {
-    throw new Error("Role name is required.");
+  const res = await createEnterpriseRole({
+    name,
+    code,
+    description,
+    category,
+    financialLimit,
+    permissionIds,
+  });
+
+  if (!res.success) {
+    throw new Error(res.message);
   }
 
-  const existing = await prisma.role.findUnique({
-    where: { name: name.trim() },
-  });
-
-  if (existing) {
-    throw new Error(`A role with name "${name}" already exists.`);
-  }
-
-  const role = await prisma.role.create({
-    data: {
-      name: name.trim(),
-      description: description ? description.trim() : null,
-      permissions: {
-        connect: permissionIds.map((id) => ({ id })),
-      },
-    },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      action: "CREATE_ROLE",
-      entity: "Role",
-      entityId: role.id,
-      changes: {
-        name: role.name,
-        description: role.description,
-        permissionCount: permissionIds.length,
-      },
-    },
-  });
-
-  revalidatePath("/settings/roles");
   redirect("/settings/roles");
 }
 
+/**
+ * 4. Update Enterprise Role metadata (Name, Description, Category, Financial Limit)
+ */
+export async function updateEnterpriseRole(
+  roleId: string,
+  payload: {
+    name: string;
+    code?: string;
+    description?: string;
+    category?: string;
+    financialLimit?: number | null;
+  }
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const role = await prisma.role.findUnique({
+      where: { id: roleId },
+    });
+
+    if (!role) {
+      return { success: false, message: "Role not found." };
+    }
+
+    const trimmedName = payload.name.trim();
+
+    // Check name collision
+    if (trimmedName !== role.name) {
+      const nameCollision = await prisma.role.findUnique({
+        where: { name: trimmedName },
+      });
+      if (nameCollision) {
+        return { success: false, message: `Role name "${trimmedName}" is already taken.` };
+      }
+    }
+
+    const actor = await getAuditActor();
+
+    const updated = await prisma.role.update({
+      where: { id: roleId },
+      data: {
+        name: trimmedName,
+        code: role.isProtected ? role.code : payload.code?.trim() || role.code,
+        description: payload.description !== undefined ? payload.description.trim() || null : role.description,
+        category: payload.category || role.category,
+        financialLimit:
+          payload.financialLimit !== undefined ? payload.financialLimit : role.financialLimit,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_ROLE",
+        entity: "Role",
+        entityId: roleId,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          previous: {
+            name: role.name,
+            code: role.code,
+            category: role.category,
+            financialLimit: role.financialLimit,
+          },
+          updated: {
+            name: updated.name,
+            code: updated.code,
+            category: updated.category,
+            financialLimit: updated.financialLimit,
+          },
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return { success: true, message: `Role "${updated.name}" updated successfully.` };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to update role.",
+    };
+  }
+}
+
+/**
+ * 5. Clone an existing role with all permissions copied
+ */
+export async function cloneRole(
+  sourceRoleId: string,
+  newName: string,
+  newCode?: string,
+  newDescription?: string
+): Promise<{ success: boolean; message?: string; roleId?: string }> {
+  try {
+    const sourceRole = await prisma.role.findUnique({
+      where: { id: sourceRoleId },
+      include: { permissions: true },
+    });
+
+    if (!sourceRole) {
+      return { success: false, message: "Source role not found." };
+    }
+
+    const trimmedName = newName.trim();
+    if (!trimmedName) {
+      return { success: false, message: "Target role name is required." };
+    }
+
+    const generatedCode =
+      newCode?.trim() ||
+      `ROLE_${trimmedName
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "_")
+        .replace(/_+/g, "_")}`;
+
+    const existing = await prisma.role.findFirst({
+      where: {
+        OR: [{ name: trimmedName }, { code: generatedCode }],
+      },
+    });
+
+    if (existing) {
+      return {
+        success: false,
+        message: `A role with name "${trimmedName}" or code "${generatedCode}" already exists.`,
+      };
+    }
+
+    const actor = await getAuditActor();
+
+    const cloned = await prisma.role.create({
+      data: {
+        name: trimmedName,
+        code: generatedCode,
+        category: sourceRole.category,
+        financialLimit: sourceRole.financialLimit,
+        isProtected: false,
+        description:
+          newDescription?.trim() ||
+          `Cloned from "${sourceRole.name}". ${sourceRole.description || ""}`.trim(),
+        permissions: {
+          connect: sourceRole.permissions.map((p) => ({ id: p.id })),
+        },
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "CLONE_ROLE",
+        entity: "Role",
+        entityId: cloned.id,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          sourceRole: sourceRole.name,
+          sourceCode: sourceRole.code,
+          clonedName: cloned.name,
+          clonedCode: cloned.code,
+          copiedPermissionsCount: sourceRole.permissions.length,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return {
+      success: true,
+      message: `Role successfully cloned as "${cloned.name}" with ${sourceRole.permissions.length} permissions.`,
+      roleId: cloned.id,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to clone role.",
+    };
+  }
+}
+
+/**
+ * 6. Delete a custom role
+ */
 export async function deleteRole(
   roleId: string
 ): Promise<{ success: boolean; message?: string }> {
@@ -128,11 +498,10 @@ export async function deleteRole(
       return { success: false, message: "Role not found." };
     }
 
-    const protectedRoles = ["Admin", "System Administrator", "ProjectManager", "Finance"];
-    if (protectedRoles.includes(role.name)) {
+    if (role.isProtected || role.name === "System Administrator" || role.code === "ROLE_SYS_ADMIN") {
       return {
         success: false,
-        message: `Cannot delete protected system role "${role.name}".`,
+        message: `Cannot delete protected enterprise role "${role.name}".`,
       };
     }
 
@@ -143,6 +512,8 @@ export async function deleteRole(
       };
     }
 
+    const actor = await getAuditActor();
+
     await prisma.role.delete({
       where: { id: roleId },
     });
@@ -152,16 +523,207 @@ export async function deleteRole(
         action: "DELETE_ROLE",
         entity: "Role",
         entityId: roleId,
-        changes: { deletedRoleName: role.name },
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          deletedRoleName: role.name,
+          deletedRoleCode: role.code,
+        },
       },
     });
 
     revalidatePath("/settings/roles");
-    return { success: true };
+    return { success: true, message: `Role "${role.name}" was permanently removed.` };
   } catch (error: any) {
     return {
       success: false,
       message: error?.message || "Failed to delete role.",
+    };
+  }
+}
+
+/**
+ * 7. Assign or reassign a user's role
+ */
+export async function assignUserRole(
+  userId: string,
+  targetRoleId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { role: true },
+    });
+
+    if (!user) {
+      return { success: false, message: "User not found." };
+    }
+
+    const targetRole = await prisma.role.findUnique({
+      where: { id: targetRoleId },
+    });
+
+    if (!targetRole) {
+      return { success: false, message: "Target role not found." };
+    }
+
+    if (user.roleId === targetRoleId) {
+      return { success: true, message: `User already holds the role "${targetRole.name}".` };
+    }
+
+    const actor = await getAuditActor();
+    const previousRoleName = user.role.name;
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { roleId: targetRoleId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "ASSIGN_USER_ROLE",
+        entity: "User",
+        entityId: userId,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          username: user.username,
+          fullName: `${user.firstName} ${user.lastName}`,
+          previousRole: previousRoleName,
+          newRole: targetRole.name,
+          newRoleCode: targetRole.code,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return {
+      success: true,
+      message: `Assigned user ${user.username} to "${targetRole.name}".`,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to assign user role.",
+    };
+  }
+}
+
+/**
+ * 8. Reset and realign the system with canonical Enterprise RBAC defaults
+ */
+export async function resetEnterpriseDefaultRoles(): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const actor = await getAuditActor();
+
+    // 1. Ensure all 60 permissions are seeded
+    const permMap = new Map<string, string>();
+    for (const p of CANONICAL_PERMISSIONS) {
+      const perm = await prisma.permission.upsert({
+        where: { name: p.name },
+        update: {
+          code: p.code,
+          module: p.module,
+          action: p.action,
+          isSensitive: p.isSensitive,
+          description: p.description,
+        },
+        create: {
+          name: p.name,
+          code: p.code,
+          module: p.module,
+          action: p.action,
+          isSensitive: p.isSensitive,
+          description: p.description,
+        },
+      });
+      permMap.set(p.name, perm.id);
+    }
+
+    // 2. Ensure all 15 canonical roles are seeded and mapped
+    for (const r of CANONICAL_ROLES) {
+      const connectPerms = r.permissions
+        .map((pName) => {
+          const id = permMap.get(pName);
+          return id ? { id } : null;
+        })
+        .filter((item): item is { id: string } => item !== null);
+
+      let existing = await prisma.role.findFirst({
+        where: {
+          OR: [{ name: r.name }, { code: r.code }],
+        },
+      });
+
+      if (existing) {
+        await prisma.role.update({
+          where: { id: existing.id },
+          data: {
+            name: r.name,
+            code: r.code,
+            category: r.category,
+            financialLimit: r.financialLimit,
+            isProtected: r.isProtected,
+            description: r.description,
+            permissions: {
+              set: connectPerms,
+            },
+          },
+        });
+      } else {
+        await prisma.role.create({
+          data: {
+            name: r.name,
+            code: r.code,
+            category: r.category,
+            financialLimit: r.financialLimit,
+            isProtected: r.isProtected,
+            description: r.description,
+            permissions: {
+              connect: connectPerms,
+            },
+          },
+        });
+      }
+    }
+
+    // Ensure System Administrator is tied to admin
+    const sysAdminRole = await prisma.role.findFirst({
+      where: { OR: [{ code: "ROLE_SYS_ADMIN" }, { name: "System Administrator" }] },
+    });
+    if (sysAdminRole) {
+      await prisma.user.updateMany({
+        where: { username: "admin" },
+        data: { roleId: sysAdminRole.id },
+      });
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "RESET_RBAC_DEFAULTS",
+        entity: "SystemSecurity",
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          status: "SUCCESS",
+          rolesSynchronized: CANONICAL_ROLES.length,
+          permissionsSynchronized: CANONICAL_PERMISSIONS.length,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return {
+      success: true,
+      message: "Successfully synchronized all 15 canonical roles and 60 enterprise permissions.",
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to reset enterprise roles.",
     };
   }
 }

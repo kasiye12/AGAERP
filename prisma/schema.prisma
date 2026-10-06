@@ -39,17 +39,28 @@ model User {
 }
 
 model Role {
-  id          String       @id @default(uuid())
-  name        String       @unique // e.g., Admin, HR, ProjectManager, StoreKeeper
-  description String?
-  permissions Permission[]
-  users       User[]
+  id             String       @id @default(uuid())
+  name           String       @unique // e.g., System Administrator, Finance Director
+  code           String?      @unique // e.g., ROLE_SYS_ADMIN, ROLE_FIN_DIR
+  description    String?
+  category       String       @default("OPERATIONAL") // SYSTEM, EXECUTIVE, MANAGEMENT, OPERATIONAL, COMPLIANCE
+  financialLimit Float?       // Maximum delegation of authority sign-off ceiling in ETB (null = unlimited)
+  isProtected    Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  permissions    Permission[]
+  users          User[]
 }
 
 model Permission {
-  id          String  @id @default(uuid())
-  name        String  @unique // e.g., CREATE_PROJECT, APPROVE_PO
+  id          String   @id @default(uuid())
+  name        String   @unique // e.g., CREATE_PROJECT, APPROVE_PO
+  code        String?  @unique // e.g., AUTH-FIN-001, AUTH-PRC-002
   description String?
+  module      String   @default("GENERAL") // FINANCE, PROCUREMENT, WAREHOUSE, EQUIPMENT, FLEET, PROJECTS, CONTRACTS, HR, AUDIT, HSE, SYSTEM
+  action      String   @default("READ") // READ, WRITE, APPROVE, EXPORT, ADMIN
+  isSensitive Boolean  @default(false)
+  createdAt   DateTime @default(now())
   roles       Role[]
 }
 
