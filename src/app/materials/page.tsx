@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { MaterialsCatalogClient } from "./MaterialsCatalogClient";
-import { Package, ChevronRight } from "lucide-react";
+import { Package, ChevronRight, Truck, Printer } from "lucide-react";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +55,23 @@ export default async function MaterialsPage() {
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Central catalog for construction commodities, standard unit valuations in ETB, multi-depot stock buffers, and ESA/ERA quality standards.
             </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/materials/deliveries"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white shadow-xs transition-all hover:scale-102"
+            >
+              <Truck className="w-4 h-4" />
+              <span>Daily Deliveries (OF-033)</span>
+            </Link>
+            <Link
+              href="/materials/inventory/reports/daily-delivery"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition-all hover:scale-102"
+            >
+              <Printer className="w-4 h-4" />
+              <span>OF-033 Report 🖨️</span>
+            </Link>
           </div>
         </div>
       </div>

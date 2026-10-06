@@ -683,6 +683,20 @@ export function InventoryClientView({
             <ClipboardCheck className="w-3.5 h-3.5" />
             <span>Model 22 (GRN / ገቢ ደረሰኝ)</span>
           </Link>
+          <Link
+            href="/materials/inventory/reports/daily-delivery"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600/90 hover:bg-indigo-600 text-white border border-indigo-400/40 shadow-2xs transition-all hover:scale-102"
+          >
+            <Truck className="w-3.5 h-3.5" />
+            <span>OF-033 (Daily Delivery / ዕለታዊ ርክክብ)</span>
+          </Link>
+          <Link
+            href="/materials/deliveries"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-600/40 shadow-2xs transition-all hover:scale-102"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-400" />
+            <span>Delivery Ledger (6,000+ Records)</span>
+          </Link>
         </div>
       </div>
 

@@ -2360,10 +2360,32 @@ model PreventiveMaintenanceSchedule {
   @@index([serviceStatus])
 }
 
+// ==========================================
+// DOCUMENT OF/TNT/SUP/033: DAILY MATERIAL DELIVERY REPORT
+// ==========================================
+model DailyDeliveryLog {
+  id               String    @id @default(uuid())
+  docNo            String    @default("OF/TNT/SUP/033")
+  projectName      String    @default("Design & Construction of Skills Park Development Project")
+  category         String    // GENERAL, FIXED_ASSET, USED_MATERIAL, CEMENT, FUEL, REBAR, GRANITE_CERAMIC, ELECTRICAL, SANITARY, ALUMINUM, HCB, STRUCTURAL_STEEL, OTHER
+  itemDescription  String
+  unit             String
+  quantity         Decimal   @db.Decimal(12, 2)
+  issueVoucherNo   String?   // ISTV, ISFATV, UMTR
+  receiptVoucherNo String?   // ISTRV, ISFATRV, UMTRV
+  deliveryDate     DateTime?
+  deliveryDateStr  String?
+  fromSource       String?   // Head Office, Main Store, or project name
+  plateNo          String?
+  damagedQty       Decimal?  @default(0.00) @db.Decimal(10, 2)
+  shortageQty      Decimal?  @default(0.00) @db.Decimal(10, 2)
+  remarks          String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-
-
-
-
-
+  @@index([projectName])
+  @@index([category])
+  @@index([fromSource])
+  @@index([receiptVoucherNo])
+}
 
