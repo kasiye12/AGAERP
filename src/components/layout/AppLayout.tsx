@@ -61,6 +61,7 @@ const navigationGroups = [
       { name: 'Bids & Tendering', href: '/contracts/bids', icon: Briefcase },
       { name: 'Contract Admin', href: '/contracts', icon: FileText },
       { name: 'Document Vault', href: '/documents', icon: FileText },
+      { name: 'Digital Pads Studio (Vouchers)', href: '/documents/pads', icon: Receipt },
     ]
   },
   {
