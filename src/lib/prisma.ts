@@ -32,7 +32,8 @@ if (
     !(globalForPrisma.prisma as any).bankAccount ||
     !(globalForPrisma.prisma as any).bankReconciliation ||
     !(globalForPrisma.prisma as any).contractClaim ||
-    !(globalForPrisma.prisma as any).qualityInspection)
+    !(globalForPrisma.prisma as any).qualityInspection ||
+    !(globalForPrisma.prisma as any).siteMeasurementSheet)
 ) {
   globalForPrisma.prisma = undefined
 }

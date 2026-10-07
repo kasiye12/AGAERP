@@ -144,6 +144,7 @@ model Project {
   cashReceipts          CashReceiptVoucher[]
   bankAccounts          BankAccount[]
   contractClaims        ContractClaim[]
+  measurementSheets     SiteMeasurementSheet[]
 }
 
 model ProjectPhase {
@@ -735,6 +736,7 @@ model SubContractor {
   delayPenalties      SubcontractorDelayPenalty[]
   variationOrders     SubcontractorVariationOrder[]
   finalAccounts       SubcontractorFinalAccount[]
+  measurementSheets   SiteMeasurementSheet[]
 }
 
 model PaymentCertificate {
@@ -3810,6 +3812,80 @@ model ContractClaimCostItem {
   @@index([claimId])
   @@index([costCategory])
 }
+
+// ==========================================
+// MODULE: JOINT SITE MEASUREMENT & TAKE-OFF (MS-01 / OF/TNT/CON/035)
+// ==========================================
+model SiteMeasurementSheet {
+  id                    String   @id @default(uuid())
+  sheetNo               String   @unique // e.g. "MS-2026-0001" or "JMS/AA-COR/2026/014"
+  formCode              String   @default("MODEL MS-01") // OF/TNT/CON/035
+  docRef                String   @default("OF/TNT/CON/035")
+  issueNo               String   @default("02 • 2026")
+
+  projectId             String
+  project               Project  @relation(fields: [projectId], references: [id])
+
+  subcontractorId       String?
+  subcontractor         SubContractor? @relation(fields: [subcontractorId], references: [id])
+
+  date                  DateTime @default(now())
+  dateEth               String?  // Ethiopian date e.g. "መስከረም 27, 2018"
+
+  chainageStation       String   // e.g. "Km 14+250 - Km 14+750" or "Bridge #2 Abutment A"
+  structureElement      String   // e.g. "Roadbed Cut to Spoil", "Sub-base Course Spreading", "C-30 Concrete Pier Stem"
+  boqItemRef            String   // e.g. "BOQ Item 2.01(b)", "BOQ Item 4.02"
+  itemDescription       String   // Full technical BOQ description
+
+  unitOfMeasure         String   // m3, m2, m, ton, kg, Nr, LS
+  contractRate          Decimal  @default(0.0) @db.Decimal(12, 2) // Applied BOQ unit rate in ETB
+  totalMeasuredQuantity Decimal  @default(0.0) @db.Decimal(12, 2) // Net executed quantity
+  totalValuationEtb     Decimal  @default(0.0) @db.Decimal(15, 2) // totalMeasuredQuantity * contractRate
+
+  status                String   @default("JOINT_VERIFICATION") // DRAFT, JOINT_VERIFICATION, CONSULTANT_APPROVED, INCORPORATED_IN_IPC, REJECTED
+  ipcRef                String?  // e.g. "IPC-008" or null if pending
+
+  contractorQuantitySurveyor String @default("Lead Site QS Engineer")
+  consultantEngineerName     String? // Resident Engineer / Measurement QS
+  consultantFirm             String? // e.g. "Associated Engineering Consultants (AEC)"
+  subcontractorRepresentative String?
+  projectManager             String? @default("TNT Project Manager")
+
+  remarks               String?
+
+  items                 MeasurementTakeOffItem[]
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @default(now()) @updatedAt
+
+  @@index([projectId])
+  @@index([subcontractorId])
+  @@index([status])
+  @@index([boqItemRef])
+}
+
+model MeasurementTakeOffItem {
+  id                    String   @id @default(uuid())
+  sheetId               String
+  sheet                 SiteMeasurementSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+
+  locationStation       String   // Station or Grid line, e.g. "Cross-Section Km 14+250" or "Grid A-C / 1-4"
+  description           String   // Part description e.g. "Main roadbed excavation cut", "Left shoulder fill"
+  numberOfUnits         Decimal  @default(1.0) @db.Decimal(8, 2) // Times / multiplier (No.)
+  lengthM               Decimal  @default(0.0) @db.Decimal(10, 2) // Length in meters
+  widthM                Decimal  @default(0.0) @db.Decimal(10, 2) // Width / breadth in meters
+  heightDepthM          Decimal  @default(0.0) @db.Decimal(10, 2) // Height / thickness / depth in meters
+  deductionQuantity     Decimal  @default(0.0) @db.Decimal(10, 2) // Deductions e.g. manhole openings
+  computedQuantity      Decimal  @db.Decimal(12, 2) // (No. * L * W * H) - deductions
+  unit                  String   @default("m³") // m3, m2, m, ton, kg, Nr
+  remarks               String?
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @default(now()) @updatedAt
+
+  @@index([sheetId])
+}
+
 
 
 
