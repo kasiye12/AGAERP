@@ -16,11 +16,18 @@ model User {
   username     String   @unique
   email        String?  @unique
   passwordHash String
-  firstName    String
-  lastName     String
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  firstName      String
+  lastName       String
+  jobTitle       String?   // e.g. Chief Financial Officer, Senior Project Manager
+  department     String?   // e.g. Finance & Accounts, Project Operations
+  phoneNumber    String?   // e.g. +251 911 234 567
+  staffId        String?   // e.g. TNT/EMP/1004
+  approvalLimit  Float?    // Financial delegation ceiling in ETB
+  lastLogin      DateTime? // Most recent authentication timestamp
+  notes          String?   // Administrative comments / duty station
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   roleId String
   role   Role   @relation(fields: [roleId], references: [id])
