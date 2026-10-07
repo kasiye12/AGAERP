@@ -139,6 +139,7 @@ model Project {
   contraCharges         SubcontractorContraCharge[]
   delayPenalties        SubcontractorDelayPenalty[]
   subcontractorVariations SubcontractorVariationOrder[]
+  finalAccounts         SubcontractorFinalAccount[]
 }
 
 model ProjectPhase {
@@ -726,6 +727,7 @@ model SubContractor {
   contraCharges       SubcontractorContraCharge[]
   delayPenalties      SubcontractorDelayPenalty[]
   variationOrders     SubcontractorVariationOrder[]
+  finalAccounts       SubcontractorFinalAccount[]
 }
 
 model PaymentCertificate {
@@ -2009,6 +2011,7 @@ model PaymentVoucher {
   withholdingReceipt    WithholdingTaxReceipt?
   equipmentPaymentCertificates EquipmentPaymentCertificate[]
   subcontractorCertificates    PaymentCertificate[]
+  finalAccounts                SubcontractorFinalAccount[]
 
   @@index([projectId])
   @@index([supplierId])
@@ -3395,6 +3398,88 @@ model SubcontractorVariationOrder {
   @@index([status])
   @@index([effectiveDate])
 }
+
+// ==========================================
+// PHASE 173: SUBCONTRACTOR FINAL ACCOUNT, DEFECT LIABILITY CLEARANCE & FINAL PAYMENT CERTIFICATE (FORM OF-061)
+// Under FIDIC Subcontract (2011) Clause 14.11 & 14.13, Ethiopian FPPA & MoWUD Standard Conditions
+// ==========================================
+model SubcontractorFinalAccount {
+  id                    String    @id @default(uuid())
+  fpcNumber             String    @unique // e.g. FPC/2026/0001
+  formCode              String    @default("FORM OF-061")
+  docRef                String    @default("OF/TNT/CON/061")
+  issueNo               String    @default("02 • 2026")
+  
+  subContractorId       String
+  subContractor         SubContractor @relation(fields: [subContractorId], references: [id])
+  
+  projectId             String
+  project               Project   @relation(fields: [projectId], references: [id])
+
+  title                 String    // e.g. "Final Account & Final Payment Certificate - Structural Earthworks & Substructure Works"
+  scopeSummary          String    @db.Text
+  
+  // 1. Contract Value Revisions Breakdown
+  originalContractSum   Decimal   @db.Decimal(15, 2)
+  approvedVariationsSum Decimal   @default(0.0) @db.Decimal(15, 2) // Cumulative VOs from Phase 171
+  claimsDayworksSum     Decimal   @default(0.0) @db.Decimal(15, 2)
+  finalContractValue    Decimal   @db.Decimal(15, 2) // original + variations + claims
+  
+  // 2. Previous Gross Certifications & Deductions Recapitulation
+  previousIpcGrossPaid  Decimal   @default(0.0) @db.Decimal(15, 2) // Cumulative IPCs from Phase 172
+  advancePaid           Decimal   @default(0.0) @db.Decimal(15, 2)
+  advanceRecovered      Decimal   @default(0.0) @db.Decimal(15, 2)
+  advanceUnrecovered    Decimal   @default(0.0) @db.Decimal(15, 2)
+  
+  retentionWithheldTotal Decimal  @default(0.0) @db.Decimal(15, 2)
+  retentionReleasedFinal Decimal  @default(0.0) @db.Decimal(15, 2) // Release of 2nd half / full retention
+  
+  contraChargesTotal    Decimal   @default(0.0) @db.Decimal(15, 2) // Materials, fuel, machinery debits from Phase 169
+  liquidatedDamagesTotal Decimal  @default(0.0) @db.Decimal(15, 2) // Delay penalties from Phase 170
+  otherAdjustments      Decimal   @default(0.0) @db.Decimal(15, 2)
+  
+  // 3. Statutory Taxes (Ethiopian Proc. 285/2002 & Proc. 979/2016)
+  vatRate               Decimal   @default(15.00) @db.Decimal(5, 2)
+  vatAmountFinal        Decimal   @default(0.0) @db.Decimal(15, 2)
+  whtRate               Decimal   @default(2.00) @db.Decimal(5, 2)
+  whtAmountFinal        Decimal   @default(0.0) @db.Decimal(15, 2)
+  
+  // 4. Net Final Balance
+  netFinalPayable       Decimal   @db.Decimal(15, 2) // Net due to Subcontractor (or negative if overpaid)
+  settlementDirection   String    @default("PAYABLE_TO_SUBCONTRACTOR") // PAYABLE_TO_SUBCONTRACTOR, RECOVERABLE_FROM_SUBCONTRACTOR, ZERO_BALANCE
+  
+  // 5. Handover & Defect Liability Clearance
+  takingOverDate        DateTime?
+  defectLiabilityEndDate DateTime?
+  defectsRectified      Boolean   @default(true)
+  asBuiltSubmitted      Boolean   @default(true)
+  siteCleared           Boolean   @default(true)
+  dischargeSigned       Boolean   @default(true) // FIDIC Cl. 14.12 Written Discharge
+  dischargeDeedRef      String?   // e.g. "DCD/TNT/2026/089"
+  
+  // 6. Workflow Status
+  status                String    @default("APPROVED") // DRAFT, TECHNICAL_AUDIT, DISCHARGE_PENDING, APPROVED, PAID, ARCHIVED
+  settlementDate        DateTime  @default(now())
+  
+  // 7. Sign-off Matrix
+  preparedBy            String    @default("Senior Site Quantity Surveyor")
+  verifiedBy            String?   // Resident Project Manager
+  certifiedBy           String?   // Commercial & Contracts Director
+  approvedBy            String?   // Managing Director / General Manager
+  subcontractorRep      String?   // Subcontractor Managing Director
+
+  paymentVoucherId      String?
+  paymentVoucher        PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id])
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([subContractorId])
+  @@index([projectId])
+  @@index([status])
+  @@index([settlementDate])
+}
+
 
 
 
