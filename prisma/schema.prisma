@@ -145,6 +145,7 @@ model Project {
   bankAccounts          BankAccount[]
   contractClaims        ContractClaim[]
   measurementSheets     SiteMeasurementSheet[]
+  priceAdjustmentCertificates PriceAdjustmentCertificate[]
 }
 
 model ProjectPhase {
@@ -284,6 +285,7 @@ model Contract {
   clientInvoices        ClientInvoice[]
   cashReceipts          CashReceiptVoucher[]
   contractClaims        ContractClaim[]
+  priceAdjustments      PriceAdjustmentCertificate[]
 }
 
 model VariationOrder {
@@ -325,6 +327,99 @@ model BankGuarantee {
 
   contractId      String
   contract        Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+}
+
+// =========================================================================
+// PHASE 181: PRICE ADJUSTMENT & ESCALATION ENGINE (FIDIC CL. 13.8 / PA-01)
+// =========================================================================
+model PriceAdjustmentCertificate {
+  id                    String    @id @default(uuid())
+  certificateNo         String    @unique // e.g. PA-2026-0001
+  formCode              String    @default("MODEL PA-01")
+  docRef                String    @default("OF/TNT/CON/068")
+  ipcRef                String    // Related IPC reference, e.g. IPC-009 or CLIENT-IPC-004
+  billingMonth          String    // e.g. "Meskerem 2017 / Sep 2026"
+  billingMonthEth       String?   // e.g. "መስከረም 2017 ዓ.ም"
+  issueDate             DateTime  @default(now())
+
+  // Executed Work Valuation (Vn)
+  executedWorkValuation Decimal   @db.Decimal(15, 2) // Vn: Gross work completed during interim month
+
+  // Weighting Coefficients (a + b + c + d + e + f + g = 1.0)
+  weightFixed           Decimal   @default(0.15) @db.Decimal(5, 4) // a: Non-adjustable portion (e.g. 0.15)
+  weightLabor           Decimal   @default(0.20) @db.Decimal(5, 4) // b: Labor (e.g. 0.20)
+  weightFuel            Decimal   @default(0.25) @db.Decimal(5, 4) // c: Fuel / Diesel (e.g. 0.25)
+  weightCement          Decimal   @default(0.15) @db.Decimal(5, 4) // d: Cement (e.g. 0.15)
+  weightBitumen         Decimal   @default(0.10) @db.Decimal(5, 4) // e: Bitumen (e.g. 0.10)
+  weightSteel           Decimal   @default(0.10) @db.Decimal(5, 4) // f: Reinforcing Steel (e.g. 0.10)
+  weightEquipment       Decimal   @default(0.05) @db.Decimal(5, 4) // g: Plant / Spare Parts (e.g. 0.05)
+
+  // Base Month Cost Indices (CSA / ESS 28 days before tender close)
+  baseIndexLabor        Decimal   @default(100.0) @db.Decimal(10, 2) // Lo
+  baseIndexFuel         Decimal   @default(100.0) @db.Decimal(10, 2) // Fo
+  baseIndexCement       Decimal   @default(100.0) @db.Decimal(10, 2) // Co
+  baseIndexBitumen      Decimal   @default(100.0) @db.Decimal(10, 2) // Bo
+  baseIndexSteel        Decimal   @default(100.0) @db.Decimal(10, 2) // So
+  baseIndexEquipment    Decimal   @default(100.0) @db.Decimal(10, 2) // Eo
+
+  // Current Month Cost Indices (CSA / ESS 28 days prior to certificate end)
+  currentIndexLabor     Decimal   @db.Decimal(10, 2) // Ln
+  currentIndexFuel      Decimal   @db.Decimal(10, 2) // Fn
+  currentIndexCement    Decimal   @db.Decimal(10, 2) // Cn
+  currentIndexBitumen   Decimal   @db.Decimal(10, 2) // Bn
+  currentIndexSteel     Decimal   @db.Decimal(10, 2) // Sn
+  currentIndexEquipment Decimal   @db.Decimal(10, 2) // En
+
+  // Computed Adjustment Factors
+  adjustmentFactorPn    Decimal   @db.Decimal(8, 5)  // Pn = a + b(Ln/Lo) + c(Fn/Fo) + ...
+  escalationRatePercent Decimal   @db.Decimal(8, 4)  // (Pn - 1) * 100 %
+  netEscalationAmount   Decimal   @db.Decimal(15, 2) // (Pn - 1) * Vn
+
+  // Cumulative tracking
+  cumulativePrevious    Decimal   @default(0.0) @db.Decimal(15, 2)
+  cumulativeToDate      Decimal   @db.Decimal(15, 2)
+
+  // Status & Approvals
+  status                String    @default("ENGINEER_CERTIFIED") // DRAFT, SUBMITTED, ENGINEER_CERTIFIED, EMPLOYER_APPROVED, PAID, DISPUTED
+  engineerRemarks       String?   @db.Text
+  contractorQS          String    @default("Eng. Dawit Tadesse (Lead Commercial QS)")
+  residentEngineer      String    @default("Eng. Fikru Haile (Resident Engineer)")
+  employerRep           String    @default("Ato Getachew Molla (ERA / AACRA Director)")
+
+  // Cryptographic Security
+  securityHash          String?
+  securityLevel         String    @default("RESTRICTED")
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  contractId            String
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+
+  @@index([contractId])
+  @@index([projectId])
+}
+
+model PriceIndexBulletin {
+  id                 String   @id @default(uuid())
+  bulletinCode       String   @unique // e.g. CSA-2026-09
+  periodMonth        String   // e.g. "Sep 2026"
+  periodYear         Int      // 2026
+  sourceAgency       String   @default("Ethiopian Statistics Service (ESS / CSA)")
+  publishedDate      DateTime @default(now())
+
+  indexLabor         Decimal  @db.Decimal(10, 2)
+  indexFuel          Decimal  @db.Decimal(10, 2)
+  indexCement        Decimal  @db.Decimal(10, 2)
+  indexBitumen       Decimal  @db.Decimal(10, 2)
+  indexSteel         Decimal  @db.Decimal(10, 2)
+  indexEquipment     Decimal  @db.Decimal(10, 2)
+  consumerPriceIndex Decimal? @db.Decimal(10, 2)
+
+  remarks            String?
+  createdAt          DateTime @default(now())
 }
 
 // ==========================================

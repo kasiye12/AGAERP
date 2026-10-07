@@ -301,5 +301,51 @@ export async function verifyDocumentReference(
     };
   }
 
+  // 8. Search PriceAdjustmentCertificate (Model PA-01 / FIDIC Cl. 13.8)
+  const priceAdj = await prisma.priceAdjustmentCertificate.findFirst({
+    where: {
+      OR: [
+        { certificateNo: { equals: clean, mode: "insensitive" } },
+        { ipcRef: { equals: clean, mode: "insensitive" } },
+      ],
+    },
+    include: { contract: true, project: true },
+  });
+
+  if (priceAdj) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: priceAdj.certificateNo,
+      documentType: "MODEL_PA_01",
+      title: `Price Adjustment (${priceAdj.billingMonth}) • ${priceAdj.ipcRef}`,
+      department: "COMMERCIAL_CONTRACTS",
+      issueDate: priceAdj.issueDate,
+      projectId: priceAdj.projectId || undefined,
+      totalValuation: Number(priceAdj.netEscalationAmount),
+    });
+
+    return {
+      found: true,
+      documentType: "FORM MODEL PA-01 (OF/TNT/CON/068) - FIDIC CL. 13.8 PRICE ADJUSTMENT CERTIFICATE",
+      referenceNumber: priceAdj.certificateNo,
+      title: `Price Escalation Factor Pn = ${Number(priceAdj.adjustmentFactorPn).toFixed(5)} (${priceAdj.billingMonth})`,
+      projectName: priceAdj.project?.name || priceAdj.contract?.title,
+      projectCode: priceAdj.project?.code || priceAdj.contract?.contractNo,
+      department: "Commercial & Contract Administration",
+      issueDate: priceAdj.issueDate.toISOString(),
+      dateEth: priceAdj.billingMonthEth,
+      status: priceAdj.status,
+      totalValuation: Number(priceAdj.netEscalationAmount),
+      signatories: [
+        `Contractor QS: ${priceAdj.contractorQS}`,
+        `Resident Eng: ${priceAdj.residentEngineer}`,
+        `Employer Rep: ${priceAdj.employerRep}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: priceAdj.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Executed Work Vn: ${Number(priceAdj.executedWorkValuation).toLocaleString()} ETB • Escalation: ${Number(priceAdj.escalationRatePercent).toFixed(3)}% • IPC Ref: ${priceAdj.ipcRef}`,
+    };
+  }
+
   return { found: false, query: clean };
 }

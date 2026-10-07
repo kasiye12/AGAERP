@@ -1923,4 +1923,55 @@ export const CreateSiteMeasurementSheetSchema = z.object({
   remarks: optionalString,
 });
 
+// Document OF/TNT/CON/068: FIDIC Cl. 13.8 Price Adjustment Certificate (Model PA-01)
+export const CreatePriceAdjustmentSchema = z.object({
+  contractId: stringNonEmpty("Contract"),
+  projectId: optionalString,
+  ipcRef: stringNonEmpty("IPC Reference"),
+  billingMonth: stringNonEmpty("Billing Month"),
+  billingMonthEth: optionalString,
+  issueDate: optionalDateString("Issue Date"),
+  executedWorkValuation: numberCoerce("Executed Work Valuation (Vn)", 0).refine((n) => n > 0, "Executed valuation must be greater than zero"),
+  weightFixed: numberCoerce("Fixed Weighting (a)", 0.15),
+  weightLabor: numberCoerce("Labor Weighting (b)", 0.20),
+  weightFuel: numberCoerce("Fuel Weighting (c)", 0.25),
+  weightCement: numberCoerce("Cement Weighting (d)", 0.15),
+  weightBitumen: numberCoerce("Bitumen Weighting (e)", 0.10),
+  weightSteel: numberCoerce("Steel Weighting (f)", 0.10),
+  weightEquipment: numberCoerce("Equipment Weighting (g)", 0.05),
+  baseIndexLabor: numberCoerce("Base Labor Index (Lo)", 100),
+  baseIndexFuel: numberCoerce("Base Fuel Index (Fo)", 100),
+  baseIndexCement: numberCoerce("Base Cement Index (Co)", 100),
+  baseIndexBitumen: numberCoerce("Base Bitumen Index (Bo)", 100),
+  baseIndexSteel: numberCoerce("Base Steel Index (So)", 100),
+  baseIndexEquipment: numberCoerce("Base Equipment Index (Eo)", 100),
+  currentIndexLabor: numberCoerce("Current Labor Index (Ln)", 100),
+  currentIndexFuel: numberCoerce("Current Fuel Index (Fn)", 100),
+  currentIndexCement: numberCoerce("Current Cement Index (Cn)", 100),
+  currentIndexBitumen: numberCoerce("Current Bitumen Index (Bn)", 100),
+  currentIndexSteel: numberCoerce("Current Steel Index (Sn)", 100),
+  currentIndexEquipment: numberCoerce("Current Equipment Index (En)", 100),
+  cumulativePrevious: optionalNumberCoerce("Previous Cumulative Escalation", 0).default(0),
+  status: optionalString.default("SUBMITTED"),
+  engineerRemarks: optionalString,
+  contractorQS: optionalString.default("Eng. Dawit Tadesse (Lead Commercial QS)"),
+  residentEngineer: optionalString.default("Eng. Fikru Haile (Resident Engineer)"),
+  employerRep: optionalString.default("Ato Getachew Molla (ERA / AACRA Director)"),
+});
+
+// National Cost Index Bulletin (ESS / CSA)
+export const CreatePriceIndexBulletinSchema = z.object({
+  periodMonth: stringNonEmpty("Period Month"),
+  periodYear: numberCoerce("Period Year", 2026),
+  sourceAgency: optionalString.default("Ethiopian Statistics Service (ESS / CSA)"),
+  indexLabor: numberCoerce("Labor Index", 100),
+  indexFuel: numberCoerce("Fuel Index", 100),
+  indexCement: numberCoerce("Cement Index", 100),
+  indexBitumen: numberCoerce("Bitumen Index", 100),
+  indexSteel: numberCoerce("Steel Index", 100),
+  indexEquipment: numberCoerce("Equipment Index", 100),
+  consumerPriceIndex: optionalNumberCoerce("CPI", 100),
+  remarks: optionalString,
+});
+
 
