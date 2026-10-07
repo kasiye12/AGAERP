@@ -1974,4 +1974,36 @@ export const CreatePriceIndexBulletinSchema = z.object({
   remarks: optionalString,
 });
 
+// Document OF/TNT/CON/070: Taking-Over Certificate & Substantial Completion Handover (Model TOC-01)
+export const CreateTakingOverCertificateSchema = z.object({
+  contractId: stringNonEmpty("Contract"),
+  projectId: optionalString,
+  takingOverScope: stringNonEmpty("Taking-Over Scope").default("WHOLE_WORKS"),
+  scopeDescription: stringNonEmpty("Scope Description"),
+  sectionChainage: optionalString,
+  substantialCompletionDate: validDateString("Substantial Completion Date"),
+  completionDateEth: optionalString,
+  dnpDays: numberCoerce("DNP Duration in Days", 365).default(365),
+  totalCertifiedContractValue: numberCoerce("Total Certified Contract Value", 0).refine((n) => n > 0, "Certified value must be greater than zero"),
+  retentionTotalWithheld: numberCoerce("Total Retention Withheld", 0),
+  retention50ReleaseSum: numberCoerce("Retention 50% Release Sum", 0),
+  status: optionalString.default("COMMITTEE_INSPECTED"),
+  handoverNotes: optionalString,
+  contractorRepresentative: optionalString.default("Eng. Dawit Tadesse (Project Manager)"),
+  supervisingConsultant: optionalString.default("Eng. Fikru Haile (Resident Engineer)"),
+  employerRepresentative: optionalString.default("Ato Getachew Molla (ERA / AACRA Director)"),
+  authorityRepresentative: optionalString.default("Eng. Mesfin Assefa (Regional Infrastructure Bureau)"),
+});
+
+export const CreateSnagItemSchema = z.object({
+  takingOverCertificateId: stringNonEmpty("Taking-Over Certificate"),
+  itemNo: numberCoerce("Item Number", 1),
+  description: stringNonEmpty("Defect / Snag Description"),
+  location: stringNonEmpty("Location / Chainage"),
+  responsibleTrade: stringNonEmpty("Responsible Trade").default("STRUCTURAL"),
+  targetRectificationDate: validDateString("Target Rectification Date"),
+  status: optionalString.default("PENDING"),
+  remarks: optionalString,
+});
+
 

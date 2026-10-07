@@ -347,5 +347,51 @@ export async function verifyDocumentReference(
     };
   }
 
+  // 9. Search TakingOverCertificate (Model TOC-01 / FIDIC Cl. 10)
+  const toc = await prisma.takingOverCertificate.findFirst({
+    where: {
+      certificateNo: { equals: clean, mode: "insensitive" },
+    },
+    include: { contract: true, project: true, snagListItems: true },
+  });
+
+  if (toc) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: toc.certificateNo,
+      documentType: "MODEL_TOC_01",
+      title: `Substantial Completion Taking-Over • ${toc.takingOverScope}`,
+      department: "PROJECT_CONTRACTS",
+      issueDate: toc.substantialCompletionDate,
+      projectId: toc.projectId || undefined,
+      totalValuation: Number(toc.retention50ReleaseSum),
+    });
+
+    const pendingSnags = toc.snagListItems.filter((s) => s.status !== "VERIFIED_BY_ENGINEER").length;
+
+    return {
+      found: true,
+      documentType: "FORM MODEL TOC-01 (OF/TNT/CON/070) - FIDIC CL. 10 TAKING-OVER CERTIFICATE",
+      referenceNumber: toc.certificateNo,
+      title: `${toc.scopeDescription} (${toc.takingOverScope.replace(/_/g, " ")})`,
+      projectName: toc.project?.name || toc.contract?.title,
+      projectCode: toc.project?.code || toc.contract?.contractNo,
+      department: "Project Engineering & Contract Administration",
+      issueDate: toc.substantialCompletionDate.toISOString(),
+      dateEth: toc.completionDateEth,
+      status: toc.status,
+      totalValuation: Number(toc.totalCertifiedContractValue),
+      signatories: [
+        `Contractor PM: ${toc.contractorRepresentative}`,
+        `Resident Eng: ${toc.supervisingConsultant}`,
+        `Employer Rep: ${toc.employerRepresentative}`,
+        `Authority Rep: ${toc.authorityRepresentative || "Regional Bureau"}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: toc.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Retention 50% Released: ${Number(toc.retention50ReleaseSum).toLocaleString()} ETB • DNP Warranty: ${toc.dnpDays} Days (Exp: ${toc.dnpExpiryDate.toISOString().slice(0, 10)}) • Active Snags: ${pendingSnags} items`,
+    };
+  }
+
   return { found: false, query: clean };
 }

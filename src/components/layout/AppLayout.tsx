@@ -81,6 +81,7 @@ const navigationGroups = [
       { name: 'Milestone Delays & LD (OF-058)', href: '/contracts/penalties', icon: Clock },
       { name: 'Variation Orders (OF-059)', href: '/contracts/variations', icon: TrendingUp },
       { name: 'Price Escalation & PA (PA-01)', href: '/contracts/escalation', icon: TrendingUp },
+      { name: 'Taking-Over & Handover (TOC-01)', href: '/contracts/taking-over', icon: Award },
       { name: 'Final Accounts & FPC (OF-061)', href: '/contracts/final-account', icon: CheckCircle2 },
       { name: 'Document Vault', href: '/documents', icon: FileText },
       { name: 'Digital Pads Studio (Vouchers)', href: '/documents/pads', icon: Receipt },

@@ -146,6 +146,7 @@ model Project {
   contractClaims        ContractClaim[]
   measurementSheets     SiteMeasurementSheet[]
   priceAdjustmentCertificates PriceAdjustmentCertificate[]
+  takingOverCertificates      TakingOverCertificate[]
 }
 
 model ProjectPhase {
@@ -286,6 +287,7 @@ model Contract {
   cashReceipts          CashReceiptVoucher[]
   contractClaims        ContractClaim[]
   priceAdjustments      PriceAdjustmentCertificate[]
+  takingOverCertificates TakingOverCertificate[]
 }
 
 model VariationOrder {
@@ -420,6 +422,79 @@ model PriceIndexBulletin {
 
   remarks            String?
   createdAt          DateTime @default(now())
+}
+
+// =========================================================================
+// PHASE 182: TAKING-OVER CERTIFICATES & HANDOVER ENGINE (FIDIC CL. 10 / TOC-01)
+// =========================================================================
+model TakingOverCertificate {
+  id                    String    @id @default(uuid())
+  certificateNo         String    @unique // e.g. TOC-2026-0001
+  formCode              String    @default("MODEL TOC-01")
+  docRef                String    @default("OF/TNT/CON/070")
+  takingOverScope       String    // WHOLE_WORKS, SECTION_A, SECTION_B, PARTIAL_FACILITY
+  scopeDescription      String    // e.g. "Main Bridge Substructure, Superstructure & Dual 1.5km Approach Roads"
+  sectionChainage       String?   // e.g. "Km 0+000 - Km 14+750"
+
+  substantialCompletionDate DateTime // Certified effective completion date under Clause 10.1
+  completionDateEth     String?   // e.g. "መስከረም 25, 2017 ዓ.ም"
+  dnpDays               Int       @default(365) // Defects Notification Period duration in days
+  dnpExpiryDate         DateTime  // Date when 365-day warranty liability concludes
+  dnpExpiryDateEth      String?
+
+  // Financial Substantial Completion & Retention 50% Release (FIDIC 14.9)
+  totalCertifiedContractValue Decimal @db.Decimal(15, 2) // Value of works substantially taken over
+  retentionTotalWithheld Decimal   @db.Decimal(15, 2) // Total 5% retention accumulated
+  retention50ReleaseSum  Decimal   @db.Decimal(15, 2) // 50% moiety released upon Taking-Over
+  retentionBalanceRemaining Decimal @db.Decimal(15, 2) // 50% held until Final Performance Certificate
+
+  // Workflow Status
+  status                String    @default("COMMITTEE_INSPECTED") // APPLICATION_SUBMITTED, COMMITTEE_INSPECTED, ENGINEER_CERTIFIED, CLIENT_ACCEPTED, DNP_ACTIVE, FINAL_HANDOVER_COMPLETE
+  handoverNotes         String?   @db.Text
+
+  // Handover Inspection Committee
+  contractorRepresentative String @default("Eng. Dawit Tadesse (Project Manager)")
+  supervisingConsultant String   @default("Eng. Fikru Haile (Resident Engineer)")
+  employerRepresentative String   @default("Ato Getachew Molla (ERA / AACRA Director)")
+  authorityRepresentative String? @default("Eng. Mesfin Assefa (Regional Infrastructure Bureau)")
+
+  // Cryptographic Security
+  securityHash          String?
+  securityLevel         String    @default("RESTRICTED")
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  contractId            String
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+
+  snagListItems         SnagListItem[]
+
+  @@index([contractId])
+  @@index([projectId])
+}
+
+model SnagListItem {
+  id                    String    @id @default(uuid())
+  itemNo                Int       // 1, 2, 3...
+  description           String    // e.g. "Touch up epoxy paint on cross-girder bearings and remove scaffolding anchors"
+  location              String    // e.g. "Pier P-02 / Km 14+300"
+  responsibleTrade      String    // STRUCTURAL, DRAINAGE, ROAD_MARKING, ELECTRICAL, FINISHING
+  targetRectificationDate DateTime
+  status                String    @default("PENDING") // PENDING, IN_PROGRESS, RECTIFIED, VERIFIED_BY_ENGINEER
+  verifiedBy            String?
+  verifiedAt            DateTime?
+  remarks               String?
+
+  takingOverCertificateId String
+  takingOverCertificate TakingOverCertificate @relation(fields: [takingOverCertificateId], references: [id], onDelete: Cascade)
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([takingOverCertificateId])
 }
 
 // ==========================================
