@@ -67,6 +67,7 @@ const navigationGroups = [
       { name: 'Site Daily Diary (OF-028)', href: '/projects/diary', icon: ClipboardCheck },
       { name: 'Bids & Tendering', href: '/contracts/bids', icon: Briefcase },
       { name: 'Contract Admin', href: '/contracts', icon: FileText },
+      { name: 'Interim Certificates (OF-060)', href: '/contracts/certificates', icon: Award },
       { name: 'Retention & Guarantees (FIDIC)', href: '/contracts/retention', icon: ShieldCheck },
       { name: 'Advance Recovery & APG (14.2)', href: '/contracts/advance', icon: DollarSign },
       { name: 'Contra-Charges & Debits (OF-056)', href: '/contracts/contra-charges', icon: Scale },

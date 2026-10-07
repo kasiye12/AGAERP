@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CreditCard } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 export default async function CertificateDetailPage({
   params,
@@ -176,50 +177,9 @@ export default async function CertificateDetailPage({
         <div className="border-2 border-black flex mb-3">
           {/* Column 1: Logo & Company Name */}
           <div className="w-40 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
-            {/* TNT Construction Logo SVG */}
-            <svg
-              className="w-16 h-16"
-              viewBox="0 0 100 100"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              {/* Outer Blue Circle */}
-              <circle
-                cx="50"
-                cy="50"
-                r="46"
-                stroke="#1d4ed8"
-                strokeWidth="4"
-                fill="white"
-              />
-              {/* Crane Structure at Top */}
-              <path
-                d="M 22 36 L 78 36 M 38 36 L 38 18 L 62 36 M 38 18 L 26 36"
-                stroke="#1d4ed8"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M 72 36 L 72 44"
-                stroke="#1d4ed8"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-              {/* Red Bridge Arch with Pillars */}
-              <path
-                d="M 20 76 L 80 76 L 80 54 Q 50 46 20 54 Z"
-                fill="#dc2626"
-              />
-              {/* Pillar vertical cutout slots */}
-              <rect x="27" y="58" width="3.5" height="18" fill="white" rx="1" />
-              <rect x="36" y="56" width="3.5" height="20" fill="white" rx="1" />
-              <rect x="45" y="54" width="3.5" height="22" fill="white" rx="1" />
-              <rect x="54" y="54" width="3.5" height="22" fill="white" rx="1" />
-              <rect x="63" y="56" width="3.5" height="20" fill="white" rx="1" />
-              <rect x="72" y="58" width="3.5" height="18" fill="white" rx="1" />
-            </svg>
+            <CompanyLogo size={64} />
             <span className="text-[11px] text-gray-700 font-medium mt-1">
-              Company Name
+              TNT Construction
             </span>
           </div>
 
