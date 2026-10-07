@@ -85,10 +85,21 @@ export async function issueDigitalVoucher(
       return { success: false, message: "At least one material line item is required." };
     }
 
+    const actor = await getActor();
+    if (!actor.userId) {
+      return { success: false, message: "Unauthorized: Active session required to issue digital vouchers." };
+    }
+
     const pad = DIGITAL_PADS_CATALOG.find((p) => p.code === padCode);
     const voucherType = pad?.voucherType || "SIV";
 
-    const actor = await getActor();
+    // Validate material items
+    for (const it of items) {
+      if (!it.quantity || Number(it.quantity) <= 0) {
+        return { success: false, message: "Material line items must have quantities greater than zero." };
+      }
+    }
+
     const finalVoucherNo = payload.voucherNo || (await getNextPadSequence(padCode));
 
     // Combine remarks with transport/supplier notes

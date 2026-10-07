@@ -29,6 +29,7 @@ import {
   FileCheck,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 
 const DOCUMENT_TYPES = [
   { value: "DRAWING", label: "Drawing / Blueprint (CAD)", icon: FileCode },
@@ -581,15 +582,12 @@ export function DocumentPreviewModal({
               </div>
 
               {/* Cryptographic Digital Seal (INSA & Electronic Signature Proclamation) */}
-              <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-lg text-xs space-y-1">
-                <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300 font-bold">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>INSA Digital Seal & Electronic Signature Integrity</span>
-                </div>
-                <p className="text-blue-600 dark:text-blue-400">
-                  Document certified under Electronic Signature Proclamation No. 1072/2018. Cryptographic hash: <code className="font-mono text-[11px] bg-white dark:bg-slate-900 px-1 py-0.5 rounded border border-blue-200 dark:border-blue-800">{mockChecksum}</code>
-                </p>
-              </div>
+              <DocumentSecuritySeal
+                documentRef={document.referenceNumber}
+                documentType={document.documentType}
+                issueDate={document.issueDate}
+                securityHash={document.id}
+              />
 
               {/* Mock File Container & Preview */}
               <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-6 bg-slate-100/60 dark:bg-slate-950/50 flex flex-col items-center justify-center text-center space-y-3">

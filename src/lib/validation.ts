@@ -1390,8 +1390,20 @@ export const CreateQualityInspectionSchema = z.object({
   projectId: stringNonEmpty("Project"),
   inspectionType: stringNonEmpty("Inspection Type"),
   date: optionalDateString("Inspection Date"),
-  inspector: stringNonEmpty("Inspector Name"),
+  dateEth: optionalString,
+  inspector: optionalString.default("Lead QA/QC Materials Engineer"),
   result: z.preprocess((v) => (!v ? "PASS" : String(v)), z.string()).default("PASS"),
+  rfiNumber: optionalString,
+  chainageLocation: optionalString,
+  structureElement: optionalString.default("General Structural Works"),
+  targetSpecification: optionalString,
+  measuredValue: optionalNumberCoerce("Measured Value"),
+  slumpMm: optionalNumberCoerce("Slump (mm)"),
+  sampleAgeDays: optionalNumberCoerce("Sample Age (Days)"),
+  supervisingConsultant: optionalString,
+  consultantEngineerName: optionalString,
+  ncrIssued: z.preprocess((val) => val === "true" || val === true, z.boolean()).default(false),
+  ncrNumber: optionalString,
   remarks: optionalString,
 });
 
@@ -1888,4 +1900,27 @@ export const CreatePMScheduleEntrySchema = z.object({
   currentReadingDate: optionalDateString("Current Reading Date"),
   remarks: optionalString,
 });
+
+// Document OF/TNT/CON/035: Joint Site Measurement Sheet (Model MS-01)
+export const CreateSiteMeasurementSheetSchema = z.object({
+  projectId: stringNonEmpty("Project"),
+  subcontractorId: optionalString,
+  date: validDateString("Measurement Date"),
+  dateEth: optionalString,
+  chainageStation: stringNonEmpty("Chainage Stationing"),
+  structureElement: stringNonEmpty("Structure Element"),
+  boqItemRef: stringNonEmpty("BOQ Item Reference"),
+  itemDescription: stringNonEmpty("BOQ Description"),
+  unitOfMeasure: stringNonEmpty("Unit of Measure").default("m³"),
+  contractRate: numberCoerce("Contract Unit Rate", 0),
+  status: optionalString.default("JOINT_VERIFICATION"),
+  ipcRef: optionalString,
+  contractorQuantitySurveyor: optionalString.default("Lead Site QS Engineer"),
+  consultantEngineerName: optionalString,
+  consultantFirm: optionalString,
+  subcontractorRepresentative: optionalString,
+  projectManager: optionalString.default("TNT Project Manager"),
+  remarks: optionalString,
+});
+
 

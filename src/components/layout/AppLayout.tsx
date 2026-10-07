@@ -83,6 +83,7 @@ const navigationGroups = [
       { name: 'Final Accounts & FPC (OF-061)', href: '/contracts/final-account', icon: CheckCircle2 },
       { name: 'Document Vault', href: '/documents', icon: FileText },
       { name: 'Digital Pads Studio (Vouchers)', href: '/documents/pads', icon: Receipt },
+      { name: 'Document Security & Verification', href: '/verify', icon: ShieldCheck },
     ]
   },
   {
@@ -167,6 +168,7 @@ const navigationGroups = [
       { name: 'Audit & Supervision', href: '/audit', icon: ShieldAlert },
       { name: 'System Settings', href: '/settings', icon: Settings },
       { name: 'Audit Logs', href: '/settings/audit-logs', icon: FileText },
+      { name: 'Document Integrity Ledger', href: '/verify', icon: ShieldCheck },
       { name: 'Developer API', href: '/developers/api', icon: Code2 },
       { name: 'Help Center', href: '/help', icon: HelpCircle },
     ]

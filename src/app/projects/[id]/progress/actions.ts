@@ -66,7 +66,7 @@ export async function createQualityInspection(formData: FormData): Promise<{ suc
         projectId,
         inspectionType,
         date,
-        inspector: inspector.trim(),
+        inspector: (inspector || "Lead QA/QC Materials Engineer").trim(),
         result,
         remarks: remarks ? remarks.trim() : null,
       },

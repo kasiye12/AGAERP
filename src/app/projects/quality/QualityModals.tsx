@@ -21,6 +21,7 @@ import {
   Check,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createQualityInspection,
@@ -725,6 +726,16 @@ export function OfficialQualityPrintModal({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Digital Security Validation Seal & Audit QR */}
+          <div className="mt-4">
+            <DocumentSecuritySeal
+              documentRef={inspection.inspectionNo}
+              documentType="FORM MODEL QC-01 (OF/TNT/QC/071)"
+              issueDate={inspection.date}
+              securityHash={inspection.securityHash}
+            />
           </div>
         </div>
       </div>

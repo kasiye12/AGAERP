@@ -23,6 +23,7 @@ import {
   Calculator,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createSiteMeasurementSheet,
@@ -1114,6 +1115,16 @@ export function OfficialMeasurementPrintModal({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Digital Security Validation Seal & Audit QR */}
+          <div className="mt-4">
+            <DocumentSecuritySeal
+              documentRef={sheet.sheetNo}
+              documentType="FORM MODEL MS-01 (OF/TNT/CON/035)"
+              issueDate={sheet.date}
+              securityHash={sheet.securityHash}
+            />
           </div>
         </div>
       </div>

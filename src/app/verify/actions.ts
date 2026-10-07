@@ -1,0 +1,305 @@
+"use server";
+
+import { prisma } from "@/lib/prisma";
+import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+
+export interface VerificationLookupResult {
+  found: boolean;
+  documentType: string;
+  referenceNumber: string;
+  title: string;
+  projectName?: string;
+  projectCode?: string;
+  department?: string;
+  issueDate: string;
+  dateEth?: string | null;
+  status: string;
+  totalValuation?: number;
+  signatories?: string[];
+  securityToken: string;
+  sha256Hash: string;
+  timestamp: string;
+  auditTrailUrl?: string;
+  notes?: string;
+}
+
+export async function verifyDocumentReference(
+  query: string
+): Promise<VerificationLookupResult | { found: false; query: string; error?: string }> {
+  const clean = query?.trim();
+  if (!clean) {
+    return { found: false, query: "", error: "Please enter a document reference number." };
+  }
+
+  // 1. Search DocumentRecord (Document Vault)
+  const docRecord = await prisma.documentRecord.findFirst({
+    where: {
+      OR: [
+        { referenceNumber: { equals: clean, mode: "insensitive" } },
+        { title: { contains: clean, mode: "insensitive" } },
+      ],
+    },
+  });
+
+  if (docRecord) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: docRecord.referenceNumber,
+      documentType: docRecord.documentType,
+      title: docRecord.title,
+      department: docRecord.department,
+      issueDate: docRecord.issueDate,
+    });
+
+    return {
+      found: true,
+      documentType: `DOCUMENT VAULT (${docRecord.documentType})`,
+      referenceNumber: docRecord.referenceNumber,
+      title: docRecord.title,
+      department: docRecord.department,
+      issueDate: docRecord.issueDate.toISOString(),
+      status: docRecord.status,
+      securityToken: sec.securityToken,
+      sha256Hash: docRecord.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: docRecord.tags ? `Tags: ${docRecord.tags}` : undefined,
+    };
+  }
+
+  // 2. Search SiteMeasurementSheet (Model MS-01)
+  const measurementSheet = await prisma.siteMeasurementSheet.findFirst({
+    where: {
+      OR: [
+        { sheetNo: { equals: clean, mode: "insensitive" } },
+        { boqItemRef: { equals: clean, mode: "insensitive" } },
+      ],
+    },
+    include: { project: true, subcontractor: true },
+  });
+
+  if (measurementSheet) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: measurementSheet.sheetNo,
+      documentType: "MODEL_MS_01",
+      title: measurementSheet.structureElement,
+      department: "SITE_QUANTITY_SURVEYING",
+      issueDate: measurementSheet.date,
+      totalValuation: Number(measurementSheet.totalValuationEtb),
+      projectId: measurementSheet.projectId,
+    });
+
+    return {
+      found: true,
+      documentType: "FORM MODEL MS-01 (OF/TNT/CON/035) - JOINT SITE MEASUREMENT SHEET",
+      referenceNumber: measurementSheet.sheetNo,
+      title: `${measurementSheet.structureElement} (${measurementSheet.boqItemRef})`,
+      projectName: measurementSheet.project?.name,
+      projectCode: measurementSheet.project?.code,
+      department: "Site Quantity Surveying & Engineering",
+      issueDate: measurementSheet.date.toISOString(),
+      dateEth: measurementSheet.dateEth,
+      status: measurementSheet.status,
+      totalValuation: Number(measurementSheet.totalValuationEtb),
+      signatories: [
+        `Contractor Site QS: ${measurementSheet.contractorQuantitySurveyor}`,
+        `Consultant Res. Eng: ${measurementSheet.consultantEngineerName || "Resident Engineer"}`,
+        `Subcontractor: ${measurementSheet.subcontractor?.name || "Direct Force Account"}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: measurementSheet.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Chainage Station: ${measurementSheet.chainageStation} • Net Qty: ${Number(measurementSheet.totalMeasuredQuantity)} ${measurementSheet.unitOfMeasure}`,
+    };
+  }
+
+  // 3. Search QualityInspection (Model QC-01)
+  const qualityInsp = await prisma.qualityInspection.findFirst({
+    where: {
+      OR: [
+        { inspectionNo: { equals: clean, mode: "insensitive" } },
+        { rfiNumber: { equals: clean, mode: "insensitive" } },
+        { ncrNumber: { equals: clean, mode: "insensitive" } },
+      ],
+    },
+    include: { project: true },
+  });
+
+  if (qualityInsp) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: qualityInsp.inspectionNo || "QC-UNKNOWN",
+      documentType: qualityInsp.formCode || "MODEL_QC_01",
+      title: qualityInsp.structureElement || "Quality Testing",
+      department: "QA_QC_LABORATORY",
+      issueDate: qualityInsp.date,
+      projectId: qualityInsp.projectId,
+    });
+
+    return {
+      found: true,
+      documentType: `FORM ${qualityInsp.formCode || "MODEL QC-01"} (${qualityInsp.docRef || "OF/TNT/QC/071"}) - QUALITY INSPECTION & LAB TESTING`,
+      referenceNumber: qualityInsp.inspectionNo || "QC-RECORD",
+      title: `${qualityInsp.structureElement} • ${qualityInsp.inspectionType}`,
+      projectName: qualityInsp.project?.name,
+      projectCode: qualityInsp.project?.code,
+      department: "QA/QC Materials Laboratory",
+      issueDate: qualityInsp.date.toISOString(),
+      dateEth: qualityInsp.dateEth,
+      status: qualityInsp.result,
+      signatories: [
+        `Lead QA/QC: ${qualityInsp.inspector}`,
+        `Consultant Eng: ${qualityInsp.consultantEngineerName || "Resident Materials Engineer"}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: qualityInsp.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Target Spec: ${qualityInsp.targetSpecification || "N/A"} • Measured: ${qualityInsp.measuredValue || "Conforming"}`,
+    };
+  }
+
+  // 4. Search PaymentCertificate (IPC-009 / OF-060)
+  const ipc = await prisma.paymentCertificate.findFirst({
+    where: {
+      certificateNo: { equals: clean, mode: "insensitive" },
+    },
+    include: { subContractor: { include: { project: true } } },
+  });
+
+  if (ipc) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: ipc.certificateNo,
+      documentType: "FORM_OF_060",
+      title: ipc.description,
+      department: "COMMERCIAL_SUBCONTRACTS",
+      issueDate: new Date(),
+      totalValuation: Number(ipc.amount),
+    });
+
+    return {
+      found: true,
+      documentType: "FORM OF-060 / IPC-009 - SUB-CONTRACT INTERIM PAYMENT CERTIFICATE",
+      referenceNumber: ipc.certificateNo,
+      title: ipc.description,
+      projectName: ipc.subContractor?.project?.name,
+      projectCode: ipc.subContractor?.project?.code,
+      department: "Commercial & Subcontract Administration",
+      issueDate: new Date().toISOString(),
+      status: ipc.status,
+      totalValuation: Number(ipc.amount),
+      signatories: [
+        `Subcontractor: ${ipc.subContractor?.name}`,
+        `Certified Quantity: ${Number(ipc.currentQty)} ${ipc.unit}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  // 5. Search SubcontractorFinalAccount (Form OF-061)
+  const finalAcc = await prisma.subcontractorFinalAccount.findFirst({
+    where: {
+      fpcNumber: { equals: clean, mode: "insensitive" },
+    },
+    include: { project: true, subContractor: true },
+  });
+
+  if (finalAcc) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: finalAcc.fpcNumber,
+      documentType: "FORM_OF_061",
+      title: "Subcontractor Final Account Statement & FPC",
+      department: "COMMERCIAL_CLOSEOUT",
+      issueDate: finalAcc.createdAt,
+      totalValuation: Number(finalAcc.finalContractValue),
+    });
+
+    return {
+      found: true,
+      documentType: "FORM OF-061 (OF/TNT/CON/061) - FINAL PAYMENT CERTIFICATE & DISCHARGE DEED",
+      referenceNumber: finalAcc.fpcNumber,
+      title: `Final Account Settlement - ${finalAcc.subContractor?.name}`,
+      projectName: finalAcc.project?.name,
+      projectCode: finalAcc.project?.code,
+      department: "Commercial & Legal Closeout",
+      issueDate: finalAcc.createdAt.toISOString(),
+      status: finalAcc.status,
+      totalValuation: Number(finalAcc.finalContractValue),
+      signatories: [
+        `Subcontractor: ${finalAcc.subContractor?.name}`,
+        `Discharge Status: ${finalAcc.dischargeSigned ? "Executed Discharge Deed" : "Pending Signature"}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  // 6. Search ClientInvoice & ReceiptVoucher
+  const invoice = await prisma.clientInvoice.findFirst({
+    where: { invoiceNo: { equals: clean, mode: "insensitive" } },
+    include: { project: true },
+  });
+
+  if (invoice) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: invoice.invoiceNo,
+      documentType: "MODEL_CR_01",
+      title: invoice.description || "Client Commercial Invoice",
+      department: "FINANCE_RECEIVABLES",
+      issueDate: invoice.issueDate,
+      totalValuation: Number(invoice.totalInvoiceAmount),
+    });
+
+    return {
+      found: true,
+      documentType: "FORM MODEL CR-01 (OF/TNT/FIN/075) - CLIENT COMMERCIAL INVOICE",
+      referenceNumber: invoice.invoiceNo,
+      title: invoice.description || `Billing for ${invoice.clientName}`,
+      projectName: invoice.project?.name,
+      projectCode: invoice.project?.code,
+      department: "Finance & Accounts Receivable",
+      issueDate: invoice.issueDate.toISOString(),
+      status: invoice.status,
+      totalValuation: Number(invoice.totalInvoiceAmount),
+      signatories: [`Client: ${invoice.clientName}`],
+      securityToken: sec.securityToken,
+      sha256Hash: sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  // 7. Search BankGuarantee (Model BG-01)
+  const guarantee = await prisma.bankGuarantee.findFirst({
+    where: { guaranteeNo: { equals: clean, mode: "insensitive" } },
+    include: { contract: true },
+  });
+
+  if (guarantee) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: guarantee.guaranteeNo,
+      documentType: "MODEL_BG_01",
+      title: guarantee.guaranteeType,
+      department: "TREASURY_CONTRACTS",
+      issueDate: guarantee.issueDate,
+      totalValuation: Number(guarantee.amount),
+    });
+
+    return {
+      found: true,
+      documentType: "FORM MODEL BG-01 (OF/TNT/CON/065) - BANK GUARANTEE & SECURITY BOND",
+      referenceNumber: guarantee.guaranteeNo,
+      title: `${guarantee.guaranteeType} (${guarantee.issuingBank})`,
+      projectName: guarantee.contract?.title || "Contract Guarantee",
+      projectCode: guarantee.contract?.contractNo,
+      department: "Treasury & Bank Securities",
+      issueDate: guarantee.issueDate.toISOString(),
+      status: guarantee.status,
+      totalValuation: Number(guarantee.amount),
+      signatories: [`Bank: ${guarantee.issuingBank}`],
+      securityToken: sec.securityToken,
+      sha256Hash: sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  return { found: false, query: clean };
+}

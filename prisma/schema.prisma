@@ -814,6 +814,7 @@ model QualityInspection {
 
   qaQcManager             String    @default("Quality Assurance & QC Directorate")
   siteEngineer            String?
+  securityHash            String?   // SHA-256 digital validation checksum
 
   projectId               String
   project                 Project   @relation(fields: [projectId], references: [id])
@@ -1226,8 +1227,12 @@ model DocumentRecord {
   department String
   tags       String? // Search terms
 
-  status    String   @default("ACTIVE") // ACTIVE, ARCHIVED
-  createdAt DateTime @default(now())
+  status          String    @default("ACTIVE") // ACTIVE, ARCHIVED
+  securityHash    String?   // SHA-256 integrity checksum
+  securityLevel   String    @default("ENTERPRISE_AUTHENTIC") // ENTERPRISE_AUTHENTIC, RESTRICTED_CONFIDENTIAL, VERIFIED_LEGAL
+  verifiedAt      DateTime?
+  verifiedBy      String?
+  createdAt       DateTime  @default(now())
 }
 
 // ==========================================
@@ -3852,6 +3857,7 @@ model SiteMeasurementSheet {
   projectManager             String? @default("TNT Project Manager")
 
   remarks               String?
+  securityHash          String?  // SHA-256 digital validation checksum
 
   items                 MeasurementTakeOffItem[]
 

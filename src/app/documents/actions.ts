@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { validateFormData, CreateDocumentRecordSchema } from "@/lib/validation";
 
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+
 function safeRevalidate(path: string) {
   try {
     revalidatePath(path);
@@ -16,6 +20,11 @@ export async function createDocumentRecord(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; documentId?: string }> {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, message: "Unauthorized: Active session required to catalog official documents." };
+    }
+
     const vResult = validateFormData(CreateDocumentRecordSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -33,6 +42,11 @@ export async function createDocumentRecord(
       status,
     } = vResult.data;
 
+    // Sanitize referenceNumber against path traversal and malicious characters
+    if (!/^[A-Za-z0-9\-_/.#\s]+$/.test(referenceNumber)) {
+      return { success: false, message: "Reference number contains illegal characters." };
+    }
+
     const existing = await prisma.documentRecord.findUnique({
       where: { referenceNumber },
     });
@@ -46,6 +60,15 @@ export async function createDocumentRecord(
 
     const issueDate = issueDateStr ? new Date(issueDateStr) : new Date();
 
+    // Compute cryptographic SHA-256 security hash
+    const sec = generateDocumentSecurityHash({
+      referenceNumber,
+      documentType,
+      title,
+      department,
+      issueDate,
+    });
+
     const record = await prisma.documentRecord.create({
       data: {
         title,
@@ -57,6 +80,10 @@ export async function createDocumentRecord(
         tags,
         issueDate,
         status,
+        securityHash: sec.sha256Hash,
+        securityLevel: "ENTERPRISE_AUTHENTIC",
+        verifiedAt: new Date(),
+        verifiedBy: (session.user as any)?.name || (session.user as any)?.email || "Authenticated User",
       },
     });
 
@@ -72,6 +99,9 @@ export async function createDocumentRecord(
           classId,
           department,
           status,
+          securityToken: sec.securityToken,
+          sha256Hash: sec.sha256Hash,
+          performedBy: (session.user as any)?.name || "User",
         },
       },
     });
@@ -88,6 +118,11 @@ export async function updateDocumentRecord(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, message: "Unauthorized: Active session required to update documents." };
+    }
+
     const id = formData.get("id") as string;
     const title = (formData.get("title") as string)?.trim();
     const documentType = (formData.get("documentType") as string)?.trim();
@@ -101,6 +136,11 @@ export async function updateDocumentRecord(
 
     if (!id || !title || !documentType || !classId || !referenceNumber || !department) {
       return { success: false, message: "Required fields cannot be empty." };
+    }
+
+    // Sanitize referenceNumber
+    if (!/^[A-Za-z0-9\-_/.#\s]+$/.test(referenceNumber)) {
+      return { success: false, message: "Reference number contains illegal characters." };
     }
 
     // Check if referenceNumber is taken by another record
@@ -117,6 +157,15 @@ export async function updateDocumentRecord(
 
     const issueDate = issueDateStr ? new Date(issueDateStr) : new Date();
 
+    // Recompute cryptographic SHA-256 security hash
+    const sec = generateDocumentSecurityHash({
+      referenceNumber,
+      documentType,
+      title,
+      department,
+      issueDate,
+    });
+
     const record = await prisma.documentRecord.update({
       where: { id },
       data: {
@@ -129,6 +178,9 @@ export async function updateDocumentRecord(
         tags,
         issueDate,
         status,
+        securityHash: sec.sha256Hash,
+        verifiedAt: new Date(),
+        verifiedBy: (session.user as any)?.name || (session.user as any)?.email || "Authenticated User",
       },
     });
 
@@ -144,6 +196,9 @@ export async function updateDocumentRecord(
           classId,
           department,
           status,
+          securityToken: sec.securityToken,
+          sha256Hash: sec.sha256Hash,
+          performedBy: (session.user as any)?.name || "User",
         },
       },
     });
@@ -161,6 +216,11 @@ export async function toggleDocumentStatus(
   newStatus: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, message: "Unauthorized: Active session required to modify document status." };
+    }
+
     const record = await prisma.documentRecord.update({
       where: { id },
       data: { status: newStatus },
@@ -171,7 +231,7 @@ export async function toggleDocumentStatus(
         action: "TOGGLE_DOCUMENT_STATUS",
         entity: "DocumentRecord",
         entityId: record.id,
-        changes: { status: newStatus },
+        changes: { status: newStatus, performedBy: (session.user as any)?.name || "User" },
       },
     });
 
@@ -187,6 +247,11 @@ export async function deleteDocumentRecord(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, message: "Unauthorized: Active session required to delete document records." };
+    }
+
     const record = await prisma.documentRecord.delete({
       where: { id },
     });
@@ -200,6 +265,7 @@ export async function deleteDocumentRecord(
           referenceNumber: record.referenceNumber,
           title: record.title,
           deleted: true,
+          performedBy: (session.user as any)?.name || "User",
         },
       },
     });

@@ -2,6 +2,10 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { validateFormData, CreateQualityInspectionSchema } from "@/lib/validation";
+import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
 
 export async function getNextInspectionNumber(): Promise<string> {
   const currentYear = new Date().getFullYear();
@@ -12,44 +16,68 @@ export async function getNextInspectionNumber(): Promise<string> {
 
 export async function createQualityInspection(formData: FormData) {
   try {
-    const projectId = formData.get("projectId") as string;
-    const inspectionType = formData.get("inspectionType") as string;
-    const dateStr = formData.get("date") as string;
-    const dateEth = (formData.get("dateEth") as string)?.trim() || null;
-    const inspector = (formData.get("inspector") as string)?.trim() || "Lead QA/QC Materials Engineer";
-    const result = (formData.get("result") as string) || "PASS";
-
-    const rfiNumber = (formData.get("rfiNumber") as string)?.trim() || null;
-    const chainageLocation = (formData.get("chainageLocation") as string)?.trim() || null;
-    const structureElement = (formData.get("structureElement") as string)?.trim() || "General Works";
-    const targetSpecification = (formData.get("targetSpecification") as string)?.trim() || null;
-    const measuredValue = parseFloat(formData.get("measuredValue") as string) || null;
-    const slumpMm = parseFloat(formData.get("slumpMm") as string) || null;
-    const sampleAgeDays = parseInt(formData.get("sampleAgeDays") as string, 10) || null;
-
-    const supervisingConsultant = (formData.get("supervisingConsultant") as string)?.trim() || null;
-    const consultantEngineerName = (formData.get("consultantEngineerName") as string)?.trim() || null;
-    const ncrIssued = formData.get("ncrIssued") === "true" || result === "FAIL";
-    const ncrNumber = (formData.get("ncrNumber") as string)?.trim() || null;
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!projectId || !inspectionType || !dateStr || !structureElement) {
-      return { success: false, error: "Project, Inspection Type, Date, and Structure Element are required." };
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required to register quality inspection." };
     }
 
+    const vResult = validateFormData(CreateQualityInspectionSchema, formData);
+    if (!vResult.success) {
+      return { success: false, error: vResult.error };
+    }
+
+    const {
+      projectId,
+      inspectionType,
+      date: dateStr,
+      dateEth,
+      inspector,
+      result,
+      rfiNumber,
+      chainageLocation,
+      structureElement,
+      targetSpecification,
+      measuredValue,
+      slumpMm,
+      sampleAgeDays,
+      supervisingConsultant,
+      consultantEngineerName,
+      ncrIssued,
+      ncrNumber,
+      remarks,
+    } = vResult.data;
+
     const inspectionNo = await getNextInspectionNumber();
+    const inspectionDate = dateStr ? new Date(dateStr) : new Date();
+
+    // Compute cryptographic SHA-256 security hash
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: inspectionNo,
+      documentType: inspectionType === "CONCRETE_CUBE" ? "MODEL_QC_01" : "MODEL_QC_02",
+      title: structureElement || "Quality Inspection",
+      department: "QA_QC_LABORATORY",
+      issueDate: inspectionDate,
+      projectId,
+    });
+
+    const isNcr = ncrIssued || result === "FAIL";
 
     const inspection = await prisma.qualityInspection.create({
       data: {
         inspectionNo,
-        formCode: inspectionType === "CONCRETE_CUBE" ? "MODEL QC-01" : inspectionType === "COMPACTION_TEST" ? "MODEL QC-02" : "MODEL QC-03",
+        formCode:
+          inspectionType === "CONCRETE_CUBE"
+            ? "MODEL QC-01"
+            : inspectionType === "COMPACTION_TEST"
+            ? "MODEL QC-02"
+            : "MODEL QC-03",
         docRef: "OF/TNT/QC/071",
         issueNo: "02 • 2026",
         projectId,
         inspectionType,
-        date: new Date(dateStr),
+        date: inspectionDate,
         dateEth,
-        inspector,
+        inspector: inspector || "Lead QA/QC Materials Engineer",
         result,
         remarks,
         rfiNumber,
@@ -62,57 +90,128 @@ export async function createQualityInspection(formData: FormData) {
         supervisingConsultant,
         consultantEngineerName,
         consultantApprovalDate: result === "PASS" ? new Date() : null,
-        ncrIssued,
-        ncrNumber: ncrIssued ? (ncrNumber || `NCR-${inspectionNo}`) : null,
+        ncrIssued: isNcr,
+        ncrNumber: isNcr ? ncrNumber || `NCR-${inspectionNo}` : null,
+        securityHash: sec.sha256Hash,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_QUALITY_INSPECTION",
+        entity: "QualityInspection",
+        entityId: inspection.id,
+        changes: {
+          inspectionNo,
+          inspectionType,
+          result,
+          structureElement,
+          securityToken: sec.securityToken,
+          sha256Hash: sec.sha256Hash,
+          performedBy: (session.user as any)?.name || "User",
+        },
       },
     });
 
     revalidatePath("/projects/quality");
-    revalidatePath("/projects");
-    return { success: true, id: inspection.id, inspectionNo };
-  } catch (err: any) {
-    console.error("Error creating quality inspection:", err);
-    return { success: false, error: err.message || "Failed to register inspection test." };
+    return { success: true, inspectionId: inspection.id, inspectionNo };
+  } catch (error: any) {
+    console.error("Failed to create quality inspection:", error);
+    return { success: false, error: error.message || "Failed to create quality inspection." };
   }
 }
 
 export async function resolveNonConformance(formData: FormData) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required to resolve NCR." };
+    }
+
     const id = formData.get("id") as string;
     const ncrResolution = (formData.get("ncrResolution") as string)?.trim();
-    const result = formData.get("result") as string || "CONDITIONAL_PASS";
+    const consultantEngineerName = (formData.get("consultantEngineerName") as string)?.trim() || null;
+    const result = (formData.get("result") as string) || "CONDITIONAL_PASS";
 
     if (!id || !ncrResolution) {
-      return { success: false, error: "Inspection ID and NCR Resolution notes are required." };
+      return { success: false, error: "Inspection ID and NCR Resolution statement are required." };
     }
+
+    const inspection = await prisma.qualityInspection.findUnique({ where: { id } });
+    if (!inspection) {
+      return { success: false, error: "Inspection record not found." };
+    }
+
+    // Recompute security hash upon rectification
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: inspection.inspectionNo || "QC-UNKNOWN",
+      documentType: inspection.formCode || "MODEL_QC_01",
+      title: inspection.structureElement || "Resolved Quality Record",
+      department: "QA_QC_LABORATORY",
+      issueDate: inspection.date,
+      projectId: inspection.projectId,
+    });
 
     await prisma.qualityInspection.update({
       where: { id },
       data: {
         ncrResolution,
         result,
+        consultantEngineerName: consultantEngineerName || undefined,
         consultantApprovalDate: new Date(),
+        securityHash: sec.sha256Hash,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "RESOLVE_NCR",
+        entity: "QualityInspection",
+        entityId: id,
+        changes: {
+          ncrResolution,
+          result,
+          securityToken: sec.securityToken,
+          performedBy: (session.user as any)?.name || "User",
+        },
       },
     });
 
     revalidatePath("/projects/quality");
     return { success: true };
-  } catch (err: any) {
-    console.error("Error resolving non-conformance:", err);
-    return { success: false, error: err.message || "Failed to resolve NCR." };
+  } catch (error: any) {
+    console.error("Failed to resolve NCR:", error);
+    return { success: false, error: error.message || "Failed to resolve NCR." };
   }
 }
 
 export async function deleteQualityInspection(id: string) {
   try {
-    await prisma.qualityInspection.delete({
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required to delete inspection." };
+    }
+
+    const record = await prisma.qualityInspection.delete({
       where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_QUALITY_INSPECTION",
+        entity: "QualityInspection",
+        entityId: id,
+        changes: {
+          inspectionNo: record.inspectionNo,
+          performedBy: (session.user as any)?.name || "User",
+        },
+      },
     });
 
     revalidatePath("/projects/quality");
     return { success: true };
-  } catch (err: any) {
-    console.error("Error deleting quality inspection:", err);
-    return { success: false, error: err.message || "Failed to delete inspection." };
+  } catch (error: any) {
+    console.error("Failed to delete quality inspection:", error);
+    return { success: false, error: error.message || "Failed to delete quality inspection." };
   }
 }

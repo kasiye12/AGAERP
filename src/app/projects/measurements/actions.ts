@@ -2,6 +2,10 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { validateFormData, CreateSiteMeasurementSheetSchema } from "@/lib/validation";
+import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
 
 export async function getNextMeasurementSheetNumber(): Promise<string> {
   const currentYear = new Date().getFullYear();
@@ -12,36 +16,36 @@ export async function getNextMeasurementSheetNumber(): Promise<string> {
 
 export async function createSiteMeasurementSheet(formData: FormData) {
   try {
-    const projectId = formData.get("projectId") as string;
-    const subcontractorId = (formData.get("subcontractorId") as string)?.trim() || null;
-    const dateStr = formData.get("date") as string;
-    const dateEth = (formData.get("dateEth") as string)?.trim() || null;
-    const chainageStation = (formData.get("chainageStation") as string)?.trim();
-    const structureElement = (formData.get("structureElement") as string)?.trim();
-    const boqItemRef = (formData.get("boqItemRef") as string)?.trim();
-    const itemDescription = (formData.get("itemDescription") as string)?.trim();
-    const unitOfMeasure = (formData.get("unitOfMeasure") as string)?.trim() || "m³";
-    const contractRate = parseFloat(formData.get("contractRate") as string) || 0.0;
-    const status = (formData.get("status") as string) || "JOINT_VERIFICATION";
-    const ipcRef = (formData.get("ipcRef") as string)?.trim() || null;
-
-    const contractorQuantitySurveyor =
-      (formData.get("contractorQuantitySurveyor") as string)?.trim() || "Lead Site QS Engineer";
-    const consultantEngineerName =
-      (formData.get("consultantEngineerName") as string)?.trim() || null;
-    const consultantFirm = (formData.get("consultantFirm") as string)?.trim() || null;
-    const subcontractorRepresentative =
-      (formData.get("subcontractorRepresentative") as string)?.trim() || null;
-    const projectManager =
-      (formData.get("projectManager") as string)?.trim() || "TNT Project Manager";
-    const remarks = (formData.get("remarks") as string)?.trim() || null;
-
-    if (!projectId || !chainageStation || !structureElement || !boqItemRef || !itemDescription) {
-      return {
-        success: false,
-        error: "Project, Chainage Station, Structure Element, BOQ Item Ref, and Description are required.",
-      };
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required to generate measurement sheet." };
     }
+
+    const vResult = validateFormData(CreateSiteMeasurementSheetSchema, formData);
+    if (!vResult.success) {
+      return { success: false, error: vResult.error };
+    }
+
+    const {
+      projectId,
+      subcontractorId,
+      date: dateStr,
+      dateEth,
+      chainageStation,
+      structureElement,
+      boqItemRef,
+      itemDescription,
+      unitOfMeasure,
+      contractRate,
+      status,
+      ipcRef,
+      contractorQuantitySurveyor,
+      consultantEngineerName,
+      consultantFirm,
+      subcontractorRepresentative,
+      projectManager,
+      remarks,
+    } = vResult.data;
 
     // Parse items JSON if provided
     const itemsJson = formData.get("itemsJson") as string;
@@ -76,6 +80,18 @@ export async function createSiteMeasurementSheet(formData: FormData) {
 
     const totalValuationEtb = totalQuantity * contractRate;
     const sheetNo = await getNextMeasurementSheetNumber();
+    const sheetDate = new Date(dateStr);
+
+    // Compute cryptographic SHA-256 security hash
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: sheetNo,
+      documentType: "MODEL_MS_01",
+      title: structureElement,
+      department: "SITE_QUANTITY_SURVEYING",
+      issueDate: sheetDate,
+      totalValuation: totalValuationEtb,
+      projectId,
+    });
 
     const sheet = await prisma.siteMeasurementSheet.create({
       data: {
@@ -85,7 +101,7 @@ export async function createSiteMeasurementSheet(formData: FormData) {
         issueNo: "02 • 2026",
         projectId,
         subcontractorId: subcontractorId || undefined,
-        date: dateStr ? new Date(dateStr) : new Date(),
+        date: sheetDate,
         dateEth,
         chainageStation,
         structureElement,
@@ -95,14 +111,15 @@ export async function createSiteMeasurementSheet(formData: FormData) {
         contractRate,
         totalMeasuredQuantity: totalQuantity,
         totalValuationEtb,
-        status,
+        status: status || "JOINT_VERIFICATION",
         ipcRef,
-        contractorQuantitySurveyor,
+        contractorQuantitySurveyor: contractorQuantitySurveyor || "Lead Site QS Engineer",
         consultantEngineerName,
         consultantFirm,
         subcontractorRepresentative,
-        projectManager,
+        projectManager: projectManager || "TNT Project Manager",
         remarks,
+        securityHash: sec.sha256Hash,
         items: {
           create: itemsData.map((it) => ({
             locationStation: it.locationStation || chainageStation,
@@ -120,6 +137,23 @@ export async function createSiteMeasurementSheet(formData: FormData) {
       },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_MEASUREMENT_SHEET",
+        entity: "SiteMeasurementSheet",
+        entityId: sheet.id,
+        changes: {
+          sheetNo,
+          boqItemRef,
+          totalMeasuredQuantity: totalQuantity,
+          totalValuationEtb,
+          securityToken: sec.securityToken,
+          sha256Hash: sec.sha256Hash,
+          performedBy: (session.user as any)?.name || "User",
+        },
+      },
+    });
+
     revalidatePath("/projects/measurements");
     return { success: true, sheetId: sheet.id, sheetNo: sheet.sheetNo };
   } catch (error: any) {
@@ -130,6 +164,11 @@ export async function createSiteMeasurementSheet(formData: FormData) {
 
 export async function updateMeasurementStatus(formData: FormData) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required to endorse measurement." };
+    }
+
     const id = formData.get("id") as string;
     const status = formData.get("status") as string;
     const ipcRef = (formData.get("ipcRef") as string)?.trim() || null;
@@ -140,6 +179,22 @@ export async function updateMeasurementStatus(formData: FormData) {
       return { success: false, error: "Measurement Sheet ID and Status are required." };
     }
 
+    const current = await prisma.siteMeasurementSheet.findUnique({ where: { id } });
+    if (!current) {
+      return { success: false, error: "Measurement Sheet record not found." };
+    }
+
+    // Recompute security hash
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: current.sheetNo,
+      documentType: "MODEL_MS_01",
+      title: current.structureElement,
+      department: "SITE_QUANTITY_SURVEYING",
+      issueDate: current.date,
+      totalValuation: Number(current.totalValuationEtb),
+      projectId: current.projectId,
+    });
+
     await prisma.siteMeasurementSheet.update({
       where: { id },
       data: {
@@ -147,6 +202,21 @@ export async function updateMeasurementStatus(formData: FormData) {
         ipcRef: status === "INCORPORATED_IN_IPC" ? ipcRef : undefined,
         consultantEngineerName,
         remarks,
+        securityHash: sec.sha256Hash,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_MEASUREMENT_STATUS",
+        entity: "SiteMeasurementSheet",
+        entityId: id,
+        changes: {
+          status,
+          ipcRef,
+          securityToken: sec.securityToken,
+          performedBy: (session.user as any)?.name || "User",
+        },
       },
     });
 
@@ -160,8 +230,25 @@ export async function updateMeasurementStatus(formData: FormData) {
 
 export async function deleteSiteMeasurementSheet(id: string) {
   try {
-    await prisma.siteMeasurementSheet.delete({
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required to delete measurement sheet." };
+    }
+
+    const record = await prisma.siteMeasurementSheet.delete({
       where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_MEASUREMENT_SHEET",
+        entity: "SiteMeasurementSheet",
+        entityId: id,
+        changes: {
+          sheetNo: record.sheetNo,
+          performedBy: (session.user as any)?.name || "User",
+        },
+      },
     });
 
     revalidatePath("/projects/measurements");
