@@ -75,6 +75,7 @@ export async function updateCompanySettings(data: {
   headerAccentColor?: string;
   refPrefix?: string;
   letterheadStyle?: string;
+  logoUrl?: string | null;
   headerImageUrl?: string | null;
   footerImageUrl?: string | null;
   fullLetterheadUrl?: string | null;
@@ -108,6 +109,39 @@ export async function updateCompanySettings(data: {
     return {
       success: false,
       error: error?.message || "Failed to update company settings.",
+    };
+  }
+}
+
+export async function resetCompanyLogo() {
+  try {
+    const updated = await prisma.companySetting.upsert({
+      where: { id: "default" },
+      update: {
+        logoUrl: "/images/company/tnt-logo.png",
+      },
+      create: {
+        id: "default",
+        logoUrl: "/images/company/tnt-logo.png",
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "RESET_COMPANY_LOGO",
+        entity: "CompanySetting",
+        entityId: "default",
+        changes: { logoUrl: "/images/company/tnt-logo.png" },
+      },
+    });
+
+    revalidatePath("/settings");
+    return { success: true, logoUrl: updated.logoUrl };
+  } catch (error: any) {
+    console.error("Failed to reset company logo:", error);
+    return {
+      success: false,
+      error: error?.message || "Failed to reset company logo.",
     };
   }
 }

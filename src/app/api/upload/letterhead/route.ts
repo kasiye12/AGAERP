@@ -34,16 +34,32 @@ export async function POST(req: NextRequest) {
     const filePath = path.join(uploadDir, filename);
 
     await writeFile(filePath, buffer);
+
+    // Also mirror to standalone directory if present
+    const standaloneDir = path.join(process.cwd(), ".next", "standalone", "public", "images", "company");
+    try {
+      await mkdir(standaloneDir, { recursive: true });
+      await writeFile(path.join(standaloneDir, filename), buffer);
+      if (target === "logo") {
+        await writeFile(path.join(uploadDir, "tnt-logo.png"), buffer);
+        await writeFile(path.join(standaloneDir, "tnt-logo.png"), buffer);
+      }
+    } catch {
+      // Standalone folder mirror fallback
+    }
+
     const publicUrl = `/images/company/${filename}`;
 
-    const updateData: Record<string, string> = {
-      letterheadStyle: "GRAPHIC_BANNER",
-    };
+    const updateData: Record<string, string> = {};
 
-    if (target === "header") {
+    if (target === "logo") {
+      updateData.logoUrl = publicUrl;
+    } else if (target === "header") {
       updateData.headerImageUrl = publicUrl;
+      updateData.letterheadStyle = "GRAPHIC_BANNER";
     } else if (target === "footer") {
       updateData.footerImageUrl = publicUrl;
+      updateData.letterheadStyle = "GRAPHIC_BANNER";
     } else if (target === "full") {
       updateData.fullLetterheadUrl = publicUrl;
       updateData.letterheadStyle = "FULL_STATIONERY";
@@ -100,7 +116,7 @@ footer.save('${footerPath}', 'PNG', optimize=True)
     // Record AuditLog
     await prisma.auditLog.create({
       data: {
-        action: "UPLOAD_LETTERHEAD_ASSET",
+        action: target === "logo" ? "UPLOAD_COMPANY_LOGO" : "UPLOAD_LETTERHEAD_ASSET",
         entity: "CompanySetting",
         entityId: "default",
         changes: {
@@ -114,11 +130,12 @@ footer.save('${footerPath}', 'PNG', optimize=True)
 
     return NextResponse.json({
       success: true,
-      message: `Company letterhead ${target} uploaded successfully.`,
+      message: target === "logo" ? "Company logo updated successfully." : `Company letterhead ${target} uploaded successfully.`,
       target,
       url: publicUrl,
       settings: {
         letterheadStyle: updated.letterheadStyle,
+        logoUrl: updated.logoUrl,
         headerImageUrl: updated.headerImageUrl,
         footerImageUrl: updated.footerImageUrl,
         fullLetterheadUrl: updated.fullLetterheadUrl,

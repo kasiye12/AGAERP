@@ -36,9 +36,11 @@ import {
   Save,
   Upload,
   Image as ImageIcon,
+  RotateCcw,
 } from "lucide-react";
 import DiagnosticButton from "./DiagnosticButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
+import { CompanyLogo, dispatchCompanyLogoUpdate } from "@/components/common/CompanyLogo";
 import { updateCompanySettings } from "./actions";
 import {
   ETHIOPIAN_MONTHS,
@@ -105,6 +107,7 @@ export interface CompanySettingsData {
   headerAccentColor: string;
   refPrefix: string;
   letterheadStyle?: string;
+  logoUrl?: string | null;
   headerImageUrl?: string | null;
   footerImageUrl?: string | null;
   fullLetterheadUrl?: string | null;
@@ -157,6 +160,7 @@ export function SettingsClientView({
       headerAccentColor: "#dc2626",
       refPrefix: "TNT/HR/",
       letterheadStyle: "GRAPHIC_BANNER",
+      logoUrl: "/images/company/tnt-logo.png",
       headerImageUrl: "/images/company/tnt-header.png",
       footerImageUrl: "/images/company/tnt-footer.png",
       fullLetterheadUrl: "/images/company/tnt-letterhead-full.png",
@@ -170,7 +174,7 @@ export function SettingsClientView({
 
   const handleUploadAsset = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    target: "header" | "footer" | "full"
+    target: "header" | "footer" | "full" | "logo"
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -189,14 +193,24 @@ export function SettingsClientView({
       });
       const data = await res.json();
       if (data.success) {
-        setFormSettings((prev) => ({
-          ...prev,
-          letterheadStyle: data.settings?.letterheadStyle || (target === "full" ? "FULL_STATIONERY" : "GRAPHIC_BANNER"),
-          headerImageUrl: data.settings?.headerImageUrl || (target === "header" ? data.url : prev.headerImageUrl),
-          footerImageUrl: data.settings?.footerImageUrl || (target === "footer" ? data.url : prev.footerImageUrl),
-          fullLetterheadUrl: data.settings?.fullLetterheadUrl || (target === "full" ? data.url : prev.fullLetterheadUrl),
-        }));
-        setSaveSuccessMsg(`Company letterhead ${target} uploaded and applied successfully!`);
+        if (target === "logo") {
+          const newLogo = data.url || "/images/company/tnt-logo.png";
+          setFormSettings((prev) => ({
+            ...prev,
+            logoUrl: newLogo,
+          }));
+          dispatchCompanyLogoUpdate(newLogo);
+          setSaveSuccessMsg("Company Logo updated and applied dynamically across all prints, reports, and headers!");
+        } else {
+          setFormSettings((prev) => ({
+            ...prev,
+            letterheadStyle: data.settings?.letterheadStyle || (target === "full" ? "FULL_STATIONERY" : "GRAPHIC_BANNER"),
+            headerImageUrl: data.settings?.headerImageUrl || (target === "header" ? data.url : prev.headerImageUrl),
+            footerImageUrl: data.settings?.footerImageUrl || (target === "footer" ? data.url : prev.footerImageUrl),
+            fullLetterheadUrl: data.settings?.fullLetterheadUrl || (target === "full" ? data.url : prev.fullLetterheadUrl),
+          }));
+          setSaveSuccessMsg(`Company letterhead ${target} uploaded and applied successfully!`);
+        }
         setTimeout(() => setSaveSuccessMsg(""), 5000);
       } else {
         setUploadError(data.message || "Upload failed");
@@ -206,6 +220,31 @@ export function SettingsClientView({
     } finally {
       setUploadingTarget(null);
       e.target.value = "";
+    }
+  };
+
+  const handleResetLogo = async () => {
+    if (!confirm("Reset company logo to default TNT emblem?")) return;
+    setUploadingTarget("logo");
+    setUploadError(null);
+    try {
+      const res = await fetch("/api/company/logo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reset: true }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const defaultUrl = "/images/company/tnt-logo.png";
+        setFormSettings((prev) => ({ ...prev, logoUrl: defaultUrl }));
+        dispatchCompanyLogoUpdate(defaultUrl);
+        setSaveSuccessMsg("Company logo restored to official default.");
+        setTimeout(() => setSaveSuccessMsg(""), 5000);
+      }
+    } catch (err: any) {
+      setUploadError(err?.message || "Failed to reset logo");
+    } finally {
+      setUploadingTarget(null);
     }
   };
 
@@ -1206,6 +1245,107 @@ export function SettingsClientView({
             )}
 
             <form onSubmit={handleSaveSettings} className="space-y-5">
+              {/* Primary Company Logo & Official Corporate Emblem Studio */}
+              <div className="p-5 rounded-2xl bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-slate-50 dark:from-slate-800/90 dark:via-blue-950/30 dark:to-slate-800/80 border-2 border-blue-300 dark:border-blue-800 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-200 dark:border-slate-700 pb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-blue-600 text-white rounded-xl shadow-md">
+                      <Sparkles className="w-5 h-5 text-amber-300" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-sm text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                        Official Company Logo &amp; Corporate Seal (Changeable by Admin)
+                      </h4>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        Dynamically reflected across all print forms, ISO 9001:2015 certificates, report exports, navigation headers, and vouchers.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      Live System Broadcast Active
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                  {/* Left: Active Logo Display & Preview across 3 scales */}
+                  <div className="md:col-span-7 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs space-y-3">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                      Multi-Scale Context Preview (Real-Time Render)
+                    </span>
+                    <div className="flex flex-wrap items-center justify-around gap-4 p-3 bg-slate-50 dark:bg-slate-950 rounded-lg border border-dashed border-slate-300 dark:border-slate-800">
+                      {/* Scale 1: Navigation Bar */}
+                      <div className="flex flex-col items-center gap-1.5">
+                        <div className="p-2 bg-slate-900 rounded-lg shadow-sm">
+                          <CompanyLogo size={32} src={formSettings.logoUrl || undefined} showRing />
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400">Sidebar (32px)</span>
+                      </div>
+
+                      {/* Scale 2: ISO Document Header */}
+                      <div className="flex flex-col items-center gap-1.5">
+                        <div className="p-2 bg-white rounded-lg border border-slate-300 shadow-sm">
+                          <CompanyLogo size={52} src={formSettings.logoUrl || undefined} />
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400">ISO Header (52px)</span>
+                      </div>
+
+                      {/* Scale 3: Official Seal & Print Sheet */}
+                      <div className="flex flex-col items-center gap-1.5">
+                        <div className="p-2.5 bg-white rounded-xl border-2 border-indigo-200 dark:border-indigo-900 shadow-md">
+                          <CompanyLogo size={72} src={formSettings.logoUrl || undefined} />
+                        </div>
+                        <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400">Official Seal (72px)</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                      <span className="truncate max-w-[280px]">Active URI: {formSettings.logoUrl || "/images/company/tnt-logo.png"}</span>
+                      <span className="text-emerald-600 font-semibold font-sans">Synced in DB</span>
+                    </div>
+                  </div>
+
+                  {/* Right: Upload & Actions */}
+                  <div className="md:col-span-5 flex flex-col justify-between space-y-3">
+                    <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200 space-y-1">
+                      <p className="font-bold flex items-center gap-1.5">
+                        <Award className="w-4 h-4 text-blue-600" />
+                        High-Resolution Corporate Specifications:
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        Upload transparent PNG, SVG, or high-DPI JPG. Replaces logo in real-time across all reports, slips, and PDF exports.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <label className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md transition-all active:scale-98">
+                        <Upload className="w-4 h-4" />
+                        <span>{uploadingTarget === "logo" ? "Uploading..." : "Change Company Logo"}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleUploadAsset(e, "logo")}
+                          disabled={uploadingTarget !== null}
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={handleResetLogo}
+                        disabled={uploadingTarget !== null}
+                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 text-xs font-bold rounded-xl shadow-xs transition-colors"
+                        title="Reset to default TNT Construction logo"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Reset Default</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Section 0: Letterhead Graphic Banners & Stationery Upload */}
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-blue-200 dark:border-blue-900/60 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-200 dark:border-slate-700 pb-2.5">

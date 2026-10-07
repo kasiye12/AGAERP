@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 export interface CompanyLogoProps {
   size?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | number;
@@ -8,6 +8,7 @@ export interface CompanyLogoProps {
   alt?: string;
   variant?: "circular" | "rounded" | "plain";
   showRing?: boolean;
+  src?: string;
 }
 
 const SIZE_MAP = {
@@ -19,15 +20,98 @@ const SIZE_MAP = {
   "2xl": 80,
 };
 
+let cachedLogoUrl: string | null = null;
+let hasInitiatedFetch = false;
+
+export function dispatchCompanyLogoUpdate(newLogoUrl: string) {
+  cachedLogoUrl = newLogoUrl;
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem("tnt_company_logo", newLogoUrl);
+    } catch {
+      // LocalStorage access fallback
+    }
+    window.dispatchEvent(new CustomEvent("company-logo-updated", { detail: { logoUrl: newLogoUrl } }));
+  }
+}
+
 export function CompanyLogo({
   size = "md",
   className = "",
   alt = "TNT Construction & Trading",
   variant = "circular",
   showRing = false,
+  src,
 }: CompanyLogoProps) {
+  const [currentSrc, setCurrentSrc] = useState<string>(() => {
+    if (src) return src;
+    if (cachedLogoUrl) return cachedLogoUrl;
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem("tnt_company_logo");
+        if (stored) return stored;
+      } catch {
+        // ignore
+      }
+    }
+    return "/images/company/tnt-logo.png";
+  });
+
   const [hasError, setHasError] = useState(false);
+  const [fallbackAttempted, setFallbackAttempted] = useState(false);
   const pixelSize = typeof size === "number" ? size : SIZE_MAP[size] || 48;
+
+  // Sync prop changes
+  useEffect(() => {
+    if (src) {
+      setCurrentSrc(src);
+      setHasError(false);
+      setFallbackAttempted(false);
+    }
+  }, [src]);
+
+  // Listen for admin logo updates across the app
+  useEffect(() => {
+    function handleUpdate(e: Event) {
+      const customEvent = e as CustomEvent<{ logoUrl: string }>;
+      const updatedUrl = customEvent.detail?.logoUrl;
+      if (updatedUrl) {
+        setCurrentSrc(updatedUrl);
+        setHasError(false);
+        setFallbackAttempted(false);
+      }
+    }
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("company-logo-updated", handleUpdate);
+      return () => {
+        window.removeEventListener("company-logo-updated", handleUpdate);
+      };
+    }
+  }, []);
+
+  // Fetch initial logo once on app load
+  useEffect(() => {
+    if (src) return;
+
+    if (!hasInitiatedFetch && typeof window !== "undefined") {
+      hasInitiatedFetch = true;
+      fetch("/api/company/logo")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.logoUrl) {
+            cachedLogoUrl = data.logoUrl;
+            try {
+              localStorage.setItem("tnt_company_logo", data.logoUrl);
+            } catch {}
+            setCurrentSrc(data.logoUrl);
+          }
+        })
+        .catch(() => {
+          // Keep current fallback
+        });
+    }
+  }, [src]);
 
   const ringStyle = showRing
     ? "ring-2 ring-blue-900/20 dark:ring-blue-400/30 shadow-xs"
@@ -40,14 +124,26 @@ export function CompanyLogo({
       ? "rounded-xl"
       : "";
 
+  function handleError() {
+    if (!fallbackAttempted && currentSrc !== "/images/company/tnt-logo.png") {
+      setFallbackAttempted(true);
+      setCurrentSrc("/images/company/tnt-logo.png");
+    } else {
+      setHasError(true);
+    }
+  }
+
   if (hasError) {
     return (
       <div
-        className={`bg-blue-950 text-amber-300 font-black flex items-center justify-center shadow-inner select-none ${variantStyle} ${ringStyle} ${className}`}
-        style={{ width: pixelSize, height: pixelSize, fontSize: Math.max(10, pixelSize * 0.32) }}
+        className={`bg-blue-950 text-amber-300 font-black flex flex-col items-center justify-center shadow-inner select-none print:bg-white print:text-blue-950 print:border print:border-black ${variantStyle} ${ringStyle} ${className}`}
+        style={{ width: pixelSize, height: pixelSize, fontSize: Math.max(9, pixelSize * 0.3) }}
         title={alt}
       >
-        TNT
+        <span className="leading-tight">TNT</span>
+        {pixelSize >= 48 && (
+          <span className="text-[8px] uppercase tracking-tighter opacity-80 font-bold">CONSTR</span>
+        )}
       </div>
     );
   }
@@ -55,17 +151,19 @@ export function CompanyLogo({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/images/company/tnt-logo.png"
+      src={currentSrc}
       alt={alt}
       width={pixelSize}
       height={pixelSize}
-      onError={() => setHasError(true)}
-      className={`object-contain bg-white shrink-0 select-none ${variantStyle} ${ringStyle} ${className}`}
+      onError={handleError}
+      className={`object-contain bg-white shrink-0 select-none print:bg-transparent print:object-contain ${variantStyle} ${ringStyle} ${className}`}
       style={{
         width: `${pixelSize}px`,
         height: `${pixelSize}px`,
         maxWidth: `${pixelSize}px`,
         maxHeight: `${pixelSize}px`,
+        printColorAdjust: "exact",
+        WebkitPrintColorAdjust: "exact",
       }}
     />
   );

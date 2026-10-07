@@ -18,6 +18,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { ReportInteractiveTable } from "./ReportInteractiveTable";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export default async function ReportsPage({
   searchParams,
@@ -26,6 +28,10 @@ export default async function ReportsPage({
 }) {
   const resolvedParams = await searchParams;
   const domain = resolvedParams.domain || "hr";
+
+  const companySetting = await prisma.companySetting.findUnique({
+    where: { id: "default" },
+  });
 
   // Fetch Data Based on Domain
   let data: any[] = [];
@@ -591,6 +597,45 @@ export default async function ReportsPage({
 
   return (
     <div className="space-y-8 pb-12">
+      {/* Official Printable Report Header with Dynamic Company Logo */}
+      <div className="hidden print:block border-b-2 border-slate-900 pb-4 mb-6">
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-4">
+            <CompanyLogo size={68} src={companySetting?.logoUrl || undefined} className="shrink-0" />
+            <div>
+              <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase font-serif">
+                {companySetting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች"}
+              </h1>
+              <h2 className="text-base font-extrabold text-slate-900 tracking-wide">
+                {companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING"}
+              </h2>
+              <p className="text-xs text-slate-600 font-medium">
+                {companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)"} • Head Office, Addis Ababa, Ethiopia
+              </p>
+              <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                TIN: {companySetting?.tinNumber || "0048192841"} • VAT: {companySetting?.vatNumber || "9812749102"} • Tel: {companySetting?.phone || "+251 11-663-12-60"}
+              </p>
+            </div>
+          </div>
+          <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5 text-xs font-mono">
+            <div className="font-extrabold text-slate-950">FORM OF-RPT/2026</div>
+            <div className="text-slate-600">DOMAIN: {domain.toUpperCase()}</div>
+            <div className="text-slate-600">DATE: {formatDeterministicDate(new Date())}</div>
+            <div className="px-2 py-0.5 bg-blue-100 text-blue-900 rounded font-bold uppercase inline-block mt-1 text-[10px]">
+              ISO 9001:2015 CERTIFIED
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+          <div className="font-bold text-slate-900 uppercase">
+            STATUTORY AUDIT &amp; OPERATIONAL EXTRACT: {domainTabs.find((t) => t.id === domain)?.label.toUpperCase() || domain.toUpperCase()}
+          </div>
+          <div className="text-[10px] text-slate-500 italic">
+            FEDERAL AUDITOR GENERAL (OFAG) &amp; MoREV COMPLIANT
+          </div>
+        </div>
+      </div>
+
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

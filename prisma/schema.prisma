@@ -1586,6 +1586,7 @@ model CompanySetting {
 
   // Print Template Configuration
   letterheadStyle       String   @default("GRAPHIC_BANNER") // GRAPHIC_BANNER, FULL_STATIONERY, DIGITAL_VECTOR
+  logoUrl               String?  @default("/images/company/tnt-logo.png")
   headerImageUrl        String?  @default("/images/company/tnt-header.png")
   footerImageUrl        String?  @default("/images/company/tnt-footer.png")
   fullLetterheadUrl     String?  @default("/images/company/tnt-letterhead-full.png")

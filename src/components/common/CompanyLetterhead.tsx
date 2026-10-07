@@ -27,6 +27,7 @@ export interface LetterheadSettings {
   hrSignatoryTitle?: string;
   // Graphic & Uploaded Assets
   letterheadStyle?: "GRAPHIC_BANNER" | "FULL_STATIONERY" | "DIGITAL_VECTOR" | string;
+  logoUrl?: string | null;
   headerImageUrl?: string | null;
   footerImageUrl?: string | null;
   fullLetterheadUrl?: string | null;
@@ -208,7 +209,7 @@ export function CompanyLetterhead({
           <div className="flex items-center justify-between gap-4 pb-2">
             {/* Left: TNT Official Emblem */}
             <div className="shrink-0 flex items-center">
-              <CompanyLogo size={88} className="shadow-sm" />
+              <CompanyLogo size={88} src={settings.logoUrl || undefined} className="shadow-sm" />
             </div>
 
             {/* Center: Corporate Names in Amharic & English */}

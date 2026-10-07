@@ -29,6 +29,8 @@ export function ExportButtons({
     }
 
     let csvContent = "data:text/csv;charset=utf-8,";
+    csvContent += `"TNT CONSTRUCTION & TRADING - STATUTORY DATA EXTRACT"\n`;
+    csvContent += `"Domain: ${domain.toUpperCase()}","Exported: ${new Date().toISOString().split("T")[0]}","TIN: 0048192841","ISO 9001:2015"\n\n`;
     let headers: string[] = [];
     let rows: string[][] = [];
 

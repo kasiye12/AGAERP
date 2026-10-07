@@ -25,6 +25,7 @@ import {
   waiveDelayPenalty,
   disputeDelayPenalty,
 } from "./actions";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 // Status configuration metadata
 export const PENALTY_STATUS_META: Record<
@@ -825,10 +826,7 @@ export function OfficialDelayNoticePrintModal({
           <div className="border-b-2 border-slate-900 pb-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
-                <div className="h-16 w-16 rounded-xl bg-slate-950 text-white flex flex-col items-center justify-center font-black p-2 border-2 border-amber-500 shadow-md">
-                  <span className="text-xs text-amber-400 tracking-wider">TNT</span>
-                  <span className="text-[9px] uppercase tracking-tighter">CONSTR.</span>
-                </div>
+                <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
                     ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
