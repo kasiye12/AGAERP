@@ -137,6 +137,7 @@ model Project {
   ppeAudits             DailyPpeAudit[]
   advanceAccounts       SubcontractorAdvanceAccount[]
   contraCharges         SubcontractorContraCharge[]
+  delayPenalties        SubcontractorDelayPenalty[]
 }
 
 model ProjectPhase {
@@ -722,6 +723,7 @@ model SubContractor {
   retentionAccounts   SubcontractorRetentionAccount[]
   advanceAccounts     SubcontractorAdvanceAccount[]
   contraCharges       SubcontractorContraCharge[]
+  delayPenalties      SubcontractorDelayPenalty[]
 }
 
 model PaymentCertificate {
@@ -3285,6 +3287,60 @@ model SubcontractorContraCharge {
   @@index([status])
   @@index([chargeDate])
 }
+
+// ==========================================
+// PHASE 170: SUBCONTRACTOR MILESTONE SCHEDULE, DELAYS & LIQUIDATED DAMAGES (LD) DEDUCTIONS ENGINE
+// Under FIDIC Subcontract (2011) Clause 8.7, PPPA Standard Conditions & Form OF-058
+// ==========================================
+model SubcontractorDelayPenalty {
+  id                          String    @id @default(uuid())
+  penaltyRef                  String    @unique // e.g. LD/2026/0001
+  formCode                    String    @default("OF/TNT/CON/058") // Standard Form OF-058
+  
+  subContractorId             String
+  subContractor               SubContractor @relation(fields: [subContractorId], references: [id])
+  
+  projectId                   String
+  project                     Project   @relation(fields: [projectId], references: [id])
+  
+  milestoneTitle              String    // e.g. "Basement 2 Excavation & Raft Concrete Handover"
+  milestoneCode               String?   // e.g. MS-COR-003
+  
+  scheduledDate               DateTime  // Contractual milestone due date
+  actualDate                  DateTime  // Actual achievement date or current assessment date
+  extensionOfTimeDays         Int       @default(0) // Approved EoT calendar days
+  netDelayDays                Int       // Calculated culpable delay calendar days
+  
+  dailyRatePercent            Decimal   @default(0.10) @db.Decimal(5, 3) // Standard 0.1% per calendar day
+  subcontractSum              Decimal   @db.Decimal(15, 2)
+  calculatedLdAmount          Decimal   @db.Decimal(15, 2) // netDelayDays * (dailyRatePercent/100) * subcontractSum
+  maxLdCapPercent             Decimal   @default(10.00) @db.Decimal(5, 2) // Standard 10% statutory cap
+  maxLdCapAmount              Decimal   @db.Decimal(15, 2) // 10% of subcontractSum
+  assessedLdAmount            Decimal   @db.Decimal(15, 2) // min(calculatedLdAmount, maxLdCapAmount)
+  currency                    String    @default("ETB")
+  
+  status                      String    @default("NOTIFIED") // NOTIFIED, ASSESSED, DEDUCTED_FROM_IPC, WAIVED_WITH_EOT, DISPUTED, CANCELLED
+  deductedIpcRef              String?   // Linked IPC cert (e.g. IPC-004)
+  deductionDate               DateTime?
+  
+  delayJustification          String    @db.Text // Engineering delay analysis & site log citations
+  waivedReason                String?   @db.Text // Reason if waived or converted to EoT
+  disputeNotes                String?   @db.Text // Subcontractor defense statement
+  
+  preparedBy                  String    // Project QS / Claims Specialist
+  siteManagerApprovedBy       String?   // Site Resident Engineer / PM
+  commercialDirectorBy        String?   // Commercial & Contracts Director
+  subcontractorRepresentative String?   // Subcontractor Project Agent
+  
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([subContractorId])
+  @@index([projectId])
+  @@index([status])
+  @@index([scheduledDate])
+}
+
 
 
 
