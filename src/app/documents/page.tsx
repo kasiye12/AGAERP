@@ -2,10 +2,18 @@ import { prisma } from "@/lib/prisma";
 import { DocumentVaultClient } from "./DocumentVaultClient";
 import { FileCheck, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserDocumentPermissions } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export default async function DocumentsPage() {
+  const session = await getServerSession(authOptions);
+  const userPermissions = await getUserDocumentPermissions(
+    (session?.user as any)?.id
+  );
+
   const documents = await prisma.documentRecord.findMany({
     orderBy: { issueDate: "desc" },
   });
@@ -38,7 +46,10 @@ export default async function DocumentsPage() {
       </div>
 
       {/* Main Client Hub */}
-      <DocumentVaultClient documents={documents} />
+      <DocumentVaultClient
+        documents={documents}
+        userPermissions={userPermissions}
+      />
     </div>
   );
 }

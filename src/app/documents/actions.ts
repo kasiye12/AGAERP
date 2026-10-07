@@ -7,6 +7,7 @@ import { validateFormData, CreateDocumentRecordSchema } from "@/lib/validation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+import { requireDocumentPermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -23,6 +24,14 @@ export async function createDocumentRecord(
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return { success: false, message: "Unauthorized: Active session required to catalog official documents." };
+    }
+
+    const authCheck = await requireDocumentPermission(
+      (session.user as any).id,
+      "DOC_CREATE"
+    );
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
     }
 
     const vResult = validateFormData(CreateDocumentRecordSchema, formData);
@@ -123,6 +132,14 @@ export async function updateDocumentRecord(
       return { success: false, message: "Unauthorized: Active session required to update documents." };
     }
 
+    const authCheck = await requireDocumentPermission(
+      (session.user as any).id,
+      "DOC_EDIT"
+    );
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
+
     const id = formData.get("id") as string;
     const title = (formData.get("title") as string)?.trim();
     const documentType = (formData.get("documentType") as string)?.trim();
@@ -221,6 +238,14 @@ export async function toggleDocumentStatus(
       return { success: false, message: "Unauthorized: Active session required to modify document status." };
     }
 
+    const authCheck = await requireDocumentPermission(
+      (session.user as any).id,
+      "DOC_STATUS"
+    );
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
+
     const record = await prisma.documentRecord.update({
       where: { id },
       data: { status: newStatus },
@@ -250,6 +275,14 @@ export async function deleteDocumentRecord(
     const session = await getServerSession(authOptions);
     if (!session?.user) {
       return { success: false, message: "Unauthorized: Active session required to delete document records." };
+    }
+
+    const authCheck = await requireDocumentPermission(
+      (session.user as any).id,
+      "DOC_DELETE"
+    );
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
     }
 
     const record = await prisma.documentRecord.delete({

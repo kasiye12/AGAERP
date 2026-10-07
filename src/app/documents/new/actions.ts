@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { validateFormData, CreateDocumentRecordSchema } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+import { requireDocumentPermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -20,6 +21,14 @@ export async function createDocumentRecord(formData: FormData): Promise<void> {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     throw new Error("Unauthorized: Active session required to catalog documents.");
+  }
+
+  const authCheck = await requireDocumentPermission(
+    (session.user as any).id,
+    "DOC_CREATE"
+  );
+  if (!authCheck.allowed) {
+    throw new Error(authCheck.message || "Permission Denied: Missing DOC_CREATE permission.");
   }
 
   const vResult = validateFormData(CreateDocumentRecordSchema, formData);

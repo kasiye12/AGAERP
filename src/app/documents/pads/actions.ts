@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { DIGITAL_PADS_CATALOG } from "@/lib/digital-pads-catalog";
+import { requireDocumentPermission } from "@/lib/permissions";
 
 async function getActor() {
   try {
@@ -88,6 +89,11 @@ export async function issueDigitalVoucher(
     const actor = await getActor();
     if (!actor.userId) {
       return { success: false, message: "Unauthorized: Active session required to issue digital vouchers." };
+    }
+
+    const authCheck = await requireDocumentPermission(actor.userId, "PADS_ISSUE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
     }
 
     const pad = DIGITAL_PADS_CATALOG.find((p) => p.code === padCode);
@@ -264,6 +270,14 @@ export async function voidDigitalVoucher(
     }
 
     const actor = await getActor();
+    if (!actor.userId) {
+      return { success: false, message: "Unauthorized: Active session required to void vouchers." };
+    }
+
+    const authCheck = await requireDocumentPermission(actor.userId, "PADS_VOID");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
 
     // Reverse inventory impact
     if (txRecord.storeId) {

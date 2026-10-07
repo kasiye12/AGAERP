@@ -40,6 +40,7 @@ import {
 } from "./PadModals";
 import { voidDigitalVoucher } from "./actions";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import type { UserDocumentPermissions } from "@/lib/permissions";
 
 interface MaterialItem {
   id: string;
@@ -100,14 +101,20 @@ export default function DigitalPadsClientView({
   stores,
   projects,
   dailyDeliveryCount,
+  userPermissions,
 }: {
   transactions: TransactionRecord[];
   materials: MaterialItem[];
   stores: Store[];
   projects: Project[];
   dailyDeliveryCount: number;
+  userPermissions?: UserDocumentPermissions;
 }) {
   const [activeTab, setActiveTab] = useState<"rack" | "archive" | "transfers" | "policy">("rack");
+
+  const canIssuePads = userPermissions ? userPermissions.canIssuePads : true;
+  const canVoidPads = userPermissions ? userPermissions.canVoidPads : true;
+  const canExport = userPermissions ? userPermissions.canExport : true;
 
   // Filters
   const [searchTerm, setSearchTerm] = useState("");
@@ -299,34 +306,57 @@ export default function DigitalPadsClientView({
             <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-3xl">
               Eliminates physical hard-copy stationery pads (Model 19 SIV, Model 20 SRV, Model 21 ISTV, Model 22 GRV, OF-033, PV-01, Trip Tickets, Job Cards). Every document is electronically auto-generated, stock-synchronized, and cryptographically verified.
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-semibold flex items-center gap-1.5 border border-emerald-300/60 dark:border-emerald-800">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Governed by User Role Permissions: {userPermissions?.roleName || "Operational Role"}
+              </span>
+              <span className="text-gray-400">•</span>
+              <span className="text-gray-500 dark:text-gray-400">
+                Active User: <strong className="font-mono text-gray-800 dark:text-gray-200">{userPermissions?.username || "Authenticated"}</strong>
+              </span>
+              <span className="text-gray-400">•</span>
+              <span className="text-gray-500 dark:text-gray-400">
+                Issuance Authority:{" "}
+                <strong className={canIssuePads ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-amber-600 dark:text-amber-400 font-bold"}>
+                  {canIssuePads ? "Authorized (No Admin/SA Required)" : "Read-Only"}
+                </strong>
+              </span>
+            </div>
           </div>
 
           {/* Quick Header Action Buttons */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              onClick={() => handleOpenIssuer("PAD_SIV")}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm text-xs font-bold transition-all hover:scale-[1.02]"
-            >
-              <Zap className="w-4 h-4" />
-              Issue Digital Voucher
-            </button>
+            {canIssuePads && (
+              <>
+                <button
+                  onClick={() => handleOpenIssuer("PAD_SIV")}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm text-xs font-bold transition-all hover:scale-[1.02]"
+                >
+                  <Zap className="w-4 h-4" />
+                  Issue Digital Voucher
+                </button>
 
-            <button
-              onClick={() => handleOpenIssuer("PAD_ISTV")}
-              className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-colors"
-            >
-              <ArrowRightLeft className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              Inter-Site Transfer (ISTV)
-            </button>
+                <button
+                  onClick={() => handleOpenIssuer("PAD_ISTV")}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-colors"
+                >
+                  <ArrowRightLeft className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  Inter-Site Transfer (ISTV)
+                </button>
+              </>
+            )}
 
-            <button
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-colors"
-              title="Export all issued vouchers to CSV"
-            >
-              <Download className="w-4 h-4" />
-              Export CSV
-            </button>
+            {canExport && (
+              <button
+                onClick={handleExportCSV}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-colors"
+                title="Export all issued vouchers to CSV"
+              >
+                <Download className="w-4 h-4" />
+                Export CSV
+              </button>
+            )}
           </div>
         </div>
 
@@ -570,13 +600,19 @@ export default function DigitalPadsClientView({
                       View Archive &rarr;
                     </button>
 
-                    <button
-                      onClick={() => handleOpenIssuer(pad.code)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all hover:scale-[1.02]"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Issue Digital
-                    </button>
+                    {canIssuePads ? (
+                      <button
+                        onClick={() => handleOpenIssuer(pad.code)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all hover:scale-[1.02]"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Issue Digital
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-gray-400 dark:text-gray-500 italic">
+                        View-Only
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -752,13 +788,15 @@ export default function DigitalPadsClientView({
                                 View / Print
                               </button>
 
-                              <button
-                                onClick={() => handleVoidVoucher(v.primaryId, v.voucherNo)}
-                                className="p-1 rounded text-gray-400 hover:text-red-600 transition-colors"
-                                title="Void voucher"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {canVoidPads && (
+                                <button
+                                  onClick={() => handleVoidVoucher(v.primaryId, v.voucherNo)}
+                                  className="p-1 rounded text-gray-400 hover:text-red-600 transition-colors"
+                                  title="Void voucher"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -790,13 +828,19 @@ export default function DigitalPadsClientView({
               Eliminates traditional paper transfer pads. Manages physical movement of materials between Kality Central Depot, Akaki Workshop, and project sites. Enforces dual storekeeper accountability (Dispatching Storekeeper & Receiving Storekeeper) with carrier waybill numbers.
             </p>
             <div>
-              <button
-                onClick={() => handleOpenIssuer("PAD_ISTV")}
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                Dispatch New Inter-Site Transfer (ISTV)
-              </button>
+              {canIssuePads ? (
+                <button
+                  onClick={() => handleOpenIssuer("PAD_ISTV")}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  Dispatch New Inter-Site Transfer (ISTV)
+                </button>
+              ) : (
+                <div className="text-xs text-blue-200/70 italic bg-white/5 px-3 py-1.5 rounded-lg inline-block border border-white/10">
+                  ISTV dispatch restricted to authorized storekeeper and logistics roles.
+                </div>
+              )}
             </div>
           </div>
 

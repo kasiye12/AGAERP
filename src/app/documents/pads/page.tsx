@@ -2,6 +2,9 @@ import React from "react";
 import { prisma } from "@/lib/prisma";
 import DigitalPadsClientView from "./DigitalPadsClientView";
 import { Metadata } from "next";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserDocumentPermissions } from "@/lib/permissions";
 
 export const metadata: Metadata = {
   title: "Digital Pads & E-Voucher Studio | TNT Construction & Trading",
@@ -12,6 +15,11 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function DigitalPadsPage() {
+  const session = await getServerSession(authOptions);
+  const userPermissions = await getUserDocumentPermissions(
+    (session?.user as any)?.id
+  );
+
   const [transactions, materials, stores, projects, dailyDeliveryCount] =
     await Promise.all([
       prisma.inventoryTransaction.findMany({
@@ -134,6 +142,7 @@ export default async function DigitalPadsPage() {
         stores={stores}
         projects={projects}
         dailyDeliveryCount={dailyDeliveryCount}
+        userPermissions={userPermissions}
       />
     </div>
   );
