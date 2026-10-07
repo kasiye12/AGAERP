@@ -2036,5 +2036,55 @@ export const CreatePerformanceCertificateSchema = z.object({
   authorityRepresentative: optionalString.default("Eng. Mesfin Assefa (Regional Infrastructure Auditor)"),
 });
 
+// Document OF/TNT/CON/072: Final Payment Certificate & Draft Final Statement (Model FPC-02 / FIDIC Cl. 14.11 & 14.13)
+export const CreateFinalPaymentCertificateSchema = z.object({
+  contractId: stringNonEmpty("Contract"),
+  projectId: optionalString,
+  performanceCertificateId: optionalString,
+  contractScope: stringNonEmpty("Contract Scope of Works"),
+  takingOverCertNo: optionalString,
+  performanceCertNo: optionalString,
+  statementRef: optionalString.default("DFS-2026-0001"),
+  submissionDate: validDateString("Draft Statement Submission Date"),
+  certificationDate: validDateString("Final Payment Certification Date"),
+  dateEth: optionalString,
+
+  originalContractSum: numberCoerce("Original Contract Sum", 0).refine((n) => n > 0, "Original contract sum must be greater than zero"),
+  executedWorksValuation: numberCoerce("Executed Works Valuation", 0).refine((n) => n > 0, "Executed works valuation must be greater than zero"),
+  approvedVariationsValuation: numberCoerce("Approved Variations", 0),
+  priceAdjustmentValuation: numberCoerce("Price Adjustment (Pn)", 0),
+  approvedClaimsValuation: numberCoerce("Approved Claims", 0),
+  finalGrossContractSum: numberCoerce("Final Gross Contract Sum", 0).refine((n) => n > 0, "Final gross sum must be greater than zero"),
+
+  totalRetentionWithheld: numberCoerce("Total Retention Withheld", 0),
+  retentionReleasedAtTOC: numberCoerce("Retention Released at TOC", 0),
+  retentionReleasedAtFPC: numberCoerce("Retention Released at FPC", 0),
+  netRetentionDueInFinal: numberCoerce("Net Retention Due in Final", 0),
+
+  previousInterimPayments: numberCoerce("Previous Interim Payments Certified", 0).refine((n) => n >= 0, "Previous payments cannot be negative"),
+  advancePaymentRecovered: numberCoerce("Advance Payment Recovered", 0),
+  liquidatedDamagesDeduction: numberCoerce("Liquidated Damages", 0),
+  contraChargesDeduction: numberCoerce("Contra-charges", 0),
+  withholdingTaxDeduction: numberCoerce("Withholding Tax", 0),
+  vatAmount: numberCoerce("VAT Amount", 0),
+  totalDeductionsCredits: numberCoerce("Total Deductions & Credits", 0),
+
+  finalBalanceDue: numberCoerce("Final Balance Due", 0),
+  balancePayableTo: z.enum(["CONTRACTOR", "EMPLOYER"]).default("CONTRACTOR"),
+
+  dischargeSigned: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(true),
+  dischargeDate: optionalDateString("Discharge Execution Date"),
+  dischargeRef: optionalString.default("DIS-TNT-2026-001"),
+
+  status: optionalString.default("ENGINEER_CERTIFIED"),
+  engineerRemarks: optionalString,
+  commercialSummary: optionalString,
+
+  contractorRepresentative: optionalString.default("Eng. Dawit Tadesse (Senior Commercial Director)"),
+  supervisingConsultant: optionalString.default("Eng. Fikru Haile (Chief Resident Engineer)"),
+  employerRepresentative: optionalString.default("Ato Getachew Molla (ERA / AACRA Director General)"),
+  auditorRepresentative: optionalString.default("Eng. Mesfin Assefa (Ministry of Infrastructure Auditor)"),
+});
+
 
 

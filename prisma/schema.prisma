@@ -148,6 +148,7 @@ model Project {
   priceAdjustmentCertificates PriceAdjustmentCertificate[]
   takingOverCertificates      TakingOverCertificate[]
   performanceCertificates     PerformanceCertificate[]
+  finalPaymentCertificates    FinalPaymentCertificate[]
 }
 
 model ProjectPhase {
@@ -290,6 +291,7 @@ model Contract {
   priceAdjustments      PriceAdjustmentCertificate[]
   takingOverCertificates TakingOverCertificate[]
   performanceCertificates PerformanceCertificate[]
+  finalPaymentCertificates FinalPaymentCertificate[]
 }
 
 model VariationOrder {
@@ -551,6 +553,86 @@ model PerformanceCertificate {
   project               Project?  @relation(fields: [projectId], references: [id])
   takingOverCertificateId String? @unique
   takingOverCertificate TakingOverCertificate? @relation(fields: [takingOverCertificateId], references: [id])
+  finalPaymentCertificate FinalPaymentCertificate?
+
+  @@index([contractId])
+  @@index([projectId])
+}
+
+// =========================================================================
+// PHASE 186: FINAL PAYMENT CERTIFICATE & DRAFT FINAL STATEMENT (FIDIC CL. 14.11 & 14.13 / FPC-02 / OF/TNT/CON/072)
+// =========================================================================
+model FinalPaymentCertificate {
+  id                    String    @id @default(uuid())
+  certificateNo         String    @unique // e.g. FPC-2026-FINAL-0001
+  formCode              String    @default("MODEL FPC-02")
+  docRef                String    @default("OF/TNT/CON/072")
+  statementRef          String?   // Reference to Contractor's Draft Final Statement under Cl. 14.11 (e.g. DFS-2026-0001)
+  submissionDate        DateTime  @default(now()) // 56-day statutory submission date
+  certificationDate     DateTime  @default(now()) // 28-day statutory Engineer certification date
+  dateEth               String?   // e.g. "ጥቅምት 14, 2019 ዓ.ም"
+
+  // Preceding Milestones References
+  takingOverCertNo      String?   // Preceding TOC-01 number
+  performanceCertNo     String?   // Preceding FPC-01 number
+  contractScope         String    // Scope description
+
+  // Gross Valuation Schedule (FIDIC Cl. 14.11(a))
+  originalContractSum   Decimal   @db.Decimal(15, 2) // Original Base Contract Value
+  executedWorksValuation Decimal  @db.Decimal(15, 2) // Certified Cumulative Work Value
+  approvedVariationsValuation Decimal @db.Decimal(15, 2) @default(0) // Net approved variations (Cl. 13.3)
+  priceAdjustmentValuation Decimal @db.Decimal(15, 2) @default(0) // Net price escalation (Cl. 13.8)
+  approvedClaimsValuation Decimal @db.Decimal(15, 2) @default(0) // Contractual claims awarded (Cl. 20.1)
+  finalGrossContractSum Decimal   @db.Decimal(15, 2) // Total Final Value of Works (A + B + C + D)
+
+  // Retention Restitution Accounting (FIDIC Cl. 14.9)
+  totalRetentionWithheld Decimal  @db.Decimal(15, 2) @default(0) // Total retention withheld historically
+  retentionReleasedAtTOC Decimal  @db.Decimal(15, 2) @default(0) // 1st 50% released at Taking-Over
+  retentionReleasedAtFPC Decimal  @db.Decimal(15, 2) @default(0) // 2nd 50% released at Performance Certificate
+  netRetentionDueInFinal Decimal  @db.Decimal(15, 2) @default(0) // Any remaining retention balance to close
+
+  // Deductions & Previous Disbursements Credit (FIDIC Cl. 14.13(b))
+  previousInterimPayments Decimal @db.Decimal(15, 2) // Cumulative payments certified in previous IPCs 1..N
+  advancePaymentRecovered Decimal @db.Decimal(15, 2) @default(0) // 100% advance recovery reconciled
+  liquidatedDamagesDeduction Decimal @db.Decimal(15, 2) @default(0) // Penalties/LD deducted if any
+  contraChargesDeduction Decimal  @db.Decimal(15, 2) @default(0) // Debit notes/contra-charges deducted
+  withholdingTaxDeduction Decimal @db.Decimal(15, 2) @default(0) // Statutory 2% / 3% WHT deducted
+  vatAmount               Decimal @db.Decimal(15, 2) @default(0) // 15% VAT on final certified portion
+  totalDeductionsCredits  Decimal @db.Decimal(15, 2) // Sum of previous payments & deductions
+
+  // Net Balance Finally Due (FIDIC Cl. 14.13)
+  finalBalanceDue         Decimal @db.Decimal(15, 2) // Net amount payable to Contractor (or refund to Employer)
+  balancePayableTo        String  @default("CONTRACTOR") // "CONTRACTOR" | "EMPLOYER"
+
+  // Statutory Written Discharge (FIDIC Cl. 14.12)
+  dischargeSigned         Boolean @default(true) // Contractor confirms full & final settlement
+  dischargeDate           DateTime? // Date discharge executed
+  dischargeRef            String?  // Reference to discharge instrument (e.g. DIS-TNT-2026-001)
+
+  // Status & Workflow
+  status                String    @default("ENGINEER_CERTIFIED") // DRAFT_STATEMENT_SUBMITTED, UNDER_ENGINEER_REVIEW, DISCHARGE_EXECUTED, ENGINEER_CERTIFIED, EMPLOYER_APPROVED, SETTLED_IN_GL
+  engineerRemarks       String?   @db.Text
+  commercialSummary     String?   @db.Text
+
+  // Quadripartite Sign-Off Matrix
+  contractorRepresentative String @default("Eng. Dawit Tadesse (Senior Commercial Director)")
+  supervisingConsultant String   @default("Eng. Fikru Haile (Chief Resident Engineer)")
+  employerRepresentative String   @default("Ato Getachew Molla (ERA / AACRA Director General)")
+  auditorRepresentative  String?  @default("Eng. Mesfin Assefa (Ministry of Infrastructure Auditor)")
+
+  // Security & Tamper-Evident Verification
+  securityHash          String?
+  securityLevel         String    @default("RESTRICTED")
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  contractId            String
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+  performanceCertificateId String? @unique
+  performanceCertificate PerformanceCertificate? @relation(fields: [performanceCertificateId], references: [id])
 
   @@index([contractId])
   @@index([projectId])

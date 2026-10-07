@@ -437,5 +437,53 @@ export async function verifyDocumentReference(
     };
   }
 
+  // 11. Search FinalPaymentCertificate (Model FPC-02 / FIDIC Cl. 14.11 & 14.13 / OF/TNT/CON/072)
+  const finalPayment = await prisma.finalPaymentCertificate.findFirst({
+    where: {
+      OR: [
+        { certificateNo: { equals: clean, mode: "insensitive" } },
+        { statementRef: { equals: clean, mode: "insensitive" } },
+        { docRef: { equals: clean, mode: "insensitive" } },
+      ],
+    },
+    include: { contract: true, project: true, performanceCertificate: true },
+  });
+
+  if (finalPayment) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: finalPayment.certificateNo,
+      documentType: "MODEL_FPC_02",
+      title: `Final Payment Certificate • ${finalPayment.contractScope}`,
+      department: "CONTRACTS_COMMERCIAL",
+      issueDate: finalPayment.certificationDate,
+      projectId: finalPayment.projectId || undefined,
+      totalValuation: Number(finalPayment.finalBalanceDue),
+    });
+
+    return {
+      found: true,
+      documentType: "FORM MODEL FPC-02 (OF/TNT/CON/072) - FIDIC CL. 14.13 FINAL PAYMENT CERTIFICATE",
+      referenceNumber: finalPayment.certificateNo,
+      title: `${finalPayment.contractScope} (Prime Contractor Final Statement Settlement)`,
+      projectName: finalPayment.project?.name || finalPayment.contract?.title,
+      projectCode: finalPayment.project?.code || finalPayment.contract?.contractNo,
+      department: "Contracts Commercial & Engineering Administration",
+      issueDate: finalPayment.certificationDate.toISOString(),
+      dateEth: finalPayment.dateEth,
+      status: finalPayment.status,
+      totalValuation: Number(finalPayment.finalBalanceDue),
+      signatories: [
+        `Contractor PM: ${finalPayment.contractorRepresentative}`,
+        `Supervising Consultant: ${finalPayment.supervisingConsultant}`,
+        `Employer Rep: ${finalPayment.employerRepresentative}`,
+        `Auditor Rep: ${finalPayment.auditorRepresentative || "Ministry/ERA Inspector"}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: finalPayment.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Final Gross: ${Number(finalPayment.finalGrossContractSum).toLocaleString()} ETB • Historical IPCs Credited: ${Number(finalPayment.previousInterimPayments).toLocaleString()} ETB • Net Due: ${Number(finalPayment.finalBalanceDue).toLocaleString()} ETB (${finalPayment.balancePayableTo}) • Discharge Signed: ${finalPayment.dischargeSigned ? "YES (" + (finalPayment.dischargeRef || "FIDIC 14.12") + ")" : "PENDING"}`,
+    };
+  }
+
   return { found: false, query: clean };
 }
