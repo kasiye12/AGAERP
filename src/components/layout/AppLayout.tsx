@@ -111,6 +111,7 @@ const navigationGroups = [
     title: 'Finance & Accounting',
     icon: Scale,
     items: [
+      { name: 'Accounts Receivable (CR-01)', href: '/finance/receivables', icon: TrendingUp },
       { name: 'Accounts Payable (PV-01)', href: '/finance/payables', icon: Receipt },
       { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign },
       { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign },

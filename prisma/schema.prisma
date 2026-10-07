@@ -140,6 +140,8 @@ model Project {
   delayPenalties        SubcontractorDelayPenalty[]
   subcontractorVariations SubcontractorVariationOrder[]
   finalAccounts         SubcontractorFinalAccount[]
+  clientInvoices        ClientInvoice[]
+  cashReceipts          CashReceiptVoucher[]
 }
 
 model ProjectPhase {
@@ -276,6 +278,8 @@ model Contract {
   project               Project?         @relation(fields: [projectId], references: [id])
   variationOrders       VariationOrder[]
   bankGuarantees        BankGuarantee[]
+  clientInvoices        ClientInvoice[]
+  cashReceipts          CashReceiptVoucher[]
 }
 
 model VariationOrder {
@@ -3479,6 +3483,125 @@ model SubcontractorFinalAccount {
   @@index([status])
   @@index([settlementDate])
 }
+
+// ==========================================
+// PHASE 174: ACCOUNTS RECEIVABLE, CLIENT BILLING (MODEL CR-01) & CASH RECEIPT VOUCHERS (MODEL RV-01)
+// Under Ethiopian Tax Proclamation No. 285/2002 (VAT), Proc. 979/2016 (WHT) & MoWUD Cl. 60
+// ==========================================
+model ClientInvoice {
+  id                    String    @id @default(uuid())
+  invoiceNo             String    @unique // e.g. INV/2026/0001 or C-IPC-001
+  formCode              String    @default("MODEL CR-01")
+  docRef                String    @default("OF/TNT/FIN/012")
+  issueNo               String    @default("02 • 2026")
+
+  contractId            String
+  contract              Contract  @relation(fields: [contractId], references: [id])
+
+  projectId             String
+  project               Project   @relation(fields: [projectId], references: [id])
+
+  clientName            String    // Employer / Client (e.g. Ethiopian Roads Administration)
+  clientTin             String?
+  clientVatNo           String?
+  billingPeriod         String    // e.g. "Meskerem 2017 / Sep 2026"
+  ipcNumber             String?   // e.g. "CLIENT-IPC-004"
+  title                 String    // e.g. "Interim Payment Certificate No. 04 - Awash Bridge Superstructure Works"
+  description           String    @db.Text
+
+  // Financial Breakdown
+  grossValuation        Decimal   @db.Decimal(15, 2) // Gross executed work measurement
+  advanceAmortization   Decimal   @default(0.0) @db.Decimal(15, 2) // 20% advance recovery
+  retentionWithheld     Decimal   @default(0.0) @db.Decimal(15, 2) // 5% client retention
+  otherDeductions       Decimal   @default(0.0) @db.Decimal(15, 2)
+  
+  vatRate               Decimal   @default(15.00) @db.Decimal(5, 2)
+  vatAmount             Decimal   @default(0.0) @db.Decimal(15, 2)
+  whtRate               Decimal   @default(2.00) @db.Decimal(5, 2)
+  whtAmount             Decimal   @default(0.0) @db.Decimal(15, 2)
+
+  totalInvoiceAmount    Decimal   @db.Decimal(15, 2) // Gross - Adv - Ret + VAT
+  netAmountBilled       Decimal   @db.Decimal(15, 2) // Net payable by client after WHT
+  paidAmount            Decimal   @default(0.0) @db.Decimal(15, 2) // Cumulative cash collected
+  balanceDue            Decimal   @db.Decimal(15, 2) // netAmountBilled - paidAmount
+
+  issueDate             DateTime  @default(now())
+  issueDateEth          String?   // e.g. "25/01/2017 ዓ.ም"
+  dueDate               DateTime
+
+  status                String    @default("CLIENT_CERTIFIED") // SUBMITTED, CLIENT_CERTIFIED, PARTIALLY_COLLECTED, PAID, OVERDUE, DISPUTED
+  certifiedByClient     Boolean   @default(true)
+  clientCertDate        DateTime?
+  clientCertRef         String?   // e.g. "ERA/TNT/CERT/2026/089"
+
+  remarks               String?   @db.Text
+  preparedBy            String    @default("Head Office Commercial Billing QS")
+  approvedBy            String    @default("Finance & Commercial Director")
+
+  receipts              CashReceiptVoucher[]
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([contractId])
+  @@index([projectId])
+  @@index([status])
+  @@index([issueDate])
+  @@index([dueDate])
+}
+
+model CashReceiptVoucher {
+  id                    String    @id @default(uuid())
+  receiptNo             String    @unique // Official Model RV-01 Identifier: CRV-YYYY-XXXX
+  formCode              String    @default("MODEL RV-01")
+  docRef                String    @default("OF/TNT/FIN/014")
+
+  receiptDate           DateTime  @default(now())
+  receiptDateEth        String    // e.g. "14/02/2017 ዓ.ም"
+
+  clientInvoiceId       String?
+  clientInvoice         ClientInvoice? @relation(fields: [clientInvoiceId], references: [id])
+
+  contractId            String?
+  contract              Contract? @relation(fields: [contractId], references: [id])
+
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+
+  receivedFrom          String    // Payer / Employer Name
+  payerTin              String?
+  
+  amount                Decimal   @db.Decimal(15, 2) // Bank/Cash amount collected (ETB)
+  clientWhtDeducted     Decimal   @default(0.0) @db.Decimal(15, 2) // 2% WHT credit slip withheld by client
+  whtReceiptNo          String?   // MoREV Official WHT Certificate No
+  totalCreditSettled    Decimal   @db.Decimal(15, 2) // amount + clientWhtDeducted
+  
+  paymentMethod         String    @default("BANK_TRANSFER") // CPO, BANK_TRANSFER, CHECK, CASH
+  bankName              String    @default("Commercial Bank of Ethiopia (CBE)")
+  bankBranch            String?   // e.g. "Addis Ababa Main Branch"
+  accountNumber         String?   // e.g. "1000012345678"
+  transactionRef        String?   // RTGS / ETSWITCH Ref / CPO No / Check No
+
+  description           String    @db.Text
+  status                String    @default("APPROVED") // DRAFT, AUDITED, APPROVED, CANCELLED
+
+  glJournalPosted       Boolean   @default(true)
+  glJournalRef          String?   // e.g. "JV-2026-0089"
+
+  cashier               String    @default("Main Treasury Cashier (Senait K.)")
+  auditedBy             String?   // Internal Audit Manager
+  approvedBy            String?   // Finance Director
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([clientInvoiceId])
+  @@index([contractId])
+  @@index([projectId])
+  @@index([status])
+  @@index([receiptDate])
+}
+
 
 
 

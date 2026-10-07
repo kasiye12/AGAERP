@@ -26,7 +26,9 @@ if (
     !(globalForPrisma.prisma as any).subcontractorContraCharge ||
     !(globalForPrisma.prisma as any).subcontractorDelayPenalty ||
     !(globalForPrisma.prisma as any).subcontractorVariationOrder ||
-    !(globalForPrisma.prisma as any).subcontractorFinalAccount)
+    !(globalForPrisma.prisma as any).subcontractorFinalAccount ||
+    !(globalForPrisma.prisma as any).clientInvoice ||
+    !(globalForPrisma.prisma as any).cashReceiptVoucher)
 ) {
   globalForPrisma.prisma = undefined
 }
