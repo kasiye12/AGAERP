@@ -138,6 +138,7 @@ model Project {
   advanceAccounts       SubcontractorAdvanceAccount[]
   contraCharges         SubcontractorContraCharge[]
   delayPenalties        SubcontractorDelayPenalty[]
+  subcontractorVariations SubcontractorVariationOrder[]
 }
 
 model ProjectPhase {
@@ -724,6 +725,7 @@ model SubContractor {
   advanceAccounts     SubcontractorAdvanceAccount[]
   contraCharges       SubcontractorContraCharge[]
   delayPenalties      SubcontractorDelayPenalty[]
+  variationOrders     SubcontractorVariationOrder[]
 }
 
 model PaymentCertificate {
@@ -3341,6 +3343,59 @@ model SubcontractorDelayPenalty {
   @@index([status])
   @@index([scheduledDate])
 }
+
+// ==========================================
+// PHASE 171: SUBCONTRACTOR VARIATION ORDERS, SCOPE ADJUSTMENTS & VALUE REVISIONS (FORM OF-059)
+// Under FIDIC Subcontract (2011) Clause 13, PPPA Standard Conditions & Form OF-059
+// ==========================================
+model SubcontractorVariationOrder {
+  id                    String    @id @default(uuid())
+  voNumber              String    @unique // e.g. SVO/2026/0001
+  formCode              String    @default("FORM OF-059")
+  docRef                String    @default("OF/TNT/CON/059")
+  issueNo               String    @default("02 • 2026")
+  
+  subContractorId       String
+  subContractor         SubContractor @relation(fields: [subContractorId], references: [id])
+  
+  projectId             String
+  project               Project   @relation(fields: [projectId], references: [id])
+
+  title                 String    // e.g. "Additional Rock Excavation & C-25 Mass Concrete Foundation"
+  variationType         String    @default("ADDITION") // ADDITION, OMISSION, SUBSTITUTION, PRICE_ESCALATION, DAYWORK
+  description           String    @db.Text
+  boqItemRef            String?   // e.g. "Item 2.04 / BOQ-ST-03"
+  unit                  String    @default("LS") // M3, M2, KG, LM, LS, HRS
+  quantity              Decimal   @default(1.0) @db.Decimal(12, 3)
+  unitRate              Decimal   @default(0.0) @db.Decimal(15, 2)
+  amount                Decimal   @db.Decimal(15, 2) // positive for additions, negative for omissions
+  eotDays               Int       @default(0) // Extension of Time in calendar days
+  
+  baseContractSum       Decimal   @db.Decimal(15, 2)
+  previousVoSum         Decimal   @default(0.0) @db.Decimal(15, 2)
+  revisedSubcontractSum Decimal   @db.Decimal(15, 2)
+  
+  justification         String?   @db.Text
+  siteInstructionRef    String?   // e.g. SI-AA-042
+  consultantApprovalRef String?   // e.g. ENG/TNT/CORR/2026/184
+  
+  status                String    @default("APPROVED") // DRAFT, SUBMITTED, TECHNICAL_REVIEW, APPROVED, REJECTED, INCORPORATED_IN_IPC
+  effectiveDate         DateTime  @default(now())
+  
+  preparedBy            String    @default("Site Quantity Surveyor")
+  reviewedBy            String?   // Resident Engineer
+  certifiedBy           String?   // Commercial & Contracts Director
+  approvedBy            String?   // General Manager
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([subContractorId])
+  @@index([projectId])
+  @@index([status])
+  @@index([effectiveDate])
+}
+
 
 
 

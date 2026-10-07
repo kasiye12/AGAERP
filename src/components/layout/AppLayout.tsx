@@ -43,6 +43,7 @@ import {
   Fuel,
   UserCheck,
   Sparkles,
+  TrendingUp,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 
@@ -70,6 +71,7 @@ const navigationGroups = [
       { name: 'Advance Recovery & APG (14.2)', href: '/contracts/advance', icon: DollarSign },
       { name: 'Contra-Charges & Debits (OF-056)', href: '/contracts/contra-charges', icon: Scale },
       { name: 'Milestone Delays & LD (OF-058)', href: '/contracts/penalties', icon: Clock },
+      { name: 'Variation Orders (OF-059)', href: '/contracts/variations', icon: TrendingUp },
       { name: 'Document Vault', href: '/documents', icon: FileText },
       { name: 'Digital Pads Studio (Vouchers)', href: '/documents/pads', icon: Receipt },
     ]
