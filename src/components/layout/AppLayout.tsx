@@ -45,6 +45,7 @@ import {
   Sparkles,
   TrendingUp,
   CheckCircle2,
+  Landmark,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 
@@ -113,6 +114,7 @@ const navigationGroups = [
     items: [
       { name: 'Accounts Receivable (CR-01)', href: '/finance/receivables', icon: TrendingUp },
       { name: 'Accounts Payable (PV-01)', href: '/finance/payables', icon: Receipt },
+      { name: 'Bank Reconciliation (BR-01)', href: '/finance/reconciliation', icon: Landmark },
       { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign },
       { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign },
       { name: 'Financial Statements (P&L/BS)', href: '/finance/statements', icon: Scale },

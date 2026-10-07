@@ -142,6 +142,7 @@ model Project {
   finalAccounts         SubcontractorFinalAccount[]
   clientInvoices        ClientInvoice[]
   cashReceipts          CashReceiptVoucher[]
+  bankAccounts          BankAccount[]
 }
 
 model ProjectPhase {
@@ -3601,6 +3602,105 @@ model CashReceiptVoucher {
   @@index([status])
   @@index([receiptDate])
 }
+
+// ==========================================
+// MODULE 34: BANK RECONCILIATION & TREASURY
+// ==========================================
+model BankAccount {
+  id                    String    @id @default(uuid())
+  accountNumber         String    @unique // e.g. 1000012345678
+  bankName              String    // e.g. Commercial Bank of Ethiopia (CBE), Awash Bank, Dashen Bank
+  branchName            String    // e.g. Finfine Main Branch, Stadium Branch
+  accountType           String    @default("OPERATING") // OPERATING, ESCROW, RETENTION, PAYROLL, LC_MARGIN
+  currency              String    @default("ETB")
+  glAccountCode         String    @default("1000") // Chart of accounts code
+  currentBookBalance    Decimal   @default(0.0) @db.Decimal(15, 2)
+  currentBankBalance    Decimal   @default(0.0) @db.Decimal(15, 2)
+  status                String    @default("ACTIVE") // ACTIVE, DORMANT, CLOSED
+  signatories           String?   // e.g. "Ato Solomon Tadesse & W/ro Rahel Getachew"
+  
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+
+  reconciliations       BankReconciliation[]
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([bankName])
+  @@index([status])
+  @@index([glAccountCode])
+}
+
+model BankReconciliation {
+  id                      String    @id @default(uuid())
+  reconciliationNo        String    @unique // e.g. REC-2026-0001 or BR-CBE-2026-09
+  formCode                String    @default("MODEL BR-01")
+  docRef                  String    @default("OF/TNT/FIN/015")
+  issueNo                 String    @default("01 • 2026")
+
+  bankAccountId           String
+  bankAccount             BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+
+  periodStart             DateTime
+  periodEnd               DateTime
+  periodNameEth           String    // e.g. "መስከረም 2017 / Meskerem 2017"
+  fiscalYear              String    @default("2017 E.C. / 2026 G.C.")
+
+  // Reconciliation Values
+  statementEndingBalance  Decimal   @db.Decimal(15, 2) // Balance per Bank Statement
+  depositsInTransit       Decimal   @default(0.0) @db.Decimal(15, 2) // Total uncredited deposits
+  outstandingChecks       Decimal   @default(0.0) @db.Decimal(15, 2) // Total unpresented checks/CPOs
+  bankDirectCredits       Decimal   @default(0.0) @db.Decimal(15, 2) // Bank interest, direct client wires not in books
+  bankDirectDebits        Decimal   @default(0.0) @db.Decimal(15, 2) // Bank service charges, excise, loan amort not in books
+  bookEndingBalance       Decimal   @db.Decimal(15, 2) // Balance per General Ledger Cash Book
+
+  adjustedBankBalance     Decimal   @db.Decimal(15, 2) // Statement + DepositsInTransit - OutstandingChecks
+  adjustedBookBalance     Decimal   @db.Decimal(15, 2) // Book + DirectCredits - DirectDebits
+  discrepancy             Decimal   @default(0.0) @db.Decimal(15, 2) // adjustedBankBalance - adjustedBookBalance (target 0)
+
+  status                  String    @default("BALANCED") // DRAFT, IN_REVIEW, BALANCED, DISCREPANT, APPROVED
+  notes                   String?   @db.Text
+
+  // Sign-off Matrix
+  preparedBy              String    @default("Senior Treasury Accountant")
+  verifiedBy              String?   @default("Internal Audit Inspector")
+  approvedBy              String?   @default("Finance & Commercial Director")
+  approvedDate            DateTime?
+
+  items                   BankReconciliationItem[]
+
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([bankAccountId])
+  @@index([periodEnd])
+  @@index([status])
+}
+
+model BankReconciliationItem {
+  id                String    @id @default(uuid())
+  reconciliationId  String
+  reconciliation    BankReconciliation @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
+
+  itemType          String    // DEPOSIT_IN_TRANSIT, OUTSTANDING_CHECK, BANK_CHARGE, DIRECT_CREDIT, BOOK_ERROR
+  itemDate          DateTime
+  itemDateEth       String?   // Ethiopian date string
+  reference         String    // Check No, CPO No, CRV No, Wire Ref, Swift ID
+  payeeOrPayer      String    // Supplier, Client, Bank
+  amount            Decimal   @db.Decimal(15, 2)
+  status            String    @default("OUTSTANDING") // OUTSTANDING, CLEARED, CANCELLED
+  clearedDate       DateTime?
+  notes             String?
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([reconciliationId])
+  @@index([itemType])
+  @@index([status])
+}
+
 
 
 
