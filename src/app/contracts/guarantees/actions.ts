@@ -67,6 +67,7 @@ export async function createBankGuarantee(formData: FormData) {
     });
 
     revalidatePath("/contracts");
+    revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
     return { success: true, guaranteeId: guarantee.id };
   } catch (error: any) {
@@ -119,6 +120,7 @@ export async function amortizeBankGuarantee(formData: FormData) {
     });
 
     revalidatePath("/contracts");
+    revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
     return { success: true, isFullyAmortized };
   } catch (error: any) {
@@ -162,6 +164,7 @@ export async function extendBankGuarantee(formData: FormData) {
     });
 
     revalidatePath("/contracts");
+    revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
     return { success: true };
   } catch (error: any) {
@@ -196,6 +199,7 @@ export async function releaseBankGuarantee(id: string, dischargeReason?: string)
     });
 
     revalidatePath("/contracts");
+    revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
     return { success: true };
   } catch (error: any) {
@@ -215,6 +219,7 @@ export async function deleteBankGuarantee(id: string) {
     });
 
     revalidatePath("/contracts");
+    revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
     return { success: true };
   } catch (error: any) {

@@ -12,6 +12,7 @@ import {
   X,
   Clock,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import {
   createBankGuarantee,
@@ -627,6 +628,67 @@ export function ReleaseGuaranteeModal({
             className="px-5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
           >
             {isPending ? "Discharging..." : "Confirm Release & Discharge"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DeleteGuaranteeModal({
+  guarantee,
+  isOpen,
+  onClose,
+}: {
+  guarantee: BankGuaranteeData | null;
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const [isPending, startTransition] = useTransition();
+
+  if (!isOpen || !guarantee) return null;
+
+  const handleDelete = () => {
+    startTransition(async () => {
+      await deleteBankGuarantee(guarantee.id);
+      onClose();
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-200 dark:border-slate-800 p-6 text-xs">
+        <div className="flex items-center gap-3 mb-3 text-red-600">
+          <div className="p-2.5 bg-red-50 dark:bg-red-950/60 rounded-xl border border-red-200 dark:border-red-900">
+            <Trash2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+              Delete Bank Guarantee Record
+            </h3>
+            <p className="text-xs text-gray-500">Security bond registry cleanup</p>
+          </div>
+        </div>
+
+        <p className="text-gray-600 dark:text-gray-400 mb-4">
+          Are you sure you want to permanently delete bank guarantee{" "}
+          <strong className="font-mono text-purple-600">{guarantee.guaranteeNo}</strong> issued by{" "}
+          <strong>{guarantee.issuingBank}</strong>?
+        </p>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-gray-200 dark:border-slate-800">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleDelete}
+            disabled={isPending}
+            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50"
+          >
+            {isPending ? "Deleting..." : "Confirm Delete"}
           </button>
         </div>
       </div>
