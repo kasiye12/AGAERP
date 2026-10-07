@@ -147,6 +147,7 @@ model Project {
   measurementSheets     SiteMeasurementSheet[]
   priceAdjustmentCertificates PriceAdjustmentCertificate[]
   takingOverCertificates      TakingOverCertificate[]
+  performanceCertificates     PerformanceCertificate[]
 }
 
 model ProjectPhase {
@@ -288,6 +289,7 @@ model Contract {
   contractClaims        ContractClaim[]
   priceAdjustments      PriceAdjustmentCertificate[]
   takingOverCertificates TakingOverCertificate[]
+  performanceCertificates PerformanceCertificate[]
 }
 
 model VariationOrder {
@@ -471,6 +473,7 @@ model TakingOverCertificate {
   project               Project?  @relation(fields: [projectId], references: [id])
 
   snagListItems         SnagListItem[]
+  performanceCertificate PerformanceCertificate?
 
   @@index([contractId])
   @@index([projectId])
@@ -495,6 +498,62 @@ model SnagListItem {
   updatedAt             DateTime  @updatedAt
 
   @@index([takingOverCertificateId])
+}
+
+// =========================================================================
+// PHASE 183: PERFORMANCE CERTIFICATES & FINAL HANDOVER (FIDIC CL. 11.9 / FPC-01)
+// =========================================================================
+model PerformanceCertificate {
+  id                    String    @id @default(uuid())
+  certificateNo         String    @unique // e.g. FPC-2026-0001
+  formCode              String    @default("MODEL FPC-01")
+  docRef                String    @default("OF/TNT/CON/071")
+  scopeOfWorks          String    // e.g. "Complete Works & Remedial Maintenance across Awash Bridge Project"
+  takingOverCertNo      String?   // Reference to preceding TOC, e.g. TOC-2026-0001
+  takingOverDate        DateTime? // Substantial Completion Date under Cl. 10.1
+  dnpExpiryDate         DateTime  // Date when 365-day Defects Notification Period completed under Cl. 11.1
+  performanceCertDate   DateTime  @default(now()) // Date Engineer issues Performance Certificate under Cl. 11.9
+  performanceCertDateEth String?  // e.g. "መስከረም 25, 2018 ዓ.ም"
+  dnpCompletionCertified Boolean   @default(true) // Engineer certification that all defects were rectified
+  outstandingWorksCompleted Boolean @default(true) // Punch list defects 100% cleared
+
+  // Financial Releases & Guarantees Liquidation (FIDIC 14.9 & 4.2)
+  finalContractSum      Decimal   @db.Decimal(15, 2) // Final evaluated contract sum
+  retention2nd50ReleaseSum Decimal @db.Decimal(15, 2) // 2nd & Final 50% moiety of Retention Money released
+  cumulativeRetentionReleased Decimal @db.Decimal(15, 2) // Total 100% retention released
+  performanceSecuritySum Decimal  @db.Decimal(15, 2) // 10% Performance Security face value to return
+  performanceSecurityBank String? // e.g. "Commercial Bank of Ethiopia (CBE)"
+  performanceSecurityRef  String? // e.g. "PB-CBE-2024-88912"
+  performanceSecurityReleased Boolean @default(true) // Authorized return of bond within 21 days (FIDIC 4.2)
+  claimsDischargeConfirmed Boolean @default(true) // Discharge of unnotified claims confirmed
+
+  // Workflow Status
+  status                String    @default("ISSUED_BY_ENGINEER") // APPLICATION_SUBMITTED, FINAL_INSPECTION_COMPLETED, ISSUED_BY_ENGINEER, CLIENT_ENDORSED, SECURITIES_RETURNED, FINAL_STATEMENT_PENDING
+  engineerStatement     String?   @db.Text
+  remedialWorksSummary  String?   @db.Text
+
+  // Quadripartite Final Inspection Committee (የመጨረሻ ርክክብ ኮሚቴ)
+  contractorRepresentative String @default("Eng. Dawit Tadesse (Project Manager)")
+  supervisingConsultant String   @default("Eng. Fikru Haile (Chief Resident Engineer)")
+  employerRepresentative String   @default("Ato Getachew Molla (ERA / AACRA Director General)")
+  authorityRepresentative String? @default("Eng. Mesfin Assefa (Regional Infrastructure Auditor)")
+
+  // Cryptographic Security
+  securityHash          String?
+  securityLevel         String    @default("RESTRICTED")
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  contractId            String
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+  takingOverCertificateId String? @unique
+  takingOverCertificate TakingOverCertificate? @relation(fields: [takingOverCertificateId], references: [id])
+
+  @@index([contractId])
+  @@index([projectId])
 }
 
 // ==========================================

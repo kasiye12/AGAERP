@@ -2006,4 +2006,35 @@ export const CreateSnagItemSchema = z.object({
   remarks: optionalString,
 });
 
+// Document OF/TNT/CON/071: Performance Certificate & Final Handover (Model FPC-01 / FIDIC Cl. 11.9)
+export const CreatePerformanceCertificateSchema = z.object({
+  contractId: stringNonEmpty("Contract"),
+  projectId: optionalString,
+  takingOverCertificateId: optionalString,
+  scopeOfWorks: stringNonEmpty("Scope of Works"),
+  takingOverCertNo: optionalString,
+  takingOverDate: optionalString,
+  dnpExpiryDate: validDateString("DNP Expiry Date"),
+  performanceCertDate: validDateString("Performance Certificate Date"),
+  performanceCertDateEth: optionalString,
+  dnpCompletionCertified: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(true),
+  outstandingWorksCompleted: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(true),
+  finalContractSum: numberCoerce("Final Contract Sum", 0).refine((n) => n > 0, "Final contract sum must be greater than zero"),
+  retention2nd50ReleaseSum: numberCoerce("Final 50% Retention Release Sum", 0),
+  cumulativeRetentionReleased: numberCoerce("Total Cumulative Retention Released", 0),
+  performanceSecuritySum: numberCoerce("Performance Security Face Value", 0),
+  performanceSecurityBank: optionalString.default("Commercial Bank of Ethiopia (CBE)"),
+  performanceSecurityRef: optionalString,
+  performanceSecurityReleased: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(true),
+  claimsDischargeConfirmed: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(true),
+  status: optionalString.default("ISSUED_BY_ENGINEER"),
+  engineerStatement: optionalString,
+  remedialWorksSummary: optionalString,
+  contractorRepresentative: optionalString.default("Eng. Dawit Tadesse (Project Manager)"),
+  supervisingConsultant: optionalString.default("Eng. Fikru Haile (Chief Resident Engineer)"),
+  employerRepresentative: optionalString.default("Ato Getachew Molla (ERA / AACRA Director General)"),
+  authorityRepresentative: optionalString.default("Eng. Mesfin Assefa (Regional Infrastructure Auditor)"),
+});
+
+
 

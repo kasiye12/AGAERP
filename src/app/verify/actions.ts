@@ -393,5 +393,49 @@ export async function verifyDocumentReference(
     };
   }
 
+  // 10. Search PerformanceCertificate (Model FPC-01 / FIDIC Cl. 11.9)
+  const fpc = await prisma.performanceCertificate.findFirst({
+    where: {
+      certificateNo: { equals: clean, mode: "insensitive" },
+    },
+    include: { contract: true, project: true, takingOverCertificate: true },
+  });
+
+  if (fpc) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: fpc.certificateNo,
+      documentType: "MODEL_FPC_01",
+      title: `Performance Certificate • ${fpc.scopeOfWorks}`,
+      department: "CONTRACTS_COMMERCIAL",
+      issueDate: fpc.performanceCertDate,
+      projectId: fpc.projectId || undefined,
+      totalValuation: Number(fpc.retention2nd50ReleaseSum),
+    });
+
+    return {
+      found: true,
+      documentType: "FORM MODEL FPC-01 (OF/TNT/CON/071) - FIDIC CL. 11.9 PERFORMANCE CERTIFICATE",
+      referenceNumber: fpc.certificateNo,
+      title: `${fpc.scopeOfWorks} (Defects Notification Period Certified)`,
+      projectName: fpc.project?.name || fpc.contract?.title,
+      projectCode: fpc.project?.code || fpc.contract?.contractNo,
+      department: "Contracts Commercial & Engineering Administration",
+      issueDate: fpc.performanceCertDate.toISOString(),
+      dateEth: fpc.performanceCertDateEth,
+      status: fpc.status,
+      totalValuation: Number(fpc.finalContractSum),
+      signatories: [
+        `Contractor PM: ${fpc.contractorRepresentative}`,
+        `Chief Resident Eng: ${fpc.supervisingConsultant}`,
+        `Employer Rep: ${fpc.employerRepresentative}`,
+        `Regional Auditor: ${fpc.authorityRepresentative || "Ministry/Regional Bureau"}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: fpc.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Final 50% Retention Released: ${Number(fpc.retention2nd50ReleaseSum).toLocaleString()} ETB • Performance Security Returned: ${Number(fpc.performanceSecuritySum).toLocaleString()} ETB (${fpc.performanceSecurityBank || "Bank"}) • DNP Expiry: ${fpc.dnpExpiryDate.toISOString().slice(0, 10)}`,
+    };
+  }
+
   return { found: false, query: clean };
 }
