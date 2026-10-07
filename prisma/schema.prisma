@@ -143,6 +143,7 @@ model Project {
   clientInvoices        ClientInvoice[]
   cashReceipts          CashReceiptVoucher[]
   bankAccounts          BankAccount[]
+  contractClaims        ContractClaim[]
 }
 
 model ProjectPhase {
@@ -281,6 +282,7 @@ model Contract {
   bankGuarantees        BankGuarantee[]
   clientInvoices        ClientInvoice[]
   cashReceipts          CashReceiptVoucher[]
+  contractClaims        ContractClaim[]
 }
 
 model VariationOrder {
@@ -3700,6 +3702,81 @@ model BankReconciliationItem {
   @@index([itemType])
   @@index([status])
 }
+
+// ==========================================
+// MODULE 35: CONTRACTOR CLAIMS & EOT (FIDIC 20.1)
+// ==========================================
+model ContractClaim {
+  id                          String    @id @default(uuid())
+  claimNo                     String    @unique // e.g. CLM-2026-0001 or EOT-MODJO-01
+  formCode                    String    @default("MODEL CL-01")
+  docRef                      String    @default("OF/TNT/CONT/025")
+  issueNo                     String    @default("01 • 2026")
+
+  contractId                  String
+  contract                    Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  projectId                   String
+  project                     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  claimTitle                  String    // e.g. "EOT Claim No. 01 & Idling Costs - Delayed Right of Way Clearance at Km 14+200 to 22+500"
+  clauseReference             String    @default("FIDIC Red Book Cl. 20.1 & 8.4")
+  claimCategory               String    // RIGHT_OF_WAY_DELAY, ADVERSE_WEATHER, LATE_DRAWINGS_INSTRUCTIONS, EMPLOYER_SUSPENSION, PRICE_ADJUSTMENT, VARIATION_IMPACT, FORCE_MAJEURE
+
+  eventStartDate              DateTime
+  eventEndDate                DateTime?
+  noticeDate                  DateTime  // 28-day statutory notice served
+  noticeRef                   String?   // Letter reference
+  detailedSubmissionDate      DateTime? // 42-day particulars submitted
+
+  eotDaysClaimed              Int       @default(0) // Calendar days EOT requested
+  financialAmountClaimed      Decimal   @default(0.0) @db.Decimal(15, 2) // Additional cost claimed (ETB)
+
+  eotDaysApproved             Int       @default(0) // Engineer approved EOT days
+  financialAmountApproved     Decimal   @default(0.0) @db.Decimal(15, 2) // Engineer certified amount (ETB)
+
+  status                      String    @default("NOTICE_SUBMITTED") // NOTICE_SUBMITTED, DETAILED_CLAIM_FILED, UNDER_ENGINEER_REVIEW, DETERMINED_PARTIAL, DETERMINED_FULL, REJECTED, REFERRED_TO_DAB, SETTLED
+  justification               String    @db.Text
+  contemporaryRecords         String?   @db.Text // Diary references, weather station logs, photos
+  
+  engineerDeterminationRef    String?
+  engineerDeterminationNotes  String?   @db.Text
+
+  leadClaimEngineer           String    @default("Senior Claims & Contracts Specialist")
+  approvedBy                  String    @default("Project Director & Legal Counsel")
+
+  costs                       ContractClaimCostItem[]
+
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([contractId])
+  @@index([projectId])
+  @@index([claimCategory])
+  @@index([status])
+}
+
+model ContractClaimCostItem {
+  id              String        @id @default(uuid())
+  claimId         String
+  claim           ContractClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  costCategory    String        // IDLING_EQUIPMENT, EXTENDED_PRELIMINARIES, SITE_OVERHEAD, MATERIAL_PRICE_INCREASE, DIRECT_LABOR_STANDBY, FINANCING_CHARGES
+  description     String        // Detail
+  quantity        Decimal       @db.Decimal(10, 2)
+  unit            String        // Hours, Days, Month, Lump Sum
+  unitRate        Decimal       @db.Decimal(12, 2)
+  claimedTotal    Decimal       @db.Decimal(15, 2)
+  approvedTotal   Decimal       @default(0.0) @db.Decimal(15, 2)
+  remarks         String?
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([claimId])
+  @@index([costCategory])
+}
+
 
 
 

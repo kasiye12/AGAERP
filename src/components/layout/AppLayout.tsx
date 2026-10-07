@@ -70,6 +70,7 @@ const navigationGroups = [
       { name: 'Bids & Tendering', href: '/contracts/bids', icon: Briefcase },
       { name: 'Contract Admin', href: '/contracts', icon: FileText },
       { name: 'Bank Guarantees & Bonds (BG-01)', href: '/contracts/guarantees', icon: Landmark },
+      { name: 'Claims & EOT (FIDIC 20.1)', href: '/contracts/claims', icon: Gavel },
       { name: 'Interim Certificates (OF-060)', href: '/contracts/certificates', icon: Award },
       { name: 'Subcontractor Retention (FIDIC)', href: '/contracts/retention', icon: ShieldCheck },
       { name: 'Advance Recovery & APG (14.2)', href: '/contracts/advance', icon: DollarSign },
