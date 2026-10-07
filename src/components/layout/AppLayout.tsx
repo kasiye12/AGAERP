@@ -67,6 +67,7 @@ const navigationGroups = [
     items: [
       { name: 'Project Admin', href: '/projects', icon: HardHat },
       { name: 'Site Daily Diary (OF-028)', href: '/projects/diary', icon: ClipboardCheck },
+      { name: 'Site Quality & Lab Tests (QC-01)', href: '/projects/quality', icon: CheckCircle2 },
       { name: 'Bids & Tendering', href: '/contracts/bids', icon: Briefcase },
       { name: 'Contract Admin', href: '/contracts', icon: FileText },
       { name: 'Bank Guarantees & Bonds (BG-01)', href: '/contracts/guarantees', icon: Landmark },

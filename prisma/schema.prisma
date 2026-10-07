@@ -780,15 +780,49 @@ model ProgressReport {
 }
 
 model QualityInspection {
-  id             String   @id @default(uuid())
-  inspectionType String // MATERIAL_INSPECTION, CONCRETE_CUBE, PRE_CONCRETE
-  date           DateTime
-  inspector      String
-  result         String // PASS, FAIL, REWORK
-  remarks        String?
+  id                      String    @id @default(uuid())
+  inspectionNo            String?   @unique // e.g. QC-2026-0001 or RFI-MODJO-089
+  formCode                String    @default("MODEL QC-01")
+  docRef                  String    @default("OF/TNT/QC/071")
+  issueNo                 String    @default("02 • 2026")
 
-  projectId String
-  project   Project @relation(fields: [projectId], references: [id])
+  inspectionType          String    // MATERIAL_INSPECTION, CONCRETE_CUBE, PRE_CONCRETE, COMPACTION_TEST, ASPHALT_MARSHALL
+  date                    DateTime
+  dateEth                 String?   // Ethiopian date string e.g. 18/01/2017 ዓ.ም
+  inspector               String
+  result                  String    @default("PASS") // PASS, FAIL, REWORK, CONDITIONAL_PASS
+  remarks                 String?   @db.Text
+
+  // Engineering & Lab Specifics
+  rfiNumber               String?   // Request for Inspection (RFI) No
+  chainageLocation        String?   // Chainage station e.g. Km 14+350 to Km 15+100 RHS
+  structureElement        String?   // Bridge Deck, Subbase, Retaining Wall
+  targetSpecification     String?   // C-25 Concrete (fc >= 25 MPa @ 28d), 98% MDD Compaction
+  measuredValue           Decimal?  @db.Decimal(10, 2) // Test outcome value (MPa, %, kN)
+  slumpMm                 Decimal?  @db.Decimal(6, 2) // Slump in mm
+  sampleAgeDays           Int?      // 7, 14, 28 days
+
+  // Joint Consultant Sign-off & Non-Conformance (NCR)
+  supervisingConsultant   String?   // Consulting Engineering Firm
+  consultantEngineerName  String?   // Materials Engineer name
+  consultantApprovalDate  DateTime?
+  ncrIssued               Boolean   @default(false)
+  ncrNumber               String?   // Non-Conformance Report reference
+  ncrResolution           String?   @db.Text
+
+  qaQcManager             String    @default("Quality Assurance & QC Directorate")
+  siteEngineer            String?
+
+  projectId               String
+  project                 Project   @relation(fields: [projectId], references: [id])
+
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @default(now()) @updatedAt
+
+  @@index([projectId])
+  @@index([inspectionType])
+  @@index([result])
+  @@index([date])
 }
 
 model ProjectClosure {
