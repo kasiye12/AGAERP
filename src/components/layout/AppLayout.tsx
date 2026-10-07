@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
+import { filterNavigationGroups, getUserPermittedModules } from '@/lib/rbac';
 import {
   LayoutDashboard,
   Briefcase,
@@ -60,6 +61,7 @@ const navigationGroups = [
       { name: 'Alerts & Monitoring', href: '/notifications', icon: Bell },
       { name: 'Business Intelligence', href: '/analytics', icon: LineChart },
       { name: 'Enterprise Reports', href: '/reports', icon: FileText },
+      { name: 'Help & User Guide', href: '/help', icon: HelpCircle },
     ]
   },
   {
@@ -171,9 +173,7 @@ const navigationGroups = [
       { name: 'Audit & Supervision', href: '/audit', icon: ShieldAlert },
       { name: 'System Settings', href: '/settings', icon: Settings },
       { name: 'Audit Logs', href: '/settings/audit-logs', icon: FileText },
-      { name: 'Document Integrity Ledger', href: '/verify', icon: ShieldCheck },
       { name: 'Developer API', href: '/developers/api', icon: Code2 },
-      { name: 'Help Center', href: '/help', icon: HelpCircle },
     ]
   }
 ];
@@ -247,6 +247,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { data: session } = useSession();
 
+  const userPermittedModules = useMemo(
+    () => getUserPermittedModules(session?.user),
+    [session?.user]
+  );
+
+  const filteredGroups = useMemo(
+    () => filterNavigationGroups(navigationGroups, session?.user),
+    [session?.user]
+  );
+
   // Do not render shell for login page
   if (pathname === '/login') {
     return <>{children}</>;
@@ -300,16 +310,26 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
         {/* Navigation Group Items */}
         <div className="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar">
-          {navigationGroups.map((group) => (
+          {filteredGroups.map((group) => (
             <NavGroup key={group.title} group={group} pathname={pathname} />
           ))}
+          {filteredGroups.length === 0 && (
+            <div className="p-4 text-center text-xs text-slate-500 italic">
+              Loading authorized modules...
+            </div>
+          )}
         </div>
 
         {/* Sidebar Footer User Profile Snippet */}
         {session?.user && (
           <div className="p-3 m-2 rounded-2xl bg-slate-900/90 border border-slate-800/80">
             <Link
-              href="/settings/users"
+              href={
+                (session.user as any).roleCode === "ROLE_SYS_ADMIN" ||
+                (session.user as any).role?.toLowerCase().includes("administrator")
+                  ? "/settings/users"
+                  : "/"
+              }
               className="flex items-center gap-2.5 group transition-colors"
             >
               <div className="relative">
@@ -327,6 +347,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     {(session.user as any).role || 'Staff'}
                   </span>
                   <span className="text-[9px] text-emerald-400 font-mono">• Online</span>
+                </div>
+                {/* Role-Based Clearance Tag */}
+                <div className="mt-1 flex items-center gap-1 text-[9px] text-slate-400 font-mono">
+                  <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-bold border border-slate-700/60">
+                    {(session.user as any).roleCode === "ROLE_SYS_ADMIN" ||
+                    (session.user as any).role?.toLowerCase().includes("administrator")
+                      ? "FULL ACCESS"
+                      : `${userPermittedModules.length} MODULES`}
+                  </span>
+                  <span className="truncate text-slate-500">
+                    {(session.user as any).roleCode === "ROLE_SYS_ADMIN"
+                      ? "Admin"
+                      : "RBAC Active"}
+                  </span>
                 </div>
               </div>
             </Link>
