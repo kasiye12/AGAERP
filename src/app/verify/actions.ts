@@ -539,5 +539,57 @@ export async function verifyDocumentReference(
     };
   }
 
+  // 13. Search SiteInstruction (Form Model SI-01 / FIDIC Cl. 3.3 / OF/TNT/CON/048)
+  const siteInstruction = await prisma.siteInstruction.findFirst({
+    where: {
+      OR: [
+        { instructionNo: { equals: clean, mode: "insensitive" } },
+        { id: clean },
+      ],
+    },
+    include: {
+      project: { select: { name: true, code: true } },
+      contract: { select: { contractNo: true, title: true } },
+    },
+  });
+
+  if (siteInstruction) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: siteInstruction.instructionNo,
+      documentType: "MODEL_SI_01",
+      title: `Site Instruction • ${siteInstruction.title}`,
+      department: "PROJECT_OPERATIONS",
+      issueDate: siteInstruction.issuanceDate,
+      projectId: siteInstruction.projectId,
+      totalValuation: Number(siteInstruction.estimatedCostImpact || 0),
+    });
+
+    return {
+      found: true,
+      documentType:
+        "FORM MODEL SI-01 (OF/TNT/CON/048) - FIDIC CL. 3.3 ENGINEER'S SITE INSTRUCTION",
+      referenceNumber: siteInstruction.instructionNo,
+      title: `${siteInstruction.title} (${siteInstruction.instructionType.replace(/_/g, " ")})`,
+      projectName: siteInstruction.project?.name || siteInstruction.contract?.title,
+      projectCode: siteInstruction.project?.code || siteInstruction.contract?.contractNo,
+      department: "Projects & Site Engineering Operations",
+      issueDate: siteInstruction.issuanceDate.toISOString(),
+      dateEth: siteInstruction.issuanceDateEth,
+      status: siteInstruction.status,
+      totalValuation: Number(siteInstruction.estimatedCostImpact || 0),
+      signatories: [
+        `Issuing Engineer: ${siteInstruction.issuingEngineer}`,
+        `Supervising Firm: ${siteInstruction.supervisingFirm}`,
+        `Contractor PM: ${siteInstruction.contractorRepresentative}`,
+        `QA/QC Lead: ${siteInstruction.qaQcInspector || "TNT QA/QC Inspector"}`,
+        `Commercial QS: ${siteInstruction.commercialQsReviewer || "TNT Commercial QS"}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: siteInstruction.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Location: ${siteInstruction.locationChainage} • Element: ${siteInstruction.structureElement} • Priority: ${siteInstruction.priority} • Est Cost: ETB ${Number(siteInstruction.estimatedCostImpact || 0).toLocaleString()} • Est Delay: ${siteInstruction.estimatedDelayDays || 0}d • Oral Confirmation: ${siteInstruction.isOralConfirmation ? "YES (Cl. 3.3)" : "NO"} • Linked VO: ${siteInstruction.linkedVariationOrderRef || "None"} • Linked Claim: ${siteInstruction.linkedClaimRef || "None"}`,
+    };
+  }
+
   return { found: false, query: clean };
 }

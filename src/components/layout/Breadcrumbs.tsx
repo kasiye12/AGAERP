@@ -49,6 +49,7 @@ const ROUTE_DIRECTORY: Record<
   // Projects & Site Operations
   "projects": { label: "Projects Directory", amharic: "የፕሮጀክቶች መዝገብ", icon: HardHat },
   "projects/diary": { label: "Site Daily Diary (OF-028)", amharic: "የሳይት ዕለታዊ ማስታወሻ", parentHref: "/projects", parentLabel: "Projects" },
+  "projects/instructions": { label: "Site Instructions (SI-01)", amharic: "የሳይት ትዕዛዝ መዝገብ", parentHref: "/projects", parentLabel: "Projects" },
   "projects/quality": { label: "Quality & Lab Tests (QC-01)", amharic: "የጥራትና ላብራቶሪ ምርመራ", parentHref: "/projects", parentLabel: "Projects" },
   "projects/measurements": { label: "Joint Measurements (MS-01)", amharic: "የጋራ ልኬት ሰነድ", parentHref: "/projects", parentLabel: "Projects" },
 

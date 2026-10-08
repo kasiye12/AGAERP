@@ -28,6 +28,7 @@ import {
   ChevronRight,
   Wallet,
   ClipboardCheck,
+  FileCheck2,
   Building2,
   HardHat,
   Bell,
@@ -76,6 +77,7 @@ const navigationGroups: NavGroupDef[] = [
     items: [
       { name: 'Projects Directory', href: '/projects', icon: HardHat, amharic: 'የፕሮጀክቶች መዝገብ' },
       { name: 'Site Daily Diary', href: '/projects/diary', icon: ClipboardCheck, badge: 'OF-028', amharic: 'የሳይት ዕለታዊ ማስታወሻ' },
+      { name: 'Site Instructions (SI)', href: '/projects/instructions', icon: FileCheck2, badge: 'SI-01', amharic: 'የሳይት ትዕዛዝ መዝገብ' },
       { name: 'Site Quality & Lab Tests', href: '/projects/quality', icon: CheckCircle2, badge: 'QC-01', amharic: 'የጥራትና ላብራቶሪ ምርመራ' },
       { name: 'Joint Site Measurements', href: '/projects/measurements', icon: Calculator, badge: 'MS-01', amharic: 'የጋራ ልኬት ሰነድ' },
     ]

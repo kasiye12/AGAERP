@@ -2147,5 +2147,70 @@ export const CreateDisputeAdjudicationSchema = z.object({
   adjudicatorSignatory: optionalString.default("Eng. Zewdu Mekonnen (DAB Board Chairman / Chartered Arbitrator)"),
 });
 
+// -------------------------------------------------------------
+// Domain Schemas: Site Instructions & Directives (FIDIC Cl. 3.3 / SI-01)
+// -------------------------------------------------------------
+export const CreateSiteInstructionSchema = z.object({
+  projectId: stringNonEmpty("Project ID"),
+  contractId: optionalString,
+
+  instructionNo: optionalString,
+  formCode: optionalString.default("MODEL SI-01"),
+  docRef: optionalString.default("OF/TNT/CON/048"),
+  issueNo: optionalString.default("01 • 2026"),
+
+  title: stringNonEmpty("Instruction Subject / Title"),
+  instructionType: z.enum([
+    "TECHNICAL_MODIFICATION",
+    "WORK_SUSPENSION",
+    "VARIATION_DIRECTIVE",
+    "DEFECT_RECTIFICATION",
+    "URGENT_SAFETY_HSE",
+    "METHOD_STATEMENT_REVISION",
+  ]).default("TECHNICAL_MODIFICATION"),
+  priority: z.enum(["NORMAL", "HIGH", "URGENT_IMMEDIATE"]).default("NORMAL"),
+
+  issuanceDate: validDateString("Issuance Date"),
+  issuanceDateEth: optionalString,
+  complianceDeadline: optionalDateString("Compliance Target Date"),
+  statutoryConfirmation2Day: optionalDateString("2-Day Confirmation Deadline"),
+  isOralConfirmation: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(false),
+
+  locationChainage: stringNonEmpty("Location / Chainage Station"),
+  structureElement: stringNonEmpty("Structure Element / Work Item"),
+  drawingReferences: optionalString,
+  instructionDetails: stringNonEmpty("Instruction Details / Scope of Directive"),
+
+  costImpactType: z.enum([
+    "NO_COST_IMPACT",
+    "POTENTIAL_ADDITIONAL_COST",
+    "POTENTIAL_COST_SAVINGS",
+    "ASSESSMENT_PENDING",
+  ]).default("ASSESSMENT_PENDING"),
+  estimatedCostImpact: numberCoerce("Estimated Cost Impact (ETB)", 0),
+
+  timeImpactType: z.enum([
+    "NO_TIME_IMPACT",
+    "CRITICAL_PATH_DELAY",
+    "TIME_SAVINGS",
+    "ASSESSMENT_PENDING",
+  ]).default("ASSESSMENT_PENDING"),
+  estimatedDelayDays: numberCoerce("Estimated Delay Days", 0),
+
+  status: optionalString.default("ISSUED"),
+  linkedVariationOrderRef: optionalString,
+  linkedClaimRef: optionalString,
+
+  issuingEngineer: optionalString.default("Eng. Fikru Haile (Resident Engineer / Consultant)"),
+  supervisingFirm: optionalString.default("Associated Engineering Consultants (AEC)"),
+  contractorRepresentative: optionalString.default("Eng. Dawit Tadesse (TNT Project Manager)"),
+  qaQcInspector: optionalString.default("Eng. Yared Tesfaye (TNT Lead QA/QC Engineer)"),
+  commercialQsReviewer: optionalString.default("Ato Solomon Kebede (TNT Senior Commercial QS)"),
+
+  acknowledgmentRemarks: optionalString,
+  completionNotes: optionalString,
+});
+
+
 
 

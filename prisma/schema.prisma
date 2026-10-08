@@ -150,6 +150,7 @@ model Project {
   performanceCertificates     PerformanceCertificate[]
   finalPaymentCertificates    FinalPaymentCertificate[]
   disputeAdjudications        DisputeAdjudication[]
+  siteInstructions            SiteInstruction[]
 }
 
 model ProjectPhase {
@@ -294,6 +295,7 @@ model Contract {
   performanceCertificates PerformanceCertificate[]
   finalPaymentCertificates FinalPaymentCertificate[]
   disputeAdjudications  DisputeAdjudication[]
+  siteInstructions      SiteInstruction[]
 }
 
 model VariationOrder {
@@ -4293,6 +4295,80 @@ model DisputeAdjudication {
   @@index([status])
   @@index([disputeType])
 }
+
+// ==========================================
+// MODULE 37: SITE INSTRUCTIONS & ENGINEER DIRECTIVES (FIDIC CL. 3.3 / MODEL SI-01 / OF/TNT/CON/048)
+// ==========================================
+model SiteInstruction {
+  id                          String    @id @default(uuid())
+  instructionNo               String    @unique // e.g. SI-2026-INST-0001
+  formCode                    String    @default("MODEL SI-01")
+  docRef                      String    @default("OF/TNT/CON/048")
+  issueNo                     String    @default("01 • 2026")
+
+  title                       String    // Subject/Title of Site Instruction
+  instructionType             String    // TECHNICAL_MODIFICATION, WORK_SUSPENSION, VARIATION_DIRECTIVE, DEFECT_RECTIFICATION, URGENT_SAFETY_HSE, METHOD_STATEMENT_REVISION
+  priority                    String    @default("NORMAL") // NORMAL, HIGH, URGENT_IMMEDIATE
+
+  issuanceDate                DateTime  @default(now())
+  issuanceDateEth             String?   // Ethiopian calendar date e.g. "መስከረም 27, 2018"
+  complianceDeadline          DateTime? // Expected execution/rectification deadline
+  statutoryConfirmation2Day  DateTime? // FIDIC Cl. 3.3 oral instruction written confirmation deadline
+  isOralConfirmation         Boolean   @default(false) // Whether instruction originated orally
+
+  locationChainage            String    // Station/Location, e.g. "Km 14+250 - Km 14+600 / Pier P2"
+  structureElement            String    // Structure, e.g. "Deck Slab Reinforcement", "Box Culvert Outfall"
+  drawingReferences           String?   // Referenced drawings / technical specifications
+  instructionDetails          String    @db.Text // Full contractual text of the instruction
+
+  // Impact Assessment Matrix
+  costImpactType              String    @default("ASSESSMENT_PENDING") // NO_COST_IMPACT, POTENTIAL_ADDITIONAL_COST, POTENTIAL_COST_SAVINGS, ASSESSMENT_PENDING
+  estimatedCostImpact         Decimal?  @default(0.0) @db.Decimal(15, 2)
+  timeImpactType              String    @default("ASSESSMENT_PENDING") // NO_TIME_IMPACT, CRITICAL_PATH_DELAY, TIME_SAVINGS, ASSESSMENT_PENDING
+  estimatedDelayDays          Int?      @default(0)
+
+  // Status & Downstream Workflow Tracking
+  status                      String    @default("ISSUED")
+  // ISSUED, ACKNOWLEDGED, IN_PROGRESS, COMPLETED_INSPECTED, REFERRED_TO_VARIATION, REFERRED_TO_CLAIM, DISPUTED_CANCELLED
+
+  linkedVariationOrderRef     String?   // Downstream VO reference if variation issued
+  linkedClaimRef              String?   // Downstream Cl. 20.1 Claim reference if claim notified
+
+  // Multi-tier Professional Signatories
+  issuingEngineer             String    @default("Eng. Fikru Haile (Resident Engineer / Consultant)")
+  supervisingFirm             String    @default("Associated Engineering Consultants (AEC)")
+  contractorRepresentative    String    @default("Eng. Dawit Tadesse (TNT Project Manager)")
+  qaQcInspector               String?   @default("Eng. Yared Tesfaye (TNT Lead QA/QC Engineer)")
+  commercialQsReviewer        String?   @default("Ato Solomon Kebede (TNT Senior Commercial QS)")
+
+  // Acknowledgment & Close-out
+  acknowledgedAt              DateTime?
+  acknowledgmentRemarks       String?
+  completionNotes             String?
+  inspectedAt                 DateTime?
+  inspectedBy                 String?
+
+  // Cryptographic Security
+  securityHash                String?
+  securityLevel               String    @default("RESTRICTED")
+
+  // Relations
+  projectId                   String
+  project                     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  contractId                  String?
+  contract                    Contract? @relation(fields: [contractId], references: [id])
+
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([contractId])
+  @@index([status])
+  @@index([instructionType])
+  @@index([priority])
+}
+
 
 
 
