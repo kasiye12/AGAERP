@@ -2211,6 +2211,164 @@ export const CreateSiteInstructionSchema = z.object({
   completionNotes: optionalString,
 });
 
+// -------------------------------------------------------------
+// Domain Schemas: Subcontract Agreements (Model SUB-01 / OF/TNT/CON/065)
+// Fulfills PA-SQA-001 through PA-SQA-006 & CA-CA-015
+// -------------------------------------------------------------
+
+export const CreateSubcontractAgreementSchema = z.object({
+  projectId: stringNonEmpty("Associated Project"),
+  subContractorId: stringNonEmpty("Selected Subcontractor"),
+  contractId: optionalString,
+  agreementNo: optionalString,
+  title: stringNonEmpty("Subcontract Scope & Title"),
+  tradeCategory: z.enum([
+    "EARTHWORKS_EXCAVATION",
+    "REINFORCED_CONCRETE",
+    "ASPHALT_SURFACING",
+    "STRUCTURAL_STEEL",
+    "ELECTRICAL_MEP",
+    "FINISHING_MASONRY",
+  ]).default("REINFORCED_CONCRETE"),
+  scopeOfWork: stringNonEmpty("Detailed Scope of Subcontract Works"),
+  locationChainage: optionalString,
+  agreementDate: validDateString("Agreement Date"),
+  commencedDate: optionalDateString("Commencement Date"),
+  completionDeadline: validDateString("Completion Deadline"),
+  contractSum: positiveNumberCoerce("Agreed Contract Sum (ETB)"),
+  advancePaymentPercent: numberCoerce("Advance Payment %", 15).default(15.0),
+  advancePaymentSum: optionalNumberCoerce("Advance Payment Amount (ETB)", 0).default(0),
+  advanceGuaranteeRef: optionalString,
+  retentionPercent: numberCoerce("Retention Guarantee %", 5).default(5.0),
+  defectsLiabilityMonths: numberCoerce("Defects Liability (Months)", 12).default(12),
+  performanceBondPercent: numberCoerce("Performance Bond %", 10).default(10.0),
+  liquidatedDamagesPerDay: numberCoerce("Daily Delay Penalty (ETB)", 5000).default(5000),
+  disputeResolutionMode: z.enum(["DAB_FIDIC_SUB", "ARBITRATION_EIC", "AMICABLE_SETTLEMENT"]).default("DAB_FIDIC_SUB"),
+  managingDirectorSign: optionalString.default("Ato Tibebe Zerihun (Managing Director)"),
+  commercialDirectorSign: optionalString.default("Eng. Dawit Tadesse (TNT Commercial Director)"),
+  subcontractorDirectorSign: optionalString.default("Authorized Subcontractor Managing Director"),
+  residentEngineerWitness: optionalString.default("Eng. Fikru Haile (Resident Engineer Witness)"),
+  remarks: optionalString,
+});
+
+export const CreateSubcontractRateScheduleSchema = z.object({
+  agreementId: stringNonEmpty("Subcontract Agreement ID"),
+  itemNo: stringNonEmpty("Item / Sr. No"),
+  workDescription: stringNonEmpty("Work Description"),
+  scopeOfWork: optionalString,
+  unit: stringNonEmpty("Unit of Measure"),
+  unitRate: positiveNumberCoerce("Unit Rate in ETB"),
+  estimatedQuantity: positiveNumberCoerce("Estimated Quantity"),
+  remarks: optionalString,
+});
+
+export const CreateSubcontractTakeOffSchema = z.object({
+  agreementId: stringNonEmpty("Subcontract Agreement ID"),
+  sheetNo: stringNonEmpty("Take-off Sheet No"),
+  description: stringNonEmpty("Measurement Item Description"),
+  locationChainage: optionalString,
+  structureElement: optionalString,
+  length: positiveNumberCoerce("Length (L) in meters"),
+  width: positiveNumberCoerce("Width (W) in meters"),
+  height: positiveNumberCoerce("Height (H) in meters"),
+  unit: optionalString.default("m3"),
+  boqRef: optionalString,
+  verifiedBy: optionalString.default("Eng. Yared Tesfaye (Field Quantity Surveyor)"),
+});
+
+export const CreateSubcontractEvaluationSchema = z.object({
+  agreementId: stringNonEmpty("Subcontract Agreement ID"),
+  evalPeriod: stringNonEmpty("Evaluation Period"),
+  outputRating: numberCoerce("Output Rating (1-5)", 4).default(4),
+  qualityRating: numberCoerce("Quality Rating (1-5)", 4).default(4),
+  manpowerAdequacy: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(true),
+  manpowerRating: numberCoerce("Manpower Rating (1-5)", 4).default(4),
+  honestyRating: numberCoerce("Honesty Rating (1-5)", 5).default(5),
+  supervisionRating: numberCoerce("Supervision Rating (1-5)", 4).default(4),
+  taxComplianceType: z.enum(["VAT_REGISTERED", "TOT_2_PERCENT", "TOT_10_PERCENT", "EXEMPT"]).default("VAT_REGISTERED"),
+  evaluatedBy: optionalString.default("Eng. Dawit Tadesse (Project Manager)"),
+  approvedBy: optionalString.default("Eng. Fikru Haile (Supervising Engineer)"),
+  remarks: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Material & Asset Disposal (Model MD-01 / OF/TNT/MAT/035)
+// Fulfills MM-MD-001 through MM-MD-012, EA-EDP-001 to EA-EDP-003, FA-AD-001 to FA-AD-004
+// -------------------------------------------------------------
+
+export const CreateDisposalRecordSchema = z.object({
+  itemCategory: z.enum(["CONSUMABLE_MATERIAL", "FIXED_ASSET", "HEAVY_MACHINERY", "FLEET_VEHICLE"]).default("CONSUMABLE_MATERIAL"),
+  itemName: stringNonEmpty("Item Name / Description"),
+  serialOrPlateNo: optionalString,
+  materialItemId: optionalString,
+  fixedAssetId: optionalString,
+  equipmentId: optionalString,
+  vehicleId: optionalString,
+  storeId: optionalString,
+  projectId: optionalString,
+  quantity: positiveNumberCoerce("Quantity for Disposal"),
+  uom: optionalString.default("pcs"),
+  acquisitionCost: numberCoerce("Acquisition Cost (ETB)", 0).default(0),
+  bookValue: numberCoerce("Current Net Book Value (ETB)", 0).default(0),
+  conditionReason: z.enum([
+    "DAMAGED_BEYOND_REPAIR",
+    "OBSOLETE_SURPLUS",
+    "UNECONOMICAL_OPERATION",
+    "FAILED_INSPECTION",
+    "STOLEN_LOST",
+    "SCRAP_OFFCUTS",
+  ]).default("OBSOLETE_SURPLUS"),
+  disposalMethod: z.enum([
+    "PUBLIC_AUCTION_SALE",
+    "PROJECT_TRANSFER",
+    "DISCARD_SCRAP_DESTRUCTION",
+    "DONATION",
+  ]).default("PUBLIC_AUCTION_SALE"),
+  committeeRecommendation: stringNonEmpty("Disposal Committee Recommendation"),
+  committeeChairperson: optionalString.default("Ato Dereje Alemu (Disposal Committee Chair)"),
+  technicalInspector: optionalString.default("Eng. Yared Tesfaye (Chief Technical Inspector)"),
+  financeRepresentative: optionalString.default("Ato Solomon Kebede (Finance Representative)"),
+  internalAuditWitness: optionalString.default("W/ro Bethlehem Girma (Internal Audit Witness)"),
+  reservePrice: optionalNumberCoerce("Auction Reserve Price (ETB)", 0).default(0),
+  realizedSalePrice: optionalNumberCoerce("Realized Sale Price (ETB)", 0).default(0),
+  buyerName: optionalString,
+  buyerTin: optionalString,
+  remarks: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Organizational Hierarchy & Salary Scales (Model OM-01 / OM-02)
+// Fulfills HR-OM-001 through HR-OM-017
+// -------------------------------------------------------------
+
+export const CreateOrganizationUnitSchema = z.object({
+  code: stringNonEmpty("Unit Code"),
+  name: stringNonEmpty("Unit English Name"),
+  nameAmharic: stringNonEmpty("Unit Amharic Name"),
+  unitType: z.enum(["BOARD", "EXECUTIVE_OFFICE", "DIVISION", "DEPARTMENT", "PROJECT_SITE", "SECTION"]).default("DEPARTMENT"),
+  parentId: optionalString,
+  headPosition: stringNonEmpty("Head Position / Title"),
+  headEmployeeName: optionalString,
+  totalStaffCount: optionalNumberCoerce("Staff Count", 0).default(0),
+  description: optionalString,
+});
+
+export const CreateSalaryGradeScaleSchema = z.object({
+  gradeCode: stringNonEmpty("Grade Code"),
+  gradeName: stringNonEmpty("Grade Name"),
+  gradeNameAmharic: stringNonEmpty("Grade Amharic Name"),
+  minimumSalary: positiveNumberCoerce("Minimum Salary (ETB)"),
+  midpointSalary: positiveNumberCoerce("Midpoint Salary (ETB)"),
+  maximumSalary: positiveNumberCoerce("Maximum Salary (ETB)"),
+  transportAllowance: optionalNumberCoerce("Transport Allowance (ETB)", 0).default(0),
+  housingAllowance: optionalNumberCoerce("Housing Allowance (ETB)", 0).default(0),
+  communicationAllowance: optionalNumberCoerce("Communication Allowance (ETB)", 0).default(0),
+  minExperienceYears: optionalNumberCoerce("Minimum Years Experience", 0).default(0),
+  minimumEducation: stringNonEmpty("Minimum Education Required"),
+  competencyProfile: optionalString,
+});
+
+
 
 
 

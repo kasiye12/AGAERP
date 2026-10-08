@@ -56,6 +56,7 @@ const ROUTE_DIRECTORY: Record<
   // Contracts & Commercial (FIDIC)
   "contracts": { label: "Contracts Administration", amharic: "የኮንትራት አስተዳደር", icon: FileText },
   "contracts/bids": { label: "Tenders & Bidding", amharic: "ጨረታዎችና ግምገማ", parentHref: "/contracts", parentLabel: "Contracts" },
+  "contracts/subcontracts": { label: "Subcontract Agreements (SUB-01)", amharic: "የንዑስ ተቋራጮች ውል", parentHref: "/contracts", parentLabel: "Contracts" },
   "contracts/guarantees": { label: "Bank Guarantees & Bonds (BG-01)", amharic: "የባንክ ዋስትናዎች", parentHref: "/contracts", parentLabel: "Contracts" },
   "contracts/claims": { label: "Contractor Claims & EOT (Cl. 20.1)", amharic: "የተጨማሪ ጊዜና ክፍያ ጥያቄዎች", parentHref: "/contracts", parentLabel: "Contracts" },
   "contracts/disputes": { label: "Disputes & DAB (Cl. 20.4)", amharic: "የሙግትና ዳኝነት ቦርድ (DAB-01)", parentHref: "/contracts", parentLabel: "Contracts" },
@@ -89,6 +90,7 @@ const ROUTE_DIRECTORY: Record<
   "materials": { label: "Material Catalog", amharic: "የእቃዎች ዝርዝር", icon: Package },
   "materials/requests": { label: "Material Requisitions (MR/SR)", amharic: "የሳይት እቃ መጠየቂያ", parentHref: "/materials", parentLabel: "Materials" },
   "materials/inventory": { label: "Central Store & Inventory", amharic: "የእቃ ግምጃ ቤት መዝገብ", parentHref: "/materials", parentLabel: "Materials" },
+  "materials/disposal": { label: "Material & Asset Disposal (MD-01)", amharic: "የተወገዱ እቃዎች መዝገብ", parentHref: "/materials", parentLabel: "Materials" },
   "materials/deliveries": { label: "Daily Deliveries (OF-033)", amharic: "ዕለታዊ ገቢ እቃዎች", parentHref: "/materials", parentLabel: "Materials" },
   "procurement/requisitions": { label: "Purchase Requisitions (PR)", amharic: "የግዢ መጠየቂያ" },
   "procurement/quotations": { label: "Quotations & RFQ Analysis", amharic: "የዋጋ ማወዳደሪያ" },
@@ -108,6 +110,7 @@ const ROUTE_DIRECTORY: Record<
 
   // Human Resources
   "hr": { label: "Workforce Operations", amharic: "የሰው ኃይል አስተዳደር", icon: Users },
+  "hr/organization": { label: "Organization & Grade Bands (OM-01)", amharic: "ድርጅታዊ መዋቅርና እርከን", parentHref: "/hr", parentLabel: "HR" },
   "hr/directory": { label: "Employee Directory", amharic: "የሰራተኞች ማውጫ", parentHref: "/hr", parentLabel: "HR" },
   "hr/actions": { label: "Personnel Actions & Mobility", amharic: "የሰራተኞች ዝውውር", parentHref: "/hr", parentLabel: "HR" },
   "hr/timesheet": { label: "Timesheet & Attendance", amharic: "የስራ ሰዓትና አቴንዳንስ", parentHref: "/hr", parentLabel: "HR" },

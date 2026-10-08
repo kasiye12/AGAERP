@@ -254,6 +254,7 @@ const ROUTE_RULES: RouteRule[] = [
   { path: "/materials/inventory", requiredModule: "WAREHOUSE" },
   { path: "/materials/deliveries", requiredModule: "WAREHOUSE" },
   { path: "/materials/requests", requiredModule: "WAREHOUSE_OR_PRC_OR_PMO" },
+  { path: "/materials/disposal", requiredModule: "WAREHOUSE_OR_PRC" },
   { path: "/materials", exact: true, requiredModule: "WAREHOUSE_OR_PRC" },
   { path: "/procurement", requiredModule: "PROCUREMENT" },
   { path: "/import-export", requiredModule: "PROCUREMENT" },

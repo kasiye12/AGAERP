@@ -151,6 +151,8 @@ model Project {
   finalPaymentCertificates    FinalPaymentCertificate[]
   disputeAdjudications        DisputeAdjudication[]
   siteInstructions            SiteInstruction[]
+  subcontractAgreements       SubcontractAgreement[]
+  disposalRecords             DisposalRecord[]
 }
 
 model ProjectPhase {
@@ -190,6 +192,7 @@ model MaterialItem {
   serviceInputs            ServiceInput[]
   purchaseRequisitionItems PurchaseRequisitionItem[]
   quotationItems           QuotationItem[]
+  disposalRecords          DisposalRecord[]
 }
 
 model Inventory {
@@ -213,6 +216,7 @@ model Store {
 
   inventory Inventory[]
   inventoryTransactions InventoryTransaction[]
+  disposalRecords       DisposalRecord[]
 }
 
 model MaterialRequest {
@@ -296,6 +300,7 @@ model Contract {
   finalPaymentCertificates FinalPaymentCertificate[]
   disputeAdjudications  DisputeAdjudication[]
   siteInstructions      SiteInstruction[]
+  subcontractAgreements SubcontractAgreement[]
 }
 
 model VariationOrder {
@@ -717,6 +722,7 @@ model Equipment {
   maintenanceReqs    MaintenanceRequisition[]
   externalOrders     ExternalRepairOrder[]
   fuelDispenseLogs   FuelDispenseLog[]
+  disposalRecords    DisposalRecord[]
 }
 
 model EquipmentDeployment {
@@ -847,6 +853,7 @@ model FixedAsset {
 
   equipmentId String?    @unique
   equipment   Equipment? @relation(fields: [equipmentId], references: [id])
+  disposalRecords DisposalRecord[]
 }
 
 // ==========================================
@@ -908,6 +915,7 @@ model Vehicle {
 
   trips    TripLog[]
   jobCards JobCard[]
+  disposalRecords DisposalRecord[]
 }
 
 model Driver {
@@ -1052,6 +1060,7 @@ model SubContractor {
   variationOrders     SubcontractorVariationOrder[]
   finalAccounts       SubcontractorFinalAccount[]
   measurementSheets   SiteMeasurementSheet[]
+  agreements          SubcontractAgreement[]
 }
 
 model PaymentCertificate {
@@ -4368,6 +4377,274 @@ model SiteInstruction {
   @@index([instructionType])
   @@index([priority])
 }
+
+// ==========================================
+// FORM MODEL SUB-01: SUBCONTRACT AGREEMENT CONTRACTS & TRADE PARTNER ADMINISTRATION
+// Standard Form OF/TNT/CON/065 • FIDIC Conditions of Subcontract for Construction (2011)
+// Fulfills PA-SQA-001 through PA-SQA-006 & CA-CA-015
+// ==========================================
+model SubcontractAgreement {
+  id                        String    @id @default(uuid())
+  agreementNo               String    @unique // e.g. "SUB-2026-AGR-0001"
+  formCode                  String    @default("MODEL SUB-01")
+  docRef                    String    @default("OF/TNT/CON/065")
+  issueNo                   String    @default("01 • 2026")
+
+  title                     String    // Subject/Title of Subcontract Agreement
+  subContractorId           String
+  subcontractor             SubContractor @relation(fields: [subContractorId], references: [id], onDelete: Cascade)
+  projectId                 String
+  project                   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contractId                String?
+  contract                  Contract? @relation(fields: [contractId], references: [id])
+
+  tradeCategory             String    // "EARTHWORKS_EXCAVATION", "REINFORCED_CONCRETE", "ASPHALT_SURFACING", "STRUCTURAL_STEEL", "ELECTRICAL_MEP", "FINISHING_MASONRY"
+  scopeOfWork               String    @db.Text
+  locationChainage          String?   // Location or Station on site
+  agreementDate             DateTime  @default(now())
+  commencedDate             DateTime?
+  completionDeadline        DateTime
+
+  // Financial & Commercial Terms
+  contractSum               Decimal   @db.Decimal(15, 2) // Agreed Subcontract Sum in ETB
+  advancePaymentPercent     Decimal   @default(15.00) @db.Decimal(5, 2) // Typically 10-15% Advance
+  advancePaymentSum         Decimal   @default(0) @db.Decimal(15, 2)
+  advanceGuaranteeRef       String?   // CPO or Bank Guarantee Ref
+  retentionPercent          Decimal   @default(5.00) @db.Decimal(5, 2) // Statutory 5% FIDIC Retention
+  defectsLiabilityMonths    Int       @default(12) // DNP Warranty (12 months)
+  performanceBondPercent    Decimal   @default(10.00) @db.Decimal(5, 2) // 10% Performance Bond
+  liquidatedDamagesPerDay   Decimal   @default(5000.00) @db.Decimal(12, 2) // Daily delay penalty (ETB)
+  disputeResolutionMode     String    @default("DAB_FIDIC_SUB") // DAB_FIDIC_SUB, ARBITRATION_EIC, AMICABLE_SETTLEMENT
+
+  // Status & Governance
+  status                    String    @default("APPROVED_ACTIVE") // DRAFT, SUBMITTED, COMMERCIAL_REVIEW, APPROVED_ACTIVE, SUSPENDED, CLOSED_COMPLETED
+
+  // Tri-party Signatories
+  managingDirectorSign      String?   @default("Ato Tibebe Zerihun (Managing Director)")
+  commercialDirectorSign    String?   @default("Eng. Dawit Tadesse (TNT Commercial Director)")
+  subcontractorDirectorSign String?   @default("Authorized Subcontractor Managing Director")
+  residentEngineerWitness   String?   @default("Eng. Fikru Haile (Resident Engineer Witness)")
+  signedDate                DateTime?
+
+  // Security & Tamper Evidence
+  securityHash              String?
+  securityLevel             String    @default("RESTRICTED")
+  remarks                   String?   @db.Text
+
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  rateSchedules             SubcontractRateSchedule[]
+  takeOffSheets             SubcontractTakeOff[]
+  evaluations               SubcontractPerformanceEvaluation[]
+
+  @@index([projectId])
+  @@index([subContractorId])
+  @@index([status])
+  @@index([tradeCategory])
+}
+
+model SubcontractRateSchedule {
+  id                String    @id @default(uuid())
+  agreementId       String
+  agreement         SubcontractAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  itemNo            String    // Sr.No, e.g. "1.1", "2.1"
+  workDescription   String    // Description of work
+  scopeOfWork       String?   // Scope specification
+  unit              String    // Unit (m3, ton, m2, lm, pcs)
+  unitRate          Decimal   @db.Decimal(12, 2) // Rate in ETB
+  estimatedQuantity Decimal   @db.Decimal(12, 2)
+  totalAmount       Decimal   @db.Decimal(15, 2)
+  remarks           String?
+
+  // Rate Change & Revision Controls (PA-SQA-002 & PA-SQA-004)
+  isRateRevised     Boolean   @default(false)
+  previousRate      Decimal?  @db.Decimal(12, 2)
+  rateChangeReason  String?
+  approvalStatus    String    @default("APPROVED") // PENDING_APPROVAL, APPROVED, REJECTED
+  approvedBy        String?
+  approvedAt        DateTime?
+
+  createdAt         DateTime  @default(now())
+
+  @@index([agreementId])
+  @@index([approvalStatus])
+}
+
+model SubcontractTakeOff {
+  id                String    @id @default(uuid())
+  agreementId       String
+  agreement         SubcontractAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  sheetNo           String    // e.g. "TK-001"
+  description       String    // Measurement item description
+  locationChainage  String?   // e.g. "Km 14+250 - Pier P2"
+  structureElement  String?   // e.g. "Footing Concrete", "Subbase Course"
+  length            Decimal   @db.Decimal(10, 2) // L
+  width             Decimal   @db.Decimal(10, 2) // W
+  height            Decimal   @db.Decimal(10, 2) // H
+  quantity          Decimal   @db.Decimal(12, 2) // LxWxH or total calculated quantity
+  unit              String    @default("m3")
+  boqRef            String?
+  verifiedBy        String?   @default("Eng. Yared Tesfaye (Field Quantity Surveyor)")
+  measuredDate      DateTime  @default(now())
+
+  createdAt         DateTime  @default(now())
+
+  @@index([agreementId])
+}
+
+model SubcontractPerformanceEvaluation {
+  id                String    @id @default(uuid())
+  agreementId       String
+  agreement         SubcontractAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  evalPeriod        String    // e.g. "Q1 2026 Evaluation"
+
+  // 6 Criteria mandated by PA-SQA-003 & PA-SQA-005
+  outputRating      Int       @default(4) // 1-5 Performance/output
+  qualityRating     Int       @default(4) // 1-5 Quality of work
+  manpowerAdequacy  Boolean   @default(true) // Adequate manpower boolean
+  manpowerRating    Int       @default(4) // 1-5 Manpower deployment strength
+  honestyRating     Int       @default(5) // 1-5 Honesty & integrity
+  supervisionRating Int       @default(4) // 1-5 Technical supervision & site safety
+
+  taxComplianceType String    @default("VAT_REGISTERED") // "VAT_REGISTERED", "TOT_2_PERCENT", "TOT_10_PERCENT", "EXEMPT"
+  tinVerified       Boolean   @default(true)
+
+  overallScore      Decimal   @db.Decimal(4, 2) // Average score / 5.00
+  status            String    @default("APPROVED") // DRAFT, UNDER_REVIEW, APPROVED, REJECTED
+  evaluatedBy       String    @default("Eng. Dawit Tadesse (Project Manager)")
+  approvedBy        String?   @default("Eng. Fikru Haile (Supervising Engineer)")
+  remarks           String?   @db.Text
+
+  createdAt         DateTime  @default(now())
+
+  @@index([agreementId])
+  @@index([status])
+}
+
+// ==========================================
+// FORM MODEL MD-01: MATERIAL & ASSET CONDEMNATION & DISPOSAL BOARD
+// Standard Form OF/TNT/MAT/035 • Sub-Module MD
+// Fulfills MM-MD-001 through MM-MD-012, EA-EDP-001 to EA-EDP-003, FA-AD-001 to FA-AD-004
+// ==========================================
+model DisposalRecord {
+  id                        String    @id @default(uuid())
+  disposalNo               String    @unique // e.g. "DISP-2026-ACT-0001"
+  formCode                  String    @default("MODEL MD-01")
+  docRef                    String    @default("OF/TNT/MAT/035")
+  issueNo                   String    @default("01 • 2026")
+
+  itemCategory              String    // "CONSUMABLE_MATERIAL", "FIXED_ASSET", "HEAVY_MACHINERY", "FLEET_VEHICLE"
+  itemName                  String
+  serialOrPlateNo           String?
+
+  materialItemId            String?
+  materialItem              MaterialItem? @relation(fields: [materialItemId], references: [id])
+  fixedAssetId              String?
+  fixedAsset                FixedAsset?   @relation(fields: [fixedAssetId], references: [id])
+  equipmentId               String?
+  equipment                 Equipment?    @relation(fields: [equipmentId], references: [id])
+  vehicleId                 String?
+  vehicle                   Vehicle?      @relation(fields: [vehicleId], references: [id])
+
+  storeId                   String?
+  store                     Store?        @relation(fields: [storeId], references: [id])
+  projectId                 String?
+  project                   Project?      @relation(fields: [projectId], references: [id])
+
+  quantity                  Decimal   @db.Decimal(12, 2)
+  uom                       String    @default("pcs")
+  acquisitionCost           Decimal   @default(0) @db.Decimal(15, 2)
+  bookValue                 Decimal   @default(0) @db.Decimal(15, 2) // Current Net Book Value in ETB
+
+  conditionReason           String    // "DAMAGED_BEYOND_REPAIR", "OBSOLETE_SURPLUS", "UNECONOMICAL_OPERATION", "FAILED_INSPECTION", "STOLEN_LOST", "SCRAP_OFFCUTS"
+  disposalMethod            String    // "PUBLIC_AUCTION_SALE", "PROJECT_TRANSFER", "DISCARD_SCRAP_DESTRUCTION", "DONATION"
+  committeeRecommendation   String    @db.Text
+
+  // Quadripartite Disposal Board
+  committeeChairperson      String    @default("Ato Dereje Alemu (Disposal Committee Chair)")
+  technicalInspector        String    @default("Eng. Yared Tesfaye (Chief Technical Inspector)")
+  financeRepresentative     String    @default("Ato Solomon Kebede (Finance Representative)")
+  internalAuditWitness      String    @default("W/ro Bethlehem Girma (Internal Audit Witness)")
+
+  boardApprovalStatus       String    @default("COMMITTEE_RECOMMENDED") // SURVEY_DRAFT, COMMITTEE_RECOMMENDED, DIRECTOR_APPROVED, EXECUTED_ARCHIVED, REJECTED
+
+  // Auction, Realization & Settlement
+  reservePrice              Decimal?  @db.Decimal(15, 2) // Minimum reserve valuation for public auction
+  realizedSalePrice         Decimal?  @db.Decimal(15, 2) // Amount achieved at public auction / sale
+  buyerName                 String?
+  buyerTin                  String?
+  netDisposalProfitLoss     Decimal?  @db.Decimal(15, 2) // Realized - Book Value (+ gain, - loss)
+  transferDestinationStoreId String?
+  stockBalanceDeducted      Boolean   @default(false)
+
+  disposalDate              DateTime  @default(now())
+  executedDate              DateTime?
+
+  securityHash              String?
+  securityLevel             String    @default("RESTRICTED")
+  remarks                   String?   @db.Text
+
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@index([itemCategory])
+  @@index([boardApprovalStatus])
+  @@index([disposalMethod])
+  @@index([storeId])
+  @@index([projectId])
+}
+
+// ==========================================
+// FORM MODEL OM-01 & OM-02: ORGANIZATIONAL STRUCTURE & SALARY GRADE SCALES
+// Fulfills HR-OM-001 through HR-OM-017
+// ==========================================
+model OrganizationUnit {
+  id              String   @id @default(uuid())
+  code            String   @unique // e.g. "CORP-EXEC", "DIV-ENG", "DIV-SCM", "DIV-FIN", "DIV-HR"
+  name            String
+  nameAmharic     String
+  unitType        String   // "BOARD", "EXECUTIVE_OFFICE", "DIVISION", "DEPARTMENT", "PROJECT_SITE", "SECTION"
+
+  parentId        String?
+  parent          OrganizationUnit?  @relation("UnitHierarchy", fields: [parentId], references: [id])
+  children        OrganizationUnit[] @relation("UnitHierarchy")
+
+  headPosition    String   // e.g. "Deputy Managing Director"
+  headEmployeeName String?
+  totalStaffCount Int      @default(0)
+  orderIndex      Int      @default(0)
+  description     String?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([parentId])
+  @@index([unitType])
+}
+
+model SalaryGradeScale {
+  id                    String   @id @default(uuid())
+  gradeCode             String   @unique // e.g. "GRADE-I", "GRADE-II", ..., "GRADE-X"
+  gradeName             String
+  gradeNameAmharic      String
+  minimumSalary         Decimal  @db.Decimal(12, 2) // ETB
+  midpointSalary        Decimal  @db.Decimal(12, 2) // ETB
+  maximumSalary         Decimal  @db.Decimal(12, 2) // ETB
+  transportAllowance    Decimal  @default(0) @db.Decimal(10, 2)
+  housingAllowance      Decimal  @default(0) @db.Decimal(10, 2)
+  communicationAllowance Decimal @default(0) @db.Decimal(10, 2)
+  minExperienceYears    Int      @default(0)
+  minimumEducation      String   // "PhD / Masters", "BSc Degree", "Diploma", "TVET Level IV", "High School"
+  competencyProfile     String?  @db.Text
+  orderIndex            Int      @default(0)
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([gradeCode])
+}
+
 
 
 

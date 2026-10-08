@@ -50,6 +50,7 @@ import {
   Landmark,
   Calculator,
   Search,
+  Trash2,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 import { GlobalSearch } from './GlobalSearch';
@@ -88,6 +89,7 @@ const navigationGroups: NavGroupDef[] = [
     items: [
       { name: 'Tenders & Bidding', href: '/contracts/bids', icon: Briefcase, amharic: 'ጨረታዎችና ግምገማ' },
       { name: 'Prime Contracts Admin', href: '/contracts', icon: FileText, amharic: 'የኮንትራት መዝገብ' },
+      { name: 'Subcontract Agreements', href: '/contracts/subcontracts', icon: FileCheck2, badge: 'SUB-01', amharic: 'የንዑስ ተቋራጮች ውል' },
       { name: 'Bank Guarantees & Bonds', href: '/contracts/guarantees', icon: Landmark, badge: 'BG-01', amharic: 'የባንክ ዋስትናዎች' },
       { name: 'Contractor Claims & EOT', href: '/contracts/claims', icon: Gavel, badge: 'Cl. 20.1', amharic: 'የተጨማሪ ጊዜና ክፍያ ጥያቄ' },
       { name: 'Disputes & DAB Adjudication', href: '/contracts/disputes', icon: Scale, badge: 'DAB-01', amharic: 'የሙግትና ዳኝነት ቦርድ' },
@@ -141,6 +143,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Quotations & RFQ Analysis', href: '/procurement/quotations', icon: Scale, badge: 'RFQ', amharic: 'የዋጋ ማወዳደሪያ' },
       { name: 'Purchase Orders (PO)', href: '/procurement/orders', icon: ShoppingCart, badge: 'PO', amharic: 'የግዢ ትዕዛዞች' },
       { name: 'Central Inventory & Stores', href: '/materials/inventory', icon: Package, badge: 'M-19', amharic: 'የእቃ ግምጃ ቤት መዝገብ' },
+      { name: 'Material & Asset Disposal', href: '/materials/disposal', icon: Trash2, badge: 'MD-01', amharic: 'የተወገዱ እቃዎች መዝገብ' },
       { name: 'Daily Deliveries Register', href: '/materials/deliveries', icon: Truck, badge: 'OF-033', amharic: 'ዕለታዊ ገቢ እቃዎች' },
       { name: 'Approved Vendors Directory', href: '/procurement/vendors', icon: Building2, amharic: 'የተፈቀዱ አቅራቢዎች' },
       { name: 'Material Master Catalog', href: '/materials', icon: Layers, amharic: 'የእቃዎች ዝርዝር' },
@@ -166,6 +169,7 @@ const navigationGroups: NavGroupDef[] = [
     icon: Users,
     items: [
       { name: 'Workforce Operations Hub', href: '/hr', icon: Users, amharic: 'የሰው ኃይል ማዕከል' },
+      { name: 'Organization & Grade Bands', href: '/hr/organization', icon: Award, badge: 'OM-01', amharic: 'ድርጅታዊ መዋቅርና እርከን' },
       { name: 'Employee Directory', href: '/hr/directory', icon: Users, amharic: 'የሰራተኞች ማውጫ' },
       { name: 'Personnel Actions & Mobility', href: '/hr/actions', icon: ArrowRightLeft, amharic: 'የሰራተኞች ዝውውር' },
       { name: 'Timesheet & Attendance', href: '/hr/timesheet', icon: Clock, amharic: 'የስራ ሰዓትና አቴንዳንስ' },

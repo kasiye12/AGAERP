@@ -591,5 +591,107 @@ export async function verifyDocumentReference(
     };
   }
 
+  // 14. Search SubcontractAgreement (Form Model SUB-01 / FIDIC Conditions of Subcontract 2011 / OF/TNT/CON/065)
+  const subAgreement = await prisma.subcontractAgreement.findFirst({
+    where: {
+      OR: [
+        { agreementNo: { equals: clean, mode: "insensitive" } },
+        { id: clean },
+      ],
+    },
+    include: {
+      project: { select: { name: true, code: true } },
+      subcontractor: { select: { name: true, tinNumber: true, trade: true } },
+      contract: { select: { contractNo: true, title: true } },
+    },
+  });
+
+  if (subAgreement) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: subAgreement.agreementNo,
+      documentType: "MODEL_SUB_01",
+      title: `Subcontract Agreement • ${subAgreement.title}`,
+      department: "CONTRACTS_COMMERCIAL",
+      issueDate: subAgreement.agreementDate,
+      projectId: subAgreement.projectId,
+      totalValuation: Number(subAgreement.contractSum),
+    });
+
+    return {
+      found: true,
+      documentType:
+        "FORM MODEL SUB-01 (OF/TNT/CON/065) - FIDIC CONDITIONS OF SUBCONTRACT (2011)",
+      referenceNumber: subAgreement.agreementNo,
+      title: `${subAgreement.title} (${subAgreement.tradeCategory.replace(/_/g, " ")})`,
+      projectName: subAgreement.project?.name,
+      projectCode: subAgreement.project?.code,
+      department: "Contracts & Commercial Subcontract Administration",
+      issueDate: subAgreement.agreementDate.toISOString(),
+      status: subAgreement.status,
+      totalValuation: Number(subAgreement.contractSum),
+      signatories: [
+        `Subcontractor MD: ${subAgreement.subcontractorDirectorSign || subAgreement.subcontractor?.name}`,
+        `TNT Managing Director: ${subAgreement.managingDirectorSign}`,
+        `TNT Commercial Director: ${subAgreement.commercialDirectorSign}`,
+        `Resident Engineer Witness: ${subAgreement.residentEngineerWitness}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: subAgreement.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Partner: ${subAgreement.subcontractor?.name} (TIN: ${subAgreement.subcontractor?.tinNumber || "N/A"}) • Trade: ${subAgreement.tradeCategory} • Sum: ETB ${Number(subAgreement.contractSum).toLocaleString()} • APG: ${Number(subAgreement.advancePaymentPercent)}% (ETB ${Number(subAgreement.advancePaymentSum).toLocaleString()}) • Retention: ${Number(subAgreement.retentionPercent)}% • DNP: ${subAgreement.defectsLiabilityMonths}m • Dispute: ${subAgreement.disputeResolutionMode}`,
+    };
+  }
+
+  // 15. Search DisposalRecord (Form Model MD-01 / OF/TNT/MAT/035 / Condemnation & Disposal Board)
+  const disposalRecord = await prisma.disposalRecord.findFirst({
+    where: {
+      OR: [
+        { disposalNo: { equals: clean, mode: "insensitive" } },
+        { id: clean },
+      ],
+    },
+    include: {
+      project: { select: { name: true, code: true } },
+      store: { select: { name: true, location: true } },
+    },
+  });
+
+  if (disposalRecord) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: disposalRecord.disposalNo,
+      documentType: "MODEL_MD_01",
+      title: `Disposal Certificate • ${disposalRecord.itemName}`,
+      department: "SUPPLY_CHAIN_MATERIALS",
+      issueDate: disposalRecord.disposalDate,
+      projectId: disposalRecord.projectId,
+      totalValuation: Number(disposalRecord.realizedSalePrice || disposalRecord.bookValue || 0),
+    });
+
+    return {
+      found: true,
+      documentType:
+        "FORM MODEL MD-01 (OF/TNT/MAT/035) - CONDEMNATION & DISPOSAL BOARD CERTIFICATE",
+      referenceNumber: disposalRecord.disposalNo,
+      title: `${disposalRecord.itemName} (${disposalRecord.itemCategory.replace(/_/g, " ")})`,
+      projectName: disposalRecord.project?.name || disposalRecord.store?.name || "Central Stores & Depot",
+      projectCode: disposalRecord.project?.code || "TNT-SCM-DISP",
+      department: "Materials Supply Chain & Fixed Assets",
+      issueDate: disposalRecord.disposalDate.toISOString(),
+      status: disposalRecord.boardApprovalStatus,
+      totalValuation: Number(disposalRecord.realizedSalePrice || disposalRecord.bookValue || 0),
+      signatories: [
+        `Disposal Committee Chair: ${disposalRecord.committeeChairperson}`,
+        `Chief Technical Inspector: ${disposalRecord.technicalInspector}`,
+        `Finance Representative: ${disposalRecord.financeRepresentative}`,
+        `Internal Audit Witness: ${disposalRecord.internalAuditWitness}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: disposalRecord.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Category: ${disposalRecord.itemCategory} • Qty: ${Number(disposalRecord.quantity)} ${disposalRecord.uom} • Method: ${disposalRecord.disposalMethod} • Reason: ${disposalRecord.conditionReason} • Book Value: ETB ${Number(disposalRecord.bookValue).toLocaleString()} • Reserve: ETB ${Number(disposalRecord.reservePrice || 0).toLocaleString()} • Realized: ETB ${Number(disposalRecord.realizedSalePrice || 0).toLocaleString()} • Net Gain/Loss: ETB ${Number(disposalRecord.netDisposalProfitLoss || 0).toLocaleString()} • Buyer: ${disposalRecord.buyerName || "Public Auction / N/A"}`,
+    };
+  }
+
   return { found: false, query: clean };
 }
+

@@ -497,6 +497,13 @@ export default async function Dashboard() {
                   <span className="truncate">Disputes & DAB</span>
                   <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-200 shrink-0">DAB-01</span>
                 </Link>
+                <Link
+                  href="/contracts/subcontracts"
+                  className="flex items-center justify-between p-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 hover:bg-purple-50 dark:hover:bg-purple-950/40 hover:text-purple-600 dark:hover:text-purple-300 transition-colors"
+                >
+                  <span className="truncate">Subcontracts</span>
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-200 shrink-0">SUB-01</span>
+                </Link>
               </div>
             </div>
             <Link
@@ -647,6 +654,13 @@ export default async function Dashboard() {
                   <span className="truncate">Daily Deliveries</span>
                   <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-200 shrink-0">OF-033</span>
                 </Link>
+                <Link
+                  href="/materials/disposal"
+                  className="flex items-center justify-between p-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors"
+                >
+                  <span className="truncate">Material Disposal</span>
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-200 shrink-0">MD-01</span>
+                </Link>
               </div>
             </div>
             <Link
@@ -746,6 +760,13 @@ export default async function Dashboard() {
                 >
                   <span className="truncate">Leave Management</span>
                   <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900 text-rose-700 dark:text-rose-200 shrink-0">Leaves</span>
+                </Link>
+                <Link
+                  href="/hr/organization"
+                  className="flex items-center justify-between p-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-300 transition-colors"
+                >
+                  <span className="truncate">Org & Grade Bands</span>
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900 text-rose-700 dark:text-rose-200 shrink-0">OM-01</span>
                 </Link>
               </div>
             </div>
