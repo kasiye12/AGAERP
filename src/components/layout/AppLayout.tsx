@@ -58,6 +58,8 @@ import { ThemeToggle } from '../providers/ThemeToggle';
 import { NotificationsBell } from './NotificationsBell';
 import { EthiopianDateTimeWidget } from '../common/EthiopianDateTimeWidget';
 import { Breadcrumbs } from './Breadcrumbs';
+import { NetworkStatusBadge } from '@/components/common/NetworkStatusBadge';
+import { SystemTourModal } from '@/components/common/SystemTourModal';
 
 const navigationGroups: NavGroupDef[] = [
   {
@@ -518,6 +520,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
             <div className="flex items-center gap-2 sm:gap-3">
               <EthiopianDateTimeWidget />
+              <NetworkStatusBadge />
+              <SystemTourModal />
 
               {session?.user && (
                 <div className="flex items-center space-x-2 sm:space-x-3">

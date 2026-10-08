@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ProjectBudgetChart, EquipmentStatusChart } from "@/components/dashboard/Charts";
 import { formatDeterministicTime } from "@/lib/dateUtils";
+import { SystemTourModal } from "@/components/common/SystemTourModal";
 import Link from "next/link";
 import {
   Briefcase,
@@ -223,8 +224,11 @@ export default async function Dashboard() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">
-            <ChevronDown className="w-4 h-4" />
+          <div className="flex items-center gap-2.5">
+            <SystemTourModal />
+            <div className="flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">
+              <ChevronDown className="w-4 h-4" />
+            </div>
           </div>
         </summary>
 
