@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { filterNavigationGroups, getUserPermittedModules } from '@/lib/rbac';
+import { filterNavigationGroups, getUserPermittedModules, NavGroupDef } from '@/lib/rbac';
 import {
   LayoutDashboard,
   Briefcase,
@@ -48,149 +48,206 @@ import {
   CheckCircle2,
   Landmark,
   Calculator,
+  Search,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
+import { GlobalSearch } from './GlobalSearch';
+import { ThemeToggle } from '../providers/ThemeToggle';
+import { NotificationsBell } from './NotificationsBell';
+import { EthiopianDateTimeWidget } from '../common/EthiopianDateTimeWidget';
+import { Breadcrumbs } from './Breadcrumbs';
 
-const navigationGroups = [
+const navigationGroups: NavGroupDef[] = [
   {
     title: 'Overview & Command',
     icon: LayoutDashboard,
     items: [
-      { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-      { name: 'Executive Approvals', href: '/approvals', icon: ClipboardCheck },
-      { name: 'Alerts & Monitoring', href: '/notifications', icon: Bell },
-      { name: 'Business Intelligence', href: '/analytics', icon: LineChart },
-      { name: 'Enterprise Reports', href: '/reports', icon: FileText },
-      { name: 'Help & User Guide', href: '/help', icon: HelpCircle },
+      { name: 'Command Center', href: '/', icon: LayoutDashboard, amharic: 'ዋና ዳሽቦርድ' },
+      { name: 'Executive Approvals', href: '/approvals', icon: ClipboardCheck, amharic: 'የማጽደቂያ ማዕከል', badge: 'Hub' },
+      { name: 'Alerts & Monitoring', href: '/notifications', icon: Bell, amharic: 'ማሳሰቢያዎች' },
+      { name: 'Business Intelligence', href: '/analytics', icon: LineChart, amharic: 'የስራ አፈፃፀም ትንተና' },
+      { name: 'Enterprise Reports', href: '/reports', icon: FileText, amharic: 'አጠቃላይ ሪፖርቶች' },
+      { name: 'Help & User Guide', href: '/help', icon: HelpCircle, amharic: 'የአጠቃቀም መመሪያ' },
     ]
   },
   {
-    title: 'Projects & Contracts',
+    title: 'Projects & Site Operations',
+    icon: HardHat,
+    items: [
+      { name: 'Projects Directory', href: '/projects', icon: HardHat, amharic: 'የፕሮጀክቶች መዝገብ' },
+      { name: 'Site Daily Diary', href: '/projects/diary', icon: ClipboardCheck, badge: 'OF-028', amharic: 'የሳይት ዕለታዊ ማስታወሻ' },
+      { name: 'Site Quality & Lab Tests', href: '/projects/quality', icon: CheckCircle2, badge: 'QC-01', amharic: 'የጥራትና ላብራቶሪ ምርመራ' },
+      { name: 'Joint Site Measurements', href: '/projects/measurements', icon: Calculator, badge: 'MS-01', amharic: 'የጋራ ልኬት ሰነድ' },
+    ]
+  },
+  {
+    title: 'Contracts & Commercial (FIDIC)',
     icon: Briefcase,
     items: [
-      { name: 'Project Admin', href: '/projects', icon: HardHat },
-      { name: 'Site Daily Diary (OF-028)', href: '/projects/diary', icon: ClipboardCheck },
-      { name: 'Site Quality & Lab Tests (QC-01)', href: '/projects/quality', icon: CheckCircle2 },
-      { name: 'Joint Measurements (MS-01)', href: '/projects/measurements', icon: Calculator },
-      { name: 'Bids & Tendering', href: '/contracts/bids', icon: Briefcase },
-      { name: 'Contract Admin', href: '/contracts', icon: FileText },
-      { name: 'Bank Guarantees & Bonds (BG-01)', href: '/contracts/guarantees', icon: Landmark },
-      { name: 'Claims & EOT (FIDIC 20.1)', href: '/contracts/claims', icon: Gavel },
-      { name: 'Disputes & DAB (DAB-01)', href: '/contracts/disputes', icon: Scale },
-      { name: 'Interim Certificates (OF-060)', href: '/contracts/certificates', icon: Award },
-      { name: 'Subcontractor Retention (FIDIC)', href: '/contracts/retention', icon: ShieldCheck },
-      { name: 'Advance Recovery & APG (14.2)', href: '/contracts/advance', icon: DollarSign },
-      { name: 'Contra-Charges & Debits (OF-056)', href: '/contracts/contra-charges', icon: Scale },
-      { name: 'Milestone Delays & LD (OF-058)', href: '/contracts/penalties', icon: Clock },
-      { name: 'Variation Orders (OF-059)', href: '/contracts/variations', icon: TrendingUp },
-      { name: 'Price Escalation & PA (PA-01)', href: '/contracts/escalation', icon: TrendingUp },
-      { name: 'Taking-Over & Handover (TOC-01)', href: '/contracts/taking-over', icon: Award },
-      { name: 'Performance Cert & Handover (FPC-01)', href: '/contracts/performance-certificate', icon: Award },
-      { name: 'Final Payment & Statements (FPC-02)', href: '/contracts/final-payment', icon: CheckCircle2 },
-      { name: 'Final Accounts & FPC (OF-061)', href: '/contracts/final-account', icon: Receipt },
-      { name: 'Document Vault', href: '/documents', icon: FileText },
-      { name: 'Digital Pads Studio (Vouchers)', href: '/documents/pads', icon: Receipt },
-      { name: 'Document Security & Verification', href: '/verify', icon: ShieldCheck },
+      { name: 'Tenders & Bidding', href: '/contracts/bids', icon: Briefcase, amharic: 'ጨረታዎችና ግምገማ' },
+      { name: 'Prime Contracts Admin', href: '/contracts', icon: FileText, amharic: 'የኮንትራት መዝገብ' },
+      { name: 'Bank Guarantees & Bonds', href: '/contracts/guarantees', icon: Landmark, badge: 'BG-01', amharic: 'የባንክ ዋስትናዎች' },
+      { name: 'Contractor Claims & EOT', href: '/contracts/claims', icon: Gavel, badge: 'Cl. 20.1', amharic: 'የተጨማሪ ጊዜና ክፍያ ጥያቄ' },
+      { name: 'Disputes & DAB Adjudication', href: '/contracts/disputes', icon: Scale, badge: 'DAB-01', amharic: 'የሙግትና ዳኝነት ቦርድ' },
+      { name: 'Interim Certificates (IPC)', href: '/contracts/certificates', icon: Award, badge: 'OF-060', amharic: 'ጊዜያዊ ክፍያ ማረጋገጫ' },
+      { name: 'Advance Recovery & APG', href: '/contracts/advance', icon: DollarSign, badge: '14.2', amharic: 'የቅድሚያ ክፍያ ማካካሻ' },
+      { name: 'Contra-Charges & Debits', href: '/contracts/contra-charges', icon: Scale, badge: 'OF-056', amharic: 'የተቀናሽ ሂሳቦች' },
+      { name: 'Delay Penalties & LD', href: '/contracts/penalties', icon: Clock, badge: 'OF-058', amharic: 'የመዘግየት ቅጣት' },
+      { name: 'Variation Orders', href: '/contracts/variations', icon: TrendingUp, badge: 'OF-059', amharic: 'የስራ ለውጥ ትዕዛዞች' },
+      { name: 'Price Escalation & PA', href: '/contracts/escalation', icon: TrendingUp, badge: 'PA-01', amharic: 'የዋጋ ማስተካከያ' },
+      { name: 'Taking-Over Handover', href: '/contracts/taking-over', icon: Award, badge: 'TOC-01', amharic: 'የስራ ርክክብ ሰነድ' },
+      { name: 'Performance Certificate', href: '/contracts/performance-certificate', icon: Award, badge: 'FPC-01', amharic: 'የብቃት ማረጋገጫ' },
+      { name: 'Prime Final Statements', href: '/contracts/final-payment', icon: CheckCircle2, badge: 'FPC-02', amharic: 'የመጨረሻ ሂሳብ ማጠቃለያ' },
+      { name: 'Subcontractor Retention', href: '/contracts/retention', icon: ShieldCheck, badge: 'FIDIC', amharic: 'የንዑስ ተቋራጮች ዋስትና' },
+      { name: 'Subcontractor Final Accounts', href: '/contracts/final-account', icon: Receipt, badge: 'OF-061', amharic: 'የንዑስ ተቋራጭ መጨረሻ ሂሳብ' },
     ]
   },
   {
-    title: 'Equipment & Fleet',
+    title: 'Document Vault & Security',
+    icon: ShieldCheck,
+    items: [
+      { name: 'Document Vault Archival', href: '/documents', icon: FileText, amharic: 'የተማከለ ሰነድ ማህደር' },
+      { name: 'Digital Pads Studio', href: '/documents/pads', icon: Receipt, badge: 'Pads', amharic: 'ዲጂታል ሰነዶች ማዘጋጃ' },
+      { name: 'Document Security & Verification', href: '/verify', icon: ShieldCheck, badge: 'QR', amharic: 'የሰነድ ማረጋገጫ' },
+    ]
+  },
+  {
+    title: 'Heavy Equipment & Machinery',
+    icon: Wrench,
+    items: [
+      { name: 'Equipment Master Register', href: '/equipment', icon: Wrench, amharic: 'የማሽነሪዎች መዝገብ' },
+      { name: 'Deployment & Hours Tracking', href: '/equipment/deployment', icon: Layers, amharic: 'የማሽነሪ ስምሪትና ሰዓት' },
+      { name: 'Equipment Rentals & EPCs', href: '/equipment/rentals', icon: FileText, badge: 'EPC', amharic: 'የኪራይ ውሎችና ክፍያዎች' },
+      { name: 'Maintenance & Job Cards', href: '/equipment/maintenance', icon: Wrench, badge: 'JC', amharic: 'የጥገና ስራ ካርዶች' },
+    ]
+  },
+  {
+    title: 'Fleet Logistics & Fuel',
     icon: Truck,
     items: [
-      { name: 'Heavy Equipment Master', href: '/equipment', icon: Wrench },
-      { name: 'Time Tracking & Deployment', href: '/equipment/deployment', icon: Layers },
-      { name: 'Rental Agreements & EPCs', href: '/equipment/rentals', icon: FileText },
-      { name: 'Fuel & Bowsers Logistics', href: '/equipment/fuel', icon: Fuel },
-      { name: 'Maintenance & Job Cards', href: '/equipment/maintenance', icon: Wrench },
-      { name: 'Fleet Dispatch & Waybills', href: '/fleet/dispatch', icon: Truck },
-      { name: 'Fleet Overview', href: '/fleet', icon: Truck },
+      { name: 'Fleet Dispatch & Waybills', href: '/fleet/dispatch', icon: Truck, amharic: 'የተሽከርካሪ ስምሪትና ዌይቢል' },
+      { name: 'Fuel Logistics & Bowsers', href: '/equipment/fuel', icon: Fuel, amharic: 'የነዳጅ ስርጭት ቁጥጥር' },
+      { name: 'Fleet Overview & Telemetry', href: '/fleet', icon: Truck, amharic: 'የተሽከርካሪዎች ሁኔታ' },
     ]
   },
   {
     title: 'Materials & Supply Chain',
     icon: ShoppingCart,
     items: [
-      { name: 'Material Requisitions (MR/SR)', href: '/materials/requests', icon: Package },
-      { name: 'Purchase Requisitions (PR)', href: '/procurement/requisitions', icon: ClipboardCheck },
-      { name: 'Quotations & Bids (RFQ)', href: '/procurement/quotations', icon: Scale },
-      { name: 'Purchase Orders (PO)', href: '/procurement/orders', icon: ShoppingCart },
-      { name: 'Central Inventory & GRN (M-19)', href: '/materials/inventory', icon: Package },
-      { name: 'Daily Deliveries (OF-033)', href: '/materials/deliveries', icon: Truck },
-      { name: 'Approved Vendors', href: '/procurement/vendors', icon: Building2 },
-      { name: 'Material Master Catalog', href: '/materials', icon: Layers },
-      { name: 'Import/Export & LC', href: '/import-export', icon: Globe },
+      { name: 'Material Requisitions (MR/SR)', href: '/materials/requests', icon: Package, badge: 'MR', amharic: 'የሳይት እቃ መጠየቂያ' },
+      { name: 'Purchase Requisitions (PR)', href: '/procurement/requisitions', icon: ClipboardCheck, badge: 'PR', amharic: 'የግዢ መጠየቂያ' },
+      { name: 'Quotations & RFQ Analysis', href: '/procurement/quotations', icon: Scale, badge: 'RFQ', amharic: 'የዋጋ ማወዳደሪያ' },
+      { name: 'Purchase Orders (PO)', href: '/procurement/orders', icon: ShoppingCart, badge: 'PO', amharic: 'የግዢ ትዕዛዞች' },
+      { name: 'Central Inventory & Stores', href: '/materials/inventory', icon: Package, badge: 'M-19', amharic: 'የእቃ ግምጃ ቤት መዝገብ' },
+      { name: 'Daily Deliveries Register', href: '/materials/deliveries', icon: Truck, badge: 'OF-033', amharic: 'ዕለታዊ ገቢ እቃዎች' },
+      { name: 'Approved Vendors Directory', href: '/procurement/vendors', icon: Building2, amharic: 'የተፈቀዱ አቅራቢዎች' },
+      { name: 'Material Master Catalog', href: '/materials', icon: Layers, amharic: 'የእቃዎች ዝርዝር' },
+      { name: 'Import/Export & Letter of Credit', href: '/import-export', icon: Globe, badge: 'LC', amharic: 'የውጭ ሀገር ግዢና ኤልሲ' },
     ]
   },
   {
-    title: 'Finance & Accounting',
+    title: 'Finance & Treasury',
     icon: Scale,
     items: [
-      { name: 'Accounts Receivable (CR-01)', href: '/finance/receivables', icon: TrendingUp },
-      { name: 'Accounts Payable (PV-01)', href: '/finance/payables', icon: Receipt },
-      { name: 'Bank Reconciliation (BR-01)', href: '/finance/reconciliation', icon: Landmark },
-      { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign },
-      { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign },
-      { name: 'Financial Statements (P&L/BS)', href: '/finance/statements', icon: Scale },
-      { name: 'General Ledger & Trial Balance', href: '/finance/ledger', icon: Wallet },
-      { name: 'Treasury & Accounts', href: '/finance', icon: FileText },
+      { name: 'General Ledger & Trial Balance', href: '/finance/ledger', icon: Wallet, amharic: 'ዋና የሂሳብ መዝገብ' },
+      { name: 'Financial Statements (P&L/BS)', href: '/finance/statements', icon: Scale, badge: 'IFRS', amharic: 'የፋይናንስ ሪፖርቶች' },
+      { name: 'Accounts Receivable (CR-01)', href: '/finance/receivables', icon: TrendingUp, amharic: 'የሚሰበሰቡ ሂሳቦች' },
+      { name: 'Accounts Payable (PV-01)', href: '/finance/payables', icon: Receipt, amharic: 'የሚከፈሉ ሂሳቦች' },
+      { name: 'Bank Reconciliation (BR-01)', href: '/finance/reconciliation', icon: Landmark, amharic: 'የባንክ ሂሳብ ማስታረቂያ' },
+      { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign, amharic: 'ፔቲ ካሽና ሳይት ወጪ' },
+      { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign, amharic: 'የበጀት ቁጥጥር' },
+      { name: 'Treasury & Bank Accounts', href: '/finance', icon: FileText, amharic: 'የባንክ ሂሳቦች' },
     ]
   },
   {
-    title: 'Human Resources',
+    title: 'Human Resources & Payroll',
     icon: Users,
     items: [
-      { name: 'Workforce Operations', href: '/hr', icon: Users },
-      { name: 'Personnel Actions & Mobility', href: '/hr/actions', icon: ArrowRightLeft },
-      { name: 'Employee Directory', href: '/hr/directory', icon: Users },
-      { name: 'Timesheet & Overtime', href: '/hr/timesheet', icon: Clock },
-      { name: 'Payroll Processing', href: '/hr/payroll', icon: Wallet },
-      { name: 'Leave Management', href: '/hr/leave', icon: Users },
-      { name: 'Leave Roster (AL-01)', href: '/hr/leave/roster', icon: Calendar },
-      { name: 'Disciplinary & Conduct', href: '/hr/discipline', icon: Gavel },
-      { name: 'Clearance & Exit (TC-01)', href: '/hr/clearance', icon: Award },
-      { name: 'Recruitment & Onboarding', href: '/hr/recruitment', icon: Users },
-      { name: 'HR Cards & Master Data', href: '/hr/master-data', icon: Layers },
-      { name: 'Official Letters (Amharic)', href: '/hr/letters', icon: FileText },
+      { name: 'Workforce Operations Hub', href: '/hr', icon: Users, amharic: 'የሰው ኃይል ማዕከል' },
+      { name: 'Employee Directory', href: '/hr/directory', icon: Users, amharic: 'የሰራተኞች ማውጫ' },
+      { name: 'Personnel Actions & Mobility', href: '/hr/actions', icon: ArrowRightLeft, amharic: 'የሰራተኞች ዝውውር' },
+      { name: 'Timesheet & Attendance', href: '/hr/timesheet', icon: Clock, amharic: 'የስራ ሰዓትና አቴንዳንስ' },
+      { name: 'Payroll Processing & Slips', href: '/hr/payroll', icon: Wallet, badge: 'Payroll', amharic: 'ደመወዝ ክፍያና ፔይስሊፕ' },
+      { name: 'Leave Management', href: '/hr/leave', icon: Users, amharic: 'የፈቃድ አስተዳደር' },
+      { name: 'Annual Leave Roster', href: '/hr/leave/roster', icon: Calendar, badge: 'AL-01', amharic: 'የዓመት ፈቃድ እቅድ' },
+      { name: 'Disciplinary & Conduct', href: '/hr/discipline', icon: Gavel, amharic: 'የስነ-ምግባር እርምጃዎች' },
+      { name: 'Clearance & Exit', href: '/hr/clearance', icon: Award, badge: 'TC-01', amharic: 'የክሊራንስ ሰነድ' },
+      { name: 'Recruitment & Onboarding', href: '/hr/recruitment', icon: Users, amharic: 'ቅጥርና ምልመላ' },
+      { name: 'Official Letters (Amharic)', href: '/hr/letters', icon: FileText, amharic: 'ይፋዊ ደብዳቤዎች' },
     ]
   },
   {
-    title: 'General Services & Facilities',
+    title: 'HSE & General Services',
     icon: Building2,
     items: [
-      { name: 'General Services Hub', href: '/general-service', icon: Building2 },
-      { name: 'Fixed Assets Register', href: '/fixed-assets', icon: Building },
-      { name: 'Facilities & Utilities', href: '/general-service/facilities', icon: Building },
-      { name: 'Health Claims (OSH)', href: '/general-service/health', icon: ShieldAlert },
-      { name: 'OSH Incidents (SAF-01)', href: '/hse/incidents', icon: ShieldAlert },
-      { name: 'Toolbox Talks & Audits (OF-071)', href: '/hse/toolbox', icon: HardHat },
+      { name: 'General Services Hub', href: '/general-service', icon: Building2, amharic: 'አጠቃላይ አገልግሎቶች' },
+      { name: 'Fixed Assets Register', href: '/fixed-assets', icon: Building, amharic: 'ቋሚ ንብረቶች መዝገብ' },
+      { name: 'Facilities & Utilities', href: '/general-service/facilities', icon: Building, amharic: 'የቢሮና ካምፕ መገልገያዎች' },
+      { name: 'Health Claims (OSH)', href: '/general-service/health', icon: ShieldAlert, amharic: 'የህክምና ወጪ ማካካሻ' },
+      { name: 'Safety Incidents (SAF-01)', href: '/hse/incidents', icon: ShieldAlert, amharic: 'የአደጋ መዝገብ' },
+      { name: 'Toolbox Talks & Audits', href: '/hse/toolbox', icon: HardHat, badge: 'OF-071', amharic: 'የደህንነት ውይይቶች' },
     ]
   },
   {
     title: 'Admin & Security',
     icon: Shield,
     items: [
-      { name: 'User Management (ERP Style)', href: '/settings/users', icon: UserCheck },
-      { name: 'Roles & Permissions', href: '/settings/roles', icon: Shield },
-      { name: 'Tax & Withholding Rates', href: '/settings/taxes', icon: Scale },
-      { name: 'Audit & Supervision', href: '/audit', icon: ShieldAlert },
-      { name: 'System Settings', href: '/settings', icon: Settings },
-      { name: 'Audit Logs', href: '/settings/audit-logs', icon: FileText },
-      { name: 'Developer API', href: '/developers/api', icon: Code2 },
+      { name: 'User Management', href: '/settings/users', icon: UserCheck, amharic: 'የተጠቃሚዎች መለያ' },
+      { name: 'Roles & Access Control', href: '/settings/roles', icon: Shield, badge: 'RBAC', amharic: 'ሚናዎችና ፈቃዶች' },
+      { name: 'Tax Rates & Policies', href: '/settings/taxes', icon: Scale, amharic: 'የግብር ተመኖች' },
+      { name: 'Audit & Supervision', href: '/audit', icon: ShieldAlert, amharic: 'የኦዲት ክትትል' },
+      { name: 'System Settings', href: '/settings', icon: Settings, amharic: 'የሲስተም ቅንብሮች' },
+      { name: 'Audit Logs Stream', href: '/settings/audit-logs', icon: FileText, amharic: 'የስራ ክንውን መዝገብ' },
+      { name: 'Developer API Docs', href: '/developers/api', icon: Code2, badge: 'API', amharic: 'የኤፒአይ ማዕከል' },
     ]
   }
 ];
 
-function NavGroup({ group, pathname }: { group: any, pathname: string }) {
-  const isActiveGroup = group.items.some((item: any) => pathname === item.href || pathname.startsWith(`${item.href}/`));
-  const isSpecialDashboardMatch = (group.title === 'Overview' || group.title === 'Overview & Command') && pathname === '/';
-  
-  const [isOpen, setIsOpen] = useState(isActiveGroup || isSpecialDashboardMatch);
+function NavGroup({
+  group,
+  pathname,
+  filterQuery,
+}: {
+  group: any;
+  pathname: string;
+  filterQuery: string;
+}) {
+  const isFiltering = filterQuery.trim().length > 0;
+
+  // Filter items in real time based on user query
+  const displayedItems = useMemo(() => {
+    if (!isFiltering) return group.items;
+    const q = filterQuery.toLowerCase();
+    return group.items.filter(
+      (item: any) =>
+        item.name.toLowerCase().includes(q) ||
+        (item.badge && item.badge.toLowerCase().includes(q)) ||
+        (item.amharic && item.amharic.toLowerCase().includes(q)) ||
+        item.href.toLowerCase().includes(q)
+    );
+  }, [group.items, filterQuery, isFiltering]);
+
+  const isActiveGroup = group.items.some(
+    (item: any) => pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`))
+  );
+  const isSpecialDashboardMatch =
+    (group.title === 'Overview' || group.title === 'Overview & Command') &&
+    pathname === '/';
+
+  const [isOpen, setIsOpen] = useState(
+    isFiltering || isActiveGroup || isSpecialDashboardMatch
+  );
 
   useEffect(() => {
-    if (isActiveGroup || isSpecialDashboardMatch) {
+    if (isFiltering || isActiveGroup || isSpecialDashboardMatch) {
       setIsOpen(true);
     }
-  }, [pathname, isActiveGroup, isSpecialDashboardMatch]);
+  }, [pathname, isActiveGroup, isSpecialDashboardMatch, isFiltering]);
+
+  // If user is searching and no items match in this group, hide group entirely
+  if (isFiltering && displayedItems.length === 0) {
+    return null;
+  }
 
   return (
     <div className="mb-2">
@@ -198,38 +255,73 @@ function NavGroup({ group, pathname }: { group: any, pathname: string }) {
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full flex items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
           isActiveGroup || isSpecialDashboardMatch
-            ? 'text-white bg-slate-800/40'
+            ? 'text-white bg-slate-800/50 shadow-xs'
             : 'text-slate-400 hover:text-white hover:bg-slate-800/30'
         }`}
       >
-        <div className="flex items-center gap-2.5">
-          <group.icon className="w-4 h-4 text-indigo-400 opacity-80" />
-          <span>{group.title}</span>
+        <div className="flex items-center gap-2.5 truncate">
+          <group.icon className="w-4 h-4 text-indigo-400 opacity-80 shrink-0" />
+          <span className="truncate">{group.title}</span>
         </div>
-        {isOpen ? (
-          <ChevronDown className="w-3.5 h-3.5 opacity-60" />
-        ) : (
-          <ChevronRight className="w-3.5 h-3.5 opacity-60" />
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="text-[10px] text-slate-500 font-mono">
+            {displayedItems.length}
+          </span>
+          {isOpen ? (
+            <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+          )}
+        </div>
       </button>
-      
+
       {isOpen && (
         <div className="mt-1 ml-3 space-y-0.5 border-l-2 border-slate-800/80 pl-2">
-          {group.items.map((item: any) => {
-            const isActive = item.href === '/' ? pathname === '/' : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            
+          {displayedItems.map((item: any) => {
+            const isActive =
+              item.href === '/'
+                ? pathname === '/'
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+
             return (
               <Link
-                key={item.name}
+                key={item.href}
                 href={item.href}
-                className={`flex items-center px-3 py-2 text-xs font-medium rounded-xl transition-all ${
+                className={`flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all group ${
                   isActive
                     ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/30 border-l-2 border-cyan-400 font-semibold pl-2.5'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/50'
                 }`}
               >
-                <item.icon className={`w-3.5 h-3.5 mr-2.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span className="truncate">{item.name}</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <item.icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-400'
+                    }`}
+                  />
+                  <div className="flex flex-col min-w-0">
+                    <span className="truncate font-medium text-xs leading-tight">
+                      {item.name}
+                    </span>
+                    {item.amharic && (
+                      <span className="truncate text-[10px] text-slate-500 group-hover:text-slate-400 leading-tight">
+                        {item.amharic}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {item.badge && (
+                  <span
+                    className={`ml-2 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 ${
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-800 text-slate-400 group-hover:text-indigo-300 group-hover:bg-indigo-950/40 border border-slate-700/50'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -239,13 +331,9 @@ function NavGroup({ group, pathname }: { group: any, pathname: string }) {
   );
 }
 
-import { GlobalSearch } from './GlobalSearch';
-import { ThemeToggle } from '../providers/ThemeToggle';
-import { NotificationsBell } from './NotificationsBell';
-import { EthiopianDateTimeWidget } from '../common/EthiopianDateTimeWidget';
-
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarFilter, setSidebarFilter] = useState('');
   const pathname = usePathname();
   const { data: session } = useSession();
 
@@ -272,7 +360,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Sidebar overlay */}
       {sidebarOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-xs md:hidden transition-opacity"
           onClick={() => setSidebarOpen(false)}
         />
@@ -301,19 +389,55 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
               <span className="text-[9px] font-bold text-slate-400 tracking-wider uppercase truncate max-w-[145px]">
-                ★ Construction &amp; Infrastructure ★
+                ★ Construction &amp; Trading ★
               </span>
             </div>
           </Link>
-          <button onClick={() => setSidebarOpen(false)} className="md:hidden p-1 text-slate-400 hover:text-white">
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden p-1 text-slate-400 hover:text-white"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        {/* User-Friendly Quick Filter Input */}
+        <div className="px-3 pt-3 pb-2 border-b border-slate-800/60 bg-slate-950/40">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Quick search modules / ፈልግ..."
+              value={sidebarFilter}
+              onChange={(e) => setSidebarFilter(e.target.value)}
+              className="w-full pl-8 pr-7 py-1.5 bg-slate-900/90 border border-slate-800 text-xs text-white placeholder-slate-500 rounded-xl focus:ring-1 focus:ring-indigo-500 outline-none transition-all"
+            />
+            {sidebarFilter && (
+              <button
+                onClick={() => setSidebarFilter('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                title="Clear filter"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+          {sidebarFilter && (
+            <div className="mt-1 text-[10px] text-indigo-400 font-mono px-1">
+              Filtering menus matching &ldquo;{sidebarFilter}&rdquo;
+            </div>
+          )}
+        </div>
+
         {/* Navigation Group Items */}
-        <div className="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar">
+        <div className="flex-1 px-3 py-3 space-y-1 overflow-y-auto custom-scrollbar">
           {filteredGroups.map((group) => (
-            <NavGroup key={group.title} group={group} pathname={pathname} />
+            <NavGroup
+              key={group.title}
+              group={group}
+              pathname={pathname}
+              filterQuery={sidebarFilter}
+            />
           ))}
           {filteredGroups.length === 0 && (
             <div className="p-4 text-center text-xs text-slate-500 italic">
@@ -327,10 +451,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="p-3 m-2 rounded-2xl bg-slate-900/90 border border-slate-800/80">
             <Link
               href={
-                (session.user as any).roleCode === "ROLE_SYS_ADMIN" ||
-                (session.user as any).role?.toLowerCase().includes("administrator")
-                  ? "/settings/users"
-                  : "/"
+                (session.user as any).roleCode === 'ROLE_SYS_ADMIN' ||
+                (session.user as any).role?.toLowerCase().includes('administrator')
+                  ? '/settings/users'
+                  : '/'
               }
               className="flex items-center gap-2.5 group transition-colors"
             >
@@ -353,15 +477,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 {/* Role-Based Clearance Tag */}
                 <div className="mt-1 flex items-center gap-1 text-[9px] text-slate-400 font-mono">
                   <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-bold border border-slate-700/60">
-                    {(session.user as any).roleCode === "ROLE_SYS_ADMIN" ||
-                    (session.user as any).role?.toLowerCase().includes("administrator")
-                      ? "FULL ACCESS"
+                    {(session.user as any).roleCode === 'ROLE_SYS_ADMIN' ||
+                    (session.user as any).role?.toLowerCase().includes('administrator')
+                      ? 'FULL ACCESS'
                       : `${userPermittedModules.length} MODULES`}
                   </span>
                   <span className="truncate text-slate-500">
-                    {(session.user as any).roleCode === "ROLE_SYS_ADMIN"
-                      ? "Admin"
-                      : "RBAC Active"}
+                    {(session.user as any).roleCode === 'ROLE_SYS_ADMIN'
+                      ? 'Admin'
+                      : 'RBAC Active'}
                   </span>
                 </div>
               </div>
@@ -380,7 +504,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           >
             <Menu className="w-5 h-5" />
           </button>
-          
+
           <div className="flex-1 flex justify-between items-center gap-4">
             <div className="flex-1 flex items-center max-w-xl">
               <GlobalSearch />
@@ -398,7 +522,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   >
                     <div className="flex flex-col text-right hidden sm:flex">
                       <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
-                        {session.user.name} 
+                        {session.user.name}
                       </span>
                       <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold leading-tight">
                         {(session.user as any).role}
@@ -414,7 +538,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <ThemeToggle />
                   <div className="h-5 w-px bg-slate-200 dark:bg-slate-800" />
 
-                  <button 
+                  <button
                     onClick={() => signOut()}
                     className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:text-white hover:bg-rose-600 px-3 py-1.5 rounded-xl transition-all"
                   >
@@ -429,6 +553,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Page Main View */}
         <main className="flex-1 relative overflow-y-auto focus:outline-hidden bg-slate-50 dark:bg-[#080d1a] transition-colors">
           <div className="py-6 px-4 sm:px-6 md:px-8 max-w-7xl mx-auto">
+            {/* Interactive Breadcrumb Bar */}
+            <Breadcrumbs />
+
+            {/* Main Content */}
             {children}
           </div>
         </main>

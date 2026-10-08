@@ -564,6 +564,8 @@ export interface NavItemDef {
   name: string;
   href: string;
   icon: any;
+  badge?: string;
+  amharic?: string;
 }
 
 export interface NavGroupDef {
