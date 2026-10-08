@@ -149,6 +149,7 @@ model Project {
   takingOverCertificates      TakingOverCertificate[]
   performanceCertificates     PerformanceCertificate[]
   finalPaymentCertificates    FinalPaymentCertificate[]
+  disputeAdjudications        DisputeAdjudication[]
 }
 
 model ProjectPhase {
@@ -292,6 +293,7 @@ model Contract {
   takingOverCertificates TakingOverCertificate[]
   performanceCertificates PerformanceCertificate[]
   finalPaymentCertificates FinalPaymentCertificate[]
+  disputeAdjudications  DisputeAdjudication[]
 }
 
 model VariationOrder {
@@ -4098,6 +4100,7 @@ model ContractClaim {
   approvedBy                  String    @default("Project Director & Legal Counsel")
 
   costs                       ContractClaimCostItem[]
+  disputeAdjudications        DisputeAdjudication[]
 
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -4201,6 +4204,94 @@ model MeasurementTakeOffItem {
   updatedAt             DateTime @default(now()) @updatedAt
 
   @@index([sheetId])
+}
+
+// ==========================================
+// MODULE 36: DISPUTE ADJUDICATION BOARD (DAB / DAAB) & ARBITRATION (FIDIC 20.2 - 20.8)
+// ==========================================
+model DisputeAdjudication {
+  id                          String    @id @default(uuid())
+  disputeNo                   String    @unique // e.g. DAB-2026-DISP-0001
+  formCode                    String    @default("MODEL DAB-01")
+  docRef                      String    @default("OF/TNT/CON/073")
+  issueNo                     String    @default("01 • 2026")
+
+  title                       String    // Subject/Title of Dispute (e.g. Unforeseen Geotechnical Rock Formation & Associated Delay Claims)
+  disputeType                 String    // TECHNICAL_VARIATION, TIME_EXTENSION_EOT, FINANCIAL_COMPENSATION, TERMINATION_DEFAULT, ADVERSE_PHYSICAL_CONDITIONS, PRICE_ESCALATION
+  referralParty               String    @default("CONTRACTOR") // CONTRACTOR, EMPLOYER
+
+  referralDate                DateTime  // Date formally referred to DAB under Cl. 20.4
+  referralDateEth             String?   // Ethiopian calendar date
+  statutoryDeadline84         DateTime  // Mandatory 84-day decision deadline under FIDIC Cl. 20.4
+
+  // Dispute Adjudication Board Composition (FIDIC Cl. 20.2)
+  dabBoardType                String    @default("THREE_PERSON_BOARD") // SOLE_ADJUDICATOR, THREE_PERSON_BOARD
+  chairmanName                String    // Agreed DAB Chairman / Sole Adjudicator
+  contractorMember            String?   // Contractor Appointee (if 3-person)
+  employerMember              String?   // Employer Appointee (if 3-person)
+  adjudicatorFeePerDay        Decimal?  @default(0.0) @db.Decimal(12, 2) // Daily retainer / hearing fee (ETB)
+
+  // Quantum & Claims Disputed
+  claimedAmount               Decimal   @default(0.0) @db.Decimal(15, 2) // Disputed financial sum (ETB)
+  claimedEotDays              Int       @default(0) // Disputed EOT days
+  engineerDeterminationAmount Decimal   @default(0.0) @db.Decimal(15, 2) // Engineer's Cl. 3.5 determination
+  engineerDeterminationEot    Int       @default(0) // Engineer's determined EOT days
+
+  // DAB Hearing & Decision (FIDIC Cl. 20.4)
+  hearingDate                 DateTime?
+  hearingLocation             String?   @default("Addis Ababa (AACCSA / Project Site Office)")
+  dabDecisionDate             DateTime? // Date DAB issued written decision
+  awardedAmount               Decimal   @default(0.0) @db.Decimal(15, 2) // DAB awarded amount (ETB)
+  awardedEotDays              Int       @default(0) // DAB awarded EOT days
+  dabDecisionSummary          String?   @db.Text
+  interestRate                Decimal?  @default(0.0) @db.Decimal(5, 2) // Financing interest award rate %
+
+  // Post-DAB: Notice of Dissatisfaction (NOD) & Amicable Settlement (FIDIC Cl. 20.5)
+  nodSubmitted                Boolean   @default(false) // Notice of Dissatisfaction submitted within 28 days
+  nodDate                     DateTime?
+  nodParty                    String?   // CONTRACTOR, EMPLOYER
+  nodRef                      String?   // Letter reference
+  statutoryNodDeadline28      DateTime? // 28 days from DAB decision
+  amicableSettlementExpiry    DateTime? // 56 days from NOD submission
+
+  // Arbitration Stage (FIDIC Cl. 20.6 / Proclamation No. 1237/2021)
+  arbitrationForum            String?   // AACCSA (Addis Ababa), ICC Paris, London Court of International Arbitration (LCIA)
+  arbitrationRef              String?   // Arbitration case reference
+  arbitrationTribunal         String?   // Arbitral tribunal panel
+  arbitrationAwardAmount      Decimal?  @db.Decimal(15, 2)
+  arbitrationAwardEotDays     Int?
+
+  // Lifecycle Status & Legal Effect
+  status                      String    @default("IN_ADJUDICATION") 
+  // PENDING_HEARING, IN_ADJUDICATION, DECISION_ISSUED_BINDING, NOD_SUBMITTED, AMICABLE_SETTLEMENT, REFERRED_TO_ARBITRATION, SETTLED_AND_CLOSED
+
+  // Authoritative Signatories & Representatives
+  contractorRepresentative    String    @default("Eng. Dawit Tadesse (Senior Commercial Director)")
+  supervisingConsultant       String    @default("Eng. Fikru Haile (Chief Resident Engineer)")
+  employerRepresentative      String    @default("Ato Getachew Molla (ERA / AACRA Director General)")
+  adjudicatorSignatory        String    @default("Eng. Zewdu Mekonnen (DAB Board Chairman / Chartered Arbitrator)")
+
+  // Cryptographic Security
+  securityHash                String?
+  securityLevel               String    @default("RESTRICTED")
+
+  // Relations
+  contractId                  String
+  contract                    Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  projectId                   String?
+  project                     Project?  @relation(fields: [projectId], references: [id])
+
+  claimId                     String?
+  claim                       ContractClaim? @relation(fields: [claimId], references: [id])
+
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  @@index([contractId])
+  @@index([projectId])
+  @@index([status])
+  @@index([disputeType])
 }
 
 

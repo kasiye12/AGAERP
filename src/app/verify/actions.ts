@@ -485,5 +485,59 @@ export async function verifyDocumentReference(
     };
   }
 
+  // 12. Search DisputeAdjudication (Model DAB-01 / FIDIC Cl. 20.2 - 20.8 / OF/TNT/CON/073)
+  const dispute = await prisma.disputeAdjudication.findFirst({
+    where: {
+      OR: [
+        { disputeNo: { equals: clean, mode: "insensitive" } },
+        { docRef: { equals: clean, mode: "insensitive" } },
+      ],
+    },
+    include: { contract: true, project: true, claim: true },
+  });
+
+  if (dispute) {
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: dispute.disputeNo,
+      documentType: "MODEL_DAB_01",
+      title: `DAB Dispute • ${dispute.title}`,
+      department: "CONTRACTS_COMMERCIAL",
+      issueDate: dispute.dabDecisionDate ? dispute.dabDecisionDate : dispute.referralDate,
+      projectId: dispute.projectId || undefined,
+      totalValuation:
+        Number(dispute.awardedAmount) > 0
+          ? Number(dispute.awardedAmount)
+          : Number(dispute.claimedAmount),
+    });
+
+    return {
+      found: true,
+      documentType:
+        "FORM MODEL DAB-01 (OF/TNT/CON/073) - FIDIC CL. 20.4 DISPUTE ADJUDICATION BOARD DECISION",
+      referenceNumber: dispute.disputeNo,
+      title: `${dispute.title} (${dispute.disputeType.replace(/_/g, " ")})`,
+      projectName: dispute.project?.name || dispute.contract?.title,
+      projectCode: dispute.project?.code || dispute.contract?.contractNo,
+      department: "Contracts Commercial & Legal Administration",
+      issueDate: (dispute.dabDecisionDate || dispute.referralDate).toISOString(),
+      dateEth: dispute.referralDateEth,
+      status: dispute.status,
+      totalValuation:
+        Number(dispute.awardedAmount) > 0
+          ? Number(dispute.awardedAmount)
+          : Number(dispute.claimedAmount),
+      signatories: [
+        `Contractor PM: ${dispute.contractorRepresentative}`,
+        `Supervising Consultant: ${dispute.supervisingConsultant}`,
+        `Employer Rep: ${dispute.employerRepresentative}`,
+        `DAB Chairman: ${dispute.adjudicatorSignatory}`,
+      ],
+      securityToken: sec.securityToken,
+      sha256Hash: dispute.securityHash || sec.sha256Hash,
+      timestamp: new Date().toISOString(),
+      notes: `Claimed: ${Number(dispute.claimedAmount).toLocaleString()} ETB (${dispute.claimedEotDays} d EOT) • DAB Awarded: ${Number(dispute.awardedAmount).toLocaleString()} ETB (+${dispute.awardedEotDays} d EOT) • 84-Day Deadline: ${dispute.statutoryDeadline84.toISOString().slice(0, 10)} • NOD Status: ${dispute.nodSubmitted ? "YES (" + (dispute.nodParty || "Party") + ")" : "ACCEPTED BINDING"}`,
+    };
+  }
+
   return { found: false, query: clean };
 }

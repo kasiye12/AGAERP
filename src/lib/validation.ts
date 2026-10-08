@@ -2086,5 +2086,66 @@ export const CreateFinalPaymentCertificateSchema = z.object({
   auditorRepresentative: optionalString.default("Eng. Mesfin Assefa (Ministry of Infrastructure Auditor)"),
 });
 
+// Document OF/TNT/CON/073: Dispute Adjudication Board Referral & Decision (Model DAB-01 / FIDIC Cl. 20.2 - 20.8)
+export const CreateDisputeAdjudicationSchema = z.object({
+  contractId: stringNonEmpty("Contract"),
+  projectId: optionalString,
+  claimId: optionalString,
+
+  title: stringNonEmpty("Dispute Subject/Title"),
+  disputeType: z.enum([
+    "TECHNICAL_VARIATION",
+    "TIME_EXTENSION_EOT",
+    "FINANCIAL_COMPENSATION",
+    "TERMINATION_DEFAULT",
+    "ADVERSE_PHYSICAL_CONDITIONS",
+    "PRICE_ESCALATION",
+  ]).default("ADVERSE_PHYSICAL_CONDITIONS"),
+  referralParty: z.enum(["CONTRACTOR", "EMPLOYER"]).default("CONTRACTOR"),
+
+  referralDate: validDateString("Referral Date"),
+  referralDateEth: optionalString,
+  statutoryDeadline84: optionalDateString("84-Day Statutory Decision Deadline"),
+
+  dabBoardType: z.enum(["SOLE_ADJUDICATOR", "THREE_PERSON_BOARD"]).default("THREE_PERSON_BOARD"),
+  chairmanName: stringNonEmpty("DAB Chairman / Sole Adjudicator Name"),
+  contractorMember: optionalString,
+  employerMember: optionalString,
+  adjudicatorFeePerDay: numberCoerce("Adjudicator Fee Per Day", 0),
+
+  claimedAmount: numberCoerce("Claimed Disputed Amount", 0),
+  claimedEotDays: numberCoerce("Claimed EOT Days", 0),
+  engineerDeterminationAmount: numberCoerce("Engineer Determination Amount", 0),
+  engineerDeterminationEot: numberCoerce("Engineer Determination EOT Days", 0),
+
+  hearingDate: optionalDateString("Hearing Date"),
+  hearingLocation: optionalString.default("Addis Ababa (AACCSA / Site Office)"),
+  dabDecisionDate: optionalDateString("DAB Decision Date"),
+  awardedAmount: numberCoerce("DAB Awarded Amount", 0),
+  awardedEotDays: numberCoerce("DAB Awarded EOT Days", 0),
+  dabDecisionSummary: optionalString,
+  interestRate: numberCoerce("Award Interest Rate %", 0),
+
+  nodSubmitted: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(false),
+  nodDate: optionalDateString("NOD Date"),
+  nodParty: optionalString,
+  nodRef: optionalString,
+  statutoryNodDeadline28: optionalDateString("28-Day NOD Deadline"),
+  amicableSettlementExpiry: optionalDateString("56-Day Amicable Settlement Expiry"),
+
+  arbitrationForum: optionalString,
+  arbitrationRef: optionalString,
+  arbitrationTribunal: optionalString,
+  arbitrationAwardAmount: numberCoerce("Arbitration Award Amount", 0),
+  arbitrationAwardEotDays: numberCoerce("Arbitration Award EOT Days", 0),
+
+  status: optionalString.default("IN_ADJUDICATION"),
+
+  contractorRepresentative: optionalString.default("Eng. Dawit Tadesse (Senior Commercial Director)"),
+  supervisingConsultant: optionalString.default("Eng. Fikru Haile (Chief Resident Engineer)"),
+  employerRepresentative: optionalString.default("Ato Getachew Molla (ERA / AACRA Director General)"),
+  adjudicatorSignatory: optionalString.default("Eng. Zewdu Mekonnen (DAB Board Chairman / Chartered Arbitrator)"),
+});
+
 
 
