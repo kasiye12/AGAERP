@@ -41,6 +41,7 @@ import {
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { PurchaseOrderModal, PODetail } from "@/components/common/PurchaseOrderModal";
 import { formatETB } from "@/lib/statutoryTaxes";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 export interface SerializedPOLine {
   id: string;
@@ -693,21 +694,17 @@ export function PurchaseOrdersClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          <StatusBadge
+                            status={
                               po.status === "APPROVED"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
+                                ? "Approved"
                                 : po.status === "RECEIVED"
-                                ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300"
-                                : po.status === "PARTIALLY_RECEIVED"
-                                ? "bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:text-teal-300"
+                                ? "Received"
                                 : po.status === "RFQ"
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
-                                : "bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-gray-300"
-                            }`}
-                          >
-                            {po.status}
-                          </span>
+                                ? "Pending"
+                                : po.status
+                            }
+                          />
                           {po.paymentVoucherCount && po.paymentVoucherCount > 0 ? (
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-mono block mt-1">
                               PV-01 Issued

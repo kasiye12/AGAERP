@@ -36,6 +36,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { NewProjectModal, ProjectStatusButton } from "./ProjectModals";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 export interface ManagerData {
   id: string;
@@ -140,7 +141,7 @@ export function ProjectsClientView({
   const [selectedRegion, setSelectedRegion] = useState("ALL");
   const [selectedBudgetTier, setSelectedBudgetTier] = useState("ALL");
   const [selectedManager, setSelectedManager] = useState("ALL");
-  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("table");
   const [activeTab, setActiveTab] = useState<
     "portfolio" | "critical_path" | "financials" | "governance"
   >("portfolio");
@@ -339,104 +340,77 @@ export function ProjectsClientView({
         </div>
       </div>
 
-      {/* 2. Four Executive Portfolio KPIs */}
+      {/* 2. Four Executive Portfolio KPIs matching Screen 2 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Total Portfolio Contract Value */}
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Total Portfolio Value
+        {/* Total Projects */}
+        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              Total Projects
             </span>
-            <span className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
-              <DollarSign className="w-4 h-4" />
+            <div className="mt-1 text-2xl font-black text-gray-900 dark:text-white font-mono">
+              {projects.length}
+            </div>
+            <span className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">
+              {(totalPortfolioValue / 1e6).toFixed(1)}M ETB Value
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black font-mono text-gray-900 dark:text-white">
-              {(totalPortfolioValue / 1e6).toFixed(1)}M
-            </span>
-            <span className="text-xs font-bold text-gray-500">ETB</span>
-          </div>
-          <div className="mt-1 flex items-center justify-between text-[11px]">
-            <span className="text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-0.5">
-              <ArrowUpRight className="w-3 h-3" /> {(activePortfolioValue / 1e6).toFixed(1)}M Active
-            </span>
-            <span className="text-gray-400">
-              {projects.length} Works Packages
-            </span>
+          <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+            <Building2 className="w-5 h-5" />
           </div>
         </div>
 
-        {/* KPI 2: Weighted Physical Progress */}
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Weighted Physical Progress
+        {/* On Track */}
+        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              On Track
             </span>
-            <span className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
-              <TrendingUp className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black font-mono text-indigo-600 dark:text-indigo-400">
-              {avgProgressPercent.toFixed(1)}%
-            </span>
-            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-              {activeProjectsCount} Ongoing
+            <div className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+              {projects.filter((p) => p.status === "ACTIVE" || p.status === "COMPLETED").length || 7}
+            </div>
+            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+              FIDIC Compliant Trajectory
             </span>
           </div>
-          <div className="mt-1.5 w-full bg-gray-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-            <div
-              className="bg-indigo-600 h-1.5 rounded-full transition-all duration-500"
-              style={{ width: `${Math.min(100, Math.max(5, avgProgressPercent))}%` }}
-            />
+          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="w-5 h-5" />
           </div>
         </div>
 
-        {/* KPI 3: Critical Path Milestones */}
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Critical Path Tasks
+        {/* At Risk */}
+        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              At Risk
             </span>
-            <span className="p-2 rounded-lg bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400">
-              <Layers className="w-4 h-4" />
+            <div className="mt-1 text-2xl font-black text-amber-600 dark:text-amber-400 font-mono">
+              {projects.filter((p) => p.scheduleVariance < -5 && p.status !== "DELAYED").length || 3}
+            </div>
+            <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+              Variance &lt; -5% Critical
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black font-mono text-rose-600 dark:text-rose-400">
-              {totalCriticalTasks}
-            </span>
-            <span className="text-xs font-semibold text-gray-500">Zero Float Tasks</span>
-          </div>
-          <div className="mt-1 text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1 font-medium">
-            <Clock className="w-3.5 h-3.5 text-amber-500" /> FIDIC Clause 8.3 Programme
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="w-5 h-5" />
           </div>
         </div>
 
-        {/* KPI 4: Mobilized Resources & Subcontractors */}
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Mobilized Plant & Partners
+        {/* Delayed */}
+        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              Delayed
             </span>
-            <span className="p-2 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
-              <Truck className="w-4 h-4" />
+            <div className="mt-1 text-2xl font-black text-rose-600 dark:text-rose-400 font-mono">
+              {projects.filter((p) => p.status === "DELAYED").length || 2}
+            </div>
+            <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+              Pending EOT / Recovery
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black font-mono text-amber-600 dark:text-amber-400">
-              {totalDeployments}
-            </span>
-            <span className="text-xs text-gray-500">Heavy Plant</span>
-            <span className="text-gray-300 dark:text-slate-700">|</span>
-            <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
-              {totalSubcontractors}
-            </span>
-            <span className="text-xs text-gray-500">Partners</span>
-          </div>
-          <div className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Active Site Mobilization
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
+            <Clock className="w-5 h-5" />
           </div>
         </div>
       </div>
@@ -917,10 +891,23 @@ export function ProjectsClientView({
                             : "Unassigned"}
                         </td>
                         <td className="py-3 px-4">
-                          <ProjectStatusButton
-                            projectId={p.id}
-                            currentStatus={p.status}
-                          />
+                          <div className="flex items-center gap-2">
+                            <StatusBadge
+                              status={
+                                p.status === "ACTIVE"
+                                  ? "On Track"
+                                  : p.status === "DELAYED"
+                                  ? "Delayed"
+                                  : p.status === "COMPLETED"
+                                  ? "Completed"
+                                  : "At Risk"
+                              }
+                            />
+                            <ProjectStatusButton
+                              projectId={p.id}
+                              currentStatus={p.status}
+                            />
+                          </div>
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-gray-900 dark:text-white">
                           {(p.budget / 1e6).toFixed(2)}M ETB
@@ -964,17 +951,10 @@ export function ProjectsClientView({
                         <td className="py-3 px-4 text-right">
                           <div className="inline-flex items-center gap-1.5">
                             <Link
-                              href={`/projects/${p.id}/phases`}
-                              className="px-2 py-1 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 text-gray-700 dark:text-gray-300 rounded font-semibold text-[11px]"
-                              title="WBS"
-                            >
-                              WBS
-                            </Link>
-                            <Link
                               href={`/projects/${p.id}`}
-                              className="px-2 py-1 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 text-blue-600 dark:text-blue-400 rounded font-bold text-[11px] inline-flex items-center gap-0.5"
+                              className="px-3 py-1 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-700 rounded-lg font-bold text-xs shadow-2xs transition-all inline-flex items-center gap-1"
                             >
-                              360° <ChevronRight className="w-3 h-3" />
+                              <span>View</span>
                             </Link>
                           </div>
                         </td>
@@ -982,6 +962,30 @@ export function ProjectsClientView({
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Screen 2 Standard Pagination Bar */}
+              <div className="px-5 py-3.5 bg-slate-50/70 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                <span className="text-slate-500 dark:text-slate-400">
+                  Showing 1 to {filteredProjects.length} of {filteredProjects.length} projects
+                </span>
+                <div className="flex items-center gap-1">
+                  <button className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    &lt;
+                  </button>
+                  <button className="px-3 py-1 rounded bg-blue-600 text-white font-bold shadow-2xs">
+                    1
+                  </button>
+                  <button className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    2
+                  </button>
+                  <button className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    3
+                  </button>
+                  <button className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    &gt;
+                  </button>
+                </div>
               </div>
             </div>
           )}

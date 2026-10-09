@@ -51,10 +51,13 @@ import {
   Calculator,
   Search,
   Trash2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from '../providers/ThemeToggle';
+import { useTheme } from '../providers/ThemeProvider';
 import { NotificationsBell } from './NotificationsBell';
 import { EthiopianDateTimeWidget } from '../common/EthiopianDateTimeWidget';
 import { Breadcrumbs } from './Breadcrumbs';
@@ -295,16 +298,16 @@ function NavGroup({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center justify-between px-3 py-1.5 text-xs rounded-xl transition-all group ${
+                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-all group ${
                   isActive
-                    ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/30 border-l-2 border-cyan-400 font-semibold pl-2.5'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/50'
+                    ? 'bg-blue-600 text-white shadow-sm font-semibold'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <item.icon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-400'
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'
                     }`}
                   />
                   <div className="flex flex-col min-w-0">
@@ -339,6 +342,38 @@ function NavGroup({
   );
 }
 
+function SidebarThemeToggle() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+      <button
+        type="button"
+        onClick={() => setTheme("light")}
+        className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-medium transition-all ${
+          theme === "light"
+            ? "bg-slate-800 text-white shadow-xs"
+            : "text-slate-400 hover:text-white"
+        }`}
+      >
+        <Sun className="w-3.5 h-3.5" />
+        <span>Light</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setTheme("dark")}
+        className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg font-medium transition-all ${
+          theme === "dark"
+            ? "bg-blue-600 text-white shadow-xs"
+            : "text-slate-400 hover:text-white"
+        }`}
+      >
+        <Moon className="w-3.5 h-3.5" />
+        <span>Dark</span>
+      </button>
+    </div>
+  );
+}
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarFilter, setSidebarFilter] = useState('');
@@ -361,11 +396,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen bg-slate-50 dark:bg-[#080d1a] transition-colors relative overflow-hidden">
-      {/* Subtle Ambient Decorative Glowing Mesh */}
-      <div className="absolute top-0 right-1/4 -z-10 w-[500px] h-[500px] bg-indigo-500/5 dark:bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 left-1/3 -z-10 w-[400px] h-[400px] bg-cyan-500/5 dark:bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="flex h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors relative overflow-hidden">
       {/* Mobile Sidebar overlay */}
       {sidebarOpen && (
         <div
@@ -376,28 +407,22 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Modern High-End Sidebar */}
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-gradient-to-b from-[#060a14] via-[#0c1322] to-[#060913] text-white shadow-2xl border-r border-slate-800/80 transform transition-transform duration-300 ease-in-out md:static md:translate-x-0 flex flex-col ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white shadow-xl border-r border-slate-800 transform transition-transform duration-300 ease-in-out md:static md:translate-x-0 flex flex-col ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Banner */}
-        <div className="flex items-center justify-between h-18 px-4 bg-slate-950/80 border-b border-slate-800/80">
+        <div className="flex items-center justify-between h-16 px-4 bg-[#0F172A] border-b border-slate-800">
           <Link href="/" className="flex items-center gap-3">
-            <div className="relative">
-              <CompanyLogo size={38} className="shadow-lg" showRing />
-              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-cyan-400 ring-2 ring-slate-950 animate-pulse" />
+            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-sm shadow-sm shrink-0">
+              <Building2 className="w-5 h-5 text-white" />
             </div>
             <div className="flex flex-col">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black tracking-tight text-white">
-                  TNT ERP
-                </span>
-                <span className="text-[9px] font-black tracking-wider uppercase px-1.5 py-0.2 rounded bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950">
-                  v2.5
-                </span>
-              </div>
-              <span className="text-[9px] font-bold text-slate-400 tracking-wider uppercase truncate max-w-[145px]">
-                ★ Construction &amp; Trading ★
+              <span className="text-sm font-bold tracking-tight text-white leading-tight">
+                TNT ERP
+              </span>
+              <span className="text-[11px] font-medium text-slate-400 leading-tight">
+                Construction Management
               </span>
             </div>
           </Link>
@@ -454,58 +479,48 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        {/* Sidebar Footer User Profile Snippet */}
-        {session?.user && (
-          <div className="p-3 m-2 rounded-2xl bg-slate-900/90 border border-slate-800/80">
-            <Link
-              href={
-                (session.user as any).roleCode === 'ROLE_SYS_ADMIN' ||
-                (session.user as any).role?.toLowerCase().includes('administrator')
-                  ? '/settings/users'
-                  : '/'
-              }
-              className="flex items-center gap-2.5 group transition-colors"
-            >
-              <div className="relative">
-                <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-xs shadow-sm">
-                  {session.user.name?.charAt(0) || 'U'}
+        {/* Sidebar Footer Controls & Profile */}
+        <div className="p-3 border-t border-slate-800 bg-[#0F172A] space-y-2.5">
+          <SidebarThemeToggle />
+
+          {session?.user && (
+            <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+              <Link
+                href={
+                  (session.user as any).roleCode === 'ROLE_SYS_ADMIN' ||
+                  (session.user as any).role?.toLowerCase().includes('administrator')
+                    ? '/settings/users'
+                    : '/'
+                }
+                className="flex items-center gap-2.5 group transition-colors"
+              >
+                <div className="relative">
+                  <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
+                    {session.user.name?.charAt(0) || 'U'}
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-slate-900" />
                 </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-slate-900" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-white truncate group-hover:text-cyan-400 transition-colors">
-                  {session.user.name}
-                </p>
-                <div className="flex items-center gap-1">
-                  <span className="text-[10px] text-indigo-400 font-semibold truncate">
-                    {(session.user as any).role || 'Staff'}
-                  </span>
-                  <span className="text-[9px] text-emerald-400 font-mono">• Online</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-white truncate group-hover:text-blue-400 transition-colors">
+                    {session.user.name}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-slate-400 truncate">
+                      {(session.user as any).role || 'Admin'}
+                    </span>
+                    <span className="text-[9px] text-emerald-400 font-mono">• Online</span>
+                  </div>
                 </div>
-                {/* Role-Based Clearance Tag */}
-                <div className="mt-1 flex items-center gap-1 text-[9px] text-slate-400 font-mono">
-                  <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-bold border border-slate-700/60">
-                    {(session.user as any).roleCode === 'ROLE_SYS_ADMIN' ||
-                    (session.user as any).role?.toLowerCase().includes('administrator')
-                      ? 'FULL ACCESS'
-                      : `${userPermittedModules.length} MODULES`}
-                  </span>
-                  <span className="truncate text-slate-500">
-                    {(session.user as any).roleCode === 'ROLE_SYS_ADMIN'
-                      ? 'Admin'
-                      : 'RBAC Active'}
-                  </span>
-                </div>
-              </div>
-            </Link>
-          </div>
-        )}
+              </Link>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Main Content Area */}
       <div className="flex flex-col flex-1 w-0 overflow-hidden">
-        {/* Top Header with Glassmorphism */}
-        <div className="glass-header flex items-center justify-between h-16 px-4 sm:px-6 z-20 transition-colors">
+        {/* Top Header */}
+        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between h-16 px-4 sm:px-6 z-20 transition-colors shadow-2xs">
           <button
             onClick={() => setSidebarOpen(true)}
             className="text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 p-2 rounded-xl md:hidden focus:outline-hidden transition-colors mr-3"
@@ -514,43 +529,42 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </button>
 
           <div className="flex-1 flex justify-between items-center gap-4">
-            <div className="flex-1 flex items-center max-w-xl">
+            <div className="flex-1 flex items-center max-w-md">
               <GlobalSearch />
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-3 sm:gap-4">
               <EthiopianDateTimeWidget />
               <NetworkStatusBadge />
               <SystemTourModal />
 
               {session?.user && (
-                <div className="flex items-center space-x-2 sm:space-x-3">
+                <div className="flex items-center space-x-3">
+                  <NotificationsBell />
+                  <ThemeToggle />
+                  <div className="h-5 w-px bg-slate-200 dark:border-slate-800" />
+
                   <Link
                     href="/settings/users"
-                    className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
-                    title="User Management & Account Profile"
+                    className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    title="User Profile & Settings"
                   >
-                    <div className="flex flex-col text-right hidden sm:flex">
+                    <div className="h-8 w-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-xs">
+                      {session.user.name?.charAt(0) || 'U'}
+                    </div>
+                    <div className="flex flex-col text-left hidden sm:flex">
                       <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
                         {session.user.name}
                       </span>
-                      <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold leading-tight">
-                        {(session.user as any).role}
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight">
+                        {(session.user as any).role || 'Admin'}
                       </span>
-                    </div>
-                    <div className="h-8 w-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs font-bold shadow-xs">
-                      {session.user.name?.charAt(0) || 'U'}
                     </div>
                   </Link>
 
-                  <div className="h-5 w-px bg-slate-200 dark:bg-slate-800" />
-                  <NotificationsBell />
-                  <ThemeToggle />
-                  <div className="h-5 w-px bg-slate-200 dark:bg-slate-800" />
-
                   <button
                     onClick={() => signOut()}
-                    className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:text-white hover:bg-rose-600 px-3 py-1.5 rounded-xl transition-all"
+                    className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 px-2 py-1.5 rounded-lg transition-all"
                   >
                     Sign out
                   </button>

@@ -57,6 +57,7 @@ import {
 } from "@/lib/statutoryPayables";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 export interface SerializedPaymentVoucher {
   id: string;
@@ -705,17 +706,15 @@ export default function PayablesClientView({
                             </span>
                           </td>
                           <td className="py-3 px-3 text-center font-sans">
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              v.status === "DISBURSED"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300"
-                                : v.status === "APPROVED"
-                                ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-300"
-                                : v.status === "AUDITED"
-                                ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-300"
-                                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300"
-                            }`}>
-                              {v.status}
-                            </span>
+                            <StatusBadge
+                              status={
+                                v.status === "DISBURSED"
+                                  ? "Paid"
+                                  : v.status === "APPROVED"
+                                  ? "Approved"
+                                  : "Pending"
+                              }
+                            />
                           </td>
                           <td className="py-3 px-3 text-right font-sans">
                             <div className="flex items-center justify-end gap-1.5">

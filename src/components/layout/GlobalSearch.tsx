@@ -82,14 +82,14 @@ export function GlobalSearch() {
         <input
           ref={inputRef}
           type="text"
-          className="block w-full pl-10 pr-16 py-2 border border-gray-300 rounded-md leading-5 bg-gray-50 dark:bg-slate-950 placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-colors"
-          placeholder="Search employees, projects, POs..."
+          className="block w-full pl-9 pr-14 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-xs leading-5 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
+          placeholder="Search anything..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => { if (results.length > 0) setIsOpen(true) }}
         />
-        <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-          <span className="text-gray-400 text-xs font-semibold border border-gray-200 dark:border-slate-800 rounded px-1.5 py-0.5 bg-white dark:bg-slate-900 shadow-sm">
+        <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
+          <span className="text-slate-400 text-[10px] font-semibold border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 bg-white dark:bg-slate-800 shadow-2xs">
             ⌘K
           </span>
         </div>

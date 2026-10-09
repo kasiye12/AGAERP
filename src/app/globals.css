@@ -7,17 +7,17 @@
   --foreground: #0f172a;
   --card-bg: #ffffff;
   --card-border: #e2e8f0;
-  --primary-accent: #4f46e5;
-  --primary-glow: rgba(79, 70, 229, 0.15);
+  --primary-accent: #2563eb;
+  --primary-glow: rgba(37, 99, 235, 0.15);
 }
 
 .dark {
-  --background: #080d1a;
-  --foreground: #f1f5f9;
+  --background: #0b0f19;
+  --foreground: #f8fafc;
   --card-bg: #0f172a;
   --card-border: #1e293b;
-  --primary-accent: #6366f1;
-  --primary-glow: rgba(99, 102, 241, 0.25);
+  --primary-accent: #2563eb;
+  --primary-glow: rgba(37, 99, 235, 0.25);
 }
 
 body {

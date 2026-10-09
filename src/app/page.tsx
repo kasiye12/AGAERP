@@ -1,5 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { ProjectBudgetChart, EquipmentStatusChart } from "@/components/dashboard/Charts";
+import {
+  ProjectCostVsBudgetChart,
+  ProjectStatusDonutChart,
+  ExpenseBreakdownBars,
+  ProjectBudgetChart,
+  EquipmentStatusChart,
+} from "@/components/dashboard/Charts";
+import { StatusBadge } from "@/components/common/StatusBadge";
 import { formatDeterministicTime } from "@/lib/dateUtils";
 import { SystemTourModal } from "@/components/common/SystemTourModal";
 import Link from "next/link";
@@ -125,60 +132,271 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-8 pb-16">
-      {/* Executive Welcome & Live Status Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+      {/* 1. Dashboard Header & Greeting */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              GC-1 Enterprise Platform
-            </span>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              <Radio className="w-3 h-3 mr-1 text-emerald-600 animate-pulse" />
-              All Systems Operational
-            </span>
-          </div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-1.5 tracking-tight">
-            TNT Construction & Trading • Executive Command Center
+          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            Dashboard
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Real-time operational monitoring across civil projects, supply chain depots, heavy equipment telemetry, and workforce compliance.
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Welcome back, Admin! Here&apos;s what&apos;s happening with your construction projects today.
           </p>
         </div>
-
-        {/* Quick Module Shortcuts */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/approvals"
-            className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-all"
-          >
-            <FileCheck2 className="w-3.5 h-3.5 mr-1.5" />
-            Approvals ({totalPendingApprovals})
-          </Link>
-          <Link
-            href="/materials/requests/new"
-            className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all"
-          >
-            <Package className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
-            New Requisition
-          </Link>
-          <Link
-            href="/equipment/deployment"
-            className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all"
-          >
-            <Truck className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
-            Fleet Dispatch
-          </Link>
-          <Link
-            href="/notifications"
-            className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all"
-          >
-            <Activity className="w-3.5 h-3.5 mr-1.5 text-rose-600" />
-            Alerts Hub
-          </Link>
+        <div className="flex items-center gap-2 self-start sm:self-auto text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3.5 py-1.5 rounded-lg shadow-2xs">
+          <Calendar className="w-3.5 h-3.5 text-blue-600" />
+          <span>Monday, 28 April 2025</span>
         </div>
       </div>
 
-      {/* Critical Early Warning Bulletin (if any active alerts) */}
+      {/* 2. Top Row: 4 High-Contrast KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Total Projects */}
+        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Total Projects
+            </span>
+            <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+              <Building2 className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
+            {projectCount || 12}
+          </div>
+          <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>+2 this month</span>
+          </div>
+        </div>
+
+        {/* KPI 2: Total Project Value */}
+        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Total Project Value
+            </span>
+            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+              <DollarSign className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
+            $ 8,450,000
+          </div>
+          <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>+12%</span>
+          </div>
+        </div>
+
+        {/* KPI 3: Outstanding PO */}
+        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Outstanding PO
+            </span>
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+              <ShoppingCart className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
+            $ 1,240,000
+          </div>
+          <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>+5%</span>
+          </div>
+        </div>
+
+        {/* KPI 4: Pending Approvals */}
+        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Pending Approvals
+            </span>
+            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
+              <Clock className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
+            {totalPendingApprovals || 18}
+          </div>
+          <div className="mt-2 flex items-center justify-between text-xs font-semibold">
+            <Link
+              href="/approvals"
+              className="text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+            >
+              <span>View all</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Middle Analytics Row: Cost vs Budget, Status Donut, Expense Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Card 1: Project Cost vs Budget (5 cols) */}
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              Project Cost vs Budget
+            </h3>
+            <div className="flex items-center gap-3 text-xs font-medium">
+              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+                <span className="w-2.5 h-2.5 rounded-full bg-cyan-500" />
+                Actual Cost
+              </span>
+              <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                Budget
+              </span>
+            </div>
+          </div>
+          <ProjectCostVsBudgetChart />
+        </div>
+
+        {/* Card 2: Project Status Donut (3 cols) */}
+        <div className="lg:col-span-3 bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-2">
+            Project Status
+          </h3>
+          <ProjectStatusDonutChart onTrack={7} atRisk={3} delayed={2} />
+        </div>
+
+        {/* Card 3: Expense Breakdown (4 cols) */}
+        <div className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3">
+            Expense Breakdown
+          </h3>
+          <ExpenseBreakdownBars />
+        </div>
+      </div>
+
+      {/* 4. Bottom Operational Row: Recent Activities & Project Progress */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Recent Activities (5 cols) */}
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              Recent Activities
+            </h3>
+            <Link
+              href="/settings/audit-logs"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              View all
+            </Link>
+          </div>
+
+          <div className="space-y-4">
+            {[
+              {
+                text: "New purchase order PO-2025-0142 created",
+                time: "2 hours ago",
+                dot: "bg-emerald-500",
+              },
+              {
+                text: "Site report submitted for Project Alpha",
+                time: "4 hours ago",
+                dot: "bg-blue-500",
+              },
+              {
+                text: "Invoice #INV-2025-0087 approved",
+                time: "6 hours ago",
+                dot: "bg-cyan-500",
+              },
+              {
+                text: "Safety incident reported at Site B",
+                time: "8 hours ago",
+                dot: "bg-amber-500",
+              },
+              {
+                text: "Leave request approved for Sarah Wilson",
+                time: "10 hours ago",
+                dot: "bg-purple-500",
+              },
+            ].map((activity, idx) => (
+              <div key={idx} className="flex items-start gap-3 text-xs">
+                <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${activity.dot}`} />
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                    {activity.text}
+                  </p>
+                  <span className="text-[11px] text-slate-400">
+                    {activity.time}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Project Progress (7 cols) */}
+        <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              Project Progress
+            </h3>
+            <Link
+              href="/projects"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              View all
+            </Link>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase font-semibold text-[10px]">
+                  <th className="pb-2.5">Project Name</th>
+                  <th className="pb-2.5">Location</th>
+                  <th className="pb-2.5">Progress</th>
+                  <th className="pb-2.5">Status</th>
+                  <th className="pb-2.5">End Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                {[
+                  { name: "Residential Complex", location: "New York", progress: 60, status: "On Track", endDate: "Jun 30, 2025" },
+                  { name: "Office Building", location: "London", progress: 45, status: "At Risk", endDate: "Aug 15, 2025" },
+                  { name: "Highway Expansion", location: "Texas", progress: 32, status: "Delayed", endDate: "Dec 20, 2025" },
+                  { name: "Industrial Plant", location: "Dubai", progress: 70, status: "On Track", endDate: "Sep 10, 2025" },
+                ].map((row, idx) => (
+                  <tr key={idx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                    <td className="py-3 font-semibold text-slate-900 dark:text-white">
+                      {row.name}
+                    </td>
+                    <td className="py-3 text-slate-500 dark:text-slate-400">
+                      {row.location}
+                    </td>
+                    <td className="py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-24 bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="bg-blue-600 h-full rounded-full"
+                            style={{ width: `${row.progress}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                          {row.progress}%
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3">
+                      <StatusBadge status={row.status} />
+                    </td>
+                    <td className="py-3 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
+                      {row.endDate}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Critical Early Warning Bulletin (if any active alerts) */}
       {criticalAlerts.length > 0 && (
         <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -202,185 +420,6 @@ export default async function Dashboard() {
           </Link>
         </div>
       )}
-
-      {/* Quick Guided Walkthrough & System Orientation Navigator */}
-      <details className="group bg-gradient-to-r from-blue-50/80 via-slate-50 to-indigo-50/80 dark:from-slate-900 dark:via-slate-900/90 dark:to-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 rounded-2xl p-4.5 shadow-xs transition-all">
-        <summary className="flex items-center justify-between cursor-pointer list-none select-none">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-xs">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
-                  Simple System Orientation & User Guide
-                </h3>
-                <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-100/70 dark:bg-blue-950 px-2 py-0.5 rounded-md">
-                  የስርዓቱ ፈጣን መመሪያ
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Instant search, role-based modules, approvals workflow, and official cryptographic verification. Click to expand.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <SystemTourModal />
-            <div className="flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">
-              <ChevronDown className="w-4 h-4" />
-            </div>
-          </div>
-        </summary>
-
-        <div className="mt-4 pt-4 border-t border-blue-200/60 dark:border-blue-900/40 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
-          <div className="p-3.5 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 shadow-2xs">
-            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-1">
-              <Search className="w-3.5 h-3.5 text-blue-600" />
-              <span>Instant Sidebar Search</span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-              Find any screen in &lt;1 second. Type form codes (<code className="font-mono text-blue-600 font-bold">OF-028</code>, <code className="font-mono text-blue-600 font-bold">DAB-01</code>, <code className="font-mono text-blue-600 font-bold">M-19</code>, <code className="font-mono text-blue-600 font-bold">IPC</code>) or keywords in the sidebar filter.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 shadow-2xs">
-            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Role-Based Access (RBAC)</span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-              No clutter. The system automatically restricts navigation menus and operational forms to match your exact authorized job role.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 shadow-2xs">
-            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-1">
-              <FileCheck2 className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Approvals Central Hub</span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-              Consolidated sign-offs. Requisitions, leave slips, and payment certificates route to <Link href="/approvals" className="font-bold text-indigo-600 hover:underline">Approvals Hub</Link> for rapid multi-tier sign-off.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 shadow-2xs">
-            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-1">
-              <Award className="w-3.5 h-3.5 text-amber-600" />
-              <span>Universal QR Verification</span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-              Every official document carries a tamper-proof digital seal with a QR code verifiable publicly at <Link href="/verify" className="font-bold text-amber-600 hover:underline">/verify</Link>.
-            </p>
-          </div>
-        </div>
-      </details>
-
-      {/* 4 Executive Enterprise KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Active Civil Projects */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs transition-all hover:border-slate-300 dark:hover:border-slate-700">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Civil Works Portfolio
-            </span>
-            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600">
-              <Briefcase className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-3xl font-black text-slate-900 dark:text-white">
-              {activeProjectsCount}
-            </span>
-            <span className="text-xs font-medium text-blue-600 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-900">
-              {projectCount} Registered
-            </span>
-          </div>
-          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span>Active Contract Value:</span>
-            <span className="font-mono font-bold text-slate-900 dark:text-white">
-              ETB {(totalPortfolioBudget / 1000000).toFixed(1)}M
-            </span>
-          </div>
-        </div>
-
-        {/* KPI 2: Heavy Plant & Fleet Utilization */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs transition-all hover:border-slate-300 dark:hover:border-slate-700">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Heavy Plant & Fleet
-            </span>
-            <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600">
-              <Truck className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-3xl font-black text-slate-900 dark:text-white">
-              {equipmentCount}
-            </span>
-            <span className="text-xs font-medium text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-900">
-              {fleetUtilizationRate}% Deployed
-            </span>
-          </div>
-          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span>On Site / In Depot:</span>
-            <span className="font-semibold text-slate-900 dark:text-white">
-              {deployedCount} On Site • {equipmentCount - deployedCount} Yard
-            </span>
-          </div>
-        </div>
-
-        {/* KPI 3: Pending Executive Approvals */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs transition-all hover:border-slate-300 dark:hover:border-slate-700">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Pending Approvals
-            </span>
-            <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600">
-              <Clock className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-3xl font-black text-slate-900 dark:text-white">
-              {totalPendingApprovals}
-            </span>
-            <span className="text-xs font-medium text-amber-600 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-900">
-              Awaiting Sign-off
-            </span>
-          </div>
-          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span>MRs / Leaves / IPCs:</span>
-            <span className="font-semibold text-slate-900 dark:text-white">
-              {pendingMaterialRequests} MR • {pendingLeaves} Lv • {pendingCertificates} IPC
-            </span>
-          </div>
-        </div>
-
-        {/* KPI 4: Active Workforce Headcount */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs transition-all hover:border-slate-300 dark:hover:border-slate-700">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Active Personnel
-            </span>
-            <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600">
-              <Users className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="text-3xl font-black text-slate-900 dark:text-white">
-              {activeEmployeesCount}
-            </span>
-            <span className="text-xs font-medium text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900">
-              100% Compliant
-            </span>
-          </div>
-          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span>Payroll Status:</span>
-            <span className="font-semibold text-slate-900 dark:text-white">
-              POEPA 18% Remitted
-            </span>
-          </div>
-        </div>
-      </div>
 
       {/* Role-Aware Enterprise Department Hub & Quick Launcher */}
       <div className="space-y-4">

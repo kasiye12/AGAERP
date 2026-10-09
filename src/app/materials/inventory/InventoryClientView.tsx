@@ -52,6 +52,7 @@ import {
 } from "./InventoryModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { StoreVoucherModal, StoreVoucherData } from "@/components/common/StoreVoucherModal";
+import { StatusBadge } from "@/components/common/StatusBadge";
 
 export interface MaterialItemData {
   id: string;
@@ -1076,19 +1077,15 @@ export function InventoryClientView({
                               {totalReorder.toLocaleString()} {mat.uom}
                             </td>
                             <td className="py-3 px-4 text-center">
-                              {isOutOfStock ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-                                  <AlertCircle className="w-3 h-3" /> Out of Stock
-                                </span>
-                              ) : isLow ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
-                                  <AlertTriangle className="w-3 h-3" /> Low Stock ({totalQty})
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
-                                  <CheckCircle2 className="w-3 h-3" /> Adequate
-                                </span>
-                              )}
+                              <StatusBadge
+                                status={
+                                  isOutOfStock
+                                    ? "Out of Stock"
+                                    : isLow
+                                    ? "Low Stock"
+                                    : "In Stock"
+                                }
+                              />
                             </td>
                             <td className="py-3 px-4 text-right">
                               <button
