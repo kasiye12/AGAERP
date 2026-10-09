@@ -7,6 +7,7 @@ import {
   updateProject,
   updateProjectStatus,
   deleteProject,
+  assignProjectUser,
 } from "./actions";
 import {
   Plus,
@@ -22,6 +23,8 @@ import {
   CheckCircle2,
   Clock,
   PauseCircle,
+  UserCheck,
+  Search,
 } from "lucide-react";
 
 interface ManagerSummary {
@@ -583,3 +586,282 @@ export function DeleteProjectButton({
     </button>
   );
 }
+
+export function AssignProjectUserModal({
+  projectId,
+  projectCode,
+  projectName,
+  currentManagerId,
+  managers,
+  size = "md",
+}: {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  currentManagerId: string | null;
+  managers: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email?: string | null;
+    jobTitle?: string | null;
+    roleName?: string | null;
+  }[];
+  size?: "sm" | "md";
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<string>(
+    currentManagerId || ""
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const currentManager = managers.find((m) => m.id === currentManagerId);
+
+  const filteredManagers = managers.filter((m) => {
+    const q = searchQuery.toLowerCase();
+    const fullName = `${m.firstName} ${m.lastName}`.toLowerCase();
+    const title = (m.jobTitle || "").toLowerCase();
+    const email = (m.email || "").toLowerCase();
+    const role = (m.roleName || "").toLowerCase();
+    return (
+      fullName.includes(q) ||
+      title.includes(q) ||
+      email.includes(q) ||
+      role.includes(q)
+    );
+  });
+
+  const handleOpen = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedUserId(currentManagerId || "");
+    setError(null);
+    setSearchQuery("");
+    setIsOpen(true);
+  };
+
+  const handleAssign = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await assignProjectUser(
+        projectId,
+        selectedUserId ? selectedUserId : null
+      );
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to assign user to project.");
+      }
+    });
+  };
+
+  return (
+    <>
+      {currentManager ? (
+        <button
+          type="button"
+          onClick={handleOpen}
+          title={`Click to reassign manager for ${projectCode}`}
+          className={`group inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:border-blue-300 dark:hover:border-blue-700 transition-all cursor-pointer shadow-2xs ${
+            size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"
+          }`}
+        >
+          <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]">
+            {currentManager.firstName} {currentManager.lastName}
+          </span>
+          <Edit className="w-3 h-3 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors shrink-0" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={handleOpen}
+          title={`Assign a responsible manager to ${projectCode}`}
+          className={`inline-flex items-center gap-1.5 rounded-lg border border-dashed border-amber-300 dark:border-amber-700/60 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-700 dark:text-amber-400 font-semibold transition-all cursor-pointer shadow-2xs ${
+            size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"
+          }`}
+        >
+          <User className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          <span>+ Assign User</span>
+        </button>
+      )}
+
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setIsOpen(false)}
+        >
+          <div
+            className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
+                  <UserCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Assign Project Manager / Lead
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                      {projectCode}
+                    </span>{" "}
+                    • {projectName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="p-3 bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 rounded-lg text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* Search Input */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search staff by name, title, or role..."
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            {/* List of Managers / Users */}
+            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+              {/* Unassigned Option */}
+              <label
+                className={`flex items-center justify-between p-3 cursor-pointer transition-colors ${
+                  selectedUserId === ""
+                    ? "bg-blue-50/70 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200"
+                    : "hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-300"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 font-bold text-xs">
+                    —
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Unassigned / None
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      Clear current project manager assignment
+                    </div>
+                  </div>
+                </div>
+                <input
+                  type="radio"
+                  name="assignedUserRadio"
+                  checked={selectedUserId === ""}
+                  onChange={() => setSelectedUserId("")}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                />
+              </label>
+
+              {/* Staff List */}
+              {filteredManagers.map((m) => {
+                const isSelected = selectedUserId === m.id;
+                const isCurrent = currentManagerId === m.id;
+
+                return (
+                  <label
+                    key={m.id}
+                    className={`flex items-center justify-between p-3 cursor-pointer transition-colors ${
+                      isSelected
+                        ? "bg-blue-50/70 dark:bg-blue-950/40"
+                        : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                        {m.firstName.charAt(0)}
+                        {m.lastName.charAt(0)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 truncate">
+                          <span>
+                            {m.firstName} {m.lastName}
+                          </span>
+                          {isCurrent && (
+                            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                              Current
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400 flex items-center gap-2 truncate mt-0.5">
+                          <span>{m.jobTitle || m.roleName || "Staff Member"}</span>
+                          {m.email && (
+                            <>
+                              <span>•</span>
+                              <span className="truncate">{m.email}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <input
+                      type="radio"
+                      name="assignedUserRadio"
+                      checked={isSelected}
+                      onChange={() => setSelectedUserId(m.id)}
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 shrink-0 ml-3"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                disabled={isPending}
+                className="px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleAssign}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-bold rounded-xl text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {isPending ? (
+                  <>
+                    <Clock className="w-3.5 h-3.5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Confirm Assignment</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+

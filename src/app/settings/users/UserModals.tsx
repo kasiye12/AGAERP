@@ -24,6 +24,7 @@ import {
   createERPUser,
   updateERPUser,
   resetERPUserPassword,
+  assignUserProjects,
 } from "./actions";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 
@@ -1096,3 +1097,185 @@ export function OfficialStaffAuthorizationCardModal({
     </div>
   );
 }
+
+// ========================================================
+// 6. ASSIGN USER PROJECTS MODAL
+// ========================================================
+export function AssignUserProjectsModal({
+  isOpen,
+  onClose,
+  user,
+  allProjects,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  user: any;
+  allProjects: any[];
+}) {
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(
+    user?.projectsManaged?.map((p: any) => p.id) || []
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !user) return null;
+
+  const filteredProjects = allProjects.filter((p) => {
+    const q = searchQuery.toLowerCase();
+    return (
+      p.code.toLowerCase().includes(q) ||
+      p.name.toLowerCase().includes(q) ||
+      (p.status && p.status.toLowerCase().includes(q))
+    );
+  });
+
+  const toggleProject = (projectId: string) => {
+    setSelectedProjectIds((prev) =>
+      prev.includes(projectId)
+        ? prev.filter((id) => id !== projectId)
+        : [...prev, projectId]
+    );
+  };
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    const res = await assignUserProjects(user.id, selectedProjectIds);
+    setLoading(false);
+    if (!res.success) {
+      setError(res.error || "Failed to update project assignments.");
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="px-6 py-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-white/10 rounded-xl backdrop-blur-xs">
+              <Briefcase className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold">Assigned Projects Portfolio</h2>
+              <p className="text-xs text-blue-100">
+                {user.firstName} {user.lastName} • @{user.username}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Search & Info */}
+        <div className="p-6 border-b border-slate-100 dark:border-slate-800 space-y-3">
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Select the construction projects managed or led by this user. Changes will update project leadership in the portfolio.
+          </p>
+
+          <input
+            type="text"
+            placeholder="Filter projects by code, name, or status..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* Form Body - Projects Checkboxes */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-2">
+          {filteredProjects.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              No construction projects match your query.
+            </div>
+          ) : (
+            filteredProjects.map((p) => {
+              const isChecked = selectedProjectIds.includes(p.id);
+              const isManagedByOther =
+                p.managerId && p.managerId !== user.id;
+
+              return (
+                <label
+                  key={p.id}
+                  onClick={() => toggleProject(p.id)}
+                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                    isChecked
+                      ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800"
+                      : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => {}} // handled by parent onClick
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-900">
+                          {p.code}
+                        </span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {p.name}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-2">
+                        <span>Status: <strong className="text-slate-600 dark:text-slate-300">{p.status}</strong></span>
+                        {isManagedByOther && !isChecked && (
+                          <span className="text-amber-600 dark:text-amber-400">
+                            (Currently assigned to another manager)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </label>
+              );
+            })
+          )}
+
+          {/* Sticky Actions */}
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500">
+              {selectedProjectIds.length} project(s) assigned
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={loading}
+                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-5 py-2 text-xs font-bold rounded-xl text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs disabled:opacity-50"
+              >
+                {loading ? "Updating..." : "Save Assigned Projects"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+

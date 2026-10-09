@@ -256,3 +256,75 @@ export async function deleteProject(
     };
   }
 }
+
+export async function assignProjectUser(
+  projectId: string,
+  userId: string | null
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    if (!projectId) {
+      return { success: false, message: "Valid Project ID is required." };
+    }
+
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      include: { manager: true },
+    });
+
+    if (!project) {
+      return { success: false, message: "Project not found." };
+    }
+
+    let newUser = null;
+    if (userId) {
+      newUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, firstName: true, lastName: true, username: true },
+      });
+      if (!newUser) {
+        return { success: false, message: "Selected user not found." };
+      }
+    }
+
+    await prisma.project.update({
+      where: { id: projectId },
+      data: { managerId: userId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "ASSIGN_PROJECT_USER",
+        entity: "Project",
+        entityId: projectId,
+        changes: {
+          projectCode: project.code,
+          projectName: project.name,
+          previousManager: project.manager
+            ? `${project.manager.firstName} ${project.manager.lastName}`
+            : "Unassigned",
+          newManager: newUser
+            ? `${newUser.firstName} ${newUser.lastName} (@${newUser.username})`
+            : "Unassigned",
+        },
+      },
+    });
+
+    revalidatePath("/projects");
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/settings/users");
+
+    return {
+      success: true,
+      message: newUser
+        ? `Project ${project.code} successfully assigned to ${newUser.firstName} ${newUser.lastName}.`
+        : `Project ${project.code} manager unassigned.`,
+    };
+  } catch (error: any) {
+    console.error("Error assigning project user:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to assign project user.",
+    };
+  }
+}
+

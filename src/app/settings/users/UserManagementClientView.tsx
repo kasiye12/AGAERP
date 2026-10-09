@@ -10,6 +10,7 @@ import {
   Filter,
   Download,
   Plus,
+  Briefcase,
   Building2,
   Phone,
   Mail,
@@ -38,6 +39,7 @@ import {
   ResetPasswordModal,
   UserPermissionsModal,
   OfficialStaffAuthorizationCardModal,
+  AssignUserProjectsModal,
   ERP_DEPARTMENTS,
 } from "./UserModals";
 import { toggleERPUserStatus, deleteERPUser } from "./actions";
@@ -46,10 +48,12 @@ export function UserManagementClientView({
   users,
   roles,
   auditLogs,
+  allProjects = [],
 }: {
   users: any[];
   roles: any[];
   auditLogs: any[];
+  allProjects?: any[];
 }) {
   const [activeTab, setActiveTab] = useState<
     "all" | "departments" | "financial" | "audit"
@@ -69,6 +73,8 @@ export function UserManagementClientView({
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [isPermsOpen, setIsPermsOpen] = useState(false);
   const [isPrintCardOpen, setIsPrintCardOpen] = useState(false);
+  const [isAssignProjectsOpen, setIsAssignProjectsOpen] = useState(false);
+  const [assignUser, setAssignUser] = useState<any>(null);
   const [selectedUser, setSelectedUser] = useState<any>(users[0] || null);
 
   // Inline action loading
@@ -456,6 +462,7 @@ export function UserManagementClientView({
                       <th className="py-3.5 px-4">Contact</th>
                       <th className="py-3.5 px-4">Sign-off Limit</th>
                       <th className="py-3.5 px-4">Status</th>
+                      <th className="py-3.5 px-4">Assigned Projects</th>
                       <th className="py-3.5 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -547,6 +554,32 @@ export function UserManagementClientView({
                             title="Click to toggle account status"
                           >
                             {u.isActive ? "● ACTIVE" : "○ SUSPENDED"}
+                          </button>
+                        </td>
+
+                        {/* Assigned Projects */}
+                        <td className="py-3.5 px-4">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAssignUser(u);
+                              setIsAssignProjectsOpen(true);
+                            }}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
+                              u.projectsManaged && u.projectsManaged.length > 0
+                                ? "bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-blue-100"
+                                : "bg-slate-50 dark:bg-slate-800/40 text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:bg-slate-100"
+                            }`}
+                            title="Click to view or edit projects assigned to this user"
+                          >
+                            <Briefcase className="w-3.5 h-3.5" />
+                            <span>
+                              {u.projectsManaged && u.projectsManaged.length > 0
+                                ? `${u.projectsManaged.length} Project${
+                                    u.projectsManaged.length > 1 ? "s" : ""
+                                  }`
+                                : "+ Assign"}
+                            </span>
                           </button>
                         </td>
 
@@ -939,6 +972,16 @@ export function UserManagementClientView({
         user={selectedUser}
         isOpen={isPrintCardOpen}
         onClose={() => setIsPrintCardOpen(false)}
+      />
+
+      <AssignUserProjectsModal
+        isOpen={isAssignProjectsOpen}
+        onClose={() => {
+          setIsAssignProjectsOpen(false);
+          setAssignUser(null);
+        }}
+        user={assignUser}
+        allProjects={allProjects}
       />
     </div>
   );

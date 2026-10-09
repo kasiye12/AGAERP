@@ -329,3 +329,73 @@ export async function deleteERPUser(userId: string) {
     return { success: false, error: error.message || "Failed to delete user." };
   }
 }
+
+export async function assignUserProjects(
+  userId: string,
+  projectIds: string[]
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  try {
+    if (!userId) {
+      return { success: false, error: "User ID is required." };
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, firstName: true, lastName: true, username: true },
+    });
+
+    if (!user) {
+      return { success: false, error: "User not found." };
+    }
+
+    // Unassign projects currently managed by this user that are not in projectIds
+    await prisma.project.updateMany({
+      where: {
+        managerId: userId,
+        id: { notIn: projectIds },
+      },
+      data: {
+        managerId: null,
+      },
+    });
+
+    // Assign projects in projectIds to this user
+    if (projectIds.length > 0) {
+      await prisma.project.updateMany({
+        where: {
+          id: { in: projectIds },
+        },
+        data: {
+          managerId: userId,
+        },
+      });
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "ASSIGN_USER_PROJECTS",
+        entity: "User",
+        entityId: userId,
+        changes: {
+          userName: `${user.firstName} ${user.lastName}`,
+          assignedProjectIds: projectIds,
+        },
+      },
+    });
+
+    revalidatePath("/settings/users");
+    revalidatePath("/projects");
+
+    return {
+      success: true,
+      message: `Assigned ${projectIds.length} project(s) to ${user.firstName} ${user.lastName}.`,
+    };
+  } catch (error: any) {
+    console.error("assignUserProjects error:", error);
+    return {
+      success: false,
+      error: error.message || "Failed to update assigned projects.",
+    };
+  }
+}
+

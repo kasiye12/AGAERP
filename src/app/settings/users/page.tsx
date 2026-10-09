@@ -4,12 +4,20 @@ import { UserManagementClientView } from "./UserManagementClientView";
 export const dynamic = "force-dynamic";
 
 export default async function UsersSettingsPage() {
-  const [users, roles, auditLogs] = await Promise.all([
+  const [users, roles, auditLogs, allProjects] = await Promise.all([
     prisma.user.findMany({
       include: {
         role: {
           include: {
             permissions: true,
+          },
+        },
+        projectsManaged: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            status: true,
           },
         },
       },
@@ -31,6 +39,16 @@ export default async function UsersSettingsPage() {
         user: true,
       },
     }),
+    prisma.project.findMany({
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        status: true,
+        managerId: true,
+      },
+      orderBy: { code: "asc" },
+    }),
   ]);
 
   return (
@@ -39,6 +57,7 @@ export default async function UsersSettingsPage() {
         users={users}
         roles={roles}
         auditLogs={auditLogs}
+        allProjects={allProjects}
       />
     </div>
   );

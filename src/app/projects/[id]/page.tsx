@@ -28,6 +28,7 @@ import {
   EditProjectModal,
   ProjectStatusButton,
   DeleteProjectButton,
+  AssignProjectUserModal,
 } from "../ProjectModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -81,7 +82,14 @@ export default async function ProjectDetailsPage({
       },
     }),
     prisma.user.findMany({
-      select: { id: true, firstName: true, lastName: true },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        jobTitle: true,
+        role: { select: { name: true } },
+      },
       orderBy: { firstName: "asc" },
     }),
   ]);
@@ -189,13 +197,20 @@ export default async function ProjectDetailsPage({
               </div>
               <span>•</span>
               <div className="flex items-center gap-1.5">
-                <User className="w-4 h-4 text-gray-400" />
-                <span className="font-medium text-gray-700 dark:text-gray-300">
-                  PM:{" "}
-                  {project.manager
-                    ? `${project.manager.firstName} ${project.manager.lastName}`
-                    : "Unassigned"}
-                </span>
+                <AssignProjectUserModal
+                  projectId={project.id}
+                  projectCode={project.code}
+                  projectName={project.name}
+                  currentManagerId={project.managerId}
+                  managers={managers.map((m: any) => ({
+                    id: m.id,
+                    firstName: m.firstName,
+                    lastName: m.lastName,
+                    email: m.email,
+                    jobTitle: m.jobTitle,
+                    roleName: m.role?.name,
+                  }))}
+                />
               </div>
               <span>•</span>
               <div className="flex items-center gap-1.5">

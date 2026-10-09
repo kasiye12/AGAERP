@@ -35,7 +35,11 @@ import {
   HelpCircle,
   FileSpreadsheet,
 } from "lucide-react";
-import { NewProjectModal, ProjectStatusButton } from "./ProjectModals";
+import {
+  NewProjectModal,
+  ProjectStatusButton,
+  AssignProjectUserModal,
+} from "./ProjectModals";
 import { StatusBadge } from "@/components/common/StatusBadge";
 
 export interface ManagerData {
@@ -43,6 +47,8 @@ export interface ManagerData {
   firstName: string;
   lastName: string;
   email: string | null;
+  jobTitle?: string | null;
+  roleName?: string | null;
 }
 
 export interface ContractData {
@@ -677,12 +683,14 @@ export function ProjectsClientView({
                           <span className="truncate">{p.location || "Site Unspecified"}</span>
                         </div>
                         <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
-                          <User className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                          <span className="truncate">
-                            {p.manager
-                              ? `${p.manager.firstName} ${p.manager.lastName}`
-                              : "Manager Unassigned"}
-                          </span>
+                          <AssignProjectUserModal
+                            projectId={p.id}
+                            projectCode={p.code}
+                            projectName={p.name}
+                            currentManagerId={p.managerId}
+                            managers={managers}
+                            size="sm"
+                          />
                         </div>
                         <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400 col-span-2">
                           <Building2 className="w-3.5 h-3.5 text-gray-400 shrink-0" />
@@ -885,10 +893,14 @@ export function ProjectsClientView({
                             {p.location || "-"}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-gray-600 dark:text-gray-400 font-medium">
-                          {p.manager
-                            ? `${p.manager.firstName} ${p.manager.lastName}`
-                            : "Unassigned"}
+                        <td className="py-3 px-4">
+                          <AssignProjectUserModal
+                            projectId={p.id}
+                            projectCode={p.code}
+                            projectName={p.name}
+                            currentManagerId={p.managerId}
+                            managers={managers}
+                          />
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2">

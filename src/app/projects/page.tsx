@@ -64,6 +64,12 @@ export default async function ProjectsPage() {
         firstName: true,
         lastName: true,
         email: true,
+        jobTitle: true,
+        role: {
+          select: {
+            name: true,
+          },
+        },
       },
       orderBy: {
         firstName: "asc",
@@ -76,6 +82,8 @@ export default async function ProjectsPage() {
     firstName: m.firstName,
     lastName: m.lastName,
     email: m.email,
+    jobTitle: m.jobTitle,
+    roleName: m.role?.name,
   }));
 
   const projects: ProjectCardData[] = projectsRaw.map((p) => {
