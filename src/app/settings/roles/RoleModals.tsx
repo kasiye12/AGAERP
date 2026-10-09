@@ -14,13 +14,21 @@ import {
   CheckCircle2,
   AlertCircle,
   FileText,
-  Users
+  Users,
+  Key,
+  Plus,
+  Trash2,
+  Eye,
+  Edit
 } from "lucide-react";
 import {
   createEnterpriseRole,
   updateEnterpriseRole,
   cloneRole,
-  assignUserRole
+  assignUserRole,
+  createEnterprisePermission,
+  updateEnterprisePermission,
+  deleteEnterprisePermission,
 } from "./actions";
 
 interface Permission {
@@ -31,6 +39,8 @@ interface Permission {
   action: string;
   isSensitive: boolean;
   description: string | null;
+  roles?: { id: string; name: string; code: string | null; category: string }[];
+  _count?: { roles: number };
 }
 
 interface Role {
@@ -1008,3 +1018,667 @@ export function RoleDetailsDrawer({
     </div>
   );
 }
+
+// -------------------------------------------------------------
+// 6. CREATE PERMISSION MODAL
+// -------------------------------------------------------------
+export function CreatePermissionModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  availableModules = [
+    "FINANCE",
+    "PROCUREMENT",
+    "WAREHOUSE",
+    "EQUIPMENT",
+    "FLEET",
+    "PROJECTS",
+    "CONTRACTS",
+    "HR",
+    "AUDIT",
+    "HSE",
+    "DOCUMENTS",
+    "SYSTEM",
+  ],
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess?: () => void;
+  availableModules?: string[];
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [module, setModule] = useState(availableModules[0] || "SYSTEM");
+  const [action, setAction] = useState("VIEW");
+  const [description, setDescription] = useState("");
+  const [isSensitive, setIsSensitive] = useState(false);
+
+  if (!isOpen) return null;
+
+  const handleNameChange = (val: string) => {
+    const slug = val
+      .toUpperCase()
+      .replace(/[^A-Z0-9_]/g, "_")
+      .replace(/_+/g, "_");
+    setName(slug);
+    if (!code || code.startsWith("AUTH-")) {
+      const modPrefix = module.slice(0, 3).toUpperCase();
+      setCode(`AUTH-${modPrefix}-${Math.floor(100 + Math.random() * 900)}`);
+    }
+  };
+
+  const handleModuleChange = (newMod: string) => {
+    setModule(newMod);
+    const modPrefix = newMod.slice(0, 3).toUpperCase();
+    setCode(`AUTH-${modPrefix}-${Math.floor(100 + Math.random() * 900)}`);
+  };
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const res = await createEnterprisePermission({
+      name,
+      code,
+      module,
+      action,
+      description,
+      isSensitive,
+    });
+
+    setLoading(false);
+    if (res.success) {
+      onClose();
+      if (onSuccess) onSuccess();
+    } else {
+      setError(res.message || "Failed to create permission.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-950/50 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900">
+                <Key className="w-5 h-5" />
+              </span>
+              Create Enterprise Permission
+            </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              Register a new authorization privilege with granular CRUD action control.
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Permission Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => handleNameChange(e.target.value)}
+                placeholder="e.g. ROLE_CREATE, BOQ_EXPORT"
+                className="w-full px-3 py-2 text-xs font-mono font-bold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Authorization Code *
+              </label>
+              <input
+                type="text"
+                required
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="e.g. AUTH-SYS-008"
+                className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Functional Module *
+              </label>
+              <select
+                value={module}
+                onChange={(e) => handleModuleChange(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                {availableModules.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Action / Operation Type *
+              </label>
+              <select
+                value={action}
+                onChange={(e) => setAction(e.target.value)}
+                className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="VIEW">VIEW (Inquire, Read, Inspect)</option>
+                <option value="CREATE">CREATE (Register, Provision, Add)</option>
+                <option value="UPDATE">UPDATE (Edit, Modify, Revise)</option>
+                <option value="DELETE">DELETE (Remove, Purge, Retire)</option>
+                <option value="APPROVE">APPROVE (Authorize, Endorse, Sign-off)</option>
+                <option value="ADMIN">ADMIN (Full Governance, Reconfigure)</option>
+                <option value="EXPORT">EXPORT (Data Manifest, CSV/PDF)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+              Privilege Description & Scope
+            </label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Explain the operational boundaries and security impact of this permission..."
+              className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-amber-600" />
+              <div>
+                <span className="text-xs font-bold text-gray-900 dark:text-white block">
+                  Sensitive / High-Risk Privilege
+                </span>
+                <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                  Flag as restricted capability subject to Segregation of Duties (SoD) audits.
+                </span>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={isSensitive}
+              onChange={(e) => setIsSensitive(e.target.checked)}
+              className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+            />
+          </div>
+
+          <div className="pt-4 border-t border-gray-200 dark:border-slate-800 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-700 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading || !name}
+              className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {loading ? "Registering..." : "Register Permission"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 7. EDIT PERMISSION MODAL
+// -------------------------------------------------------------
+export function EditPermissionModal({
+  permission,
+  isOpen,
+  onClose,
+  onSuccess,
+  availableModules = [
+    "FINANCE",
+    "PROCUREMENT",
+    "WAREHOUSE",
+    "EQUIPMENT",
+    "FLEET",
+    "PROJECTS",
+    "CONTRACTS",
+    "HR",
+    "AUDIT",
+    "HSE",
+    "DOCUMENTS",
+    "SYSTEM",
+  ],
+}: {
+  permission: Permission | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess?: () => void;
+  availableModules?: string[];
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !permission) return null;
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    const name = formData.get("name") as string;
+    const code = (formData.get("code") as string) || undefined;
+    const module = formData.get("module") as string;
+    const action = formData.get("action") as string;
+    const description = (formData.get("description") as string) || undefined;
+    const isSensitive = formData.get("isSensitive") === "on";
+
+    const res = await updateEnterprisePermission(permission!.id, {
+      name,
+      code,
+      module,
+      action,
+      description,
+      isSensitive,
+    });
+
+    setLoading(false);
+    if (res.success) {
+      onClose();
+      if (onSuccess) onSuccess();
+    } else {
+      setError(res.message || "Failed to update permission.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-950/50 flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
+                <Edit className="w-5 h-5" />
+              </span>
+              Edit Permission: {permission.name}
+            </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              Code: <span className="font-mono font-semibold">{permission.code || "N/A"}</span> • {permission._count?.roles || permission.roles?.length || 0} Assigned Role(s)
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {error && (
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Permission Name *
+              </label>
+              <input
+                type="text"
+                name="name"
+                required
+                defaultValue={permission.name}
+                className="w-full px-3 py-2 text-xs font-mono font-bold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Authorization Code
+              </label>
+              <input
+                type="text"
+                name="code"
+                defaultValue={permission.code || ""}
+                className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Module
+              </label>
+              <select
+                name="module"
+                defaultValue={permission.module}
+                className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                {availableModules.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Action / Operation Type
+              </label>
+              <select
+                name="action"
+                defaultValue={permission.action}
+                className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="VIEW">VIEW (Inquire, Read, Inspect)</option>
+                <option value="CREATE">CREATE (Register, Provision, Add)</option>
+                <option value="UPDATE">UPDATE (Edit, Modify, Revise)</option>
+                <option value="DELETE">DELETE (Remove, Purge, Retire)</option>
+                <option value="READ">READ</option>
+                <option value="WRITE">WRITE</option>
+                <option value="APPROVE">APPROVE (Authorize, Endorse)</option>
+                <option value="ADMIN">ADMIN (Full Governance)</option>
+                <option value="EXPORT">EXPORT (Data Manifest, CSV/PDF)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+              Description & Operational Scope
+            </label>
+            <textarea
+              name="description"
+              rows={2}
+              defaultValue={permission.description || ""}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-amber-600" />
+              <div>
+                <span className="text-xs font-bold text-gray-900 dark:text-white block">
+                  Sensitive Privilege
+                </span>
+                <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                  Critical privilege monitored under enterprise SoD compliance.
+                </span>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              name="isSensitive"
+              defaultChecked={permission.isSensitive}
+              className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+            />
+          </div>
+
+          <div className="pt-4 border-t border-gray-200 dark:border-slate-800 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-700 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
+            >
+              {loading ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 8. PERMISSION DETAILS MODAL
+// -------------------------------------------------------------
+export function PermissionDetailsModal({
+  permission,
+  roles,
+  isOpen,
+  onClose,
+}: {
+  permission: Permission | null;
+  roles: Role[];
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  if (!isOpen || !permission) return null;
+
+  // Find all roles that hold this permission
+  const rolesWithPermission = roles.filter((r) =>
+    r.permissions.some((p) => p.id === permission.id || p.name === permission.name)
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-950/50 flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="font-mono text-xs px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold">
+                {permission.code || "AUTH-SYS-XXX"}
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
+                {permission.module}
+              </span>
+              {permission.isSensitive && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-400">
+                  SENSITIVE
+                </span>
+              )}
+            </div>
+            <h3 className="text-base font-bold text-gray-900 dark:text-white">
+              {permission.name}
+            </h3>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+          <div>
+            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1">
+              Description & Operational Impact
+            </span>
+            <p className="text-xs text-gray-800 dark:text-gray-200 bg-gray-50 dark:bg-slate-800/50 p-3 rounded-xl border border-gray-200 dark:border-slate-800">
+              {permission.description || "No detailed description registered."}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 text-center">
+              <span className="text-[10px] font-semibold text-gray-400 block mb-0.5">Action Type</span>
+              <span className="text-xs font-bold font-mono text-gray-900 dark:text-white">
+                {permission.action}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-800 text-center">
+              <span className="text-[10px] font-semibold text-gray-400 block mb-0.5">Assigned Roles</span>
+              <span className="text-xs font-bold text-gray-900 dark:text-white">
+                {rolesWithPermission.length} Roles
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2.5 flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5" />
+              Roles Holding This Privilege ({rolesWithPermission.length})
+            </h4>
+
+            {rolesWithPermission.length === 0 ? (
+              <p className="text-xs text-gray-400 dark:text-gray-500 italic p-3 rounded-lg border border-dashed border-gray-200 dark:border-slate-800 text-center">
+                This permission is currently unassigned across all roles.
+              </p>
+            ) : (
+              <div className="divide-y divide-gray-100 dark:divide-slate-800 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                {rolesWithPermission.map((r) => (
+                  <div key={r.id} className="p-2.5 flex items-center justify-between text-xs hover:bg-gray-50 dark:hover:bg-slate-800/40">
+                    <div>
+                      <span className="font-semibold text-gray-900 dark:text-white">
+                        {r.name}
+                      </span>
+                      <span className="text-[10px] font-mono text-gray-400 ml-2">
+                        {r.code}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                      {r.category}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="p-4 border-t border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-950/50 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg bg-gray-200 dark:bg-slate-800 hover:bg-gray-300 dark:hover:bg-slate-700 text-xs font-semibold text-gray-800 dark:text-gray-200 transition-colors"
+          >
+            Close Details
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 9. DELETE PERMISSION CONFIRMATION MODAL
+// -------------------------------------------------------------
+export function DeletePermissionModal({
+  permission,
+  isOpen,
+  onClose,
+  onSuccess,
+}: {
+  permission: Permission | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess?: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !permission) return null;
+
+  async function handleDelete() {
+    setLoading(true);
+    setError(null);
+
+    const res = await deleteEnterprisePermission(permission!.id);
+    setLoading(false);
+
+    if (res.success) {
+      onClose();
+      if (onSuccess) onSuccess();
+    } else {
+      setError(res.message || "Failed to delete permission.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="p-6 space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
+            <Trash2 className="w-6 h-6" />
+          </div>
+
+          <div className="text-center">
+            <h3 className="text-base font-bold text-gray-900 dark:text-white">
+              Permanently Remove Permission?
+            </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              You are about to delete <strong className="font-mono text-gray-800 dark:text-gray-200">{permission.name}</strong> ({permission.code || "N/A"}).
+            </p>
+          </div>
+
+          {error && (
+            <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+            <div className="font-bold flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              Impact on Enterprise Roles
+            </div>
+            <p className="text-[11px] leading-relaxed">
+              This will automatically unbind this privilege from all {permission._count?.roles || permission.roles?.length || 0} role(s) currently configured with it. System audit logs will capture this action.
+            </p>
+          </div>
+
+          <div className="pt-2 flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 rounded-lg border border-gray-300 dark:border-slate-700 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={loading}
+              className="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {loading ? "Deleting..." : "Confirm & Delete"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

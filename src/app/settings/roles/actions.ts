@@ -718,7 +718,7 @@ export async function resetEnterpriseDefaultRoles(): Promise<{
     revalidatePath("/settings/roles");
     return {
       success: true,
-      message: "Successfully synchronized all 15 canonical roles and 60 enterprise permissions.",
+      message: `Successfully synchronized all 15 canonical roles and ${CANONICAL_PERMISSIONS.length} enterprise permissions.`,
     };
   } catch (error: any) {
     return {
@@ -727,3 +727,277 @@ export async function resetEnterpriseDefaultRoles(): Promise<{
     };
   }
 }
+
+/**
+ * 9. Create a new Enterprise Permission
+ */
+export async function createEnterprisePermission(payload: {
+  name: string;
+  code?: string;
+  module: string;
+  action: string;
+  description?: string;
+  isSensitive?: boolean;
+}): Promise<{ success: boolean; message?: string; permissionId?: string }> {
+  try {
+    const { name, module, action = "READ", description, isSensitive = false } = payload;
+    if (!name || !name.trim()) {
+      return { success: false, message: "Permission name is required." };
+    }
+    if (!module || !module.trim()) {
+      return { success: false, message: "Functional module is required." };
+    }
+
+    const trimmedName = name
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_]/g, "_")
+      .replace(/_+/g, "_");
+
+    const code =
+      payload.code?.trim().toUpperCase() ||
+      `AUTH-${module.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+
+    // Check duplicate
+    const existing = await prisma.permission.findFirst({
+      where: {
+        OR: [{ name: trimmedName }, { code: code }],
+      },
+    });
+
+    if (existing) {
+      return {
+        success: false,
+        message: `A permission with name "${trimmedName}" or code "${code}" already exists.`,
+      };
+    }
+
+    const actor = await getAuditActor();
+
+    const permission = await prisma.permission.create({
+      data: {
+        name: trimmedName,
+        code: code,
+        module: module.trim().toUpperCase(),
+        action: action.trim().toUpperCase(),
+        description: description?.trim() || null,
+        isSensitive: !!isSensitive,
+      },
+    });
+
+    // Auto-grant to System Administrator
+    const sysAdminRole = await prisma.role.findFirst({
+      where: { OR: [{ code: "ROLE_SYS_ADMIN" }, { name: "System Administrator" }] },
+    });
+    if (sysAdminRole) {
+      await prisma.role.update({
+        where: { id: sysAdminRole.id },
+        data: {
+          permissions: {
+            connect: { id: permission.id },
+          },
+        },
+      });
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_PERMISSION",
+        entity: "Permission",
+        entityId: permission.id,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          name: permission.name,
+          code: permission.code,
+          module: permission.module,
+          action: permission.action,
+          isSensitive: permission.isSensitive,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return {
+      success: true,
+      message: `Permission "${permission.name}" created successfully.`,
+      permissionId: permission.id,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to create permission.",
+    };
+  }
+}
+
+/**
+ * 10. Update an existing Enterprise Permission
+ */
+export async function updateEnterprisePermission(
+  permissionId: string,
+  payload: {
+    name: string;
+    code?: string;
+    module?: string;
+    action?: string;
+    description?: string;
+    isSensitive?: boolean;
+  }
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await prisma.permission.findUnique({
+      where: { id: permissionId },
+    });
+
+    if (!perm) {
+      return { success: false, message: "Permission not found." };
+    }
+
+    const trimmedName = payload.name
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_]/g, "_")
+      .replace(/_+/g, "_");
+
+    if (trimmedName !== perm.name) {
+      const collision = await prisma.permission.findUnique({
+        where: { name: trimmedName },
+      });
+      if (collision) {
+        return { success: false, message: `Permission name "${trimmedName}" is already taken.` };
+      }
+    }
+
+    const actor = await getAuditActor();
+
+    const updated = await prisma.permission.update({
+      where: { id: permissionId },
+      data: {
+        name: trimmedName,
+        code: payload.code?.trim().toUpperCase() || perm.code,
+        module: payload.module ? payload.module.trim().toUpperCase() : perm.module,
+        action: payload.action ? payload.action.trim().toUpperCase() : perm.action,
+        description: payload.description !== undefined ? payload.description.trim() || null : perm.description,
+        isSensitive: payload.isSensitive !== undefined ? payload.isSensitive : perm.isSensitive,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PERMISSION",
+        entity: "Permission",
+        entityId: permissionId,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          previous: {
+            name: perm.name,
+            code: perm.code,
+            module: perm.module,
+            action: perm.action,
+            isSensitive: perm.isSensitive,
+          },
+          updated: {
+            name: updated.name,
+            code: updated.code,
+            module: updated.module,
+            action: updated.action,
+            isSensitive: updated.isSensitive,
+          },
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return {
+      success: true,
+      message: `Permission "${updated.name}" updated successfully.`,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to update permission.",
+    };
+  }
+}
+
+/**
+ * 11. Delete an Enterprise Permission
+ */
+export async function deleteEnterprisePermission(
+  permissionId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await prisma.permission.findUnique({
+      where: { id: permissionId },
+      include: {
+        roles: { select: { id: true, name: true, isProtected: true } },
+      },
+    });
+
+    if (!perm) {
+      return { success: false, message: "Permission not found." };
+    }
+
+    const isSystemAdminRoot = [
+      "SYS_SECURITY_GOVERNANCE",
+      "SYS_AUDIT_LOG_VIEW",
+      "ROLE_VIEW",
+      "ROLE_CREATE",
+      "ROLE_UPDATE",
+      "ROLE_DELETE",
+    ].includes(perm.name);
+
+    if (isSystemAdminRoot) {
+      return {
+        success: false,
+        message: `Cannot delete protected core security permission "${perm.name}".`,
+      };
+    }
+
+    const actor = await getAuditActor();
+
+    // Disconnect from all roles first
+    await prisma.permission.update({
+      where: { id: permissionId },
+      data: {
+        roles: { set: [] },
+      },
+    });
+
+    // Delete permission
+    await prisma.permission.delete({
+      where: { id: permissionId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_PERMISSION",
+        entity: "Permission",
+        entityId: permissionId,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          deletedPermissionName: perm.name,
+          deletedPermissionCode: perm.code,
+          module: perm.module,
+          action: perm.action,
+          unlinkedRoleCount: perm.roles.length,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    return {
+      success: true,
+      message: `Permission "${perm.name}" was permanently removed and unlinked from ${perm.roles.length} role(s).`,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to delete permission.",
+    };
+  }
+}
+

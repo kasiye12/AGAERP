@@ -52,6 +52,10 @@ import {
   CloneRoleModal,
   AssignUserRoleModal,
   RoleDetailsDrawer,
+  CreatePermissionModal,
+  EditPermissionModal,
+  PermissionDetailsModal,
+  DeletePermissionModal,
 } from "./RoleModals";
 
 interface Permission {
@@ -62,6 +66,8 @@ interface Permission {
   action: string;
   isSensitive: boolean;
   description: string | null;
+  roles?: { id: string; name: string; code: string | null; category: string }[];
+  _count?: { roles: number };
 }
 
 interface Role {
@@ -118,7 +124,9 @@ export default function RBACClientView({
   initialUsers: User[];
   initialAuditLogs: AuditLog[];
 }) {
-  const [activeTab, setActiveTab] = useState<"roles" | "matrix" | "users" | "sod" | "audit">("roles");
+  const [activeTab, setActiveTab] = useState<
+    "roles" | "matrix" | "permissions" | "users" | "sod" | "audit"
+  >("roles");
 
   // Filter States
   const [roleSearch, setRoleSearch] = useState("");
@@ -148,6 +156,12 @@ export default function RBACClientView({
   const [cloneSourceRole, setCloneSourceRole] = useState<Role | null>(null);
   const [assignUser, setAssignUser] = useState<User | null>(null);
   const [inspectRole, setInspectRole] = useState<Role | null>(null);
+
+  // Permission Modals State
+  const [createPermModalOpen, setCreatePermModalOpen] = useState(false);
+  const [editPerm, setEditPerm] = useState<Permission | null>(null);
+  const [inspectPerm, setInspectPerm] = useState<Permission | null>(null);
+  const [deletePerm, setDeletePerm] = useState<Permission | null>(null);
 
   // Helper flash notification
   const showFeedback = (text: string, isError = false) => {
@@ -628,6 +642,18 @@ export default function RBACClientView({
         </button>
 
         <button
+          onClick={() => setActiveTab("permissions")}
+          className={`flex items-center gap-2 py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap ${
+            activeTab === "permissions"
+              ? "border-blue-600 text-blue-600 dark:text-blue-400"
+              : "border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-gray-200"
+          }`}
+        >
+          <Key className="w-4 h-4" />
+          Permission Master ({initialPermissions.length})
+        </button>
+
+        <button
           onClick={() => setActiveTab("users")}
           className={`flex items-center gap-2 py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap ${
             activeTab === "users"
@@ -1103,6 +1129,308 @@ export default function RBACClientView({
       )}
 
       {/* ------------------------------------------------------------- */}
+      {/* TAB: PERMISSION MASTER (CREATE, UPDATE, DELETE, VIEW) */}
+      {/* ------------------------------------------------------------- */}
+      {activeTab === "permissions" && (
+        <div className="space-y-4">
+          {/* Header Banner */}
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900">
+                  <Key className="w-5 h-5" />
+                </span>
+                Enterprise Permissions Catalog & Privilege Administration
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Create, inspect, update, and manage authorization privileges with granular CRUD action control across 12 operational modules.
+              </p>
+            </div>
+            <button
+              onClick={() => setCreatePermModalOpen(true)}
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2 self-start sm:self-auto shrink-0"
+            >
+              <Key className="w-4 h-4" />
+              <span>Create New Permission</span>
+            </button>
+          </div>
+
+          {/* KPI Metrics */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-0.5">
+                Total Privileges
+              </span>
+              <span className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                <Key className="w-5 h-5 text-emerald-600" />
+                {initialPermissions.length}
+              </span>
+              <span className="text-[10px] text-gray-400 mt-0.5 block">
+                Across 12 functional domains
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-0.5">
+                Sensitive Privileges
+              </span>
+              <span className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                <Lock className="w-5 h-5 text-amber-600" />
+                {initialPermissions.filter((p) => p.isSensitive).length}
+              </span>
+              <span className="text-[10px] text-gray-400 mt-0.5 block">
+                Monitored for SoD conflicts
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-0.5">
+                CRUD Operations
+              </span>
+              <div className="flex flex-wrap gap-1 mt-1 text-[10px]">
+                <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-semibold">
+                  VIEW: {initialPermissions.filter((p) => ["VIEW", "READ"].includes(p.action)).length}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold">
+                  CREATE: {initialPermissions.filter((p) => p.action === "CREATE").length}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold">
+                  UPDATE: {initialPermissions.filter((p) => ["UPDATE", "WRITE"].includes(p.action)).length}
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold">
+                  DELETE: {initialPermissions.filter((p) => p.action === "DELETE").length}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-sm">
+              <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 block mb-0.5">
+                Filtered Results
+              </span>
+              <span className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                <Layers className="w-5 h-5 text-blue-600" />
+                {filteredPermissions.length}
+              </span>
+              <span className="text-[10px] text-gray-400 mt-0.5 block">
+                Matching active search filters
+              </span>
+            </div>
+          </div>
+
+          {/* Search & Filters */}
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex flex-col md:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={permSearch}
+                  onChange={(e) => setPermSearch(e.target.value)}
+                  placeholder="Search permissions by name (e.g. ROLE_CREATE, VIEW, DELETE), code, description..."
+                  className="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                <select
+                  value={permModuleFilter}
+                  onChange={(e) => setPermModuleFilter(e.target.value)}
+                  className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All Modules ({ENTERPRISE_MODULES.length})</option>
+                  {ENTERPRISE_MODULES.map((m) => (
+                    <option key={m.key} value={m.key}>
+                      {m.name} ({m.key})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={permActionFilter}
+                  onChange={(e) => setPermActionFilter(e.target.value)}
+                  className="px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="ALL">All Actions</option>
+                  <option value="VIEW">VIEW (Inquire, Read)</option>
+                  <option value="CREATE">CREATE (Register, Add)</option>
+                  <option value="UPDATE">UPDATE (Edit, Revise)</option>
+                  <option value="DELETE">DELETE (Remove, Purge)</option>
+                  <option value="READ">READ</option>
+                  <option value="WRITE">WRITE</option>
+                  <option value="APPROVE">APPROVE</option>
+                  <option value="ADMIN">ADMIN</option>
+                  <option value="EXPORT">EXPORT</option>
+                </select>
+
+                <label className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={permSensitiveOnly}
+                    onChange={(e) => setPermSensitiveOnly(e.target.checked)}
+                    className="rounded text-blue-600 focus:ring-blue-500 w-3.5 h-3.5"
+                  />
+                  <span>Sensitive Only</span>
+                </label>
+
+                {(permSearch || permModuleFilter !== "ALL" || permActionFilter !== "ALL" || permSensitiveOnly) && (
+                  <button
+                    onClick={() => {
+                      setPermSearch("");
+                      setPermModuleFilter("ALL");
+                      setPermActionFilter("ALL");
+                      setPermSensitiveOnly(false);
+                    }}
+                    className="px-3 py-2 text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Permissions Master Table */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-gray-50/75 dark:bg-slate-950/60 border-b border-gray-200 dark:border-slate-800 text-gray-600 dark:text-gray-400 font-semibold">
+                    <th className="py-3 px-4">Privilege Name & Code</th>
+                    <th className="py-3 px-3">Module</th>
+                    <th className="py-3 px-3">Action Type</th>
+                    <th className="py-3 px-4">Scope Description</th>
+                    <th className="py-3 px-3">Assigned Roles</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                  {filteredPermissions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-gray-400">
+                        <div className="flex flex-col items-center justify-center">
+                          <Key className="w-8 h-8 text-gray-300 dark:text-slate-700 mb-2" />
+                          <p className="font-semibold text-gray-600 dark:text-gray-400">No permissions match your filter criteria.</p>
+                          <p className="text-[11px] text-gray-400 mt-1">Try refining your search keyword or clearing module filters.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredPermissions.map((perm) => {
+                      const modMeta = ENTERPRISE_MODULES.find((m) => m.key === perm.module);
+                      const roleCount = perm._count?.roles || perm.roles?.length || 0;
+
+                      // Action Badge Styling
+                      let actionBadgeStyle = "bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-gray-300";
+                      if (["VIEW", "READ"].includes(perm.action)) {
+                        actionBadgeStyle = "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-900";
+                      } else if (perm.action === "CREATE") {
+                        actionBadgeStyle = "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900";
+                      } else if (["UPDATE", "WRITE"].includes(perm.action)) {
+                        actionBadgeStyle = "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-900";
+                      } else if (perm.action === "DELETE") {
+                        actionBadgeStyle = "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-900";
+                      } else if (perm.action === "APPROVE") {
+                        actionBadgeStyle = "bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-900";
+                      } else if (perm.action === "ADMIN") {
+                        actionBadgeStyle = "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900";
+                      } else if (perm.action === "EXPORT") {
+                        actionBadgeStyle = "bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-900";
+                      }
+
+                      return (
+                        <tr
+                          key={perm.id}
+                          className="hover:bg-gray-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                        >
+                          {/* Name & Code */}
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                {perm.name}
+                              </span>
+                              {perm.isSensitive && (
+                                <span
+                                  title="Sensitive privilege flagged for SoD audit monitoring"
+                                  className="p-1 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900"
+                                >
+                                  <Lock className="w-3 h-3" />
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-mono text-[10px] text-gray-400 dark:text-gray-500">
+                              {perm.code || "AUTH-GEN-XXX"}
+                            </span>
+                          </td>
+
+                          {/* Module */}
+                          <td className="py-3 px-3">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
+                              {modMeta?.shortCode || perm.module.slice(0, 3)} • {perm.module}
+                            </span>
+                          </td>
+
+                          {/* Action Type */}
+                          <td className="py-3 px-3">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${actionBadgeStyle}`}>
+                              {perm.action}
+                            </span>
+                          </td>
+
+                          {/* Scope Description */}
+                          <td className="py-3 px-4 text-gray-600 dark:text-gray-400 max-w-xs">
+                            <p className="line-clamp-2 text-xs">
+                              {perm.description || "Authorization privilege."}
+                            </p>
+                          </td>
+
+                          {/* Assigned Roles */}
+                          <td className="py-3 px-3">
+                            <button
+                              onClick={() => setInspectPerm(perm)}
+                              className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors"
+                            >
+                              {roleCount} Role{roleCount === 1 ? "" : "s"}
+                            </button>
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                onClick={() => setInspectPerm(perm)}
+                                title="Inspect Privilege"
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setEditPerm(perm)}
+                                title="Edit Permission"
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setDeletePerm(perm)}
+                                title="Delete Permission"
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
       {/* TAB 3: USER ROLE ASSIGNMENT DESK */}
       {/* ------------------------------------------------------------- */}
       {activeTab === "users" && (
@@ -1514,6 +1842,35 @@ export default function RBACClientView({
         role={inspectRole}
         isOpen={!!inspectRole}
         onClose={() => setInspectRole(null)}
+      />
+
+      <CreatePermissionModal
+        isOpen={createPermModalOpen}
+        onClose={() => setCreatePermModalOpen(false)}
+        availableModules={ENTERPRISE_MODULES.map((m) => m.key)}
+        onSuccess={() => showFeedback("Permission registered successfully.")}
+      />
+
+      <EditPermissionModal
+        permission={editPerm}
+        isOpen={!!editPerm}
+        onClose={() => setEditPerm(null)}
+        availableModules={ENTERPRISE_MODULES.map((m) => m.key)}
+        onSuccess={() => showFeedback("Permission updated successfully.")}
+      />
+
+      <PermissionDetailsModal
+        permission={inspectPerm}
+        roles={initialRoles}
+        isOpen={!!inspectPerm}
+        onClose={() => setInspectPerm(null)}
+      />
+
+      <DeletePermissionModal
+        permission={deletePerm}
+        isOpen={!!deletePerm}
+        onClose={() => setDeletePerm(null)}
+        onSuccess={() => showFeedback("Permission removed successfully.")}
       />
     </div>
   );

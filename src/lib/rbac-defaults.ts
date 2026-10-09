@@ -102,7 +102,7 @@ export interface CanonicalPermissionDef {
   name: string;
   code: string;
   module: string;
-  action: "READ" | "WRITE" | "APPROVE" | "EXPORT" | "ADMIN";
+  action: "READ" | "WRITE" | "APPROVE" | "EXPORT" | "ADMIN" | "CREATE" | "UPDATE" | "DELETE" | "VIEW";
   isSensitive: boolean;
   description: string;
 }
@@ -682,6 +682,70 @@ export const CANONICAL_PERMISSIONS: CanonicalPermissionDef[] = [
     action: "ADMIN",
     isSensitive: true,
     description: "Configure company statutory parameters, VAT rates, and WHT rules",
+  },
+  {
+    name: "ROLE_VIEW",
+    code: "AUTH-SYS-004",
+    module: "SYSTEM",
+    action: "VIEW",
+    isSensitive: false,
+    description: "View and inspect organizational security roles, assigned members, and permissions",
+  },
+  {
+    name: "ROLE_CREATE",
+    code: "AUTH-SYS-005",
+    module: "SYSTEM",
+    action: "CREATE",
+    isSensitive: true,
+    description: "Define, configure, and provision new enterprise security roles",
+  },
+  {
+    name: "ROLE_UPDATE",
+    code: "AUTH-SYS-006",
+    module: "SYSTEM",
+    action: "UPDATE",
+    isSensitive: true,
+    description: "Update role definitions, authority limits, descriptions, and assigned privileges",
+  },
+  {
+    name: "ROLE_DELETE",
+    code: "AUTH-SYS-007",
+    module: "SYSTEM",
+    action: "DELETE",
+    isSensitive: true,
+    description: "Delete and decommission unassigned custom enterprise roles",
+  },
+  {
+    name: "PERM_VIEW",
+    code: "AUTH-SYS-008",
+    module: "SYSTEM",
+    action: "VIEW",
+    isSensitive: false,
+    description: "View system permissions catalog, classification indices, and assigned roles",
+  },
+  {
+    name: "PERM_CREATE",
+    code: "AUTH-SYS-009",
+    module: "SYSTEM",
+    action: "CREATE",
+    isSensitive: true,
+    description: "Create and register new custom permissions in the system catalog",
+  },
+  {
+    name: "PERM_UPDATE",
+    code: "AUTH-SYS-010",
+    module: "SYSTEM",
+    action: "UPDATE",
+    isSensitive: true,
+    description: "Update permission metadata, action classifications, and sensitivity status",
+  },
+  {
+    name: "PERM_DELETE",
+    code: "AUTH-SYS-011",
+    module: "SYSTEM",
+    action: "DELETE",
+    isSensitive: true,
+    description: "Permanently delete and unmap custom permissions from roles",
   },
 ];
 

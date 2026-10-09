@@ -24,6 +24,17 @@ export default async function RBACPage() {
       orderBy: [{ category: "asc" }, { name: "asc" }],
     }),
     prisma.permission.findMany({
+      include: {
+        roles: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            category: true,
+          },
+        },
+        _count: { select: { roles: true } },
+      },
       orderBy: [{ module: "asc" }, { name: "asc" }],
     }),
     prisma.user.findMany({
