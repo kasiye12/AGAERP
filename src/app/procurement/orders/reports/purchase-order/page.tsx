@@ -29,8 +29,8 @@ interface PurchaseOrderReportPageProps {
 export default async function PurchaseOrderReportPage({
   searchParams,
 }: PurchaseOrderReportPageProps) {
-  const params = await searchParams;
-  const orderId = params.id;
+  const params = (await searchParams) || {};
+  const orderId = params?.id;
 
   const whereClause = orderId ? { id: orderId } : {};
 
@@ -257,13 +257,13 @@ export default async function PurchaseOrderReportPage({
                   <div className="space-y-1.5 border-t md:border-t-0 md:border-l border-slate-300 md:pl-4 pt-2 md:pt-0">
                     <div className="flex">
                       <span className="w-36 font-semibold text-slate-600">Supplier Name:</span>
-                      <span className="font-bold text-slate-900">{po.supplier.name}</span>
+                      <span className="font-bold text-slate-900">{po.supplier?.name || "Direct Supplier"}</span>
                     </div>
 
                     <div className="flex">
                       <span className="w-36 font-semibold text-slate-600">Supplier Code &amp; TIN:</span>
                       <span className="font-mono text-slate-800">
-                        {po.supplier.supplierCode} | TIN: {po.supplier.tinNumber || "N/A"}
+                        {po.supplier?.supplierCode || "SUP-EXT"} | TIN: {po.supplier?.tinNumber || "N/A"}
                       </span>
                     </div>
 
@@ -321,16 +321,16 @@ export default async function PurchaseOrderReportPage({
                           <tr key={line.id} className="hover:bg-slate-50">
                             <td className="py-1.5 px-2 border-r border-black text-center font-mono">{idx + 1}</td>
                             <td className="py-1.5 px-3 border-r border-black">
-                              <div className="font-bold text-slate-900">{line.material.name}</div>
+                              <div className="font-bold text-slate-900">{line.material?.name || "Material Item"}</div>
                               <div className="text-[10px] text-slate-600">
-                                Category: {line.material.category || "General Construction"}
+                                Category: {line.material?.category || "General Construction"}
                               </div>
                             </td>
                             <td className="py-1.5 px-2 border-r border-black text-center font-mono text-[10px]">
-                              {line.material.code}
+                              {line.material?.code || "SKU-N/A"}
                             </td>
                             <td className="py-1.5 px-2 border-r border-black text-center font-bold">
-                              {line.material.uom}
+                              {line.material?.uom || "PCS"}
                             </td>
                             <td className="py-1.5 px-2 border-r border-black text-right font-mono font-bold">
                               {lineQty.toLocaleString()}
