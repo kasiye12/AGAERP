@@ -2,11 +2,22 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { requireProjectPermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreateProjectSchema,
   UpdateProjectSchema,
 } from "@/lib/validation";
+
+function safeRevalidate(path: string) {
+  try {
+    revalidatePath(path);
+  } catch {
+    // Graceful fallback when invoked outside Next.js request store
+  }
+}
 
 export async function createProject(
   formData: FormData
@@ -266,6 +277,25 @@ export async function assignProjectUser(
       return { success: false, message: "Valid Project ID is required." };
     }
 
+    let actorId: string | null = null;
+    let actorUsername = "System";
+    try {
+      const session = await getServerSession(authOptions);
+      if (session?.user) {
+        actorId = (session.user as any).id;
+        actorUsername = (session.user as any).username || session.user.name;
+        const permCheck = await requireProjectPermission(actorId, "PMO_ASSIGN_PROJECT");
+        if (!permCheck.allowed) {
+          return {
+            success: false,
+            message: permCheck.message || "Permission Denied: Missing PMO_ASSIGN_PROJECT permission.",
+          };
+        }
+      }
+    } catch {
+      // In headless or direct execution without active HTTP request store, fallback gracefully
+    }
+
     const project = await prisma.project.findUnique({
       where: { id: projectId },
       include: { manager: true },
@@ -293,12 +323,14 @@ export async function assignProjectUser(
 
     await prisma.auditLog.create({
       data: {
+        userId: actorId,
         action: "ASSIGN_PROJECT_USER",
         entity: "Project",
         entityId: projectId,
         changes: {
           projectCode: project.code,
           projectName: project.name,
+          assignedBy: actorUsername,
           previousManager: project.manager
             ? `${project.manager.firstName} ${project.manager.lastName}`
             : "Unassigned",

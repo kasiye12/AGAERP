@@ -330,6 +330,14 @@ export async function seedEnterpriseRBAC() {
       isSensitive: false,
       description: "Record compressive strength and ASTM/EBCS material test results",
     },
+    {
+      name: "PMO_ASSIGN_PROJECT",
+      code: "AUTH-PMO-007",
+      module: "PROJECTS",
+      action: "WRITE",
+      isSensitive: false,
+      description: "Assign or reassign project managers, site engineers, and responsible personnel to projects",
+    },
 
     // --- 7. COMMERCIAL CONTRACTS & SUBCONTRACTS (CON) ---
     {
@@ -614,6 +622,7 @@ export async function seedEnterpriseRBAC() {
         "PMO_RECORD_PROGRESS",
         "PMO_APPROVE_PROGRESS",
         "PMO_QAQC_INSPECTION",
+        "PMO_ASSIGN_PROJECT",
         "CON_VIEW_CONTRACTS",
         "CON_MANAGE_VARIATIONS",
         "CON_MANAGE_SUBCONTRACTORS",

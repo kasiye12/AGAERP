@@ -59,6 +59,9 @@ export default async function ProjectsPage() {
       },
     }),
     prisma.user.findMany({
+      where: {
+        isActive: true,
+      },
       select: {
         id: true,
         firstName: true,

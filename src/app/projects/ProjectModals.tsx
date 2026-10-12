@@ -747,14 +747,15 @@ export function AssignProjectUserModal({
             {/* List of Managers / Users */}
             <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
               {/* Unassigned Option */}
-              <label
+              <div
+                onClick={() => setSelectedUserId("")}
                 className={`flex items-center justify-between p-3 cursor-pointer transition-colors ${
                   selectedUserId === ""
                     ? "bg-blue-50/70 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200"
                     : "hover:bg-slate-50 dark:hover:bg-slate-800/40 text-slate-700 dark:text-slate-300"
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 pointer-events-none">
                   <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 font-bold text-xs">
                     —
                   </div>
@@ -771,10 +772,10 @@ export function AssignProjectUserModal({
                   type="radio"
                   name="assignedUserRadio"
                   checked={selectedUserId === ""}
-                  onChange={() => setSelectedUserId("")}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                  readOnly
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 pointer-events-none"
                 />
-              </label>
+              </div>
 
               {/* Staff List */}
               {filteredManagers.map((m) => {
@@ -782,15 +783,16 @@ export function AssignProjectUserModal({
                 const isCurrent = currentManagerId === m.id;
 
                 return (
-                  <label
+                  <div
                     key={m.id}
+                    onClick={() => setSelectedUserId(m.id)}
                     className={`flex items-center justify-between p-3 cursor-pointer transition-colors ${
                       isSelected
                         ? "bg-blue-50/70 dark:bg-blue-950/40"
                         : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 pointer-events-none">
                       <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
                         {m.firstName.charAt(0)}
                         {m.lastName.charAt(0)}
@@ -821,10 +823,10 @@ export function AssignProjectUserModal({
                       type="radio"
                       name="assignedUserRadio"
                       checked={isSelected}
-                      onChange={() => setSelectedUserId(m.id)}
-                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 shrink-0 ml-3"
+                      readOnly
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 shrink-0 ml-3 pointer-events-none"
                     />
-                  </label>
+                  </div>
                 );
               })}
             </div>

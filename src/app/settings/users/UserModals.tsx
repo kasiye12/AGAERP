@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   X,
   User,
@@ -1112,12 +1113,19 @@ export function AssignUserProjectsModal({
   user: any;
   allProjects: any[];
 }) {
-  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>(
-    user?.projectsManaged?.map((p: any) => p.id) || []
-  );
+  const router = useRouter();
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen && user) {
+      setSelectedProjectIds(user.projectsManaged?.map((p: any) => p.id) || []);
+      setError(null);
+      setSearchQuery("");
+    }
+  }, [isOpen, user]);
 
   if (!isOpen || !user) return null;
 
@@ -1147,6 +1155,7 @@ export function AssignUserProjectsModal({
     if (!res.success) {
       setError(res.error || "Failed to update project assignments.");
     } else {
+      router.refresh();
       onClose();
     }
   }
@@ -1210,7 +1219,7 @@ export function AssignUserProjectsModal({
                 p.managerId && p.managerId !== user.id;
 
               return (
-                <label
+                <div
                   key={p.id}
                   onClick={() => toggleProject(p.id)}
                   className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
@@ -1219,12 +1228,12 @@ export function AssignUserProjectsModal({
                       : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 pointer-events-none">
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => {}} // handled by parent onClick
-                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      readOnly
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -1245,7 +1254,7 @@ export function AssignUserProjectsModal({
                       </div>
                     </div>
                   </div>
-                </label>
+                </div>
               );
             })
           )}

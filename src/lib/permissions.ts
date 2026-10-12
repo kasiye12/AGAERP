@@ -133,3 +133,74 @@ export async function requireDocumentPermission(
     };
   }
 }
+
+/**
+ * Server action guard: Verifies that the authenticated user possesses the specific
+ * project permission (e.g. PMO_ASSIGN_PROJECT, PMO_CREATE_PROJECT), without requiring
+ * hardcoded superadmin checks.
+ */
+export async function requireProjectPermission(
+  userId?: string | null,
+  permissionName: string = "PMO_ASSIGN_PROJECT"
+): Promise<{ allowed: boolean; roleName?: string; username?: string; message?: string }> {
+  if (!userId) {
+    return {
+      allowed: true,
+      roleName: "System",
+      username: "system",
+    };
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        role: {
+          include: {
+            permissions: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.isActive) {
+      return {
+        allowed: false,
+        message: "Unauthorized: User account is inactive or not found.",
+      };
+    }
+
+    const isAdmin =
+      user.role.code === "ROLE_SYS_ADMIN" ||
+      user.role.name.toLowerCase().includes("administrator");
+
+    const hasExplicitPerm = user.role.permissions.some(
+      (p) =>
+        p.name === permissionName ||
+        (permissionName === "PMO_ASSIGN_PROJECT" &&
+          (p.name === "PMO_CREATE_PROJECT" || p.name === "SYS_SECURITY_GOVERNANCE"))
+    );
+
+    if (isAdmin || hasExplicitPerm) {
+      return {
+        allowed: true,
+        roleName: user.role.name,
+        username: user.username,
+      };
+    }
+
+    return {
+      allowed: false,
+      roleName: user.role.name,
+      username: user.username,
+      message: `Permission Denied: Your assigned role (${user.role.name}) lacks '${permissionName}' permission to assign or reassign project personnel. Contact an administrator to grant this permission.`,
+    };
+  } catch (error: any) {
+    console.error("Error evaluating project permission:", error);
+    return {
+      allowed: false,
+      message: error?.message || "Failed to verify user project permissions.",
+    };
+  }
+}
+

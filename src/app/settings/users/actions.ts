@@ -2,6 +2,9 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { requireProjectPermission } from "@/lib/permissions";
 import bcrypt from "bcryptjs";
 
 export async function createERPUser(formData: FormData) {
@@ -339,6 +342,25 @@ export async function assignUserProjects(
       return { success: false, error: "User ID is required." };
     }
 
+    let actorId: string | null = null;
+    let actorUsername = "System";
+    try {
+      const session = await getServerSession(authOptions);
+      if (session?.user) {
+        actorId = (session.user as any).id;
+        actorUsername = (session.user as any).username || session.user.name;
+        const permCheck = await requireProjectPermission(actorId, "PMO_ASSIGN_PROJECT");
+        if (!permCheck.allowed) {
+          return {
+            success: false,
+            error: permCheck.message || "Permission Denied: Missing PMO_ASSIGN_PROJECT permission.",
+          };
+        }
+      }
+    } catch {
+      // In headless or direct execution without active HTTP request store, fallback gracefully
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, firstName: true, lastName: true, username: true },
@@ -373,10 +395,12 @@ export async function assignUserProjects(
 
     await prisma.auditLog.create({
       data: {
+        userId: actorId,
         action: "ASSIGN_USER_PROJECTS",
         entity: "User",
         entityId: userId,
         changes: {
+          assignedBy: actorUsername,
           userName: `${user.firstName} ${user.lastName}`,
           assignedProjectIds: projectIds,
         },

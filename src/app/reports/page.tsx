@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   Clock,
   TrendingUp,
+  LayoutGrid,
 } from "lucide-react";
 import { ReportInteractiveTable } from "./ReportInteractiveTable";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
@@ -655,6 +656,13 @@ export default async function ReportsPage({
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Link
+            href="/reports/smart-list"
+            className="inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
+          >
+            <LayoutGrid className="w-3.5 h-3.5 mr-1.5" />
+            Smart List Reports
+          </Link>
           <Link
             href="/analytics"
             className="inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors shadow-2xs"
