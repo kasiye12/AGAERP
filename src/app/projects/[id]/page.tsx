@@ -23,6 +23,7 @@ import {
   Scale,
   ClipboardList,
   Building2,
+  Calculator,
 } from "lucide-react";
 import {
   EditProjectModal,
@@ -349,8 +350,30 @@ export default async function ProjectDetailsPage({
           Integrated Project Operational Command Modules
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: WBS */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          {/* Card 1: 30-Col Cost Breakdown */}
+          <Link
+            href={`/reports/cost-breakdown`}
+            className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/60 rounded-xl text-emerald-600 dark:text-emerald-400 w-fit mb-3 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                <Calculator className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+                30-Col Cost Breakdown
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Engineering BOQ vs Labour, Material, and Plant machinery cost breakdown with P/L margins.
+              </p>
+            </div>
+            <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <span>30-Col Matrix</span>
+              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 2: WBS */}
           <Link
             href={`/projects/${project.id}/phases`}
             className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between"
@@ -372,7 +395,7 @@ export default async function ProjectDetailsPage({
             </div>
           </Link>
 
-          {/* Card 2: Subcontractors */}
+          {/* Card 3: Subcontractors */}
           <Link
             href={`/projects/${project.id}/subcontractors`}
             className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
@@ -394,7 +417,7 @@ export default async function ProjectDetailsPage({
             </div>
           </Link>
 
-          {/* Card 3: Progress & Quality */}
+          {/* Card 4: Progress & Quality */}
           <Link
             href={`/projects/${project.id}/progress`}
             className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-indigo-500 dark:hover:border-indigo-500 hover:shadow-md transition-all flex flex-col justify-between"
@@ -416,7 +439,7 @@ export default async function ProjectDetailsPage({
             </div>
           </Link>
 
-          {/* Card 4: Closure */}
+          {/* Card 5: Closure */}
           <Link
             href={`/projects/${project.id}/closure`}
             className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-amber-500 dark:hover:border-amber-500 hover:shadow-md transition-all flex flex-col justify-between"

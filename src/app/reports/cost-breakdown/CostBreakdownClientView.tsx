@@ -25,11 +25,24 @@ import {
   Info,
   LayoutGrid,
   Calculator,
+  Plus,
+  SlidersHorizontal,
+  HardHat,
+  Package,
+  Wrench,
+  DollarSign,
+  Edit,
+  Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
-import { CategoryGroup, CostBreakdownLineItem, CostBreakdownSummary } from "./types";
+import {
+  CategoryGroup,
+  CostBreakdownLineItem,
+  CostBreakdownSummary,
+} from "./types";
 import { CANONICAL_CATEGORIES, computeSummary } from "./data";
 import { CostBreakdownDrawer } from "./CostBreakdownDrawer";
+import { CostBreakdownModal } from "./CostBreakdownModal";
 
 interface ProjectOption {
   id: string;
@@ -50,10 +63,18 @@ interface CostBreakdownClientViewProps {
   } | null;
 }
 
+type ViewPreset = "all" | "labour" | "material" | "equipment" | "summary";
+
 export function CostBreakdownClientView({
   projects = [],
   companySetting,
 }: CostBreakdownClientViewProps) {
+  // Master Category Data State
+  const [categories, setCategories] = useState<CategoryGroup[]>(CANONICAL_CATEGORIES);
+
+  // Preset Views: all, labour, material, equipment, summary
+  const [activePreset, setActivePreset] = useState<ViewPreset>("all");
+
   // Filter States
   const [selectedProject, setSelectedProject] = useState<string>("All Projects");
   const [selectedCategory, setSelectedCategory] = useState<string>("All categories");
@@ -65,150 +86,240 @@ export function CostBreakdownClientView({
   // Drawer inspection state
   const [selectedItem, setSelectedItem] = useState<CostBreakdownLineItem | null>(null);
 
+  // Intake / Edit Modal State
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [editingItem, setEditingItem] = useState<CostBreakdownLineItem | null>(null);
+
+  // Save new / edited item handler
+  const handleSaveItem = (savedItem: CostBreakdownLineItem) => {
+    setCategories((prev) => {
+      const targetGroupId =
+        savedItem.category === "A"
+          ? "substructure"
+          : savedItem.category === "B"
+          ? "superstructure"
+          : "uncategorized";
+
+      return prev.map((group) => {
+        if (group.id === targetGroupId) {
+          const exists = group.items.some((i) => i.id === savedItem.id);
+          const nextItems = exists
+            ? group.items.map((i) => (i.id === savedItem.id ? savedItem : i))
+            : [savedItem, ...group.items];
+
+          const rev = nextItems.reduce((acc, i) => acc + i.revenue, 0);
+          const bud = nextItems.reduce((acc, i) => acc + i.totalBudget, 0);
+          const pl = rev - bud;
+
+          return {
+            ...group,
+            items: nextItems,
+            totalRevenue: rev,
+            totalBudget: bud,
+            totalPl: pl,
+            marginPercent: rev > 0 ? Number(((pl / rev) * 100).toFixed(1)) : 0,
+          };
+        }
+        return group;
+      });
+    });
+  };
+
+  // Delete item handler
+  const handleDeleteItem = (itemId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!confirm("Are you sure you want to remove this BOQ line item?")) return;
+
+    setCategories((prev) =>
+      prev.map((group) => {
+        const nextItems = group.items.filter((i) => i.id !== itemId);
+        const rev = nextItems.reduce((acc, i) => acc + i.revenue, 0);
+        const bud = nextItems.reduce((acc, i) => acc + i.totalBudget, 0);
+        const pl = rev - bud;
+
+        return {
+          ...group,
+          items: nextItems,
+          totalRevenue: rev,
+          totalBudget: bud,
+          totalPl: pl,
+          marginPercent: rev > 0 ? Number(((pl / rev) * 100).toFixed(1)) : 0,
+        };
+      })
+    );
+  };
+
   // Filter application
   const filteredGroups = useMemo(() => {
-    return CANONICAL_CATEGORIES.map((group) => {
-      // Category filter check
-      if (selectedCategory !== "All categories") {
-        if (selectedCategory === "Uncategorized" && group.id !== "uncategorized") return null;
-        if (selectedCategory === "A. SUB-STRUCTURE" && group.id !== "substructure") return null;
-        if (selectedCategory === "B. SUPER-STRUCTURE" && group.id !== "superstructure") return null;
-      }
-
-      // Filter items within group
-      const matchingItems = group.items.filter((item) => {
-        // Status filter
-        if (selectedStatus !== "All" && item.status !== selectedStatus) {
-          return false;
+    return categories
+      .map((group) => {
+        // Category filter check
+        if (selectedCategory !== "All categories") {
+          if (selectedCategory === "Uncategorized" && group.id !== "uncategorized")
+            return null;
+          if (selectedCategory === "A. SUB-STRUCTURE" && group.id !== "substructure")
+            return null;
+          if (selectedCategory === "B. SUPER-STRUCTURE" && group.id !== "superstructure")
+            return null;
         }
 
-        // Search Query
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase().trim();
-          const matchesMeta =
-            item.itemNo.toLowerCase().includes(q) ||
-            item.description.toLowerCase().includes(q) ||
-            item.unit.toLowerCase().includes(q);
-          const matchesLabour = item.labour.some((l) => l.trade.toLowerCase().includes(q));
-          const matchesMaterial = item.material.some((m) => m.desc.toLowerCase().includes(q));
-          const matchesEquipment = item.equipment.some((e) => e.desc.toLowerCase().includes(q));
-
-          if (!matchesMeta && !matchesLabour && !matchesMaterial && !matchesEquipment) {
+        // Filter items within group
+        const matchingItems = group.items.filter((item) => {
+          // Status filter
+          if (selectedStatus !== "All" && item.status !== selectedStatus) {
             return false;
           }
+
+          // Search Query
+          if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase().trim();
+            const matchesMeta =
+              item.itemNo.toLowerCase().includes(q) ||
+              item.description.toLowerCase().includes(q) ||
+              item.unit.toLowerCase().includes(q);
+            const matchesLabour = item.labour.some((l) =>
+              l.trade.toLowerCase().includes(q)
+            );
+            const matchesMaterial = item.material.some((m) =>
+              m.desc.toLowerCase().includes(q)
+            );
+            const matchesEquipment = item.equipment.some((e) =>
+              e.desc.toLowerCase().includes(q)
+            );
+
+            if (
+              !matchesMeta &&
+              !matchesLabour &&
+              !matchesMaterial &&
+              !matchesEquipment
+            ) {
+              return false;
+            }
+          }
+
+          // Date Range
+          if (startDate && item.startDate) {
+            if (new Date(item.startDate) < new Date(startDate)) return false;
+          }
+          if (endDate && item.endDate) {
+            if (new Date(item.endDate) > new Date(endDate)) return false;
+          }
+
+          return true;
+        });
+
+        if (
+          matchingItems.length === 0 &&
+          (searchQuery.trim() || selectedStatus !== "All")
+        ) {
+          return null;
         }
 
-        // Date Range
-        if (startDate && item.startDate) {
-          if (new Date(item.startDate) < new Date(startDate)) return false;
-        }
-        if (endDate && item.endDate) {
-          if (new Date(item.endDate) > new Date(endDate)) return false;
-        }
+        const rev = matchingItems.reduce((acc, i) => acc + i.revenue, 0);
+        const bud = matchingItems.reduce((acc, i) => acc + i.totalBudget, 0);
+        const pl = rev - bud;
+        const margin = rev > 0 ? (pl / rev) * 100 : 0;
 
-        return true;
-      });
-
-      if (matchingItems.length === 0 && (searchQuery.trim() || selectedStatus !== "All")) {
-        return null;
-      }
-
-      const rev = matchingItems.reduce((acc, i) => acc + i.revenue, 0);
-      const bud = matchingItems.reduce((acc, i) => acc + i.totalBudget, 0);
-      const pl = rev - bud;
-      const margin = rev > 0 ? (pl / rev) * 100 : 0;
-
-      return {
-        ...group,
-        totalRevenue: rev,
-        totalBudget: bud,
-        totalPl: pl,
-        marginPercent: Number(margin.toFixed(1)),
-        items: matchingItems,
-      };
-    }).filter(Boolean) as CategoryGroup[];
-  }, [selectedCategory, selectedStatus, searchQuery, startDate, endDate]);
+        return {
+          ...group,
+          totalRevenue: rev,
+          totalBudget: bud,
+          totalPl: pl,
+          marginPercent: Number(margin.toFixed(1)),
+          items: matchingItems,
+        };
+      })
+      .filter(Boolean) as CategoryGroup[];
+  }, [categories, selectedCategory, selectedStatus, searchQuery, startDate, endDate]);
 
   // Overall Summary
   const summary: CostBreakdownSummary = useMemo(() => {
     return computeSummary(filteredGroups);
   }, [filteredGroups]);
 
-  // Export CSV / Excel
-  const handleExportExcel = () => {
-    const headers = [
-      "Category",
-      "Item No.",
-      "Description",
-      "Unit",
-      "Rate (ETB)",
-      "Qty",
-      "Revenue (ETB)",
-      "Duration (Days)",
-      "Start Date",
-      "End Date",
-      // Labour (5)
-      "Labour Trade",
-      "Labour No.",
-      "Labour Hours",
-      "Labour Wage (ETB)",
-      "Labour Amount (ETB)",
-      // Material (4)
-      "Material Desc",
-      "Material Unit",
-      "Material Qty",
-      "Material Rate (ETB)",
-      // Equipment (6)
-      "Equipment Desc",
-      "Equipment Days",
-      "Equipment No.",
-      "Equipment Hours",
-      "Equipment Rate (ETB)",
-      "Equipment Amount (ETB)",
-      // Financial Summary (4)
-      "Total Budget (ETB)",
-      "P/L (ETB)",
-      "Profit %",
-      "Status",
-    ];
+  // Determine active columns by preset
+  const showLabour = activePreset === "all" || activePreset === "labour";
+  const showMaterial = activePreset === "all" || activePreset === "material";
+  const showEquipment = activePreset === "all" || activePreset === "equipment";
+  const showSummary = true;
 
-    const rows: string[] = [];
+  // Formatted HTML Excel Export with exact colors & table styles
+  const handleExportStyledExcel = () => {
+    let tableHtml = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>30-Col Cost Breakdown</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+        <meta http-equiv="content-type" content="text/plain; charset=UTF-8"/>
+        <style>
+          body { font-family: Calibri, sans-serif; }
+          table { border-collapse: collapse; }
+          th, td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 11px; }
+          .hdr-boq { background-color: #1d4ed8; color: #ffffff; font-weight: bold; text-align: center; }
+          .hdr-labour { background-color: #0284c7; color: #ffffff; font-weight: bold; text-align: center; }
+          .hdr-material { background-color: #ea580c; color: #ffffff; font-weight: bold; text-align: center; }
+          .hdr-equipment { background-color: #475569; color: #ffffff; font-weight: bold; text-align: center; }
+          .hdr-summary { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+          .cat-band { background-color: #f1f5f9; font-weight: bold; font-size: 12px; }
+          .grand-total { background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 12px; }
+          .profit { color: #16a34a; font-weight: bold; }
+          .loss { color: #dc2626; font-weight: bold; }
+          .num { text-align: right; font-family: monospace; }
+          .center { text-align: center; }
+        </style>
+      </head>
+      <body>
+        <h2>TNT CONSTRUCTION & TRADING - 30-COLUMN BUDGET & COST BREAKDOWN REPORT</h2>
+        <p>Project: ${selectedProject} | Date: ${new Date().toLocaleDateString()}</p>
+        <table>
+          <thead>
+            <tr>
+              <th colspan="10" class="hdr-boq">BOQ METADATA & REVENUE</th>
+              <th colspan="5" class="hdr-labour">LABOUR</th>
+              <th colspan="4" class="hdr-material">MATERIAL</th>
+              <th colspan="6" class="hdr-equipment">EQUIPMENT</th>
+              <th colspan="4" class="hdr-summary">FINANCIAL SUMMARY</th>
+            </tr>
+            <tr>
+              <th class="hdr-boq">Cat</th>
+              <th class="hdr-boq">Item No.</th>
+              <th class="hdr-boq">DESCRIPTION</th>
+              <th class="hdr-boq">Unit</th>
+              <th class="hdr-boq">Rate</th>
+              <th class="hdr-boq">Qty</th>
+              <th class="hdr-boq">REVENUE</th>
+              <th class="hdr-boq">Dur</th>
+              <th class="hdr-boq">Start</th>
+              <th class="hdr-boq">End</th>
+              <th class="hdr-labour">TRADE</th>
+              <th class="hdr-labour">NO.</th>
+              <th class="hdr-labour">HOURS</th>
+              <th class="hdr-labour">WAGE</th>
+              <th class="hdr-labour">AMOUNT</th>
+              <th class="hdr-material">Desc</th>
+              <th class="hdr-material">Unit</th>
+              <th class="hdr-material">QTY</th>
+              <th class="hdr-material">RATE</th>
+              <th class="hdr-equipment">DESC</th>
+              <th class="hdr-equipment">DAYS</th>
+              <th class="hdr-equipment">NO.</th>
+              <th class="hdr-equipment">HOURS</th>
+              <th class="hdr-equipment">RATE</th>
+              <th class="hdr-equipment">AMOUNT</th>
+              <th class="hdr-summary">TOTAL BUDGET</th>
+              <th class="hdr-summary">P/L</th>
+              <th class="hdr-summary">%</th>
+              <th class="hdr-summary">STATUS</th>
+            </tr>
+          </thead>
+          <tbody>
+    `;
 
     filteredGroups.forEach((group) => {
-      // Group header row
-      rows.push(
-        [
-          `"[CATEGORY: ${group.title}]"`,
-          "",
-          "",
-          "",
-          "",
-          "",
-          `"Rev: ${group.totalRevenue.toFixed(2)}"`,
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          "",
-          `"Bud: ${group.totalBudget.toFixed(2)}"`,
-          `"P/L: ${group.totalPl.toFixed(2)}"`,
-          `"${group.marginPercent}%"`,
-          "",
-        ].join(",")
-      );
+      tableHtml += `
+        <tr class="cat-band">
+          <td colspan="29">${group.title}</td>
+        </tr>
+      `;
 
       group.items.forEach((item) => {
         const rowCount = Math.max(
@@ -222,123 +333,70 @@ export function CostBreakdownClientView({
           const l = item.labour[r] || null;
           const m = item.material[r] || null;
           const e = item.equipment[r] || null;
+          const isFirst = r === 0;
 
-          const catCol = r === 0 ? `"${item.category}"` : '""';
-          const itemNoCol = r === 0 ? `"${item.itemNo}"` : '""';
-          const descCol = r === 0 ? `"${item.description.replace(/"/g, '""')}"` : '""';
-          const unitCol = r === 0 ? `"${item.unit}"` : '""';
-          const rateCol = r === 0 ? item.rate.toFixed(2) : '""';
-          const qtyCol = r === 0 ? item.qty.toFixed(2) : '""';
-          const revCol = r === 0 ? item.revenue.toFixed(2) : '""';
-          const durCol = r === 0 ? (item.duration ? item.duration.toString() : '"-"') : '""';
-          const startCol = r === 0 ? `"${item.startDate || "-"}"` : '""';
-          const endCol = r === 0 ? `"${item.endDate || "-"}"` : '""';
-
-          // Labour
-          const lTrade = l ? `"${l.trade}"` : '"-"';
-          const lNo = l && l.no !== null ? l.no.toFixed(1) : '"-"';
-          const lHrs = l && l.hours !== null ? l.hours.toFixed(1) : '"-"';
-          const lWage = l && l.wage !== null ? l.wage.toFixed(2) : '"-"';
-          const lAmt = l && l.amount !== null ? l.amount.toFixed(2) : '"-"';
-
-          // Material
-          const mDesc = m ? `"${m.desc}"` : '"-"';
-          const mUnit = m && m.unit ? `"${m.unit}"` : '"-"';
-          const mQty = m && m.qty !== null ? m.qty.toFixed(2) : '"-"';
-          const mRate = m && m.rate !== null ? m.rate.toFixed(2) : '"-"';
-
-          // Equipment
-          const eDesc = e ? `"${e.desc}"` : '"-"';
-          const eDays = e && e.days !== null ? e.days.toFixed(1) : '"-"';
-          const eNo = e && e.no !== null ? e.no.toString() : '"-"';
-          const eHrs = e && e.hours !== null ? e.hours.toFixed(1) : '"-"';
-          const eRate = e && e.rate !== null ? e.rate.toFixed(2) : '"-"';
-          const eAmt = e && e.amount !== null ? e.amount.toFixed(2) : '"-"';
-
-          // Summary
-          const budCol = r === 0 ? item.totalBudget.toFixed(2) : '""';
-          const plCol = r === 0 ? item.pl.toFixed(2) : '""';
-          const pctCol = r === 0 ? `"${item.marginPercent}%"` : '""';
-          const statusCol = r === 0 ? `"${item.status}"` : '""';
-
-          rows.push(
-            [
-              catCol,
-              itemNoCol,
-              descCol,
-              unitCol,
-              rateCol,
-              qtyCol,
-              revCol,
-              durCol,
-              startCol,
-              endCol,
-              lTrade,
-              lNo,
-              lHrs,
-              lWage,
-              lAmt,
-              mDesc,
-              mUnit,
-              mQty,
-              mRate,
-              eDesc,
-              eDays,
-              eNo,
-              eHrs,
-              eRate,
-              eAmt,
-              budCol,
-              plCol,
-              pctCol,
-              statusCol,
-            ].join(",")
-          );
+          tableHtml += `
+            <tr>
+              <td class="center">${isFirst ? item.category || "-" : ""}</td>
+              <td class="center font-bold">${isFirst ? item.itemNo : ""}</td>
+              <td>${isFirst ? item.description : ""}</td>
+              <td class="center">${isFirst ? item.unit : ""}</td>
+              <td class="num">${isFirst ? item.rate.toFixed(2) : ""}</td>
+              <td class="num">${isFirst ? item.qty.toFixed(2) : ""}</td>
+              <td class="num" style="background:#eff6ff;">${isFirst ? item.revenue.toFixed(2) : ""}</td>
+              <td class="center">${isFirst ? item.duration ?? "-" : ""}</td>
+              <td class="center">${isFirst ? item.startDate ?? "-" : ""}</td>
+              <td class="center">${isFirst ? item.endDate ?? "-" : ""}</td>
+              <td>${l ? l.trade : "-"}</td>
+              <td class="num">${l && l.no !== null ? l.no.toFixed(1) : "-"}</td>
+              <td class="num">${l && l.hours !== null ? l.hours.toFixed(1) : "-"}</td>
+              <td class="num">${l && l.wage !== null ? l.wage.toFixed(2) : "-"}</td>
+              <td class="num">${l && l.amount !== null ? l.amount.toFixed(2) : "-"}</td>
+              <td>${m ? m.desc : "-"}</td>
+              <td class="center">${m ? m.unit ?? "-" : "-"}</td>
+              <td class="num">${m && m.qty !== null ? m.qty.toFixed(2) : "-"}</td>
+              <td class="num">${m && m.rate !== null ? m.rate.toFixed(2) : "-"}</td>
+              <td>${e ? e.desc : "-"}</td>
+              <td class="num">${e && e.days !== null ? e.days.toFixed(1) : "-"}</td>
+              <td class="center">${e && e.no !== null ? e.no : "-"}</td>
+              <td class="num">${e && e.hours !== null ? e.hours.toFixed(1) : "-"}</td>
+              <td class="num">${e && e.rate !== null ? e.rate.toFixed(2) : "-"}</td>
+              <td class="num">${e && e.amount !== null ? e.amount.toFixed(2) : "-"}</td>
+              <td class="num font-bold" style="background:#f8fafc;">${isFirst ? item.totalBudget.toFixed(2) : ""}</td>
+              <td class="num font-bold ${item.pl >= 0 ? "profit" : "loss"}">${isFirst ? item.pl.toFixed(2) : ""}</td>
+              <td class="num font-bold ${item.pl >= 0 ? "profit" : "loss"}">${isFirst ? `${item.marginPercent}%` : ""}</td>
+              <td class="center font-bold ${item.status === "PROFIT" ? "profit" : "loss"}">${isFirst ? item.status : ""}</td>
+            </tr>
+          `;
         }
       });
     });
 
-    // Grand total row
-    rows.push(
-      [
-        '"GRAND TOTAL:"',
-        "",
-        "",
-        "",
-        "",
-        "",
-        `"${summary.totalRevenue.toFixed(2)}"`,
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        `"${summary.totalBudget.toFixed(2)}"`,
-        `"${summary.totalPl.toFixed(2)}"`,
-        `"${summary.marginPercent}%"`,
-        `"${summary.status}"`,
-      ].join(",")
-    );
+    tableHtml += `
+          </tbody>
+          <tfoot>
+            <tr class="grand-total">
+              <td colspan="6" style="text-align:right;">GRAND TOTAL:</td>
+              <td class="num" style="color:#4ade80;">${summary.totalRevenue.toFixed(2)}</td>
+              <td colspan="18" style="text-align:center; color:#94a3b8;">TNT Engineering Cost Matrix</td>
+              <td class="num">${summary.totalBudget.toFixed(2)}</td>
+              <td class="num" style="color:${summary.totalPl >= 0 ? "#4ade80" : "#f87171"};">${summary.totalPl.toFixed(2)}</td>
+              <td class="num" style="color:#4ade80;">${summary.marginPercent}%</td>
+              <td class="center" style="background:${summary.status === "PROFIT" ? "#16a34a" : "#dc2626"}; color:#fff;">${summary.status}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </body>
+      </html>
+    `;
 
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([tableHtml], {
+      type: "application/vnd.ms-excel;charset=utf-8;",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `30_Column_Cost_Breakdown_Report_${new Date().toISOString().split("T")[0]}.csv`;
+    link.download = `30_Column_Cost_Breakdown_Report_${new Date().toISOString().split("T")[0]}.xls`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -389,7 +447,7 @@ export function CostBreakdownClientView({
         </nav>
       </div>
 
-      {/* 1. TOP HEADER & EXPORT ACTIONS */}
+      {/* 1. TOP HEADER & ACTIONS */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800 print:hidden">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-blue-600 text-white rounded-xl shadow-md shrink-0">
@@ -410,10 +468,20 @@ export function CostBreakdownClientView({
           </div>
         </div>
 
-        {/* Action Buttons: Excel, PDF, Print */}
-        <div className="flex items-center gap-2 self-start lg:self-center">
+        {/* Action Buttons: New Item, Excel, PDF, Print */}
+        <div className="flex items-center gap-2 self-start lg:self-center flex-wrap">
           <button
-            onClick={handleExportExcel}
+            onClick={() => {
+              setEditingItem(null);
+              setIsModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New BOQ Item</span>
+          </button>
+          <button
+            onClick={handleExportStyledExcel}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
           >
             <FileSpreadsheet className="w-4 h-4" />
@@ -436,7 +504,7 @@ export function CostBreakdownClientView({
         </div>
       </div>
 
-      {/* 2. OFFICIAL LETTERHEAD BANNER (PRINT & ON-SCREEN HEADER) */}
+      {/* 2. OFFICIAL LETTERHEAD BANNER */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -473,17 +541,95 @@ export function CostBreakdownClientView({
               Official Engineering Cost Breakdown
             </div>
             <div className="text-[11px] text-slate-500 font-mono">
-              Project: <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedProject}</span>
+              Project:{" "}
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {selectedProject}
+              </span>
             </div>
             <div className="text-[11px] text-slate-500 font-mono">
-              Date: <span className="font-semibold text-slate-800 dark:text-slate-200">{new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</span>
+              Date:{" "}
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {new Date().toLocaleDateString("en-US", {
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 3. TOP CONTROL FILTERS BAR (EXACT MATCH TO SCREENSHOT) */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-xs print:hidden space-y-3">
+      {/* 3. VIEW PRESETS & FILTERS CONTROL BAR */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-xs print:hidden space-y-4">
+        {/* VIEW PRESET PILLS */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-1.5 text-xs font-semibold overflow-x-auto">
+            <span className="text-slate-400 mr-2 text-[11px] uppercase tracking-wider">
+              View Matrix:
+            </span>
+            <button
+              onClick={() => setActivePreset("all")}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                activePreset === "all"
+                  ? "bg-blue-600 text-white shadow-xs font-bold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+              }`}
+            >
+              All 30 Columns
+            </button>
+            <button
+              onClick={() => setActivePreset("labour")}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg transition-all ${
+                activePreset === "labour"
+                  ? "bg-sky-600 text-white shadow-xs font-bold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+              }`}
+            >
+              <HardHat className="w-3.5 h-3.5" />
+              <span>Labour Focus</span>
+            </button>
+            <button
+              onClick={() => setActivePreset("material")}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg transition-all ${
+                activePreset === "material"
+                  ? "bg-amber-600 text-white shadow-xs font-bold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+              }`}
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>Material Focus</span>
+            </button>
+            <button
+              onClick={() => setActivePreset("equipment")}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg transition-all ${
+                activePreset === "equipment"
+                  ? "bg-slate-700 text-white shadow-xs font-bold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+              }`}
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span>Equipment Focus</span>
+            </button>
+            <button
+              onClick={() => setActivePreset("summary")}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg transition-all ${
+                activePreset === "summary"
+                  ? "bg-slate-900 text-white shadow-xs font-bold"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+              }`}
+            >
+              <DollarSign className="w-3.5 h-3.5" />
+              <span>Executive Financial P/L</span>
+            </button>
+          </div>
+
+          <div className="text-[11px] text-slate-400 font-mono hidden md:block">
+            Axolon ERP Smart Multi-Tier Matrix
+          </div>
+        </div>
+
+        {/* CONTROLS ROW */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 items-center">
           {/* Project Dropdown */}
           <div>
@@ -577,9 +723,7 @@ export function CostBreakdownClientView({
           {/* Filter Action Button */}
           <div className="pt-5">
             <button
-              onClick={() => {
-                // Triggers refresh / re-evaluation
-              }}
+              onClick={() => {}}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 transition-colors"
             >
               <Filter className="w-4 h-4" />
@@ -588,7 +732,7 @@ export function CostBreakdownClientView({
           </div>
         </div>
 
-        {/* Live Search and Reset */}
+        {/* Live Search & Summary Counters */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/80">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -628,13 +772,13 @@ export function CostBreakdownClientView({
         </div>
       </div>
 
-      {/* 4. MASTER 30-COLUMN MULTI-LEVEL TABLE */}
+      {/* 4. MASTER MULTI-TIER GROUPED TABLE */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-[11px] whitespace-nowrap">
             {/* TIER 1 & TIER 2 HEADER */}
             <thead>
-              {/* TIER 1 HEADER: HIGH-LEVEL COLUMN CATEGORIES */}
+              {/* TIER 1 HEADER */}
               <tr className="text-white text-center font-bold uppercase tracking-wider select-none">
                 {/* 10 BASE BOQ COLUMNS */}
                 <th
@@ -644,40 +788,48 @@ export function CostBreakdownClientView({
                   Bill of Quantities (BOQ) Metadata &amp; Contract Revenue
                 </th>
 
-                {/* 5 LABOUR BREAKDOWN COLUMNS */}
-                <th
-                  colSpan={5}
-                  className="bg-sky-600 dark:bg-sky-700 py-2.5 px-3 border-r border-sky-500 text-xs"
-                >
-                  LABOUR
-                </th>
+                {/* LABOUR (5 cols) */}
+                {showLabour && (
+                  <th
+                    colSpan={5}
+                    className="bg-sky-600 dark:bg-sky-700 py-2.5 px-3 border-r border-sky-500 text-xs"
+                  >
+                    LABOUR
+                  </th>
+                )}
 
-                {/* 4 MATERIAL BREAKDOWN COLUMNS */}
-                <th
-                  colSpan={4}
-                  className="bg-amber-600 dark:bg-amber-700 py-2.5 px-3 border-r border-amber-500 text-xs"
-                >
-                  MATERIAL
-                </th>
+                {/* MATERIAL (4 cols) */}
+                {showMaterial && (
+                  <th
+                    colSpan={4}
+                    className="bg-amber-600 dark:bg-amber-700 py-2.5 px-3 border-r border-amber-500 text-xs"
+                  >
+                    MATERIAL
+                  </th>
+                )}
 
-                {/* 6 EQUIPMENT BREAKDOWN COLUMNS */}
-                <th
-                  colSpan={6}
-                  className="bg-slate-600 dark:bg-slate-700 py-2.5 px-3 border-r border-slate-500 text-xs"
-                >
-                  EQUIPMENT
-                </th>
+                {/* EQUIPMENT (6 cols) */}
+                {showEquipment && (
+                  <th
+                    colSpan={6}
+                    className="bg-slate-600 dark:bg-slate-700 py-2.5 px-3 border-r border-slate-500 text-xs"
+                  >
+                    EQUIPMENT
+                  </th>
+                )}
 
-                {/* 4 FINANCIAL SUMMARY COLUMNS */}
-                <th
-                  colSpan={4}
-                  className="bg-slate-900 dark:bg-slate-950 py-2.5 px-3 text-xs"
-                >
-                  FINANCIAL SUMMARY
-                </th>
+                {/* FINANCIAL SUMMARY (4 cols) */}
+                {showSummary && (
+                  <th
+                    colSpan={4}
+                    className="bg-slate-900 dark:bg-slate-950 py-2.5 px-3 text-xs"
+                  >
+                    FINANCIAL SUMMARY
+                  </th>
+                )}
               </tr>
 
-              {/* TIER 2 HEADER: INDIVIDUAL 29/30 COLUMN LABELS */}
+              {/* TIER 2 HEADER */}
               <tr className="bg-blue-800 dark:bg-blue-900 text-white font-extrabold uppercase text-[10px] tracking-wider border-b border-slate-300 dark:border-slate-700">
                 {/* Base BOQ (10) */}
                 <th className="py-2 px-2 text-center border-r border-blue-700 w-10">Cat</th>
@@ -693,76 +845,103 @@ export function CostBreakdownClientView({
                 <th className="py-2 px-2 text-center border-r border-blue-700 w-20">Start</th>
                 <th className="py-2 px-2 text-center border-r border-blue-700 w-20">End</th>
 
-                {/* LABOUR Sub-Columns (5) */}
-                <th className="bg-sky-700 py-2 px-2 text-left border-r border-sky-600 min-w-[130px]">
-                  TRADE
-                </th>
-                <th className="bg-sky-700 py-2 px-2 text-right border-r border-sky-600 w-12">NO.</th>
-                <th className="bg-sky-700 py-2 px-2 text-right border-r border-sky-600 w-14">
-                  HOURS
-                </th>
-                <th className="bg-sky-700 py-2 px-2 text-right border-r border-sky-600 w-16">
-                  WAGE
-                </th>
-                <th className="bg-sky-700 py-2 px-2.5 text-right border-r border-sky-600 w-20">
-                  AMOUNT
-                </th>
+                {/* LABOUR (5) */}
+                {showLabour && (
+                  <>
+                    <th className="bg-sky-700 py-2 px-2 text-left border-r border-sky-600 min-w-[130px]">
+                      TRADE
+                    </th>
+                    <th className="bg-sky-700 py-2 px-2 text-right border-r border-sky-600 w-12">
+                      NO.
+                    </th>
+                    <th className="bg-sky-700 py-2 px-2 text-right border-r border-sky-600 w-14">
+                      HOURS
+                    </th>
+                    <th className="bg-sky-700 py-2 px-2 text-right border-r border-sky-600 w-16">
+                      WAGE
+                    </th>
+                    <th className="bg-sky-700 py-2 px-2.5 text-right border-r border-sky-600 w-20">
+                      AMOUNT
+                    </th>
+                  </>
+                )}
 
-                {/* MATERIAL Sub-Columns (4) */}
-                <th className="bg-amber-700 py-2 px-2 text-left border-r border-amber-600 min-w-[170px]">
-                  Desc
-                </th>
-                <th className="bg-amber-700 py-2 px-2 text-center border-r border-amber-600 w-12">
-                  Unit
-                </th>
-                <th className="bg-amber-700 py-2 px-2 text-right border-r border-amber-600 w-16">
-                  QTY
-                </th>
-                <th className="bg-amber-700 py-2 px-2 text-right border-r border-amber-600 w-16">
-                  RATE
-                </th>
+                {/* MATERIAL (4) */}
+                {showMaterial && (
+                  <>
+                    <th className="bg-amber-700 py-2 px-2 text-left border-r border-amber-600 min-w-[170px]">
+                      Desc
+                    </th>
+                    <th className="bg-amber-700 py-2 px-2 text-center border-r border-amber-600 w-12">
+                      Unit
+                    </th>
+                    <th className="bg-amber-700 py-2 px-2 text-right border-r border-amber-600 w-16">
+                      QTY
+                    </th>
+                    <th className="bg-amber-700 py-2 px-2 text-right border-r border-amber-600 w-16">
+                      RATE
+                    </th>
+                  </>
+                )}
 
-                {/* EQUIPMENT Sub-Columns (6) */}
-                <th className="bg-slate-700 py-2 px-2 text-left border-r border-slate-600 min-w-[140px]">
-                  DESC
-                </th>
-                <th className="bg-slate-700 py-2 px-2 text-right border-r border-slate-600 w-12">
-                  DAYS
-                </th>
-                <th className="bg-slate-700 py-2 px-2 text-center border-r border-slate-600 w-10">
-                  NO.
-                </th>
-                <th className="bg-slate-700 py-2 px-2 text-right border-r border-slate-600 w-14">
-                  HOURS
-                </th>
-                <th className="bg-slate-700 py-2 px-2 text-right border-r border-slate-600 w-16">
-                  RATE
-                </th>
-                <th className="bg-slate-700 py-2 px-2.5 text-right border-r border-slate-600 w-20">
-                  AMOUNT
-                </th>
+                {/* EQUIPMENT (6) */}
+                {showEquipment && (
+                  <>
+                    <th className="bg-slate-700 py-2 px-2 text-left border-r border-slate-600 min-w-[140px]">
+                      DESC
+                    </th>
+                    <th className="bg-slate-700 py-2 px-2 text-right border-r border-slate-600 w-12">
+                      DAYS
+                    </th>
+                    <th className="bg-slate-700 py-2 px-2 text-center border-r border-slate-600 w-10">
+                      NO.
+                    </th>
+                    <th className="bg-slate-700 py-2 px-2 text-right border-r border-slate-600 w-14">
+                      HOURS
+                    </th>
+                    <th className="bg-slate-700 py-2 px-2 text-right border-r border-slate-600 w-16">
+                      RATE
+                    </th>
+                    <th className="bg-slate-700 py-2 px-2.5 text-right border-r border-slate-600 w-20">
+                      AMOUNT
+                    </th>
+                  </>
+                )}
 
-                {/* FINANCIAL SUMMARY Sub-Columns (4) */}
-                <th className="bg-slate-900 py-2 px-2.5 text-right border-r border-slate-800 w-24">
-                  TOTAL BUDGET
-                </th>
-                <th className="bg-slate-900 py-2 px-2.5 text-right border-r border-slate-800 w-24">
-                  P/L
-                </th>
-                <th className="bg-slate-900 py-2 px-2 text-right border-r border-slate-800 w-14">
-                  %
-                </th>
-                <th className="bg-slate-900 py-2 px-2 text-center w-20">STATUS</th>
+                {/* FINANCIAL SUMMARY (4) */}
+                {showSummary && (
+                  <>
+                    <th className="bg-slate-900 py-2 px-2.5 text-right border-r border-slate-800 w-24">
+                      TOTAL BUDGET
+                    </th>
+                    <th className="bg-slate-900 py-2 px-2.5 text-right border-r border-slate-800 w-24">
+                      P/L
+                    </th>
+                    <th className="bg-slate-900 py-2 px-2 text-right border-r border-slate-800 w-14">
+                      %
+                    </th>
+                    <th className="bg-slate-900 py-2 px-2 text-center w-20">STATUS</th>
+                  </>
+                )}
               </tr>
             </thead>
 
-            {/* TABLE BODY WITH CATEGORY SECTIONS */}
+            {/* TABLE BODY */}
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {filteredGroups.map((group) => (
                 <React.Fragment key={group.id}>
-                  {/* CATEGORY BAND BANNER (EXACT MATCH TO PDF/IMAGE) */}
+                  {/* CATEGORY BAND BANNER */}
                   <tr className="bg-slate-100 dark:bg-slate-800/90 font-bold border-t-2 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100">
-                    <td colSpan={29} className="py-2 px-4 text-xs tracking-wide">
+                    <td
+                      colSpan={
+                        10 +
+                        (showLabour ? 5 : 0) +
+                        (showMaterial ? 4 : 0) +
+                        (showEquipment ? 6 : 0) +
+                        (showSummary ? 4 : 0)
+                      }
+                      className="py-2 px-4 text-xs tracking-wide"
+                    >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -790,9 +969,12 @@ export function CostBreakdownClientView({
                           </span>
                           <span>|</span>
                           <span
-                            className={group.totalPl >= 0 ? "text-emerald-600" : "text-rose-600"}
+                            className={
+                              group.totalPl >= 0 ? "text-emerald-600" : "text-rose-600"
+                            }
                           >
-                            P/L: {group.totalPl.toLocaleString(undefined, {
+                            P/L:{" "}
+                            {group.totalPl.toLocaleString(undefined, {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
                             })}{" "}
@@ -803,7 +985,7 @@ export function CostBreakdownClientView({
                     </td>
                   </tr>
 
-                  {/* LINE ITEMS FOR THIS CATEGORY */}
+                  {/* LINE ITEMS */}
                   {group.items.map((item, itemIdx) => {
                     const rowCount = Math.max(
                       1,
@@ -824,13 +1006,17 @@ export function CostBreakdownClientView({
                             <tr
                               key={`${item.id}-r${rIdx}`}
                               onClick={() => setSelectedItem(item)}
-                              className={`cursor-pointer transition-colors ${
+                              className={`group cursor-pointer transition-colors ${
                                 isFirstRow
                                   ? itemIdx % 2 === 0
                                     ? "bg-white dark:bg-slate-900 hover:bg-blue-50/40 dark:hover:bg-slate-800/60"
                                     : "bg-slate-50/40 dark:bg-slate-900/40 hover:bg-blue-50/40 dark:hover:bg-slate-800/60"
                                   : "bg-white dark:bg-slate-900 hover:bg-blue-50/40 dark:hover:bg-slate-800/60"
-                              } ${rIdx === rowCount - 1 ? "border-b border-slate-200 dark:border-slate-800" : "border-b border-slate-100 dark:border-slate-800/50"}`}
+                              } ${
+                                rIdx === rowCount - 1
+                                  ? "border-b border-slate-200 dark:border-slate-800"
+                                  : "border-b border-slate-100 dark:border-slate-800/50"
+                              }`}
                             >
                               {/* 1. Cat */}
                               <td className="py-1.5 px-2 text-center text-slate-500 font-mono">
@@ -844,7 +1030,33 @@ export function CostBreakdownClientView({
 
                               {/* 3. DESCRIPTION */}
                               <td className="py-1.5 px-3 font-medium text-slate-900 dark:text-slate-100">
-                                {isFirstRow ? item.description : ""}
+                                <div className="flex items-center justify-between">
+                                  <span>{isFirstRow ? item.description : ""}</span>
+                                  {isFirstRow && (
+                                    <div className="hidden group-hover:flex items-center gap-1">
+                                      <button
+                                        onClick={(evt) => {
+                                          evt.stopPropagation();
+                                          setEditingItem(item);
+                                          setIsModalOpen(true);
+                                        }}
+                                        className="p-1 text-slate-400 hover:text-blue-600 rounded"
+                                        title="Edit Item"
+                                      >
+                                        <Edit className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        onClick={(evt) =>
+                                          handleDeleteItem(item.id, evt)
+                                        }
+                                        className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                                        title="Delete Item"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
                               </td>
 
                               {/* 4. Unit */}
@@ -898,143 +1110,161 @@ export function CostBreakdownClientView({
                               </td>
 
                               {/* --- LABOUR (5 COLUMNS) --- */}
-                              {/* 11. TRADE */}
-                              <td className="py-1.5 px-2 text-left text-slate-700 dark:text-slate-300 font-medium">
-                                {l ? l.trade : "-"}
-                              </td>
-                              {/* 12. NO. */}
-                              <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {l && l.no !== null ? l.no.toFixed(1) : "-"}
-                              </td>
-                              {/* 13. HOURS */}
-                              <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {l && l.hours !== null
-                                  ? l.hours.toLocaleString(undefined, { minimumFractionDigits: 1 })
-                                  : "-"}
-                              </td>
-                              {/* 14. WAGE */}
-                              <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {l && l.wage !== null
-                                  ? l.wage.toLocaleString(undefined, { minimumFractionDigits: 2 })
-                                  : "-"}
-                              </td>
-                              {/* 15. AMOUNT */}
-                              <td className="py-1.5 px-2.5 text-right font-mono text-slate-800 dark:text-slate-200">
-                                {l && l.amount !== null
-                                  ? l.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })
-                                  : "-"}
-                              </td>
+                              {showLabour && (
+                                <>
+                                  <td className="py-1.5 px-2 text-left text-slate-700 dark:text-slate-300 font-medium">
+                                    {l ? l.trade : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
+                                    {l && l.no !== null ? l.no.toFixed(1) : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
+                                    {l && l.hours !== null
+                                      ? l.hours.toLocaleString(undefined, {
+                                          minimumFractionDigits: 1,
+                                        })
+                                      : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
+                                    {l && l.wage !== null
+                                      ? l.wage.toLocaleString(undefined, {
+                                          minimumFractionDigits: 2,
+                                        })
+                                      : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 text-right font-mono text-slate-800 dark:text-slate-200">
+                                    {l && l.amount !== null
+                                      ? l.amount.toLocaleString(undefined, {
+                                          minimumFractionDigits: 2,
+                                        })
+                                      : "-"}
+                                  </td>
+                                </>
+                              )}
 
                               {/* --- MATERIAL (4 COLUMNS) --- */}
-                              {/* 16. Desc */}
-                              <td className="py-1.5 px-2 text-left text-slate-700 dark:text-slate-300 font-medium">
-                                {m ? m.desc : "-"}
-                              </td>
-                              {/* 17. Unit */}
-                              <td className="py-1.5 px-2 text-center font-mono text-slate-500">
-                                {m ? m.unit ?? "-" : "-"}
-                              </td>
-                              {/* 18. QTY */}
-                              <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {m && m.qty !== null
-                                  ? m.qty.toLocaleString(undefined, { maximumFractionDigits: 2 })
-                                  : "-"}
-                              </td>
-                              {/* 19. RATE */}
-                              <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {m && m.rate !== null
-                                  ? m.rate.toLocaleString(undefined, { minimumFractionDigits: 2 })
-                                  : "-"}
-                              </td>
+                              {showMaterial && (
+                                <>
+                                  <td className="py-1.5 px-2 text-left text-slate-700 dark:text-slate-300 font-medium">
+                                    {m ? m.desc : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-center font-mono text-slate-500">
+                                    {m ? m.unit ?? "-" : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
+                                    {m && m.qty !== null
+                                      ? m.qty.toLocaleString(undefined, {
+                                          maximumFractionDigits: 2,
+                                        })
+                                      : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
+                                    {m && m.rate !== null
+                                      ? m.rate.toLocaleString(undefined, {
+                                          minimumFractionDigits: 2,
+                                        })
+                                      : "-"}
+                                  </td>
+                                </>
+                              )}
 
                               {/* --- EQUIPMENT (6 COLUMNS) --- */}
-                              {/* 20. DESC */}
-                              <td className="py-1.5 px-2 text-left text-slate-700 dark:text-slate-300 font-medium">
-                                {e ? e.desc : "-"}
-                              </td>
-                              {/* 21. DAYS */}
-                              <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {e && e.days !== null ? e.days.toFixed(1) : "-"}
-                              </td>
-                              {/* 22. NO. */}
-                              <td className="py-1.5 px-2 text-center font-mono text-slate-600 dark:text-slate-400">
-                                {e && e.no !== null ? e.no : "-"}
-                              </td>
-                              {/* 23. HOURS */}
-                              <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {e && e.hours !== null
-                                  ? e.hours.toLocaleString(undefined, { minimumFractionDigits: 1 })
-                                  : "-"}
-                              </td>
-                              {/* 24. RATE */}
-                              <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
-                                {e && e.rate !== null
-                                  ? e.rate.toLocaleString(undefined, { minimumFractionDigits: 2 })
-                                  : "-"}
-                              </td>
-                              {/* 25. AMOUNT */}
-                              <td className="py-1.5 px-2.5 text-right font-mono text-slate-800 dark:text-slate-200">
-                                {e && e.amount !== null
-                                  ? e.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })
-                                  : "-"}
-                              </td>
+                              {showEquipment && (
+                                <>
+                                  <td className="py-1.5 px-2 text-left text-slate-700 dark:text-slate-300 font-medium">
+                                    {e ? e.desc : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
+                                    {e && e.days !== null
+                                      ? e.days.toFixed(1)
+                                      : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-center font-mono text-slate-600 dark:text-slate-400">
+                                    {e && e.no !== null ? e.no : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
+                                    {e && e.hours !== null
+                                      ? e.hours.toLocaleString(undefined, {
+                                          minimumFractionDigits: 1,
+                                        })
+                                      : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2 text-right font-mono text-slate-600 dark:text-slate-400">
+                                    {e && e.rate !== null
+                                      ? e.rate.toLocaleString(undefined, {
+                                          minimumFractionDigits: 2,
+                                        })
+                                      : "-"}
+                                  </td>
+                                  <td className="py-1.5 px-2.5 text-right font-mono text-slate-800 dark:text-slate-200">
+                                    {e && e.amount !== null
+                                      ? e.amount.toLocaleString(undefined, {
+                                          minimumFractionDigits: 2,
+                                        })
+                                      : "-"}
+                                  </td>
+                                </>
+                              )}
 
                               {/* --- FINANCIAL SUMMARY (4 COLUMNS) --- */}
-                              {/* 26. TOTAL BUDGET */}
-                              <td className="py-1.5 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100 bg-slate-100/50 dark:bg-slate-800/40">
-                                {isFirstRow
-                                  ? item.totalBudget.toLocaleString(undefined, {
-                                      minimumFractionDigits: 2,
-                                      maximumFractionDigits: 2,
-                                    })
-                                  : ""}
-                              </td>
+                              {showSummary && (
+                                <>
+                                  <td className="py-1.5 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100 bg-slate-100/50 dark:bg-slate-800/40">
+                                    {isFirstRow
+                                      ? item.totalBudget.toLocaleString(
+                                          undefined,
+                                          {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2,
+                                          }
+                                        )
+                                      : ""}
+                                  </td>
 
-                              {/* 27. P/L */}
-                              <td
-                                className={`py-1.5 px-2.5 text-right font-mono font-bold ${
-                                  isFirstRow
-                                    ? item.pl >= 0
-                                      ? "text-emerald-600 dark:text-emerald-400"
-                                      : "text-rose-600 dark:text-rose-400"
-                                    : ""
-                                }`}
-                              >
-                                {isFirstRow
-                                  ? item.pl.toLocaleString(undefined, {
-                                      minimumFractionDigits: 2,
-                                      maximumFractionDigits: 2,
-                                    })
-                                  : ""}
-                              </td>
-
-                              {/* 28. % */}
-                              <td
-                                className={`py-1.5 px-2 text-right font-mono font-semibold ${
-                                  isFirstRow
-                                    ? item.pl >= 0
-                                      ? "text-emerald-600 dark:text-emerald-400"
-                                      : "text-rose-600 dark:text-rose-400"
-                                    : ""
-                                }`}
-                              >
-                                {isFirstRow ? `${item.marginPercent}%` : ""}
-                              </td>
-
-                              {/* 29. STATUS */}
-                              <td className="py-1.5 px-2 text-center">
-                                {isFirstRow && (
-                                  <span
-                                    className={`inline-block px-2 py-0.5 text-[9px] font-black rounded-md tracking-wider ${
-                                      item.status === "PROFIT"
-                                        ? "bg-emerald-600 text-white"
-                                        : "bg-rose-600 text-white"
+                                  <td
+                                    className={`py-1.5 px-2.5 text-right font-mono font-bold ${
+                                      isFirstRow
+                                        ? item.pl >= 0
+                                          ? "text-emerald-600 dark:text-emerald-400"
+                                          : "text-rose-600 dark:text-rose-400"
+                                        : ""
                                     }`}
                                   >
-                                    {item.status}
-                                  </span>
-                                )}
-                              </td>
+                                    {isFirstRow
+                                      ? item.pl.toLocaleString(undefined, {
+                                          minimumFractionDigits: 2,
+                                          maximumFractionDigits: 2,
+                                        })
+                                      : ""}
+                                  </td>
+
+                                  <td
+                                    className={`py-1.5 px-2 text-right font-mono font-semibold ${
+                                      isFirstRow
+                                        ? item.pl >= 0
+                                          ? "text-emerald-600 dark:text-emerald-400"
+                                          : "text-rose-600 dark:text-rose-400"
+                                        : ""
+                                    }`}
+                                  >
+                                    {isFirstRow ? `${item.marginPercent}%` : ""}
+                                  </td>
+
+                                  <td className="py-1.5 px-2 text-center">
+                                    {isFirstRow && (
+                                      <span
+                                        className={`inline-block px-2 py-0.5 text-[9px] font-black rounded-md tracking-wider ${
+                                          item.status === "PROFIT"
+                                            ? "bg-emerald-600 text-white"
+                                            : "bg-rose-600 text-white"
+                                        }`}
+                                      >
+                                        {item.status}
+                                      </span>
+                                    )}
+                                  </td>
+                                </>
+                              )}
                             </tr>
                           );
                         })}
@@ -1045,7 +1275,7 @@ export function CostBreakdownClientView({
               ))}
             </tbody>
 
-            {/* GRAND TOTAL ROW (EXACT VALUES & STYLING MATCH TO SCREENSHOT & PDF) */}
+            {/* GRAND TOTAL ROW */}
             <tfoot>
               <tr className="bg-slate-900 dark:bg-black text-white font-black text-xs border-t-2 border-slate-700">
                 <td colSpan={6} className="py-3 px-4 text-right tracking-wider uppercase font-sans">
@@ -1058,8 +1288,16 @@ export function CostBreakdownClientView({
                     maximumFractionDigits: 2,
                   })}
                 </td>
-                {/* Blank middle span for duration, dates, resources (18 cols) */}
-                <td colSpan={18} className="py-3 px-2 text-center text-slate-500 font-normal">
+                {/* Middle span */}
+                <td
+                  colSpan={
+                    3 +
+                    (showLabour ? 5 : 0) +
+                    (showMaterial ? 4 : 0) +
+                    (showEquipment ? 6 : 0)
+                  }
+                  className="py-3 px-2 text-center text-slate-500 font-normal"
+                >
                   TNT Master Cost Control • 30-Column Matrix Summary
                 </td>
                 {/* TOTAL BUDGET */}
@@ -1117,8 +1355,22 @@ export function CostBreakdownClientView({
 
       {/* 5. SLIDE-OVER DRILLDOWN DRAWER */}
       {selectedItem && (
-        <CostBreakdownDrawer item={selectedItem} onClose={() => setSelectedItem(null)} />
+        <CostBreakdownDrawer
+          item={selectedItem}
+          onClose={() => setSelectedItem(null)}
+        />
       )}
+
+      {/* 6. INTAKE / EDIT MODAL */}
+      <CostBreakdownModal
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingItem(null);
+        }}
+        onSave={handleSaveItem}
+        initialItem={editingItem}
+      />
     </div>
   );
 }
