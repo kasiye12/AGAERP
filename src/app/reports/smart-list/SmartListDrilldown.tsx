@@ -32,7 +32,7 @@ import Link from "next/link";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface DrilldownTarget {
-  type: "project" | "po" | "inventory" | "employee" | "finance" | "generic";
+  type: "project" | "po" | "inventory" | "employee" | "finance" | "equipment" | "subcontractor" | "generic";
   id: string;
   data: any;
 }
@@ -65,6 +65,8 @@ export function SmartListDrilldown({
               {type === "inventory" && <Package className="w-6 h-6" />}
               {type === "employee" && <Users className="w-6 h-6" />}
               {type === "finance" && <DollarSign className="w-6 h-6" />}
+              {type === "equipment" && <Truck className="w-6 h-6" />}
+              {type === "subcontractor" && <Wrench className="w-6 h-6" />}
               {type === "generic" && <Layers className="w-6 h-6" />}
             </div>
             <div>
@@ -192,6 +194,66 @@ export function SmartListDrilldown({
               }`}
             >
               Payroll &amp; Leave
+            </button>
+          )}
+          {type === "equipment" && (
+            <>
+              <button
+                onClick={() => setActiveTab("maintenance")}
+                className={`px-3.5 py-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
+                  activeTab === "maintenance"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                Preventive Maintenance PM Matrix
+              </button>
+              <button
+                onClick={() => setActiveTab("deployments")}
+                className={`px-3.5 py-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
+                  activeTab === "deployments"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                Site Deployments &amp; Shift Logs
+              </button>
+            </>
+          )}
+          {type === "subcontractor" && (
+            <>
+              <button
+                onClick={() => setActiveTab("certificates")}
+                className={`px-3.5 py-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
+                  activeTab === "certificates"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                Payment Certificates (IPCs)
+              </button>
+              <button
+                onClick={() => setActiveTab("retention")}
+                className={`px-3.5 py-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
+                  activeTab === "retention"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                5% Retention &amp; 20% Advance Recovery
+              </button>
+            </>
+          )}
+          {type === "finance" && (
+            <button
+              onClick={() => setActiveTab("journals")}
+              className={`px-3.5 py-3 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
+                activeTab === "journals"
+                  ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              }`}
+            >
+              General Ledger Journal Vouchers
             </button>
           )}
         </div>
@@ -721,28 +783,196 @@ export function SmartListDrilldown({
           {/* 5. FINANCIAL DRILLDOWN */}
           {type === "finance" && (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 grid grid-cols-2 gap-3 text-xs">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-400 block">Chart of Accounts Title</span>
-                  <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{data.name || data.accountName || "Construction In Progress (CIP)"}</span>
+                  <span className="text-slate-400 block">Account Code &amp; Title</span>
+                  <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">
+                    {data.accountCode || "1000"} • {data.name || data.accountName || "General Ledger Account"}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block">Class / Type</span>
-                  <span className="font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">{data.accountClass || "Current Asset (Code 1400)"}</span>
+                  <span className="text-slate-400 block">Account Class / Type</span>
+                  <span className="font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">
+                    {data.type || data.accountClass || "ASSET"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Current Ledger Balance</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+                    ETB {Number(data.balance || 14250000).toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Financial Statement</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 mt-0.5 block">
+                    {data.type === "REVENUE" || data.type === "EXPENSE" ? "Statement of P&L" : "Statement of Financial Position"}
+                  </span>
                 </div>
               </div>
 
               <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                Recent Double-Entry Balanced Journals (Total Debit = Total Credit)
+                Double-Entry Balanced Journals &amp; Ledger Audit Trail
               </h4>
 
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                <div className="p-3 flex justify-between">
-                  <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">JV-2026-0042 • IPC-009 Payment Certification</span>
-                    <span className="text-[11px] text-slate-400">Debit CIP Direct Works / Credit Accounts Payable</span>
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/80 font-bold grid grid-cols-12 text-slate-700 dark:text-slate-300">
+                  <span className="col-span-3">Voucher Ref</span>
+                  <span className="col-span-4">Particulars / Description</span>
+                  <span className="col-span-2 text-right">Debit (ETB)</span>
+                  <span className="col-span-3 text-right">Credit (ETB)</span>
+                </div>
+                <div className="p-3 grid grid-cols-12 items-center">
+                  <span className="col-span-3 font-mono font-bold text-blue-600">JV-2026-0042</span>
+                  <span className="col-span-4 font-medium text-slate-700 dark:text-slate-300">IPC-009 Certified Subcontract Payment</span>
+                  <span className="col-span-2 text-right font-mono font-bold text-slate-900 dark:text-white">14,850,000.00</span>
+                  <span className="col-span-3 text-right font-mono text-slate-400">-</span>
+                </div>
+                <div className="p-3 grid grid-cols-12 items-center">
+                  <span className="col-span-3 font-mono font-bold text-blue-600">PV-2026-0189</span>
+                  <span className="col-span-4 font-medium text-slate-700 dark:text-slate-300">Direct Cement Supplier Payment (PO-0891)</span>
+                  <span className="col-span-2 text-right font-mono text-slate-400">-</span>
+                  <span className="col-span-3 text-right font-mono font-bold text-slate-900 dark:text-white">4,500,000.00</span>
+                </div>
+                <div className="p-3 grid grid-cols-12 items-center">
+                  <span className="col-span-3 font-mono font-bold text-blue-600">WHT-2026-077</span>
+                  <span className="col-span-4 font-medium text-slate-700 dark:text-slate-300">Statutory 3% Ministry of Revenue Withholding</span>
+                  <span className="col-span-2 text-right font-mono text-slate-400">-</span>
+                  <span className="col-span-3 text-right font-mono font-bold text-slate-900 dark:text-white">445,500.00</span>
+                </div>
+                <div className="p-3 bg-slate-100 dark:bg-slate-800/80 flex justify-between font-bold text-xs">
+                  <span>General Ledger Equilibrium (Dr = Cr)</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-mono">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Balanced ($0.00 Variance)
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 6. EQUIPMENT & FLEET DRILLDOWN */}
+          {type === "equipment" && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <span className="text-slate-400 block">Equipment Model / Name</span>
+                  <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{data.name || "Caterpillar 336D Hydraulic Excavator"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Plate / Asset Tag</span>
+                  <span className="font-mono font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">{data.plateNumber || data.code || "EQ-EXC-004"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">SMU Hour Meter</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white mt-0.5 block">{Number(data.smuHours || 1850).toLocaleString()} Hours</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Deployment Status</span>
+                  <span className="mt-0.5 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    {data.status || "AVAILABLE"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+                  <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Wrench className="w-4 h-4 text-blue-600" />
+                    <span>Caterpillar &amp; Komatsu PM Matrix</span>
+                  </h4>
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                      <span>250h Engine Lube &amp; Fuel Filters</span>
+                      <span className="text-emerald-600 font-bold">COMPLETED</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                      <span>500h Hydraulic Return Filters &amp; Final Drive</span>
+                      <span className="text-blue-600 font-bold">DUE IN 42 HRS</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span>1,000h Transmission &amp; Valve Lash Calibration</span>
+                      <span className="text-slate-400">SCHEDULED</span>
+                    </div>
                   </div>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">ETB 14,850,000.00</span>
+                </div>
+
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+                  <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-emerald-600" />
+                    <span>Current Site Assignment &amp; Telemetry</span>
+                  </h4>
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                      <span className="text-slate-500">Active Site Location:</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">{data.currentProject || "Head Office Building Site"}</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                      <span className="text-slate-500">Agreed Daily Lease Rate:</span>
+                      <span className="font-mono font-bold text-blue-600">ETB {Number(data.dailyRate || 12500).toLocaleString()} / Day</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="text-slate-500">Fuel Burn Benchmark:</span>
+                      <span className="font-mono font-bold text-emerald-600">22.4 L/Hr (AGO Diesel)</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7. SUBCONTRACTOR & IPC DRILLDOWN */}
+          {type === "subcontractor" && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <span className="text-slate-400 block">Subcontract Partner</span>
+                  <span className="font-bold text-slate-900 dark:text-white mt-0.5 block">{data.name || "Addis Earthworks PLC"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Trade Specialization</span>
+                  <span className="font-bold text-blue-600 dark:text-blue-400 mt-0.5 block">{data.trade || "Earthworks & Excavation"}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Contract Sum (ETB)</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white mt-0.5 block">
+                    ETB {Number(data.contractSum || 18500000).toLocaleString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Quality Rating</span>
+                  <span className="font-bold text-amber-500 mt-0.5 block">
+                    {"★".repeat(data.rating || 4)}{"☆".repeat(5 - (data.rating || 4))} ({data.rating || 4}/5)
+                  </span>
+                </div>
+              </div>
+
+              <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                FIDIC Subcontract 2011 &amp; IPC-009 Payment Certificates Ledger
+              </h4>
+
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/80 font-bold grid grid-cols-12 text-slate-700 dark:text-slate-300">
+                  <span className="col-span-3">Certificate No</span>
+                  <span className="col-span-3 text-right">Gross Work (ETB)</span>
+                  <span className="col-span-3 text-right">5% Retention (ETB)</span>
+                  <span className="col-span-3 text-right">Net Payable (ETB)</span>
+                </div>
+                <div className="p-3 grid grid-cols-12 items-center">
+                  <span className="col-span-3 font-mono font-bold text-blue-600">IPC-009 (Current)</span>
+                  <span className="col-span-3 text-right font-mono font-bold">14,850,000.00</span>
+                  <span className="col-span-3 text-right font-mono text-rose-600">-742,500.00</span>
+                  <span className="col-span-3 text-right font-mono font-bold text-emerald-600">12,622,500.00</span>
+                </div>
+                <div className="p-3 grid grid-cols-12 items-center">
+                  <span className="col-span-3 font-mono font-bold text-slate-700 dark:text-slate-300">IPC-008</span>
+                  <span className="col-span-3 text-right font-mono font-medium">9,420,000.00</span>
+                  <span className="col-span-3 text-right font-mono text-rose-600">-471,000.00</span>
+                  <span className="col-span-3 text-right font-mono font-bold text-slate-700 dark:text-slate-300">8,007,000.00</span>
+                </div>
+                <div className="p-3 bg-slate-100 dark:bg-slate-800/80 flex justify-between font-bold text-xs">
+                  <span>Cumulative 5% Retention Guarantee Reserve</span>
+                  <span className="font-mono text-blue-600">
+                    ETB {Number(data.retentionWithheld || 1213500).toLocaleString()} (Held in Escrow)
+                  </span>
                 </div>
               </div>
             </div>

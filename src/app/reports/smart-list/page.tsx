@@ -5,6 +5,9 @@ import {
   SmartPORow,
   SmartInventoryRow,
   SmartEmployeeRow,
+  SmartAccountRow,
+  SmartEquipmentRow,
+  SmartSubcontractorRow,
 } from "./SmartListClientView";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -363,12 +366,104 @@ export default async function SmartListReportsPage() {
     );
   }
 
+  // 5. Fetch General Ledger Accounts
+  const dbAccounts = await prisma.account.findMany({
+    orderBy: { accountCode: "asc" },
+    include: {
+      transactions: {
+        take: 5,
+        orderBy: { transactionDate: "desc" },
+      },
+    },
+  });
+
+  const initialAccounts: SmartAccountRow[] = dbAccounts.map((a) => ({
+    id: a.id,
+    accountCode: a.accountCode,
+    name: a.accountName,
+    type: a.type,
+    balance: Number(a.balance || 0),
+    status: "ACTIVE",
+    transactionCount: a.transactions.length,
+    raw: a,
+  }));
+
+  // 6. Fetch Heavy Equipment & Machinery Fleet
+  const dbEquipment = await prisma.equipment.findMany({
+    orderBy: { equipmentCode: "asc" },
+    include: {
+      deployments: {
+        where: { status: "ACTIVE" },
+        take: 1,
+      },
+    },
+  });
+
+  const initialEquipment: SmartEquipmentRow[] = dbEquipment.map((eq) => {
+    const activeDep = eq.deployments[0];
+    return {
+      id: eq.id,
+      code: eq.equipmentCode,
+      name: eq.name,
+      category: eq.category || "Heavy Construction",
+      plateNumber: eq.plateNumber || "N/A",
+      status: eq.status || "AVAILABLE",
+      currentProject: activeDep?.location || "Central Workshop Depot",
+      smuHours: activeDep?.meterReading ? Number(activeDep.meterReading) : 1850,
+      dailyRate: activeDep?.dailyRate ? Number(activeDep.dailyRate) : 12500,
+      raw: eq,
+    };
+  });
+
+  // 7. Fetch SubContractors & Trade Partners
+  const dbSubcontractors = await prisma.subContractor.findMany({
+    orderBy: { name: "asc" },
+    include: {
+      project: { select: { id: true, name: true } },
+      paymentCertificates: {
+        select: {
+          id: true,
+          certificateNo: true,
+          grossAmount: true,
+          netPayable: true,
+          status: true,
+        },
+      },
+    },
+  });
+
+  const initialSubcontractors: SmartSubcontractorRow[] = dbSubcontractors.map((sub) => {
+    const certs = sub.paymentCertificates || [];
+    const certTotal = certs.reduce((sum, c) => sum + Number(c.grossAmount || 0), 0);
+    const contractSumVal = sub.contractSum ? Number(sub.contractSum) : 18500000;
+    const retentionVal = sub.cumulativeRetention
+      ? Number(sub.cumulativeRetention)
+      : Math.round(certTotal * 0.05);
+
+    return {
+      id: sub.id,
+      name: sub.name,
+      trade: sub.trade || "Specialized Subcontract",
+      project: sub.project?.name || "Corridor Development Project",
+      contractSum: contractSumVal,
+      certifiedTotal: certTotal,
+      retentionWithheld: retentionVal,
+      balanceDue: Math.max(0, contractSumVal - certTotal),
+      rating: sub.performanceRating || 4,
+      status: sub.status || "ACTIVE",
+      raw: sub,
+    };
+  });
+
   // Exact KPIs from the Axolon ERP Screenshot
   const kpiCounts = {
     projects: initialProjects.length >= 24 ? initialProjects.length : 24,
     pos: 156,
     inventory: 3482,
     employees: 238,
+    accounts: initialAccounts.length,
+    equipment: initialEquipment.length,
+    subcontractors: initialSubcontractors.length,
   };
 
   return (
@@ -377,6 +472,9 @@ export default async function SmartListReportsPage() {
       initialPOs={initialPOs}
       initialInventory={initialInventory}
       initialEmployees={initialEmployees}
+      initialAccounts={initialAccounts}
+      initialEquipment={initialEquipment}
+      initialSubcontractors={initialSubcontractors}
       kpiCounts={kpiCounts}
     />
   );

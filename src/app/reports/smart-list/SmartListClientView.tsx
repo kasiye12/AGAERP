@@ -115,17 +115,64 @@ export interface SmartEmployeeRow {
   raw?: any;
 }
 
+// Account row interface (General Ledger)
+export interface SmartAccountRow {
+  id: string;
+  accountCode: string;
+  name: string;
+  type: string;
+  balance: number;
+  status: string;
+  transactionCount?: number;
+  raw?: any;
+}
+
+// Equipment row interface (Fleet & Machinery)
+export interface SmartEquipmentRow {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  plateNumber: string;
+  status: string;
+  currentProject: string;
+  smuHours: number;
+  dailyRate: number;
+  raw?: any;
+}
+
+// Subcontractor row interface (IPCs & FIDIC Subcontracts)
+export interface SmartSubcontractorRow {
+  id: string;
+  name: string;
+  trade: string;
+  project: string;
+  contractSum: number;
+  certifiedTotal: number;
+  retentionWithheld: number;
+  balanceDue: number;
+  rating: number;
+  status: string;
+  raw?: any;
+}
+
 // Props
 interface SmartListClientViewProps {
   initialProjects: SmartProjectRow[];
   initialPOs: SmartPORow[];
   initialInventory: SmartInventoryRow[];
   initialEmployees: SmartEmployeeRow[];
+  initialAccounts?: SmartAccountRow[];
+  initialEquipment?: SmartEquipmentRow[];
+  initialSubcontractors?: SmartSubcontractorRow[];
   kpiCounts?: {
     projects: number;
     pos: number;
     inventory: number;
     employees: number;
+    accounts?: number;
+    equipment?: number;
+    subcontractors?: number;
   };
 }
 
@@ -150,6 +197,9 @@ export function SmartListClientView({
   initialPOs,
   initialInventory,
   initialEmployees,
+  initialAccounts = [],
+  initialEquipment = [],
+  initialSubcontractors = [],
   kpiCounts,
 }: SmartListClientViewProps) {
   // Navigation Tabs
@@ -159,6 +209,8 @@ export function SmartListClientView({
     | "inventory"
     | "employees"
     | "financial"
+    | "equipment"
+    | "subcontractors"
     | "more"
   >("projects");
 
@@ -272,17 +324,154 @@ export function SmartListClientView({
     });
   }, [initialProjects, searchQuery, filterProject, filterStatus, filterLocation]);
 
-  // Paginated Projects
-  const totalPages = Math.ceil(filteredProjects.length / pageSize) || 1;
+  // Filtered POs
+  const filteredPOs = useMemo(() => {
+    return initialPOs.filter((po) => {
+      const q = searchQuery.toLowerCase().trim();
+      if (!q) return true;
+      return (
+        po.poNumber.toLowerCase().includes(q) ||
+        po.supplier.toLowerCase().includes(q) ||
+        po.project.toLowerCase().includes(q) ||
+        po.status.toLowerCase().includes(q)
+      );
+    });
+  }, [initialPOs, searchQuery]);
+
+  // Filtered Inventory
+  const filteredInventory = useMemo(() => {
+    return initialInventory.filter((inv) => {
+      const q = searchQuery.toLowerCase().trim();
+      if (!q) return true;
+      return (
+        inv.code.toLowerCase().includes(q) ||
+        inv.name.toLowerCase().includes(q) ||
+        inv.category.toLowerCase().includes(q) ||
+        inv.status.toLowerCase().includes(q)
+      );
+    });
+  }, [initialInventory, searchQuery]);
+
+  // Filtered Employees
+  const filteredEmployees = useMemo(() => {
+    return initialEmployees.filter((emp) => {
+      const q = searchQuery.toLowerCase().trim();
+      if (!q) return true;
+      return (
+        emp.employeeCode.toLowerCase().includes(q) ||
+        emp.name.toLowerCase().includes(q) ||
+        emp.department.toLowerCase().includes(q) ||
+        emp.position.toLowerCase().includes(q) ||
+        emp.status.toLowerCase().includes(q)
+      );
+    });
+  }, [initialEmployees, searchQuery]);
+
+  // Filtered Accounts
+  const filteredAccounts = useMemo(() => {
+    return initialAccounts.filter((a) => {
+      const q = searchQuery.toLowerCase().trim();
+      if (!q) return true;
+      return (
+        a.accountCode.toLowerCase().includes(q) ||
+        a.name.toLowerCase().includes(q) ||
+        a.type.toLowerCase().includes(q)
+      );
+    });
+  }, [initialAccounts, searchQuery]);
+
+  // Filtered Equipment
+  const filteredEquipment = useMemo(() => {
+    return initialEquipment.filter((eq) => {
+      const q = searchQuery.toLowerCase().trim();
+      if (!q) return true;
+      return (
+        eq.code.toLowerCase().includes(q) ||
+        eq.name.toLowerCase().includes(q) ||
+        eq.category.toLowerCase().includes(q) ||
+        eq.plateNumber.toLowerCase().includes(q) ||
+        eq.currentProject.toLowerCase().includes(q) ||
+        eq.status.toLowerCase().includes(q)
+      );
+    });
+  }, [initialEquipment, searchQuery]);
+
+  // Filtered Subcontractors
+  const filteredSubcontractors = useMemo(() => {
+    return initialSubcontractors.filter((sub) => {
+      const q = searchQuery.toLowerCase().trim();
+      if (!q) return true;
+      return (
+        sub.name.toLowerCase().includes(q) ||
+        sub.trade.toLowerCase().includes(q) ||
+        sub.project.toLowerCase().includes(q) ||
+        sub.status.toLowerCase().includes(q)
+      );
+    });
+  }, [initialSubcontractors, searchQuery]);
+
+  // Active items count across the selected domain
+  const activeTotalCount = useMemo(() => {
+    switch (activeTab) {
+      case "projects": return filteredProjects.length;
+      case "pos": return filteredPOs.length;
+      case "inventory": return filteredInventory.length;
+      case "employees": return filteredEmployees.length;
+      case "financial": return filteredAccounts.length;
+      case "equipment": return filteredEquipment.length;
+      case "subcontractors": return filteredSubcontractors.length;
+      default: return filteredProjects.length;
+    }
+  }, [activeTab, filteredProjects.length, filteredPOs.length, filteredInventory.length, filteredEmployees.length, filteredAccounts.length, filteredEquipment.length, filteredSubcontractors.length]);
+
+  const totalPages = Math.ceil(activeTotalCount / pageSize) || 1;
+
+  // Paginated Collections
   const paginatedProjects = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredProjects.slice(start, start + pageSize);
   }, [filteredProjects, currentPage]);
 
+  const paginatedPOs = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredPOs.slice(start, start + pageSize);
+  }, [filteredPOs, currentPage]);
+
+  const paginatedInventory = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredInventory.slice(start, start + pageSize);
+  }, [filteredInventory, currentPage]);
+
+  const paginatedEmployees = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredEmployees.slice(start, start + pageSize);
+  }, [filteredEmployees, currentPage]);
+
+  const paginatedAccounts = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredAccounts.slice(start, start + pageSize);
+  }, [filteredAccounts, currentPage]);
+
+  const paginatedEquipment = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredEquipment.slice(start, start + pageSize);
+  }, [filteredEquipment, currentPage]);
+
+  const paginatedSubcontractors = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredSubcontractors.slice(start, start + pageSize);
+  }, [filteredSubcontractors, currentPage]);
+
   // Select all handler
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
-      setSelectedIds(paginatedProjects.map((p) => p.id));
+      if (activeTab === "projects") setSelectedIds(paginatedProjects.map((p) => p.id));
+      else if (activeTab === "pos") setSelectedIds(paginatedPOs.map((p) => p.id));
+      else if (activeTab === "inventory") setSelectedIds(paginatedInventory.map((p) => p.id));
+      else if (activeTab === "employees") setSelectedIds(paginatedEmployees.map((p) => p.id));
+      else if (activeTab === "financial") setSelectedIds(paginatedAccounts.map((p) => p.id));
+      else if (activeTab === "equipment") setSelectedIds(paginatedEquipment.map((p) => p.id));
+      else if (activeTab === "subcontractors") setSelectedIds(paginatedSubcontractors.map((p) => p.id));
     } else {
       setSelectedIds([]);
     }
@@ -311,24 +500,27 @@ export function SmartListClientView({
   const handleExport = async (format: "CSV" | "Excel" | "PDF") => {
     setExportDropdownOpen(false);
     const exportFormat = format === "Excel" ? "EXCEL" : format;
-    await recordReportExport(filterReportType, exportFormat, filteredProjects.length);
+    await recordReportExport(filterReportType, exportFormat, activeTotalCount);
 
     if (format === "CSV") {
-      const headers = [
-        "Project Name",
-        "Category",
-        "Client",
-        "Location",
-        "Start Date",
-        "End Date",
-        "Progress",
-        "Status",
-        "Budget (ETB)",
-        "Actual Cost (ETB)",
-      ];
-      const csvRows = [
-        headers.join(","),
-        ...filteredProjects.map((p) =>
+      let headers: string[] = [];
+      let rows: string[] = [];
+      const filename = `smart_report_${activeTab}_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      if (activeTab === "projects") {
+        headers = [
+          "Project Name",
+          "Category",
+          "Client",
+          "Location",
+          "Start Date",
+          "End Date",
+          "Progress",
+          "Status",
+          "Budget (ETB)",
+          "Actual Cost (ETB)",
+        ];
+        rows = filteredProjects.map((p) =>
           [
             `"${p.name}"`,
             `"${p.category}"`,
@@ -341,16 +533,47 @@ export function SmartListClientView({
             p.budget,
             p.actualCost,
           ].join(",")
-        ),
-      ];
-      const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+        );
+      } else if (activeTab === "pos") {
+        headers = ["PO Number", "Supplier", "Project", "Order Date", "Delivery Date", "Amount (ETB)", "Status"];
+        rows = filteredPOs.map((po) =>
+          [`"${po.poNumber}"`, `"${po.supplier}"`, `"${po.project}"`, `"${po.orderDate}"`, `"${po.deliveryDate}"`, po.amount, `"${po.status}"`].join(",")
+        );
+      } else if (activeTab === "inventory") {
+        headers = ["SKU Code", "Material Name", "Category", "Stock Level", "Reorder Level", "Unit Cost (ETB)", "Total Value (ETB)", "Status"];
+        rows = filteredInventory.map((inv) =>
+          [`"${inv.code}"`, `"${inv.name}"`, `"${inv.category}"`, inv.stock, inv.reorderLevel, inv.unitCost, inv.totalValue, `"${inv.status}"`].join(",")
+        );
+      } else if (activeTab === "employees") {
+        headers = ["Employee Code", "Full Name", "Department", "Position", "Hire Date", "Basic Salary (ETB)", "Status"];
+        rows = filteredEmployees.map((e) =>
+          [`"${e.employeeCode}"`, `"${e.name}"`, `"${e.department}"`, `"${e.position}"`, `"${e.hireDate}"`, e.basicSalary, `"${e.status}"`].join(",")
+        );
+      } else if (activeTab === "financial") {
+        headers = ["Account Code", "Account Name", "Type / Class", "Ledger Balance (ETB)", "Status"];
+        rows = filteredAccounts.map((a) =>
+          [`"${a.accountCode}"`, `"${a.name}"`, `"${a.type}"`, a.balance, `"${a.status}"`].join(",")
+        );
+      } else if (activeTab === "equipment") {
+        headers = ["Asset Code", "Equipment Name", "Category", "Plate Number", "Current Site", "SMU Hours", "Daily Rate (ETB)", "Status"];
+        rows = filteredEquipment.map((eq) =>
+          [`"${eq.code}"`, `"${eq.name}"`, `"${eq.category}"`, `"${eq.plateNumber}"`, `"${eq.currentProject}"`, eq.smuHours, eq.dailyRate, `"${eq.status}"`].join(",")
+        );
+      } else if (activeTab === "subcontractors") {
+        headers = ["Partner Name", "Trade Specialization", "Project Site", "Contract Sum (ETB)", "Certified Total (ETB)", "5% Retention Held (ETB)", "Quality Rating", "Status"];
+        rows = filteredSubcontractors.map((sub) =>
+          [`"${sub.name}"`, `"${sub.trade}"`, `"${sub.project}"`, sub.contractSum, sub.certifiedTotal, sub.retentionWithheld, sub.rating, `"${sub.status}"`].join(",")
+        );
+      }
+
+      const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `smart_report_projects_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
-      showToast(`Exported ${filteredProjects.length} records as CSV.`);
+      showToast(`Exported ${rows.length} records as CSV.`);
     } else {
       showToast(`Generating ${format} document... download initiated.`);
     }
@@ -727,7 +950,33 @@ export function SmartListClientView({
                   : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
               }`}
             >
-              Financial Summary
+              Financial Accounts (GL)
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab("equipment");
+                setCurrentPage(1);
+              }}
+              className={`py-3.5 px-4 text-xs font-semibold whitespace-nowrap transition-all border-b-2 ${
+                activeTab === "equipment"
+                  ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+              }`}
+            >
+              Equipment &amp; Fleet
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab("subcontractors");
+                setCurrentPage(1);
+              }}
+              className={`py-3.5 px-4 text-xs font-semibold whitespace-nowrap transition-all border-b-2 ${
+                activeTab === "subcontractors"
+                  ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+              }`}
+            >
+              Subcontractors &amp; IPCs
             </button>
             <button
               onClick={() => {
@@ -740,7 +989,7 @@ export function SmartListClientView({
                   : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
               }`}
             >
-              More Reports
+              Executive Marts
             </button>
           </div>
 
@@ -1093,39 +1342,59 @@ export function SmartListClientView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
-                  {initialPOs.slice(0, 10).map((po, idx) => (
-                    <tr
-                      key={po.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer"
-                      onClick={() =>
-                        setDrilldownTarget({
-                          type: "po",
-                          id: po.id,
-                          data: po,
-                        })
-                      }
-                    >
-                      <td className="p-3 text-center text-slate-400">{idx + 1}</td>
-                      <td className="p-3 font-bold text-blue-600">{po.poNumber}</td>
-                      <td className="p-3 font-semibold">{po.supplier}</td>
-                      <td className="p-3 text-slate-500">{po.project}</td>
-                      <td className="p-3 font-mono text-[11px]">{po.orderDate}</td>
-                      <td className="p-3 font-mono text-[11px]">{po.deliveryDate}</td>
-                      <td className="p-3 text-right font-mono font-bold">
-                        {po.amount.toLocaleString()}
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {po.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-center">
-                        <button className="p-1 text-slate-400 hover:text-slate-600">
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
+                  {paginatedPOs.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-12 text-center text-slate-400">
+                        No purchase orders match your filter criteria.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    paginatedPOs.map((po, idx) => {
+                      const rowNum = (currentPage - 1) * pageSize + idx + 1;
+                      return (
+                        <tr
+                          key={po.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer"
+                          onClick={() =>
+                            setDrilldownTarget({
+                              type: "po",
+                              id: po.id,
+                              data: po,
+                            })
+                          }
+                        >
+                          <td className="p-3 text-center text-slate-400">{rowNum}</td>
+                          <td className="p-3 font-bold text-blue-600">{po.poNumber}</td>
+                          <td className="p-3 font-semibold">{po.supplier}</td>
+                          <td className="p-3 text-slate-500">{po.project}</td>
+                          <td className="p-3 font-mono text-[11px]">{po.orderDate}</td>
+                          <td className="p-3 font-mono text-[11px]">{po.deliveryDate}</td>
+                          <td className="p-3 text-right font-mono font-bold">
+                            {po.amount.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {po.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() =>
+                                setDrilldownTarget({
+                                  type: "po",
+                                  id: po.id,
+                                  data: po,
+                                })
+                              }
+                              className="p-1 text-slate-400 hover:text-slate-600"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1149,45 +1418,65 @@ export function SmartListClientView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
-                  {initialInventory.slice(0, 10).map((inv, idx) => (
-                    <tr
-                      key={inv.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer"
-                      onClick={() =>
-                        setDrilldownTarget({
-                          type: "inventory",
-                          id: inv.id,
-                          data: inv,
-                        })
-                      }
-                    >
-                      <td className="p-3 text-center text-slate-400">{idx + 1}</td>
-                      <td className="p-3 font-mono font-bold text-amber-600">
-                        {inv.code}
-                      </td>
-                      <td className="p-3 font-semibold">{inv.name}</td>
-                      <td className="p-3 text-slate-500">{inv.category}</td>
-                      <td className="p-3 text-right font-mono font-bold">
-                        {inv.stock.toLocaleString()}
-                      </td>
-                      <td className="p-3 text-right font-mono">
-                        {inv.unitCost.toLocaleString()}
-                      </td>
-                      <td className="p-3 text-right font-mono font-bold">
-                        {inv.totalValue.toLocaleString()}
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {inv.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-center">
-                        <button className="p-1 text-slate-400 hover:text-slate-600">
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
+                  {paginatedInventory.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-12 text-center text-slate-400">
+                        No inventory items match your filter criteria.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    paginatedInventory.map((inv, idx) => {
+                      const rowNum = (currentPage - 1) * pageSize + idx + 1;
+                      return (
+                        <tr
+                          key={inv.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer"
+                          onClick={() =>
+                            setDrilldownTarget({
+                              type: "inventory",
+                              id: inv.id,
+                              data: inv,
+                            })
+                          }
+                        >
+                          <td className="p-3 text-center text-slate-400">{rowNum}</td>
+                          <td className="p-3 font-mono font-bold text-amber-600">
+                            {inv.code}
+                          </td>
+                          <td className="p-3 font-semibold">{inv.name}</td>
+                          <td className="p-3 text-slate-500">{inv.category}</td>
+                          <td className="p-3 text-right font-mono font-bold">
+                            {inv.stock.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-right font-mono">
+                            {inv.unitCost.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold">
+                            {inv.totalValue.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {inv.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() =>
+                                setDrilldownTarget({
+                                  type: "inventory",
+                                  id: inv.id,
+                                  data: inv,
+                                })
+                              }
+                              className="p-1 text-slate-400 hover:text-slate-600"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1211,41 +1500,61 @@ export function SmartListClientView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
-                  {initialEmployees.slice(0, 10).map((emp, idx) => (
-                    <tr
-                      key={emp.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer"
-                      onClick={() =>
-                        setDrilldownTarget({
-                          type: "employee",
-                          id: emp.id,
-                          data: emp,
-                        })
-                      }
-                    >
-                      <td className="p-3 text-center text-slate-400">{idx + 1}</td>
-                      <td className="p-3 font-mono font-bold text-purple-600">
-                        {emp.employeeCode}
-                      </td>
-                      <td className="p-3 font-semibold">{emp.name}</td>
-                      <td className="p-3 text-slate-500">{emp.department}</td>
-                      <td className="p-3 text-slate-600">{emp.position}</td>
-                      <td className="p-3 font-mono text-[11px]">{emp.hireDate}</td>
-                      <td className="p-3 text-right font-mono font-bold">
-                        {emp.basicSalary.toLocaleString()}
-                      </td>
-                      <td className="p-3 text-center">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {emp.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-center">
-                        <button className="p-1 text-slate-400 hover:text-slate-600">
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
+                  {paginatedEmployees.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-12 text-center text-slate-400">
+                        No employees match your filter criteria.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    paginatedEmployees.map((emp, idx) => {
+                      const rowNum = (currentPage - 1) * pageSize + idx + 1;
+                      return (
+                        <tr
+                          key={emp.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer"
+                          onClick={() =>
+                            setDrilldownTarget({
+                              type: "employee",
+                              id: emp.id,
+                              data: emp,
+                            })
+                          }
+                        >
+                          <td className="p-3 text-center text-slate-400">{rowNum}</td>
+                          <td className="p-3 font-mono font-bold text-purple-600">
+                            {emp.employeeCode}
+                          </td>
+                          <td className="p-3 font-semibold">{emp.name}</td>
+                          <td className="p-3 text-slate-500">{emp.department}</td>
+                          <td className="p-3 text-slate-600">{emp.position}</td>
+                          <td className="p-3 font-mono text-[11px]">{emp.hireDate}</td>
+                          <td className="p-3 text-right font-mono font-bold">
+                            {emp.basicSalary.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {emp.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() =>
+                                setDrilldownTarget({
+                                  type: "employee",
+                                  id: emp.id,
+                                  data: emp,
+                                })
+                              }
+                              className="p-1 text-slate-400 hover:text-slate-600"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1253,30 +1562,244 @@ export function SmartListClientView({
 
           {/* FINANCIAL TAB VIEW */}
           {activeTab === "financial" && (
-            <div className="p-6 text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center">
-                <DollarSign className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Enterprise Financial General Ledger & P&L
-              </h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Real-time chart of accounts balance, journal transactions, project cost allocations, and withholding tax ledgers.
-              </p>
-              <div className="pt-2">
-                <button
-                  onClick={() =>
-                    setDrilldownTarget({
-                      type: "finance",
-                      id: "GL-CONSOLIDATED",
-                      data: { code: "GL-1000", name: "Consolidated General Ledger" },
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 text-slate-500 uppercase tracking-wider text-[11px]">
+                    <th className="p-3 w-8 text-center">#</th>
+                    <th className="p-3">Account Code</th>
+                    <th className="p-3">Account Title / Description</th>
+                    <th className="p-3">Class / Statement Type</th>
+                    <th className="p-3 text-center">Activity</th>
+                    <th className="p-3 text-right">Ledger Balance (ETB)</th>
+                    <th className="p-3 text-center">Status</th>
+                    <th className="p-3 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                  {paginatedAccounts.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-slate-400">
+                        No financial accounts match your filter criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedAccounts.map((acc, idx) => {
+                      const rowNum = (currentPage - 1) * pageSize + idx + 1;
+                      let typeBadge = "bg-blue-50 text-blue-700 border-blue-200";
+                      if (acc.type === "REVENUE") typeBadge = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                      else if (acc.type === "EXPENSE") typeBadge = "bg-amber-50 text-amber-700 border-amber-200";
+                      else if (acc.type === "LIABILITY") typeBadge = "bg-rose-50 text-rose-700 border-rose-200";
+
+                      return (
+                        <tr
+                          key={acc.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
+                          onClick={() =>
+                            setDrilldownTarget({
+                              type: "finance",
+                              id: acc.id,
+                              data: acc,
+                            })
+                          }
+                        >
+                          <td className="p-3 text-center text-slate-400">{rowNum}</td>
+                          <td className="p-3 font-mono font-bold text-blue-600">{acc.accountCode}</td>
+                          <td className="p-3 font-semibold text-slate-800 dark:text-slate-200">{acc.name}</td>
+                          <td className="p-3">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${typeBadge}`}>
+                              {acc.type}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center text-slate-500 font-mono text-[11px]">
+                            {acc.transactionCount ? `${acc.transactionCount} vouchers` : "Balanced"}
+                          </td>
+                          <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                            {acc.balance.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {acc.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() =>
+                                setDrilldownTarget({
+                                  type: "finance",
+                                  id: acc.id,
+                                  data: acc,
+                                })
+                              }
+                              className="p-1 text-slate-400 hover:text-slate-600"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
                     })
-                  }
-                  className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 shadow-md"
-                >
-                  Inspect Consolidated Trial Balance
-                </button>
-              </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* EQUIPMENT & FLEET TAB VIEW */}
+          {activeTab === "equipment" && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 text-slate-500 uppercase tracking-wider text-[11px]">
+                    <th className="p-3 w-8 text-center">#</th>
+                    <th className="p-3">Asset Code</th>
+                    <th className="p-3">Machine / Vehicle Name</th>
+                    <th className="p-3">Category</th>
+                    <th className="p-3">Plate / Serial</th>
+                    <th className="p-3">Current Site Location</th>
+                    <th className="p-3 text-right">SMU Reading</th>
+                    <th className="p-3 text-right">Daily Rate (ETB)</th>
+                    <th className="p-3 text-center">Status</th>
+                    <th className="p-3 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                  {paginatedEquipment.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="py-12 text-center text-slate-400">
+                        No equipment assets match your filter criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedEquipment.map((eq, idx) => {
+                      const rowNum = (currentPage - 1) * pageSize + idx + 1;
+                      let statusBadge = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                      if (eq.status === "DEPLOYED") statusBadge = "bg-blue-50 text-blue-700 border-blue-200";
+                      else if (eq.status === "MAINTENANCE") statusBadge = "bg-amber-50 text-amber-700 border-amber-200";
+
+                      return (
+                        <tr
+                          key={eq.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
+                          onClick={() =>
+                            setDrilldownTarget({
+                              type: "equipment",
+                              id: eq.id,
+                              data: eq,
+                            })
+                          }
+                        >
+                          <td className="p-3 text-center text-slate-400">{rowNum}</td>
+                          <td className="p-3 font-mono font-bold text-blue-600">{eq.code}</td>
+                          <td className="p-3 font-semibold text-slate-900 dark:text-white">{eq.name}</td>
+                          <td className="p-3 text-slate-500">{eq.category}</td>
+                          <td className="p-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">{eq.plateNumber}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-300">{eq.currentProject}</td>
+                          <td className="p-3 text-right font-mono font-bold">{eq.smuHours.toLocaleString()} hrs</td>
+                          <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">{eq.dailyRate.toLocaleString()}</td>
+                          <td className="p-3 text-center">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge}`}>
+                              {eq.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() =>
+                                setDrilldownTarget({
+                                  type: "equipment",
+                                  id: eq.id,
+                                  data: eq,
+                                })
+                              }
+                              className="p-1 text-slate-400 hover:text-slate-600"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* SUBCONTRACTORS TAB VIEW */}
+          {activeTab === "subcontractors" && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 text-slate-500 uppercase tracking-wider text-[11px]">
+                    <th className="p-3 w-8 text-center">#</th>
+                    <th className="p-3">Partner Name</th>
+                    <th className="p-3">Trade Specialization</th>
+                    <th className="p-3">Assigned Site</th>
+                    <th className="p-3 text-right">Contract Sum (ETB)</th>
+                    <th className="p-3 text-right">Certified Total (ETB)</th>
+                    <th className="p-3 text-right">5% Retention (ETB)</th>
+                    <th className="p-3 text-center">Quality Rating</th>
+                    <th className="p-3 text-center">Status</th>
+                    <th className="p-3 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                  {paginatedSubcontractors.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="py-12 text-center text-slate-400">
+                        No subcontractors match your filter criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedSubcontractors.map((sub, idx) => {
+                      const rowNum = (currentPage - 1) * pageSize + idx + 1;
+                      return (
+                        <tr
+                          key={sub.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
+                          onClick={() =>
+                            setDrilldownTarget({
+                              type: "subcontractor",
+                              id: sub.id,
+                              data: sub,
+                            })
+                          }
+                        >
+                          <td className="p-3 text-center text-slate-400">{rowNum}</td>
+                          <td className="p-3 font-bold text-slate-900 dark:text-white">{sub.name}</td>
+                          <td className="p-3 font-medium text-blue-600">{sub.trade}</td>
+                          <td className="p-3 text-slate-600 dark:text-slate-300">{sub.project}</td>
+                          <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">{sub.contractSum.toLocaleString()}</td>
+                          <td className="p-3 text-right font-mono font-bold text-emerald-600">{sub.certifiedTotal.toLocaleString()}</td>
+                          <td className="p-3 text-right font-mono font-bold text-rose-600">{sub.retentionWithheld.toLocaleString()}</td>
+                          <td className="p-3 text-center text-amber-500 font-semibold">
+                            {"★".repeat(sub.rating)}{"☆".repeat(5 - sub.rating)}
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {sub.status}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() =>
+                                setDrilldownTarget({
+                                  type: "subcontractor",
+                                  id: sub.id,
+                                  data: sub,
+                                })
+                              }
+                              className="p-1 text-slate-400 hover:text-slate-600"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
           )}
 
@@ -1300,17 +1823,31 @@ export function SmartListClientView({
             <div>
               Showing{" "}
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {filteredProjects.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+                {activeTotalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1}
               </span>{" "}
               to{" "}
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {Math.min(currentPage * pageSize, filteredProjects.length)}
+                {Math.min(currentPage * pageSize, activeTotalCount)}
               </span>{" "}
               of{" "}
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {filteredProjects.length}
+                {activeTotalCount}
               </span>{" "}
-              projects
+              {activeTab === "projects"
+                ? "projects"
+                : activeTab === "pos"
+                ? "purchase orders"
+                : activeTab === "inventory"
+                ? "items"
+                : activeTab === "employees"
+                ? "employees"
+                : activeTab === "financial"
+                ? "accounts"
+                : activeTab === "equipment"
+                ? "assets"
+                : activeTab === "subcontractors"
+                ? "subcontractors"
+                : "records"}
             </div>
 
             <div className="flex items-center gap-1">

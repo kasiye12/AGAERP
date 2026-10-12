@@ -262,3 +262,81 @@ export async function getDrilldownEmployeeDetails(employeeId: string) {
     return { success: false, error: error.message };
   }
 }
+
+/**
+ * 8. Get deep drilldown data for a General Ledger Account
+ */
+export async function getDrilldownAccountDetails(accountId: string) {
+  try {
+    const account = await prisma.account.findUnique({
+      where: { id: accountId },
+      include: {
+        transactions: {
+          take: 15,
+          orderBy: { transactionDate: "desc" },
+        },
+      },
+    });
+
+    return { success: true, data: account };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * 9. Get deep drilldown data for Heavy Equipment & Fleet Machinery
+ */
+export async function getDrilldownEquipmentDetails(equipmentId: string) {
+  try {
+    const equipment = await prisma.equipment.findUnique({
+      where: { id: equipmentId },
+      include: {
+        deployments: {
+          take: 5,
+          orderBy: { deployDate: "desc" },
+        },
+        jobCards: {
+          take: 5,
+          orderBy: { issueDate: "desc" },
+        },
+        shiftLogs: {
+          take: 5,
+          orderBy: { logDate: "desc" },
+        },
+        maintenanceLogs: {
+          take: 5,
+          orderBy: { maintenanceDate: "desc" },
+        },
+      },
+    });
+
+    return { success: true, data: equipment };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * 10. Get deep drilldown data for a SubContractor & IPCs
+ */
+export async function getDrilldownSubcontractorDetails(subcontractorId: string) {
+  try {
+    const sub = await prisma.subContractor.findUnique({
+      where: { id: subcontractorId },
+      include: {
+        project: true,
+        paymentCertificates: {
+          take: 10,
+        },
+        retentionAccounts: true,
+        advanceAccounts: true,
+      },
+    });
+
+    return { success: true, data: sub };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
