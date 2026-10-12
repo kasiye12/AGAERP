@@ -38,6 +38,7 @@ import {
   BarChart3,
   PieChart as PieIcon,
   Filter,
+  Calculator,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -609,17 +610,43 @@ export function SmartListClientView({
           <span>Reports</span>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
-            <LayoutGrid className="w-5 h-5" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
+              <LayoutGrid className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Smart List Reports
+              </h1>
+              <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400">
+                Create flexible, powerful reports with dynamic filters, columns and real-time data.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Smart List Reports
-            </h1>
-            <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400">
-              Create flexible, powerful reports with dynamic filters, columns and real-time data.
-            </p>
+
+          <div className="flex items-center gap-2">
+            <Link
+              href="/reports/cost-breakdown"
+              className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs"
+            >
+              <Calculator className="w-3.5 h-3.5 mr-1.5" />
+              30-Col Cost Breakdown
+            </Link>
+            <Link
+              href="/reports/scheduled"
+              className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-xs"
+            >
+              <Calendar className="w-3.5 h-3.5 mr-1.5" />
+              Scheduled
+            </Link>
+            <Link
+              href="/reports"
+              className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs"
+            >
+              <FileText className="w-3.5 h-3.5 mr-1.5" />
+              Enterprise Hub
+            </Link>
           </div>
         </div>
       </div>

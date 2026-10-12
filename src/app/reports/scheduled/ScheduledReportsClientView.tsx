@@ -30,6 +30,7 @@ import {
   Eye,
   Trash2,
   Power,
+  Calculator,
 } from "lucide-react";
 import {
   ScheduledJobDef,
@@ -214,6 +215,16 @@ export function ScheduledReportsClientView({
             <span>Smart List Reports</span>
             <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
               Axolon
+            </span>
+          </Link>
+          <Link
+            href="/reports/cost-breakdown"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            <Calculator className="w-3.5 h-3.5 text-emerald-600" />
+            <span>30-Col Cost Breakdown</span>
+            <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+              BOQ
             </span>
           </Link>
           <Link

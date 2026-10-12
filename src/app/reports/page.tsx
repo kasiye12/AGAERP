@@ -18,6 +18,7 @@ import {
   TrendingUp,
   LayoutGrid,
   Calendar,
+  Calculator,
 } from "lucide-react";
 import { ReportInteractiveTable } from "./ReportInteractiveTable";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
@@ -657,6 +658,13 @@ export default async function ReportsPage({
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Link
+            href="/reports/cost-breakdown"
+            className="inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs"
+          >
+            <Calculator className="w-3.5 h-3.5 mr-1.5" />
+            30-Col Cost Breakdown
+          </Link>
           <Link
             href="/reports/smart-list"
             className="inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-xs"
