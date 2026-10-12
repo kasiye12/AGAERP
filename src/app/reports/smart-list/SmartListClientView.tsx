@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   LayoutGrid,
   Building2,
@@ -1841,13 +1842,21 @@ export function SmartListClientView({
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end gap-2">
-              <button
-                onClick={() => setScheduleModalOpen(false)}
-                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+            <div className="pt-2 flex items-center justify-between gap-2">
+              <Link
+                href="/reports/scheduled"
+                className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1"
               >
-                Cancel
-              </button>
+                <span>View All Schedules</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setScheduleModalOpen(false)}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
               <button
                 onClick={async () => {
                   const freq =
@@ -1877,6 +1886,7 @@ export function SmartListClientView({
               >
                 Activate Automated Schedule
               </button>
+              </div>
             </div>
           </div>
         </div>
