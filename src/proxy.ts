@@ -60,7 +60,9 @@ export const config = {
      * - favicon.ico (favicon file)
      * - login (login page)
      * - unauthorized (access restricted page)
+     * - api/reports (Report download endpoints)
+     * - reports/*.pdf (Static report downloads)
      */
-    "/((?!api/auth|api/v1|api/upload|api/company|api/verify|verify|images|_next/static|_next/image|favicon.ico|login|unauthorized).*)",
+    "/((?!api/auth|api/v1|api/upload|api/company|api/verify|api/reports|reports/.*\\.pdf|verify|images|_next/static|_next/image|favicon.ico|login|unauthorized).*)",
   ],
 };

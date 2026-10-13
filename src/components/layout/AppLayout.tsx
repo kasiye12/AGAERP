@@ -401,18 +401,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors relative overflow-hidden">
+    <div className="flex h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors relative overflow-hidden print:h-auto print:min-h-0 print:overflow-visible print:bg-white print:text-black print:block print:w-full">
       {/* Mobile Sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-xs md:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-xs md:hidden transition-opacity print:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Modern High-End Sidebar */}
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white shadow-xl border-r border-slate-800 transform transition-transform duration-300 ease-in-out md:static md:translate-x-0 flex flex-col ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white shadow-xl border-r border-slate-800 transform transition-transform duration-300 ease-in-out md:static md:translate-x-0 flex flex-col print:hidden ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -523,9 +523,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex flex-col flex-1 w-0 overflow-hidden">
+      <div className="flex flex-col flex-1 w-0 overflow-hidden print:w-full print:max-w-none print:overflow-visible print:block">
         {/* Top Header */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between h-16 px-4 sm:px-6 z-20 transition-colors shadow-2xs">
+        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between h-16 px-4 sm:px-6 z-20 transition-colors shadow-2xs print:hidden">
           <button
             onClick={() => setSidebarOpen(true)}
             className="text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 p-2 rounded-xl md:hidden focus:outline-hidden transition-colors mr-3"
@@ -580,8 +580,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Page Main View */}
-        <main className="flex-1 relative overflow-y-auto focus:outline-hidden bg-slate-50 dark:bg-[#080d1a] transition-colors">
-          <div className="py-6 px-4 sm:px-6 md:px-8 max-w-7xl mx-auto">
+        <main className="flex-1 relative overflow-y-auto focus:outline-hidden bg-slate-50 dark:bg-[#080d1a] transition-colors print:overflow-visible print:bg-white print:p-0 print:m-0 print:w-full print:block">
+          <div className="py-6 px-4 sm:px-6 md:px-8 max-w-7xl mx-auto print:max-w-none print:w-full print:p-0 print:m-0 print:block">
             {/* Interactive Breadcrumb Bar */}
             <Breadcrumbs />
 

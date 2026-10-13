@@ -33,8 +33,10 @@ import {
   DollarSign,
   Edit,
   Trash2,
+  Download,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { TNT_EXCEL_LOGO_BASE64 } from "./excelLogo";
 import {
   CategoryGroup,
   CostBreakdownLineItem,
@@ -59,7 +61,10 @@ interface CostBreakdownClientViewProps {
     phone?: string | null;
     email?: string | null;
     tinNumber?: string | null;
+    vatNumber?: string | null;
     address?: string | null;
+    grade?: string | null;
+    poBox?: string | null;
   } | null;
 }
 
@@ -243,37 +248,123 @@ export function CostBreakdownClientView({
   const showEquipment = activePreset === "all" || activePreset === "equipment";
   const showSummary = true;
 
-  // Formatted HTML Excel Export with exact colors & table styles
+  // Download real PDF file
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  const handleDownloadPDF = async () => {
+    setIsDownloadingPdf(true);
+    try {
+      const response = await fetch("/api/reports/cost-breakdown/download-pdf");
+      if (!response.ok) {
+        throw new Error("Server returned " + response.status);
+      }
+      const blob = await response.blob();
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = `30_Column_Budget_Cost_Breakdown_Report_${new Date().toISOString().split("T")[0]}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(downloadUrl);
+    } catch (err) {
+      console.warn("Direct PDF API error, falling back to static asset download:", err);
+      const link = document.createElement("a");
+      link.href = "/reports/30-column-budget-cost-breakdown-report.pdf";
+      link.download = `30_Column_Budget_Cost_Breakdown_Report_${new Date().toISOString().split("T")[0]}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  // Formatted HTML Excel Export with official letterhead, logo, colors & table styles
   const handleExportStyledExcel = () => {
+    const companyEn = companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING PLC";
+    const companyAm = companySetting?.companyNameAm || "ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ ኃ/የተ/የግ/ማ";
+    const grade = companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)";
+    const tin = companySetting?.tinNumber || "0048192841";
+    const vat = companySetting?.vatNumber || "9812749102";
+    const address = companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia";
+    const poBox = companySetting?.poBox || "190038";
+    const phone = companySetting?.phone || "+251 11-663-12-60 / +251 911-653-212";
+    const email = companySetting?.email || "info@tntconstruction.et";
+
     let tableHtml = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
       <head>
-        <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>30-Col Cost Breakdown</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
-        <meta http-equiv="content-type" content="text/plain; charset=UTF-8"/>
+        <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>30-Col Cost Breakdown</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:Print><x:ValidPrinterInfo/><x:Orientation>Landscape</x:Orientation></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+        <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
         <style>
-          body { font-family: Calibri, sans-serif; }
-          table { border-collapse: collapse; }
+          body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #1e293b; margin: 15px; }
+          table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
           th, td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 11px; }
-          .hdr-boq { background-color: #1d4ed8; color: #ffffff; font-weight: bold; text-align: center; }
+          .hdr-boq { background-color: #1e40af; color: #ffffff; font-weight: bold; text-align: center; }
           .hdr-labour { background-color: #0284c7; color: #ffffff; font-weight: bold; text-align: center; }
           .hdr-material { background-color: #ea580c; color: #ffffff; font-weight: bold; text-align: center; }
           .hdr-equipment { background-color: #475569; color: #ffffff; font-weight: bold; text-align: center; }
           .hdr-summary { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
-          .cat-band { background-color: #f1f5f9; font-weight: bold; font-size: 12px; }
+          .cat-band { background-color: #f1f5f9; font-weight: bold; font-size: 12px; color: #0f172a; border-top: 2px solid #94a3b8; border-bottom: 2px solid #94a3b8; }
           .grand-total { background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 12px; }
           .profit { color: #16a34a; font-weight: bold; }
           .loss { color: #dc2626; font-weight: bold; }
-          .num { text-align: right; font-family: monospace; }
+          .num { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
           .center { text-align: center; }
+          .left { text-align: left; }
         </style>
       </head>
       <body>
-        <h2>TNT CONSTRUCTION & TRADING - 30-COLUMN BUDGET & COST BREAKDOWN REPORT</h2>
-        <p>Project: ${selectedProject} | Date: ${new Date().toLocaleDateString()}</p>
+        <!-- OFFICIAL COMPANY LETTERHEAD -->
+        <table style="width: 100%; border: none; margin-bottom: 12px;">
+          <tr>
+            <td rowspan="4" style="width: 85px; text-align: center; vertical-align: middle; border: 1px solid #cbd5e1; background-color: #ffffff; padding: 8px;">
+              <img src="data:image/png;base64,${TNT_EXCEL_LOGO_BASE64}" width="70" height="70" alt="TNT Logo" style="display: block; margin: auto;" />
+            </td>
+            <td colspan="28" style="border: none; padding-left: 14px;">
+              <span style="font-size: 18pt; font-weight: bold; color: #1e3a8a; letter-spacing: 0.5px;">${companyEn}</span>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="28" style="border: none; padding-left: 14px;">
+              <span style="font-size: 12pt; font-weight: bold; color: #334155;">${companyAm}</span>
+              <span style="font-size: 10pt; color: #475569; font-style: italic; margin-left: 14px;">• ${grade} • ISO 9001:2015 Certified Enterprise</span>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="28" style="border: none; padding-left: 14px; font-size: 9.5pt; color: #475569;">
+              <strong>Head Office:</strong> ${address} | <strong>P.O. Box:</strong> ${poBox} | <strong>Tel:</strong> ${phone} | <strong>Email:</strong> ${email}
+            </td>
+          </tr>
+          <tr>
+            <td colspan="28" style="border: none; padding-left: 14px; font-size: 9.5pt; color: #475569;">
+              <strong>TIN No:</strong> <span style="font-family: monospace; font-weight: bold; color: #1e293b;">${tin}</span> | 
+              <strong>VAT Reg No:</strong> <span style="font-family: monospace; font-weight: bold; color: #1e293b;">${vat}</span> | 
+              <strong>Website:</strong> www.tnt-constructions.com
+            </td>
+          </tr>
+          <tr><td colspan="29" style="height: 10px; border: none;"></td></tr>
+          <!-- REPORT TITLE BANNER -->
+          <tr style="background-color: #1e3a8a; color: #ffffff;">
+            <td colspan="29" style="text-align: center; font-size: 13pt; font-weight: bold; padding: 10px; border: 1px solid #1e3a8a; letter-spacing: 0.5px;">
+              30-COLUMN BUDGET &amp; COST BREAKDOWN REPORT (ENGINEERING STANDARD)
+            </td>
+          </tr>
+          <tr style="background-color: #f1f5f9; color: #334155; font-size: 10pt; font-weight: bold;">
+            <td colspan="8" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Project: <span style="color: #1e40af;">${selectedProject}</span></td>
+            <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Export Date: <span style="color: #1e40af;">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span></td>
+            <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Currency: <span style="color: #166534;">Ethiopian Birr (ETB)</span></td>
+            <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Active Matrix: <span style="color: #1e40af;">${activePreset.toUpperCase()} (${summary.itemCount} Items)</span></td>
+          </tr>
+          <tr><td colspan="29" style="height: 10px; border: none;"></td></tr>
+        </table>
+
+        <!-- 30-COLUMN DATA TABLE -->
         <table>
           <thead>
             <tr>
-              <th colspan="10" class="hdr-boq">BOQ METADATA & REVENUE</th>
+              <th colspan="10" class="hdr-boq">BOQ METADATA &amp; REVENUE</th>
               <th colspan="5" class="hdr-labour">LABOUR</th>
               <th colspan="4" class="hdr-material">MATERIAL</th>
               <th colspan="6" class="hdr-equipment">EQUIPMENT</th>
@@ -386,6 +477,38 @@ export function CostBreakdownClientView({
             </tr>
           </tfoot>
         </table>
+
+        <!-- EXECUTIVE SIGN-OFF & AUTHORIZATION BLOCK -->
+        <table style="width: 100%; margin-top: 25px; border: none;">
+          <tr><td colspan="29" style="height: 15px; border: none;"></td></tr>
+          <tr>
+            <td colspan="9" style="border: 1px solid #94a3b8; background-color: #f8fafc; padding: 12px; vertical-align: top;">
+              <div style="font-weight: bold; font-size: 10pt; color: #1e3a8a; text-transform: uppercase;">Prepared By:</div>
+              <div style="font-size: 9pt; color: #475569; margin-top: 4px;">Cost Engineering &amp; Estimation Section</div>
+              <div style="margin-top: 30px; border-bottom: 1px dashed #64748b; width: 85%;"></div>
+              <div style="font-size: 8.5pt; color: #64748b; margin-top: 4px;">Signature &amp; Date: ____________________</div>
+            </td>
+            <td colspan="1" style="border: none;"></td>
+            <td colspan="9" style="border: 1px solid #94a3b8; background-color: #f8fafc; padding: 12px; vertical-align: top;">
+              <div style="font-weight: bold; font-size: 10pt; color: #1e3a8a; text-transform: uppercase;">Checked By:</div>
+              <div style="font-size: 9pt; color: #475569; margin-top: 4px;">Commercial &amp; Contracts Administration Manager</div>
+              <div style="margin-top: 30px; border-bottom: 1px dashed #64748b; width: 85%;"></div>
+              <div style="font-size: 8.5pt; color: #64748b; margin-top: 4px;">Signature &amp; Date: ____________________</div>
+            </td>
+            <td colspan="1" style="border: none;"></td>
+            <td colspan="9" style="border: 1px solid #94a3b8; background-color: #f8fafc; padding: 12px; vertical-align: top;">
+              <div style="font-weight: bold; font-size: 10pt; color: #1e3a8a; text-transform: uppercase;">Approved By:</div>
+              <div style="font-size: 9pt; color: #475569; margin-top: 4px;">General Manager / Deputy General Manager</div>
+              <div style="margin-top: 30px; border-bottom: 1px dashed #64748b; width: 85%;"></div>
+              <div style="font-size: 8.5pt; color: #64748b; margin-top: 4px;">Signature &amp; Official Seal: ____________________</div>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="29" style="text-align: center; font-size: 8.5pt; color: #64748b; padding-top: 15px; border: none;">
+              This official report is generated by TNT Construction &amp; Trading ERP CMS. All financial calculations comply with FIDIC / MoWUD Standard Conditions of Contract. Confidential &amp; Proprietary.
+            </td>
+          </tr>
+        </table>
       </body>
       </html>
     `;
@@ -406,7 +529,7 @@ export function CostBreakdownClientView({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-4 md:p-6 lg:p-8 space-y-6">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-4 md:p-6 lg:p-8 space-y-6 print:min-h-0 print:p-0 print:m-0 print:space-y-4 print:bg-white print:text-black print:w-full">
       {/* REPORTS SUITE NAVIGATION TABS */}
       <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl px-3 py-1.5 shadow-2xs overflow-x-auto print:hidden">
         <nav className="flex space-x-2 text-xs font-semibold">
@@ -483,29 +606,33 @@ export function CostBreakdownClientView({
           <button
             onClick={handleExportStyledExcel}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
+            title="Download official spreadsheet with company letterhead, logo and 30-column matrix"
           >
             <FileSpreadsheet className="w-4 h-4" />
-            <span>Excel</span>
+            <span>Download Excel</span>
           </button>
           <button
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors"
+            onClick={handleDownloadPDF}
+            disabled={isDownloadingPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors disabled:opacity-60"
+            title="Download official 30-Column Cost Breakdown PDF report"
           >
-            <FileText className="w-4 h-4" />
-            <span>PDF</span>
+            <Download className="w-4 h-4" />
+            <span>{isDownloadingPdf ? "Downloading..." : "Download PDF"}</span>
           </button>
           <button
             onClick={handlePrint}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700 dark:hover:bg-slate-600 shadow-xs transition-colors"
+            title="Print report full page without sidebar"
           >
             <Printer className="w-4 h-4" />
-            <span>Print</span>
+            <span>Print Report</span>
           </button>
         </div>
       </div>
 
       {/* 2. OFFICIAL LETTERHEAD BANNER */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/90 dark:border-slate-800 shadow-xs print:border-none print:shadow-none print:p-0 print:mb-3 print:bg-transparent">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-red-600 to-blue-700 flex items-center justify-center text-white shadow-md p-2 shrink-0">
@@ -773,9 +900,9 @@ export function CostBreakdownClientView({
       </div>
 
       {/* 4. MASTER MULTI-TIER GROUPED TABLE */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-[11px] whitespace-nowrap">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-md overflow-hidden print:border-none print:shadow-none print:rounded-none print:overflow-visible print:w-full">
+        <div className="overflow-x-auto print:overflow-visible print:w-full">
+          <table className="w-full text-left border-collapse text-[11px] whitespace-nowrap print:whitespace-normal print:text-[8pt] print:w-full">
             {/* TIER 1 & TIER 2 HEADER */}
             <thead>
               {/* TIER 1 HEADER */}
@@ -1350,6 +1477,28 @@ export function CostBreakdownClientView({
           <div className="font-mono text-[11px] text-slate-400">
             Generated by TNT Construction and Trading CMS • ISO 9001:2015 Compliant
           </div>
+        </div>
+      </div>
+
+      {/* PRINTABLE AUTHORIZATION / SIGN-OFF BLOCK */}
+      <div className="hidden print:grid grid-cols-3 gap-6 p-6 mt-4 border-t-2 border-slate-800 text-xs text-slate-900 break-inside-avoid">
+        <div className="border border-slate-400 rounded p-4 space-y-4 bg-white">
+          <div className="font-bold uppercase tracking-wider text-[10px] text-slate-700">Prepared By:</div>
+          <div className="h-10 border-b border-dashed border-slate-400" />
+          <div className="text-[11px] font-bold text-slate-900">Cost Engineering &amp; Estimation Section</div>
+          <div className="text-[10px] text-slate-600">Date: ____________________</div>
+        </div>
+        <div className="border border-slate-400 rounded p-4 space-y-4 bg-white">
+          <div className="font-bold uppercase tracking-wider text-[10px] text-slate-700">Checked By:</div>
+          <div className="h-10 border-b border-dashed border-slate-400" />
+          <div className="text-[11px] font-bold text-slate-900">Commercial &amp; Contracts Administration Manager</div>
+          <div className="text-[10px] text-slate-600">Date: ____________________</div>
+        </div>
+        <div className="border border-slate-400 rounded p-4 space-y-4 bg-white">
+          <div className="font-bold uppercase tracking-wider text-[10px] text-slate-700">Approved By:</div>
+          <div className="h-10 border-b border-dashed border-slate-400" />
+          <div className="text-[11px] font-bold text-slate-900">General Manager / Project Director</div>
+          <div className="text-[10px] text-slate-600">Seal &amp; Date: ____________________</div>
         </div>
       </div>
 

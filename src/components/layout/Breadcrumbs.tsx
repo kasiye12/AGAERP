@@ -164,7 +164,7 @@ export function Breadcrumbs() {
   return (
     <nav
       aria-label="Breadcrumb Navigation"
-      className="flex items-center gap-2 px-3 py-1.5 mb-4 text-xs bg-white/70 dark:bg-slate-900/60 backdrop-blur-md rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-xs text-slate-600 dark:text-slate-300 overflow-x-auto"
+      className="flex items-center gap-2 px-3 py-1.5 mb-4 text-xs bg-white/70 dark:bg-slate-900/60 backdrop-blur-md rounded-xl border border-slate-200/80 dark:border-slate-800/80 shadow-xs text-slate-600 dark:text-slate-300 overflow-x-auto print:hidden"
     >
       {/* Home link */}
       <Link

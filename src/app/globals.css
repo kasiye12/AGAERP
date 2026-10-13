@@ -108,19 +108,125 @@ body {
   background: #475569;
 }
 
-/* Print Specific Rules for Construction ISO Forms */
+/* Enterprise Print Specific Rules for Construction ISO Forms & Financial Reports */
 @media print {
+  @page {
+    size: auto;
+    margin: 8mm 8mm 8mm 8mm;
+  }
+
+  @page landscape {
+    size: landscape;
+    margin: 6mm 6mm 6mm 6mm;
+  }
+
+  html,
   body {
+    width: 100% !important;
+    min-width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    font-size: 10.5pt !important;
   }
-  .no-print {
+
+  /* Completely remove unnecessary sidebars, navbars, headers, floating menus & action bars */
+  aside,
+  nav,
+  header,
+  [role="navigation"],
+  .sidebar,
+  [data-sidebar],
+  .no-print,
+  .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* Hide interactive action buttons from paper prints */
+  button:not(.keep-print) {
     display: none !important;
   }
+
+  /* Remove screen containers, fixed viewports and horizontal scrolls */
+  body > div,
+  main,
+  [role="main"],
+  .max-w-7xl,
+  .max-w-6xl,
+  .max-w-5xl,
+  .max-w-4xl,
+  .max-w-3xl,
+  .max-w-2xl,
+  .max-w-xl {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Printable Sheets, Vouchers & ISO Forms */
   .printable-sheet {
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;
     margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: transparent !important;
+  }
+
+  /* Professional Table Rendering */
+  table {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    page-break-after: auto !important;
+  }
+
+  th,
+  td {
+    page-break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Prevent headings & blocks from orphaned page breaks */
+  h1, h2, h3, h4, .no-break-after {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .break-inside-avoid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 }
+
