@@ -18,6 +18,12 @@ import {
   MaterialBreakdownItem,
   EquipmentBreakdownItem,
 } from "./types";
+import {
+  calculateLaborAmount,
+  calculateMaterialAmount,
+  calculateEquipmentAmount,
+  calculateProfitLoss,
+} from "@/lib/engineering";
 
 interface CostBreakdownModalProps {
   isOpen: boolean;
@@ -50,11 +56,11 @@ export function CostBreakdownModal({
   );
   const [endDate, setEndDate] = useState<string>(initialItem?.endDate || "");
 
-  // Resources
+  // Resources (Canonical Engineering software logic)
   const [labour, setLabour] = useState<LabourBreakdownItem[]>(
     initialItem?.labour.length
       ? initialItem.labour
-      : [{ trade: "Assistant Foreman", no: 1, hours: 8, wage: 600, amount: 4800 }]
+      : [{ trade: "Assistant Foreman", no: 1, hours: 8, wage: 600, amount: 600 }]
   );
   const [material, setMaterial] = useState<MaterialBreakdownItem[]>(
     initialItem?.material.length
@@ -68,22 +74,20 @@ export function CostBreakdownModal({
   );
 
   // Live calculations
-  const revenue = rate * qty;
+  const revenue = Math.round(rate * qty * 100) / 100;
 
   const totalLabour = labour.reduce((sum, l) => sum + (l.amount || 0), 0);
   const totalMaterial = material.reduce(
-    (sum, m) => sum + (m.amount ?? (m.qty && m.rate ? m.qty * m.rate : 0)),
+    (sum, m) => sum + (m.amount ?? (m.qty && m.rate ? calculateMaterialAmount(m.qty, m.rate) : 0)),
     0
   );
   const totalEquipment = equipment.reduce((sum, e) => sum + (e.amount || 0), 0);
   const totalBudget = totalLabour + totalMaterial + totalEquipment;
-  const pl = revenue - totalBudget;
-  const marginPercent = revenue > 0 ? Number(((pl / revenue) * 100).toFixed(1)) : 0;
-  const status: "PROFIT" | "LOSS" = pl >= 0 ? "PROFIT" : "LOSS";
+  const { profitLoss: pl, marginPercent, status } = calculateProfitLoss(revenue, totalBudget);
 
-  // Labour Handlers
+  // Labour Handlers (Formula: workers * hours * (wage / 8))
   const handleAddLabour = () => {
-    setLabour([...labour, { trade: "", no: 1, hours: 8, wage: 500, amount: 4000 }]);
+    setLabour([...labour, { trade: "", no: 1, hours: 8, wage: 600, amount: 600 }]);
   };
   const handleUpdateLabour = (
     index: number,
@@ -93,9 +97,10 @@ export function CostBreakdownModal({
     const next = [...labour];
     next[index] = { ...next[index], [field]: val };
     if (field === "hours" || field === "wage" || field === "no") {
+      const n = Number(next[index].no || 1);
       const h = Number(next[index].hours || 0);
       const w = Number(next[index].wage || 0);
-      next[index].amount = Number((h * w).toFixed(2));
+      next[index].amount = calculateLaborAmount(n, h, w);
     }
     setLabour(next);
   };
@@ -103,7 +108,7 @@ export function CostBreakdownModal({
     setLabour(labour.filter((_, i) => i !== index));
   };
 
-  // Material Handlers
+  // Material Handlers (Formula: qty * rate)
   const handleAddMaterial = () => {
     setMaterial([...material, { desc: "", unit: "m3", qty: 10, rate: 500, amount: 5000 }]);
   };
@@ -117,7 +122,7 @@ export function CostBreakdownModal({
     if (field === "qty" || field === "rate") {
       const q = Number(next[index].qty || 0);
       const r = Number(next[index].rate || 0);
-      next[index].amount = Number((q * r).toFixed(2));
+      next[index].amount = calculateMaterialAmount(q, r);
     }
     setMaterial(next);
   };
@@ -125,7 +130,7 @@ export function CostBreakdownModal({
     setMaterial(material.filter((_, i) => i !== index));
   };
 
-  // Equipment Handlers
+  // Equipment Handlers (Formula: hours * rate)
   const handleAddEquipment = () => {
     setEquipment([
       ...equipment,
@@ -142,7 +147,7 @@ export function CostBreakdownModal({
     if (field === "hours" || field === "rate" || field === "days") {
       const h = Number(next[index].hours || 0);
       const r = Number(next[index].rate || 0);
-      next[index].amount = Number((h * r).toFixed(2));
+      next[index].amount = calculateEquipmentAmount(h, r);
     }
     setEquipment(next);
   };
@@ -357,9 +362,14 @@ export function CostBreakdownModal({
           {/* SECTION 2: LABOUR BREAKDOWN */}
           <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-sky-700 dark:text-sky-400 uppercase tracking-wider">
-                <HardHat className="w-4 h-4" />
-                <span>2. Labour Resource Allocation (Subtotal: ETB {totalLabour.toLocaleString()})</span>
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold text-sky-700 dark:text-sky-400 uppercase tracking-wider">
+                  <HardHat className="w-4 h-4" />
+                  <span>2. Labour Resource Allocation (Subtotal: ETB {totalLabour.toLocaleString()})</span>
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Formula: Amount = Workers (No.) × Total Hours × (Wage per Day ÷ 8 hrs)
+                </p>
               </div>
               <button
                 type="button"
@@ -369,6 +379,16 @@ export function CostBreakdownModal({
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Trade</span>
               </button>
+            </div>
+
+            {/* Column Headers */}
+            <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-500 px-2">
+              <div className="col-span-4">Trade / Role</div>
+              <div className="col-span-2 text-right">Workers (No.)</div>
+              <div className="col-span-2 text-right">Total Hours</div>
+              <div className="col-span-2 text-right">Wage/Day (8h)</div>
+              <div className="col-span-1 text-right">Amount</div>
+              <div className="col-span-1 text-center">Action</div>
             </div>
 
             <div className="space-y-2">
@@ -386,6 +406,7 @@ export function CostBreakdownModal({
                   <div className="col-span-2">
                     <input
                       type="number"
+                      step="0.5"
                       placeholder="No."
                       value={l.no ?? ""}
                       onChange={(e) => handleUpdateLabour(i, "no", parseFloat(e.target.value) || 0)}
@@ -395,6 +416,7 @@ export function CostBreakdownModal({
                   <div className="col-span-2">
                     <input
                       type="number"
+                      step="1"
                       placeholder="Hours"
                       value={l.hours ?? ""}
                       onChange={(e) => handleUpdateLabour(i, "hours", parseFloat(e.target.value) || 0)}
@@ -404,7 +426,8 @@ export function CostBreakdownModal({
                   <div className="col-span-2">
                     <input
                       type="number"
-                      placeholder="Wage"
+                      step="10"
+                      placeholder="Wage/Day"
                       value={l.wage ?? ""}
                       onChange={(e) => handleUpdateLabour(i, "wage", parseFloat(e.target.value) || 0)}
                       className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs text-right font-mono text-slate-900 dark:text-white"
@@ -430,9 +453,14 @@ export function CostBreakdownModal({
           {/* SECTION 3: MATERIAL BREAKDOWN */}
           <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
-                <Package className="w-4 h-4" />
-                <span>3. Material Inputs Bill (Subtotal: ETB {totalMaterial.toLocaleString()})</span>
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                  <Package className="w-4 h-4" />
+                  <span>3. Material Inputs Bill (Subtotal: ETB {totalMaterial.toLocaleString()})</span>
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Formula: Amount = Quantity × Unit Rate
+                </p>
               </div>
               <button
                 type="button"
@@ -442,6 +470,15 @@ export function CostBreakdownModal({
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Material</span>
               </button>
+            </div>
+
+            {/* Column Headers */}
+            <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-500 px-2">
+              <div className="col-span-5">Material Description</div>
+              <div className="col-span-2 text-center">Unit</div>
+              <div className="col-span-2 text-right">Quantity</div>
+              <div className="col-span-2 text-right">Unit Rate</div>
+              <div className="col-span-1 text-center">Action</div>
             </div>
 
             <div className="space-y-2">
@@ -500,9 +537,14 @@ export function CostBreakdownModal({
           {/* SECTION 4: EQUIPMENT BREAKDOWN */}
           <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                <Wrench className="w-4 h-4" />
-                <span>4. Equipment Fleet Machinery (Subtotal: ETB {totalEquipment.toLocaleString()})</span>
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  <Wrench className="w-4 h-4" />
+                  <span>4. Equipment Fleet Machinery (Subtotal: ETB {totalEquipment.toLocaleString()})</span>
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Formula: Amount = Total Hours × Rate per Hour
+                </p>
               </div>
               <button
                 type="button"
@@ -512,6 +554,16 @@ export function CostBreakdownModal({
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Equipment</span>
               </button>
+            </div>
+
+            {/* Column Headers */}
+            <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-slate-500 px-2">
+              <div className="col-span-4">Equipment Name</div>
+              <div className="col-span-2 text-right">Days</div>
+              <div className="col-span-1 text-center">No.</div>
+              <div className="col-span-2 text-right">Total Hours</div>
+              <div className="col-span-2 text-right">Rate/Hour</div>
+              <div className="col-span-1 text-center">Action</div>
             </div>
 
             <div className="space-y-2">
