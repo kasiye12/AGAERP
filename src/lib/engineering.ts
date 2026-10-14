@@ -304,3 +304,75 @@ export function calculateCostVariance(
     statusBadge,
   };
 }
+
+/**
+ * 11. CANONICAL DOCUMENT NUMBERING
+ * Standard format: OF/TNT/ECD/012 or OF/TNT/ECD/2026/012
+ */
+export function formatEngineeringDocNumber(
+  prefix: string = "OF/TNT/ECD",
+  sequenceNumber: number = 1,
+  year?: number
+): string {
+  const padSeq = String(Math.max(1, sequenceNumber)).padStart(3, "0");
+  if (year) {
+    return `${prefix}/${year}/${padSeq}`;
+  }
+  return `${prefix}/${padSeq}`;
+}
+
+/**
+ * 12. ENGINEERING WORKFLOW TRANSITIONS (IPC & TAKEOFF)
+ * Matches WorkflowService logic from engineering management architecture
+ */
+export type IpcWorkflowStatus =
+  | "draft"
+  | "prepared"
+  | "checked"
+  | "submitted"
+  | "approved"
+  | "rejected"
+  | "paid";
+
+export type TakeoffWorkflowStatus =
+  | "draft"
+  | "verified"
+  | "approved";
+
+export const IPC_WORKFLOW_MAP: Record<
+  IpcWorkflowStatus,
+  { label: string; color: string; next: IpcWorkflowStatus[] }
+> = {
+  draft: { label: "Draft", color: "slate", next: ["prepared"] },
+  prepared: { label: "Prepared", color: "blue", next: ["checked", "submitted"] },
+  checked: { label: "Checked", color: "amber", next: ["submitted"] },
+  submitted: { label: "Submitted", color: "indigo", next: ["approved", "rejected"] },
+  approved: { label: "Approved", color: "emerald", next: ["paid"] },
+  rejected: { label: "Rejected", color: "rose", next: ["draft"] },
+  paid: { label: "Paid", color: "purple", next: [] },
+};
+
+export const TAKEOFF_WORKFLOW_MAP: Record<
+  TakeoffWorkflowStatus,
+  { label: string; color: string; next: TakeoffWorkflowStatus[] }
+> = {
+  draft: { label: "Draft", color: "slate", next: ["verified"] },
+  verified: { label: "Verified", color: "blue", next: ["approved"] },
+  approved: { label: "Approved", color: "emerald", next: [] },
+};
+
+export function canTransitionIpcStatus(
+  current: IpcWorkflowStatus,
+  target: IpcWorkflowStatus
+): boolean {
+  const node = IPC_WORKFLOW_MAP[current];
+  return Boolean(node && node.next.includes(target));
+}
+
+export function canTransitionTakeoffStatus(
+  current: TakeoffWorkflowStatus,
+  target: TakeoffWorkflowStatus
+): boolean {
+  const node = TAKEOFF_WORKFLOW_MAP[current];
+  return Boolean(node && node.next.includes(target));
+}
