@@ -77,7 +77,6 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Enterprise Reports', href: '/reports', icon: FileText, amharic: 'አጠቃላይ ሪፖርቶች' },
       { name: 'Smart List Reports', href: '/reports/smart-list', icon: LayoutGrid, amharic: 'ዘመናዊ የሪፖርት ዝርዝር', badge: 'Axolon' },
       { name: 'Scheduled Reports', href: '/reports/scheduled', icon: Calendar, amharic: 'የታቀዱ ሪፖርቶች', badge: 'Cron' },
-      { name: '30-Col Cost Breakdown', href: '/reports/cost-breakdown', icon: Calculator, amharic: 'የዋጋና ወጪ ትንተና ሪፖርት', badge: '30-Col' },
       { name: 'Help & User Guide', href: '/help', icon: HelpCircle, amharic: 'የአጠቃቀም መመሪያ' },
     ]
   },
@@ -86,11 +85,11 @@ const navigationGroups: NavGroupDef[] = [
     icon: HardHat,
     items: [
       { name: 'Projects Directory', href: '/projects', icon: HardHat, amharic: 'የፕሮጀክቶች መዝገብ' },
-      { name: '30-Col Cost Breakdown', href: '/reports/cost-breakdown', icon: Calculator, badge: 'BOQ', amharic: 'የዋጋና ወጪ ትንተና ሪፖርት' },
+      { name: 'BOQ & 30-Col Cost Breakdown', href: '/reports/cost-breakdown', icon: Calculator, badge: 'BOQ', amharic: 'የዋጋና ወጪ ትንተና ሪፖርት' },
+      { name: 'Joint Measurements & Take-Off', href: '/projects/measurements', icon: Scale, badge: 'MS-01', amharic: 'የጋራ ልኬት እና ቴክኦፍ ሰነድ' },
       { name: 'Site Daily Diary', href: '/projects/diary', icon: ClipboardCheck, badge: 'OF-028', amharic: 'የሳይት ዕለታዊ ማስታወሻ' },
       { name: 'Site Instructions (SI)', href: '/projects/instructions', icon: FileCheck2, badge: 'SI-01', amharic: 'የሳይት ትዕዛዝ መዝገብ' },
       { name: 'Site Quality & Lab Tests', href: '/projects/quality', icon: CheckCircle2, badge: 'QC-01', amharic: 'የጥራትና ላብራቶሪ ምርመራ' },
-      { name: 'Joint Site Measurements', href: '/projects/measurements', icon: Calculator, badge: 'MS-01', amharic: 'የጋራ ልኬት ሰነድ' },
     ]
   },
   {
@@ -411,8 +410,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Modern High-End Sidebar */}
-      <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white shadow-xl border-r border-slate-800 transform transition-transform duration-300 ease-in-out md:static md:translate-x-0 flex flex-col print:hidden ${
+      <aside
+        data-sidebar
+        className={`sidebar fixed inset-y-0 left-0 z-50 w-72 bg-[#0F172A] text-white shadow-xl border-r border-slate-800 transform transition-transform duration-300 ease-in-out md:static md:translate-x-0 flex flex-col print:hidden ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -520,12 +520,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           )}
         </div>
-      </div>
+      </aside>
 
       {/* Main Content Area */}
       <div className="flex flex-col flex-1 w-0 overflow-hidden print:w-full print:max-w-none print:overflow-visible print:block">
         {/* Top Header */}
-        <div className="bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between h-16 px-4 sm:px-6 z-20 transition-colors shadow-2xs print:hidden">
+        <header
+          data-topbar
+          className="topbar bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between h-16 px-4 sm:px-6 z-20 transition-colors shadow-2xs print:hidden"
+        >
           <button
             onClick={() => setSidebarOpen(true)}
             className="text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 p-2 rounded-xl md:hidden focus:outline-hidden transition-colors mr-3"
@@ -577,7 +580,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               )}
             </div>
           </div>
-        </div>
+        </header>
 
         {/* Page Main View */}
         <main className="flex-1 relative overflow-y-auto focus:outline-hidden bg-slate-50 dark:bg-[#080d1a] transition-colors print:overflow-visible print:bg-white print:p-0 print:m-0 print:w-full print:block">

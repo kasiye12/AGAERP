@@ -256,3 +256,51 @@ export function calculateIpcValuation({
     amountInWords: words,
   };
 }
+
+/**
+ * 10. BUDGET VS ACTUAL COST VARIANCE
+ * Engineering Cost Control formula (as implemented in standard engineering CMS):
+ * Variance = Budget - Actual
+ * Percentage = (Actual / Budget) * 100
+ */
+export interface CostVarianceResult {
+  budget: number;
+  actual: number;
+  variance: number;
+  percentageUsed: number;
+  status: "OVER_BUDGET" | "NEAR_LIMIT" | "WITHIN_BUDGET" | "NO_COSTS";
+  statusBadge: string;
+}
+
+export function calculateCostVariance(
+  budgetCost: number,
+  actualCost: number
+): CostVarianceResult {
+  const budget = Math.round(Math.max(0, budgetCost) * 100) / 100;
+  const actual = Math.round(Math.max(0, actualCost) * 100) / 100;
+  const variance = Math.round((budget - actual) * 100) / 100;
+  const percentageUsed = budget > 0 ? Math.round(((actual / budget) * 100) * 10) / 10 : 0;
+
+  let status: "OVER_BUDGET" | "NEAR_LIMIT" | "WITHIN_BUDGET" | "NO_COSTS" = "NO_COSTS";
+  let statusBadge = "No Costs";
+
+  if (percentageUsed > 100) {
+    status = "OVER_BUDGET";
+    statusBadge = `Over Budget (${Math.round(percentageUsed)}%)`;
+  } else if (percentageUsed > 80) {
+    status = "NEAR_LIMIT";
+    statusBadge = `${Math.round(percentageUsed)}% Used`;
+  } else if (percentageUsed > 0) {
+    status = "WITHIN_BUDGET";
+    statusBadge = `${Math.round(percentageUsed)}% Used`;
+  }
+
+  return {
+    budget,
+    actual,
+    variance,
+    percentageUsed,
+    status,
+    statusBadge,
+  };
+}
