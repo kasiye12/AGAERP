@@ -53,6 +53,8 @@ const ROUTE_DIRECTORY: Record<
   "projects/quality": { label: "Quality & Lab Tests (QC-01)", amharic: "የጥራትና ላብራቶሪ ምርመራ", parentHref: "/projects", parentLabel: "Projects" },
   "projects/measurements": { label: "Joint Measurements (MS-01)", amharic: "የጋራ ልኬት ሰነድ", parentHref: "/projects", parentLabel: "Projects" },
   "boq-items": { label: "BOQ & Costing", amharic: "የዋጋ ዝርዝር እና ወጪ ትንተና", icon: Calculator, parentHref: "/projects", parentLabel: "Projects" },
+  "actual-costs": { label: "Actual Cost Tracking", amharic: "የተጨባጭ ወጪዎች መዝገብ", icon: DollarSign, parentHref: "/projects", parentLabel: "Projects" },
+  "actual-costs/variance": { label: "Budget vs Actual Variance", amharic: "የበጀትና ወጪ ልዩነት ትንተና", icon: Calculator, parentHref: "/actual-costs", parentLabel: "Actual Costs" },
 
   // Contracts & Commercial (FIDIC)
   "contracts": { label: "Contracts Administration", amharic: "የኮንትራት አስተዳደር", icon: FileText },

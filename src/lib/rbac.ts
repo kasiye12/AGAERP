@@ -266,6 +266,8 @@ const ROUTE_RULES: RouteRule[] = [
   // 6. Projects & Engineering
   { path: "/projects", requiredModule: "PROJECTS" },
   { path: "/boq-items", requiredModule: "PROJECTS" },
+  { path: "/actual-costs", requiredModule: "PROJECTS" },
+  { path: "/actual-costs/variance", requiredModule: "PROJECTS" },
 
   // 7. Contracts & Commercial
   { path: "/contracts", requiredModule: "CONTRACTS" },

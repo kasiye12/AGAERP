@@ -46,6 +46,7 @@ import {
   UserCheck,
   Sparkles,
   TrendingUp,
+  TrendingDown,
   CheckCircle2,
   Landmark,
   Calculator,
@@ -87,6 +88,8 @@ const navigationGroups: NavGroupDef[] = [
     items: [
       { name: 'Projects Directory', href: '/projects', icon: HardHat, amharic: 'የፕሮጀክቶች መዝገብ' },
       { name: 'BOQ & Costing', href: '/boq-items', icon: Calculator, badge: 'BOQ', amharic: 'የዋጋ ዝርዝር እና ወጪ ትንተና' },
+      { name: 'Actual Cost Tracking', href: '/actual-costs', icon: DollarSign, badge: 'ACT', amharic: 'የተጨባጭ ወጪዎች መዝገብ' },
+      { name: 'Cost Variance (Budget vs Actual)', href: '/actual-costs/variance', icon: TrendingDown, badge: 'VAR', amharic: 'የበጀትና ወጪ ልዩነት ትንተና' },
       { name: 'Joint Measurements & Take-Off', href: '/projects/measurements', icon: Scale, badge: 'MS-01', amharic: 'የጋራ ልኬት እና ቴክኦፍ ሰነድ' },
       { name: 'Site Daily Diary', href: '/projects/diary', icon: ClipboardCheck, badge: 'OF-028', amharic: 'የሳይት ዕለታዊ ማስታወሻ' },
       { name: 'Site Instructions (SI)', href: '/projects/instructions', icon: FileCheck2, badge: 'SI-01', amharic: 'የሳይት ትዕዛዝ መዝገብ' },
