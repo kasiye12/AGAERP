@@ -42,6 +42,8 @@ export interface CostBreakdownLineItem {
   pl: number;
   marginPercent: number;
   status: "PROFIT" | "LOSS";
+  projectId?: string;
+  projectName?: string;
 }
 
 export interface CategoryGroup {

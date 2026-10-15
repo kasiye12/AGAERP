@@ -17,7 +17,14 @@ export const metadata = {
     "Engineering Standard 30-Column BOQ Rate vs Labour, Material & Equipment Resource Breakdown with Profitability Analysis",
 };
 
-export default async function CostBreakdownPage() {
+export default async function CostBreakdownPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ projectId?: string; project?: string }>;
+}) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
+
   const [projects, companySetting, boqItemsRaw] = await Promise.all([
     prisma.project.findMany({
       select: {
@@ -115,8 +122,20 @@ export default async function CostBreakdownPage() {
       pl: profitLoss,
       marginPercent,
       status,
+      projectId: item.projectId,
+      projectName: item.project?.name,
     };
   });
+
+  // Resolve requested project if searchParam was provided
+  const matchedProject = requestedProjectId
+    ? projects.find(
+        (p) =>
+          p.id === requestedProjectId ||
+          p.name.toLowerCase() === requestedProjectId.toLowerCase() ||
+          p.code.toLowerCase() === requestedProjectId.toLowerCase()
+      )
+    : null;
 
   // Merge database items into categories, using canonical items as template baselines
   let initialCategories: CategoryGroup[] = CANONICAL_CATEGORIES;
@@ -177,6 +196,8 @@ export default async function CostBreakdownPage() {
       initialCategories={initialCategories}
       projects={projects}
       companySetting={companySetting}
+      defaultProjectId={matchedProject?.id}
+      defaultProjectName={matchedProject?.name}
     />
   );
 }

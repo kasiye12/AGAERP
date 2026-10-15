@@ -257,14 +257,14 @@ export default async function ProjectDetailsPage({
             <span>Add BOQ Item</span>
           </Link>
           <Link
-            href="/boq-items"
+            href={`/boq-items?project=${project.id}`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300 shadow-2xs transition-colors"
           >
             <Calculator className="w-3.5 h-3.5 text-blue-600" />
             <span>BOQ &amp; Costing</span>
           </Link>
           <Link
-            href="/reports/cost-breakdown"
+            href={`/reports/cost-breakdown?projectId=${project.id}`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300 shadow-2xs transition-colors"
           >
             <Calculator className="w-3.5 h-3.5 text-emerald-600" />
@@ -527,7 +527,7 @@ export default async function ProjectDetailsPage({
 
           {/* Card 2: 30-Col Cost Breakdown */}
           <Link
-            href={`/reports/cost-breakdown`}
+            href={`/reports/cost-breakdown?projectId=${project.id}`}
             className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
@@ -662,14 +662,14 @@ export default async function ProjectDetailsPage({
               <span>Add BOQ Item</span>
             </Link>
             <Link
-              href="/reports/cost-breakdown"
+              href={`/reports/cost-breakdown?projectId=${project.id}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 shadow-2xs transition-colors"
             >
               <Calculator className="w-3.5 h-3.5 text-emerald-600" />
               <span>30-Col Report</span>
             </Link>
             <Link
-              href="/boq-items"
+              href={`/boq-items?project=${project.id}`}
               className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline px-2 py-1"
             >
               BOQ Hub &rarr;

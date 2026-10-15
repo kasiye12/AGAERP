@@ -867,7 +867,7 @@ export function ProjectsClientView({
                         </Link>
                         <span>•</span>
                         <Link
-                          href={`/reports/cost-breakdown-30-col?projectId=${p.id}`}
+                          href={`/reports/cost-breakdown?projectId=${p.id}`}
                           className="hover:text-emerald-700 hover:underline text-emerald-600 dark:text-emerald-400 font-bold"
                           title="Standard 30-Column Cost Breakdown Schedule"
                         >
@@ -1093,7 +1093,7 @@ export function ProjectsClientView({
                               BOQ
                             </Link>
                             <Link
-                              href={`/reports/cost-breakdown-30-col?projectId=${p.id}`}
+                              href={`/reports/cost-breakdown?projectId=${p.id}`}
                               className="px-2 py-1 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded font-semibold text-[11px] transition-colors"
                               title="Standard 30-Column Cost Breakdown Schedule"
                             >

@@ -67,6 +67,8 @@ interface CostBreakdownClientViewProps {
     grade?: string | null;
     poBox?: string | null;
   } | null;
+  defaultProjectId?: string;
+  defaultProjectName?: string;
 }
 
 type ViewPreset = "all" | "labour" | "material" | "equipment" | "summary";
@@ -75,6 +77,8 @@ export function CostBreakdownClientView({
   initialCategories,
   projects = [],
   companySetting,
+  defaultProjectId,
+  defaultProjectName,
 }: CostBreakdownClientViewProps) {
   // Master Category Data State
   const [categories, setCategories] = useState<CategoryGroup[]>(
@@ -87,7 +91,9 @@ export function CostBreakdownClientView({
   const [activePreset, setActivePreset] = useState<ViewPreset>("all");
 
   // Filter States
-  const [selectedProject, setSelectedProject] = useState<string>("All Projects");
+  const [selectedProject, setSelectedProject] = useState<string>(
+    defaultProjectName || "All Projects"
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>("All categories");
   const [selectedStatus, setSelectedStatus] = useState<string>("All");
   const [startDate, setStartDate] = useState<string>("");
@@ -208,6 +214,13 @@ export function CostBreakdownClientView({
             }
           }
 
+          // Project filter
+          if (selectedProject !== "All Projects") {
+            if (item.projectName && item.projectName !== selectedProject) {
+              return false;
+            }
+          }
+
           // Date Range
           if (startDate && item.startDate) {
             if (new Date(item.startDate) < new Date(startDate)) return false;
@@ -221,7 +234,7 @@ export function CostBreakdownClientView({
 
         if (
           matchingItems.length === 0 &&
-          (searchQuery.trim() || selectedStatus !== "All")
+          (searchQuery.trim() || selectedStatus !== "All" || selectedProject !== "All Projects")
         ) {
           return null;
         }
@@ -241,7 +254,7 @@ export function CostBreakdownClientView({
         };
       })
       .filter(Boolean) as CategoryGroup[];
-  }, [categories, selectedCategory, selectedStatus, searchQuery, startDate, endDate]);
+  }, [categories, selectedProject, selectedCategory, selectedStatus, searchQuery, startDate, endDate]);
 
   // Overall Summary
   const summary: CostBreakdownSummary = useMemo(() => {
