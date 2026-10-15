@@ -53,6 +53,7 @@ interface ProjectOption {
 }
 
 interface CostBreakdownClientViewProps {
+  initialCategories?: CategoryGroup[];
   projects?: ProjectOption[];
   companySetting?: {
     companyNameEn?: string | null;
@@ -71,11 +72,16 @@ interface CostBreakdownClientViewProps {
 type ViewPreset = "all" | "labour" | "material" | "equipment" | "summary";
 
 export function CostBreakdownClientView({
+  initialCategories,
   projects = [],
   companySetting,
 }: CostBreakdownClientViewProps) {
   // Master Category Data State
-  const [categories, setCategories] = useState<CategoryGroup[]>(CANONICAL_CATEGORIES);
+  const [categories, setCategories] = useState<CategoryGroup[]>(
+    initialCategories && initialCategories.length > 0
+      ? initialCategories
+      : CANONICAL_CATEGORIES
+  );
 
   // Preset Views: all, labour, material, equipment, summary
   const [activePreset, setActivePreset] = useState<ViewPreset>("all");
@@ -591,8 +597,16 @@ export function CostBreakdownClientView({
           </div>
         </div>
 
-        {/* Action Buttons: New Item, Excel, PDF, Print */}
+        {/* Action Buttons: BOQ Register, New Item, Excel, PDF, Print */}
         <div className="flex items-center gap-2 self-start lg:self-center flex-wrap">
+          <Link
+            href="/boq-items"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 shadow-2xs transition-colors"
+            title="Open BOQ & Costing Management Hub"
+          >
+            <Calculator className="w-3.5 h-3.5 text-blue-600" />
+            <span>BOQ &amp; Costing Hub</span>
+          </Link>
           <button
             onClick={() => {
               setEditingItem(null);
@@ -1161,6 +1175,14 @@ export function CostBreakdownClientView({
                                   <span>{isFirstRow ? item.description : ""}</span>
                                   {isFirstRow && (
                                     <div className="hidden group-hover:flex items-center gap-1">
+                                      <Link
+                                        href={`/boq-items/${item.id}/edit`}
+                                        onClick={(evt) => evt.stopPropagation()}
+                                        className="p-1 text-slate-400 hover:text-emerald-600 rounded"
+                                        title="Open in BOQ & Costing Resource Editor"
+                                      >
+                                        <Calculator className="w-3.5 h-3.5" />
+                                      </Link>
                                       <button
                                         onClick={(evt) => {
                                           evt.stopPropagation();
@@ -1168,7 +1190,7 @@ export function CostBreakdownClientView({
                                           setIsModalOpen(true);
                                         }}
                                         className="p-1 text-slate-400 hover:text-blue-600 rounded"
-                                        title="Edit Item"
+                                        title="Edit Item Modal"
                                       >
                                         <Edit className="w-3.5 h-3.5" />
                                       </button>
