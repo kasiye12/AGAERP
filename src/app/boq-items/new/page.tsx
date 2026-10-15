@@ -3,7 +3,13 @@ import BoqItemForm from "../BoqItemForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewBoqItemPage() {
+export default async function NewBoqItemPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ projectId?: string }>;
+}) {
+  const resolvedSearchParams = searchParams ? await searchParams : {};
+
   const [projects, costCategories] = await Promise.all([
     prisma.project.findMany({
       select: { id: true, name: true, code: true },
@@ -17,6 +23,7 @@ export default async function NewBoqItemPage() {
 
   return (
     <BoqItemForm
+      defaultProjectId={resolvedSearchParams.projectId}
       projects={projects}
       costCategories={costCategories}
     />

@@ -4,6 +4,11 @@ import {
   ProjectCardData,
   ManagerData,
 } from "./ProjectsClientView";
+import {
+  calculateLaborAmount,
+  calculateMaterialAmount,
+  calculateEquipmentAmount,
+} from "@/lib/engineering";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +56,13 @@ export default async function ProjectsPage() {
             closureStatus: true,
             retentionTotalAmount: true,
             clientAcceptance: true,
+          },
+        },
+        boqItems: {
+          include: {
+            laborResources: true,
+            materialResources: true,
+            equipmentResources: true,
           },
         },
       },
@@ -183,6 +195,57 @@ export default async function ProjectsPage() {
       0
     );
 
+    // 5. BOQ & Costing financial breakdown
+    const boqItemsCount = p.boqItems.length;
+    let boqRevenue = 0;
+    let boqBudgetCost = 0;
+
+    for (const item of p.boqItems) {
+      const qty = Number(item.quantity);
+      const rate = Number(item.unitRate);
+      const rev = Number(item.revenueAmount) || qty * rate;
+      boqRevenue += rev;
+
+      const laborCost = item.laborResources.reduce((sum, l) => {
+        return (
+          sum +
+          calculateLaborAmount(
+            Number(l.numberOfWorkers),
+            Number(l.totalHours),
+            Number(l.wagePerDay)
+          )
+        );
+      }, 0);
+
+      const materialCost = item.materialResources.reduce((sum, m) => {
+        return (
+          sum +
+          calculateMaterialAmount(
+            Number(m.quantity),
+            Number(m.unitRate)
+          )
+        );
+      }, 0);
+
+      const equipmentCost = item.equipmentResources.reduce((sum, e) => {
+        return (
+          sum +
+          calculateEquipmentAmount(
+            Number(e.totalHours),
+            Number(e.ratePerHour)
+          )
+        );
+      }, 0);
+
+      boqBudgetCost += laborCost + materialCost + equipmentCost;
+    }
+
+    const boqProfitLoss = boqRevenue - boqBudgetCost;
+    const boqMarginPercent =
+      boqRevenue > 0
+        ? Number(((boqProfitLoss / boqRevenue) * 100).toFixed(1))
+        : 0;
+
     return {
       id: p.id,
       code: p.code,
@@ -235,6 +298,11 @@ export default async function ProjectsPage() {
       spentBudget,
       retentionHeld,
       closureStage: p.closure?.closureStatus || null,
+      boqItemsCount,
+      boqRevenue,
+      boqBudgetCost,
+      boqProfitLoss,
+      boqMarginPercent,
     };
   });
 
@@ -269,6 +337,18 @@ export default async function ProjectsPage() {
     0
   );
 
+  const totalPortfolioBOQRevenue = projects.reduce(
+    (sum, p) => sum + p.boqRevenue,
+    0
+  );
+
+  const totalPortfolioBOQBudget = projects.reduce(
+    (sum, p) => sum + p.boqBudgetCost,
+    0
+  );
+
+  const totalPortfolioBOQProfit = totalPortfolioBOQRevenue - totalPortfolioBOQBudget;
+
   return (
     <div className="max-w-7xl mx-auto pb-16">
       <ProjectsClientView
@@ -281,6 +361,9 @@ export default async function ProjectsPage() {
         totalCriticalTasks={totalCriticalTasks}
         totalDeployments={totalDeployments}
         totalSubcontractors={totalSubcontractors}
+        totalPortfolioBOQRevenue={totalPortfolioBOQRevenue}
+        totalPortfolioBOQBudget={totalPortfolioBOQBudget}
+        totalPortfolioBOQProfit={totalPortfolioBOQProfit}
       />
     </div>
   );

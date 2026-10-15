@@ -77,6 +77,7 @@ interface BoqItemFormProps {
       ratePerHour: number;
     }>;
   } | null;
+  defaultProjectId?: string;
   projects: ProjectOption[];
   costCategories: CostCategoryOption[];
 }
@@ -102,6 +103,7 @@ const COMMON_UNITS = [
 
 export function BoqItemForm({
   initialData,
+  defaultProjectId,
   projects,
   costCategories,
 }: BoqItemFormProps) {
@@ -110,7 +112,7 @@ export function BoqItemForm({
 
   // Form State
   const [projectId, setProjectId] = useState<string>(
-    initialData?.projectId || projects[0]?.id || ""
+    initialData?.projectId || defaultProjectId || projects[0]?.id || ""
   );
   const [costCategoryId, setCostCategoryId] = useState<string>(
     initialData?.costCategoryId || ""

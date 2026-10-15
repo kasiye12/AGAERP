@@ -24,6 +24,9 @@ import {
   ClipboardList,
   Building2,
   Calculator,
+  Plus,
+  Eye,
+  Edit,
 } from "lucide-react";
 import {
   EditProjectModal,
@@ -32,6 +35,12 @@ import {
   AssignProjectUserModal,
 } from "../ProjectModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import {
+  calculateLaborAmount,
+  calculateMaterialAmount,
+  calculateEquipmentAmount,
+  calculateProfitLoss,
+} from "@/lib/engineering";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +74,15 @@ export default async function ProjectDetailsPage({
           include: {
             paymentCertificates: true,
           },
+        },
+        boqItems: {
+          include: {
+            costCategory: { select: { id: true, code: true, name: true } },
+            laborResources: { orderBy: { createdAt: "asc" } },
+            materialResources: { orderBy: { createdAt: "asc" } },
+            equipmentResources: { orderBy: { createdAt: "asc" } },
+          },
+          orderBy: [{ displayOrder: "asc" }, { itemNumber: "asc" }],
         },
         progressReports: {
           orderBy: { reportDate: "desc" },
@@ -139,6 +157,83 @@ export default async function ProjectDetailsPage({
   const criticalTasks = allTasks.filter((t) => t.priority === "CRITICAL_PATH");
   const completedTasks = allTasks.filter((t) => t.status === "DONE");
 
+  // BOQ & Costing Calculations
+  const boqItemsFormatted = project.boqItems.map((item) => {
+    const qty = Number(item.quantity);
+    const rate = Number(item.unitRate);
+    const revenue = Number(item.revenueAmount) || qty * rate;
+
+    const laborCost = item.laborResources.reduce((sum, l) => {
+      return (
+        sum +
+        calculateLaborAmount(
+          Number(l.numberOfWorkers),
+          Number(l.totalHours),
+          Number(l.wagePerDay)
+        )
+      );
+    }, 0);
+
+    const materialCost = item.materialResources.reduce((sum, m) => {
+      return (
+        sum +
+        calculateMaterialAmount(
+          Number(m.quantity),
+          Number(m.unitRate)
+        )
+      );
+    }, 0);
+
+    const equipmentCost = item.equipmentResources.reduce((sum, e) => {
+      return (
+        sum +
+        calculateEquipmentAmount(
+          Number(e.totalHours),
+          Number(e.ratePerHour)
+        )
+      );
+    }, 0);
+
+    const budgetCost = laborCost + materialCost + equipmentCost;
+    const { profitLoss, marginPercent, status } = calculateProfitLoss(
+      revenue,
+      budgetCost
+    );
+
+    return {
+      id: item.id,
+      itemNumber: item.itemNumber,
+      description: item.description,
+      unit: item.unit,
+      quantity: qty,
+      unitRate: rate,
+      revenue,
+      laborCost,
+      materialCost,
+      equipmentCost,
+      budgetCost,
+      profitLoss,
+      marginPercent,
+      status,
+      categoryName: item.costCategory?.name || "General Works",
+      categoryCode: item.costCategory?.code || "A",
+    };
+  });
+
+  const totalBoqRevenue = boqItemsFormatted.reduce(
+    (sum, i) => sum + i.revenue,
+    0
+  );
+  const totalBoqBudgetCost = boqItemsFormatted.reduce(
+    (sum, i) => sum + i.budgetCost,
+    0
+  );
+  const totalBoqProfitLoss = totalBoqRevenue - totalBoqBudgetCost;
+  const boqMarginPercent =
+    totalBoqRevenue > 0
+      ? Number(((totalBoqProfitLoss / totalBoqRevenue) * 100).toFixed(1))
+      : 0;
+
   const hasContractsOrSubs =
     project.contracts.length > 0 || project.subContractors.length > 0;
 
@@ -153,7 +248,28 @@ export default async function ProjectDetailsPage({
           <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Project Portfolio
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href={`/boq-items/new?projectId=${project.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add BOQ Item</span>
+          </Link>
+          <Link
+            href="/boq-items"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300 shadow-2xs transition-colors"
+          >
+            <Calculator className="w-3.5 h-3.5 text-blue-600" />
+            <span>BOQ &amp; Costing</span>
+          </Link>
+          <Link
+            href="/reports/cost-breakdown"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300 shadow-2xs transition-colors"
+          >
+            <Calculator className="w-3.5 h-3.5 text-emerald-600" />
+            <span>30-Col Report</span>
+          </Link>
           <EditProjectModal project={project} managers={managers} />
           <DeleteProjectButton
             projectId={project.id}
@@ -262,12 +378,12 @@ export default async function ProjectDetailsPage({
         </div>
       </div>
 
-      {/* 4 Project-Specific KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 5 Project-Specific KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              Revised Contract Value
+              Contract Value
             </span>
             <span className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
               <DollarSign className="w-4 h-4" />
@@ -281,6 +397,60 @@ export default async function ProjectDetailsPage({
           </div>
           <div className="mt-1 text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1 font-medium">
             <ArrowUpRight className="w-3.5 h-3.5" /> Includes {approvedVOs.length} Approved VOs
+          </div>
+        </div>
+
+        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              BOQ Revenue
+            </span>
+            <span className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+              <Calculator className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="mt-2 text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400">
+            {totalBoqRevenue.toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+            })}{" "}
+            <span className="text-xs font-normal text-gray-500">ETB</span>
+          </div>
+          <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1 font-medium">
+            <span>Budget: {totalBoqBudgetCost.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB</span>
+          </div>
+        </div>
+
+        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              Projected Gross P/L
+            </span>
+            <span
+              className={`p-2 rounded-lg ${
+                totalBoqProfitLoss >= 0
+                  ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
+                  : "bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400"
+              }`}
+            >
+              <TrendingUp className="w-4 h-4" />
+            </span>
+          </div>
+          <div
+            className={`mt-2 text-xl font-bold font-mono ${
+              totalBoqProfitLoss >= 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400"
+            }`}
+          >
+            {totalBoqProfitLoss.toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+            })}{" "}
+            <span className="text-xs font-normal text-gray-500">ETB</span>
+          </div>
+          <div className="mt-1 text-xs font-medium flex items-center gap-1">
+            <span className={totalBoqProfitLoss >= 0 ? "text-emerald-600" : "text-rose-600"}>
+              Margin: {boqMarginPercent}% ({boqItemsFormatted.length} Items)
+            </span>
           </div>
         </div>
 
@@ -301,25 +471,7 @@ export default async function ProjectDetailsPage({
           </div>
           <div className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
             <CheckCircle2 className="w-3.5 h-3.5" />{" "}
-            {((totalSubcontractCommitment / (revisedContractValue || 1)) * 100).toFixed(1)}% of Contract (≤30% Cap)
-          </div>
-        </div>
-
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              WBS Work Packages
-            </span>
-            <span className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
-              <Layers className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="mt-2 text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400">
-            {project.phases.length}{" "}
-            <span className="text-xs font-normal text-gray-500">Phases / {allTasks.length} Tasks</span>
-          </div>
-          <div className="mt-1 text-xs text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-medium">
-            <TrendingUp className="w-3.5 h-3.5" /> {criticalTasks.length} Critical Path Tasks
+            {((totalSubcontractCommitment / (revisedContractValue || 1)) * 100).toFixed(1)}% of Contract
           </div>
         </div>
 
@@ -344,123 +496,297 @@ export default async function ProjectDetailsPage({
         </div>
       </div>
 
-      {/* Sub-Module Navigation Command Matrix (4 Cards) */}
+      {/* Sub-Module Navigation Command Matrix (6 Cards) */}
       <div className="space-y-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
           Integrated Project Operational Command Modules
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {/* Card 1: 30-Col Cost Breakdown */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          {/* Card 1: BOQ & Costing */}
           <Link
-            href={`/reports/cost-breakdown`}
-            className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
+            href={`/boq-items`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
-              <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/60 rounded-xl text-emerald-600 dark:text-emerald-400 w-fit mb-3 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                <Calculator className="w-5 h-5" />
+              <div className="p-2 bg-blue-50 dark:bg-blue-950/60 rounded-lg text-blue-600 dark:text-blue-400 w-fit mb-2.5 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                <Calculator className="w-4 h-4" />
               </div>
-              <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 transition-colors">
-                30-Col Cost Breakdown
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
+                BOQ &amp; Costing
               </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Engineering BOQ vs Labour, Material, and Plant machinery cost breakdown with P/L margins.
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Bill of quantities, labor, materials, and equipment fleet breakdowns.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              <span>30-Col Matrix</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+              <span>{boqItemsFormatted.length} Items Logged</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
-          {/* Card 2: WBS */}
+          {/* Card 2: 30-Col Cost Breakdown */}
           <Link
-            href={`/projects/${project.id}/phases`}
-            className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between"
+            href={`/reports/cost-breakdown`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
-              <div className="p-2.5 bg-blue-50 dark:bg-blue-950/60 rounded-xl text-blue-600 dark:text-blue-400 w-fit mb-3 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                <Layers className="w-5 h-5" />
+              <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 rounded-lg text-emerald-600 dark:text-emerald-400 w-fit mb-2.5 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                <Calculator className="w-4 h-4" />
               </div>
-              <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
-                WBS & Phase Scheduling
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+                30-Col Breakdown
               </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Engineering rate analysis with 30-column labor, material, and plant grid.
+              </p>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <span>FIDIC MoWUD Matrix</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 3: WBS */}
+          <Link
+            href={`/projects/${project.id}/phases`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-indigo-500 dark:hover:border-indigo-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-lg text-indigo-600 dark:text-indigo-400 w-fit mb-2.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                <Layers className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 transition-colors">
+                WBS &amp; Scheduling
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
                 Work breakdown structure, critical path tasks, and CPM milestone tracking.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400">
               <span>{project.phases.length} Phases Active</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
-          {/* Card 3: Subcontractors */}
+          {/* Card 4: Subcontractors */}
           <Link
             href={`/projects/${project.id}/subcontractors`}
-            className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
-              <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/60 rounded-xl text-emerald-600 dark:text-emerald-400 w-fit mb-3 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                <Users className="w-5 h-5" />
+              <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 rounded-lg text-emerald-600 dark:text-emerald-400 w-fit mb-2.5 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                <Users className="w-4 h-4" />
               </div>
-              <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 transition-colors">
-                Subcontractors & IPCs
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+                Subcontractors
               </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Specialized trade prequalification, 5-star performance rating, and payment certificates.
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Specialized trade prequalification, performance ratings, and IPC certificates.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
               <span>{project.subContractors.length} Partners Bound</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
-          {/* Card 4: Progress & Quality */}
+          {/* Card 5: Site Progress & QA */}
           <Link
             href={`/projects/${project.id}/progress`}
-            className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-indigo-500 dark:hover:border-indigo-500 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
-              <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl text-indigo-600 dark:text-indigo-400 w-fit mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                <TrendingUp className="w-5 h-5" />
+              <div className="p-2 bg-blue-50 dark:bg-blue-950/60 rounded-lg text-blue-600 dark:text-blue-400 w-fit mb-2.5 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                <TrendingUp className="w-4 h-4" />
               </div>
-              <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 transition-colors">
-                Site Progress & ASTM Testing
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
+                Site Progress &amp; QA
               </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Daily site progress reports, manpower muster, and ASTM/EBCS material test certifications.
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Daily reports, manpower muster, and ASTM/EBCS material test certifications.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
               <span>{project.progressReports.length} Reports Logged</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
-          {/* Card 5: Closure */}
+          {/* Card 6: Handover & Closure */}
           <Link
             href={`/projects/${project.id}/closure`}
-            className="group p-5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-amber-500 dark:hover:border-amber-500 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-amber-500 dark:hover:border-amber-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
-              <div className="p-2.5 bg-amber-50 dark:bg-amber-950/60 rounded-xl text-amber-600 dark:text-amber-400 w-fit mb-3 group-hover:bg-amber-600 group-hover:text-white transition-colors">
-                <CheckCircle2 className="w-5 h-5" />
+              <div className="p-2 bg-amber-50 dark:bg-amber-950/60 rounded-lg text-amber-600 dark:text-amber-400 w-fit mb-2.5 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                <CheckCircle2 className="w-4 h-4" />
               </div>
-              <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-amber-600 transition-colors">
-                Handover & Contract Closure
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-amber-600 transition-colors">
+                Handover &amp; Closure
               </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Taking-Over Certificate (TOC), Snag lists, 12M DLP warranty, and retention releases.
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Taking-Over Certificate (TOC), Snag lists, 12M DLP warranty, and retention.
               </p>
             </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600 dark:text-amber-400">
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600 dark:text-amber-400">
               <span>{project.closure ? project.closure.demobilizationStatus : "Pre-Handover"}</span>
-              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
         </div>
+      </div>
+
+      {/* Project Bill of Quantities (BOQ) & Resource Cost Breakdown Table */}
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800 gap-3">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+              <Calculator className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                Bill of Quantities (BOQ) &amp; Resource Costing
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Itemized Billable Quantities, Rates, Labor, Material, Equipment &amp; Profitability ({boqItemsFormatted.length} line items)
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link
+              href={`/boq-items/new?projectId=${project.id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-2xs transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add BOQ Item</span>
+            </Link>
+            <Link
+              href="/reports/cost-breakdown"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 shadow-2xs transition-colors"
+            >
+              <Calculator className="w-3.5 h-3.5 text-emerald-600" />
+              <span>30-Col Report</span>
+            </Link>
+            <Link
+              href="/boq-items"
+              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline px-2 py-1"
+            >
+              BOQ Hub &rarr;
+            </Link>
+          </div>
+        </div>
+
+        {boqItemsFormatted.length === 0 ? (
+          <div className="p-8 text-center text-gray-500">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center mb-3">
+              <Calculator className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+              No BOQ line items registered for this project yet.
+            </p>
+            <p className="text-xs text-gray-500 mt-1 max-w-md mx-auto">
+              Begin by defining bill of quantities items and allocating dynamic labour, material, and equipment resources.
+            </p>
+            <div className="mt-4">
+              <Link
+                href={`/boq-items/new?projectId=${project.id}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add First BOQ Item</span>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="min-w-full text-xs divide-y divide-gray-100 dark:divide-slate-800">
+              <thead className="bg-gray-50 dark:bg-slate-850 text-gray-600 dark:text-gray-400 uppercase text-[10px] tracking-wider font-semibold">
+                <tr>
+                  <th className="py-2.5 px-3 text-left">Item #</th>
+                  <th className="py-2.5 px-3 text-left">Description &amp; Category</th>
+                  <th className="py-2.5 px-3 text-right">Qty &amp; Unit</th>
+                  <th className="py-2.5 px-3 text-right">Unit Rate (ETB)</th>
+                  <th className="py-2.5 px-3 text-right">Revenue (ETB)</th>
+                  <th className="py-2.5 px-3 text-right">Budget Cost (ETB)</th>
+                  <th className="py-2.5 px-3 text-right">Projected P/L</th>
+                  <th className="py-2.5 px-3 text-center">Status</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                {boqItemsFormatted.map((item) => (
+                  <tr key={item.id} className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                    <td className="py-2.5 px-3">
+                      <span className="font-mono font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded text-[11px]">
+                        {item.itemNumber}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 max-w-xs">
+                      <Link
+                        href={`/boq-items/${item.id}`}
+                        className="font-medium text-gray-900 dark:text-white hover:text-blue-600 truncate block"
+                      >
+                        {item.description}
+                      </Link>
+                      <span className="text-[10px] text-gray-400 block truncate">
+                        {item.categoryCode} - {item.categoryName}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-gray-700 dark:text-gray-300">
+                      {item.quantity.toLocaleString()} {item.unit}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-gray-700 dark:text-gray-300">
+                      {item.unitRate.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono font-bold text-gray-900 dark:text-white">
+                      {item.revenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono text-gray-700 dark:text-gray-300">
+                      {item.budgetCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold">
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${
+                        item.profitLoss >= 0
+                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                      }`}>
+                        {item.profitLoss >= 0 ? "+" : ""}{item.profitLoss.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                        item.status === "PROFIT"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                      }`}>
+                        {item.status === "PROFIT" ? "Profit" : "Loss"}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Link
+                          href={`/boq-items/${item.id}`}
+                          className="p-1 text-gray-400 hover:text-blue-600 rounded"
+                          title="View Item Inspection"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </Link>
+                        <Link
+                          href={`/boq-items/${item.id}/edit`}
+                          className="p-1 text-gray-400 hover:text-emerald-600 rounded"
+                          title="Edit in Resource Breakdown Form"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Main Grid: Commercial Contract & Phase Schedule */}

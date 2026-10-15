@@ -67,6 +67,25 @@ export async function createProject(
       },
     });
 
+    // Seed standard cost categories for project
+    try {
+      const standardCategories = [
+        { code: "A", name: "SUB-STRUCTURE", displayOrder: 1 },
+        { code: "B", name: "SUPER-STRUCTURE", displayOrder: 2 },
+        { code: "C", name: "FINISHING WORKS", displayOrder: 3 },
+        { code: "D", name: "MEP INSTALLATIONS", displayOrder: 4 },
+        { code: "E", name: "EXTERNAL WORKS", displayOrder: 5 },
+      ];
+      await prisma.costCategory.createMany({
+        data: standardCategories.map((c) => ({
+          ...c,
+          projectId: project.id,
+        })),
+      });
+    } catch {
+      // Continue if categories already exist
+    }
+
     await prisma.auditLog.create({
       data: {
         action: "CREATE_PROJECT",

@@ -34,6 +34,7 @@ import {
   Hammer,
   HelpCircle,
   FileSpreadsheet,
+  Calculator,
 } from "lucide-react";
 import {
   NewProjectModal,
@@ -117,6 +118,11 @@ export interface ProjectCardData {
   spentBudget: number;
   retentionHeld: number;
   closureStage: string | null;
+  boqItemsCount: number;
+  boqRevenue: number;
+  boqBudgetCost: number;
+  boqProfitLoss: number;
+  boqMarginPercent: number;
 }
 
 interface ProjectsClientViewProps {
@@ -129,6 +135,9 @@ interface ProjectsClientViewProps {
   totalCriticalTasks: number;
   totalDeployments: number;
   totalSubcontractors: number;
+  totalPortfolioBOQRevenue?: number;
+  totalPortfolioBOQBudget?: number;
+  totalPortfolioBOQProfit?: number;
 }
 
 export function ProjectsClientView({
@@ -141,6 +150,9 @@ export function ProjectsClientView({
   totalCriticalTasks,
   totalDeployments,
   totalSubcontractors,
+  totalPortfolioBOQRevenue = 0,
+  totalPortfolioBOQBudget = 0,
+  totalPortfolioBOQProfit = 0,
 }: ProjectsClientViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
@@ -260,6 +272,11 @@ export function ProjectsClientView({
       "Subcontractors Count",
       "Equipment Deployed",
       "Retention Held 5% (ETB)",
+      "BOQ Items Count",
+      "BOQ Revenue (ETB)",
+      "BOQ Budget Cost (ETB)",
+      "BOQ Profit/Loss (ETB)",
+      "BOQ Gross Margin %",
     ];
 
     const rows = filteredProjects.map((p) => [
@@ -282,6 +299,11 @@ export function ProjectsClientView({
       p.subContractorsCount,
       p.deploymentsCount,
       p.retentionHeld.toFixed(2),
+      p.boqItemsCount,
+      p.boqRevenue.toFixed(2),
+      p.boqBudgetCost.toFixed(2),
+      p.boqProfitLoss.toFixed(2),
+      p.boqMarginPercent.toFixed(1),
     ]);
 
     const csvContent =
@@ -346,8 +368,8 @@ export function ProjectsClientView({
         </div>
       </div>
 
-      {/* 2. Four Executive Portfolio KPIs matching Screen 2 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 2. Five Executive Portfolio KPIs with BOQ Integration */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {/* Total Projects */}
         <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
           <div>
@@ -358,11 +380,43 @@ export function ProjectsClientView({
               {projects.length}
             </div>
             <span className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">
-              {(totalPortfolioValue / 1e6).toFixed(1)}M ETB Value
+              {(totalPortfolioValue / 1e6).toFixed(1)}M ETB Contract
             </span>
           </div>
           <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
             <Building2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* BOQ Revenue & Gross Margin */}
+        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              BOQ Revenue & P/L
+            </span>
+            <div className="mt-1 text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
+              {(totalPortfolioBOQRevenue / 1e6).toFixed(1)}M
+            </div>
+            <span
+              className={`text-[11px] font-medium ${
+                totalPortfolioBOQProfit >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+              }`}
+            >
+              {totalPortfolioBOQProfit >= 0 ? "+" : ""}
+              {(totalPortfolioBOQProfit / 1e6).toFixed(1)}M (
+              {totalPortfolioBOQRevenue > 0
+                ? (
+                    (totalPortfolioBOQProfit / totalPortfolioBOQRevenue) *
+                    100
+                  ).toFixed(1)
+                : 0}
+              %)
+            </span>
+          </div>
+          <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+            <Calculator className="w-5 h-5" />
           </div>
         </div>
 
@@ -373,10 +427,10 @@ export function ProjectsClientView({
               On Track
             </span>
             <div className="mt-1 text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-              {projects.filter((p) => p.status === "ACTIVE" || p.status === "COMPLETED").length || 7}
+              {projects.filter((p) => p.status === "ACTIVE" || p.status === "COMPLETED").length}
             </div>
             <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-              FIDIC Compliant Trajectory
+              FIDIC Trajectory
             </span>
           </div>
           <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
@@ -391,10 +445,10 @@ export function ProjectsClientView({
               At Risk
             </span>
             <div className="mt-1 text-2xl font-black text-amber-600 dark:text-amber-400 font-mono">
-              {projects.filter((p) => p.scheduleVariance < -5 && p.status !== "DELAYED").length || 3}
+              {projects.filter((p) => p.scheduleVariance < -5 && p.status !== "DELAYED").length}
             </div>
             <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-              Variance &lt; -5% Critical
+              Variance &lt; -5%
             </span>
           </div>
           <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
@@ -409,7 +463,7 @@ export function ProjectsClientView({
               Delayed
             </span>
             <div className="mt-1 text-2xl font-black text-rose-600 dark:text-rose-400 font-mono">
-              {projects.filter((p) => p.status === "DELAYED").length || 2}
+              {projects.filter((p) => p.status === "DELAYED").length}
             </div>
             <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
               Pending EOT / Recovery
@@ -742,7 +796,7 @@ export function ProjectsClientView({
                       </div>
 
                       {/* Financial & Resource Metrics Summary Box */}
-                      <div className="grid grid-cols-3 gap-2 mt-4 p-2.5 bg-gray-50 dark:bg-slate-850 rounded-lg text-center text-xs">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 p-2.5 bg-gray-50 dark:bg-slate-850 rounded-lg text-center text-xs">
                         <div>
                           <span className="text-gray-400 text-[10px] block uppercase font-semibold">
                             Contract Budget
@@ -753,6 +807,32 @@ export function ProjectsClientView({
                           {isOverBudget && (
                             <span className="text-[10px] text-amber-600 block">
                               Rev: {(p.primeContract!.revisedValue! / 1e6).toFixed(1)}M
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-gray-400 text-[10px] block uppercase font-semibold">
+                            BOQ & Costing
+                          </span>
+                          {p.boqItemsCount > 0 ? (
+                            <>
+                              <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                {(p.boqRevenue / 1e6).toFixed(1)}M ETB
+                              </span>
+                              <span
+                                className={`text-[10px] block font-bold ${
+                                  p.boqProfitLoss >= 0
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-rose-600 dark:text-rose-400"
+                                }`}
+                              >
+                                {p.boqProfitLoss >= 0 ? "+" : ""}
+                                {p.boqMarginPercent}% ({p.boqItemsCount} Items)
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-gray-400 block mt-1">
+                              0 BOQ Items
                             </span>
                           )}
                         </div>
@@ -777,7 +857,23 @@ export function ProjectsClientView({
 
                     {/* Quick Sub-module Action Links */}
                     <div className="mt-5 pt-3 border-t border-gray-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 text-[11px] font-semibold text-gray-500">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-gray-500">
+                        <Link
+                          href={`/boq-items?project=${p.id}`}
+                          className="hover:text-blue-600 hover:underline text-indigo-600 dark:text-indigo-400 font-bold"
+                          title="Bill of Quantities & Resource Breakdown"
+                        >
+                          BOQ ({p.boqItemsCount})
+                        </Link>
+                        <span>•</span>
+                        <Link
+                          href={`/reports/cost-breakdown-30-col?projectId=${p.id}`}
+                          className="hover:text-emerald-700 hover:underline text-emerald-600 dark:text-emerald-400 font-bold"
+                          title="Standard 30-Column Cost Breakdown Schedule"
+                        >
+                          30-Col Report
+                        </Link>
+                        <span>•</span>
                         <Link
                           href={`/projects/${p.id}/phases`}
                           className="hover:text-blue-600 hover:underline"
@@ -845,6 +941,7 @@ export function ProjectsClientView({
                       <th className="py-3 px-4 text-left font-bold">Project Manager</th>
                       <th className="py-3 px-4 text-left font-bold">Status</th>
                       <th className="py-3 px-4 text-right font-bold">Allocated Budget</th>
+                      <th className="py-3 px-4 text-right font-bold">BOQ Revenue & P/L</th>
                       <th className="py-3 px-4 text-center font-bold">Physical Progress</th>
                       <th className="py-3 px-4 text-center font-bold">WBS / Plant</th>
                       <th className="py-3 px-4 text-right font-bold">Actions</th>
@@ -929,6 +1026,32 @@ export function ProjectsClientView({
                             </span>
                           )}
                         </td>
+                        <td className="py-3 px-4 text-right font-mono">
+                          {p.boqItemsCount > 0 ? (
+                            <div>
+                              <span className="font-bold text-gray-900 dark:text-white block">
+                                {(p.boqRevenue / 1e6).toFixed(2)}M ETB
+                              </span>
+                              <div className="flex items-center justify-end gap-1 text-[10px]">
+                                <span
+                                  className={`font-semibold ${
+                                    p.boqProfitLoss >= 0
+                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      : "text-rose-600 dark:text-rose-400"
+                                  }`}
+                                >
+                                  {p.boqProfitLoss >= 0 ? "+" : ""}
+                                  {p.boqMarginPercent}% P/L
+                                </span>
+                                <span className="text-gray-400 font-sans">
+                                  ({p.boqItemsCount})
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-gray-400 text-[11px]">-</span>
+                          )}
+                        </td>
                         <td className="py-3 px-4 text-center">
                           <div className="inline-flex items-center gap-2">
                             <div className="w-16 bg-gray-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
@@ -963,10 +1086,25 @@ export function ProjectsClientView({
                         <td className="py-3 px-4 text-right">
                           <div className="inline-flex items-center gap-1.5">
                             <Link
-                              href={`/projects/${p.id}`}
-                              className="px-3 py-1 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-700 rounded-lg font-bold text-xs shadow-2xs transition-all inline-flex items-center gap-1"
+                              href={`/boq-items?project=${p.id}`}
+                              className="px-2 py-1 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded font-semibold text-[11px] transition-colors"
+                              title="Open Project BOQ & Cost Breakdown"
                             >
-                              <span>View</span>
+                              BOQ
+                            </Link>
+                            <Link
+                              href={`/reports/cost-breakdown-30-col?projectId=${p.id}`}
+                              className="px-2 py-1 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded font-semibold text-[11px] transition-colors"
+                              title="Standard 30-Column Cost Breakdown Schedule"
+                            >
+                              30-Col
+                            </Link>
+                            <Link
+                              href={`/projects/${p.id}`}
+                              className="px-2.5 py-1 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-700 rounded-lg font-bold text-xs shadow-2xs transition-all inline-flex items-center gap-0.5"
+                            >
+                              <span>360°</span>
+                              <ChevronRight className="w-3 h-3" />
                             </Link>
                           </div>
                         </td>
@@ -1165,6 +1303,8 @@ export function ProjectsClientView({
                     <th className="py-3 px-4 text-right font-bold">Base Contract Value</th>
                     <th className="py-3 px-4 text-right font-bold">Approved Variations</th>
                     <th className="py-3 px-4 text-right font-bold">Revised Total Value</th>
+                    <th className="py-3 px-4 text-right font-bold">BOQ Revenue</th>
+                    <th className="py-3 px-4 text-right font-bold">BOQ Profit/Loss</th>
                     <th className="py-3 px-4 text-right font-bold">Retention Held (5%)</th>
                     <th className="py-3 px-4 text-center font-bold">Financial Status</th>
                     <th className="py-3 px-4 text-right font-bold">Manage</th>
@@ -1218,6 +1358,37 @@ export function ProjectsClientView({
                           })}{" "}
                           ETB
                         </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                          {p.boqItemsCount > 0 ? (
+                            <span>
+                              {p.boqRevenue.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })}{" "}
+                              ETB
+                            </span>
+                          ) : (
+                            <span className="text-gray-400 font-normal">0.00 ETB</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold">
+                          {p.boqItemsCount > 0 ? (
+                            <span
+                              className={
+                                p.boqProfitLoss >= 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
+                              }
+                            >
+                              {p.boqProfitLoss >= 0 ? "+" : ""}
+                              {p.boqProfitLoss.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })}{" "}
+                              ETB ({p.boqMarginPercent}%)
+                            </span>
+                          ) : (
+                            <span className="text-gray-400 font-normal">-</span>
+                          )}
+                        </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
                           {retention.toLocaleString(undefined, {
                             minimumFractionDigits: 2,
@@ -1238,12 +1409,21 @@ export function ProjectsClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <Link
-                            href={`/projects/${p.id}/subcontractors`}
-                            className="text-blue-600 dark:text-blue-400 hover:underline font-bold text-xs"
-                          >
-                            IPCs &rarr;
-                          </Link>
+                          <div className="inline-flex items-center gap-1.5">
+                            <Link
+                              href={`/boq-items?project=${p.id}`}
+                              className="text-indigo-600 dark:text-indigo-400 hover:underline font-bold text-xs"
+                            >
+                              BOQ
+                            </Link>
+                            <span>•</span>
+                            <Link
+                              href={`/projects/${p.id}/subcontractors`}
+                              className="text-blue-600 dark:text-blue-400 hover:underline font-bold text-xs"
+                            >
+                              IPCs &rarr;
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1276,6 +1456,25 @@ export function ProjectsClientView({
                         .reduce((s, p) => s + (p.primeContract?.revisedValue || p.budget), 0)
                         .toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
                       ETB
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono text-indigo-600 dark:text-indigo-400">
+                      {filteredProjects
+                        .reduce((s, p) => s + p.boqRevenue, 0)
+                        .toLocaleString(undefined, { minimumFractionDigits: 2 })}{" "}
+                      ETB
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono">
+                      {(() => {
+                        const totRev = filteredProjects.reduce((s, p) => s + p.boqRevenue, 0);
+                        const totProf = filteredProjects.reduce((s, p) => s + p.boqProfitLoss, 0);
+                        const pct = totRev > 0 ? ((totProf / totRev) * 100).toFixed(1) : "0.0";
+                        return (
+                          <span className={totProf >= 0 ? "text-emerald-600" : "text-rose-600"}>
+                            {totProf >= 0 ? "+" : ""}
+                            {totProf.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB ({pct}%)
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-3 px-4 text-right font-mono text-amber-600">
                       {filteredProjects
