@@ -153,6 +153,9 @@ model Project {
   siteInstructions            SiteInstruction[]
   subcontractAgreements       SubcontractAgreement[]
   disposalRecords             DisposalRecord[]
+  costCategories              CostCategory[]
+  boqItems                    BoqItem[]
+  actualCosts                 ActualCost[]
 }
 
 model ProjectPhase {
@@ -4644,6 +4647,134 @@ model SalaryGradeScale {
 
   @@index([gradeCode])
 }
+
+// ==========================================
+// ENGINEERING MODULE: BOQ, COST CATEGORIES, RESOURCES & ACTUAL COSTS
+// ==========================================
+model CostCategory {
+  id           String    @id @default(uuid())
+  code         String    // e.g. "A", "B", "C"
+  name         String    // e.g. "SUB-STRUCTURE", "SUPER-STRUCTURE"
+  description  String?
+  displayOrder Int       @default(0)
+
+  projectId    String?
+  project      Project?  @relation(fields: [projectId], references: [id])
+  boqItems     BoqItem[]
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([projectId])
+}
+
+model BoqItem {
+  id               String              @id @default(uuid())
+  itemNumber       String              // e.g. "1", "1.1", "2.1"
+  description      String
+  unit             String              // e.g. "m2", "m3", "kg", "pcs", "LS", "m", "liter", "roll", "ton"
+  quantity         Decimal             @default(0) @db.Decimal(15, 4)
+  unitRate         Decimal             @default(0) @db.Decimal(15, 2)
+  revenueAmount    Decimal             @default(0) @db.Decimal(15, 2)
+  durationDays     Int?                @default(0)
+  plannedStartDate DateTime?
+  plannedEndDate   DateTime?
+  displayOrder     Int                 @default(0)
+  isParent         Boolean             @default(false)
+  status           String              @default("pending") // pending, in_progress, completed
+
+  projectId        String
+  project          Project             @relation(fields: [projectId], references: [id])
+
+  costCategoryId   String?
+  costCategory     CostCategory?       @relation(fields: [costCategoryId], references: [id])
+
+  parentId         String?
+  parent           BoqItem?            @relation("BoqHierarchy", fields: [parentId], references: [id])
+  children         BoqItem[]           @relation("BoqHierarchy")
+
+  laborResources     LaborResource[]
+  materialResources  MaterialResource[]
+  equipmentResources EquipmentResource[]
+  actualCosts        ActualCost[]
+
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([projectId])
+  @@index([costCategoryId])
+  @@index([itemNumber])
+}
+
+model LaborResource {
+  id              String   @id @default(uuid())
+  boqItemId       String
+  boqItem         BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  tradeName       String
+  numberOfWorkers Decimal  @default(1) @db.Decimal(10, 2)
+  totalHours      Decimal  @default(8) @db.Decimal(10, 2)
+  wagePerDay      Decimal  @default(0) @db.Decimal(12, 2)
+  amount          Decimal  @default(0) @db.Decimal(15, 2)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([boqItemId])
+}
+
+model MaterialResource {
+  id          String   @id @default(uuid())
+  boqItemId   String
+  boqItem     BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  description String
+  unit        String   @default("pcs")
+  quantity    Decimal  @default(1) @db.Decimal(15, 4)
+  unitRate    Decimal  @default(0) @db.Decimal(15, 2)
+  amount      Decimal  @default(0) @db.Decimal(15, 2)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([boqItemId])
+}
+
+model EquipmentResource {
+  id            String   @id @default(uuid())
+  boqItemId     String
+  boqItem       BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  description   String
+  durationDays  Decimal  @default(1) @db.Decimal(10, 2)
+  numberOfUnits Decimal  @default(1) @db.Decimal(10, 2)
+  totalHours    Decimal  @default(8) @db.Decimal(10, 2)
+  ratePerHour   Decimal  @default(0) @db.Decimal(15, 2)
+  amount        Decimal  @default(0) @db.Decimal(15, 2)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([boqItemId])
+}
+
+model ActualCost {
+  id            String    @id @default(uuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id])
+  boqItemId     String?
+  boqItem       BoqItem?  @relation(fields: [boqItemId], references: [id])
+  costType      String    // labor, material, equipment, other
+  description   String
+  amount        Decimal   @db.Decimal(15, 2)
+  costDate      DateTime  @default(now())
+  vendor        String?
+  invoiceNumber String?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([boqItemId])
+}
+
 
 
 

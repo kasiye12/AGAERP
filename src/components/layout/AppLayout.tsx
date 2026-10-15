@@ -77,6 +77,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Enterprise Reports', href: '/reports', icon: FileText, amharic: 'አጠቃላይ ሪፖርቶች' },
       { name: 'Smart List Reports', href: '/reports/smart-list', icon: LayoutGrid, amharic: 'ዘመናዊ የሪፖርት ዝርዝር', badge: 'Axolon' },
       { name: 'Scheduled Reports', href: '/reports/scheduled', icon: Calendar, amharic: 'የታቀዱ ሪፖርቶች', badge: 'Cron' },
+      { name: '30-Col Cost Breakdown', href: '/reports/cost-breakdown', icon: Calculator, amharic: 'የዋጋና ወጪ ትንተና ሪፖርት', badge: '30-Col' },
       { name: 'Help & User Guide', href: '/help', icon: HelpCircle, amharic: 'የአጠቃቀም መመሪያ' },
     ]
   },
@@ -85,7 +86,7 @@ const navigationGroups: NavGroupDef[] = [
     icon: HardHat,
     items: [
       { name: 'Projects Directory', href: '/projects', icon: HardHat, amharic: 'የፕሮጀክቶች መዝገብ' },
-      { name: 'BOQ & 30-Col Cost Breakdown', href: '/reports/cost-breakdown', icon: Calculator, badge: 'BOQ', amharic: 'የዋጋና ወጪ ትንተና ሪፖርት' },
+      { name: 'BOQ & Costing', href: '/boq-items', icon: Calculator, badge: 'BOQ', amharic: 'የዋጋ ዝርዝር እና ወጪ ትንተና' },
       { name: 'Joint Measurements & Take-Off', href: '/projects/measurements', icon: Scale, badge: 'MS-01', amharic: 'የጋራ ልኬት እና ቴክኦፍ ሰነድ' },
       { name: 'Site Daily Diary', href: '/projects/diary', icon: ClipboardCheck, badge: 'OF-028', amharic: 'የሳይት ዕለታዊ ማስታወሻ' },
       { name: 'Site Instructions (SI)', href: '/projects/instructions', icon: FileCheck2, badge: 'SI-01', amharic: 'የሳይት ትዕዛዝ መዝገብ' },
