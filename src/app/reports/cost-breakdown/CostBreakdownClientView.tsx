@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
 import {
   FileSpreadsheet,
   FileText,
@@ -50,6 +51,7 @@ interface ProjectOption {
   id: string;
   name: string;
   code: string;
+  boqItemsCount?: number;
 }
 
 interface CostBreakdownClientViewProps {
@@ -69,6 +71,17 @@ interface CostBreakdownClientViewProps {
   } | null;
   defaultProjectId?: string;
   defaultProjectName?: string;
+  selectedProjectId?: string;
+  selectedProjectName?: string;
+  targetProject?: {
+    id: string;
+    name: string;
+    code: string;
+    budget: number;
+    status: string;
+    boqItemsCount: number;
+  } | null;
+  isDemo?: boolean;
 }
 
 type ViewPreset = "all" | "labour" | "material" | "equipment" | "summary";
@@ -79,26 +92,60 @@ export function CostBreakdownClientView({
   companySetting,
   defaultProjectId,
   defaultProjectName,
+  selectedProjectId,
+  selectedProjectName,
+  targetProject,
+  isDemo = false,
 }: CostBreakdownClientViewProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+
   // Master Category Data State
   const [categories, setCategories] = useState<CategoryGroup[]>(
-    initialCategories && initialCategories.length > 0
-      ? initialCategories
-      : CANONICAL_CATEGORIES
+    initialCategories || (isDemo ? CANONICAL_CATEGORIES : [])
   );
+
+  // Synchronize state when initialCategories changes from server re-fetch
+  useEffect(() => {
+    if (initialCategories) {
+      setCategories(initialCategories);
+    }
+  }, [initialCategories]);
+
+  // Active Project ID for selector
+  const [activeProjectId, setActiveProjectId] = useState<string>(
+    selectedProjectId || defaultProjectId || (targetProject ? targetProject.id : "all")
+  );
+
+  useEffect(() => {
+    if (selectedProjectId) {
+      setActiveProjectId(selectedProjectId);
+      setSelectedCategory("All categories");
+    }
+  }, [selectedProjectId]);
 
   // Preset Views: all, labour, material, equipment, summary
   const [activePreset, setActivePreset] = useState<ViewPreset>("all");
 
   // Filter States
-  const [selectedProject, setSelectedProject] = useState<string>(
-    defaultProjectName || "All Projects"
-  );
   const [selectedCategory, setSelectedCategory] = useState<string>("All categories");
   const [selectedStatus, setSelectedStatus] = useState<string>("All");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
+
+  // Handle switching projects: navigates to update server data
+  const handleProjectChange = (newId: string) => {
+    setActiveProjectId(newId);
+    setSelectedCategory("All categories");
+    if (newId === "demo") {
+      router.push(`${pathname}?demo=true`);
+    } else if (newId === "all") {
+      router.push(`${pathname}?projectId=all`);
+    } else {
+      router.push(`${pathname}?projectId=${newId}`);
+    }
+  };
 
   // Drawer inspection state
   const [selectedItem, setSelectedItem] = useState<CostBreakdownLineItem | null>(null);
@@ -172,12 +219,9 @@ export function CostBreakdownClientView({
       .map((group) => {
         // Category filter check
         if (selectedCategory !== "All categories") {
-          if (selectedCategory === "Uncategorized" && group.id !== "uncategorized")
+          if (group.title !== selectedCategory && group.id !== selectedCategory) {
             return null;
-          if (selectedCategory === "A. SUB-STRUCTURE" && group.id !== "substructure")
-            return null;
-          if (selectedCategory === "B. SUPER-STRUCTURE" && group.id !== "superstructure")
-            return null;
+          }
         }
 
         // Filter items within group
@@ -214,13 +258,6 @@ export function CostBreakdownClientView({
             }
           }
 
-          // Project filter
-          if (selectedProject !== "All Projects") {
-            if (item.projectName && item.projectName !== selectedProject) {
-              return false;
-            }
-          }
-
           // Date Range
           if (startDate && item.startDate) {
             if (new Date(item.startDate) < new Date(startDate)) return false;
@@ -234,7 +271,7 @@ export function CostBreakdownClientView({
 
         if (
           matchingItems.length === 0 &&
-          (searchQuery.trim() || selectedStatus !== "All" || selectedProject !== "All Projects")
+          (searchQuery.trim() || selectedStatus !== "All" || selectedCategory !== "All categories")
         ) {
           return null;
         }
@@ -254,7 +291,7 @@ export function CostBreakdownClientView({
         };
       })
       .filter(Boolean) as CategoryGroup[];
-  }, [categories, selectedProject, selectedCategory, selectedStatus, searchQuery, startDate, endDate]);
+  }, [categories, activeProjectId, selectedCategory, selectedStatus, searchQuery, startDate, endDate]);
 
   // Overall Summary
   const summary: CostBreakdownSummary = useMemo(() => {
@@ -371,7 +408,7 @@ export function CostBreakdownClientView({
             </td>
           </tr>
           <tr style="background-color: #f1f5f9; color: #334155; font-size: 10pt; font-weight: bold;">
-            <td colspan="8" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Project: <span style="color: #1e40af;">${selectedProject}</span></td>
+            <td colspan="8" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Project: <span style="color: #1e40af;">${targetProject ? `${targetProject.code} - ${targetProject.name}` : (selectedProjectName || (projects.find(p => p.id === activeProjectId)?.name) || "All Projects")}</span></td>
             <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Export Date: <span style="color: #1e40af;">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span></td>
             <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Currency: <span style="color: #166534;">Ethiopian Birr (ETB)</span></td>
             <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Active Matrix: <span style="color: #1e40af;">${activePreset.toUpperCase()} (${summary.itemCount} Items)</span></td>
@@ -612,24 +649,31 @@ export function CostBreakdownClientView({
 
         {/* Action Buttons: BOQ Register, New Item, Excel, PDF, Print */}
         <div className="flex items-center gap-2 self-start lg:self-center flex-wrap">
+          {targetProject && (
+            <Link
+              href={`/projects/${targetProject.id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 shadow-2xs transition-colors"
+              title="Return to Project Command Hub"
+            >
+              <Building2 className="w-3.5 h-3.5 text-blue-600" />
+              <span>Project Hub ({targetProject.code})</span>
+            </Link>
+          )}
           <Link
-            href="/boq-items"
+            href={targetProject ? `/boq-items?project=${targetProject.id}` : "/boq-items"}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 shadow-2xs transition-colors"
             title="Open BOQ & Costing Management Hub"
           >
             <Calculator className="w-3.5 h-3.5 text-blue-600" />
-            <span>BOQ &amp; Costing Hub</span>
+            <span>BOQ &amp; Costing</span>
           </Link>
-          <button
-            onClick={() => {
-              setEditingItem(null);
-              setIsModalOpen(true);
-            }}
+          <Link
+            href={targetProject ? `/boq-items/new?projectId=${targetProject.id}` : "/boq-items/new"}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>New BOQ Item</span>
-          </button>
+          </Link>
           <button
             onClick={handleExportStyledExcel}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
@@ -696,9 +740,18 @@ export function CostBreakdownClientView({
             </div>
             <div className="text-[11px] text-slate-500 font-mono">
               Project:{" "}
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {selectedProject}
-              </span>
+              {targetProject ? (
+                <Link
+                  href={`/projects/${targetProject.id}`}
+                  className="font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  [{targetProject.code}] {targetProject.name}
+                </Link>
+              ) : (
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {selectedProjectName || "All Projects Portfolio"}
+                </span>
+              )}
             </div>
             <div className="text-[11px] text-slate-500 font-mono">
               Date:{" "}
@@ -791,25 +844,21 @@ export function CostBreakdownClientView({
               Project
             </label>
             <select
-              value={selectedProject}
-              onChange={(e) => setSelectedProject(e.target.value)}
+              value={activeProjectId}
+              onChange={(e) => handleProjectChange(e.target.value)}
               className="w-full text-xs font-medium bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="All Projects">All Projects</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.name}>
-                  {p.name}
-                </option>
-              ))}
-              {projects.length === 0 && (
-                <>
-                  <option value="Addis Ababa Corridor Development – Megenagna Bus & Taxi Terminal">
-                    Addis Ababa Corridor Development – Megenagna
+              <optgroup label="Active Projects">
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    [{p.code}] {p.name} {p.boqItemsCount !== undefined ? `(${p.boqItemsCount} items)` : ""}
                   </option>
-                  <option value="Awash Bridge Construction">Awash Bridge Construction</option>
-                  <option value="Bole Lemi Industrial Park Phase II">Bole Lemi Industrial Park</option>
-                </>
-              )}
+                ))}
+              </optgroup>
+              <optgroup label="Portfolio & Templates">
+                <option value="all">All Projects Portfolio</option>
+                <option value="demo">Demo Template (Sample Road Project)</option>
+              </optgroup>
             </select>
           </div>
 
@@ -824,9 +873,11 @@ export function CostBreakdownClientView({
               className="w-full text-xs font-medium bg-slate-50 dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="All categories">All categories</option>
-              <option value="Uncategorized">Uncategorized</option>
-              <option value="A. SUB-STRUCTURE">A. SUB-STRUCTURE</option>
-              <option value="B. SUPER-STRUCTURE">B. SUPER-STRUCTURE</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.title}>
+                  {cat.title}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -1082,6 +1133,52 @@ export function CostBreakdownClientView({
 
             {/* TABLE BODY */}
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {filteredGroups.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={
+                      10 +
+                      (showLabour ? 5 : 0) +
+                      (showMaterial ? 4 : 0) +
+                      (showEquipment ? 6 : 0) +
+                      (showSummary ? 4 : 0)
+                    }
+                    className="py-16 px-4 text-center text-slate-500"
+                  >
+                    <div className="max-w-md mx-auto space-y-3">
+                      <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center mx-auto">
+                        <Calculator className="w-6 h-6" />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        No BOQ Rate Analysis Items Recorded
+                      </h4>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        {targetProject
+                          ? `Project "${targetProject.code} - ${targetProject.name}" currently has no BOQ line items with labor, material, and equipment resource breakdowns.`
+                          : "No BOQ items match your active project or filter settings."}
+                      </p>
+                      {targetProject && (
+                        <div className="pt-2 flex items-center justify-center gap-2">
+                          <Link
+                            href={`/boq-items/new?projectId=${targetProject.id}`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Add First BOQ Item for {targetProject.code}</span>
+                          </Link>
+                          <Link
+                            href={`/projects/${targetProject.id}`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium hover:bg-slate-50 transition-colors"
+                          >
+                            <Building2 className="w-4 h-4" />
+                            <span>Return to Project Hub</span>
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
               {filteredGroups.map((group) => (
                 <React.Fragment key={group.id}>
                   {/* CATEGORY BAND BANNER */}

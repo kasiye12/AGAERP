@@ -165,9 +165,17 @@ export default function BoqItemsClientView({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <Link
-            href="/boq-items/new"
+            href={selectedProject !== "all" ? `/reports/cost-breakdown-30-col?projectId=${selectedProject}` : "/reports/cost-breakdown-30-col"}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 font-semibold text-xs shadow-xs transition-colors"
+            title="View 30-Column Engineering Cost Rate Analysis Sheet"
+          >
+            <Calculator className="w-4 h-4 text-emerald-600" />
+            <span>30-Col Cost Breakdown</span>
+          </Link>
+          <Link
+            href={selectedProject !== "all" ? `/boq-items/new?projectId=${selectedProject}` : "/boq-items/new"}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm shadow-sm transition-colors"
           >
             <Plus className="w-4 h-4" />
@@ -411,6 +419,13 @@ export default function BoqItemsClientView({
                           title="View Details"
                         >
                           <Eye className="w-4 h-4" />
+                        </Link>
+                        <Link
+                          href={`/reports/cost-breakdown-30-col?projectId=${item.projectId}`}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          title="View in 30-Column Cost Breakdown Report"
+                        >
+                          <Calculator className="w-4 h-4" />
                         </Link>
                         <Link
                           href={`/boq-items/${item.id}/edit`}

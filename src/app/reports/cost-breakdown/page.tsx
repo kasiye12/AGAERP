@@ -17,78 +17,148 @@ export const metadata = {
     "Engineering Standard 30-Column BOQ Rate vs Labour, Material & Equipment Resource Breakdown with Profitability Analysis",
 };
 
+interface CostBreakdownPageProps {
+  searchParams?: Promise<{
+    projectId?: string;
+    project?: string;
+    demo?: string;
+  }>;
+}
+
 export default async function CostBreakdownPage({
   searchParams,
-}: {
-  searchParams?: Promise<{ projectId?: string; project?: string }>;
-}) {
+}: CostBreakdownPageProps) {
   const resolvedParams = searchParams ? await searchParams : {};
-  const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
+  const requestedParam = resolvedParams.projectId || resolvedParams.project;
+  const isDemo = resolvedParams.demo === "true";
 
-  const [projects, companySetting, boqItemsRaw] = await Promise.all([
+  // 1. Fetch all projects with BOQ items count
+  const [projects, companySetting] = await Promise.all([
     prisma.project.findMany({
       select: {
         id: true,
         name: true,
         code: true,
+        status: true,
+        budget: true,
+        _count: { select: { boqItems: true } },
       },
-      orderBy: { name: "asc" },
+      orderBy: [{ code: "asc" }, { name: "asc" }],
     }),
     prisma.companySetting.findUnique({
       where: { id: "default" },
     }),
+  ]);
+
+  // 2. If demo mode explicitly requested, serve canonical benchmark
+  if (isDemo) {
+    return (
+      <CostBreakdownClientView
+        initialCategories={CANONICAL_CATEGORIES}
+        projects={projects.map((p) => ({
+          id: p.id,
+          name: p.name,
+          code: p.code,
+          boqItemsCount: p._count.boqItems,
+        }))}
+        companySetting={companySetting}
+        selectedProjectId="demo"
+        selectedProjectName="Sample Road Construction Benchmark (Demo Template)"
+        isDemo={true}
+      />
+    );
+  }
+
+  // 3. Resolve active project
+  let targetProject = requestedParam && requestedParam !== "all"
+    ? projects.find(
+        (p) =>
+          p.id === requestedParam ||
+          p.code.toLowerCase() === requestedParam.toLowerCase() ||
+          p.name.toLowerCase() === requestedParam.toLowerCase()
+      ) || null
+    : null;
+
+  // If no project specified in URL, auto-select the first project that has BOQ items, or the first project
+  if (!requestedParam && projects.length > 0) {
+    const projectWithItems = projects.find((p) => p._count.boqItems > 0);
+    targetProject = projectWithItems || projects[0];
+  }
+
+  // 4. Query real database BOQ items
+  // If specific project selected, strictly load that project; if 'all', load all projects
+  const boqWhere = targetProject ? { projectId: targetProject.id } : undefined;
+
+  const [boqItemsRaw, projectCostCategories] = await Promise.all([
     prisma.boqItem.findMany({
+      where: boqWhere,
       include: {
         project: { select: { id: true, name: true, code: true } },
-        costCategory: { select: { id: true, code: true, name: true } },
+        costCategory: { select: { id: true, code: true, name: true, displayOrder: true } },
         laborResources: { orderBy: { createdAt: "asc" } },
         materialResources: { orderBy: { createdAt: "asc" } },
         equipmentResources: { orderBy: { createdAt: "asc" } },
       },
-      orderBy: [{ displayOrder: "asc" }, { itemNumber: "asc" }],
+      orderBy: [
+        { costCategory: { displayOrder: "asc" } },
+        { displayOrder: "asc" },
+        { itemNumber: "asc" },
+      ],
+    }),
+    prisma.costCategory.findMany({
+      where: targetProject ? { projectId: targetProject.id } : undefined,
+      orderBy: { displayOrder: "asc" },
     }),
   ]);
 
-  // Convert database BOQ items into 30-column line items
+  // 5. Transform real database items into 30-column format
   const dbLineItems: CostBreakdownLineItem[] = boqItemsRaw.map((item) => {
-    const quantity = Number(item.quantity);
-    const unitRate = Number(item.unitRate);
-    const revenue = Number(item.revenueAmount) || quantity * unitRate;
+    const quantity = Number(item.quantity || 0);
+    const unitRate = Number(item.unitRate || 0);
+    const revenue = Number(item.revenueAmount || 0) || quantity * unitRate;
 
-    const labour = item.laborResources.map((l) => ({
-      trade: l.tradeName,
-      no: Number(l.numberOfWorkers),
-      hours: Number(l.totalHours),
-      wage: Number(l.wagePerDay),
-      amount: calculateLaborAmount(
-        Number(l.numberOfWorkers),
-        Number(l.totalHours),
-        Number(l.wagePerDay)
-      ),
-    }));
+    const labour = item.laborResources.map((l) => {
+      const workers = Number(l.numberOfWorkers || 1);
+      const hours = Number(l.totalHours || 8);
+      const wage = Number(l.wagePerDay || 0);
+      const amount = Number(l.amount || 0) || calculateLaborAmount(workers, hours, wage);
+      return {
+        trade: l.tradeName,
+        no: workers,
+        hours,
+        wage,
+        amount,
+      };
+    });
 
-    const material = item.materialResources.map((m) => ({
-      desc: m.description,
-      unit: m.unit,
-      qty: Number(m.quantity),
-      rate: Number(m.unitRate),
-      amount: calculateMaterialAmount(
-        Number(m.quantity),
-        Number(m.unitRate)
-      ),
-    }));
+    const material = item.materialResources.map((m) => {
+      const qty = Number(m.quantity || 0);
+      const rate = Number(m.unitRate || 0);
+      const amount = Number(m.amount || 0) || calculateMaterialAmount(qty, rate);
+      return {
+        desc: m.description,
+        unit: m.unit,
+        qty,
+        rate,
+        amount,
+      };
+    });
 
-    const equipment = item.equipmentResources.map((e) => ({
-      desc: e.description,
-      days: Number(e.durationDays),
-      no: Number(e.numberOfUnits),
-      hours: Number(e.totalHours),
-      rate: Number(e.ratePerHour),
-      amount: calculateEquipmentAmount(
-        Number(e.totalHours),
-        Number(e.ratePerHour)
-      ),
-    }));
+    const equipment = item.equipmentResources.map((e) => {
+      const days = Number(e.durationDays || 1);
+      const no = Number(e.numberOfUnits || 1);
+      const hours = Number(e.totalHours || 8);
+      const rate = Number(e.ratePerHour || 0);
+      const amount = Number(e.amount || 0) || calculateEquipmentAmount(hours, rate);
+      return {
+        desc: e.description,
+        days,
+        no,
+        hours,
+        rate,
+        amount,
+      };
+    });
 
     const totalLabor = labour.reduce((sum, l) => sum + (l.amount || 0), 0);
     const totalMaterial = material.reduce((sum, m) => sum + (m.amount || 0), 0);
@@ -101,7 +171,7 @@ export default async function CostBreakdownPage({
 
     return {
       id: item.id,
-      category: item.costCategory?.code?.substring(0, 1) || "A",
+      category: item.costCategory?.code || "A",
       itemNo: item.itemNumber,
       description: item.description,
       unit: item.unit,
@@ -127,77 +197,108 @@ export default async function CostBreakdownPage({
     };
   });
 
-  // Resolve requested project if searchParam was provided
-  const matchedProject = requestedProjectId
-    ? projects.find(
-        (p) =>
-          p.id === requestedProjectId ||
-          p.name.toLowerCase() === requestedProjectId.toLowerCase() ||
-          p.code.toLowerCase() === requestedProjectId.toLowerCase()
-      )
-    : null;
+  // 6. Dynamic Category Groups
+  const categoryGroups: CategoryGroup[] = [];
+  const uncategorizedItems: CostBreakdownLineItem[] = [];
+  const catMap = new Map<string, CategoryGroup>();
 
-  // Merge database items into categories, using canonical items as template baselines
-  let initialCategories: CategoryGroup[] = CANONICAL_CATEGORIES;
+  for (const cat of projectCostCategories) {
+    const groupTitle = cat.name.startsWith(cat.code) ? cat.name : `${cat.code}. ${cat.name}`;
+    const group: CategoryGroup = {
+      id: cat.id,
+      title: groupTitle,
+      totalRevenue: 0,
+      totalBudget: 0,
+      totalPl: 0,
+      marginPercent: 0,
+      items: [],
+    };
+    catMap.set(cat.id, group);
+    catMap.set(cat.code.toUpperCase(), group);
+    categoryGroups.push(group);
+  }
 
-  if (dbLineItems.length > 0) {
-    // Clone canonical categories so we don't mutate static reference
-    initialCategories = CANONICAL_CATEGORIES.map((cat) => ({
-      ...cat,
-      items: [...cat.items],
-    }));
+  // Populate items into respective categories
+  for (const item of dbLineItems) {
+    const rawItem = boqItemsRaw.find((b) => b.id === item.id);
+    let matchedGroup: CategoryGroup | undefined;
 
-    for (const dbItem of dbLineItems) {
-      // Find matching group or assign to substructure/superstructure/uncategorized
-      const catCode = dbItem.category?.toUpperCase() || "A";
-      let targetGroupId = "uncategorized";
-      if (catCode.startsWith("A") || catCode.includes("SUB")) {
-        targetGroupId = "substructure";
-      } else if (catCode.startsWith("B") || catCode.includes("SUPER")) {
-        targetGroupId = "superstructure";
-      }
-
-      let group = initialCategories.find((g) => g.id === targetGroupId);
-      if (!group) {
-        group = initialCategories[0];
-      }
-
-      if (group) {
-        const existingIdx = group.items.findIndex(
-          (i) => i.itemNo === dbItem.itemNo || i.id === dbItem.id
-        );
-        if (existingIdx >= 0) {
-          group.items[existingIdx] = dbItem;
-        } else {
-          group.items.unshift(dbItem);
-        }
-      }
+    if (rawItem?.costCategoryId && catMap.has(rawItem.costCategoryId)) {
+      matchedGroup = catMap.get(rawItem.costCategoryId);
+    } else if (item.category && catMap.has(item.category.toUpperCase())) {
+      matchedGroup = catMap.get(item.category.toUpperCase());
     }
 
-    // Recalculate group totals
-    initialCategories = initialCategories.map((group) => {
-      const totalRev = group.items.reduce((sum, i) => sum + i.revenue, 0);
-      const totalBud = group.items.reduce((sum, i) => sum + i.totalBudget, 0);
-      const totalPl = totalRev - totalBud;
-      const marginPercent =
-        totalRev > 0 ? Number(((totalPl / totalRev) * 100).toFixed(1)) : 0;
-      return {
-        ...group,
-        totalRevenue: totalRev,
-        totalBudget: totalBud,
-        totalPl,
-        marginPercent,
-      };
+    if (matchedGroup) {
+      matchedGroup.items.push(item);
+    } else {
+      uncategorizedItems.push(item);
+    }
+  }
+
+  if (uncategorizedItems.length > 0) {
+    categoryGroups.push({
+      id: "uncategorized",
+      title: "Uncategorized & Preliminaries",
+      totalRevenue: 0,
+      totalBudget: 0,
+      totalPl: 0,
+      marginPercent: 0,
+      items: uncategorizedItems,
     });
   }
 
+  // If no categories were configured in database, but items exist, show as General BOQ Items
+  if (categoryGroups.length === 0 && dbLineItems.length > 0) {
+    categoryGroups.push({
+      id: "general",
+      title: "General BOQ Items",
+      totalRevenue: 0,
+      totalBudget: 0,
+      totalPl: 0,
+      marginPercent: 0,
+      items: dbLineItems,
+    });
+  }
+
+  // Calculate totals per category
+  for (const group of categoryGroups) {
+    group.totalRevenue = group.items.reduce((s, i) => s + i.revenue, 0);
+    group.totalBudget = group.items.reduce((s, i) => s + i.totalBudget, 0);
+    group.totalPl = group.totalRevenue - group.totalBudget;
+    group.marginPercent =
+      group.totalRevenue > 0
+        ? Number(((group.totalPl / group.totalRevenue) * 100).toFixed(1))
+        : 0;
+  }
+
+  // Only present populated category groups in the matrix
+  const populatedCategoryGroups = categoryGroups.filter((g) => g.items.length > 0);
+
   return (
     <CostBreakdownClientView
-      initialCategories={initialCategories}
-      projects={projects}
+      initialCategories={populatedCategoryGroups}
+      projects={projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        code: p.code,
+        boqItemsCount: p._count.boqItems,
+      }))}
       companySetting={companySetting}
-      defaultProjectId={matchedProject?.id}
-      defaultProjectName={matchedProject?.name}
+      selectedProjectId={targetProject ? targetProject.id : "all"}
+      selectedProjectName={targetProject ? `${targetProject.code} - ${targetProject.name}` : "All Projects Portfolio"}
+      targetProject={
+        targetProject
+          ? {
+              id: targetProject.id,
+              name: targetProject.name,
+              code: targetProject.code,
+              budget: Number(targetProject.budget || 0),
+              status: targetProject.status,
+              boqItemsCount: targetProject._count.boqItems,
+            }
+          : null
+      }
     />
   );
 }
