@@ -94,13 +94,15 @@ interface SiteDiaryItem {
 export default function SiteDiaryClientView({
   diaries,
   projects,
+  initialProjectId,
 }: {
   diaries: SiteDiaryItem[];
   projects: ProjectOption[];
+  initialProjectId?: string;
 }) {
   const [activeTab, setActiveTab] = useState<"register" | "rain" | "fleet" | "manpower">("register");
   const [searchQuery, setSearchQuery] = useState("");
-  const [projectFilter, setProjectFilter] = useState("ALL");
+  const [projectFilter, setProjectFilter] = useState(initialProjectId || "ALL");
   const [weatherFilter, setWeatherFilter] = useState("ALL");
 
   const [showNewModal, setShowNewModal] = useState(false);

@@ -875,6 +875,22 @@ export function ProjectsClientView({
                         </Link>
                         <span>•</span>
                         <Link
+                          href={`/actual-costs?projectId=${p.id}`}
+                          className="hover:text-indigo-700 hover:underline text-indigo-600 dark:text-indigo-400 font-bold"
+                          title="Track Actual Expenditures & Invoices"
+                        >
+                          Actuals
+                        </Link>
+                        <span>•</span>
+                        <Link
+                          href={`/actual-costs/variance?projectId=${p.id}`}
+                          className="hover:text-rose-700 hover:underline text-rose-600 dark:text-rose-400 font-bold"
+                          title="Budget vs Actual Variance Analysis"
+                        >
+                          Variance
+                        </Link>
+                        <span>•</span>
+                        <Link
                           href={`/projects/${p.id}/phases`}
                           className="hover:text-blue-600 hover:underline"
                           title="Work Breakdown Structure & Critical Path"
@@ -1098,6 +1114,20 @@ export function ProjectsClientView({
                               title="Standard 30-Column Cost Breakdown Schedule"
                             >
                               30-Col
+                            </Link>
+                            <Link
+                              href={`/actual-costs?projectId=${p.id}`}
+                              className="px-2 py-1 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded font-semibold text-[11px] transition-colors"
+                              title="Track Actual Expenditures & Invoices"
+                            >
+                              Actuals
+                            </Link>
+                            <Link
+                              href={`/actual-costs/variance?projectId=${p.id}`}
+                              className="px-2 py-1 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded font-semibold text-[11px] transition-colors"
+                              title="Budget vs Actual Variance Analysis"
+                            >
+                              Variance
                             </Link>
                             <Link
                               href={`/projects/${p.id}`}

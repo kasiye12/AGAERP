@@ -42,16 +42,20 @@ export function MeasurementClientView({
   sheets,
   projects,
   subcontractors,
+  initialProjectId,
 }: {
   sheets: any[];
   projects: ProjectOption[];
   subcontractors: SubcontractorOption[];
+  initialProjectId?: string;
 }) {
   const [activeTab, setActiveTab] = useState<
     "all" | "boq_ledger" | "cross_sections" | "protocol"
   >("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("ALL");
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    initialProjectId || "ALL"
+  );
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedUom, setSelectedUom] = useState<string>("ALL");
 

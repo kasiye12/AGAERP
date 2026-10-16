@@ -271,6 +271,22 @@ export default async function ProjectDetailsPage({
             <Calculator className="w-3.5 h-3.5 text-emerald-600" />
             <span>30-Col Report</span>
           </Link>
+          <Link
+            href={`/actual-costs?projectId=${project.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-300 shadow-2xs transition-colors"
+            title="Actual Cost Tracking & Expenditure Journal"
+          >
+            <DollarSign className="w-3.5 h-3.5 text-indigo-600" />
+            <span>Actual Costs</span>
+          </Link>
+          <Link
+            href={`/actual-costs/variance?projectId=${project.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-300 shadow-2xs transition-colors"
+            title="Budget vs Actual Variance Analysis"
+          >
+            <TrendingUp className="w-3.5 h-3.5 text-amber-600" />
+            <span>Cost Variance</span>
+          </Link>
           <EditProjectModal project={project} managers={managers} />
           <DeleteProjectButton
             projectId={project.id}
@@ -497,16 +513,21 @@ export default async function ProjectDetailsPage({
         </div>
       </div>
 
-      {/* Sub-Module Navigation Command Matrix (6 Cards) */}
+      {/* Sub-Module Navigation Command Matrix (12 Unified Operational Modules) */}
       <div className="space-y-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          Integrated Project Operational Command Modules
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            Integrated Project Operational Command Matrix
+          </h2>
+          <span className="text-xs font-mono font-medium text-blue-600 dark:text-blue-400">
+            12 Active Sub-Systems Synchronized
+          </span>
+        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3.5">
           {/* Card 1: BOQ & Costing */}
           <Link
-            href={`/boq-items`}
+            href={`/boq-items?project=${project.id}`}
             className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
@@ -548,68 +569,68 @@ export default async function ProjectDetailsPage({
             </div>
           </Link>
 
-          {/* Card 3: WBS */}
+          {/* Card 3: Actual Costs */}
           <Link
-            href={`/projects/${project.id}/phases`}
+            href={`/actual-costs?projectId=${project.id}`}
             className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-indigo-500 dark:hover:border-indigo-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
               <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-lg text-indigo-600 dark:text-indigo-400 w-fit mb-2.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                <Layers className="w-4 h-4" />
+                <DollarSign className="w-4 h-4" />
               </div>
               <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 transition-colors">
-                WBS &amp; Scheduling
+                Actual Costs
               </h3>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
-                Work breakdown structure, critical path tasks, and CPM milestone tracking.
+                Journalized site expenditures, invoice tracking, and supplier costs.
               </p>
             </div>
             <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-              <span>{project.phases.length} Phases Active</span>
+              <span>Expenditure Journal</span>
               <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
-          {/* Card 4: Subcontractors */}
+          {/* Card 4: Cost Variance */}
           <Link
-            href={`/projects/${project.id}/subcontractors`}
-            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
+            href={`/actual-costs/variance?projectId=${project.id}`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-rose-500 dark:hover:border-rose-500 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div>
-              <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 rounded-lg text-emerald-600 dark:text-emerald-400 w-fit mb-2.5 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+              <div className="p-2 bg-rose-50 dark:bg-rose-950/60 rounded-lg text-rose-600 dark:text-rose-400 w-fit mb-2.5 group-hover:bg-rose-600 group-hover:text-white transition-colors">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-rose-600 transition-colors">
+                Cost Variance
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Budget vs actual variance, category burn rate, and overrun warnings.
+              </p>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <span>Variance Analysis</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 5: Subcontractors */}
+          <Link
+            href={`/projects/${project.id}/subcontractors`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-purple-500 dark:hover:border-purple-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2 bg-purple-50 dark:bg-purple-950/60 rounded-lg text-purple-600 dark:text-purple-400 w-fit mb-2.5 group-hover:bg-purple-600 group-hover:text-white transition-colors">
                 <Users className="w-4 h-4" />
               </div>
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-purple-600 transition-colors">
                 Subcontractors
               </h3>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
-                Specialized trade prequalification, performance ratings, and IPC certificates.
+                Specialized trade agreements, ratings, and IPC certificates.
               </p>
             </div>
-            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-purple-600 dark:text-purple-400">
               <span>{project.subContractors.length} Partners Bound</span>
-              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-
-          {/* Card 5: Site Progress & QA */}
-          <Link
-            href={`/projects/${project.id}/progress`}
-            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between"
-          >
-            <div>
-              <div className="p-2 bg-blue-50 dark:bg-blue-950/60 rounded-lg text-blue-600 dark:text-blue-400 w-fit mb-2.5 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
-                Site Progress &amp; QA
-              </h3>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
-                Daily reports, manpower muster, and ASTM/EBCS material test certifications.
-              </p>
-            </div>
-            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
-              <span>{project.progressReports.length} Reports Logged</span>
               <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
@@ -627,11 +648,143 @@ export default async function ProjectDetailsPage({
                 Handover &amp; Closure
               </h3>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
-                Taking-Over Certificate (TOC), Snag lists, 12M DLP warranty, and retention.
+                Taking-Over Certificate (TOC), Snags, 12M DLP warranty, and retention.
               </p>
             </div>
             <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600 dark:text-amber-400">
               <span>{project.closure ? project.closure.demobilizationStatus : "Pre-Handover"}</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 7: WBS & Scheduling */}
+          <Link
+            href={`/projects/${project.id}/phases`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-indigo-500 dark:hover:border-indigo-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-lg text-indigo-600 dark:text-indigo-400 w-fit mb-2.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                <Layers className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 transition-colors">
+                WBS &amp; Scheduling
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Work breakdown structure, critical path tasks, and CPM milestones.
+              </p>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+              <span>{project.phases.length} Phases Active</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 8: Site Daily Diary */}
+          <Link
+            href={`/projects/diary?projectId=${project.id}`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-sky-500 dark:hover:border-sky-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2 bg-sky-50 dark:bg-sky-950/60 rounded-lg text-sky-600 dark:text-sky-400 w-fit mb-2.5 group-hover:bg-sky-600 group-hover:text-white transition-colors">
+                <ClipboardList className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-sky-600 transition-colors">
+                Site Daily Diary
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Form OF-028: Daily weather logs, rain hours, trade muster, and machinery.
+              </p>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-sky-600 dark:text-sky-400">
+              <span>OF-028 Daily Log</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 9: Site Instructions */}
+          <Link
+            href={`/projects/instructions?projectId=${project.id}`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-amber-500 dark:hover:border-amber-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2 bg-amber-50 dark:bg-amber-950/60 rounded-lg text-amber-600 dark:text-amber-400 w-fit mb-2.5 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                <FileText className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-amber-600 transition-colors">
+                Site Instructions
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Form OF-048: Engineer's orders, technical modifications, and directives.
+              </p>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600 dark:text-amber-400">
+              <span>OF-048 Directives</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 10: Joint Measurements */}
+          <Link
+            href={`/projects/measurements?projectId=${project.id}`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 rounded-lg text-emerald-600 dark:text-emerald-400 w-fit mb-2.5 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                <Scale className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+                Joint Measurements
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Form OF-035: Joint site measurement sheets, take-offs, and verified quantities.
+              </p>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <span>OF-035 Take-Offs</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 11: QA/QC Testing Lab */}
+          <Link
+            href={`/projects/quality?projectId=${project.id}`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-red-500 dark:hover:border-red-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2 bg-red-50 dark:bg-red-950/60 rounded-lg text-red-600 dark:text-red-400 w-fit mb-2.5 group-hover:bg-red-600 group-hover:text-white transition-colors">
+                <HardHat className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-red-600 transition-colors">
+                QA/QC Testing Lab
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                ASTM slump, 7/28-day concrete compressive tests, compaction, and NCRs.
+              </p>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-red-600 dark:text-red-400">
+              <span>ASTM/EBCS Lab</span>
+              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+            </div>
+          </Link>
+
+          {/* Card 12: Site Progress & QA */}
+          <Link
+            href={`/projects/${project.id}/progress`}
+            className="group p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs hover:border-blue-500 dark:hover:border-blue-500 hover:shadow-md transition-all flex flex-col justify-between"
+          >
+            <div>
+              <div className="p-2 bg-blue-50 dark:bg-blue-950/60 rounded-lg text-blue-600 dark:text-blue-400 w-fit mb-2.5 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-blue-600 transition-colors">
+                Site Progress &amp; QA
+              </h3>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                Daily reports, manpower muster, and ASTM/EBCS material test certifications.
+              </p>
+            </div>
+            <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+              <span>{project.progressReports.length} Reports Logged</span>
               <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>

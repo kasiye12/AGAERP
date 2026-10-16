@@ -11,7 +11,17 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function SiteDiaryPage() {
+interface SiteDiaryPageProps {
+  searchParams?: Promise<{
+    projectId?: string;
+    project?: string;
+  }>;
+}
+
+export default async function SiteDiaryPage({ searchParams }: SiteDiaryPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
+
   const [diaries, projects] = await Promise.all([
     prisma.siteDailyDiary.findMany({
       orderBy: { logDate: "desc" },
@@ -94,7 +104,11 @@ export default async function SiteDiaryPage() {
 
   return (
     <div className="flex-1 w-full bg-slate-50 min-h-screen">
-      <SiteDiaryClientView diaries={serializedDiaries} projects={projects} />
+      <SiteDiaryClientView
+        diaries={serializedDiaries}
+        projects={projects}
+        initialProjectId={requestedProjectId}
+      />
     </div>
   );
 }

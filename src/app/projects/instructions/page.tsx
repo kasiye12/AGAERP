@@ -7,11 +7,23 @@ import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function SiteInstructionsPage() {
+interface SiteInstructionsPageProps {
+  searchParams?: Promise<{
+    projectId?: string;
+    project?: string;
+  }>;
+}
+
+export default async function SiteInstructionsPage({
+  searchParams,
+}: SiteInstructionsPageProps) {
   const session = await getServerSession(authOptions);
   if (!session) {
     redirect("/login");
   }
+
+  const resolvedParams = searchParams ? await searchParams : {};
+  const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
 
   const [instructionsRaw, projectsRaw] = await Promise.all([
     prisma.siteInstruction.findMany({
@@ -109,7 +121,11 @@ export default async function SiteInstructionsPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-      <InstructionsClientView instructions={instructions} projects={projects} />
+      <InstructionsClientView
+        instructions={instructions}
+        projects={projects}
+        initialProjectId={requestedProjectId}
+      />
     </div>
   );
 }

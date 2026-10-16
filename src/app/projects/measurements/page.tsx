@@ -4,7 +4,18 @@ import { ProjectOption, SubcontractorOption } from "./MeasurementModals";
 
 export const dynamic = "force-dynamic";
 
-export default async function SiteMeasurementsPage() {
+interface SiteMeasurementsPageProps {
+  searchParams?: Promise<{
+    projectId?: string;
+    project?: string;
+  }>;
+}
+
+export default async function SiteMeasurementsPage({
+  searchParams,
+}: SiteMeasurementsPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
   const [sheetsRaw, projectsRaw, subContractorsRaw] = await Promise.all([
     prisma.siteMeasurementSheet.findMany({
       include: {
@@ -127,6 +138,7 @@ export default async function SiteMeasurementsPage() {
         sheets={sheets}
         projects={projects}
         subcontractors={subcontractors}
+        initialProjectId={requestedProjectId}
       />
     </div>
   );

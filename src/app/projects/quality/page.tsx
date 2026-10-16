@@ -4,7 +4,18 @@ import { ProjectOption } from "./QualityModals";
 
 export const dynamic = "force-dynamic";
 
-export default async function QualityInspectionsPage() {
+interface QualityInspectionsPageProps {
+  searchParams?: Promise<{
+    projectId?: string;
+    project?: string;
+  }>;
+}
+
+export default async function QualityInspectionsPage({
+  searchParams,
+}: QualityInspectionsPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
   const [inspectionsRaw, projectsRaw] = await Promise.all([
     prisma.qualityInspection.findMany({
       include: {
@@ -75,7 +86,11 @@ export default async function QualityInspectionsPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-      <QualityClientView inspections={inspections} projects={projects} />
+      <QualityClientView
+        inspections={inspections}
+        projects={projects}
+        initialProjectId={requestedProjectId}
+      />
     </div>
   );
 }

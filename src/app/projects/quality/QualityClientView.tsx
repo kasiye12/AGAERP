@@ -39,15 +39,19 @@ import {
 export function QualityClientView({
   inspections,
   projects,
+  initialProjectId,
 }: {
   inspections: any[];
   projects: ProjectOption[];
+  initialProjectId?: string;
 }) {
   const [activeTab, setActiveTab] = useState<
     "all" | "concrete" | "compaction" | "ncr"
   >("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("ALL");
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    initialProjectId || "ALL"
+  );
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedResult, setSelectedResult] = useState<string>("ALL");
   const [ncrOnly, setNcrOnly] = useState<boolean>(false);
