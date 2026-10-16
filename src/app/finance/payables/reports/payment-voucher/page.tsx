@@ -53,6 +53,7 @@ export default async function PaymentVoucherReportPage({
       { payeeName: { contains: query, mode: "insensitive" } },
       { payeeTin: { contains: query, mode: "insensitive" } },
       { poNumber: { contains: query, mode: "insensitive" } },
+      { ipcNumber: { contains: query, mode: "insensitive" } },
       { invoiceRef: { contains: query, mode: "insensitive" } },
     ];
   }

@@ -1217,51 +1217,61 @@ export default function SubcontractorsClientView({
             </div>
           </div>
 
-          {/* Quick Filter by Status */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-gray-500">Filter IPCs:</span>
-            <div className="flex items-center gap-1 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl text-xs">
-              <button
-                onClick={() => setIpcStatusFilter("ALL")}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                  ipcStatusFilter === "ALL"
-                    ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-xs"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
-                }`}
-              >
-                All ({allCertificates.length})
-              </button>
-              <button
-                onClick={() => setIpcStatusFilter("PAID")}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                  ipcStatusFilter === "PAID"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
-                }`}
-              >
-                Paid ({allCertificates.filter((c) => c.status === "PAID").length})
-              </button>
-              <button
-                onClick={() => setIpcStatusFilter("APPROVED")}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                  ipcStatusFilter === "APPROVED"
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
-                }`}
-              >
-                Approved ({allCertificates.filter((c) => c.status === "APPROVED").length})
-              </button>
-              <button
-                onClick={() => setIpcStatusFilter("PENDING")}
-                className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                  ipcStatusFilter === "PENDING"
-                    ? "bg-amber-500 text-white shadow-xs"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
-                }`}
-              >
-                Pending ({allCertificates.filter((c) => c.status === "PENDING").length})
-              </button>
+          {/* Quick Filter by Status & Action */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-gray-500">Filter IPCs:</span>
+              <div className="flex items-center gap-1 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl text-xs">
+                <button
+                  onClick={() => setIpcStatusFilter("ALL")}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                    ipcStatusFilter === "ALL"
+                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  All ({allCertificates.length})
+                </button>
+                <button
+                  onClick={() => setIpcStatusFilter("PAID")}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                    ipcStatusFilter === "PAID"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  Paid ({allCertificates.filter((c) => c.status === "PAID").length})
+                </button>
+                <button
+                  onClick={() => setIpcStatusFilter("APPROVED")}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                    ipcStatusFilter === "APPROVED"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  Approved ({allCertificates.filter((c) => c.status === "APPROVED").length})
+                </button>
+                <button
+                  onClick={() => setIpcStatusFilter("PENDING")}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                    ipcStatusFilter === "PENDING"
+                      ? "bg-amber-500 text-white shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  Pending ({allCertificates.filter((c) => c.status === "PENDING").length})
+                </button>
+              </div>
             </div>
+
+            <Link
+              href={`/projects/${project.id}/subcontractors/new-cert`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors self-start sm:self-auto"
+            >
+              <FileSignature className="w-3.5 h-3.5" />
+              <span>+ Generate IPC Valuation</span>
+            </Link>
           </div>
 
           {/* Master IPC Table */}

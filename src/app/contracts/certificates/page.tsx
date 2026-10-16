@@ -8,6 +8,7 @@ export default async function CertificatesPage() {
     prisma.paymentCertificate.findMany({
       include: {
         paymentVoucher: true,
+        items: true,
         subContractor: {
           include: {
             project: {

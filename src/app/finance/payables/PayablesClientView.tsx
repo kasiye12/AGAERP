@@ -658,6 +658,18 @@ export default function PayablesClientView({
                             <div className="text-[10px] text-slate-500 truncate max-w-[130px] mt-0.5">
                               {v.projectName || "General Operations"}
                             </div>
+                            {v.ipcNumber && (
+                              <div className="mt-1">
+                                <Link
+                                  href={`/contracts/certificates`}
+                                  className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-blue-700 hover:text-blue-900 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-900 transition-colors"
+                                  title={`View Subcontractor IPC: ${v.ipcNumber}`}
+                                >
+                                  <FileText className="w-2.5 h-2.5 text-blue-600" />
+                                  <span>{v.ipcNumber}</span>
+                                </Link>
+                              </div>
+                            )}
                             {v.equipmentPaymentCertificates && v.equipmentPaymentCertificates.length > 0 && (
                               <div className="mt-1 space-y-0.5">
                                 {v.equipmentPaymentCertificates.map((epc) => (

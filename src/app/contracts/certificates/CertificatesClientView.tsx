@@ -237,14 +237,24 @@ export function CertificatesClientView({
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               onClick={handleExportCsv}
-              className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 shadow-xs"
+              className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>Export CSV</span>
             </button>
+            {projects.length > 0 && (
+              <Link
+                href={`/projects/${selectedProject !== "ALL" ? selectedProject : projects[0].id}/subcontractors/new-cert`}
+                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-xs hover:shadow-md transition-all flex items-center gap-2"
+                title="Create a multi-item payment certificate based on project BOQ items and prior payment cumulative tracking"
+              >
+                <Calculator className="w-4 h-4" />
+                <span>BOQ Payment Builder</span>
+              </Link>
+            )}
             <button
               onClick={() => setIsNewModalOpen(true)}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>New Interim Certificate (OF-060)</span>
@@ -479,7 +489,14 @@ export function CertificatesClientView({
                               {cert.description}
                             </div>
                             <div className="text-[11px] text-slate-500 font-mono">
-                              {cert.currentQty} {cert.unit} @ ETB {Number(cert.rate).toLocaleString()}
+                              {cert.items && cert.items.length > 0 ? (
+                                <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-950/50 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-900/40">
+                                  <Layers className="w-3 h-3" />
+                                  {cert.items.length} BOQ Line {cert.items.length === 1 ? "Item" : "Items"}
+                                </span>
+                              ) : (
+                                `${cert.currentQty} ${cert.unit} @ ETB ${Number(cert.rate).toLocaleString()}`
+                              )}
                             </div>
                           </td>
 

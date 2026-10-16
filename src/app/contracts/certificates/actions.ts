@@ -384,17 +384,23 @@ export async function deleteIpc(id: string) {
             },
           });
         }
-
-        if (cert.paymentVoucherId) {
-          await tx.paymentVoucher.delete({
-            where: { id: cert.paymentVoucherId },
-          });
-        }
       }
+
+      const voucherIdToDelete = cert.paymentVoucherId;
+
+      await tx.paymentCertificateItem.deleteMany({
+        where: { paymentCertificateId: id },
+      });
 
       await tx.paymentCertificate.delete({
         where: { id },
       });
+
+      if (voucherIdToDelete) {
+        await tx.paymentVoucher.delete({
+          where: { id: voucherIdToDelete },
+        });
+      }
 
       await tx.auditLog.create({
         data: {
