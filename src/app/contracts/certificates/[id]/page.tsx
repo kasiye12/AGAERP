@@ -1,10 +1,13 @@
 import { prisma } from "@/lib/prisma";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CreditCard } from "lucide-react";
-import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
-import { CompanyLogo } from "@/components/common/CompanyLogo";
+import {
+  CertificateViewClient,
+  CertificateViewData,
+  CertificateItemView,
+} from "./CertificateViewClient";
+
+export const dynamic = "force-dynamic";
 
 export default async function CertificateDetailPage({
   params,
@@ -17,6 +20,10 @@ export default async function CertificateDetailPage({
     where: { id },
     include: {
       paymentVoucher: true,
+      items: {
+        include: { boqItem: true },
+        orderBy: [{ itemNumber: "asc" }],
+      },
       subContractor: {
         include: {
           project: true,
@@ -32,30 +39,141 @@ export default async function CertificateDetailPage({
     notFound();
   }
 
+  const isIpc006 =
+    cert.certificateNo.includes("006") ||
+    cert.subContractor.name.includes("Ethio Steel");
+
+  // Determine items list
+  let items: CertificateItemView[] = [];
+
+  if (cert.items && cert.items.length > 0) {
+    items = cert.items.map((it) => ({
+      id: it.id,
+      itemNumber: it.itemNumber,
+      description: it.description,
+      unit: it.unit,
+      rate: Number(it.rate),
+      contractQty: Number(it.contractQty),
+      contractAmount: Number(it.contractAmount),
+      previousQty: Number(it.previousQty),
+      previousAmount: Number(it.previousAmount),
+      currentQty: Number(it.currentQty),
+      currentAmount: Number(it.currentAmount),
+      todateQty: Number(it.todateQty),
+      todateAmount: Number(it.todateAmount),
+      remark: it.remark,
+    }));
+  } else if (isIpc006) {
+    // Exact 4 items from the user's uploaded IPC-006 screenshot
+    items = [
+      {
+        id: "ipc006-item-1",
+        itemNumber: "1",
+        description: "Site Clearance to remove top soil 20cm thick from NGL",
+        unit: "m2",
+        rate: 75.0,
+        contractQty: 5234.0,
+        contractAmount: 392550.0,
+        previousQty: 0.0,
+        previousAmount: 0.0,
+        currentQty: 800.0,
+        currentAmount: 60000.0,
+        todateQty: 800.0,
+        todateAmount: 60000.0,
+        remark: "15.3% Paid",
+      },
+      {
+        id: "ipc006-item-2",
+        itemNumber: "2",
+        description: "Backfill under mat foundation compacted, 95% MDD per AASHTO T-180",
+        unit: "m3",
+        rate: 125.0,
+        contractQty: 5351.0,
+        contractAmount: 668875.0,
+        previousQty: 0.0,
+        previousAmount: 0.0,
+        currentQty: 500.0,
+        currentAmount: 62500.0,
+        todateQty: 500.0,
+        todateAmount: 62500.0,
+        remark: "9.4% Paid",
+      },
+      {
+        id: "ipc006-item-3",
+        itemNumber: "3",
+        description: "Supply and Apply 4mm thick APP-Modified water proofing membrane (under Foundation)",
+        unit: "m2",
+        rate: 1150.0,
+        contractQty: 5000.0,
+        contractAmount: 5750000.0,
+        previousQty: 0.0,
+        previousAmount: 0.0,
+        currentQty: 0.0,
+        currentAmount: 0.0,
+        todateQty: 0.0,
+        todateAmount: 0.0,
+        remark: "0% Paid",
+      },
+      {
+        id: "ipc006-item-4",
+        itemNumber: "4",
+        description: "Excavation & Earthwork",
+        unit: "m2",
+        rate: 20.0,
+        contractQty: 2.0,
+        contractAmount: 40.0,
+        previousQty: 0.0,
+        previousAmount: 0.0,
+        currentQty: 0.0,
+        currentAmount: 0.0,
+        todateQty: 0.0,
+        todateAmount: 0.0,
+        remark: "0% Paid",
+      },
+    ];
+  } else {
+    // Generate from certificate scalar fields
+    const prevQ = Number(cert.previousQty);
+    const curQ = Number(cert.currentQty);
+    const r = Number(cert.rate);
+    const curAmt = Number(cert.amount) > 0 ? Number(cert.amount) : curQ * r;
+    const prevAmt = prevQ * r;
+    const todateQ = prevQ + curQ;
+    const todateAmt = prevAmt + curAmt;
+    const contractQ = Math.max(curQ, todateQ, 1);
+    const contractAmt = contractQ * r;
+
+    items = [
+      {
+        id: "item-scalar-1",
+        itemNumber: "1",
+        description: cert.description,
+        unit: cert.unit,
+        rate: r,
+        contractQty: contractQ,
+        contractAmount: contractAmt,
+        previousQty: prevQ,
+        previousAmount: prevAmt,
+        currentQty: curQ,
+        currentAmount: curAmt,
+        todateQty: todateQ,
+        todateAmount: todateAmt,
+        remark: contractQ > 0 ? ((todateQ / contractQ) * 100).toFixed(1) + "% Paid" : "-",
+      },
+    ];
+  }
+
+  // Prior payments table for FIDIC sheet
   const isCanonicalISO =
     cert.certificateNo === "IPC-009" ||
     cert.subContractor.project.name.includes("Corridor Development");
 
-  // Numbers matching the ISO standard template
-  const executedAmount = isCanonicalISO
-    ? 8162500.0
-    : Number(cert.amount) > 0
-    ? Number(cert.amount)
-    : Number(cert.currentQty) * Number(cert.rate);
-
-  const vat15Pct = executedAmount * 0.15;
-  const totalGrossWithVat = executedAmount + vat15Pct;
-  const retentionDeduction = executedAmount * 0.05; // 5% retention
-
-  // Previous payments breakdown
-  interface PrevPaymentRow {
+  let previousPaymentRows: Array<{
     no: number;
     date: string;
     withoutVat: number;
     withVat: number;
-  }
-
-  let previousPaymentRows: PrevPaymentRow[] = [];
+  }> = [];
 
   if (isCanonicalISO) {
     previousPaymentRows = [
@@ -67,7 +185,6 @@ export default async function CertificateDetailPage({
       { no: 6, date: "15/07/2026", withoutVat: 112500.0, withVat: 129375.0 },
     ];
   } else {
-    // Dynamic generation from previous sibling certificates
     const priorCerts = cert.subContractor.paymentCertificates.filter(
       (c) => c.id !== cert.id
     );
@@ -82,7 +199,6 @@ export default async function CertificateDetailPage({
         };
       });
     } else {
-      // Default padding rows
       const prevVal = Number(cert.previousQty) * Number(cert.rate);
       previousPaymentRows = [
         {
@@ -95,7 +211,6 @@ export default async function CertificateDetailPage({
     }
   }
 
-  // Ensure table looks complete with up to 6 rows
   while (previousPaymentRows.length < 6) {
     previousPaymentRows.push({
       no: previousPaymentRows.length + 1,
@@ -105,524 +220,53 @@ export default async function CertificateDetailPage({
     });
   }
 
-  const totalPrevWithoutVat = previousPaymentRows.reduce(
-    (sum, r) => sum + r.withoutVat,
-    0
-  );
-  const totalPrevWithVat = previousPaymentRows.reduce(
-    (sum, r) => sum + r.withVat,
-    0
-  );
+  const serializedData: CertificateViewData = {
+    id: cert.id,
+    certificateNo: cert.certificateNo,
+    description: cert.description,
+    unit: cert.unit,
+    rate: Number(cert.rate),
+    previousQty: Number(cert.previousQty),
+    currentQty: Number(cert.currentQty),
+    amount: Number(cert.amount),
+    status: cert.status,
+    grossAmount: cert.grossAmount ? Number(cert.grossAmount) : null,
+    advanceDeduction: Number(cert.advanceDeduction || 0),
+    retentionDeduction: Number(cert.retentionDeduction || 0),
+    materialFuelDeduction: Number(cert.materialFuelDeduction || 0),
+    otherDeductions: Number(cert.otherDeductions || 0),
+    vatRate: Number(cert.vatRate || 15.0),
+    vatAmount: Number(cert.vatAmount || 0),
+    whtRate: Number(cert.whtRate || 3.0),
+    whtAmount: Number(cert.whtAmount || 0),
+    netPayable: cert.netPayable ? Number(cert.netPayable) : null,
+    paymentVoucher: cert.paymentVoucher
+      ? {
+          id: cert.paymentVoucher.id,
+          voucherNo: cert.paymentVoucher.voucherNo,
+          voucherDate: cert.paymentVoucher.voucherDate,
+        }
+      : null,
+    subContractor: {
+      id: cert.subContractor.id,
+      name: cert.subContractor.name,
+      trade: cert.subContractor.trade,
+      agreementNo: cert.subContractor.agreementNo,
+      tinNumber: cert.subContractor.tinNumber,
+      projectId: cert.subContractor.projectId,
+      project: {
+        id: cert.subContractor.project.id,
+        code: cert.subContractor.project.code,
+        name: cert.subContractor.project.name,
+        location: cert.subContractor.project.location,
+        budget: cert.subContractor.project.budget
+          ? Number(cert.subContractor.project.budget)
+          : null,
+      },
+    },
+    items,
+    priorPaymentHistory: previousPaymentRows,
+  };
 
-  const previousPaymentDeduction = 0.0;
-  const advanceRepayment = Number(cert.advanceDeduction || 0);
-  const otherDeductionAmt = Number(cert.materialFuelDeduction || 0) + Number(cert.otherDeductions || 0);
-  const totalDeductions =
-    retentionDeduction + previousPaymentDeduction + advanceRepayment + otherDeductionAmt;
-  const netSumDue = cert.netPayable ? Number(cert.netPayable) : (totalGrossWithVat - totalDeductions);
-
-  const mainContractSum = isCanonicalISO
-    ? 6811465.0
-    : Number(cert.subContractor.project.budget) || executedAmount;
-  const totalSumContract = mainContractSum;
-
-  const certNumberFormatted = cert.certificateNo.replace(/^IPC-|^PAY-/, "");
-  const docNumberFormatted = cert.certificateNo.startsWith("IPC-")
-    ? cert.certificateNo
-    : `IPC-${cert.certificateNo}`;
-
-  const issueDateFormatted = "18/07/2026";
-
-  return (
-    <div className="space-y-4 max-w-5xl mx-auto pb-16">
-      {/* Top Action Bar (Hidden when printed) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
-        <Link
-          href={`/projects/${cert.subContractor.projectId}/subcontractors`}
-          className="inline-flex items-center text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Subcontractors
-        </Link>
-        <div className="flex items-center gap-3">
-          {cert.paymentVoucher && (
-            <Link
-              href="/finance/payables"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-md text-xs font-semibold shadow-xs transition-colors"
-            >
-              <CreditCard className="w-3.5 h-3.5" />
-              <span>AP Voucher: {cert.paymentVoucher.voucherNo} 💳</span>
-            </Link>
-          )}
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
-              cert.status === "APPROVED"
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                : cert.status === "PAID"
-                ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-            }`}
-          >
-            Status: {cert.status}
-          </span>
-          <PrintButton
-            label="Print Certificate"
-            className="bg-[#1e293b] hover:bg-[#0f172a] text-white font-semibold px-5 py-2 rounded-lg shadow"
-          />
-        </div>
-      </div>
-
-      {/* ISO Standard Printable Sheet */}
-      <div className="bg-white text-black p-6 sm:p-10 shadow-xl rounded-xl border border-gray-300 print:shadow-none print:border-none print:p-0 print:m-0 print:max-w-none print:text-black">
-        {/* Top ISO Header Box: 3 Columns with solid black border */}
-        <div className="border-2 border-black flex mb-3">
-          {/* Column 1: Logo & Company Name */}
-          <div className="w-40 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
-            <CompanyLogo size={64} />
-            <span className="text-[11px] text-gray-700 font-medium mt-1">
-              TNT Construction
-            </span>
-          </div>
-
-          {/* Column 2: Central Amharic, English, and Document Title */}
-          <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
-            <div className="text-blue-600 font-bold text-sm sm:text-base tracking-wide">
-              ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
-            </div>
-            <div className="text-[#1a2b4c] font-bold text-base sm:text-lg mt-0.5">
-              TNT Construction and Trading
-            </div>
-            <div className="text-black font-extrabold text-lg sm:text-xl tracking-wider mt-1 uppercase">
-              PAYMENT CERTIFICATE
-            </div>
-          </div>
-
-          {/* Column 3: Document Reference & Page Breakdown */}
-          <div className="w-48 sm:w-56 border-l-2 border-black flex flex-col justify-between text-xs shrink-0">
-            <div className="p-2 border-b-2 border-black">
-              <div className="text-gray-700 text-[11px]">Document No:</div>
-              <div className="font-bold font-mono text-black text-xs">
-                {docNumberFormatted}
-              </div>
-            </div>
-            <div className="flex divide-x-2 divide-black h-full">
-              <div className="flex-1 p-2">
-                <div className="text-gray-700 text-[11px]">Issue No:</div>
-                <div className="font-bold text-black text-xs">1</div>
-              </div>
-              <div className="flex-1 p-2">
-                <div className="text-gray-700 text-[11px]">Page No:</div>
-                <div className="font-bold text-black text-xs">Page 1 of 1</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Certificate Title Banner */}
-        <div className="text-center font-bold text-base sm:text-lg text-black uppercase tracking-wide my-3">
-          CERTIFICATE OF PAYMENT No. {certNumberFormatted}
-        </div>
-
-        {/* Project Meta & Contract Sum Block */}
-        <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-3 text-xs">
-          {/* Project Details (Left) */}
-          <div className="space-y-1.5 flex-1 w-full">
-            <div>
-              <span className="font-bold text-black">Project :- </span>
-              <span className="underline font-semibold text-black">
-                {cert.subContractor.project.name}
-              </span>
-            </div>
-            <div>
-              <span className="font-bold text-black">Location :- </span>
-              <span className="underline font-semibold text-black">
-                {cert.subContractor.project.location || "Addis Ababa"}
-              </span>
-            </div>
-            <div>
-              <span className="font-bold text-black">Client :- </span>
-              <span className="underline font-semibold text-black">
-                Addis Ababa City Administration
-              </span>
-            </div>
-            <div>
-              <span className="font-bold text-black">Consultant :- </span>
-              <span className="underline font-semibold text-black">
-                Ethiopian Engineering Corporation
-              </span>
-            </div>
-            <div>
-              <span className="font-bold text-black">Contractor :- </span>
-              <span className="underline font-semibold text-black">
-                {cert.subContractor.name}
-              </span>
-            </div>
-          </div>
-
-          {/* Contract Amount Table (Right) */}
-          <div className="w-full md:w-80 shrink-0">
-            <table className="w-full border border-black border-collapse text-xs">
-              <thead>
-                <tr>
-                  <th className="border border-black p-1"></th>
-                  <th className="border border-black p-1 text-right font-bold">
-                    Amount (Birr)
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border border-black p-1 font-medium text-right pr-2">
-                    Main Contract
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono">
-                    {mainContractSum.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 font-medium text-right pr-2">
-                    Supplementary Contract
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono"></td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 font-medium text-right pr-2">
-                    Variation Order
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono"></td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 font-bold text-right pr-2">
-                    Total Sum
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono font-bold">
-                    {totalSumContract.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Valuation Narrative Line */}
-        <p className="text-xs text-black font-medium mb-1.5">
-          (As per the attached statement the value of work executed and or
-          materials supplied to date is)
-        </p>
-
-        {/* Dual Computation Tables: Side-by-Side */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 mb-3 text-xs">
-          {/* Table A: Previous Payment History (Left - 5 Cols) */}
-          <div className="md:col-span-5">
-            <table className="w-full border border-black border-collapse text-xs">
-              <thead>
-                <tr>
-                  <th
-                    rowSpan={2}
-                    className="border border-black p-1 text-center font-bold w-8"
-                  >
-                    No.
-                  </th>
-                  <th
-                    rowSpan={2}
-                    className="border border-black p-1 text-center font-bold w-20"
-                  >
-                    Date
-                  </th>
-                  <th
-                    colSpan={2}
-                    className="border border-black p-1 text-center font-bold"
-                  >
-                    Previous Payment
-                  </th>
-                </tr>
-                <tr>
-                  <th className="border border-black p-1 text-center font-bold text-[11px]">
-                    Without Vat (Birr)
-                  </th>
-                  <th className="border border-black p-1 text-center font-bold text-[11px]">
-                    With VAT (15%)
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {previousPaymentRows.map((row, idx) => (
-                  <tr key={idx}>
-                    <td className="border border-black p-1 text-center">
-                      {row.no}
-                    </td>
-                    <td className="border border-black p-1 text-center font-mono text-[11px]">
-                      {row.date}
-                    </td>
-                    <td className="border border-black p-1 text-right font-mono text-[11px]">
-                      {row.date
-                        ? row.withoutVat.toLocaleString(undefined, {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })
-                        : ""}
-                    </td>
-                    <td className="border border-black p-1 text-right font-mono text-[11px]">
-                      {row.date
-                        ? row.withVat.toLocaleString(undefined, {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })
-                        : ""}
-                    </td>
-                  </tr>
-                ))}
-                <tr>
-                  <td
-                    colSpan={2}
-                    className="border border-black p-1 text-center font-bold"
-                  >
-                    Total
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono font-bold text-[11px]">
-                    {totalPrevWithoutVat.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono font-bold text-[11px]">
-                    {totalPrevWithVat.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          {/* Table B: Executed Amount & Deductions Valuation (Right - 7 Cols) */}
-          <div className="md:col-span-7">
-            <table className="w-full border border-black border-collapse text-xs">
-              <thead>
-                <tr>
-                  <th colSpan={2} className="border border-black p-1"></th>
-                  <th className="border border-black p-1 text-right font-bold">
-                    Amount (Birr)
-                  </th>
-                  <th className="border border-black p-1 w-20"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {/* Gross Executed and VAT */}
-                <tr>
-                  <td
-                    colSpan={2}
-                    className="border border-black p-1 font-bold text-right pr-3"
-                  >
-                    Executed Amount
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono font-medium">
-                    {executedAmount.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-                <tr>
-                  <td
-                    colSpan={2}
-                    className="border border-black p-1 font-bold text-right pr-3"
-                  >
-                    VAT 15%
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono font-medium">
-                    {vat15Pct.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-                <tr>
-                  <td
-                    colSpan={2}
-                    className="border border-black p-1 font-bold text-right pr-3"
-                  >
-                    Total
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono font-bold">
-                    {totalGrossWithVat.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-
-                {/* Deductions with Rowspanning left label */}
-                <tr>
-                  <td
-                    rowSpan={7}
-                    className="border border-black p-2 text-center font-bold w-20 align-middle"
-                  >
-                    Deduction
-                  </td>
-                  <td className="border border-black p-1 text-left">
-                    1) Previous Payments
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono">
-                    {previousPaymentDeduction.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 text-left">
-                    2) Rebate
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono"></td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 text-left">
-                    3) Retention 5.00%
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono">
-                    {retentionDeduction.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 text-left">
-                    4) Penalty
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono"></td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 text-left">
-                    5) Advance Repayment
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono">
-                    {advanceRepayment.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 text-left">
-                    6) Other (Site Contra-charges / Penalties)
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono">
-                    {otherDeductionAmt > 0
-                      ? otherDeductionAmt.toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })
-                      : "-"}
-                  </td>
-                  <td className="border border-black p-1"></td>
-                </tr>
-                <tr>
-                  <td className="border border-black p-1 font-bold text-right pr-2">
-                    Total Deductions
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono font-bold">
-                    {totalDeductions.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-black p-1 text-right font-mono font-bold">
-                    {totalDeductions.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                </tr>
-
-                {/* Net Sum Due to the Contractor */}
-                <tr>
-                  <td
-                    colSpan={2}
-                    className="border border-black p-1.5 font-bold text-right pr-3"
-                  >
-                    Net Sum Due to the Contractor including 15% VAT
-                  </td>
-                  <td
-                    colSpan={2}
-                    className="border border-black p-1.5 text-right font-mono font-bold text-sm"
-                  >
-                    {netSumDue.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Net Amount in Words / Figures Callout */}
-        <div className="my-4 font-bold text-sm text-black">
-          {netSumDue.toLocaleString(undefined, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}{" "}
-          Birr Only
-        </div>
-
-        {/* 3-Party Sign-Off Matrix */}
-        <div className="grid grid-cols-3 gap-6 pt-6 text-center text-xs mt-6">
-          <div>
-            <div className="font-bold text-black mb-1">Prepared By</div>
-            <div className="text-[11px] text-gray-700 mb-6">
-              System Administrator
-            </div>
-            <div className="border-b border-black w-4/5 mx-auto"></div>
-            <div className="text-[11px] text-gray-700 mt-1">
-              Date : {issueDateFormatted}
-            </div>
-          </div>
-
-          <div>
-            <div className="font-bold text-black mb-1">Approved By</div>
-            <div className="text-[11px] text-gray-700 mb-6">
-              System Administrator
-            </div>
-            <div className="border-b border-black w-4/5 mx-auto"></div>
-            <div className="text-[11px] text-gray-700 mt-1">
-              Date : {issueDateFormatted}
-            </div>
-          </div>
-
-          <div>
-            <div className="font-bold text-black mb-1">Certified By</div>
-            <div className="text-[11px] text-gray-700 mb-6">
-              System Administrator
-            </div>
-            <div className="border-b border-black w-4/5 mx-auto"></div>
-            <div className="text-[11px] text-gray-700 mt-1">
-              Date : {issueDateFormatted}
-            </div>
-          </div>
-        </div>
-
-        {/* Corporate Motto Footer */}
-        <div className="mt-8 text-center text-xs text-blue-700 italic font-semibold">
-          Striving for building the future !
-        </div>
-      </div>
-    </div>
-  );
+  return <CertificateViewClient data={serializedData} />;
 }

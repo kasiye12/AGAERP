@@ -30,19 +30,123 @@ async function generatePaymentVoucherNo(): Promise<string> {
   return `${prefix}${String(nextSequence).padStart(4, "0")}`;
 }
 
+export interface CertificateItemPayload {
+  boqItemId?: string | null;
+  itemNumber: string;
+  description: string;
+  unit: string;
+  rate: number;
+  contractQty: number;
+  contractAmount: number;
+  previousQty: number;
+  previousAmount: number;
+  currentQty: number;
+  currentAmount: number;
+  todateQty: number;
+  todateAmount: number;
+  remark?: string;
+}
+
+export async function getSubcontractorPriorPayments(subContractorId: string) {
+  try {
+    const priorCerts = await prisma.paymentCertificate.findMany({
+      where: { subContractorId },
+      include: {
+        items: true,
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    const executedByBoqId: Record<string, { qty: number; amount: number }> = {};
+    const executedByItemNum: Record<string, { qty: number; amount: number }> = {};
+    const executedByDesc: Record<string, { qty: number; amount: number }> = {};
+
+    for (const cert of priorCerts) {
+      if (cert.items && cert.items.length > 0) {
+        for (const item of cert.items) {
+          const q = Number(item.currentQty) || 0;
+          const a = Number(item.currentAmount) || 0;
+
+          if (item.boqItemId) {
+            executedByBoqId[item.boqItemId] = {
+              qty: (executedByBoqId[item.boqItemId]?.qty || 0) + q,
+              amount: (executedByBoqId[item.boqItemId]?.amount || 0) + a,
+            };
+          }
+          if (item.itemNumber) {
+            executedByItemNum[item.itemNumber] = {
+              qty: (executedByItemNum[item.itemNumber]?.qty || 0) + q,
+              amount: (executedByItemNum[item.itemNumber]?.amount || 0) + a,
+            };
+          }
+          if (item.description) {
+            const key = item.description.trim().toLowerCase();
+            executedByDesc[key] = {
+              qty: (executedByDesc[key]?.qty || 0) + q,
+              amount: (executedByDesc[key]?.amount || 0) + a,
+            };
+          }
+        }
+      } else {
+        const q = Number(cert.currentQty) || 0;
+        const a = Number(cert.amount) || 0;
+        if (cert.description) {
+          const key = cert.description.trim().toLowerCase();
+          executedByDesc[key] = {
+            qty: (executedByDesc[key]?.qty || 0) + q,
+            amount: (executedByDesc[key]?.amount || 0) + a,
+          };
+        }
+      }
+    }
+
+    return {
+      success: true,
+      priorCertsCount: priorCerts.length,
+      executedByBoqId,
+      executedByItemNum,
+      executedByDesc,
+    };
+  } catch (error: any) {
+    console.error("Error fetching subcontractor prior payments:", error);
+    return {
+      success: false,
+      error: error.message,
+      priorCertsCount: 0,
+      executedByBoqId: {},
+      executedByItemNum: {},
+      executedByDesc: {},
+    };
+  }
+}
+
 export async function createCertificate(
   projectId: string,
   formData: FormData
 ): Promise<void> {
   const subContractorId = (formData.get("subContractorId") as string)?.trim();
   const certificateNo = (formData.get("certificateNo") as string)?.trim();
-  const description = (formData.get("description") as string)?.trim();
-  const unit = (formData.get("unit") as string)?.trim() || "LS";
-  const rate = Math.max(0, parseFloat(formData.get("rate") as string) || 0);
-  const previousQty = Math.max(0, parseFloat(formData.get("previousQty") as string) || 0);
-  const currentQty = Math.max(0, parseFloat(formData.get("currentQty") as string) || 0);
+  let description = (formData.get("description") as string)?.trim();
+  let unit = (formData.get("unit") as string)?.trim() || "LS";
+  let rate = Math.max(0, parseFloat(formData.get("rate") as string) || 0);
+  let previousQty = Math.max(0, parseFloat(formData.get("previousQty") as string) || 0);
+  let currentQty = Math.max(0, parseFloat(formData.get("currentQty") as string) || 0);
   const materialFuelDeduction = Math.max(0, parseFloat(formData.get("materialFuelDeduction") as string) || 0);
   const otherDeductions = Math.max(0, parseFloat(formData.get("otherDeductions") as string) || 0);
+  const itemsJson = (formData.get("itemsJson") as string)?.trim();
+
+  let parsedItems: CertificateItemPayload[] = [];
+  if (itemsJson) {
+    try {
+      parsedItems = JSON.parse(itemsJson);
+    } catch (e) {
+      console.warn("Failed to parse itemsJson in createCertificate:", e);
+    }
+  }
+
+  if (parsedItems.length > 0 && !description) {
+    description = parsedItems[0].description;
+  }
 
   if (!subContractorId || !certificateNo || !description) {
     throw new Error("Missing required certificate fields.");
@@ -57,8 +161,17 @@ export async function createCertificate(
     throw new Error("Subcontractor not found.");
   }
 
-  // 1. Gross executed work valuation: Current Qty * Rate
-  const grossAmount = Math.round(currentQty * rate * 100) / 100;
+  // 1. Gross executed work valuation
+  let grossAmount = 0;
+  if (parsedItems.length > 0) {
+    grossAmount = Math.round(parsedItems.reduce((acc, it) => acc + (Number(it.currentAmount) || 0), 0) * 100) / 100;
+    unit = parsedItems[0].unit || "LS";
+    rate = Number(parsedItems[0].rate) || 0;
+    previousQty = parsedItems.reduce((acc, it) => acc + (Number(it.previousQty) || 0), 0);
+    currentQty = parsedItems.reduce((acc, it) => acc + (Number(it.currentQty) || 0), 0);
+  } else {
+    grossAmount = Math.round(currentQty * rate * 100) / 100;
+  }
 
   // 2. Advance payment amortization:
   // Remaining advance = advancePayment - recoveredAdvance
@@ -136,7 +249,7 @@ export async function createCertificate(
       },
     });
 
-    // B. Create PaymentCertificate record
+    // B. Create PaymentCertificate record and child items
     const cert = await tx.paymentCertificate.create({
       data: {
         subContractorId,
@@ -159,6 +272,26 @@ export async function createCertificate(
         netPayable,
         status: "APPROVED",
         paymentVoucherId: paymentVoucher.id,
+        items: parsedItems.length > 0
+          ? {
+              create: parsedItems.map((it) => ({
+                boqItemId: it.boqItemId || null,
+                itemNumber: it.itemNumber,
+                description: it.description,
+                unit: it.unit,
+                rate: Number(it.rate) || 0,
+                contractQty: Number(it.contractQty) || 0,
+                contractAmount: Number(it.contractAmount) || 0,
+                previousQty: Number(it.previousQty) || 0,
+                previousAmount: Number(it.previousAmount) || 0,
+                currentQty: Number(it.currentQty) || 0,
+                currentAmount: Number(it.currentAmount) || 0,
+                todateQty: Number(it.todateQty) || 0,
+                todateAmount: Number(it.todateAmount) || 0,
+                remark: it.remark || null,
+              })),
+            }
+          : undefined,
       },
     });
 
@@ -192,6 +325,7 @@ export async function createCertificate(
           whtAmount,
           netPayable,
           voucherNo,
+          itemsCount: parsedItems.length,
           status: "APPROVED",
         },
       },
@@ -200,5 +334,7 @@ export async function createCertificate(
 
   revalidatePath(`/projects/${projectId}/subcontractors`);
   revalidatePath("/finance/payables");
+  revalidatePath("/contracts/certificates");
   redirect(`/contracts/certificates/${createdCertId}`);
 }
+

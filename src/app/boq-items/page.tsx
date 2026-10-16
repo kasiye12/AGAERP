@@ -44,8 +44,16 @@ export default async function BoqItemsPage() {
       orderBy: { name: "asc" },
     }),
     prisma.costCategory.findMany({
-      select: { id: true, code: true, name: true },
-      orderBy: { code: "asc" },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        description: true,
+        displayOrder: true,
+        projectId: true,
+        _count: { select: { boqItems: true } },
+      },
+      orderBy: [{ displayOrder: "asc" }, { code: "asc" }],
     }),
   ]);
 

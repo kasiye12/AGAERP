@@ -1095,7 +1095,40 @@ model PaymentCertificate {
   subContractorId String
   subContractor   SubContractor  @relation(fields: [subContractorId], references: [id])
   auditFindings   AuditFinding[]
+  items           PaymentCertificateItem[]
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @default(now()) @updatedAt
 }
+
+model PaymentCertificateItem {
+  id                   String             @id @default(uuid())
+  paymentCertificateId String
+  paymentCertificate   PaymentCertificate @relation(fields: [paymentCertificateId], references: [id], onDelete: Cascade)
+  boqItemId            String?
+  boqItem              BoqItem?           @relation(fields: [boqItemId], references: [id])
+
+  itemNumber           String             // e.g. "1", "2", "3"
+  description          String
+  unit                 String
+  rate                 Decimal            @db.Decimal(15, 2)
+  contractQty          Decimal            @default(0) @db.Decimal(15, 4)
+  contractAmount       Decimal            @default(0) @db.Decimal(15, 2)
+  previousQty          Decimal            @default(0) @db.Decimal(15, 4)
+  previousAmount       Decimal            @default(0) @db.Decimal(15, 2)
+  currentQty           Decimal            @default(0) @db.Decimal(15, 4)
+  currentAmount        Decimal            @default(0) @db.Decimal(15, 2)
+  todateQty            Decimal            @default(0) @db.Decimal(15, 4)
+  todateAmount         Decimal            @default(0) @db.Decimal(15, 2)
+  remark               String?            // e.g. "15.3% Paid"
+
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([paymentCertificateId])
+  @@index([boqItemId])
+}
+
 
 model ProgressReport {
   id              String   @id @default(uuid())
@@ -4697,6 +4730,7 @@ model BoqItem {
   materialResources  MaterialResource[]
   equipmentResources EquipmentResource[]
   actualCosts        ActualCost[]
+  paymentCertificateItems PaymentCertificateItem[]
 
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt

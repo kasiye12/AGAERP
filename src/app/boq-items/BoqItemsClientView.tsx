@@ -20,8 +20,10 @@ import {
   ArrowUpDown,
   Download,
   AlertCircle,
+  FolderPlus,
 } from "lucide-react";
 import { deleteBoqItem } from "./actions";
+import { CostCategoryModal, CostCategoryItem } from "./CostCategoryModal";
 
 export interface BoqItemRow {
   id: string;
@@ -54,11 +56,7 @@ interface ProjectOption {
   code: string;
 }
 
-interface CostCategoryOption {
-  id: string;
-  code: string;
-  name: string;
-}
+export type CostCategoryOption = CostCategoryItem;
 
 interface BoqItemsClientViewProps {
   initialItems: BoqItemRow[];
@@ -69,15 +67,17 @@ interface BoqItemsClientViewProps {
 export default function BoqItemsClientView({
   initialItems,
   projects,
-  costCategories,
+  costCategories: initialCostCategories,
 }: BoqItemsClientViewProps) {
   const router = useRouter();
   const [items, setItems] = useState<BoqItemRow[]>(initialItems);
+  const [categories, setCategories] = useState<CostCategoryItem[]>(initialCostCategories);
   const [search, setSearch] = useState("");
   const [selectedProject, setSelectedProject] = useState("all");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -166,6 +166,15 @@ export default function BoqItemsClientView({
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setIsCategoryModalOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs shadow-xs transition-colors"
+            title="Manage project cost categories (A - Substructure, B - Superstructure, etc.)"
+          >
+            <FolderPlus className="w-4 h-4 text-blue-600" />
+            <span>Cost Categories</span>
+          </button>
           <Link
             href={selectedProject !== "all" ? `/reports/cost-breakdown-30-col?projectId=${selectedProject}` : "/reports/cost-breakdown-30-col"}
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 font-semibold text-xs shadow-xs transition-colors"
@@ -301,7 +310,7 @@ export default function BoqItemsClientView({
               className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
             >
               <option value="all">All Cost Categories</option>
-              {costCategories.map((c) => (
+              {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.code} - {c.name}
                 </option>
@@ -451,6 +460,22 @@ export default function BoqItemsClientView({
           </table>
         </div>
       </div>
+
+      <CostCategoryModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        categories={categories}
+        projects={projects}
+        defaultProjectId={selectedProject !== "all" ? selectedProject : undefined}
+        onCategoryCreated={(newCat) => {
+          setCategories((prev) => [...prev, newCat]);
+          router.refresh();
+        }}
+        onCategoryDeleted={(catId) => {
+          setCategories((prev) => prev.filter((c) => c.id !== catId));
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

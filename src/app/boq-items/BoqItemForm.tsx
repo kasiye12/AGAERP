@@ -16,6 +16,7 @@ import {
   AlertCircle,
   Clock,
   Layers,
+  FolderPlus,
 } from "lucide-react";
 import {
   saveBoqItem,
@@ -30,6 +31,7 @@ import {
   calculateEquipmentAmount,
   calculateProfitLoss,
 } from "@/lib/engineering";
+import { CostCategoryModal, CostCategoryItem } from "./CostCategoryModal";
 
 interface ProjectOption {
   id: string;
@@ -37,12 +39,7 @@ interface ProjectOption {
   code: string;
 }
 
-interface CostCategoryOption {
-  id: string;
-  code: string;
-  name: string;
-  projectId?: string | null;
-}
+export type CostCategoryOption = CostCategoryItem;
 
 interface BoqItemFormProps {
   initialData?: {
@@ -172,13 +169,15 @@ export function BoqItemForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [categories, setCategories] = useState<CostCategoryItem[]>(costCategories);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
 
   // Filter cost categories by selected project
   const filteredCategories = useMemo(() => {
-    return costCategories.filter(
+    return categories.filter(
       (c) => !c.projectId || c.projectId === projectId
     );
-  }, [costCategories, projectId]);
+  }, [categories, projectId]);
 
   // -------------------------------------------------------------
   // Live Real-Time Financial Calculations (using engineering.ts)
@@ -440,9 +439,19 @@ export function BoqItemForm({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Cost Category
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                      Cost Category
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsCategoryModalOpen(true)}
+                      className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>New Category</span>
+                    </button>
+                  </div>
                   <select
                     value={costCategoryId}
                     onChange={(e) => setCostCategoryId(e.target.value)}
@@ -1136,6 +1145,24 @@ export function BoqItemForm({
           </div>
         </div>
       </form>
+
+      <CostCategoryModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        categories={categories}
+        projects={projects}
+        defaultProjectId={projectId}
+        onCategoryCreated={(newCat) => {
+          setCategories((prev) => [...prev, newCat]);
+          setCostCategoryId(newCat.id);
+        }}
+        onCategoryDeleted={(catId) => {
+          setCategories((prev) => prev.filter((c) => c.id !== catId));
+          if (costCategoryId === catId) {
+            setCostCategoryId("");
+          }
+        }}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   X,
   Plus,
@@ -209,6 +210,23 @@ export function NewIpcModal({
                 Leave blank to auto-sequence under subcontractor history
               </p>
             </div>
+
+            {selectedSub && (
+              <div className="md:col-span-2 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>
+                    Need multi-item <strong>Subcontract Payment Summary</strong> tied directly to Project BOQ costing?
+                  </span>
+                </div>
+                <Link
+                  href={`/projects/${selectedSub.projectId}/subcontractors/new-cert?subContractorId=${selectedSub.id}`}
+                  className="font-bold underline text-blue-700 dark:text-blue-300 hover:text-blue-800 shrink-0"
+                >
+                  Open Full BOQ Payment Builder &rarr;
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Description of Executed Works */}

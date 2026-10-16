@@ -235,3 +235,109 @@ export async function deleteBoqItem(id: string) {
     return { success: false, error: error.message || "Failed to delete BOQ item" };
   }
 }
+
+export interface CreateCostCategoryInput {
+  code: string;
+  name: string;
+  description?: string;
+  displayOrder?: number;
+  projectId?: string | null;
+}
+
+export async function createCostCategory(data: CreateCostCategoryInput) {
+  try {
+    const code = data.code.trim().toUpperCase();
+    const name = data.name.trim();
+
+    if (!code || !name) {
+      return { success: false, error: "Category code and name are required." };
+    }
+
+    const created = await prisma.costCategory.create({
+      data: {
+        code,
+        name,
+        description: data.description?.trim() || null,
+        displayOrder: Number(data.displayOrder) || 0,
+        projectId: data.projectId || null,
+      },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        description: true,
+        displayOrder: true,
+        projectId: true,
+      },
+    });
+
+    revalidatePath("/boq-items");
+    revalidatePath("/boq-items/new");
+    revalidatePath("/reports/cost-breakdown");
+    revalidatePath("/reports/cost-breakdown-30-col");
+    if (data.projectId) {
+      revalidatePath(`/projects/${data.projectId}`);
+    }
+
+    return { success: true, category: created };
+  } catch (error: any) {
+    console.error("Error creating cost category:", error);
+    return { success: false, error: error.message || "Failed to create cost category" };
+  }
+}
+
+export async function deleteCostCategory(id: string) {
+  try {
+    const itemsCount = await prisma.boqItem.count({
+      where: { costCategoryId: id },
+    });
+
+    if (itemsCount > 0) {
+      return {
+        success: false,
+        error: `Cannot delete category: ${itemsCount} BOQ item(s) are currently assigned to it. Please reassign or delete those items first.`,
+      };
+    }
+
+    const cat = await prisma.costCategory.delete({ where: { id } });
+
+    revalidatePath("/boq-items");
+    revalidatePath("/boq-items/new");
+    revalidatePath("/reports/cost-breakdown");
+    revalidatePath("/reports/cost-breakdown-30-col");
+    if (cat.projectId) {
+      revalidatePath(`/projects/${cat.projectId}`);
+    }
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting cost category:", error);
+    return { success: false, error: error.message || "Failed to delete cost category" };
+  }
+}
+
+export async function getProjectCostCategories(projectId?: string) {
+  try {
+    const categories = await prisma.costCategory.findMany({
+      where: projectId
+        ? {
+            OR: [{ projectId }, { projectId: null }],
+          }
+        : undefined,
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        description: true,
+        displayOrder: true,
+        projectId: true,
+        _count: { select: { boqItems: true } },
+      },
+      orderBy: [{ displayOrder: "asc" }, { code: "asc" }],
+    });
+    return { success: true, categories };
+  } catch (error: any) {
+    return { success: false, error: error.message, categories: [] };
+  }
+}
+

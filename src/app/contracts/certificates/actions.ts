@@ -187,6 +187,25 @@ export async function createSubcontractorIpc(formData: FormData) {
           netPayable,
           status,
           paymentVoucherId,
+          items: {
+            create: [
+              {
+                itemNumber: "1",
+                description,
+                unit,
+                rate,
+                contractQty: previousQty + currentQty,
+                contractAmount: Math.round((previousQty + currentQty) * rate * 100) / 100,
+                previousQty,
+                previousAmount: Math.round(previousQty * rate * 100) / 100,
+                currentQty,
+                currentAmount: grossAmount,
+                todateQty: previousQty + currentQty,
+                todateAmount: Math.round((previousQty + currentQty) * rate * 100) / 100,
+                remark: previousQty + currentQty > 0 ? "100.0% Paid" : "-",
+              },
+            ],
+          },
         },
       });
 
