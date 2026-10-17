@@ -33,13 +33,19 @@ import {
   Eye,
   ArrowRight,
   SlidersHorizontal,
-  FolderLock
+  FolderLock,
+  GitMerge,
+  Clock,
+  ExternalLink,
+  FileCheck,
+  Calendar,
 } from "lucide-react";
 import {
   toggleRolePermission,
   batchToggleModulePermissions,
   deleteRole,
   resetEnterpriseDefaultRoles,
+  revokeApprovalDelegation,
 } from "./actions";
 import {
   ENTERPRISE_MODULES,
@@ -56,6 +62,9 @@ import {
   EditPermissionModal,
   PermissionDetailsModal,
   DeletePermissionModal,
+  EditApprovalPrivilegesModal,
+  EditWorkflowStepModal,
+  CreateDelegationModal,
 } from "./RoleModals";
 
 interface Permission {
@@ -76,11 +85,60 @@ interface Role {
   code: string | null;
   category: string;
   financialLimit: number | null;
+  approvalLevel?: number;
+  canApprove?: boolean;
+  canReject?: boolean;
+  canRequestRevision?: boolean;
+  canDelegate?: boolean;
+  canEscalate?: boolean;
+  departmentScope?: string;
   isProtected: boolean;
   description: string | null;
   permissions: { id: string; name: string; module: string; action: string }[];
   users: { id: string; username: string; firstName: string; lastName: string; email: string | null }[];
   _count: { users: number; permissions?: number };
+}
+
+interface WorkflowStep {
+  id: string;
+  workflowId: string;
+  stepNumber: number;
+  stepName: string;
+  requiredRoleCode: string;
+  approvalLevel: number;
+  slaHours: number;
+  minAmount: number;
+  maxAmount: number | null;
+  allowRevision: boolean;
+  allowDelegation: boolean;
+  isMandatory: boolean;
+  workflow?: { code: string; title: string };
+}
+
+interface WorkflowDefinition {
+  id: string;
+  code: string;
+  title: string;
+  module: string;
+  targetEntity: string;
+  description: string | null;
+  isActive: boolean;
+  steps: WorkflowStep[];
+  delegations?: any[];
+}
+
+interface Delegation {
+  id: string;
+  workflowId: string | null;
+  delegatorRole: string;
+  assigneeRole: string;
+  reason: string;
+  startDate: Date | string;
+  endDate: Date | string;
+  maxAmount: number | null;
+  status: string;
+  createdAt: Date | string;
+  workflow?: { id: string; code: string; title: string } | null;
 }
 
 interface User {
@@ -118,15 +176,27 @@ export default function RBACClientView({
   initialPermissions,
   initialUsers,
   initialAuditLogs,
+  initialWorkflows = [],
+  initialDelegations = [],
 }: {
   initialRoles: Role[];
   initialPermissions: Permission[];
   initialUsers: User[];
   initialAuditLogs: AuditLog[];
+  initialWorkflows?: WorkflowDefinition[];
+  initialDelegations?: Delegation[];
 }) {
   const [activeTab, setActiveTab] = useState<
-    "roles" | "matrix" | "permissions" | "users" | "sod" | "audit"
+    "roles" | "matrix" | "permissions" | "users" | "sod" | "audit" | "workflows"
   >("roles");
+
+  // Workflow & DoA State
+  const [editApprovalRole, setEditApprovalRole] = useState<Role | null>(null);
+  const [editStep, setEditStep] = useState<any | null>(null);
+  const [createDelegationOpen, setCreateDelegationOpen] = useState(false);
+  const [workflowSearch, setWorkflowSearch] = useState("");
+  const [roleDoaFilter, setRoleDoaFilter] = useState<string>("ALL");
+  const [roleScopeFilter, setRoleScopeFilter] = useState<string>("ALL");
 
   // Filter States
   const [roleSearch, setRoleSearch] = useState("");
@@ -369,6 +439,18 @@ export default function RBACClientView({
         showFeedback(res.message || "Reset failed.", true);
       } else {
         showFeedback(res.message || "Enterprise defaults re-aligned successfully.", false);
+      }
+    });
+  };
+
+  const handleRevokeDelegation = (id: string, rolesStr: string) => {
+    if (!confirm(`Are you sure you want to formally revoke this delegation (${rolesStr})?`)) return;
+    startTransition(async () => {
+      const res = await revokeApprovalDelegation(id);
+      if (res.success) {
+        showFeedback("Delegation revoked successfully.");
+      } else {
+        showFeedback(res.message || "Failed to revoke delegation.", true);
       }
     });
   };
@@ -690,6 +772,18 @@ export default function RBACClientView({
         >
           <Activity className="w-4 h-4" />
           Security Audit Trail
+        </button>
+
+        <button
+          onClick={() => setActiveTab("workflows")}
+          className={`flex items-center gap-2 py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all whitespace-nowrap ${
+            activeTab === "workflows"
+              ? "border-blue-600 text-blue-600 dark:text-blue-400"
+              : "border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-gray-200"
+          }`}
+        >
+          <GitMerge className="w-4 h-4" />
+          Approval Workflows &amp; DoA Privileges ({initialWorkflows.length})
         </button>
       </div>
 
@@ -1807,6 +1901,572 @@ export default function RBACClientView({
       )}
 
       {/* ------------------------------------------------------------- */}
+      {/* TAB 7: APPROVAL WORKFLOWS & DELEGATION OF AUTHORITY (DoA) */}
+      {/* ------------------------------------------------------------- */}
+      {activeTab === "workflows" && (
+        <div className="space-y-6">
+          {/* 1. 5-Tier DoA Framework Hero Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            {[
+              {
+                lvl: "Level 1",
+                title: "Originator / Field",
+                ceiling: "0 – 50,000 ETB",
+                roles: "Storekeepers, Dispatchers, Junior Engineers",
+                desc: "Initial requisition initiation, site delivery inspection, physical voucher creation.",
+                bg: "from-blue-500/10 to-blue-600/5 dark:from-blue-950/40 dark:to-blue-900/20",
+                border: "border-blue-200 dark:border-blue-900/60",
+                badge: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+              },
+              {
+                lvl: "Level 2",
+                title: "Section Reviewer",
+                ceiling: "Up to 500,000 ETB",
+                roles: "Resident Engineers, Senior Accountants",
+                desc: "Technical specification verification, measurement audit, initial payment certification.",
+                bg: "from-emerald-500/10 to-emerald-600/5 dark:from-emerald-950/40 dark:to-emerald-900/20",
+                border: "border-emerald-200 dark:border-emerald-900/60",
+                badge: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+              },
+              {
+                lvl: "Level 3",
+                title: "Department Manager",
+                ceiling: "Up to 5,000,000 ETB",
+                roles: "PMs, Contracts Mgr, Procurement Mgr",
+                desc: "Commercial vetting, project budget control, procurement commitment sign-off.",
+                bg: "from-amber-500/10 to-amber-600/5 dark:from-amber-950/40 dark:to-amber-900/20",
+                border: "border-amber-200 dark:border-amber-900/60",
+                badge: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+              },
+              {
+                lvl: "Level 4",
+                title: "Corporate Director",
+                ceiling: "Up to 12,000,000 ETB",
+                roles: "Commercial Director, Equipment Director",
+                desc: "High-value subcontract variations, major machinery overhaul, critical supply commitments.",
+                bg: "from-indigo-500/10 to-indigo-600/5 dark:from-indigo-950/40 dark:to-indigo-900/20",
+                border: "border-indigo-200 dark:border-indigo-900/60",
+                badge: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
+              },
+              {
+                lvl: "Level 5",
+                title: "Managing Director / GM",
+                ceiling: "Unlimited Authority",
+                roles: "Finance Director, GM, Sys Admin",
+                desc: "Statutory bank sign-offs, final contract closure, board-level financial authorizations.",
+                bg: "from-purple-500/10 to-purple-600/5 dark:from-purple-950/40 dark:to-purple-900/20",
+                border: "border-purple-200 dark:border-purple-900/60",
+                badge: "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
+              },
+            ].map((tier, idx) => (
+              <div
+                key={idx}
+                className={`p-4 rounded-2xl bg-gradient-to-br ${tier.bg} border ${tier.border} shadow-sm flex flex-col justify-between`}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${tier.badge}`}>
+                      {tier.lvl}
+                    </span>
+                    <Shield className="w-3.5 h-3.5 opacity-60" />
+                  </div>
+                  <h4 className="text-xs font-bold text-gray-900 dark:text-white">
+                    {tier.title}
+                  </h4>
+                  <div className="text-xs font-mono font-black text-blue-600 dark:text-blue-400 mt-1">
+                    {tier.ceiling}
+                  </div>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-2 leading-relaxed">
+                    {tier.desc}
+                  </p>
+                </div>
+                <div className="pt-3 mt-3 border-t border-gray-200/50 dark:border-slate-800/80 text-[10px] font-medium text-gray-600 dark:text-gray-300">
+                  <span className="text-gray-400 block text-[9px] uppercase tracking-wider font-bold">Appointed Roles:</span>
+                  {tier.roles}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* 2. Role Approval Privileges & Financial Limits Matrix */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="p-5 border-b border-gray-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                  Role Approval Authority &amp; DoA Ceilings Register
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Granular approval privileges, action capabilities, and financial ceiling thresholds in Ethiopian Birr (ETB).
+                </p>
+              </div>
+
+              {/* Filters */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                  <span className="font-semibold text-gray-400">Tier:</span>
+                  <select
+                    value={roleDoaFilter}
+                    onChange={(e) => setRoleDoaFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
+                  >
+                    <option value="ALL">All Tiers (L1-L5)</option>
+                    <option value="1">L1: Originator</option>
+                    <option value="2">L2: Reviewer</option>
+                    <option value="3">L3: Manager</option>
+                    <option value="4">L4: Director</option>
+                    <option value="5">L5: Executive</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                  <span className="font-semibold text-gray-400">Scope:</span>
+                  <select
+                    value={roleScopeFilter}
+                    onChange={(e) => setRoleScopeFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
+                  >
+                    <option value="ALL">All Scopes</option>
+                    <option value="FINANCE">Finance</option>
+                    <option value="COMMERCIAL">Commercial</option>
+                    <option value="ENGINEERING">Engineering</option>
+                    <option value="PROCUREMENT">Procurement</option>
+                    <option value="WAREHOUSE">Warehouse</option>
+                    <option value="EQUIPMENT">Equipment</option>
+                    <option value="HR">HR</option>
+                    <option value="HSE">HSE</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-50 dark:bg-slate-800/60 text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-slate-800">
+                  <tr>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Role &amp; Code</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">DoA Tier</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Financial Ceiling (ETB)</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider text-center">Permitted Actions</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Department Scope</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider text-right">Configure</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {initialRoles
+                    .filter((r) => {
+                      const matchesTier =
+                        roleDoaFilter === "ALL"
+                          ? true
+                          : (r.approvalLevel || 1) === parseInt(roleDoaFilter);
+                      const matchesScope =
+                        roleScopeFilter === "ALL"
+                          ? true
+                          : (r.departmentScope || "ALL") === roleScopeFilter;
+                      return matchesTier && matchesScope;
+                    })
+                    .map((role) => (
+                      <tr
+                        key={role.id}
+                        className="hover:bg-gray-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="py-3 px-4">
+                          <div className="font-bold text-gray-900 dark:text-white">
+                            {role.name}
+                          </div>
+                          <div className="text-[10px] font-mono text-gray-400 flex items-center gap-1.5 mt-0.5">
+                            <span>{role.code || "CUSTOM"}</span>
+                            <span>•</span>
+                            <span className="capitalize">{role.category.toLowerCase()}</span>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                              (role.approvalLevel || 1) >= 4
+                                ? "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
+                                : (role.approvalLevel || 1) === 3
+                                ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                                : (role.approvalLevel || 1) === 2
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                                : "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                            }`}
+                          >
+                            Level {role.approvalLevel || 1}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          {role.financialLimit === null ? (
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-mono">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Unlimited
+                            </span>
+                          ) : (
+                            <span className="font-mono font-bold text-gray-900 dark:text-gray-100">
+                              {Number(role.financialLimit).toLocaleString()} ETB
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4">
+                          <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${
+                                role.canApprove
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                  : "bg-gray-100 text-gray-400 dark:bg-slate-800 line-through opacity-50"
+                              }`}
+                              title={role.canApprove ? "Can Approve" : "No Approve Right"}
+                            >
+                              Approve
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${
+                                role.canReject
+                                  ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                                  : "bg-gray-100 text-gray-400 dark:bg-slate-800 line-through opacity-50"
+                              }`}
+                              title={role.canReject ? "Can Reject" : "No Reject Right"}
+                            >
+                              Reject
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${
+                                role.canRequestRevision
+                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                  : "bg-gray-100 text-gray-400 dark:bg-slate-800 line-through opacity-50"
+                              }`}
+                              title={role.canRequestRevision ? "Can Request Revision" : "No Revision Right"}
+                            >
+                              Revision
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${
+                                role.canDelegate
+                                  ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                                  : "bg-gray-100 text-gray-400 dark:bg-slate-800 line-through opacity-50"
+                              }`}
+                              title={role.canDelegate ? "Can Delegate Authority" : "No Delegation Right"}
+                            >
+                              Delegate
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${
+                                role.canEscalate
+                                  ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                                  : "bg-gray-100 text-gray-400 dark:bg-slate-800 line-through opacity-50"
+                              }`}
+                              title={role.canEscalate ? "Can Escalate" : "No Escalate Right"}
+                            >
+                              Escalate
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 text-[11px] font-semibold">
+                            {role.departmentScope || "ALL"}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => setEditApprovalRole(role)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-gray-300 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-800 text-xs font-semibold text-gray-700 dark:text-gray-300 transition-colors"
+                          >
+                            <Edit className="w-3.5 h-3.5 text-blue-600" />
+                            Configure DoA
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 3. 6 Core Enterprise Multi-Step Approval Workflows */}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <GitMerge className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  Enterprise Sequential Multi-Step Approval Pipelines
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Standard Operating Procedures (SOP) with role assignments, SLA response windows, and step thresholds.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4">
+              {initialWorkflows.map((wf) => (
+                <div
+                  key={wf.id}
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm p-5 space-y-4"
+                >
+                  {/* Workflow Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+                    <div className="flex items-center gap-3">
+                      <span className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
+                        <FileCheck className="w-5 h-5" />
+                      </span>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-gray-900 dark:text-white">
+                            {wf.title}
+                          </h4>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
+                            {wf.code}
+                          </span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                            ACTIVE
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                          {wf.description} • Target Entity: <code className="font-mono font-semibold">{wf.targetEntity}</code>
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Stepper Pipeline */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {wf.steps.map((step) => (
+                      <div
+                        key={step.id}
+                        className="p-3.5 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/40 relative flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                              {step.stepNumber}
+                            </span>
+                            <span className="text-[10px] font-mono text-gray-500 flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-amber-500" />
+                              {step.slaHours}h SLA
+                            </span>
+                          </div>
+
+                          <h5 className="text-xs font-bold text-gray-900 dark:text-white">
+                            {step.stepName}
+                          </h5>
+
+                          <div className="mt-2 space-y-1 text-[11px]">
+                            <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                              <span>Role Required:</span>
+                              <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                {step.requiredRoleCode}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                              <span>Required Tier:</span>
+                              <span className="font-bold text-blue-600 dark:text-blue-400">
+                                Level {step.approvalLevel}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                              <span>Threshold:</span>
+                              <span className="font-mono font-semibold text-gray-800 dark:text-gray-200">
+                                {step.maxAmount
+                                  ? `${Number(step.minAmount).toLocaleString()} – ${Number(step.maxAmount).toLocaleString()} ETB`
+                                  : `≥ ${Number(step.minAmount).toLocaleString()} ETB (Unlimited)`}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                            {step.isMandatory && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-bold">
+                                Mandatory
+                              </span>
+                            )}
+                            {step.allowRevision && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300 font-bold">
+                                Revision Allowed
+                              </span>
+                            )}
+                            {step.allowDelegation && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-bold">
+                                Delegable
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="pt-3 mt-3 border-t border-gray-200/60 dark:border-slate-800 flex justify-end">
+                          <button
+                            onClick={() => setEditStep({ ...step, workflow: { title: wf.title } })}
+                            className="text-[11px] text-blue-600 hover:text-blue-700 dark:text-blue-400 font-semibold flex items-center gap-1"
+                          >
+                            <Edit className="w-3 h-3" /> Configure Step
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. Active Delegation of Authority (DoA) Register */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="p-5 border-b border-gray-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <ShieldPlus className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                  Delegation of Authority (DoA) Proxy Register
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Formal temporary proxy authorizations granted across executive and managerial positions with validity windows.
+                </p>
+              </div>
+
+              <button
+                onClick={() => setCreateDelegationOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm text-xs font-bold transition-all hover:scale-[1.02] shrink-0"
+              >
+                <ShieldPlus className="w-4 h-4" />
+                Grant Delegation of Authority
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-50 dark:bg-slate-800/60 text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-slate-800">
+                  <tr>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Delegator (Principal)</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Assignee (Proxy)</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Workflow Scope</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Validity Period</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Financial Ceiling (ETB)</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Authority Reference / Reason</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider">Status</th>
+                    <th className="py-3 px-4 font-bold uppercase tracking-wider text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {initialDelegations.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-gray-400 italic">
+                        No active Delegation of Authority appointments registered.
+                      </td>
+                    </tr>
+                  ) : (
+                    initialDelegations.map((d) => (
+                      <tr
+                        key={d.id}
+                        className="hover:bg-gray-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="py-3 px-4 font-bold font-mono text-gray-900 dark:text-white">
+                          {d.delegatorRole}
+                        </td>
+                        <td className="py-3 px-4 font-bold font-mono text-indigo-600 dark:text-indigo-400">
+                          {d.assigneeRole}
+                        </td>
+                        <td className="py-3 px-4">
+                          {d.workflow ? (
+                            <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold text-[11px]">
+                              {d.workflow.title}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 font-semibold text-[11px]">
+                              Enterprise-Wide (All Workflows)
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
+                          {new Date(d.startDate).toLocaleDateString()} – {new Date(d.endDate).toLocaleDateString()}
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold text-gray-900 dark:text-white whitespace-nowrap">
+                          {d.maxAmount ? `${Number(d.maxAmount).toLocaleString()} ETB` : "Unlimited"}
+                        </td>
+                        <td className="py-3 px-4 max-w-xs truncate text-gray-600 dark:text-gray-400" title={d.reason}>
+                          {d.reason}
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              d.status === "ACTIVE"
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                            }`}
+                          >
+                            {d.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          {d.status === "ACTIVE" && (
+                            <button
+                              onClick={() => handleRevokeDelegation(d.id, `${d.delegatorRole} -> ${d.assigneeRole}`)}
+                              className="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
+                            >
+                              Revoke
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 5. Corporate Governance & Statutory Standard Matrix */}
+          <div className="bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl p-6 shadow-xl space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="p-2.5 rounded-xl bg-white/10 border border-white/20">
+                <ShieldCheck className="w-6 h-6 text-emerald-400" />
+              </span>
+              <div>
+                <h3 className="text-base font-black tracking-tight">
+                  Corporate Governance &amp; Delegation of Authority (DoA) Compliance Policy
+                </h3>
+                <p className="text-xs text-gray-300">
+                  Strict alignment with Ethiopian Commercial Code (Art. 72), PPPA Directive No. 433/2021, and FIDIC Multi-Tier Controls.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-xs">
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  Four-Eyes Principle
+                </div>
+                <p className="text-gray-300 text-[11px] leading-relaxed">
+                  No individual user can originate and authorize the same transaction. Requisitions, purchase orders, and payment certificates strictly require distinct review and approval actors.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="font-bold text-amber-300 flex items-center gap-1.5">
+                  <Banknote className="w-4 h-4 shrink-0" />
+                  Financial Threshold Strict Enforcement
+                </div>
+                <p className="text-gray-300 text-[11px] leading-relaxed">
+                  Transactions exceeding a role&apos;s financial ceiling automatically enforce escalation to the next supervisory tier (Level 1 &rarr; Level 5). Splitting transactions to evade thresholds is flagged as an audit violation.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
+                <div className="font-bold text-indigo-300 flex items-center gap-1.5">
+                  <GitMerge className="w-4 h-4 shrink-0" />
+                  Formal Proxy Delegation
+                </div>
+                <p className="text-gray-300 text-[11px] leading-relaxed">
+                  Delegations of authority are strictly time-bounded, capped with ceiling limits, and logged into the immutable enterprise security audit trail. Delegators remain legally accountable for proxy actions.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
       {/* MODAL DIALOGS */}
       {/* ------------------------------------------------------------- */}
       <CreateRoleModal
@@ -1871,6 +2531,29 @@ export default function RBACClientView({
         isOpen={!!deletePerm}
         onClose={() => setDeletePerm(null)}
         onSuccess={() => showFeedback("Permission removed successfully.")}
+      />
+
+      {/* Workflow & DoA Modals */}
+      <EditApprovalPrivilegesModal
+        isOpen={!!editApprovalRole}
+        role={editApprovalRole}
+        onClose={() => setEditApprovalRole(null)}
+        onSuccess={() => showFeedback("Role approval privileges & DoA ceiling updated.")}
+      />
+
+      <EditWorkflowStepModal
+        isOpen={!!editStep}
+        step={editStep}
+        allRoles={initialRoles}
+        onClose={() => setEditStep(null)}
+        onSuccess={() => showFeedback("Workflow step configuration saved.")}
+      />
+
+      <CreateDelegationModal
+        isOpen={createDelegationOpen}
+        allRoles={initialRoles}
+        onClose={() => setCreateDelegationOpen(false)}
+        onSuccess={() => showFeedback("Delegation of authority granted.")}
       />
     </div>
   );

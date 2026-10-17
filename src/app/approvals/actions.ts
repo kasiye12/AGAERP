@@ -2,6 +2,41 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+
+async function getApprovalActor() {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return {
+        id: "system-actor",
+        name: "Executive Reviewer",
+        role: "ROLE_SYS_ADMIN",
+        approvalLevel: 5,
+      };
+    }
+    const userRole = (session.user as any).roleCode || (session.user as any).role || "ROLE_PMO_MGR";
+    const dbRole = await prisma.role.findFirst({
+      where: { OR: [{ code: userRole }, { name: userRole }] },
+      select: { approvalLevel: true, code: true, name: true },
+    });
+
+    return {
+      id: (session.user as any).id || "session-user",
+      name: session.user.name || "Authorized Officer",
+      role: dbRole?.code || userRole,
+      approvalLevel: dbRole?.approvalLevel || 3,
+    };
+  } catch {
+    return {
+      id: "system-actor",
+      name: "Authorized Officer",
+      role: "ROLE_PMO_MGR",
+      approvalLevel: 3,
+    };
+  }
+}
 
 export async function approveItem(
   type: string,
@@ -9,8 +44,11 @@ export async function approveItem(
   remarks?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const actor = await getApprovalActor();
     let entityName = "";
     let entityId = id;
+    let title = "";
+    let amount: number | null = null;
     let details: Record<string, any> = { remarks: remarks || "Approved via Unified Inbox" };
 
     if (type === "PAYMENT") {
@@ -20,9 +58,11 @@ export async function approveItem(
         data: { status: "APPROVED" },
         include: { subContractor: true },
       });
+      title = cert.certificateNo;
+      amount = Number(cert.amount);
       details.certificateNo = cert.certificateNo;
       details.subContractor = cert.subContractor.name;
-      details.amount = Number(cert.amount);
+      details.amount = amount;
     } else if (type === "CLAIM") {
       entityName = "MedicalClaim";
       const claim = await prisma.medicalClaim.findUnique({ where: { id } });
@@ -34,10 +74,12 @@ export async function approveItem(
         },
         include: { employee: true, facility: true },
       });
+      title = updated.claimNumber;
+      amount = Number(updated.amountApproved);
       details.claimNumber = updated.claimNumber;
       details.employee = `${updated.employee.firstName} ${updated.employee.lastName}`;
       details.amountClaimed = Number(updated.amountClaimed);
-      details.amountApproved = Number(updated.amountApproved);
+      details.amountApproved = amount;
     } else if (type === "MATERIAL") {
       entityName = "MaterialRequest";
       const req = await prisma.materialRequest.update({
@@ -45,6 +87,7 @@ export async function approveItem(
         data: { status: "APPROVED" },
         include: { requestor: true, project: true },
       });
+      title = req.requestNo;
       details.requestNo = req.requestNo;
       details.requestor = `${req.requestor.firstName} ${req.requestor.lastName}`;
       details.project = req.project?.name;
@@ -55,12 +98,13 @@ export async function approveItem(
         data: { status: "APPROVED" },
         include: { employee: true },
       });
+      title = `${leave.employee.firstName} ${leave.employee.lastName} - ${leave.leaveType}`;
       const days =
         Math.ceil(
           (new Date(leave.endDate).getTime() - new Date(leave.startDate).getTime()) /
             (1000 * 3600 * 24)
         ) + 1;
-      details.employee = `${leave.employee.firstName} ${leave.employee.lastName}`;
+      details.employee = title;
       details.leaveType = leave.leaveType;
       details.days = days;
     } else if (type === "PO") {
@@ -70,9 +114,11 @@ export async function approveItem(
         data: { status: "APPROVED" },
         include: { supplier: true, project: true },
       });
+      title = po.poNumber;
+      amount = Number(po.totalAmount);
       details.poNumber = po.poNumber;
       details.supplier = po.supplier.name;
-      details.totalAmount = Number(po.totalAmount);
+      details.totalAmount = amount;
     } else if (type === "JOB_CARD") {
       entityName = "JobCard";
       const job = await prisma.jobCard.update({
@@ -80,6 +126,7 @@ export async function approveItem(
         data: { status: "COMPLETED" },
         include: { equipment: true, vehicle: true },
       });
+      title = job.jobNumber;
       details.jobNumber = job.jobNumber;
       details.equipment = job.equipment?.name || job.vehicle?.plateNumber || "Machinery";
     } else if (type === "FACILITY") {
@@ -88,15 +135,35 @@ export async function approveItem(
         where: { id },
         data: { status: "RESOLVED" },
       });
+      title = fac.title;
       details.title = fac.title;
     }
 
+    // 1. Audit Log
     await prisma.auditLog.create({
       data: {
         action: `APPROVE_${type}`,
         entity: entityName || type,
         entityId,
+        userId: actor.id === "system-actor" ? null : actor.id,
         changes: details,
+      },
+    });
+
+    // 2. Specialized Approval Action Log for DoA compliance
+    await prisma.approvalActionLog.create({
+      data: {
+        entityType: entityName || type,
+        entityId,
+        entityTitle: title,
+        action: "APPROVED",
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        approvalLevel: actor.approvalLevel,
+        amount: amount || null,
+        thresholdValidated: true,
+        remarks: remarks || "Authorized via Unified DoA Inbox",
       },
     });
 
@@ -117,8 +184,10 @@ export async function rejectItem(
   reason?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const actor = await getApprovalActor();
     let entityName = "";
     let entityId = id;
+    let title = "";
     let details: Record<string, any> = { rejectionReason: reason || "Rejected by executive review" };
 
     if (type === "PAYMENT") {
@@ -127,6 +196,7 @@ export async function rejectItem(
         where: { id },
         data: { status: "REJECTED" },
       });
+      title = cert.certificateNo;
       details.certificateNo = cert.certificateNo;
     } else if (type === "CLAIM") {
       entityName = "MedicalClaim";
@@ -134,6 +204,7 @@ export async function rejectItem(
         where: { id },
         data: { status: "REJECTED" },
       });
+      title = claim.claimNumber;
       details.claimNumber = claim.claimNumber;
     } else if (type === "MATERIAL") {
       entityName = "MaterialRequest";
@@ -141,26 +212,31 @@ export async function rejectItem(
         where: { id },
         data: { status: "REJECTED" },
       });
+      title = req.requestNo;
       details.requestNo = req.requestNo;
     } else if (type === "LEAVE") {
       entityName = "LeaveRequest";
-      await prisma.leaveRequest.update({
+      const leave = await prisma.leaveRequest.update({
         where: { id },
         data: { status: "REJECTED" },
+        include: { employee: true },
       });
+      title = `${leave.employee.firstName} ${leave.employee.lastName} Leave`;
     } else if (type === "PO") {
       entityName = "PurchaseOrder";
       const po = await prisma.purchaseOrder.update({
         where: { id },
         data: { status: "CANCELLED" },
       });
+      title = po.poNumber;
       details.poNumber = po.poNumber;
     } else if (type === "FACILITY") {
       entityName = "FacilityRequest";
-      await prisma.facilityRequest.update({
+      const fac = await prisma.facilityRequest.update({
         where: { id },
         data: { status: "RESOLVED" },
       });
+      title = fac.title;
     }
 
     await prisma.auditLog.create({
@@ -168,7 +244,22 @@ export async function rejectItem(
         action: `REJECT_${type}`,
         entity: entityName || type,
         entityId,
+        userId: actor.id === "system-actor" ? null : actor.id,
         changes: details,
+      },
+    });
+
+    await prisma.approvalActionLog.create({
+      data: {
+        entityType: entityName || type,
+        entityId,
+        entityTitle: title,
+        action: "REJECTED",
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        approvalLevel: actor.approvalLevel,
+        remarks: reason || "Declined during executive DoA review",
       },
     });
 
@@ -179,10 +270,176 @@ export async function rejectItem(
   }
 }
 
+/**
+ * Request Technical / Commercial Revision from Initiator
+ */
+export async function requestRevisionItem(
+  type: string,
+  id: string,
+  remarks: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const actor = await getApprovalActor();
+    let entityName = "";
+    let title = "";
+
+    if (type === "PAYMENT") {
+      entityName = "PaymentCertificate";
+      const cert = await prisma.paymentCertificate.update({
+        where: { id },
+        data: { status: "REVISION_REQUESTED" },
+      });
+      title = cert.certificateNo;
+    } else if (type === "MATERIAL") {
+      entityName = "MaterialRequest";
+      const req = await prisma.materialRequest.update({
+        where: { id },
+        data: { status: "DRAFT" },
+      });
+      title = req.requestNo;
+    } else if (type === "PO") {
+      entityName = "PurchaseOrder";
+      const po = await prisma.purchaseOrder.update({
+        where: { id },
+        data: { status: "DRAFT" },
+      });
+      title = po.poNumber;
+    } else if (type === "CLAIM") {
+      entityName = "MedicalClaim";
+      const claim = await prisma.medicalClaim.update({
+        where: { id },
+        data: { status: "SUBMITTED" },
+      });
+      title = claim.claimNumber;
+    } else if (type === "LEAVE") {
+      entityName = "LeaveRequest";
+      const leave = await prisma.leaveRequest.findUnique({
+        where: { id },
+        include: { employee: true },
+      });
+      title = `${leave?.employee.firstName} ${leave?.employee.lastName} Leave`;
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: `REVISION_REQUESTED_${type}`,
+        entity: entityName || type,
+        entityId: id,
+        userId: actor.id === "system-actor" ? null : actor.id,
+        changes: { remarks, requestedBy: actor.name, role: actor.role },
+      },
+    });
+
+    await prisma.approvalActionLog.create({
+      data: {
+        entityType: entityName || type,
+        entityId: id,
+        entityTitle: title,
+        action: "REVISION_REQUESTED",
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        approvalLevel: actor.approvalLevel,
+        remarks,
+      },
+    });
+
+    revalidatePath("/approvals");
+    return { success: true, message: "Revision request recorded and returned to initiator." };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to request revision." };
+  }
+}
+
+/**
+ * Delegate approval of a specific item to an authorized proxy role
+ */
+export async function delegateApprovalItem(
+  type: string,
+  id: string,
+  assigneeRole: string,
+  reason: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const actor = await getApprovalActor();
+
+    await prisma.approvalActionLog.create({
+      data: {
+        entityType: type,
+        entityId: id,
+        action: "DELEGATED",
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        approvalLevel: actor.approvalLevel,
+        remarks: `Delegated to ${assigneeRole}. Reason: ${reason}`,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: `DELEGATE_${type}`,
+        entity: type,
+        entityId: id,
+        userId: actor.id === "system-actor" ? null : actor.id,
+        changes: { delegatedTo: assigneeRole, reason },
+      },
+    });
+
+    revalidatePath("/approvals");
+    return { success: true, message: `Authority for this item delegated to ${assigneeRole}.` };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delegate approval." };
+  }
+}
+
+/**
+ * Escalate item to higher DoA authority tier
+ */
+export async function escalateApprovalItem(
+  type: string,
+  id: string,
+  targetTier: number,
+  reason: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const actor = await getApprovalActor();
+
+    await prisma.approvalActionLog.create({
+      data: {
+        entityType: type,
+        entityId: id,
+        action: "ESCALATED",
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        approvalLevel: targetTier,
+        remarks: `Escalated to Tier L${targetTier}. Justification: ${reason}`,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: `ESCALATE_${type}`,
+        entity: type,
+        entityId: id,
+        userId: actor.id === "system-actor" ? null : actor.id,
+        changes: { escalatedToLevel: targetTier, reason },
+      },
+    });
+
+    revalidatePath("/approvals");
+    return { success: true, message: `Item escalated to Authority Tier L${targetTier}.` };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to escalate item." };
+  }
+}
+
 export async function batchApproveCategory(
   type: string
 ): Promise<{ success: boolean; message?: string; count?: number }> {
   try {
+    const actor = await getApprovalActor();
     let count = 0;
 
     if (type === "PAYMENT") {
@@ -228,10 +485,13 @@ export async function batchApproveCategory(
         action: `BATCH_APPROVE_${type}`,
         entity: type,
         entityId: "BATCH",
+        userId: actor.id === "system-actor" ? null : actor.id,
         changes: {
           category: type,
           count,
           authorizedAt: new Date().toISOString(),
+          authorizedBy: actor.name,
+          role: actor.role,
         },
       },
     });

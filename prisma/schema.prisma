@@ -53,6 +53,13 @@ model Role {
   category       String       @default("OPERATIONAL") // SYSTEM, EXECUTIVE, MANAGEMENT, OPERATIONAL, COMPLIANCE
   financialLimit Float?       // Maximum delegation of authority sign-off ceiling in ETB (null = unlimited)
   isProtected    Boolean      @default(false)
+  approvalLevel  Int          @default(1) // 1: Originator, 2: Reviewer, 3: Verifier/Manager, 4: Director, 5: Executive
+  canApprove     Boolean      @default(false)
+  canReject      Boolean      @default(false)
+  canRequestRevision Boolean  @default(false)
+  canDelegate    Boolean      @default(false)
+  canEscalate    Boolean      @default(false)
+  departmentScope String      @default("ALL") // ALL, FINANCE, ENGINEERING, COMMERCIAL, PROCUREMENT, HR, EQUIPMENT
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @default(now()) @updatedAt
   permissions    Permission[]
@@ -70,6 +77,83 @@ model Permission {
   createdAt   DateTime @default(now())
   roles       Role[]
 }
+
+// ==========================================
+// ENTERPRISE WORKFLOW & DELEGATION OF AUTHORITY (DoA)
+// ==========================================
+
+model ApprovalWorkflowDefinition {
+  id          String   @id @default(uuid())
+  code        String   @unique // e.g. WF_PAYMENT_CERT, WF_MATERIAL_REQ, WF_PURCHASE_ORDER
+  module      String   // CONTRACTS, PROCUREMENT, WAREHOUSE, HR, EQUIPMENT, FINANCE
+  title       String   // e.g. Subcontractor Interim Payment Certificate (IPC) Approval Workflow
+  description String?  @db.Text
+  entityType  String   // PaymentCertificate, MaterialRequest, PurchaseOrder, LeaveRequest, JobCard, MedicalClaim
+  isActive    Boolean  @default(true)
+  slaHours    Int      @default(48) // Service Level Agreement in hours
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  steps       ApprovalWorkflowStep[]
+  delegations ApprovalDelegation[]
+}
+
+model ApprovalWorkflowStep {
+  id               String   @id @default(uuid())
+  workflowId       String
+  workflow         ApprovalWorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  stepNumber       Int      // 1, 2, 3, 4, 5
+  stepName         String   // e.g. Technical Verification, Commercial Audit, Executive Sign-Off
+  requiredRoleCode String   // e.g. ROLE_PMO_MGR, ROLE_COMM_DIR, ROLE_FIN_DIR, ROLE_SYS_ADMIN
+  approvalLevel    Int      @default(1) // 1 to 5
+  minAmount        Float?   @default(0) // Applicable threshold in ETB
+  maxAmount        Float?   // Upper threshold in ETB (null = unlimited)
+  allowRevision    Boolean  @default(true)
+  allowDelegation  Boolean  @default(true)
+  isMandatory      Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([workflowId, stepNumber])
+}
+
+model ApprovalDelegation {
+  id             String   @id @default(uuid())
+  workflowId     String?
+  workflow       ApprovalWorkflowDefinition? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  delegatorId    String
+  delegatorRole  String   // e.g. ROLE_FIN_DIR
+  assigneeId     String
+  assigneeRole   String   // e.g. ROLE_CON_MGR
+  reason         String   @db.Text // e.g. Annual leave / Site mission / Executive delegation
+  startDate      DateTime @default(now())
+  endDate        DateTime
+  maxAmount      Float?   // Delegated financial ceiling in ETB
+  status         String   @default("ACTIVE") // ACTIVE, EXPIRED, REVOKED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model ApprovalActionLog {
+  id                 String   @id @default(uuid())
+  entityType         String   // PaymentCertificate, MaterialRequest, PurchaseOrder, LeaveRequest, JobCard, MedicalClaim
+  entityId           String
+  entityTitle        String?
+  stepNumber         Int      @default(1)
+  action             String   // APPROVED, REJECTED, REVISION_REQUESTED, DELEGATED, ESCALATED
+  actorId            String?
+  actorName          String?
+  actorRole          String?
+  approvalLevel      Int      @default(1)
+  amount             Float?
+  thresholdValidated Boolean  @default(true)
+  remarks            String?  @db.Text
+  createdAt          DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
 
 // ==========================================
 // MODULE: AUDIT & SUPERVISION (AS)

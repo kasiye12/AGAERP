@@ -763,6 +763,13 @@ export interface CanonicalRoleDef {
   category: "SYSTEM" | "EXECUTIVE" | "MANAGEMENT" | "OPERATIONAL" | "COMPLIANCE";
   financialLimit: number | null;
   isProtected: boolean;
+  approvalLevel?: number;
+  canApprove?: boolean;
+  canReject?: boolean;
+  canRequestRevision?: boolean;
+  canDelegate?: boolean;
+  canEscalate?: boolean;
+  departmentScope?: string;
   description: string;
   permissions: string[];
 }
@@ -1214,3 +1221,269 @@ export const SOD_RULES: SoDRuleDef[] = [
       "Plant Director signs EPC-01 certificate; Finance verifies logbooks and releases funds.",
   },
 ];
+
+// ==========================================
+// ENTERPRISE APPROVAL WORKFLOWS & DoA CATALOG
+// ==========================================
+
+export interface CanonicalWorkflowStepDef {
+  stepNumber: number;
+  stepName: string;
+  requiredRoleCode: string;
+  approvalLevel: number;
+  minAmount?: number | null;
+  maxAmount?: number | null;
+  allowRevision: boolean;
+  allowDelegation: boolean;
+  isMandatory: boolean;
+}
+
+export interface CanonicalWorkflowDef {
+  code: string;
+  module: string;
+  title: string;
+  description: string;
+  entityType: string;
+  slaHours: number;
+  steps: CanonicalWorkflowStepDef[];
+}
+
+export const CANONICAL_WORKFLOWS: CanonicalWorkflowDef[] = [
+  {
+    code: "WF_PAYMENT_CERT",
+    module: "CONTRACTS",
+    title: "Subcontractor Interim Payment Certificate (IPC-009 / IPC-006)",
+    description: "Multi-tier valuation verification from Site Joint Take-Off, Commercial/FIDIC Audit, to Executive Treasury Sign-off.",
+    entityType: "PaymentCertificate",
+    slaHours: 72,
+    steps: [
+      {
+        stepNumber: 1,
+        stepName: "Joint Measurement & Take-Off Verification",
+        requiredRoleCode: "ROLE_ENG_RES",
+        approvalLevel: 2,
+        minAmount: 0,
+        maxAmount: 250000,
+        allowRevision: true,
+        allowDelegation: false,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stepName: "Site Progress & Delivery Certification",
+        requiredRoleCode: "ROLE_PMO_MGR",
+        approvalLevel: 3,
+        minAmount: 0,
+        maxAmount: 5000000,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 3,
+        stepName: "FIDIC Contract Terms & Commercial Audit",
+        requiredRoleCode: "ROLE_COMM_DIR",
+        approvalLevel: 4,
+        minAmount: 0,
+        maxAmount: 12000000,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 4,
+        stepName: "Executive Treasury & Statutory Sign-off",
+        requiredRoleCode: "ROLE_FIN_DIR",
+        approvalLevel: 5,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_MATERIAL_REQ",
+    module: "WAREHOUSE",
+    title: "Material Requisition & Store Issuance (Model 19 / SIV)",
+    description: "Requisition validation from Store inventory check, Project BOQ allocation, to Central Logistics dispatch.",
+    entityType: "MaterialRequest",
+    slaHours: 24,
+    steps: [
+      {
+        stepNumber: 1,
+        stepName: "Store Stock Check & Bin Balance",
+        requiredRoleCode: "ROLE_SCM_STR",
+        approvalLevel: 1,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: false,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stepName: "BOQ Allocation & Technical Clearance",
+        requiredRoleCode: "ROLE_ENG_RES",
+        approvalLevel: 2,
+        minAmount: 0,
+        maxAmount: 200000,
+        allowRevision: true,
+        allowDelegation: false,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 3,
+        stepName: "Project Manager Work Order Clearance",
+        requiredRoleCode: "ROLE_PMO_MGR",
+        approvalLevel: 3,
+        minAmount: 0,
+        maxAmount: 5000000,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_PURCHASE_ORDER",
+    module: "PROCUREMENT",
+    title: "Purchase Order & Local Purchase Order (LPO) Commitment",
+    description: "Procurement commitment workflow verifying 3-Way commercial bid compliance, vendor evaluation, and treasury allocation.",
+    entityType: "PurchaseOrder",
+    slaHours: 48,
+    steps: [
+      {
+        stepNumber: 1,
+        stepName: "Commercial Quotation Evaluation",
+        requiredRoleCode: "ROLE_PRC_OFF",
+        approvalLevel: 1,
+        minAmount: 0,
+        maxAmount: 50000,
+        allowRevision: true,
+        allowDelegation: false,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stepName: "Procurement Manager Sourcing Authorization",
+        requiredRoleCode: "ROLE_PRC_MGR",
+        approvalLevel: 3,
+        minAmount: 0,
+        maxAmount: 2000000,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 3,
+        stepName: "Finance Director Corporate Commitment Sign-off",
+        requiredRoleCode: "ROLE_FIN_DIR",
+        approvalLevel: 4,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_JOB_CARD",
+    module: "EQUIPMENT",
+    title: "Heavy Equipment Maintenance Job Card & Overhaul Order",
+    description: "Plant & machinery repair cycle from workshop diagnostic, spare parts intake, to plant director sign-off.",
+    entityType: "JobCard",
+    slaHours: 24,
+    steps: [
+      {
+        stepNumber: 1,
+        stepName: "Mechanical Diagnostics & Parts Requisition",
+        requiredRoleCode: "ROLE_EQP_WRK",
+        approvalLevel: 1,
+        minAmount: 0,
+        maxAmount: 50000,
+        allowRevision: true,
+        allowDelegation: false,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stepName: "Plant & Equipment Director Overhaul Approval",
+        requiredRoleCode: "ROLE_EQP_DIR",
+        approvalLevel: 4,
+        minAmount: 0,
+        maxAmount: 2000000,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_LEAVE_REQ",
+    module: "HR",
+    title: "Staff Annual / Field Leave Authorization",
+    description: "Employee leave relief coverage check by site PM and statutory balance clearance by HR Director.",
+    entityType: "LeaveRequest",
+    slaHours: 48,
+    steps: [
+      {
+        stepNumber: 1,
+        stepName: "Site Operational Relief Check",
+        requiredRoleCode: "ROLE_PMO_MGR",
+        approvalLevel: 2,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stepName: "Statutory HR Policy & Entitlement Clearance",
+        requiredRoleCode: "ROLE_HRM_DIR",
+        approvalLevel: 3,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_MEDICAL_CLAIM",
+    module: "HSE",
+    title: "Occupational Health & Medical Claim Reimbursement",
+    description: "Accident/medical verification against hospital records followed by treasury disbursement clearance.",
+    entityType: "MedicalClaim",
+    slaHours: 48,
+    steps: [
+      {
+        stepNumber: 1,
+        stepName: "Occupational Safety & Incident Verification",
+        requiredRoleCode: "ROLE_HSE_MGR",
+        approvalLevel: 3,
+        minAmount: 0,
+        maxAmount: 500000,
+        allowRevision: true,
+        allowDelegation: false,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stepName: "Corporate Treasury Disbursement Sign-off",
+        requiredRoleCode: "ROLE_FIN_DIR",
+        approvalLevel: 4,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+];
+

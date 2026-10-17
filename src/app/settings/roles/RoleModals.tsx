@@ -19,7 +19,11 @@ import {
   Plus,
   Trash2,
   Eye,
-  Edit
+  Edit,
+  GitMerge,
+  CheckSquare,
+  Square,
+  ArrowRight,
 } from "lucide-react";
 import {
   createEnterpriseRole,
@@ -29,6 +33,9 @@ import {
   createEnterprisePermission,
   updateEnterprisePermission,
   deleteEnterprisePermission,
+  updateRoleApprovalPrivileges,
+  updateWorkflowStep,
+  createApprovalDelegation,
 } from "./actions";
 
 interface Permission {
@@ -50,6 +57,13 @@ interface Role {
   category: string;
   financialLimit: number | null;
   isProtected: boolean;
+  approvalLevel?: number;
+  canApprove?: boolean;
+  canReject?: boolean;
+  canRequestRevision?: boolean;
+  canDelegate?: boolean;
+  canEscalate?: boolean;
+  departmentScope?: string;
   description: string | null;
   permissions: { id: string; name: string; module: string; action: string }[];
   users: { id: string; username: string; firstName: string; lastName: string; email: string | null }[];
@@ -1677,6 +1691,708 @@ export function DeletePermissionModal({
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 10. EDIT ROLE APPROVAL PRIVILEGES & DoA MODAL
+// -------------------------------------------------------------
+export function EditApprovalPrivilegesModal({
+  isOpen,
+  onClose,
+  role,
+  onSuccess,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  role: Role | null;
+  onSuccess?: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [approvalLevel, setApprovalLevel] = useState<number>(role?.approvalLevel || 1);
+  const [isUnlimited, setIsUnlimited] = useState<boolean>(role?.financialLimit === null);
+  const [financialLimit, setFinancialLimit] = useState<string>(
+    role?.financialLimit !== null && role?.financialLimit !== undefined
+      ? String(role.financialLimit)
+      : "0"
+  );
+  const [canApprove, setCanApprove] = useState<boolean>(role?.canApprove || false);
+  const [canReject, setCanReject] = useState<boolean>(role?.canReject || false);
+  const [canRequestRevision, setCanRequestRevision] = useState<boolean>(role?.canRequestRevision || false);
+  const [canDelegate, setCanDelegate] = useState<boolean>(role?.canDelegate || false);
+  const [canEscalate, setCanEscalate] = useState<boolean>(role?.canEscalate || false);
+  const [departmentScope, setDepartmentScope] = useState<string>(role?.departmentScope || "ALL");
+
+  if (!isOpen || !role) return null;
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const limitVal = isUnlimited ? null : parseFloat(financialLimit) || 0;
+
+    const res = await updateRoleApprovalPrivileges(role.id, {
+      approvalLevel,
+      canApprove,
+      canReject,
+      canRequestRevision,
+      canDelegate,
+      canEscalate,
+      departmentScope,
+      financialLimit: limitVal,
+    });
+
+    setLoading(false);
+    if (!res.success) {
+      setError(res.message || "Failed to update privileges.");
+    } else {
+      if (onSuccess) onSuccess();
+      onClose();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-xl w-full p-6 text-gray-900 dark:text-white max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800 mb-4">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600">
+              <Shield className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold">Configure Approval Privileges &amp; DoA</h3>
+              <p className="text-xs text-gray-500 font-mono">{role.name} ({role.code || "N/A"})</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 font-bold p-1">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-600 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSave} className="space-y-4">
+          {/* Approval Level */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+              Delegation of Authority (DoA) Approval Tier
+            </label>
+            <div className="grid grid-cols-5 gap-2">
+              {[
+                { lvl: 1, label: "L1: Originator", desc: "Field Operatives & Storekeepers" },
+                { lvl: 2, label: "L2: Reviewer", desc: "Site Engineers & Section Accountants" },
+                { lvl: 3, label: "L3: Manager", desc: "PMs & Department Heads" },
+                { lvl: 4, label: "L4: Director", desc: "Corporate & Commercial Directors" },
+                { lvl: 5, label: "L5: Executive", desc: "Managing Director / GM (Statutory)" },
+              ].map((tier) => (
+                <button
+                  key={tier.lvl}
+                  type="button"
+                  onClick={() => setApprovalLevel(tier.lvl)}
+                  className={`p-2.5 rounded-xl border text-center transition-all ${
+                    approvalLevel === tier.lvl
+                      ? "border-blue-600 bg-blue-50/80 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold ring-2 ring-blue-500/20"
+                      : "border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300"
+                  }`}
+                >
+                  <div className="text-xs font-bold">{tier.label}</div>
+                  <div className="text-[10px] text-gray-500 line-clamp-1 mt-0.5">{tier.desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Financial Ceiling */}
+          <div className="bg-gray-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-gray-200 dark:border-slate-700 space-y-2">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+                <Banknote className="w-4 h-4 text-emerald-600" />
+                Financial Sign-Off Ceiling (ETB)
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-gray-600 dark:text-gray-400">
+                <input
+                  type="checkbox"
+                  checked={isUnlimited}
+                  onChange={(e) => setIsUnlimited(e.target.checked)}
+                  className="rounded text-blue-600 focus:ring-blue-500"
+                />
+                <span>Unlimited Authority</span>
+              </label>
+            </div>
+
+            {!isUnlimited ? (
+              <div>
+                <input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  value={financialLimit}
+                  onChange={(e) => setFinancialLimit(e.target.value)}
+                  placeholder="e.g. 5000000"
+                  className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+                <div className="flex gap-1.5 mt-2 flex-wrap">
+                  {[50000, 250000, 500000, 1000000, 2000000, 5000000, 12000000].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setFinancialLimit(String(preset))}
+                      className="px-2 py-0.5 text-[10px] font-mono rounded bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300"
+                    >
+                      {(preset / 1000000 >= 1 ? `${preset / 1000000}M` : `${preset / 1000}k`)} ETB
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="p-2 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                Uninhibited financial sign-off ceiling (Executive Board &amp; Treasury Level).
+              </div>
+            )}
+          </div>
+
+          {/* Action Privileges */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-2">
+              Permitted Approval Actions
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={canApprove}
+                  onChange={(e) => setCanApprove(e.target.checked)}
+                  className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500"
+                />
+                <div>
+                  <div className="font-bold text-emerald-700 dark:text-emerald-400">Can Approve (Sign-Off)</div>
+                  <div className="text-[11px] text-gray-500">Authorize transactions within DoA ceiling</div>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={canReject}
+                  onChange={(e) => setCanReject(e.target.checked)}
+                  className="mt-0.5 rounded text-rose-600 focus:ring-rose-500"
+                />
+                <div>
+                  <div className="font-bold text-rose-700 dark:text-rose-400">Can Reject</div>
+                  <div className="text-[11px] text-gray-500">Formally reject with mandatory remarks</div>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={canRequestRevision}
+                  onChange={(e) => setCanRequestRevision(e.target.checked)}
+                  className="mt-0.5 rounded text-amber-600 focus:ring-amber-500"
+                />
+                <div>
+                  <div className="font-bold text-amber-700 dark:text-amber-400">Can Request Revision</div>
+                  <div className="text-[11px] text-gray-500">Send back to initiator for amendments</div>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={canDelegate}
+                  onChange={(e) => setCanDelegate(e.target.checked)}
+                  className="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500"
+                />
+                <div>
+                  <div className="font-bold text-indigo-700 dark:text-indigo-400">Can Delegate Authority</div>
+                  <div className="text-[11px] text-gray-500">Delegate signing privileges to proxy</div>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer col-span-1 sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={canEscalate}
+                  onChange={(e) => setCanEscalate(e.target.checked)}
+                  className="mt-0.5 rounded text-sky-600 focus:ring-sky-500"
+                />
+                <div>
+                  <div className="font-bold text-sky-700 dark:text-sky-400">Can Escalate</div>
+                  <div className="text-[11px] text-gray-500">Forward item to next higher tier if ceiling is exceeded</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* Department Scope */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+              Department Approval Scope
+            </label>
+            <select
+              value={departmentScope}
+              onChange={(e) => setDepartmentScope(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            >
+              <option value="ALL">ALL Enterprise Departments</option>
+              <option value="FINANCE">Finance &amp; Treasury</option>
+              <option value="COMMERCIAL">Contracts &amp; Commercial (FIDIC)</option>
+              <option value="ENGINEERING">Project Delivery &amp; Site Engineering</option>
+              <option value="PROCUREMENT">Procurement &amp; Sourcing</option>
+              <option value="WAREHOUSE">Warehouse &amp; Logistics</option>
+              <option value="EQUIPMENT">Heavy Equipment &amp; Plant</option>
+              <option value="HR">Human Capital &amp; Payroll</option>
+              <option value="HSE">Health, Safety &amp; Environment</option>
+            </select>
+          </div>
+
+          <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {loading ? "Saving..." : "Save Approval Privileges"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 11. EDIT WORKFLOW STEP MODAL
+// -------------------------------------------------------------
+export function EditWorkflowStepModal({
+  isOpen,
+  onClose,
+  step,
+  allRoles,
+  onSuccess,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  step: any | null;
+  allRoles: Role[];
+  onSuccess?: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [stepName, setStepName] = useState(step?.stepName || "");
+  const [requiredRoleCode, setRequiredRoleCode] = useState(step?.requiredRoleCode || "ROLE_PMO_MGR");
+  const [approvalLevel, setApprovalLevel] = useState<number>(step?.approvalLevel || 2);
+  const [minAmount, setMinAmount] = useState<string>(step?.minAmount ? String(step.minAmount) : "0");
+  const [maxAmount, setMaxAmount] = useState<string>(step?.maxAmount ? String(step.maxAmount) : "");
+  const [isUnlimitedMax, setIsUnlimitedMax] = useState<boolean>(!step?.maxAmount);
+  const [allowRevision, setAllowRevision] = useState<boolean>(step?.allowRevision !== false);
+  const [allowDelegation, setAllowDelegation] = useState<boolean>(step?.allowDelegation !== false);
+  const [isMandatory, setIsMandatory] = useState<boolean>(step?.isMandatory !== false);
+
+  if (!isOpen || !step) return null;
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const maxVal = isUnlimitedMax ? null : parseFloat(maxAmount) || null;
+    const minVal = parseFloat(minAmount) || 0;
+
+    const res = await updateWorkflowStep(step.id, {
+      stepName,
+      requiredRoleCode,
+      approvalLevel,
+      minAmount: minVal,
+      maxAmount: maxVal,
+      allowRevision,
+      allowDelegation,
+      isMandatory,
+    });
+
+    setLoading(false);
+    if (!res.success) {
+      setError(res.message || "Failed to update workflow step.");
+    } else {
+      if (onSuccess) onSuccess();
+      onClose();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-lg w-full p-6 text-gray-900 dark:text-white max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800 mb-4">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600">
+              <GitMerge className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold">Edit Workflow Step #{step.stepNumber}</h3>
+              <p className="text-xs text-gray-500 font-mono">{step.workflow?.title || "Workflow"}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 font-bold p-1">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-600 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+              Step Title / Designation
+            </label>
+            <input
+              type="text"
+              required
+              value={stepName}
+              onChange={(e) => setStepName(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+                Required Role Code
+              </label>
+              <select
+                value={requiredRoleCode}
+                onChange={(e) => setRequiredRoleCode(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              >
+                {allRoles.map((r) => (
+                  <option key={r.id} value={r.code || r.name}>
+                    [{r.code || "CUSTOM"}] {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+                Required Tier (L1 - L5)
+              </label>
+              <select
+                value={approvalLevel}
+                onChange={(e) => setApprovalLevel(parseInt(e.target.value))}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              >
+                <option value={1}>Level 1: Originator</option>
+                <option value={2}>Level 2: Section Reviewer</option>
+                <option value={3}>Level 3: Department Manager</option>
+                <option value={4}>Level 4: Commercial/Director</option>
+                <option value={5}>Level 5: Executive GM</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Thresholds */}
+          <div className="bg-gray-50 dark:bg-slate-800/50 p-3 rounded-xl border border-gray-200 dark:border-slate-700 space-y-2">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                Applicable Transaction Range (ETB)
+              </label>
+              <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isUnlimitedMax}
+                  onChange={(e) => setIsUnlimitedMax(e.target.checked)}
+                  className="rounded text-blue-600"
+                />
+                <span>No Upper Limit</span>
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] text-gray-500 uppercase">Min Threshold</label>
+                <input
+                  type="number"
+                  value={minAmount}
+                  onChange={(e) => setMinAmount(e.target.value)}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                />
+              </div>
+              {!isUnlimitedMax && (
+                <div>
+                  <label className="block text-[10px] text-gray-500 uppercase">Max Threshold</label>
+                  <input
+                    type="number"
+                    value={maxAmount}
+                    onChange={(e) => setMaxAmount(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Flags */}
+          <div className="grid grid-cols-3 gap-2 text-xs pt-1">
+            <label className="flex items-center gap-2 p-2 rounded-lg border border-gray-200 dark:border-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowRevision}
+                onChange={(e) => setAllowRevision(e.target.checked)}
+                className="rounded text-blue-600"
+              />
+              <span>Allow Revision</span>
+            </label>
+            <label className="flex items-center gap-2 p-2 rounded-lg border border-gray-200 dark:border-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowDelegation}
+                onChange={(e) => setAllowDelegation(e.target.checked)}
+                className="rounded text-blue-600"
+              />
+              <span>Allow Delegation</span>
+            </label>
+            <label className="flex items-center gap-2 p-2 rounded-lg border border-gray-200 dark:border-slate-800 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isMandatory}
+                onChange={(e) => setIsMandatory(e.target.checked)}
+                className="rounded text-blue-600"
+              />
+              <span>Mandatory Step</span>
+            </label>
+          </div>
+
+          <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm disabled:opacity-50"
+            >
+              {loading ? "Updating..." : "Save Step Configuration"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 12. CREATE DELEGATION OF AUTHORITY (DoA) MODAL
+// -------------------------------------------------------------
+export function CreateDelegationModal({
+  isOpen,
+  onClose,
+  allRoles,
+  onSuccess,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  allRoles: Role[];
+  onSuccess?: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [delegatorRole, setDelegatorRole] = useState(allRoles[0]?.code || "ROLE_FIN_DIR");
+  const [assigneeRole, setAssigneeRole] = useState(allRoles[1]?.code || "ROLE_CON_MGR");
+  const [reason, setReason] = useState("");
+  const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0]);
+  const [endDate, setEndDate] = useState(
+    new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
+  );
+  const [maxAmount, setMaxAmount] = useState<string>("5000000");
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const res = await createApprovalDelegation({
+      delegatorRole,
+      assigneeRole,
+      reason,
+      startDate,
+      endDate,
+      maxAmount: maxAmount ? parseFloat(maxAmount) : null,
+    });
+
+    setLoading(false);
+    if (!res.success) {
+      setError(res.message || "Failed to create delegation.");
+    } else {
+      if (onSuccess) onSuccess();
+      onClose();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-lg w-full p-6 text-gray-900 dark:text-white">
+        <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800 mb-4">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600">
+              <ShieldPlus className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold">Grant Delegation of Authority (DoA)</h3>
+              <p className="text-xs text-gray-500">Formal proxy appointment with audit trail</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 font-bold p-1">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-600 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+                Principal (Delegator Role)
+              </label>
+              <select
+                value={delegatorRole}
+                onChange={(e) => setDelegatorRole(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-semibold"
+              >
+                {allRoles.map((r) => (
+                  <option key={r.id} value={r.code || r.name}>
+                    [{r.code || "CUSTOM"}] {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+                Acting Proxy (Assignee Role)
+              </label>
+              <select
+                value={assigneeRole}
+                onChange={(e) => setAssigneeRole(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-semibold"
+              >
+                {allRoles.map((r) => (
+                  <option key={r.id} value={r.code || r.name}>
+                    [{r.code || "CUSTOM"}] {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+              Delegation Reason &amp; Executive Authorization Reference
+            </label>
+            <textarea
+              required
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Standing delegation for routine site procurement & IPC review during annual leave..."
+              className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+                Effective Start Date
+              </label>
+              <input
+                type="date"
+                required
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+                Expiry End Date
+              </label>
+              <input
+                type="date"
+                required
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+              Delegated Financial Ceiling (ETB)
+            </label>
+            <input
+              type="number"
+              value={maxAmount}
+              onChange={(e) => setMaxAmount(e.target.value)}
+              placeholder="e.g. 5000000 (leave blank for unconstrained)"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm disabled:opacity-50"
+            >
+              {loading ? "Activating..." : "Authorize Delegation"}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

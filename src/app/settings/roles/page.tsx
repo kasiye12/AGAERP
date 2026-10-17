@@ -4,7 +4,7 @@ import RBACClientView from "./RBACClientView";
 export const dynamic = "force-dynamic";
 
 export default async function RBACPage() {
-  const [roles, permissions, users, auditLogs] = await Promise.all([
+  const [roles, permissions, users, auditLogs, workflows, delegations] = await Promise.all([
     prisma.role.findMany({
       include: {
         permissions: {
@@ -46,6 +46,8 @@ export default async function RBACPage() {
             code: true,
             category: true,
             financialLimit: true,
+            approvalLevel: true,
+            canApprove: true,
           },
         },
       },
@@ -53,7 +55,7 @@ export default async function RBACPage() {
     }),
     prisma.auditLog.findMany({
       where: {
-        entity: { in: ["Role", "Permission", "User", "SystemSecurity"] },
+        entity: { in: ["Role", "Permission", "User", "SystemSecurity", "ApprovalWorkflowStep", "ApprovalDelegation"] },
       },
       orderBy: { timestamp: "desc" },
       take: 60,
@@ -67,6 +69,26 @@ export default async function RBACPage() {
         },
       },
     }),
+    prisma.approvalWorkflowDefinition.findMany({
+      include: {
+        steps: {
+          orderBy: { stepNumber: "asc" },
+        },
+        delegations: {
+          where: { status: "ACTIVE" },
+        },
+      },
+      orderBy: { code: "asc" },
+    }),
+    prisma.approvalDelegation.findMany({
+      include: {
+        workflow: {
+          select: { id: true, code: true, title: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    }),
   ]);
 
   return (
@@ -75,6 +97,8 @@ export default async function RBACPage() {
       initialPermissions={permissions}
       initialUsers={users as any}
       initialAuditLogs={auditLogs}
+      initialWorkflows={workflows as any}
+      initialDelegations={delegations as any}
     />
   );
 }

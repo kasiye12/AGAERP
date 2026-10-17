@@ -1001,3 +1001,256 @@ export async function deleteEnterprisePermission(
   }
 }
 
+/**
+ * 8. Update Role Approval Privileges & Delegation of Authority Ceiling
+ */
+export async function updateRoleApprovalPrivileges(
+  roleId: string,
+  data: {
+    approvalLevel: number;
+    canApprove: boolean;
+    canReject: boolean;
+    canRequestRevision: boolean;
+    canDelegate: boolean;
+    canEscalate: boolean;
+    departmentScope: string;
+    financialLimit: number | null;
+  }
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const role = await prisma.role.findUnique({ where: { id: roleId } });
+    if (!role) {
+      return { success: false, message: "Role not found." };
+    }
+
+    const actor = await getAuditActor();
+
+    const updated = await prisma.role.update({
+      where: { id: roleId },
+      data: {
+        approvalLevel: Math.max(1, Math.min(5, data.approvalLevel)),
+        canApprove: data.canApprove,
+        canReject: data.canReject,
+        canRequestRevision: data.canRequestRevision,
+        canDelegate: data.canDelegate,
+        canEscalate: data.canEscalate,
+        departmentScope: data.departmentScope || "ALL",
+        financialLimit: data.financialLimit,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_APPROVAL_PRIVILEGES",
+        entity: "Role",
+        entityId: roleId,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          roleName: updated.name,
+          roleCode: updated.code,
+          approvalLevel: updated.approvalLevel,
+          canApprove: updated.canApprove,
+          canReject: updated.canReject,
+          canRequestRevision: updated.canRequestRevision,
+          canDelegate: updated.canDelegate,
+          canEscalate: updated.canEscalate,
+          departmentScope: updated.departmentScope,
+          financialLimit: updated.financialLimit,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    revalidatePath("/approvals");
+    return {
+      success: true,
+      message: `Approval privileges & DoA ceiling updated for ${updated.name}.`,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to update role approval privileges.",
+    };
+  }
+}
+
+/**
+ * 9. Update an Approval Workflow Step
+ */
+export async function updateWorkflowStep(
+  stepId: string,
+  data: {
+    stepName: string;
+    requiredRoleCode: string;
+    approvalLevel: number;
+    minAmount?: number | null;
+    maxAmount?: number | null;
+    allowRevision: boolean;
+    allowDelegation: boolean;
+    isMandatory: boolean;
+  }
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const step = await prisma.approvalWorkflowStep.findUnique({
+      where: { id: stepId },
+      include: { workflow: true },
+    });
+    if (!step) {
+      return { success: false, message: "Workflow step not found." };
+    }
+
+    const actor = await getAuditActor();
+
+    await prisma.approvalWorkflowStep.update({
+      where: { id: stepId },
+      data: {
+        stepName: data.stepName,
+        requiredRoleCode: data.requiredRoleCode,
+        approvalLevel: data.approvalLevel,
+        minAmount: data.minAmount ?? 0,
+        maxAmount: data.maxAmount,
+        allowRevision: data.allowRevision,
+        allowDelegation: data.allowDelegation,
+        isMandatory: data.isMandatory,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_WORKFLOW_STEP",
+        entity: "ApprovalWorkflowStep",
+        entityId: stepId,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          workflowCode: step.workflow.code,
+          stepNumber: step.stepNumber,
+          stepName: data.stepName,
+          requiredRoleCode: data.requiredRoleCode,
+          approvalLevel: data.approvalLevel,
+          minAmount: data.minAmount,
+          maxAmount: data.maxAmount,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    revalidatePath("/approvals");
+    return {
+      success: true,
+      message: `Step ${step.stepNumber} of ${step.workflow.title} was successfully updated.`,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to update workflow step.",
+    };
+  }
+}
+
+/**
+ * 10. Create Delegation of Authority (DoA)
+ */
+export async function createApprovalDelegation(data: {
+  workflowId?: string | null;
+  delegatorRole: string;
+  assigneeRole: string;
+  reason: string;
+  startDate: string;
+  endDate: string;
+  maxAmount?: number | null;
+}): Promise<{ success: boolean; message?: string }> {
+  try {
+    const actor = await getAuditActor();
+
+    const delegation = await prisma.approvalDelegation.create({
+      data: {
+        workflowId: data.workflowId || null,
+        delegatorId: actor.userId || "system",
+        delegatorRole: data.delegatorRole,
+        assigneeId: "assigned-proxy",
+        assigneeRole: data.assigneeRole,
+        reason: data.reason,
+        startDate: new Date(data.startDate),
+        endDate: new Date(data.endDate),
+        maxAmount: data.maxAmount || null,
+        status: "ACTIVE",
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELEGATE_AUTHORITY",
+        entity: "ApprovalDelegation",
+        entityId: delegation.id,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          delegatorRole: data.delegatorRole,
+          assigneeRole: data.assigneeRole,
+          reason: data.reason,
+          maxAmount: data.maxAmount,
+          validUntil: data.endDate,
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    revalidatePath("/approvals");
+    return {
+      success: true,
+      message: `Delegation of authority granted from ${data.delegatorRole} to ${data.assigneeRole}.`,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to create delegation of authority.",
+    };
+  }
+}
+
+/**
+ * 11. Revoke Delegation of Authority
+ */
+export async function revokeApprovalDelegation(
+  delegationId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const actor = await getAuditActor();
+
+    const delegation = await prisma.approvalDelegation.update({
+      where: { id: delegationId },
+      data: { status: "REVOKED" },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "REVOKE_DELEGATION",
+        entity: "ApprovalDelegation",
+        entityId: delegationId,
+        userId: actor.userId,
+        changes: {
+          operator: actor.username,
+          delegatorRole: delegation.delegatorRole,
+          assigneeRole: delegation.assigneeRole,
+          status: "REVOKED",
+        },
+      },
+    });
+
+    revalidatePath("/settings/roles");
+    revalidatePath("/approvals");
+    return {
+      success: true,
+      message: "Delegation of authority was revoked successfully.",
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to revoke delegation.",
+    };
+  }
+}
+
+
