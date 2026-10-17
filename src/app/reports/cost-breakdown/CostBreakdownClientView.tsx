@@ -46,6 +46,7 @@ import {
 import { CANONICAL_CATEGORIES, computeSummary } from "./data";
 import { CostBreakdownDrawer } from "./CostBreakdownDrawer";
 import { CostBreakdownModal } from "./CostBreakdownModal";
+import { generateCostBreakdownPdf } from "./generateCostBreakdownPdf";
 
 interface ProjectOption {
   id: string;
@@ -304,33 +305,36 @@ export function CostBreakdownClientView({
   const showEquipment = activePreset === "all" || activePreset === "equipment";
   const showSummary = true;
 
-  // Download real PDF file
+  // Download real PDF file matching exact active filters & preset
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const handleDownloadPDF = async () => {
     setIsDownloadingPdf(true);
     try {
-      const response = await fetch("/api/reports/cost-breakdown/download-pdf");
-      if (!response.ok) {
-        throw new Error("Server returned " + response.status);
-      }
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.download = `30_Column_Budget_Cost_Breakdown_Report_${new Date().toISOString().split("T")[0]}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(downloadUrl);
+      const projectName =
+        targetProject?.name ||
+        selectedProjectName ||
+        projects.find((p) => p.id === activeProjectId)?.name ||
+        "All Projects";
+      const projectCode =
+        targetProject?.code ||
+        projects.find((p) => p.id === activeProjectId)?.code ||
+        "";
+
+      generateCostBreakdownPdf({
+        groups: filteredGroups,
+        summary,
+        projectName,
+        projectCode,
+        selectedCategory,
+        selectedStatus,
+        searchQuery,
+        activePreset,
+        companySetting,
+      });
     } catch (err) {
-      console.warn("Direct PDF API error, falling back to static asset download:", err);
-      const link = document.createElement("a");
-      link.href = "/reports/30-column-budget-cost-breakdown-report.pdf";
-      link.download = `30_Column_Budget_Cost_Breakdown_Report_${new Date().toISOString().split("T")[0]}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      console.error("Client PDF generation error, falling back to print dialog:", err);
+      window.print();
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -408,9 +412,9 @@ export function CostBreakdownClientView({
             </td>
           </tr>
           <tr style="background-color: #f1f5f9; color: #334155; font-size: 10pt; font-weight: bold;">
-            <td colspan="8" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Project: <span style="color: #1e40af;">${targetProject ? `${targetProject.code} - ${targetProject.name}` : (selectedProjectName || (projects.find(p => p.id === activeProjectId)?.name) || "All Projects")}</span></td>
+            <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Project: <span style="color: #1e40af;">${targetProject ? `${targetProject.code} - ${targetProject.name}` : (selectedProjectName || (projects.find(p => p.id === activeProjectId)?.name) || "All Projects")}</span></td>
+            <td colspan="8" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Filter: <span style="color: #1e40af;">${selectedCategory}${selectedStatus !== "All" ? ` • ${selectedStatus}` : ""}${searchQuery ? ` • "${searchQuery}"` : ""}</span></td>
             <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Export Date: <span style="color: #1e40af;">${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span></td>
-            <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Currency: <span style="color: #166534;">Ethiopian Birr (ETB)</span></td>
             <td colspan="7" style="padding: 6px 10px; border: 1px solid #cbd5e1;">Active Matrix: <span style="color: #1e40af;">${activePreset.toUpperCase()} (${summary.itemCount} Items)</span></td>
           </tr>
           <tr><td colspan="29" style="height: 10px; border: none;"></td></tr>
@@ -460,6 +464,16 @@ export function CostBreakdownClientView({
           </thead>
           <tbody>
     `;
+
+    if (filteredGroups.length === 0) {
+      tableHtml += `
+        <tr>
+          <td colspan="29" style="text-align: center; padding: 25px; color: #64748b; font-style: italic; font-size: 12px;">
+            No BOQ line items match the selected filter criteria (${selectedCategory}${selectedStatus !== "All" ? `, Status: ${selectedStatus}` : ""}${searchQuery ? `, Search: "${searchQuery}"` : ""}).
+          </td>
+        </tr>
+      `;
+    }
 
     filteredGroups.forEach((group) => {
       tableHtml += `
@@ -575,8 +589,74 @@ export function CostBreakdownClientView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `30_Column_Cost_Breakdown_Report_${new Date().toISOString().split("T")[0]}.xls`;
+    const projectSlug = (targetProject?.code || selectedProjectName || "All_Projects").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const categorySlug = (selectedCategory || "All").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const dateStr = new Date().toISOString().split("T")[0];
+    link.download = `30_Column_${projectSlug}_${categorySlug}_${dateStr}.xls`;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Standard Filtered CSV Export for Data Analytics & External Tools
+  const handleExportCsv = () => {
+    let csv = "Item No,Category,Description,Unit,Rate (ETB),Quantity,Revenue (ETB),Duration,Labour Trade,Labour No,Labour Hours,Labour Wage,Labour Amount,Material Desc,Material Unit,Material Qty,Material Rate,Equipment Desc,Equipment Days,Equipment No,Equipment Hours,Equipment Rate,Equipment Amount,Total Budget (ETB),Net P/L (ETB),Margin (%),Status\r\n";
+
+    filteredGroups.forEach((group) => {
+      group.items.forEach((item) => {
+        const rowCount = Math.max(1, item.labour.length, item.material.length, item.equipment.length);
+        for (let r = 0; r < rowCount; r++) {
+          const l = item.labour[r] || null;
+          const m = item.material[r] || null;
+          const e = item.equipment[r] || null;
+          const isFirst = r === 0;
+
+          const row = [
+            `"${isFirst ? item.itemNo : ""}"`,
+            `"${isFirst ? (item.category || group.title) : ""}"`,
+            `"${isFirst ? item.description.replace(/"/g, '""') : ""}"`,
+            `"${isFirst ? item.unit : ""}"`,
+            isFirst ? item.rate : "",
+            isFirst ? item.qty : "",
+            isFirst ? item.revenue : "",
+            isFirst ? (item.duration ?? "") : "",
+            `"${l ? l.trade.replace(/"/g, '""') : ""}"`,
+            l && l.no !== null ? l.no : "",
+            l && l.hours !== null ? l.hours : "",
+            l && l.wage !== null ? l.wage : "",
+            l && l.amount !== null ? l.amount : "",
+            `"${m ? m.desc.replace(/"/g, '""') : ""}"`,
+            `"${m && m.unit ? m.unit : ""}"`,
+            m && m.qty !== null ? m.qty : "",
+            m && m.rate !== null ? m.rate : "",
+            `"${e ? e.desc.replace(/"/g, '""') : ""}"`,
+            e && e.days !== null ? e.days : "",
+            e && e.no !== null ? e.no : "",
+            e && e.hours !== null ? e.hours : "",
+            e && e.rate !== null ? e.rate : "",
+            e && e.amount !== null ? e.amount : "",
+            isFirst ? item.totalBudget : "",
+            isFirst ? item.pl : "",
+            isFirst ? `${item.marginPercent}%` : "",
+            `"${isFirst ? item.status : ""}"`,
+          ];
+          csv += row.join(",") + "\r\n";
+        }
+      });
+    });
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const projectSlug = (targetProject?.code || selectedProjectName || "All").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const categorySlug = (selectedCategory || "All").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const dateStr = new Date().toISOString().split("T")[0];
+    link.download = `30_Column_${projectSlug}_${categorySlug}_${dateStr}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
 
@@ -586,6 +666,37 @@ export function CostBreakdownClientView({
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-4 md:p-6 lg:p-8 space-y-6 print:min-h-0 print:p-0 print:m-0 print:space-y-4 print:bg-white print:text-black print:w-full">
+      {/* GLOBAL LANDSCAPE PRINT STYLES */}
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+            @media print {
+              @page {
+                size: landscape !important;
+                margin: 6mm 6mm 6mm 6mm !important;
+              }
+              body {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              table {
+                page-break-inside: auto;
+              }
+              tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+              }
+              thead {
+                display: table-header-group;
+              }
+              tfoot {
+                display: table-footer-group;
+              }
+            }
+          `,
+        }}
+      />
+
       {/* REPORTS SUITE NAVIGATION TABS */}
       <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-xl px-3 py-1.5 shadow-2xs overflow-x-auto print:hidden">
         <nav className="flex space-x-2 text-xs font-semibold">
@@ -676,25 +787,33 @@ export function CostBreakdownClientView({
           </Link>
           <button
             onClick={handleExportStyledExcel}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer"
             title="Download official spreadsheet with company letterhead, logo and 30-column matrix"
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>Download Excel</span>
           </button>
           <button
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-colors cursor-pointer"
+            title="Export filtered records in standard CSV format"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Export CSV</span>
+          </button>
+          <button
             onClick={handleDownloadPDF}
             disabled={isDownloadingPdf}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors disabled:opacity-60"
-            title="Download official 30-Column Cost Breakdown PDF report"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
+            title="Download official 30-Column Cost Breakdown PDF report matching current filters"
           >
             <Download className="w-4 h-4" />
             <span>{isDownloadingPdf ? "Downloading..." : "Download PDF"}</span>
           </button>
           <button
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700 dark:hover:bg-slate-600 shadow-xs transition-colors"
-            title="Print report full page without sidebar"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700 dark:hover:bg-slate-600 shadow-xs transition-colors cursor-pointer"
+            title="Print report in landscape orientation"
           >
             <Printer className="w-4 h-4" />
             <span>Print Report</span>
@@ -763,6 +882,21 @@ export function CostBreakdownClientView({
                 })}
               </span>
             </div>
+            <div className="text-[11px] text-slate-500 font-mono">
+              Matrix:{" "}
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {activePreset.toUpperCase()} ({summary.itemCount} Items)
+              </span>
+            </div>
+            {(selectedCategory !== "All categories" || selectedStatus !== "All" || searchQuery) && (
+              <div className="text-[10px] text-blue-700 dark:text-blue-400 font-mono font-semibold">
+                Filters Applied: {[
+                  selectedCategory !== "All categories" ? `Category: ${selectedCategory}` : null,
+                  selectedStatus !== "All" ? `Status: ${selectedStatus}` : null,
+                  searchQuery ? `Search: "${searchQuery}"` : null,
+                ].filter(Boolean).join(" • ")}
+              </div>
+            )}
           </div>
         </div>
       </div>
