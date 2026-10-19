@@ -984,6 +984,7 @@ export const HireAndOnboardApplicantSchema = z.object({
   employeeCode: stringNonEmpty("Employee Code"),
   firstName: stringNonEmpty("Candidate First Name"),
   lastName: stringNonEmpty("Candidate Last Name"),
+  division: optionalString,
   department: stringNonEmpty("Department"),
   position: stringNonEmpty("Job Position"),
   basicSalary: numberCoerce("Basic Salary (ETB)", 0).default(0),

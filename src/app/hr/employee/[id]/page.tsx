@@ -105,10 +105,21 @@ export default async function EmployeeFilePage({
   // Fetch department details and official salary grade scale
   const [deptRecord, salaryGradeRecord] = await Promise.all([
     prisma.department.findFirst({
-      where: { name: emp.department },
+      where: {
+        OR: [
+          { name: emp.department },
+          { code: emp.department },
+          { name: { contains: emp.department, mode: "insensitive" } },
+        ],
+      },
     }),
     prisma.salaryGrade.findFirst({
-      where: { code: emp.grade || "" },
+      where: {
+        OR: [
+          { code: emp.grade || "" },
+          { name: { contains: emp.grade || "", mode: "insensitive" } },
+        ],
+      },
     }),
   ]);
 

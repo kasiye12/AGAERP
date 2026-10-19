@@ -1,25 +1,75 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
-import { OrganizationClientView } from "./OrganizationClientView";
-import { Building2, Award, Users } from "lucide-react";
+import { OrganizationClientView, DepartmentItem } from "./OrganizationClientView";
 
 export const metadata = {
   title: "Organization Structure & Grades (OM-01) | TNT ERP",
   description: "Organizational Hierarchy, Units & 10-Tier Salary Grade Scales (HR-OM-001 - HR-OM-017)",
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function OrganizationPage() {
-  const units = await prisma.organizationUnit.findMany({
-    orderBy: { orderIndex: "asc" },
+  const [units, grades, employeeCount, rawDepartments, empByDept, empByDiv] = await Promise.all([
+    prisma.organizationUnit.findMany({
+      orderBy: { orderIndex: "asc" },
+    }),
+    prisma.salaryGradeScale.findMany({
+      orderBy: { orderIndex: "asc" },
+    }),
+    prisma.employee.count({
+      where: { status: "ACTIVE" },
+    }),
+    prisma.department.findMany({
+      include: {
+        _count: {
+          select: { positions: true },
+        },
+      },
+      orderBy: { code: "asc" },
+    }),
+    prisma.employee.groupBy({
+      by: ["department"],
+      _count: { id: true },
+      where: { status: "ACTIVE" },
+    }),
+    prisma.employee.groupBy({
+      by: ["division"],
+      _count: { id: true },
+      where: { status: "ACTIVE" },
+    }),
+  ]);
+
+  const deptStaffMap: Record<string, number> = {};
+  empByDept.forEach((item) => {
+    if (item.department) {
+      deptStaffMap[item.department] = item._count.id;
+    }
   });
 
-  const grades = await prisma.salaryGradeScale.findMany({
-    orderBy: { orderIndex: "asc" },
+  const divStaffMap: Record<string, number> = {};
+  empByDiv.forEach((item) => {
+    if (item.division) {
+      divStaffMap[item.division] = item._count.id;
+    }
   });
 
-  const employeeCount = await prisma.employee.count({
-    where: { status: "ACTIVE" },
-  });
+  const departments: DepartmentItem[] = rawDepartments.map((d) => ({
+    id: d.id,
+    code: d.code,
+    name: d.name,
+    nameAmharic: d.nameAmharic,
+    division: d.division,
+    headOfDepartment: d.headOfDepartment,
+    costCenterCode: d.costCenterCode,
+    description: d.description,
+    isActive: d.isActive,
+    positionCount: d._count.positions,
+    activeStaffCount:
+      deptStaffMap[d.name] ||
+      deptStaffMap[d.code] ||
+      0,
+  }));
 
   return (
     <div className="space-y-6">
@@ -47,6 +97,8 @@ export default async function OrganizationPage() {
         units={units}
         grades={grades}
         employeeCount={employeeCount}
+        departments={departments}
+        divStaffMap={divStaffMap}
       />
     </div>
   );

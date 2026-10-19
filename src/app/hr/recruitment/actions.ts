@@ -301,6 +301,7 @@ export async function hireAndOnboardApplicant(
       employeeCode,
       firstName,
       lastName,
+      division: rawDivision,
       department,
       position,
       basicSalary,
@@ -316,6 +317,21 @@ export async function hireAndOnboardApplicant(
       fieldOfStudy,
       emergencyContact,
     } = vResult.data;
+
+    let division = rawDivision;
+    if (!division) {
+      const deptRecord = await prisma.department.findFirst({
+        where: {
+          OR: [
+            { name: department },
+            { code: department },
+            { name: { contains: department, mode: "insensitive" } },
+          ],
+        },
+        select: { division: true },
+      });
+      division = deptRecord?.division || null;
+    }
 
     // Verify employeeCode uniqueness
     const existingEmp = await prisma.employee.findUnique({
@@ -338,6 +354,7 @@ export async function hireAndOnboardApplicant(
           firstName,
           lastName,
           gender: gender || "MALE",
+          division: division || null,
           department,
           position,
           basicSalary,
