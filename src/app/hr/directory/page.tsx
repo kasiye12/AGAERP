@@ -4,7 +4,7 @@ import EmployeeDirectoryClient, { SerializedEmployee } from "./EmployeeDirectory
 export const dynamic = "force-dynamic";
 
 export default async function EmployeeDirectoryPage() {
-  const [employees, distinctDepartments] = await Promise.all([
+  const [employees, distinctDepartments, distinctDivisions] = await Promise.all([
     prisma.employee.findMany({
       orderBy: { employeeCode: "asc" },
       include: {
@@ -24,9 +24,25 @@ export default async function EmployeeDirectoryPage() {
       distinct: ["department"],
       orderBy: { department: "asc" },
     }),
+    prisma.employee.findMany({
+      where: { division: { not: null } },
+      select: { division: true },
+      distinct: ["division"],
+      orderBy: { division: "asc" },
+    }),
   ]);
 
   const departments = distinctDepartments.map((d) => d.department);
+  const divisions = Array.from(
+    new Set([
+      "Engineering & Project Delivery Division",
+      "Heavy Machinery & Fleet Logistics Division",
+      "Procurement & Supply Chain Division",
+      "Finance, Treasury & Commercial Division",
+      "Human Capital, HSE & Corporate Services",
+      ...distinctDivisions.map((d) => d.division).filter((d): d is string => Boolean(d)),
+    ])
+  );
 
   const serialized: SerializedEmployee[] = employees.map((emp) => ({
     id: emp.id,
@@ -34,6 +50,7 @@ export default async function EmployeeDirectoryPage() {
     firstName: emp.firstName,
     lastName: emp.lastName,
     gender: emp.gender,
+    division: emp.division,
     department: emp.department,
     position: emp.position,
     basicSalary: Number(emp.basicSalary),
@@ -69,6 +86,7 @@ export default async function EmployeeDirectoryPage() {
       <EmployeeDirectoryClient
         employees={serialized}
         departments={departments}
+        divisions={divisions}
       />
     </div>
   );

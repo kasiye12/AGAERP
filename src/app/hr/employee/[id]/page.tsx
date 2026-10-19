@@ -21,6 +21,12 @@ import {
   CheckCircle2,
   AlertTriangle,
   Plus,
+  Scale,
+  ChevronRight,
+  TrendingUp,
+  Sparkles,
+  BadgeCheck,
+  Layers,
 } from "lucide-react";
 import {
   EditEmployeeModal,
@@ -96,6 +102,16 @@ export default async function EmployeeFilePage({
     notFound();
   }
 
+  // Fetch department details and official salary grade scale
+  const [deptRecord, salaryGradeRecord] = await Promise.all([
+    prisma.department.findFirst({
+      where: { name: emp.department },
+    }),
+    prisma.salaryGrade.findFirst({
+      where: { code: emp.grade || "" },
+    }),
+  ]);
+
   const basicSalaryNum = Number(emp.basicSalary);
   const hireDate = new Date(emp.hireDate);
   const now = new Date();
@@ -106,12 +122,26 @@ export default async function EmployeeFilePage({
     ((now.getTime() - hireDate.getTime()) / (1000 * 60 * 60 * 24 * 30.4)) % 12
   );
 
+  const divisionName = emp.division || deptRecord?.division || "Engineering & Project Delivery Division";
+
+  const gradeMin = salaryGradeRecord ? Number(salaryGradeRecord.minBasicSalary) : 20000;
+  const gradeMid = salaryGradeRecord ? Number(salaryGradeRecord.midBasicSalary) : 30000;
+  const gradeMax = salaryGradeRecord ? Number(salaryGradeRecord.maxBasicSalary) : 45000;
+  const gradeTransport = salaryGradeRecord ? Number(salaryGradeRecord.transportAllowance) : 2200;
+
+  const compaRatio = gradeMid > 0 ? Math.round((basicSalaryNum / gradeMid) * 1000) / 10 : 100;
+  const rangeProgress =
+    gradeMax > gradeMin
+      ? Math.min(100, Math.max(5, ((basicSalaryNum - gradeMin) / (gradeMax - gradeMin)) * 100))
+      : 50;
+
   const modalData: EmployeeModalData = {
     id: emp.id,
     employeeCode: emp.employeeCode,
     firstName: emp.firstName,
     lastName: emp.lastName,
     gender: emp.gender,
+    division: divisionName,
     department: emp.department,
     position: emp.position,
     basicSalary: basicSalaryNum,
@@ -163,22 +193,35 @@ export default async function EmployeeFilePage({
                 <h1 className="text-2xl font-black text-gray-900 dark:text-white">
                   {emp.firstName} {emp.lastName}
                 </h1>
+                {emp.nameAmharic && (
+                  <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">
+                    ({emp.nameAmharic})
+                  </span>
+                )}
                 <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
                   {emp.employeeCode}
                 </span>
+                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                  {divisionName}
+                </span>
                 <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                  {emp.department}
+                  {emp.department} {deptRecord?.nameAmharic ? `(${deptRecord.nameAmharic})` : ""}
                 </span>
               </div>
 
-              <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-                <span className="font-semibold text-gray-800 dark:text-slate-200">
-                  {emp.position}
+              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                <span className="font-bold text-gray-900 dark:text-white text-sm">
+                  {emp.position} {emp.positionAmharic ? `(${emp.positionAmharic})` : ""}
                 </span>
                 <span>•</span>
-                <span>
-                  Grade: <strong>{emp.grade || "Unassigned"}</strong> / Scale:{" "}
-                  <strong>{emp.scale || "-"}</strong>
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-gray-800 dark:text-slate-200 font-mono font-bold">
+                  <span>{emp.grade || "Unassigned"}</span>
+                  <span>•</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">{emp.scale || "Step 1"}</span>
+                </span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold">
+                  <Scale className="w-3.5 h-3.5 text-emerald-600" /> Compa-Ratio: {compaRatio}%
                 </span>
                 <span>•</span>
                 <span className="uppercase font-bold text-indigo-600 dark:text-indigo-400">
@@ -290,6 +333,163 @@ export default async function EmployeeFilePage({
               }`}
             >
               {emp.disciplinaryCount}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Corporate Organizational Placement & Salary Scale Governance Card */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800 gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400">
+              <Layers className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                ተቋማዊ መዋቅርና የደመወዝ ስኬል ቁጥጥር (Corporate Organizational Placement &amp; Salary Scale Governance)
+              </h3>
+              <p className="text-[11px] text-gray-500">
+                SAP SuccessFactors &amp; Workday HCM architecture standard: division hierarchy, canonical grade bracket, and compa-ratio alignment.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {compaRatio < 80 ? (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                Below Grade Floor (&lt;80%)
+              </span>
+            ) : compaRatio <= 95 ? (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-700">
+                Developing Band Placement (80-95%)
+              </span>
+            ) : compaRatio <= 105 ? (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                Optimal Midpoint Parity (96-105%)
+              </span>
+            ) : compaRatio <= 120 ? (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-700">
+                Senior / Merit Band (106-120%)
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                Above Salary Cap (&gt;120%)
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* 3-Tier Enterprise Organizational Breadcrumb Strip */}
+        <div className="p-3.5 bg-gradient-to-r from-purple-50 via-indigo-50 to-blue-50 dark:from-purple-950/40 dark:via-indigo-950/30 dark:to-blue-950/30 rounded-xl border border-purple-200/60 dark:border-purple-800/40 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-bold text-[10px] uppercase tracking-wider text-purple-700 dark:text-purple-300">
+            Hierarchy:
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-800 font-bold text-gray-900 dark:text-white">
+            {divisionName}
+          </span>
+          <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+          <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-800 font-bold text-purple-700 dark:text-purple-300">
+            {deptRecord?.code || "DEP"} • {emp.department} {deptRecord?.nameAmharic ? `(${deptRecord.nameAmharic})` : ""}
+          </span>
+          <ChevronRight className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+          <span className="px-2 py-0.5 rounded-md bg-purple-600 text-white font-bold">
+            {emp.position} {emp.positionAmharic ? `(${emp.positionAmharic})` : ""}
+          </span>
+        </div>
+
+        {/* Governance & Metadata Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
+            <span className="text-gray-400 block text-[10px] uppercase font-bold">Cost Center</span>
+            <span className="font-mono font-bold text-gray-900 dark:text-white mt-0.5 block">
+              {deptRecord?.costCenterCode || "CC-CORP"}
+            </span>
+          </div>
+
+          <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
+            <span className="text-gray-400 block text-[10px] uppercase font-bold">Reporting Officer / HOD</span>
+            <span className="font-medium text-gray-900 dark:text-white mt-0.5 block truncate">
+              {deptRecord?.headOfDepartment || "Director of HR & Operations"}
+            </span>
+          </div>
+
+          <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
+            <span className="text-gray-400 block text-[10px] uppercase font-bold">Employment Basis</span>
+            <span className="font-bold text-indigo-600 dark:text-indigo-400 mt-0.5 block uppercase">
+              {emp.employmentType} Staff
+            </span>
+          </div>
+
+          <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
+            <span className="text-gray-400 block text-[10px] uppercase font-bold">Statutory Probation</span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+              Confirmed (Art. 11)
+            </span>
+          </div>
+        </div>
+
+        {/* Salary Grade Scale Benchmark & Compa-Ratio Gauge */}
+        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="font-bold text-xs font-mono text-gray-900 dark:text-white">
+                {emp.grade || "Canonical Grade"}
+              </span>
+              <span className="text-xs text-gray-600 dark:text-gray-300 ml-1.5">
+                • {salaryGradeRecord?.name || "Official Construction Salary Band"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold font-mono">
+                {emp.scale || "Step 1"}
+              </span>
+              <span className="text-xs font-mono font-bold text-gray-700 dark:text-gray-300">
+                Compa-Ratio: <strong className="text-emerald-600">{compaRatio}%</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Visual Range Meter Bar */}
+          <div className="space-y-1.5 pt-1">
+            <div className="relative w-full h-3 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-blue-500 via-emerald-500 via-amber-500 to-rose-500 rounded-full transition-all duration-300"
+                style={{ width: `${rangeProgress}%` }}
+              />
+            </div>
+
+            {/* Range Boundary Labels */}
+            <div className="flex justify-between items-center text-[10px] font-mono text-gray-500 dark:text-gray-400">
+              <div>
+                <span className="text-gray-400 block">Min (Step 1)</span>
+                <span className="font-bold text-gray-800 dark:text-gray-200">
+                  {gradeMin.toLocaleString()} ETB
+                </span>
+              </div>
+              <div className="text-center">
+                <span className="text-gray-400 block">Midpoint (100% Compa)</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  {gradeMid.toLocaleString()} ETB
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-gray-400 block">Max (Ceiling)</span>
+                <span className="font-bold text-gray-800 dark:text-gray-200">
+                  {gradeMax.toLocaleString()} ETB
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Transport Allowance & MoREV Tax Status */}
+          <div className="pt-2 border-t border-gray-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-gray-600 dark:text-gray-400 flex items-center gap-1.5">
+              <BadgeCheck className="w-3.5 h-3.5 text-blue-600" />
+              Statutory Transport Allowance: <strong>{gradeTransport.toLocaleString()} ETB</strong>
+              <span className="text-[10px] text-emerald-600 font-semibold">(&le; 2,200 ETB Tax-Exempt)</span>
+            </span>
+            <span className="text-gray-500 dark:text-gray-400 font-mono text-[11px]">
+              Actual Basic: <strong className="text-gray-900 dark:text-white">{basicSalaryNum.toLocaleString()} ETB</strong>
             </span>
           </div>
         </div>

@@ -751,6 +751,7 @@ model Employee {
   status       String    @default("ACTIVE") // ACTIVE, ON_LEAVE, TERMINATED
 
   // Phase 7 Additions (HR-ER & HR-OM)
+  division           String?
   grade              String?
   scale              String?
   tinNumber          String?

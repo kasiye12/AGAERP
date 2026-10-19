@@ -33,9 +33,9 @@ export async function createEmployee(
       };
     }
 
-    const basicSalary = data.basicSalary ?? 0;
-    const hireDate = data.hireDate ? new Date(data.hireDate) : new Date();
-    const dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
+    const basicSalary = Number(data.basicSalary) || 0;
+    const hireDate = data.hireDate ? new Date(String(data.hireDate)) : new Date();
+    const dateOfBirth = data.dateOfBirth ? new Date(String(data.dateOfBirth)) : null;
 
     const emp = await prisma.employee.create({
       data: {
@@ -43,6 +43,7 @@ export async function createEmployee(
         firstName: data.firstName,
         lastName: data.lastName,
         nameAmharic: data.nameAmharic,
+        division: data.division,
         department: data.department,
         departmentAmharic: data.departmentAmharic,
         position: data.position,
@@ -73,6 +74,7 @@ export async function createEmployee(
         changes: {
           employeeCode: data.employeeCode,
           name: `${data.firstName} ${data.lastName}`,
+          division: data.division,
           department: data.department,
           position: data.position,
           basicSalary,
@@ -85,6 +87,7 @@ export async function createEmployee(
     safeRevalidate("/hr");
     safeRevalidate("/hr/directory");
     safeRevalidate("/hr/payroll");
+    safeRevalidate(`/hr/employee/${emp.id}`);
     return {
       success: true,
       message: `Employee "${data.firstName} ${data.lastName}" (${data.employeeCode}) onboarded successfully.`,
@@ -111,9 +114,9 @@ export async function updateEmployee(
     }
     const data = vResult.data;
 
-    const basicSalary = data.basicSalary ?? 0;
-    const hireDate = data.hireDate ? new Date(data.hireDate) : undefined;
-    const dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : undefined;
+    const basicSalary = Number(data.basicSalary) || 0;
+    const hireDate = data.hireDate ? new Date(String(data.hireDate)) : undefined;
+    const dateOfBirth = data.dateOfBirth ? new Date(String(data.dateOfBirth)) : undefined;
 
     const updated = await prisma.employee.update({
       where: { id: id.trim() },
@@ -121,6 +124,7 @@ export async function updateEmployee(
         firstName: data.firstName,
         lastName: data.lastName,
         nameAmharic: data.nameAmharic,
+        division: data.division,
         department: data.department,
         departmentAmharic: data.departmentAmharic,
         position: data.position,

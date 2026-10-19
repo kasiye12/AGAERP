@@ -21,9 +21,25 @@ import {
   MapPin,
   FileText,
   BadgeCheck,
+  ChevronRight,
+  TrendingUp,
+  Layers,
+  Scale,
 } from "lucide-react";
 import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
 import { createEmployee } from "../actions";
+
+export const STEP_SCALE_OPTIONS = [
+  { step: "Step 1", label: "Step 1 - Base / Entry (0% Range)", multiplier: 0.0 },
+  { step: "Step 2", label: "Step 2 (+2.5%)", multiplier: 0.125 },
+  { step: "Step 3", label: "Step 3 (+5.0%)", multiplier: 0.25 },
+  { step: "Step 4", label: "Step 4 (+7.5%)", multiplier: 0.375 },
+  { step: "Step 5", label: "Step 5 (Midpoint Band, +10%)", multiplier: 0.5 },
+  { step: "Step 6", label: "Step 6 (+12.5%)", multiplier: 0.625 },
+  { step: "Step 7", label: "Step 7 (+15.0%)", multiplier: 0.75 },
+  { step: "Step 8", label: "Step 8 (+17.5%)", multiplier: 0.875 },
+  { step: "Step 9", label: "Step 9 (Merit Ceiling, +20%)", multiplier: 1.0 },
+];
 
 export interface MasterDepartment {
   id: string;
@@ -104,14 +120,36 @@ export function NewEmployeeClientView({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
 
+  // Organizational State
+  const availableDivisions = useMemo(() => {
+    const set = new Set<string>();
+    departments.forEach((d) => {
+      if (d.division) set.add(d.division);
+    });
+    if (set.size === 0) {
+      [
+        "Engineering & Project Delivery Division",
+        "Heavy Machinery & Fleet Logistics Division",
+        "Procurement & Supply Chain Division",
+        "Finance, Treasury & Commercial Division",
+        "Human Capital, HSE & Corporate Services",
+      ].forEach((div) => set.add(div));
+    }
+    return Array.from(set);
+  }, [departments]);
+
+  const [selectedDivision, setSelectedDivision] = useState<string>(
+    departments[0]?.division || "Engineering & Project Delivery Division"
+  );
   const [selectedDeptId, setSelectedDeptId] = useState(departments[0]?.id || "");
   const [selectedPositionId, setSelectedPositionId] = useState(positions[0]?.id || "");
-  const [selectedGradeCode, setSelectedGradeCode] = useState(salaryGrades[0]?.code || "GRD-05");
+  const [selectedGradeCode, setSelectedGradeCode] = useState(salaryGrades[0]?.code || "GRADE-VII");
+  const [selectedScale, setSelectedScale] = useState<string>("Step 1");
   const [employmentType, setEmploymentType] = useState("PERMANENT");
   const [hireDate, setHireDate] = useState(new Date().toISOString().split("T")[0]);
   const [selectedLocation, setSelectedLocation] = useState(workLocations[0]?.name || "Addis Ababa Headquarters");
 
-  const [basicSalary, setBasicSalary] = useState<number>(25000);
+  const [basicSalary, setBasicSalary] = useState<number>(35000);
   const [transportAllowance, setTransportAllowance] = useState<number>(2200);
   const [siteAllowance, setSiteAllowance] = useState<number>(0);
   const [responsibilityAllowance, setResponsibilityAllowance] = useState<number>(0);
@@ -125,6 +163,22 @@ export function NewEmployeeClientView({
   const [educationLevel, setEducationLevel] = useState("BSc Degree");
   const [fieldOfStudy, setFieldOfStudy] = useState("Civil Engineering");
   const [licenseNumber, setLicenseNumber] = useState("");
+
+  // Filter departments by selected division
+  const filteredDepartments = useMemo(() => {
+    if (!selectedDivision || selectedDivision === "ALL") return departments;
+    const direct = departments.filter((d) => d.division === selectedDivision);
+    return direct.length > 0 ? direct : departments;
+  }, [departments, selectedDivision]);
+
+  // Handle Division Change
+  const handleDivisionChange = (div: string) => {
+    setSelectedDivision(div);
+    const matching = departments.filter((d) => d.division === div);
+    if (matching.length > 0) {
+      setSelectedDeptId(matching[0].id);
+    }
+  };
 
   // Filter positions for selected department
   const filteredPositions = useMemo(() => {
@@ -143,13 +197,75 @@ export function NewEmployeeClientView({
     return positions.find((p) => p.id === selectedPositionId) || positions[0];
   }, [positions, selectedPositionId]);
 
+  // Active Salary Grade Details
+  const activeGrade = useMemo(() => {
+    return (
+      salaryGrades.find((g) => g.code === selectedGradeCode) ||
+      salaryGrades[0] || {
+        id: "default",
+        code: selectedGradeCode,
+        name: "Canonical Grade",
+        minBasicSalary: 20000,
+        midBasicSalary: 30000,
+        maxBasicSalary: 45000,
+        transportAllowance: 2200,
+      }
+    );
+  }, [salaryGrades, selectedGradeCode]);
+
+  // Compa-Ratio % (Live benchmark vs Grade Midpoint)
+  const compaRatio = useMemo(() => {
+    if (!activeGrade || !activeGrade.midBasicSalary || activeGrade.midBasicSalary <= 0) return 100;
+    return Math.round(((Number(basicSalary) || 0) / activeGrade.midBasicSalary) * 1000) / 10;
+  }, [basicSalary, activeGrade]);
+
+  // Step Benchmark Calculated Salary
+  const stepBenchmarkSalary = useMemo(() => {
+    if (!activeGrade) return Number(basicSalary) || 0;
+    const opt = STEP_SCALE_OPTIONS.find((s) => s.step === selectedScale) || STEP_SCALE_OPTIONS[0];
+    const min = activeGrade.minBasicSalary || 0;
+    const max = activeGrade.maxBasicSalary || min;
+    return Math.round(min + (max - min) * opt.multiplier);
+  }, [activeGrade, selectedScale, basicSalary]);
+
   // When position changes, auto-recommend grade and salary if defined
   const handlePositionChange = (posId: string) => {
     setSelectedPositionId(posId);
     const pos = positions.find((p) => p.id === posId);
     if (pos) {
-      if (pos.gradeLevel) setSelectedGradeCode(pos.gradeLevel);
+      if (pos.gradeLevel) {
+        setSelectedGradeCode(pos.gradeLevel);
+        const matchedGrade = salaryGrades.find((g) => g.code === pos.gradeLevel);
+        if (matchedGrade && matchedGrade.transportAllowance) {
+          setTransportAllowance(matchedGrade.transportAllowance);
+        }
+      }
       if (pos.minSalary && pos.minSalary > 0) setBasicSalary(pos.minSalary);
+    }
+  };
+
+  // When grade band changes, optionally update transport allowance default
+  const handleGradeChange = (code: string) => {
+    setSelectedGradeCode(code);
+    const g = salaryGrades.find((gr) => gr.code === code);
+    if (g) {
+      if (g.transportAllowance > 0) setTransportAllowance(g.transportAllowance);
+      // Auto-set basic salary to match the currently selected step in this grade
+      const opt = STEP_SCALE_OPTIONS.find((s) => s.step === selectedScale) || STEP_SCALE_OPTIONS[0];
+      const newSalary = Math.round(g.minBasicSalary + (g.maxBasicSalary - g.minBasicSalary) * opt.multiplier);
+      setBasicSalary(newSalary);
+    }
+  };
+
+  // When step scale changes, calculate new salary recommendation
+  const handleStepChange = (step: string) => {
+    setSelectedScale(step);
+    if (activeGrade) {
+      const opt = STEP_SCALE_OPTIONS.find((s) => s.step === step) || STEP_SCALE_OPTIONS[0];
+      const newSalary = Math.round(
+        activeGrade.minBasicSalary + (activeGrade.maxBasicSalary - activeGrade.minBasicSalary) * opt.multiplier
+      );
+      setBasicSalary(newSalary);
     }
   };
 
@@ -241,13 +357,14 @@ export function NewEmployeeClientView({
     formData.append("dateOfBirth", dateOfBirth);
     formData.append("hireDate", hireDate);
 
+    formData.append("division", selectedDivision || activeDepartment?.division || "Engineering & Project Delivery Division");
     formData.append("department", activeDepartment?.name || "Engineering");
     formData.append("departmentAmharic", activeDepartment?.nameAmharic || "");
     formData.append("position", activePosition?.title || "Site Engineer");
     formData.append("positionAmharic", activePosition?.titleAmharic || "");
     formData.append("employmentType", employmentType);
     formData.append("grade", selectedGradeCode);
-    formData.append("scale", "Step 1");
+    formData.append("scale", selectedScale);
 
     formData.append("basicSalary", String(basicSalary));
     formData.append("tinNumber", tinNumber.trim());
@@ -497,19 +614,40 @@ export function NewEmployeeClientView({
             </span>
           </div>
 
+          {/* Multi-Tier Enterprise Organizational Breadcrumb */}
+          <div className="p-3 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950/40 dark:to-indigo-950/30 rounded-xl border border-purple-200/60 dark:border-purple-800/40 text-xs flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1 text-[11px] font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wider">
+              <Layers className="w-3.5 h-3.5" /> Org Hierarchy:
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-800 font-bold text-gray-900 dark:text-white">
+              {selectedDivision}
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-purple-400" />
+            <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-800 font-bold text-purple-700 dark:text-purple-300">
+              {activeDepartment?.code || "DEP"} • {activeDepartment?.name}
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 text-purple-400" />
+            <span className="px-2 py-0.5 rounded-md bg-purple-600 text-white font-bold">
+              {activePosition?.title || "Role"} {activePosition?.titleAmharic ? `(${activePosition.titleAmharic})` : ""}
+            </span>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Employee Code (የሠራተኛ መለያ ቁጥር) *
+                Corporate Division (ኮርፖሬት ዲቪዥን) *
               </label>
-              <input
-                type="text"
-                required
-                value={employeeCode}
-                onChange={(e) => setEmployeeCode(e.target.value)}
-                placeholder="e.g. EMP-015"
-                className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 uppercase"
-              />
+              <select
+                value={selectedDivision}
+                onChange={(e) => handleDivisionChange(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
+              >
+                {availableDivisions.map((div) => (
+                  <option key={div} value={div}>
+                    {div}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -521,7 +659,7 @@ export function NewEmployeeClientView({
                 onChange={(e) => setSelectedDeptId(e.target.value)}
                 className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
               >
-                {departments.map((d) => (
+                {filteredDepartments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.code} • {d.name} {d.nameAmharic ? `(${d.nameAmharic})` : ""}
                   </option>
@@ -550,6 +688,20 @@ export function NewEmployeeClientView({
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Employee Code (የሠራተኛ መለያ ቁጥር) *
+              </label>
+              <input
+                type="text"
+                required
+                value={employeeCode}
+                onChange={(e) => setEmployeeCode(e.target.value)}
+                placeholder="e.g. EMP-015"
+                className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 uppercase"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                 Employment Type (የቅጥር ሁኔታ) *
               </label>
               <select
@@ -566,16 +718,16 @@ export function NewEmployeeClientView({
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Salary Grade Band (የደመወዝ ደረጃ)
+                Salary Grade Band (የደመወዝ ደረጃ) *
               </label>
               <select
                 value={selectedGradeCode}
-                onChange={(e) => setSelectedGradeCode(e.target.value)}
+                onChange={(e) => handleGradeChange(e.target.value)}
                 className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
               >
                 {salaryGrades.map((g) => (
                   <option key={g.id} value={g.code}>
-                    {g.code} - {g.name}
+                    {g.code} ({g.minBasicSalary.toLocaleString()} - {g.maxBasicSalary.toLocaleString()} ETB)
                   </option>
                 ))}
               </select>
@@ -583,7 +735,26 @@ export function NewEmployeeClientView({
 
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Primary Project Site / Location
+                Salary Step Scale (የእርከን ደረጃ) *
+              </label>
+              <select
+                value={selectedScale}
+                onChange={(e) => handleStepChange(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
+              >
+                {STEP_SCALE_OPTIONS.map((s) => (
+                  <option key={s.step} value={s.step}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Primary Project Site / Deployment Base
               </label>
               <select
                 value={selectedLocation}
@@ -613,36 +784,129 @@ export function NewEmployeeClientView({
               Statutory Probation Period: 60 Working Days (Labour Proclamation No. 1156/2019 Art. 11)
             </span>
             <span className="font-semibold text-blue-700 dark:text-blue-400">
-              Department Head: {activeDepartment?.name}
+              Department: {activeDepartment?.name}
             </span>
           </div>
         </div>
 
-        {/* CARD 3: COMPENSATION & REAL-TIME TAX CALCULATOR */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+        {/* CARD 3: COMPENSATION & REAL-TIME GRADE SCALE BENCHMARK ENGINE */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800 gap-2">
             <div className="flex items-center gap-2">
               <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 font-bold text-xs flex items-center justify-center">
                 3
               </span>
               <div>
-                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  ደመወዝና ጥቅማጥቅም (Remuneration &amp; Statutory Withholding Engine)
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  ደመወዝና የደረጃ ስኬል ማመጣጠኛ (Salary Scale Benchmark &amp; Compa-Ratio Engine)
                 </h3>
                 <p className="text-[11px] text-gray-500">
-                  Live calculation of Ethiopian Progressive Income Tax (0-35%) and POEPA Pension (7% + 11%).
+                  SAP/Workday-standard compensation governance aligned with official TNT Construction pay bands.
                 </p>
               </div>
             </div>
-            <span className="flex items-center gap-1 text-[11px] text-emerald-600 font-bold">
-              <Calculator className="w-3.5 h-3.5" /> Live Preview
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <Scale className="w-3.5 h-3.5 text-emerald-600" />
+                Compa-Ratio: {compaRatio}%
+              </span>
+            </div>
+          </div>
+
+          {/* SAP/Workday Salary Grade Benchmark & Compa-Ratio Widget */}
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-xs text-gray-900 dark:text-white font-mono">
+                  {activeGrade.code}
+                </span>
+                <span className="text-xs text-gray-600 dark:text-gray-300">
+                  • {activeGrade.name}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {compaRatio < 80 ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                    Below Grade Floor (&lt;80%)
+                  </span>
+                ) : compaRatio <= 95 ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-700">
+                    Developing Band (80-95%)
+                  </span>
+                ) : compaRatio <= 105 ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                    Target Midpoint Parity (96-105%)
+                  </span>
+                ) : compaRatio <= 120 ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-700">
+                    Seniority Placement (106-120%)
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                    Above Maximum Ceiling (&gt;120%)
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setBasicSalary(stepBenchmarkSalary)}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-2xs transition flex items-center gap-1 cursor-pointer"
+                  title="Auto-fill basic salary with the exact calculated step benchmark"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Apply {selectedScale} ({stepBenchmarkSalary.toLocaleString()} ETB)
+                </button>
+              </div>
+            </div>
+
+            {/* Visual Range Meter Bar */}
+            <div className="space-y-1.5 pt-1">
+              <div className="relative w-full h-3 bg-gray-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-blue-500 via-emerald-500 via-amber-500 to-rose-500 rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        5,
+                        activeGrade.maxBasicSalary > activeGrade.minBasicSalary
+                          ? ((basicSalary - activeGrade.minBasicSalary) /
+                              (activeGrade.maxBasicSalary - activeGrade.minBasicSalary)) *
+                              100
+                          : 50
+                      )
+                    )}%`,
+                  }}
+                />
+              </div>
+
+              {/* Range Boundary Labels */}
+              <div className="flex justify-between items-center text-[10px] font-mono text-gray-500 dark:text-gray-400">
+                <div>
+                  <span className="text-gray-400 block">Min (Step 1)</span>
+                  <span className="font-bold text-gray-800 dark:text-gray-200">
+                    {activeGrade.minBasicSalary?.toLocaleString()} ETB
+                  </span>
+                </div>
+                <div className="text-center">
+                  <span className="text-gray-400 block">Midpoint (100% Compa)</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                    {activeGrade.midBasicSalary?.toLocaleString()} ETB
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-gray-400 block">Max (Ceiling)</span>
+                  <span className="font-bold text-gray-800 dark:text-gray-200">
+                    {activeGrade.maxBasicSalary?.toLocaleString()} ETB
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Basic Salary (መሠረታዊ ደመወዝ) *
+                Basic Monthly Salary (መሠረታዊ ደመወዝ) *
               </label>
               <div className="relative">
                 <input

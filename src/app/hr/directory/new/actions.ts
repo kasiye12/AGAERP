@@ -30,8 +30,8 @@ export async function createEmployee(formData: FormData) {
       emergencyContact: data.emergencyContact || null,
       department: data.department,
       position: data.position,
-      basicSalary: data.basicSalary ?? 0.0,
-      hireDate: data.hireDate ? new Date(data.hireDate) : new Date(),
+      basicSalary: Number(data.basicSalary) || 0.0,
+      hireDate: data.hireDate ? new Date(String(data.hireDate)) : new Date(),
       status: "ACTIVE",
     },
   });

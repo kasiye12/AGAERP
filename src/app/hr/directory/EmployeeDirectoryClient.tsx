@@ -42,13 +42,16 @@ export interface SerializedEmployee extends EmployeeModalData {
 interface EmployeeDirectoryClientProps {
   employees: SerializedEmployee[];
   departments: string[];
+  divisions?: string[];
 }
 
 export default function EmployeeDirectoryClient({
   employees,
   departments,
+  divisions = [],
 }: EmployeeDirectoryClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [divisionFilter, setDivisionFilter] = useState("ALL");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [employmentTypeFilter, setEmploymentTypeFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -84,16 +87,20 @@ export default function EmployeeDirectoryClient({
         (e.tinNumber && e.tinNumber.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (e.pensionId && e.pensionId.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (e.bankAccount && e.bankAccount.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (e.division && e.division.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (e.grade && e.grade.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (e.scale && e.scale.toLowerCase().includes(searchQuery.toLowerCase())) ||
         e.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
         e.position.toLowerCase().includes(searchQuery.toLowerCase());
 
+      const matchesDivision = divisionFilter === "ALL" || e.division === divisionFilter;
       const matchesDept = departmentFilter === "ALL" || e.department === departmentFilter;
       const matchesType = employmentTypeFilter === "ALL" || e.employmentType === employmentTypeFilter;
       const matchesStatus = statusFilter === "ALL" || e.status === statusFilter;
 
-      return matchesSearch && matchesDept && matchesType && matchesStatus;
+      return matchesSearch && matchesDivision && matchesDept && matchesType && matchesStatus;
     });
-  }, [employees, searchQuery, departmentFilter, employmentTypeFilter, statusFilter]);
+  }, [employees, searchQuery, divisionFilter, departmentFilter, employmentTypeFilter, statusFilter]);
 
   const getDepartmentColor = (dept: string) => {
     switch (dept) {
@@ -289,13 +296,13 @@ export default function EmployeeDirectoryClient({
           </div>
         </div>
 
-        {/* Search, Department & Status Selector */}
+        {/* Search, Division, Department & Status Selector */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
             <input
               type="text"
-              placeholder="Search employee by name, code, TIN, pension ID, or role..."
+              placeholder="Search employee by name, code, division, department, or grade..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -312,6 +319,21 @@ export default function EmployeeDirectoryClient({
 
           <div className="sm:w-56">
             <select
+              value={divisionFilter}
+              onChange={(e) => setDivisionFilter(e.target.value)}
+              className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">All Corporate Divisions</option>
+              {divisions.map((div) => (
+                <option key={div} value={div}>
+                  {div}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:w-52">
+            <select
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
               className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
@@ -325,7 +347,7 @@ export default function EmployeeDirectoryClient({
             </select>
           </div>
 
-          <div className="sm:w-44">
+          <div className="sm:w-36">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -354,6 +376,7 @@ export default function EmployeeDirectoryClient({
             <button
               onClick={() => {
                 setSearchQuery("");
+                setDivisionFilter("ALL");
                 setDepartmentFilter("ALL");
                 setEmploymentTypeFilter("ALL");
                 setStatusFilter("ALL");
@@ -384,10 +407,15 @@ export default function EmployeeDirectoryClient({
                       <h4 className="text-sm font-black text-gray-900 dark:text-white">
                         {emp.firstName} {emp.lastName}
                       </h4>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                         <span className="font-mono text-[11px] font-bold text-gray-500 dark:text-gray-400">
                           {emp.employeeCode}
                         </span>
+                        {emp.division && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                            {emp.division.replace(" Division", "")}
+                          </span>
+                        )}
                         <span
                           className={`inline-flex items-center px-2 py-0.2 rounded-md text-[10px] font-bold border ${getDepartmentColor(
                             emp.department
@@ -408,9 +436,14 @@ export default function EmployeeDirectoryClient({
                     {emp.position}
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-                    <span>
-                      Grade: <strong>{emp.grade || "-"}</strong> / Scale:{" "}
-                      <strong>{emp.scale || "-"}</strong>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="font-bold text-gray-900 dark:text-white bg-slate-200 dark:bg-slate-700 px-1.5 py-0.2 rounded text-[10px]">
+                        {emp.grade || "Unassigned"}
+                      </span>
+                      <span>•</span>
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                        {emp.scale || "Step 1"}
+                      </span>
                     </span>
                     <span className="uppercase text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
                       {emp.employmentType}
@@ -546,11 +579,25 @@ export default function EmployeeDirectoryClient({
                     </td>
 
                     <td className="whitespace-nowrap px-3 py-3.5">
-                      <div className="font-medium text-gray-800 dark:text-slate-200">
+                      <div className="font-bold text-gray-900 dark:text-white text-xs">
                         {emp.position}
                       </div>
-                      <div className="text-[10px] text-gray-400">
-                        {emp.department} • Grade {emp.grade || "-"}
+                      <div className="text-[10px] text-gray-500 flex items-center gap-1 mt-0.5">
+                        {emp.division && (
+                          <span className="text-purple-600 dark:text-purple-400 font-semibold">
+                            {emp.division.replace(" Division", "")} &gt;
+                          </span>
+                        )}
+                        <span>{emp.department}</span>
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5 text-[10px]">
+                        <span className="font-bold text-gray-800 dark:text-gray-200 bg-gray-100 dark:bg-slate-800 px-1.5 py-0.2 rounded font-mono">
+                          {emp.grade || "Unassigned"}
+                        </span>
+                        <span>•</span>
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
+                          {emp.scale || "Step 1"}
+                        </span>
                       </div>
                     </td>
 

@@ -34,6 +34,7 @@ export interface EmployeeModalData {
   firstName: string;
   lastName: string;
   gender: string | null;
+  division?: string | null;
   department: string;
   position: string;
   basicSalary: number;
@@ -49,6 +50,52 @@ export interface EmployeeModalData {
   emergencyContact: string | null;
   status: string;
 }
+
+export const CANONICAL_DIVISIONS = [
+  "Engineering & Project Delivery Division",
+  "Heavy Machinery & Fleet Logistics Division",
+  "Procurement & Supply Chain Division",
+  "Finance, Treasury & Commercial Division",
+  "Human Capital, HSE & Corporate Services",
+];
+
+export const CANONICAL_DEPARTMENTS = [
+  { code: "DEP-ENG", name: "Civil Engineering & Technical Office", division: "Engineering & Project Delivery Division" },
+  { code: "DEP-CON", name: "Construction Operations & Site Execution", division: "Engineering & Project Delivery Division" },
+  { code: "DEP-QS", name: "Quantity Surveying, Contracts & Commercial", division: "Engineering & Project Delivery Division" },
+  { code: "DEP-PLANT", name: "Heavy Machinery & Workshop Maintenance", division: "Heavy Machinery & Fleet Logistics Division" },
+  { code: "DEP-FLT", name: "Fleet Logistics & Transport Dispatch", division: "Heavy Machinery & Fleet Logistics Division" },
+  { code: "DEP-PRC", name: "Procurement & Strategic Sourcing", division: "Procurement & Supply Chain Division" },
+  { code: "DEP-STR", name: "Central Stores & Inventory Warehousing", division: "Procurement & Supply Chain Division" },
+  { code: "DEP-FIN", name: "Finance, Treasury & Accounts Ledger", division: "Finance, Treasury & Commercial Division" },
+  { code: "DEP-HRM", name: "Human Capital & Talent Management", division: "Human Capital, HSE & Corporate Services" },
+  { code: "DEP-HSE", name: "Health, Safety & Environment (HSE)", division: "Human Capital, HSE & Corporate Services" },
+];
+
+export const CANONICAL_GRADES = [
+  { code: "GRADE-X", label: "Grade X - Executive Leadership & C-Suite", min: 110000, mid: 140000, max: 175000 },
+  { code: "GRADE-IX", label: "Grade IX - Senior Project Managers & Chief Specialists", min: 75000, mid: 95000, max: 120000 },
+  { code: "GRADE-VIII", label: "Grade VIII - Resident Engineers & Department Heads", min: 55000, mid: 70000, max: 88000 },
+  { code: "GRADE-VII", label: "Grade VII - Senior Site Engineers & Plant Superintendents", min: 40000, mid: 52000, max: 65000 },
+  { code: "GRADE-VI", label: "Grade VI - Quantity Surveyors, Senior Accountants", min: 30000, mid: 38000, max: 48000 },
+  { code: "GRADE-V", label: "Grade V - Junior Engineers, Surveyors & Storekeepers", min: 20000, mid: 26000, max: 33000 },
+  { code: "GRADE-IV", label: "Grade IV - Master Mechanics & Heavy Machinery Operators", min: 14000, mid: 18000, max: 23000 },
+  { code: "GRADE-III", label: "Grade III - Heavy Tipper Drivers, Logistics Clerks", min: 9000, mid: 12000, max: 15000 },
+  { code: "GRADE-II", label: "Grade II - Security Guards, Camp Staff & Tradesmen", min: 6000, mid: 8000, max: 10500 },
+  { code: "GRADE-I", label: "Grade I - Entry Site Operatives & General Labor", min: 4500, mid: 5500, max: 7000 },
+];
+
+export const CANONICAL_STEPS = [
+  { step: "Step 1", label: "Step 1 - Base / Entry" },
+  { step: "Step 2", label: "Step 2 - Progression (+2.5%)" },
+  { step: "Step 3", label: "Step 3 - Progression (+5.0%)" },
+  { step: "Step 4", label: "Step 4 - Progression (+7.5%)" },
+  { step: "Step 5", label: "Step 5 - Midpoint Band (+10.0%)" },
+  { step: "Step 6", label: "Step 6 - Seniority (+12.5%)" },
+  { step: "Step 7", label: "Step 7 - Seniority (+15.0%)" },
+  { step: "Step 8", label: "Step 8 - Seniority (+17.5%)" },
+  { step: "Step 9", label: "Step 9 - Merit Ceiling (+20.0%)" },
+];
 
 export function AddEmployeeModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -189,7 +236,25 @@ export function AddEmployeeModal() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Corporate Division *
+                    </label>
+                    <select
+                      name="division"
+                      required
+                      defaultValue="Engineering & Project Delivery Division"
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    >
+                      {CANONICAL_DIVISIONS.map((div) => (
+                        <option key={div} value={div}>
+                          {div}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Department *
@@ -197,18 +262,14 @@ export function AddEmployeeModal() {
                     <select
                       name="department"
                       required
-                      defaultValue="Engineering & Technical Services"
+                      defaultValue="Civil Engineering & Technical Office"
                       className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
                     >
-                      <option value="Engineering & Technical Services">Engineering &amp; Technical Services (ኢንጂነሪንግ)</option>
-                      <option value="Operations & Construction Management">Operations &amp; Construction Management (ኦፕሬሽንስ)</option>
-                      <option value="Plant & Equipment Maintenance">Plant &amp; Equipment Maintenance (ፕላንትና መሣሪያዎች)</option>
-                      <option value="Finance & Accounts Administration">Finance &amp; Accounts Administration (ፋይናንስ)</option>
-                      <option value="Supply Chain & Procurement">Supply Chain &amp; Procurement (አቅርቦትና ግዥ)</option>
-                      <option value="Human Resources & Administration">Human Resources &amp; Administration (ሰው ኃይል)</option>
-                      <option value="Health, Safety & Environment">Health, Safety &amp; Environment (HSE - ጤናና ደህንነት)</option>
-                      <option value="Quality Assurance & Testing">Quality Assurance &amp; Testing (የጥራት ቁጥጥር)</option>
-                      <option value="Legal & Contract Administration">Legal &amp; Contract Administration (ሕግና ኮንትራት)</option>
+                      {CANONICAL_DEPARTMENTS.map((dept) => (
+                        <option key={dept.code} value={dept.name}>
+                          {dept.code} • {dept.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -264,29 +325,39 @@ export function AddEmployeeModal() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                      Job Grade
+                      Job Grade Band
                     </label>
-                    <input
-                      type="text"
+                    <select
                       name="grade"
-                      placeholder="e.g. G-6"
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                    />
+                      defaultValue="GRADE-VII"
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    >
+                      {CANONICAL_GRADES.map((g) => (
+                        <option key={g.code} value={g.code}>
+                          {g.code} ({g.min.toLocaleString()} - {g.max.toLocaleString()} ETB)
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                       Salary Step Scale
                     </label>
-                    <input
-                      type="text"
+                    <select
                       name="scale"
-                      placeholder="e.g. S-3"
-                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                    />
+                      defaultValue="Step 1"
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    >
+                      {CANONICAL_STEPS.map((s) => (
+                        <option key={s.step} value={s.step}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
-                  <div className="col-span-1 sm:col-span-2">
+                  <div className="col-span-1 sm:col-span-1">
                     <EthiopianDatePicker
                       name="hireDate"
                       label="Hire Date (የተቀጠረበት ቀን)"
@@ -502,7 +573,25 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Corporate Division *
+                  </label>
+                  <select
+                    name="division"
+                    required
+                    defaultValue={employee.division || "Engineering & Project Delivery Division"}
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                  >
+                    {CANONICAL_DIVISIONS.map((div) => (
+                      <option key={div} value={div}>
+                        {div}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     Department *
@@ -513,12 +602,15 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                     defaultValue={employee.department}
                     className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
                   >
-                    <option value="Engineering">Engineering</option>
-                    <option value="Operations">Operations & Plant</option>
-                    <option value="Quality & HSE">Quality & HSE</option>
-                    <option value="Finance">Finance & Accounting</option>
-                    <option value="Logistics">Logistics & Supply Chain</option>
-                    <option value="HR & Legal">HR & Legal</option>
+                    {/* Include employee's current department if not in canonical list */}
+                    {!CANONICAL_DEPARTMENTS.some((d) => d.name === employee.department) && (
+                      <option value={employee.department}>{employee.department}</option>
+                    )}
+                    {CANONICAL_DEPARTMENTS.map((dept) => (
+                      <option key={dept.code} value={dept.name}>
+                        {dept.code} • {dept.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -568,26 +660,42 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Job Grade
+                    Job Grade Band
                   </label>
-                  <input
-                    type="text"
+                  <select
                     name="grade"
-                    defaultValue={employee.grade || ""}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
+                    defaultValue={employee.grade || "GRADE-VII"}
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                  >
+                    {employee.grade && !CANONICAL_GRADES.some((g) => g.code === employee.grade) && (
+                      <option value={employee.grade}>{employee.grade} (Custom / Legacy)</option>
+                    )}
+                    {CANONICAL_GRADES.map((g) => (
+                      <option key={g.code} value={g.code}>
+                        {g.code} ({g.min.toLocaleString()} - {g.max.toLocaleString()} ETB)
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     Salary Step Scale
                   </label>
-                  <input
-                    type="text"
+                  <select
                     name="scale"
-                    defaultValue={employee.scale || ""}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
+                    defaultValue={employee.scale || "Step 1"}
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                  >
+                    {employee.scale && !CANONICAL_STEPS.some((s) => s.step === employee.scale) && (
+                      <option value={employee.scale}>{employee.scale} (Custom)</option>
+                    )}
+                    {CANONICAL_STEPS.map((s) => (
+                      <option key={s.step} value={s.step}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
