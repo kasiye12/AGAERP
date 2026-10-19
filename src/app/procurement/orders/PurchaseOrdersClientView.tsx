@@ -716,6 +716,8 @@ export function PurchaseOrdersClientView({
                             <UpdatePOStatusButton
                               poId={po.id}
                               currentStatus={po.status}
+                              poNumber={po.poNumber}
+                              totalAmount={po.totalAmount}
                             />
                             <button
                               onClick={() =>
@@ -888,6 +890,8 @@ export function PurchaseOrdersClientView({
                     <UpdatePOStatusButton
                       poId={po.id}
                       currentStatus={po.status}
+                      poNumber={po.poNumber}
+                      totalAmount={po.totalAmount}
                     />
                   </div>
                 </div>
@@ -949,6 +953,8 @@ export function PurchaseOrdersClientView({
                       <UpdatePOStatusButton
                         poId={rfq.id}
                         currentStatus={rfq.status}
+                        poNumber={rfq.poNumber}
+                        totalAmount={rfq.totalAmount}
                       />
                     </div>
                   </div>

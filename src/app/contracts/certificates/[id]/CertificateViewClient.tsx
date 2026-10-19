@@ -12,9 +12,11 @@ import {
   Building,
   ShieldCheck,
   CheckCircle2,
+  RotateCcw,
 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { WorkflowApprovalAction } from "@/components/common/WorkflowApprovalAction";
 
 export interface CertificateItemView {
   id: string;
@@ -175,16 +177,28 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             </Link>
           )}
 
+          {/* Enterprise Workflow & DoA Controller */}
+          <WorkflowApprovalAction
+            entityType="PaymentCertificate"
+            entityId={data.id}
+            entityTitle={data.certificateNo}
+            currentStatus={data.status}
+            amount={executedAmount}
+            requiredTier={3}
+          />
+
           <span
             className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
               data.status === "APPROVED"
                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                 : data.status === "PAID"
                 ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                : data.status === "REVISION_REQUESTED"
+                ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 ring-1 ring-amber-400"
                 : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
             }`}
           >
-            {data.status}
+            {data.status.replace("_", " ")}
           </span>
 
           <PrintButton
@@ -202,6 +216,22 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
           </button>
         </div>
       </div>
+
+      {/* REVISION REQUESTED CALLOUT ALERT */}
+      {data.status === "REVISION_REQUESTED" && (
+        <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 rounded-xl text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-xs print:hidden">
+          <div className="p-2 bg-amber-100 dark:bg-amber-900/60 rounded-lg shrink-0 text-amber-700 dark:text-amber-300">
+            <RotateCcw className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <h4 className="font-bold text-sm">Technical / Commercial Revision Requested</h4>
+            <p className="text-xs text-amber-800 dark:text-amber-300">
+              This Interim Payment Certificate has been returned to the initiator with review notes.
+              Click <strong>"Workflow Trail"</strong> above to inspect the specific revision requirements, measurement sheet clarifications, or rate adjustments requested.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* VIEW 1: SUBCONTRACT PAYMENT SUMMARY (EXACT MATCH FOR USER SCREENSHOT)     */}

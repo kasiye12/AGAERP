@@ -19,8 +19,10 @@ import {
   GitMerge,
   ArrowUpRight,
   Shield,
+  ShieldCheck,
   Send,
 } from "lucide-react";
+import { WorkflowHistoryModal } from "@/components/common/WorkflowHistoryModal";
 
 export function ApprovalButtons({
   type,
@@ -39,6 +41,7 @@ export function ApprovalButtons({
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showRevisionModal, setShowRevisionModal] = useState(false);
   const [showDelegateModal, setShowDelegateModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
 
   const [rejectReason, setRejectReason] = useState("");
   const [revisionNotes, setRevisionNotes] = useState("");
@@ -90,7 +93,7 @@ export function ApprovalButtons({
         <button
           onClick={handleApprove}
           disabled={loading}
-          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center gap-1 disabled:opacity-50"
+          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
           title="Authorize & Approve Transaction"
         >
           <Check className="w-3.5 h-3.5" />
@@ -101,7 +104,7 @@ export function ApprovalButtons({
         <button
           onClick={() => setShowRevisionModal(true)}
           disabled={loading}
-          className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-lg text-xs font-semibold transition flex items-center gap-1 disabled:opacity-50"
+          className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-lg text-xs font-semibold transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
           title="Return to Initiator with Amendment Remarks"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -112,7 +115,7 @@ export function ApprovalButtons({
         <button
           onClick={() => setShowRejectModal(true)}
           disabled={loading}
-          className="px-2.5 py-1 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/50 rounded-lg text-xs font-semibold transition flex items-center gap-1 disabled:opacity-50"
+          className="px-2.5 py-1 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/50 rounded-lg text-xs font-semibold transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
           title="Formal Rejection with Mandatory Remarks"
         >
           <X className="w-3.5 h-3.5" />
@@ -123,13 +126,32 @@ export function ApprovalButtons({
         <button
           onClick={() => setShowDelegateModal(true)}
           disabled={loading}
-          className="px-2 py-1 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded-lg text-xs font-semibold transition flex items-center gap-1 disabled:opacity-50"
+          className="px-2 py-1 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded-lg text-xs font-semibold transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
           title="Delegate to Authorized Proxy or Escalate to Higher Tier"
         >
           <GitMerge className="w-3.5 h-3.5" />
           <span>Delegate</span>
         </button>
+
+        {/* 5. WORKFLOW TRAIL */}
+        <button
+          onClick={() => setShowHistoryModal(true)}
+          className="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
+          title="Inspect Multi-Tier Governance Stepper and Sign-off History"
+        >
+          <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+          <span>Trail</span>
+        </button>
       </div>
+
+      <WorkflowHistoryModal
+        isOpen={showHistoryModal}
+        onClose={() => setShowHistoryModal(false)}
+        entityType={type}
+        entityId={id}
+        entityTitle={entityTitle}
+        amount={amount}
+      />
 
       {/* ------------------------------------------------------------- */}
       {/* REVISION MODAL */}

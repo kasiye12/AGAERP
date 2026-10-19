@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { updateRequestStatus, issueStoreVoucher, receiveStoreGoods } from "./actions";
 import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
+import { WorkflowApprovalAction } from "@/components/common/WorkflowApprovalAction";
 
 interface StoreOption {
   id: string;
@@ -407,43 +408,25 @@ export function GoodsReceiptModal({
   );
 }
 
-export function ApproveRejectButtons({ requestId }: { requestId: string }) {
-  const [isPending, startTransition] = useTransition();
-
-  const handleApprove = () => {
-    startTransition(async () => {
-      const res = await updateRequestStatus(requestId, "APPROVED");
-      if (!res.success) alert(res.message || "Failed to approve request.");
-    });
-  };
-
-  const handleReject = () => {
-    if (!confirm("Confirm rejection of this material requisition?")) return;
-    startTransition(async () => {
-      const res = await updateRequestStatus(requestId, "REJECTED");
-      if (!res.success) alert(res.message || "Failed to reject request.");
-    });
-  };
-
+export function ApproveRejectButtons({
+  requestId,
+  requestNo,
+  currentStatus = "PENDING",
+  compact = true,
+}: {
+  requestId: string;
+  requestNo?: string;
+  currentStatus?: string;
+  compact?: boolean;
+}) {
   return (
-    <div className="flex items-center gap-1.5">
-      <button
-        onClick={handleApprove}
-        disabled={isPending}
-        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors disabled:opacity-50"
-      >
-        {isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
-        Approve
-      </button>
-
-      <button
-        onClick={handleReject}
-        disabled={isPending}
-        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors disabled:opacity-50"
-      >
-        <XCircle className="w-3 h-3" />
-        Reject
-      </button>
-    </div>
+    <WorkflowApprovalAction
+      entityType="MaterialRequest"
+      entityId={requestId}
+      entityTitle={requestNo || "Requisition"}
+      currentStatus={currentStatus}
+      compact={compact}
+      requiredTier={2}
+    />
   );
 }

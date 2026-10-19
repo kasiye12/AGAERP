@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { formatETB } from "@/lib/statutoryTaxes";
 import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
+import { WorkflowApprovalAction } from "@/components/common/WorkflowApprovalAction";
+import { WorkflowHistoryModal } from "@/components/common/WorkflowHistoryModal";
 
 interface LineItem {
   materialId: string;
@@ -755,11 +757,16 @@ export function GenerateRFQModal({
 export function UpdatePOStatusButton({
   poId,
   currentStatus,
+  poNumber,
+  totalAmount,
 }: {
   poId: string;
   currentStatus: string;
+  poNumber?: string;
+  totalAmount?: number | null;
 }) {
   const [loading, setLoading] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   async function handleStatus(newStatus: string) {
     setLoading(true);
@@ -770,33 +777,75 @@ export function UpdatePOStatusButton({
     setLoading(false);
   }
 
-  if (currentStatus === "DRAFT" || currentStatus === "RFQ") {
+  if (
+    currentStatus === "DRAFT" ||
+    currentStatus === "RFQ" ||
+    currentStatus === "PENDING" ||
+    currentStatus === "REVISION_REQUESTED"
+  ) {
     return (
-      <button
-        onClick={() => handleStatus("APPROVED")}
-        disabled={loading}
-        title="Authorize & Approve Purchase Order"
-        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold shadow-xs transition flex items-center gap-1 disabled:opacity-50"
-      >
-        <CheckCircle className="w-3 h-3" />
-        Approve PO
-      </button>
+      <WorkflowApprovalAction
+        entityType="PurchaseOrder"
+        entityId={poId}
+        entityTitle={poNumber || "Purchase Order"}
+        currentStatus={currentStatus}
+        amount={totalAmount}
+        requiredTier={3}
+        compact={true}
+      />
     );
   }
 
   if (currentStatus === "APPROVED") {
     return (
-      <button
-        onClick={() => handleStatus("RECEIVED")}
-        disabled={loading}
-        title="Mark All Goods Received at Site Warehouse"
-        className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold shadow-xs transition flex items-center gap-1 disabled:opacity-50"
-      >
-        <Package className="w-3 h-3" />
-        Receive Delivery
-      </button>
+      <div className="flex items-center gap-1.5">
+        <button
+          onClick={() => handleStatus("RECEIVED")}
+          disabled={loading}
+          title="Mark All Goods Received at Site Warehouse"
+          className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold shadow-xs transition flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+        >
+          <Package className="w-3 h-3" />
+          Receive Delivery
+        </button>
+        <button
+          onClick={() => setShowHistory(true)}
+          className="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded text-[11px] font-semibold transition flex items-center gap-1 cursor-pointer"
+          title="View DoA Approval Trail"
+        >
+          Workflow Trail
+        </button>
+        <WorkflowHistoryModal
+          isOpen={showHistory}
+          onClose={() => setShowHistory(false)}
+          entityType="PurchaseOrder"
+          entityId={poId}
+          entityTitle={poNumber || "Purchase Order"}
+          currentStatus={currentStatus}
+          amount={totalAmount}
+        />
+      </div>
     );
   }
 
-  return null;
+  return (
+    <>
+      <button
+        onClick={() => setShowHistory(true)}
+        className="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded text-[11px] font-semibold transition flex items-center gap-1 cursor-pointer"
+        title="View DoA Approval Trail"
+      >
+        Workflow Trail
+      </button>
+      <WorkflowHistoryModal
+        isOpen={showHistory}
+        onClose={() => setShowHistory(false)}
+        entityType="PurchaseOrder"
+        entityId={poId}
+        entityTitle={poNumber || "Purchase Order"}
+        currentStatus={currentStatus}
+        amount={totalAmount}
+      />
+    </>
+  );
 }

@@ -264,6 +264,12 @@ export async function rejectItem(
     });
 
     revalidatePath("/approvals");
+    revalidatePath("/contracts");
+    revalidatePath("/contracts/certificates");
+    revalidatePath("/procurement");
+    revalidatePath("/procurement/orders");
+    revalidatePath("/general-service/health");
+    revalidatePath("/materials/requests");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to reject item." };
@@ -345,6 +351,12 @@ export async function requestRevisionItem(
     });
 
     revalidatePath("/approvals");
+    revalidatePath("/contracts");
+    revalidatePath("/contracts/certificates");
+    revalidatePath("/procurement");
+    revalidatePath("/procurement/orders");
+    revalidatePath("/general-service/health");
+    revalidatePath("/materials/requests");
     return { success: true, message: "Revision request recorded and returned to initiator." };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to request revision." };
@@ -387,6 +399,12 @@ export async function delegateApprovalItem(
     });
 
     revalidatePath("/approvals");
+    revalidatePath("/contracts");
+    revalidatePath("/contracts/certificates");
+    revalidatePath("/procurement");
+    revalidatePath("/procurement/orders");
+    revalidatePath("/general-service/health");
+    revalidatePath("/materials/requests");
     return { success: true, message: `Authority for this item delegated to ${assigneeRole}.` };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to delegate approval." };
@@ -429,6 +447,12 @@ export async function escalateApprovalItem(
     });
 
     revalidatePath("/approvals");
+    revalidatePath("/contracts");
+    revalidatePath("/contracts/certificates");
+    revalidatePath("/procurement");
+    revalidatePath("/procurement/orders");
+    revalidatePath("/general-service/health");
+    revalidatePath("/materials/requests");
     return { success: true, message: `Item escalated to Authority Tier L${targetTier}.` };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to escalate item." };
@@ -498,10 +522,164 @@ export async function batchApproveCategory(
 
     revalidatePath("/approvals");
     revalidatePath("/contracts");
+    revalidatePath("/contracts/certificates");
     revalidatePath("/procurement");
+    revalidatePath("/procurement/orders");
     revalidatePath("/general-service/health");
+    revalidatePath("/materials/requests");
     return { success: true, count };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to execute batch approval." };
+  }
+}
+
+/**
+ * Normalizes entity type identifier across various module formats
+ */
+function normalizeEntityTypeInfo(type: string) {
+  const upper = type.toUpperCase().replace(/[-_\s]/g, "");
+  if (upper.includes("PAYMENT") || upper.includes("CERTIFICATE") || upper.includes("IPC")) {
+    return { modelName: "PaymentCertificate", shortCode: "PAYMENT", wfCode: "WF_PAYMENT_CERT" };
+  }
+  if (upper.includes("MATERIAL") || upper.includes("REQUISITION") || upper.includes("MR")) {
+    return { modelName: "MaterialRequest", shortCode: "MATERIAL", wfCode: "WF_MATERIAL_REQ" };
+  }
+  if (upper.includes("PURCHASE") || upper.includes("ORDER") || upper === "PO") {
+    return { modelName: "PurchaseOrder", shortCode: "PO", wfCode: "WF_PURCHASE_ORDER" };
+  }
+  if (upper.includes("JOBCARD") || upper.includes("JOB_CARD") || upper.includes("EQUIPMENT")) {
+    return { modelName: "JobCard", shortCode: "JOB_CARD", wfCode: "WF_JOB_CARD" };
+  }
+  if (upper.includes("LEAVE")) {
+    return { modelName: "LeaveRequest", shortCode: "LEAVE", wfCode: "WF_LEAVE_REQ" };
+  }
+  if (upper.includes("CLAIM") || upper.includes("MEDICAL")) {
+    return { modelName: "MedicalClaim", shortCode: "CLAIM", wfCode: "WF_CLAIM" };
+  }
+  return { modelName: type, shortCode: type, wfCode: `WF_${type.toUpperCase()}` };
+}
+
+export interface EntityWorkflowHistoryResponse {
+  success: boolean;
+  message?: string;
+  workflow?: {
+    id: string;
+    code: string;
+    title: string;
+    module: string;
+    description: string | null;
+    entityType: string;
+    slaHours: number;
+    steps: Array<{
+      id: string;
+      stepNumber: number;
+      stepName: string;
+      requiredRoleCode: string;
+      approvalLevel: number;
+      minAmount: number | null;
+      maxAmount: number | null;
+      isMandatory: boolean;
+      allowRevision: boolean;
+      allowDelegation: boolean;
+    }>;
+  } | null;
+  logs: Array<{
+    id: string;
+    action: string;
+    actorId: string | null;
+    actorName: string | null;
+    actorRole: string | null;
+    approvalLevel: number;
+    amount: number | null;
+    thresholdValidated: boolean;
+    remarks: string | null;
+    createdAt: string;
+  }>;
+}
+
+/**
+ * Fetch complete audit trail and workflow definitions for an entity
+ */
+export async function getEntityApprovalHistory(
+  entityType: string,
+  entityId: string
+): Promise<EntityWorkflowHistoryResponse> {
+  try {
+    const meta = normalizeEntityTypeInfo(entityType);
+
+    // 1. Fetch approval action logs
+    const logs = await prisma.approvalActionLog.findMany({
+      where: {
+        entityId,
+        OR: [
+          { entityType: meta.modelName },
+          { entityType: meta.shortCode },
+          { entityType },
+        ],
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    // 2. Fetch workflow definition and configured steps
+    const workflow = await prisma.approvalWorkflowDefinition.findFirst({
+      where: {
+        OR: [
+          { entityType: meta.modelName },
+          { code: meta.wfCode },
+        ],
+      },
+      include: {
+        steps: {
+          orderBy: { stepNumber: "asc" },
+        },
+      },
+    });
+
+    return {
+      success: true,
+      workflow: workflow
+        ? {
+            id: workflow.id,
+            code: workflow.code,
+            title: workflow.title,
+            module: workflow.module,
+            description: workflow.description,
+            entityType: workflow.entityType,
+            slaHours: workflow.slaHours,
+            steps: workflow.steps.map((s) => ({
+              id: s.id,
+              stepNumber: s.stepNumber,
+              stepName: s.stepName,
+              requiredRoleCode: s.requiredRoleCode,
+              approvalLevel: s.approvalLevel,
+              minAmount: s.minAmount ? Number(s.minAmount) : null,
+              maxAmount: s.maxAmount ? Number(s.maxAmount) : null,
+              isMandatory: s.isMandatory,
+              allowRevision: s.allowRevision,
+              allowDelegation: s.allowDelegation,
+            })),
+          }
+        : null,
+      logs: logs.map((l) => ({
+        id: l.id,
+        action: l.action,
+        actorId: l.actorId,
+        actorName: l.actorName || "Authorized Reviewer",
+        actorRole: l.actorRole || "ROLE_OFFICER",
+        approvalLevel: l.approvalLevel,
+        amount: l.amount ? Number(l.amount) : null,
+        thresholdValidated: l.thresholdValidated,
+        remarks: l.remarks,
+        createdAt: l.createdAt.toISOString(),
+      })),
+    };
+  } catch (error: any) {
+    console.error("Error in getEntityApprovalHistory:", error);
+    return {
+      success: false,
+      message: error?.message || "Failed to load approval history.",
+      workflow: null,
+      logs: [],
+    };
   }
 }

@@ -789,9 +789,12 @@ export default function MaterialRequestsClientView({
                                   <Printer className="w-3.5 h-3.5" />
                                 </Link>
 
-                                {isPending && (
-                                  <ApproveRejectButtons requestId={req.id} />
-                                )}
+                                <ApproveRejectButtons
+                                  requestId={req.id}
+                                  requestNo={req.requestNo}
+                                  currentStatus={req.status}
+                                  compact={true}
+                                />
                                 {isApproved && (
                                   <>
                                     <StoreIssueModal
@@ -921,9 +924,12 @@ export default function MaterialRequestsClientView({
 
                       <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          {isPending && (
-                            <ApproveRejectButtons requestId={req.id} />
-                          )}
+                          <ApproveRejectButtons
+                            requestId={req.id}
+                            requestNo={req.requestNo}
+                            currentStatus={req.status}
+                            compact={false}
+                          />
                           {isApproved && (
                             <StoreIssueModal
                               requestId={req.id}
