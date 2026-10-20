@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { createPurchaseOrder, updatePOStatus } from "./actions";
+import { useRouter } from "next/navigation";
+import { createPurchaseOrder, updatePOStatus, deletePurchaseOrder } from "./actions";
 import {
   Plus,
   ShoppingCart,
@@ -849,3 +850,70 @@ export function UpdatePOStatusButton({
     </>
   );
 }
+
+export function DeletePOButton({
+  poId,
+  poNumber,
+  disabled = false,
+  variant = "icon",
+}: {
+  poId: string;
+  poNumber: string;
+  disabled?: boolean;
+  variant?: "icon" | "button";
+}) {
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+
+  async function handleDelete() {
+    if (
+      !confirm(
+        `Are you sure you want to delete purchase order ${poNumber}? This action cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    setLoading(true);
+    const res = await deletePurchaseOrder(poId);
+    setLoading(false);
+
+    if (res.success) {
+      router.refresh();
+    } else {
+      alert(res.message || "Failed to delete purchase order.");
+    }
+  }
+
+  return variant === "button" ? (
+    <button
+      type="button"
+      onClick={handleDelete}
+      disabled={disabled || loading}
+      title={
+        disabled
+          ? "Cannot delete purchase order with warehouse receipts or payment vouchers"
+          : `Delete Purchase Order ${poNumber}`
+      }
+      className="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50/50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+    >
+      <Trash2 className="w-3.5 h-3.5 mr-1" />
+      Delete
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={handleDelete}
+      disabled={disabled || loading}
+      title={
+        disabled
+          ? "Cannot delete purchase order with warehouse receipts or payment vouchers"
+          : `Delete Purchase Order ${poNumber}`
+      }
+      className="p-1.5 text-gray-400 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+    >
+      <Trash2 className="w-4 h-4" />
+    </button>
+  );
+}
+

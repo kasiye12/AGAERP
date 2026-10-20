@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreatePurchaseOrderSchema,
@@ -10,6 +11,11 @@ import {
 
 export async function createPurchaseOrder(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "CREATE", "PRC_CREATE_PO");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateFormData(CreatePurchaseOrderSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -156,6 +162,11 @@ export async function createPurchaseOrder(formData: FormData): Promise<{ success
 
 export async function updatePOStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "APPROVE", "PRC_APPROVE_PO");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateFormData(UpdatePOStatusSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -189,3 +200,69 @@ export async function updatePOStatus(formData: FormData): Promise<{ success: boo
     return { success: false, message: error?.message || "Failed to update purchase order status." };
   }
 }
+
+export async function deletePurchaseOrder(poId: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "DELETE", "PRC_CREATE_PO");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    if (!poId) {
+      return { success: false, message: "Valid Purchase Order ID is required." };
+    }
+
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id: poId },
+      include: {
+        lines: true,
+        inventoryTransactions: { select: { id: true } },
+        paymentVouchers: { select: { id: true } },
+      },
+    });
+
+    if (!po) {
+      return { success: false, message: "Purchase Order not found." };
+    }
+
+    const hasReceivedItems = po.lines.some((l) => Number(l.receivedQuantity) > 0);
+    const hasTransactions = po.inventoryTransactions.length > 0 || po.paymentVouchers.length > 0;
+
+    if (hasReceivedItems || hasTransactions || po.status === "RECEIVED") {
+      return {
+        success: false,
+        message: `Cannot delete Purchase Order ${po.poNumber} because it has associated warehouse goods receipts or financial payment vouchers. Consider marking it CANCELLED instead.`,
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.purchaseOrderLine.deleteMany({
+        where: { poId },
+      });
+      await tx.purchaseOrder.delete({
+        where: { id: poId },
+      });
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_PURCHASE_ORDER",
+        entity: "PurchaseOrder",
+        entityId: poId,
+        changes: {
+          poNumber: po.poNumber,
+          status: po.status,
+          totalAmount: Number(po.totalAmount),
+        },
+      },
+    });
+
+    revalidatePath("/procurement/orders");
+    revalidatePath("/procurement");
+    revalidatePath("/materials/inventory");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete purchase order." };
+  }
+}
+

@@ -32,11 +32,14 @@ import {
   Truck,
   Building2,
   Tag,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import {
   NewPOModal,
   GenerateRFQModal,
   UpdatePOStatusButton,
+  DeletePOButton,
 } from "./POModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { PurchaseOrderModal, PODetail } from "@/components/common/PurchaseOrderModal";
@@ -90,6 +93,43 @@ export interface SerializedPO {
   paymentVoucherCount?: number;
   latestVoucherNo?: string | null;
   lines: SerializedPOLine[];
+}
+
+function getPODetail(po: SerializedPO): PODetail {
+  return {
+    id: po.id,
+    poNumber: po.poNumber,
+    orderDate: po.orderDate,
+    status: po.status,
+    supplierName: po.supplierName,
+    supplierCode: po.supplierCode,
+    supplierTin: po.tinNumber,
+    supplierAddress: po.supplierAddress,
+    supplierPhone: po.supplierPhone,
+    projectName: po.projectName,
+    prNumber: po.prNumber,
+    quotationNo: po.quotationNo,
+    subtotal: po.subtotal || po.totalAmount,
+    taxName: po.taxName,
+    taxRate: po.taxRate || 15.0,
+    taxAmount: po.taxAmount || 0,
+    whtRate: po.whtRate || 0,
+    whtAmount: po.whtAmount || 0,
+    totalAmount: po.totalAmount,
+    netPayable: po.netPayable,
+    deliveryTerms: po.deliveryTerms,
+    deliveryDueDate: po.deliveryDueDate,
+    lines: po.lines.map((l) => ({
+      id: l.id,
+      materialCode: l.materialCode,
+      materialName: l.materialName,
+      uom: l.uom,
+      quantity: l.quantity,
+      receivedQuantity: l.receivedQuantity || 0,
+      unitPrice: l.unitPrice,
+      totalPrice: l.totalPrice,
+    })),
+  };
 }
 
 export interface SupplierOption {
@@ -720,47 +760,19 @@ export function PurchaseOrdersClientView({
                               totalAmount={po.totalAmount}
                             />
                             <button
-                              onClick={() =>
-                                setViewingPO({
-                                  id: po.id,
-                                  poNumber: po.poNumber,
-                                  orderDate: po.orderDate,
-                                  status: po.status,
-                                  supplierName: po.supplierName,
-                                  supplierCode: po.supplierCode,
-                                  supplierTin: po.tinNumber,
-                                  supplierAddress: po.supplierAddress,
-                                  supplierPhone: po.supplierPhone,
-                                  projectName: po.projectName,
-                                  prNumber: po.prNumber,
-                                  quotationNo: po.quotationNo,
-                                  subtotal: po.subtotal || po.totalAmount,
-                                  taxName: po.taxName,
-                                  taxRate: po.taxRate || 15.0,
-                                  taxAmount: po.taxAmount || 0,
-                                  whtRate: po.whtRate || 0,
-                                  whtAmount: po.whtAmount || 0,
-                                  totalAmount: po.totalAmount,
-                                  netPayable: po.netPayable,
-                                  deliveryTerms: po.deliveryTerms,
-                                  deliveryDueDate: po.deliveryDueDate,
-                                  lines: po.lines.map((l) => ({
-                                    id: l.id,
-                                    materialCode: l.materialCode,
-                                    materialName: l.materialName,
-                                    uom: l.uom,
-                                    quantity: l.quantity,
-                                    receivedQuantity: l.receivedQuantity || 0,
-                                    unitPrice: l.unitPrice,
-                                    totalPrice: l.totalPrice,
-                                  })),
-                                })
-                              }
-                              className="px-2 py-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-slate-800 rounded transition"
-                              title="Print Official Model PO (የዕቃ ግዥ ማዘዣ ቅጽ)"
+                              type="button"
+                              onClick={() => setViewingPO(getPODetail(po))}
+                              className="p-1.5 text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                              title="View Model PO (የዕቃ ግዥ ማዘዣ ቅጽ)"
                             >
-                              Model PO 🖨️
+                              <Eye className="w-4 h-4" />
                             </button>
+                            <DeletePOButton
+                              poId={po.id}
+                              poNumber={po.poNumber}
+                              disabled={po.status === "RECEIVED" || ((po.fulfillmentPercent ?? 0) > 0)}
+                              variant="icon"
+                            />
                             <Link
                               href={`/procurement/orders/reports/purchase-order?id=${po.id}`}
                               className="px-2 py-1 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 rounded text-[11px] font-semibold border border-blue-300 dark:border-blue-800 transition flex items-center gap-1"
@@ -870,21 +882,35 @@ export function PurchaseOrdersClientView({
                   </div>
 
                   <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewingPO(getPODetail(po))}
+                        className="p-1.5 text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        title="View Model PO (የዕቃ ግዥ ማዘዣ ቅጽ)"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <DeletePOButton
+                        poId={po.id}
+                        poNumber={po.poNumber}
+                        disabled={po.status === "RECEIVED" || ((po.fulfillmentPercent ?? 0) > 0)}
+                        variant="icon"
+                      />
                       <Link
                         href={`/procurement/orders/reports/purchase-order?id=${po.id}`}
                         className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline flex items-center gap-1 bg-blue-50 dark:bg-blue-950/50 px-2 py-1 rounded border border-blue-200 dark:border-blue-800"
                         title="Print Official ISO Local Purchase Order (OF/TNT/PRO/003)"
                       >
                         <Printer className="w-3.5 h-3.5" />
-                        OF-003 🖨️
+                        OF-003
                       </Link>
                       <Link
                         href={`/procurement/orders/${po.id}`}
                         className="text-xs font-semibold text-slate-600 dark:text-slate-400 hover:underline flex items-center gap-1"
                         title="View 360° P2P Traceability Trail"
                       >
-                        View 360°
+                        360°
                       </Link>
                     </div>
                     <UpdatePOStatusButton
