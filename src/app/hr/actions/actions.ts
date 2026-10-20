@@ -4,6 +4,17 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { requireModulePermission } from "@/lib/permissions";
+
+async function assertPersonnelActionPermission(
+  action: "CREATE" | "UPDATE" | "APPROVE" | "DELETE" = "UPDATE"
+) {
+  const auth = await requireModulePermission(undefined, "HR", action, "HRM_MANAGE_PERSONNEL");
+  if (!auth.allowed) {
+    throw new Error(auth.message);
+  }
+  return auth;
+}
 
 async function getActor() {
   try {
@@ -38,6 +49,7 @@ export interface CreateTransferPayload {
 
 export async function createEmployeeTransfer(payload: CreateTransferPayload) {
   try {
+    await assertPersonnelActionPermission("CREATE");
     const actor = await getActor();
     const count = await prisma.personnelAction.count();
     const actionNumber = `TRF-2026-${(count + 1).toString().padStart(4, "0")}`;
@@ -108,6 +120,7 @@ export interface BulkTransferPayload {
 
 export async function createBulkTransfer(payload: BulkTransferPayload) {
   try {
+    await assertPersonnelActionPermission("CREATE");
     const actor = await getActor();
     if (!payload.employeeIds || payload.employeeIds.length === 0) {
       throw new Error("No employees selected for bulk transfer");
@@ -186,6 +199,7 @@ export interface ReportAbscondingPayload {
 
 export async function reportAbscondingEmployee(payload: ReportAbscondingPayload) {
   try {
+    await assertPersonnelActionPermission("UPDATE");
     const actor = await getActor();
     const count = await prisma.personnelAction.count({
       where: { actionType: "ABSCONDING_EMPLOYEE" },
@@ -253,6 +267,7 @@ export interface RequestCancellationPayload {
 
 export async function requestEmployeeCancellation(payload: RequestCancellationPayload) {
   try {
+    await assertPersonnelActionPermission("UPDATE");
     const actor = await getActor();
     const count = await prisma.personnelAction.count({
       where: { actionType: "CANCELLATION_REQUEST" },
@@ -303,6 +318,7 @@ export interface FinalizeCancelEmployeePayload {
 
 export async function finalizeCancelEmployee(payload: FinalizeCancelEmployeePayload) {
   try {
+    await assertPersonnelActionPermission("APPROVE");
     const actor = await getActor();
     const count = await prisma.personnelAction.count({
       where: { actionType: "CANCEL_EMPLOYEE" },
@@ -376,6 +392,7 @@ export interface PromoteEmployeePayload {
 
 export async function promoteEmployee(payload: PromoteEmployeePayload) {
   try {
+    await assertPersonnelActionPermission("UPDATE");
     const actor = await getActor();
     const count = await prisma.personnelAction.count({
       where: { actionType: "PROMOTE_EMPLOYEE" },
@@ -448,6 +465,7 @@ export interface RehireEmployeePayload {
 
 export async function rehireEmployee(payload: RehireEmployeePayload) {
   try {
+    await assertPersonnelActionPermission("UPDATE");
     const actor = await getActor();
     const count = await prisma.personnelAction.count({
       where: { actionType: "REHIRE_EMPLOYEE" },
@@ -525,6 +543,7 @@ export interface RegisterPassportPayload {
 
 export async function registerPassportRecord(payload: RegisterPassportPayload) {
   try {
+    await assertPersonnelActionPermission("CREATE");
     const count = await prisma.passportRecord.count();
     const recordNumber = `PASS-2026-${(count + 1).toString().padStart(4, "0")}`;
 
@@ -567,6 +586,7 @@ export interface UpdatePassportCustodyPayload {
 
 export async function updatePassportCustody(payload: UpdatePassportCustodyPayload) {
   try {
+    await assertPersonnelActionPermission("UPDATE");
     await prisma.passportRecord.update({
       where: { id: payload.recordId },
       data: {
@@ -606,6 +626,7 @@ export interface CreateReimbursementPayload {
 
 export async function createReimbursementRequest(payload: CreateReimbursementPayload) {
   try {
+    await assertPersonnelActionPermission("CREATE");
     const count = await prisma.reimbursementRequest.count();
     const claimNumber = `REIMB-2026-${(count + 1).toString().padStart(4, "0")}`;
 
@@ -636,6 +657,7 @@ export async function createReimbursementRequest(payload: CreateReimbursementPay
 
 export async function approveReimbursementRequest(claimId: string, paymentVoucherNo?: string) {
   try {
+    await assertPersonnelActionPermission("APPROVE");
     const actor = await getActor();
     const claim = await prisma.reimbursementRequest.findUnique({
       where: { id: claimId },
@@ -683,6 +705,7 @@ export interface RequestAirlineTicketPayload {
 
 export async function requestAirlineTicket(payload: RequestAirlineTicketPayload) {
   try {
+    await assertPersonnelActionPermission("CREATE");
     const count = await prisma.airlineTicket.count();
     const requestNumber = `TKT-2026-${(count + 1).toString().padStart(4, "0")}`;
 
@@ -725,6 +748,7 @@ export interface IssueAirlineTicketPayload {
 
 export async function issueAirlineTicket(payload: IssueAirlineTicketPayload) {
   try {
+    await assertPersonnelActionPermission("APPROVE");
     const actor = await getActor();
     await prisma.airlineTicket.update({
       where: { id: payload.ticketId },
@@ -765,6 +789,7 @@ export interface CreateChangeRequestPayload {
 
 export async function createEmployeeChangeRequest(payload: CreateChangeRequestPayload) {
   try {
+    await assertPersonnelActionPermission("CREATE");
     const actor = await getActor();
     const count = await prisma.personnelAction.count({
       where: { actionType: "CHANGE_REQUEST" },

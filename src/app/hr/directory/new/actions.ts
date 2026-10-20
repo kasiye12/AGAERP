@@ -5,8 +5,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { validateFormData, CreateEmployeeSchema } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function createEmployee(formData: FormData) {
+  const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+  if (!auth.allowed) {
+    throw new Error(auth.message);
+  }
+
   const vResult = validateFormData(CreateEmployeeSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);

@@ -13,6 +13,7 @@ import {
   CreateDisciplinaryTypeSchema,
   CreateMasterSkillSchema,
 } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate() {
   revalidatePath("/hr/master-data");
@@ -21,11 +22,19 @@ function safeRevalidate() {
   revalidatePath("/hr");
 }
 
+async function assertMasterDataPermission(action: "CREATE" | "UPDATE" | "DELETE") {
+  const auth = await requireModulePermission(undefined, "HR", action, "HRM_MANAGE_PERSONNEL");
+  if (!auth.allowed) {
+    throw new Error(auth.message || "Permission Denied: Unauthorized to manage master data.");
+  }
+}
+
 // ==========================================
 // 1. DEPARTMENTS ACTIONS
 // ==========================================
 
 export async function createDepartment(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
   const vResult = validateFormData(CreateDepartmentSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);
@@ -57,6 +66,7 @@ export async function createDepartment(formData: FormData) {
 }
 
 export async function updateDepartment(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid department ID is required");
   }
@@ -87,6 +97,7 @@ export async function updateDepartment(id: string, formData: FormData) {
 }
 
 export async function deleteDepartment(id: string) {
+  await assertMasterDataPermission("DELETE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid department ID is required");
   }
@@ -125,6 +136,7 @@ export async function deleteDepartment(id: string) {
 // ==========================================
 
 export async function createJobPosition(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
   const vResult = validateFormData(CreateJobPositionSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);
@@ -160,6 +172,7 @@ export async function createJobPosition(formData: FormData) {
 }
 
 export async function updateJobPosition(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid job position ID is required");
   }
@@ -194,6 +207,7 @@ export async function updateJobPosition(id: string, formData: FormData) {
 }
 
 export async function deleteJobPosition(id: string) {
+  await assertMasterDataPermission("DELETE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid job position ID is required");
   }
@@ -225,6 +239,7 @@ export async function deleteJobPosition(id: string) {
 // ==========================================
 
 export async function createSalaryGrade(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
   const vResult = validateFormData(CreateSalaryGradeSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);
@@ -257,6 +272,7 @@ export async function createSalaryGrade(formData: FormData) {
 }
 
 export async function updateSalaryGrade(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid salary grade ID is required");
   }
@@ -288,6 +304,7 @@ export async function updateSalaryGrade(id: string, formData: FormData) {
 }
 
 export async function deleteSalaryGrade(id: string) {
+  await assertMasterDataPermission("DELETE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid salary grade ID is required");
   }
@@ -319,6 +336,7 @@ export async function deleteSalaryGrade(id: string) {
 // ==========================================
 
 export async function createWorkLocation(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
   const vResult = validateFormData(CreateWorkLocationSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);
@@ -350,6 +368,7 @@ export async function createWorkLocation(formData: FormData) {
 }
 
 export async function updateWorkLocation(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid work location ID is required");
   }
@@ -380,6 +399,7 @@ export async function updateWorkLocation(id: string, formData: FormData) {
 }
 
 export async function deleteWorkLocation(id: string) {
+  await assertMasterDataPermission("DELETE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid work location ID is required");
   }
@@ -394,6 +414,7 @@ export async function deleteWorkLocation(id: string) {
 // ==========================================
 
 export async function createEmployeeGroup(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
   const vResult = validateFormData(CreateEmployeeGroupSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);
@@ -425,6 +446,7 @@ export async function createEmployeeGroup(formData: FormData) {
 }
 
 export async function updateEmployeeGroup(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid employee group ID is required");
   }
@@ -455,6 +477,7 @@ export async function updateEmployeeGroup(id: string, formData: FormData) {
 }
 
 export async function deleteEmployeeGroup(id: string) {
+  await assertMasterDataPermission("DELETE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid employee group ID is required");
   }
@@ -469,6 +492,7 @@ export async function deleteEmployeeGroup(id: string) {
 // ==========================================
 
 export async function createEmployeeDocType(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
   const vResult = validateFormData(CreateEmployeeDocTypeSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);
@@ -499,6 +523,7 @@ export async function createEmployeeDocType(formData: FormData) {
 }
 
 export async function updateEmployeeDocType(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid document type ID is required");
   }
@@ -528,6 +553,7 @@ export async function updateEmployeeDocType(id: string, formData: FormData) {
 }
 
 export async function deleteEmployeeDocType(id: string) {
+  await assertMasterDataPermission("DELETE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid document type ID is required");
   }
@@ -542,6 +568,7 @@ export async function deleteEmployeeDocType(id: string) {
 // ==========================================
 
 export async function createDisciplinaryType(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
   const vResult = validateFormData(CreateDisciplinaryTypeSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);
@@ -572,6 +599,7 @@ export async function createDisciplinaryType(formData: FormData) {
 }
 
 export async function updateDisciplinaryType(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid disciplinary type ID is required");
   }
@@ -601,6 +629,7 @@ export async function updateDisciplinaryType(id: string, formData: FormData) {
 }
 
 export async function deleteDisciplinaryType(id: string) {
+  await assertMasterDataPermission("DELETE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid disciplinary type ID is required");
   }
@@ -632,6 +661,7 @@ export async function deleteDisciplinaryType(id: string) {
 // ==========================================
 
 export async function createMasterSkill(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
   const vResult = validateFormData(CreateMasterSkillSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);
@@ -660,6 +690,7 @@ export async function createMasterSkill(formData: FormData) {
 }
 
 export async function updateMasterSkill(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid master skill ID is required");
   }
@@ -687,6 +718,7 @@ export async function updateMasterSkill(id: string, formData: FormData) {
 }
 
 export async function deleteMasterSkill(id: string) {
+  await assertMasterDataPermission("DELETE");
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid skill ID is required");
   }

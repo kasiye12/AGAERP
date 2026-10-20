@@ -9,11 +9,17 @@ import {
 } from "@/lib/statutoryDiscipline";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { validateFormData, RecordDisciplinaryHearingSchema } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function recordDisciplinaryHearing(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; recordId?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(RecordDisciplinaryHearingSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -134,6 +140,11 @@ export async function updateDisciplinaryStatus(
   remarks?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim() || !newStatus || typeof newStatus !== "string") {
       return { success: false, message: "Valid record ID and new status are required." };
     }
@@ -194,6 +205,11 @@ export async function deleteDisciplinaryRecord(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, message: "Valid record ID is required." };
     }

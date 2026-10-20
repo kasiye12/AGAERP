@@ -8,6 +8,7 @@ import {
   generateTimesheetNumber,
 } from "@/lib/statutoryOvertime";
 import { validateFormData, RecordMonthlyTimesheetSchema } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -21,6 +22,11 @@ export async function recordMonthlyTimesheet(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; timesheetNo?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(RecordMonthlyTimesheetSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -189,6 +195,11 @@ export async function syncTimesheetToMonthlyPayroll(
   timesheetId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!timesheetId || typeof timesheetId !== "string" || !timesheetId.trim()) {
       return { success: false, message: "Valid timesheet ID is required." };
     }
@@ -311,6 +322,11 @@ export async function deleteTimesheet(
   timesheetId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!timesheetId || typeof timesheetId !== "string" || !timesheetId.trim()) {
       return { success: false, message: "Valid timesheet ID is required." };
     }

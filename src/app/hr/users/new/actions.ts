@@ -6,8 +6,14 @@ import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 
 import { validateFormData, CreateUserSchema } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function createUser(formData: FormData): Promise<void> {
+  const auth = await requireModulePermission(undefined, "HR", "CREATE", "SYS_SECURITY_GOVERNANCE");
+  if (!auth.allowed) {
+    throw new Error(auth.message);
+  }
+
   const vResult = validateFormData(CreateUserSchema, formData);
   if (!vResult.success) {
     throw new Error(vResult.error);

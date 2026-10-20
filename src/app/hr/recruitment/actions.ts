@@ -9,6 +9,7 @@ import {
   CreateApplicantSchema,
   HireAndOnboardApplicantSchema,
 } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -22,6 +23,11 @@ export async function createJobPosting(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; jobPostingId?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(CreateJobPostingSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -78,6 +84,11 @@ export async function updateJobPosting(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(UpdateJobPostingSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -137,6 +148,11 @@ export async function updateJobPostingStatus(
   status: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim() || !status || typeof status !== "string") {
       return { success: false, message: "Valid job posting ID and status are required." };
     }
@@ -167,6 +183,11 @@ export async function deleteJobPosting(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, message: "Valid job posting ID is required." };
     }
@@ -411,6 +432,11 @@ export async function deleteApplicant(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, message: "Valid applicant ID is required." };
     }

@@ -9,6 +9,7 @@ import {
   UpdatePayrollStatusSchema,
   BatchUpdatePayrollStatusSchema,
 } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -64,6 +65,11 @@ export async function generateMonthlyPayroll(
   year: number
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateInput(GenerateMonthlyPayrollSchema, { month, year });
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -166,6 +172,11 @@ export async function updatePayrollRecord(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateInput(UpdatePayrollRecordSchema, {
       id,
       basicSalary: formData.get("basicSalary"),
@@ -225,6 +236,11 @@ export async function updatePayrollStatus(
   status: PayrollBatchStatus
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "FIN_APPROVE_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateInput(UpdatePayrollStatusSchema, { id, status });
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -259,6 +275,11 @@ export async function batchUpdatePayrollStatus(
   postGeneralLedger: boolean = false
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "FIN_APPROVE_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateInput(BatchUpdatePayrollStatusSchema, {
       month,
       year,

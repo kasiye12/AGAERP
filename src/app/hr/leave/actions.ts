@@ -18,6 +18,7 @@ import {
   ReviewLeaveRequestSchema,
   SuspendAnnualLeaveSchema,
 } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -31,6 +32,11 @@ export async function submitLeaveRequest(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; certificateNo?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_LEAVE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(SubmitLeaveRequestSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -185,6 +191,11 @@ export async function reviewLeaveRequest(
   reviewerName: string = "HR Manager"
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "HRM_APPROVE_LEAVE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateInput(ReviewLeaveRequestSchema, {
       id,
       status,
@@ -453,6 +464,11 @@ export async function deleteLeaveRequest(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_LEAVE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, message: "Valid leave request ID is required." };
     }

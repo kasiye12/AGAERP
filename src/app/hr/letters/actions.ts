@@ -7,6 +7,7 @@ import {
   CreateOfficialLetterSchema,
   UpdateOfficialLetterSchema,
 } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function createOfficialLetter(formData: {
   referenceNo: string;
@@ -23,6 +24,11 @@ export async function createOfficialLetter(formData: {
   status?: string;
 }) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
     const validation = validateInput(CreateOfficialLetterSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -95,6 +101,11 @@ export async function updateOfficialLetter(
   }
 ) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, error: "Valid letter ID is required." };
     }
@@ -158,6 +169,11 @@ export async function updateOfficialLetter(
 
 export async function deleteOfficialLetter(id: string) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, error: "Valid letter ID is required." };
     }

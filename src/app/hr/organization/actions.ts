@@ -6,6 +6,7 @@ import {
   CreateOrganizationUnitSchema,
   CreateSalaryGradeScaleSchema,
 } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -17,6 +18,9 @@ function safeRevalidate(path: string) {
 
 export async function createOrganizationUnit(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) return { success: false, error: auth.message };
+
     const rawData = {
       code: formData.get("code") as string,
       name: formData.get("name") as string,
@@ -65,6 +69,9 @@ export async function createOrganizationUnit(formData: FormData) {
 
 export async function updateOrganizationUnit(id: string, formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) return { success: false, error: auth.message };
+
     const name = formData.get("name") as string;
     const nameAmharic = formData.get("nameAmharic") as string;
     const headPosition = formData.get("headPosition") as string;
@@ -94,6 +101,9 @@ export async function updateOrganizationUnit(id: string, formData: FormData) {
 
 export async function deleteOrganizationUnit(id: string) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) return { success: false, error: auth.message };
+
     const childCount = await prisma.organizationUnit.count({ where: { parentId: id } });
     if (childCount > 0) {
       return { success: false, error: `Cannot delete: ${childCount} subsidiary unit(s) are attached to it.` };
@@ -113,6 +123,9 @@ export async function deleteOrganizationUnit(id: string) {
 
 export async function createSalaryGradeScale(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) return { success: false, error: auth.message };
+
     const rawData = {
       gradeCode: formData.get("gradeCode") as string,
       gradeName: formData.get("gradeName") as string,
@@ -158,6 +171,9 @@ export async function createSalaryGradeScale(formData: FormData) {
 
 export async function updateSalaryGradeScale(id: string, formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) return { success: false, error: auth.message };
+
     const minimumSalary = Number(formData.get("minimumSalary") || 0);
     const midpointSalary = Number(formData.get("midpointSalary") || 0);
     const maximumSalary = Number(formData.get("maximumSalary") || 0);
@@ -190,6 +206,9 @@ export async function updateSalaryGradeScale(id: string, formData: FormData) {
 
 export async function deleteSalaryGradeScale(id: string) {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) return { success: false, error: auth.message };
+
     const grade = await prisma.salaryGradeScale.findUnique({ where: { id } });
     if (!grade) {
       return { success: false, error: "Salary grade scale not found" };

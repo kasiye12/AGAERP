@@ -633,3 +633,124 @@ export function filterNavigationGroups(
     })
     .filter((group): group is NavGroupDef => group !== null);
 }
+
+export interface ClientModulePermissions {
+  canView: boolean;
+  canCreate: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+  canApprove: boolean;
+  isAdmin: boolean;
+  roleName: string;
+}
+
+/**
+ * Synchronous client-side helper to determine CRUD permissions for UI components and action modals.
+ * Derived directly from the active session.user object.
+ */
+export function getClientModulePermissions(
+  user?: UserAuthContext | null,
+  module: string = "HR"
+): ClientModulePermissions {
+  const fallback: ClientModulePermissions = {
+    canView: false,
+    canCreate: false,
+    canEdit: false,
+    canDelete: false,
+    canApprove: false,
+    isAdmin: false,
+    roleName: "Guest",
+  };
+
+  if (!user) return fallback;
+
+  const roleCode = user.roleCode || "";
+  const roleName = user.role || "Guest";
+  const roleLower = roleName.toLowerCase();
+
+  const isAdmin =
+    roleCode === "ROLE_SYS_ADMIN" ||
+    roleLower.includes("administrator") ||
+    Boolean(user.permissions && user.permissions.includes("SYS_SECURITY_GOVERNANCE"));
+
+  if (isAdmin) {
+    return {
+      canView: true,
+      canCreate: true,
+      canEdit: true,
+      canDelete: true,
+      canApprove: true,
+      isAdmin: true,
+      roleName,
+    };
+  }
+
+  const modUpper = module.toUpperCase();
+  const userModules = new Set(getUserPermittedModules(user));
+  const hasModule = userModules.has(modUpper);
+
+  const userPerms = new Set(user.permissions || []);
+
+  const hasSpecificPerm = (actionKeyword: string) => {
+    for (const p of userPerms) {
+      if (p.startsWith(`${modUpper}_`) || p.includes(`_${modUpper}_`)) {
+        if (p.includes(actionKeyword)) return true;
+      }
+    }
+    return false;
+  };
+
+  const isDirectorOrManager =
+    roleLower.includes("director") ||
+    roleLower.includes("manager") ||
+    roleLower.includes("head") ||
+    roleLower.includes("lead") ||
+    roleLower.includes("supervisor");
+
+  const canView =
+    hasModule ||
+    hasSpecificPerm("VIEW") ||
+    hasSpecificPerm("READ") ||
+    hasSpecificPerm("MANAGE");
+
+  const canCreate =
+    hasModule &&
+    (hasSpecificPerm("CREATE") ||
+      hasSpecificPerm("WRITE") ||
+      hasSpecificPerm("MANAGE") ||
+      hasSpecificPerm("POST") ||
+      hasSpecificPerm("RECORD") ||
+      isDirectorOrManager ||
+      !hasSpecificPerm("VIEW"));
+
+  const canEdit =
+    hasModule &&
+    (hasSpecificPerm("EDIT") ||
+      hasSpecificPerm("UPDATE") ||
+      hasSpecificPerm("WRITE") ||
+      hasSpecificPerm("MANAGE") ||
+      isDirectorOrManager);
+
+  const canDelete =
+    hasModule &&
+    (hasSpecificPerm("DELETE") ||
+      hasSpecificPerm("ADMIN") ||
+      (isDirectorOrManager && (hasSpecificPerm("MANAGE") || roleLower.includes("director"))));
+
+  const canApprove =
+    hasModule &&
+    (hasSpecificPerm("APPROVE") ||
+      hasSpecificPerm("AUTHORIZE") ||
+      isDirectorOrManager);
+
+  return {
+    canView,
+    canCreate,
+    canEdit,
+    canDelete,
+    canApprove,
+    isAdmin: false,
+    roleName,
+  };
+}
+

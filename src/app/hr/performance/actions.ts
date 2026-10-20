@@ -8,6 +8,7 @@ import {
   generateAppraisalNumber,
 } from "@/lib/performanceAppraisal";
 import { validateFormData, CreatePerformanceAppraisalSchema } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -21,6 +22,11 @@ export async function createPerformanceAppraisal(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; appraisalNo?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(CreatePerformanceAppraisalSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -140,6 +146,11 @@ export async function submitEmployeeComments(
   comments: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim() || !comments || typeof comments !== "string" || !comments.trim()) {
       return { success: false, message: "Valid appraisal ID and employee comments are required." };
     }
@@ -187,6 +198,11 @@ export async function deletePerformanceAppraisal(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, message: "Valid appraisal ID is required." };
     }

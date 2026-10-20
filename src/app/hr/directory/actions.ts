@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { validateFormData, CreateEmployeeSchema, UpdateEmployeeSchema } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -16,6 +17,11 @@ export async function createEmployee(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; employeeId?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
+
     const vResult = validateFormData(CreateEmployeeSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -104,6 +110,11 @@ export async function updateEmployee(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, message: "Valid employee ID is required." };
     }
@@ -347,6 +358,11 @@ export async function deleteEmployee(
   permanent: boolean = false
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, message: "Valid employee ID is required." };
     }

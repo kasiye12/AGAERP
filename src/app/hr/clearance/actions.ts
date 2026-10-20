@@ -14,11 +14,17 @@ import {
   InitiateClearanceSchema,
   ToggleDepartmentClearanceSchema,
 } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function initiateClearanceProcess(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; clearanceId?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(InitiateClearanceSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -137,6 +143,11 @@ export async function toggleDepartmentClearance(
   officerName: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateInput(ToggleDepartmentClearanceSchema, {
       clearanceId,
       departmentKey,
@@ -237,6 +248,11 @@ export async function disburseTerminalBenefit(
   approvedBy: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!clearanceId || typeof clearanceId !== "string" || !clearanceId.trim()) {
       return { success: false, message: "Valid clearance ID is required." };
     }
@@ -285,6 +301,11 @@ export async function deleteClearanceRecord(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, message: "Valid clearance ID is required." };
     }
