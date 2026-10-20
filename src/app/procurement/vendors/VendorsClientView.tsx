@@ -24,6 +24,10 @@ import {
   Clock,
   AlertTriangle,
   Printer,
+  LayoutGrid,
+  List,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import {
   RegisterVendorModal,
@@ -31,6 +35,8 @@ import {
   EvaluateVendorModal,
   VendorScorecardModal,
   VendorStatusButton,
+  ViewVendorModal,
+  DeleteVendorButton,
   VendorModalData,
 } from "./VendorModals";
 
@@ -48,6 +54,7 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [tierFilter, setTierFilter] = useState("ALL");
   const [taxFilter, setTaxFilter] = useState("ALL");
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
 
   // Executive KPI Calculations
   const totalVendors = vendors.length;
@@ -357,8 +364,45 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
         </div>
       </div>
 
-      {/* Vendors Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* View Mode Controls & Count */}
+      <div className="flex items-center justify-between">
+        <div className="text-xs text-gray-500 dark:text-gray-400">
+          Showing <span className="font-bold text-gray-900 dark:text-white">{filteredVendors.length}</span> of{" "}
+          <span className="font-bold text-gray-900 dark:text-white">{totalVendors}</span> suppliers
+        </div>
+        <div className="flex items-center gap-1 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700">
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+              viewMode === "grid"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs"
+                : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
+            }`}
+            title="Grid Card View"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Grid</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+              viewMode === "table"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs"
+                : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
+            }`}
+            title="Table View"
+          >
+            <List className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Table</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Vendors View (Grid vs Table) */}
+      {viewMode === "grid" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredVendors.length === 0 ? (
           <div className="col-span-full p-12 text-center text-gray-500 dark:text-gray-400 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs">
             <Building2 className="w-12 h-12 text-gray-400 mx-auto mb-3" />
@@ -418,10 +462,18 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
                       >
                         <Printer className="w-4 h-4" />
                       </Link>
+                      <ViewVendorModal vendor={vendor} variant="icon" />
                       <VendorScorecardModal vendor={vendor} />
                       <EvaluateVendorModal vendor={vendor} />
-                      <EditVendorModal vendor={vendor} />
+                      <EditVendorModal vendor={vendor} variant="icon" />
                       <VendorStatusButton vendorId={vendor.id} currentStatus={vendor.status} />
+                      <DeleteVendorButton
+                        vendorId={vendor.id}
+                        vendorCode={vendor.supplierCode}
+                        vendorName={vendor.name}
+                        disabled={vendor.orderCount > 0}
+                        variant="icon"
+                      />
                     </div>
                   </div>
 
@@ -559,6 +611,152 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
           })
         )}
       </div>
+      ) : (
+        /* Executive Table View */
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-gray-50 dark:bg-slate-800/80 text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-slate-800">
+                <tr>
+                  <th className="py-3 px-4">Supplier Code</th>
+                  <th className="py-3 px-4">Vendor Name & Category</th>
+                  <th className="py-3 px-4">Contact & Location</th>
+                  <th className="py-3 px-4">TIN / Tax Status</th>
+                  <th className="py-3 px-4">Prequalification</th>
+                  <th className="py-3 px-4 text-center">Rating</th>
+                  <th className="py-3 px-4 text-right">Orders / Spend</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                {filteredVendors.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-gray-400">
+                      No suppliers match current filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredVendors.map((vendor) => {
+                    const ratingNum = vendor.rating ? Number(vendor.rating) : 4.0;
+                    let taxStatus = "MISSING";
+                    if (vendor.taxClearanceExpiry) {
+                      const expiry = new Date(vendor.taxClearanceExpiry).getTime();
+                      const now = new Date().getTime();
+                      const diff = Math.ceil((expiry - now) / (1000 * 60 * 60 * 24));
+                      if (diff < 0) taxStatus = "EXPIRED";
+                      else if (diff <= 30) taxStatus = "EXPIRING_SOON";
+                      else taxStatus = "VALID";
+                    }
+
+                    return (
+                      <tr key={vendor.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3 px-4 font-mono font-bold text-blue-600 dark:text-blue-400">
+                          {vendor.supplierCode}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-bold text-gray-900 dark:text-white">{vendor.name}</div>
+                          <div className="text-[10px] uppercase text-gray-400">
+                            {vendor.category?.replace(/_/g, " ") || "General"}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-gray-600 dark:text-gray-400">
+                          <div>{vendor.contactPerson || "—"}</div>
+                          <div className="text-[10px] text-gray-400">{vendor.phone || vendor.email || "No direct phone"}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-mono text-[11px] font-semibold text-gray-800 dark:text-gray-200">
+                            {vendor.tinNumber || "No TIN"}
+                          </div>
+                          <div>
+                            <span
+                              className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                                taxStatus === "VALID"
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                  : taxStatus === "EXPIRING_SOON"
+                                  ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+                                  : taxStatus === "EXPIRED"
+                                  ? "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400"
+                                  : "bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400"
+                              }`}
+                            >
+                              {taxStatus.replace(/_/g, " ")}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              vendor.prequalificationTier === "STRATEGIC_PARTNER"
+                                ? "bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300"
+                                : vendor.prequalificationTier === "APPROVED"
+                                ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                : vendor.prequalificationTier === "BLACKLISTED"
+                                ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                                : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                            }`}
+                          >
+                            {vendor.prequalificationTier?.replace(/_/g, " ")}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span className="font-mono font-bold text-amber-500">
+                            {ratingNum.toFixed(2)}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="font-mono font-bold text-gray-900 dark:text-white">
+                            {vendor.totalSpent.toLocaleString()} ETB
+                          </div>
+                          <div className="text-[10px] text-gray-400 font-medium">
+                            {vendor.orderCount} Orders
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              vendor.status === "ACTIVE"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
+                                : vendor.status === "BLACKLISTED"
+                                ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400"
+                                : "bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-gray-400"
+                            }`}
+                          >
+                            {vendor.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <ViewVendorModal vendor={vendor} variant="icon" />
+                            <EditVendorModal vendor={vendor} variant="icon" />
+                            <VendorScorecardModal vendor={vendor} />
+                            <EvaluateVendorModal vendor={vendor} />
+                            <VendorStatusButton vendorId={vendor.id} currentStatus={vendor.status} />
+                            <DeleteVendorButton
+                              vendorId={vendor.id}
+                              vendorCode={vendor.supplierCode}
+                              vendorName={vendor.name}
+                              disabled={vendor.orderCount > 0}
+                              variant="icon"
+                            />
+                            <Link
+                              href={`/procurement/vendors/reports/vendor-evaluation?id=${vendor.id}`}
+                              className="p-1.5 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 rounded-lg hover:bg-blue-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                              title="Print Official ISO Voucher OF/TNT/PRO/004"
+                            >
+                              <Printer className="w-4 h-4" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Statutory Guidelines & MoREV Supplier Qualification Matrix */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-xs">

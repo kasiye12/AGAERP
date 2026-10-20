@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   registerVendor,
   updateVendor,
   toggleVendorStatus,
   submitVendorEvaluation,
   updatePrequalificationTier,
+  deleteVendor,
 } from "./actions";
 import {
   Plus,
@@ -33,6 +35,12 @@ import {
   History,
   FileCheck,
   Printer,
+  Eye,
+  Trash2,
+  ExternalLink,
+  DollarSign,
+  ShoppingCart,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -438,7 +446,13 @@ export function RegisterVendorModal() {
   );
 }
 
-export function EditVendorModal({ vendor }: { vendor: VendorModalData }) {
+export function EditVendorModal({
+  vendor,
+  variant = "icon",
+}: {
+  vendor: VendorModalData;
+  variant?: "button" | "icon";
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -472,13 +486,24 @@ export function EditVendorModal({ vendor }: { vendor: VendorModalData }) {
 
   return (
     <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="p-1.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
-        title="Edit Supplier Details"
-      >
-        <Edit2 className="w-4 h-4" />
-      </button>
+      {variant === "button" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition cursor-pointer"
+          title="Edit Supplier Details"
+        >
+          <Edit2 className="w-3.5 h-3.5 mr-1 text-gray-500" />
+          Edit
+        </button>
+      ) : (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="p-1.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+          title="Edit Supplier Details"
+        >
+          <Edit2 className="w-4 h-4" />
+        </button>
+      )}
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
@@ -1196,6 +1221,296 @@ export function VendorStatusButton({
       ) : (
         <ShieldBan className="w-4 h-4" />
       )}
+    </button>
+  );
+}
+
+export function ViewVendorModal({
+  vendor,
+  variant = "icon",
+}: {
+  vendor: VendorModalData & { orderCount?: number; totalSpent?: number };
+  variant?: "icon" | "button";
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const ratingNum = vendor.rating ? Number(vendor.rating) : 4.0;
+
+  let taxStatus = "MISSING";
+  let daysRemaining = 0;
+  if (vendor.taxClearanceExpiry) {
+    const expiry = new Date(vendor.taxClearanceExpiry).getTime();
+    const now = new Date().getTime();
+    const diff = Math.ceil((expiry - now) / (1000 * 60 * 60 * 24));
+    daysRemaining = diff;
+    if (diff < 0) taxStatus = "EXPIRED";
+    else if (diff <= 30) taxStatus = "EXPIRING_SOON";
+    else taxStatus = "VALID";
+  }
+
+  return (
+    <>
+      {variant === "button" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition cursor-pointer"
+          title="View Supplier Profile"
+        >
+          <Eye className="w-3.5 h-3.5 mr-1 text-gray-500" />
+          View
+        </button>
+      ) : (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+          title="View Supplier Profile"
+        >
+          <Eye className="w-4 h-4" />
+        </button>
+      )}
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-2xl w-full p-6 text-gray-900 dark:text-white max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800 mb-5">
+              <div className="flex items-center gap-3">
+                <div className="h-12 w-12 bg-blue-50 dark:bg-blue-950/50 rounded-xl flex items-center justify-center text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900 shrink-0">
+                  <Building2 className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">{vendor.name}</h2>
+                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900">
+                      {vendor.supplierCode}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-xs text-gray-500 uppercase font-semibold">
+                      {vendor.category?.replace(/_/g, " ") || "General Supplies"}
+                    </span>
+                    <span className="text-xs text-gray-400">•</span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        vendor.status === "ACTIVE"
+                          ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900"
+                          : vendor.status === "BLACKLISTED"
+                          ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900"
+                          : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400"
+                      }`}
+                    >
+                      {vendor.status}
+                    </span>
+                    <span className="text-xs text-gray-400">•</span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        vendor.prequalificationTier === "STRATEGIC_PARTNER"
+                          ? "bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-900"
+                          : vendor.prequalificationTier === "APPROVED"
+                          ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900"
+                          : vendor.prequalificationTier === "BLACKLISTED"
+                          ? "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400"
+                          : "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400"
+                      }`}
+                    >
+                      {vendor.prequalificationTier?.replace(/_/g, " ")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Quick Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+              <div className="p-3 bg-gray-50/70 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-gray-400 block">Quality Rating</span>
+                <div className="flex items-center gap-1.5 mt-1">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
+                  <span className="text-sm font-bold font-mono text-gray-900 dark:text-white">
+                    {ratingNum.toFixed(2)} / 5.0
+                  </span>
+                </div>
+              </div>
+              <div className="p-3 bg-gray-50/70 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-gray-400 block">Orders Issued</span>
+                <span className="text-sm font-bold font-mono text-gray-900 dark:text-white flex items-center gap-1.5 mt-1">
+                  <ShoppingCart className="w-4 h-4 text-blue-500 shrink-0" />
+                  {vendor.orderCount ?? 0} POs
+                </span>
+              </div>
+              <div className="p-3 bg-gray-50/70 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-gray-400 block">Total Spend</span>
+                <span className="text-xs font-bold font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 mt-1">
+                  <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
+                  {vendor.totalSpent ? vendor.totalSpent.toLocaleString() + " ETB" : "0.00 ETB"}
+                </span>
+              </div>
+              <div className="p-3 bg-gray-50/70 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-gray-400 block">Tax Clearance</span>
+                <span className="text-xs font-bold flex items-center gap-1.5 mt-1">
+                  {taxStatus === "VALID" ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Valid
+                    </span>
+                  ) : taxStatus === "EXPIRING_SOON" ? (
+                    <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" /> Expiring
+                    </span>
+                  ) : taxStatus === "EXPIRED" ? (
+                    <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5" /> Expired
+                    </span>
+                  ) : (
+                    <span className="text-gray-400 flex items-center gap-1">
+                      <XCircle className="w-3.5 h-3.5" /> Missing
+                    </span>
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {/* Profile Information Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-5 text-xs">
+              <div className="p-3.5 bg-gray-50/60 dark:bg-slate-800/30 rounded-xl border border-gray-100 dark:border-slate-800 space-y-2">
+                <span className="font-bold text-gray-700 dark:text-gray-300 block mb-1">Contact & Location</span>
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <Phone className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <span>{vendor.phone || "No phone registered"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <Mail className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <span>{vendor.email || "No email registered"}</span>
+                </div>
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <span>{vendor.address || "Yard / Office location unspecified"}</span>
+                </div>
+                {vendor.contactPerson && (
+                  <div className="pt-1 text-[11px] text-gray-500">
+                    Contact Liaison: <span className="font-semibold text-gray-800 dark:text-gray-200">{vendor.contactPerson}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3.5 bg-gray-50/60 dark:bg-slate-800/30 rounded-xl border border-gray-100 dark:border-slate-800 space-y-2">
+                <span className="font-bold text-gray-700 dark:text-gray-300 block mb-1">Statutory & Tax Compliance</span>
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <FileText className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <span>Ethiopian TIN: <span className="font-mono font-semibold text-gray-900 dark:text-white">{vendor.tinNumber || "Unregistered"}</span></span>
+                </div>
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                  <span>
+                    Tax Expiry:{" "}
+                    {vendor.taxClearanceExpiry
+                      ? new Date(vendor.taxClearanceExpiry).toLocaleDateString()
+                      : "No clearance on file"}
+                  </span>
+                </div>
+                <div className="pt-1 text-[11px] text-gray-500">
+                  Withholding Tax Status:{" "}
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">
+                    {vendor.tinNumber ? "Standard 3% WHT Applicable" : "Non-Compliant 30% WHT (Proc. 979/2016)"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer Actions */}
+            <div className="pt-4 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <Link
+                href={`/procurement/vendors/reports/vendor-evaluation?id=${vendor.id}`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 rounded-xl text-xs font-semibold transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Official Evaluation (OF-004)</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-xl text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteVendorButton({
+  vendorId,
+  vendorCode,
+  vendorName,
+  disabled = false,
+  variant = "icon",
+}: {
+  vendorId: string;
+  vendorCode: string;
+  vendorName?: string;
+  disabled?: boolean;
+  variant?: "icon" | "button";
+}) {
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+
+  async function handleDelete() {
+    if (
+      !confirm(
+        `Are you sure you want to delete vendor ${vendorCode}${
+          vendorName ? ` (${vendorName})` : ""
+        }? This action cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    setLoading(true);
+    const res = await deleteVendor(vendorId);
+    setLoading(false);
+
+    if (res.success) {
+      router.refresh();
+    } else {
+      alert(res.message || "Failed to delete vendor.");
+    }
+  }
+
+  return variant === "button" ? (
+    <button
+      type="button"
+      onClick={handleDelete}
+      disabled={disabled || loading}
+      title={
+        disabled
+          ? "Cannot delete vendor with linked purchase orders or payment vouchers"
+          : `Delete Vendor ${vendorCode}`
+      }
+      className="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50/50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+    >
+      <Trash2 className="w-3.5 h-3.5 mr-1" />
+      Delete
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={handleDelete}
+      disabled={disabled || loading}
+      title={
+        disabled
+          ? "Cannot delete vendor with linked purchase orders or payment vouchers"
+          : `Delete Vendor ${vendorCode}`
+      }
+      className="p-1.5 text-gray-400 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+    >
+      <Trash2 className="w-4 h-4" />
     </button>
   );
 }

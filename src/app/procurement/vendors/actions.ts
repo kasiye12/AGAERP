@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   RegisterVendorSchema,
@@ -10,6 +11,11 @@ import {
 
 export async function registerVendor(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "CREATE", "PRC_MANAGE_VENDORS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateFormData(RegisterVendorSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -83,6 +89,11 @@ export async function registerVendor(formData: FormData): Promise<{ success: boo
 
 export async function updateVendor(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "UPDATE", "PRC_MANAGE_VENDORS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateFormData(UpdateVendorSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -149,6 +160,11 @@ export async function updateVendor(formData: FormData): Promise<{ success: boole
 
 export async function toggleVendorStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "UPDATE", "PRC_MANAGE_VENDORS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vendorId = formData.get("vendorId") as string;
     const status = formData.get("status") as string;
 
@@ -190,6 +206,11 @@ export async function toggleVendorStatus(formData: FormData): Promise<{ success:
 
 export async function submitVendorEvaluation(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "UPDATE", "PRC_MANAGE_VENDORS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const supplierId = formData.get("supplierId") as string;
     const evaluatorName = (formData.get("evaluatorName") as string)?.trim() || "Procurement Committee";
     const reviewPeriod = (formData.get("reviewPeriod") as string)?.trim() || "2024-Q3";
@@ -287,6 +308,11 @@ export async function submitVendorEvaluation(formData: FormData): Promise<{ succ
 
 export async function updatePrequalificationTier(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "UPDATE", "PRC_MANAGE_VENDORS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vendorId = formData.get("vendorId") as string;
     const tier = formData.get("tier") as string;
     const rationale = (formData.get("rationale") as string)?.trim() || "Prequalification review update";
@@ -326,3 +352,61 @@ export async function updatePrequalificationTier(formData: FormData): Promise<{ 
     return { success: false, message: error?.message || "Failed to update prequalification tier." };
   }
 }
+
+export async function deleteVendor(vendorId: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "DELETE", "PRC_MANAGE_VENDORS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    if (!vendorId) {
+      return { success: false, message: "Valid Vendor ID is required." };
+    }
+
+    const [poCount, voucherCount, quotationCount] = await Promise.all([
+      prisma.purchaseOrder.count({ where: { supplierId: vendorId } }),
+      prisma.paymentVoucher.count({ where: { supplierId: vendorId } }),
+      prisma.quotation.count({ where: { supplierId: vendorId } }),
+    ]);
+
+    if (poCount > 0 || voucherCount > 0 || quotationCount > 0) {
+      return {
+        success: false,
+        message: `Cannot delete vendor with linked historical transactions (${poCount} Purchase Orders, ${voucherCount} Payment Vouchers, ${quotationCount} Quotations). Please blacklist or mark the supplier inactive instead.`
+      };
+    }
+
+    const vendor = await prisma.supplier.findUnique({
+      where: { id: vendorId },
+      select: { id: true, supplierCode: true, name: true },
+    });
+
+    if (!vendor) {
+      return { success: false, message: "Vendor not found." };
+    }
+
+    await prisma.supplier.delete({
+      where: { id: vendorId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_VENDOR",
+        entity: "Supplier",
+        entityId: vendorId,
+        changes: {
+          supplierCode: vendor.supplierCode,
+          name: vendor.name,
+        },
+      },
+    });
+
+    revalidatePath("/procurement/vendors");
+    revalidatePath("/procurement");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete vendor." };
+  }
+}
+
