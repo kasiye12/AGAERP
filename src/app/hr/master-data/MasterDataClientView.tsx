@@ -23,9 +23,29 @@ import {
 } from "lucide-react";
 import {
   AddDepartmentModal,
+  EditDepartmentModal,
+  ViewDepartmentModal,
   AddPositionModal,
+  EditPositionModal,
+  ViewPositionModal,
   AddGradeModal,
+  EditGradeModal,
+  ViewGradeModal,
   AddLocationModal,
+  EditLocationModal,
+  ViewLocationModal,
+  AddGroupModal,
+  EditGroupModal,
+  ViewGroupModal,
+  AddDocTypeModal,
+  EditDocTypeModal,
+  ViewDocTypeModal,
+  AddDisciplinaryModal,
+  EditDisciplinaryModal,
+  ViewDisciplinaryModal,
+  AddSkillModal,
+  EditSkillModal,
+  ViewSkillModal,
   DeleteMasterItemButton,
 } from "./MasterDataModals";
 
@@ -318,6 +338,10 @@ export function MasterDataClientView({
           )}
           {activeTab === "grades" && <AddGradeModal />}
           {activeTab === "locations" && <AddLocationModal />}
+          {activeTab === "groups" && <AddGroupModal />}
+          {activeTab === "docTypes" && <AddDocTypeModal />}
+          {activeTab === "disciplinary" && <AddDisciplinaryModal />}
+          {activeTab === "skills" && <AddSkillModal />}
 
           <button
             type="button"
@@ -537,11 +561,15 @@ export function MasterDataClientView({
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <DeleteMasterItemButton
-                          id={dept.id}
-                          type="department"
-                          itemName={dept.name}
-                        />
+                        <div className="flex items-center justify-end gap-1">
+                          <ViewDepartmentModal department={dept} />
+                          <EditDepartmentModal department={dept} />
+                          <DeleteMasterItemButton
+                            id={dept.id}
+                            type="department"
+                            itemName={dept.name}
+                          />
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -615,11 +643,18 @@ export function MasterDataClientView({
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <DeleteMasterItemButton
-                          id={pos.id}
-                          type="position"
-                          itemName={pos.title}
-                        />
+                        <div className="flex items-center justify-end gap-1">
+                          <ViewPositionModal position={pos} />
+                          <EditPositionModal
+                            position={pos}
+                            departments={departments.map((d) => ({ id: d.id, name: `${d.code} - ${d.name}` }))}
+                          />
+                          <DeleteMasterItemButton
+                            id={pos.id}
+                            type="position"
+                            itemName={pos.title}
+                          />
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -683,11 +718,15 @@ export function MasterDataClientView({
                         : "—"}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <DeleteMasterItemButton
-                        id={grd.id}
-                        type="grade"
-                        itemName={grd.name}
-                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <ViewGradeModal grade={grd} />
+                        <EditGradeModal grade={grd} />
+                        <DeleteMasterItemButton
+                          id={grd.id}
+                          type="grade"
+                          itemName={grd.name}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -746,11 +785,15 @@ export function MasterDataClientView({
                       {loc.address || "—"}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <DeleteMasterItemButton
-                        id={loc.id}
-                        type="location"
-                        itemName={loc.name}
-                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <ViewLocationModal location={loc} />
+                        <EditLocationModal location={loc} />
+                        <DeleteMasterItemButton
+                          id={loc.id}
+                          type="location"
+                          itemName={loc.name}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -821,11 +864,15 @@ export function MasterDataClientView({
                       {grp.noticePeriodDays} Days
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <DeleteMasterItemButton
-                        id={grp.id}
-                        type="group"
-                        itemName={grp.name}
-                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <ViewGroupModal group={grp} />
+                        <EditGroupModal group={grp} />
+                        <DeleteMasterItemButton
+                          id={grp.id}
+                          type="group"
+                          itemName={grp.name}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -890,11 +937,15 @@ export function MasterDataClientView({
                       )}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <DeleteMasterItemButton
-                        id={dt.id}
-                        type="docType"
-                        itemName={dt.name}
-                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <ViewDocTypeModal docType={dt} />
+                        <EditDocTypeModal docType={dt} />
+                        <DeleteMasterItemButton
+                          id={dt.id}
+                          type="docType"
+                          itemName={dt.name}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -957,11 +1008,15 @@ export function MasterDataClientView({
                       {disc.description || "—"}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <DeleteMasterItemButton
-                        id={disc.id}
-                        type="disciplinary"
-                        itemName={disc.name}
-                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <ViewDisciplinaryModal disciplinary={disc} />
+                        <EditDisciplinaryModal disciplinary={disc} />
+                        <DeleteMasterItemButton
+                          id={disc.id}
+                          type="disciplinary"
+                          itemName={disc.name}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1005,11 +1060,15 @@ export function MasterDataClientView({
                       {skl.description || "—"}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <DeleteMasterItemButton
-                        id={skl.id}
-                        type="skill"
-                        itemName={skl.name}
-                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <ViewSkillModal skill={skl} />
+                        <EditSkillModal skill={skl} />
+                        <DeleteMasterItemButton
+                          id={skl.id}
+                          type="skill"
+                          itemName={skl.name}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -91,10 +91,28 @@ export async function deleteDepartment(id: string) {
     throw new Error("Valid department ID is required");
   }
 
-  // Check if position depends on this department
+  const dept = await prisma.department.findUnique({ where: { id: id.trim() } });
+  if (!dept) {
+    throw new Error("Department not found");
+  }
+
+  // Check if positions depend on this department
   const positionCount = await prisma.jobPosition.count({ where: { departmentId: id.trim() } });
   if (positionCount > 0) {
     throw new Error(`Cannot delete department: ${positionCount} job position(s) are assigned to it.`);
+  }
+
+  // Check if active employees depend on this department
+  const employeeCount = await prisma.employee.count({
+    where: {
+      OR: [
+        { department: dept.name },
+        { department: dept.code },
+      ],
+    },
+  });
+  if (employeeCount > 0) {
+    throw new Error(`Cannot delete department: ${employeeCount} employee(s) are assigned to it.`);
   }
 
   await prisma.department.delete({ where: { id: id.trim() } });
@@ -180,6 +198,23 @@ export async function deleteJobPosition(id: string) {
     throw new Error("Valid job position ID is required");
   }
 
+  const pos = await prisma.jobPosition.findUnique({ where: { id: id.trim() } });
+  if (!pos) {
+    throw new Error("Job position not found");
+  }
+
+  const empCount = await prisma.employee.count({
+    where: {
+      OR: [
+        { position: pos.title },
+        { position: pos.code },
+      ],
+    },
+  });
+  if (empCount > 0) {
+    throw new Error(`Cannot delete position: ${empCount} employee(s) hold this title.`);
+  }
+
   await prisma.jobPosition.delete({ where: { id: id.trim() } });
   safeRevalidate();
   return { success: true };
@@ -221,9 +256,57 @@ export async function createSalaryGrade(formData: FormData) {
   return { success: true };
 }
 
+export async function updateSalaryGrade(id: string, formData: FormData) {
+  if (!id || typeof id !== "string" || !id.trim()) {
+    throw new Error("Valid salary grade ID is required");
+  }
+
+  const vResult = validateFormData(CreateSalaryGradeSchema, formData);
+  if (!vResult.success) {
+    throw new Error(vResult.error);
+  }
+  const data = vResult.data;
+  const isActive = formData.get("isActive") === "true";
+
+  await prisma.salaryGrade.update({
+    where: { id: id.trim() },
+    data: {
+      code: data.code,
+      name: data.name,
+      minBasicSalary: data.minBasicSalary ?? 0,
+      midBasicSalary: data.midBasicSalary ?? 0,
+      maxBasicSalary: data.maxBasicSalary ?? 0,
+      transportAllowance: data.transportAllowance ?? 2200,
+      responsibilityAllowance: data.responsibilityAllowance ?? 0,
+      description: data.description || null,
+      isActive,
+    },
+  });
+
+  safeRevalidate();
+  return { success: true };
+}
+
 export async function deleteSalaryGrade(id: string) {
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid salary grade ID is required");
+  }
+
+  const grade = await prisma.salaryGrade.findUnique({ where: { id: id.trim() } });
+  if (!grade) {
+    throw new Error("Salary grade not found");
+  }
+
+  const empCount = await prisma.employee.count({
+    where: {
+      OR: [
+        { grade: grade.code },
+        { grade: grade.name },
+      ],
+    },
+  });
+  if (empCount > 0) {
+    throw new Error(`Cannot delete salary grade: ${empCount} employee(s) are assigned to it.`);
   }
 
   await prisma.salaryGrade.delete({ where: { id: id.trim() } });
@@ -259,6 +342,36 @@ export async function createWorkLocation(formData: FormData) {
       siteAllowancePercent: data.siteAllowancePercent ?? 0,
       address: data.address || null,
       isActive: true,
+    },
+  });
+
+  safeRevalidate();
+  return { success: true };
+}
+
+export async function updateWorkLocation(id: string, formData: FormData) {
+  if (!id || typeof id !== "string" || !id.trim()) {
+    throw new Error("Valid work location ID is required");
+  }
+
+  const vResult = validateFormData(CreateWorkLocationSchema, formData);
+  if (!vResult.success) {
+    throw new Error(vResult.error);
+  }
+  const data = vResult.data;
+  const isActive = formData.get("isActive") === "true";
+
+  await prisma.workLocation.update({
+    where: { id: id.trim() },
+    data: {
+      code: data.code,
+      name: data.name,
+      nameAmharic: data.nameAmharic || null,
+      region: data.region || null,
+      locationType: data.locationType || "PROJECT_SITE",
+      siteAllowancePercent: data.siteAllowancePercent ?? 0,
+      address: data.address || null,
+      isActive,
     },
   });
 
@@ -311,6 +424,36 @@ export async function createEmployeeGroup(formData: FormData) {
   return { success: true };
 }
 
+export async function updateEmployeeGroup(id: string, formData: FormData) {
+  if (!id || typeof id !== "string" || !id.trim()) {
+    throw new Error("Valid employee group ID is required");
+  }
+
+  const vResult = validateFormData(CreateEmployeeGroupSchema, formData);
+  if (!vResult.success) {
+    throw new Error(vResult.error);
+  }
+  const data = vResult.data;
+  const isActive = formData.get("isActive") === "true";
+
+  await prisma.employeeGroup.update({
+    where: { id: id.trim() },
+    data: {
+      code: data.code,
+      name: data.name,
+      nameAmharic: data.nameAmharic || null,
+      pensionApplicable: data.pensionApplicable,
+      overtimeApplicable: data.overtimeApplicable,
+      leaveAccrualApplicable: data.leaveAccrualApplicable,
+      noticePeriodDays: data.noticePeriodDays,
+      isActive,
+    },
+  });
+
+  safeRevalidate();
+  return { success: true };
+}
+
 export async function deleteEmployeeGroup(id: string) {
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid employee group ID is required");
@@ -348,6 +491,35 @@ export async function createEmployeeDocType(formData: FormData) {
       isMandatory: data.isMandatory,
       hasExpiry: data.hasExpiry,
       isActive: true,
+    },
+  });
+
+  safeRevalidate();
+  return { success: true };
+}
+
+export async function updateEmployeeDocType(id: string, formData: FormData) {
+  if (!id || typeof id !== "string" || !id.trim()) {
+    throw new Error("Valid document type ID is required");
+  }
+
+  const vResult = validateFormData(CreateEmployeeDocTypeSchema, formData);
+  if (!vResult.success) {
+    throw new Error(vResult.error);
+  }
+  const data = vResult.data;
+  const isActive = formData.get("isActive") === "true";
+
+  await prisma.employeeDocType.update({
+    where: { id: id.trim() },
+    data: {
+      code: data.code,
+      name: data.name,
+      nameAmharic: data.nameAmharic || null,
+      category: data.category,
+      isMandatory: data.isMandatory,
+      hasExpiry: data.hasExpiry,
+      isActive,
     },
   });
 
@@ -399,9 +571,55 @@ export async function createDisciplinaryType(formData: FormData) {
   return { success: true };
 }
 
+export async function updateDisciplinaryType(id: string, formData: FormData) {
+  if (!id || typeof id !== "string" || !id.trim()) {
+    throw new Error("Valid disciplinary type ID is required");
+  }
+
+  const vResult = validateFormData(CreateDisciplinaryTypeSchema, formData);
+  if (!vResult.success) {
+    throw new Error(vResult.error);
+  }
+  const data = vResult.data;
+  const isActive = formData.get("isActive") === "true";
+
+  await prisma.disciplinaryType.update({
+    where: { id: id.trim() },
+    data: {
+      code: data.code,
+      name: data.name,
+      nameAmharic: data.nameAmharic || null,
+      severity: data.severity,
+      labourLawArticle: data.labourLawArticle || null,
+      description: data.description || null,
+      isActive,
+    },
+  });
+
+  safeRevalidate();
+  return { success: true };
+}
+
 export async function deleteDisciplinaryType(id: string) {
   if (!id || typeof id !== "string" || !id.trim()) {
     throw new Error("Valid disciplinary type ID is required");
+  }
+
+  const discType = await prisma.disciplinaryType.findUnique({ where: { id: id.trim() } });
+  if (!discType) {
+    throw new Error("Disciplinary type not found");
+  }
+
+  const count = await prisma.disciplinaryRecord.count({
+    where: {
+      OR: [
+        { violationType: discType.name },
+        { violationType: discType.code },
+      ],
+    },
+  });
+  if (count > 0) {
+    throw new Error(`Cannot delete: ${count} disciplinary record(s) cite this violation type.`);
   }
 
   await prisma.disciplinaryType.delete({ where: { id: id.trim() } });
@@ -434,6 +652,33 @@ export async function createMasterSkill(formData: FormData) {
       category: data.category,
       description: data.description || null,
       isActive: true,
+    },
+  });
+
+  safeRevalidate();
+  return { success: true };
+}
+
+export async function updateMasterSkill(id: string, formData: FormData) {
+  if (!id || typeof id !== "string" || !id.trim()) {
+    throw new Error("Valid master skill ID is required");
+  }
+
+  const vResult = validateFormData(CreateMasterSkillSchema, formData);
+  if (!vResult.success) {
+    throw new Error(vResult.error);
+  }
+  const data = vResult.data;
+  const isActive = formData.get("isActive") === "true";
+
+  await prisma.masterSkill.update({
+    where: { id: id.trim() },
+    data: {
+      code: data.code,
+      name: data.name,
+      category: data.category,
+      description: data.description || null,
+      isActive,
     },
   });
 

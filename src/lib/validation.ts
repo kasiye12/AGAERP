@@ -884,6 +884,7 @@ export const UpdateEmployeeSchema = z.object({
   educationLevel: optionalString,
   fieldOfStudy: optionalString,
   emergencyContact: optionalString,
+  status: z.enum(["ACTIVE", "ON_LEAVE", "SUSPENDED", "TERMINATED", "TRANSFERRED"]).optional(),
 });
 
 export const CreateUserSchema = z.object({

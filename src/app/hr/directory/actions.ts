@@ -143,6 +143,7 @@ export async function updateEmployee(
         educationLevel: data.educationLevel,
         fieldOfStudy: data.fieldOfStudy,
         emergencyContact: data.emergencyContact,
+        ...(data.status && { status: data.status }),
       },
     });
 
@@ -338,5 +339,116 @@ export async function recordDisciplinaryAction(
   } catch (error: any) {
     console.error("Error recording disciplinary action:", error);
     return { success: false, message: error.message || "Failed to record disciplinary action." };
+  }
+}
+
+export async function deleteEmployee(
+  id: string,
+  permanent: boolean = false
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid employee ID is required." };
+    }
+
+    const emp = await prisma.employee.findUnique({
+      where: { id: id.trim() },
+      include: {
+        _count: {
+          select: {
+            payrollRecords: true,
+            timesheets: true,
+            leaveRequests: true,
+            medicalClaims: true,
+            disciplinaryRecords: true,
+            clearanceRecords: true,
+          },
+        },
+      },
+    });
+
+    if (!emp) {
+      return { success: false, message: "Employee not found." };
+    }
+
+    const linkedCount =
+      emp._count.payrollRecords +
+      emp._count.timesheets +
+      emp._count.leaveRequests +
+      emp._count.medicalClaims +
+      emp._count.disciplinaryRecords +
+      emp._count.clearanceRecords;
+
+    if (linkedCount > 0 && !permanent) {
+      // Soft-archive to preserve financial and statutory audit records
+      await prisma.employee.update({
+        where: { id: id.trim() },
+        data: { status: "TERMINATED" },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          action: "ARCHIVE_EMPLOYEE",
+          entity: "Employee",
+          entityId: id,
+          changes: {
+            employeeCode: emp.employeeCode,
+            name: `${emp.firstName} ${emp.lastName}`,
+            status: "TERMINATED",
+            reason: `Preserved ${linkedCount} financial/statutory records`,
+          },
+        },
+      });
+
+      safeRevalidate("/hr");
+      safeRevalidate("/hr/directory");
+      safeRevalidate(`/hr/employee/${id}`);
+      return {
+        success: true,
+        message: `Employee "${emp.firstName} ${emp.lastName}" (${emp.employeeCode}) has ${linkedCount} historical financial/statutory records. Status has been safely set to TERMINATED.`,
+      };
+    }
+
+    // If permanent deletion requested or no linked records
+    if (permanent) {
+      await prisma.$transaction([
+        prisma.leaveRequest.deleteMany({ where: { employeeId: id } }),
+        prisma.medicalClaim.deleteMany({ where: { employeeId: id } }),
+        prisma.trainingSession.deleteMany({ where: { employeeId: id } }),
+        prisma.performanceReview.deleteMany({ where: { employeeId: id } }),
+        prisma.officialLetter.deleteMany({ where: { employeeId: id } }),
+        prisma.timesheet.deleteMany({ where: { employeeId: id } }),
+        prisma.disciplinaryRecord.deleteMany({ where: { employeeId: id } }),
+        prisma.clearanceRecord.deleteMany({ where: { employeeId: id } }),
+        prisma.safetyIncident.deleteMany({ where: { employeeId: id } }),
+        prisma.annualLeaveRoster.deleteMany({ where: { employeeId: id } }),
+        prisma.payrollRecord.deleteMany({ where: { employeeId: id } }),
+        prisma.employee.delete({ where: { id } }),
+      ]);
+    } else {
+      await prisma.employee.delete({ where: { id: id.trim() } });
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_EMPLOYEE",
+        entity: "Employee",
+        entityId: id,
+        changes: {
+          employeeCode: emp.employeeCode,
+          name: `${emp.firstName} ${emp.lastName}`,
+        },
+      },
+    });
+
+    safeRevalidate("/hr");
+    safeRevalidate("/hr/directory");
+    return {
+      success: true,
+      message: `Employee "${emp.firstName} ${emp.lastName}" (${emp.employeeCode}) removed successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error deleting employee:", error);
+    return { success: false, message: error.message || "Failed to delete employee." };
   }
 }

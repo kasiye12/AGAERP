@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   createEmployee,
   updateEmployee,
+  deleteEmployee,
   toggleEmployeeStatus,
   recordEmployeeTransfer,
   recordDisciplinaryAction,
@@ -13,6 +14,7 @@ import {
 import {
   UserPlus,
   Edit,
+  Trash2,
   X,
   AlertTriangle,
   Users,
@@ -33,13 +35,18 @@ export interface EmployeeModalData {
   employeeCode: string;
   firstName: string;
   lastName: string;
+  nameAmharic?: string | null;
   gender: string | null;
   division?: string | null;
   department: string;
+  departmentAmharic?: string | null;
   position: string;
+  positionAmharic?: string | null;
   basicSalary: number;
   employmentType: string;
   hireDate: string;
+  dateOfBirth?: string | null;
+  maritalStatus?: string | null;
   grade: string | null;
   scale: string | null;
   tinNumber: string | null;
@@ -484,7 +491,25 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<string>(
+    employee.division || "Engineering & Project Delivery Division"
+  );
+  const [selectedDept, setSelectedDept] = useState<string>(employee.department);
   const router = useRouter();
+
+  // Synchronize state when modal opens
+  React.useEffect(() => {
+    if (isOpen) {
+      setSelectedDivision(employee.division || "Engineering & Project Delivery Division");
+      setSelectedDept(employee.department);
+      setError(null);
+    }
+  }, [isOpen, employee]);
+
+  const availableDepts = useMemo(() => {
+    const matched = CANONICAL_DEPARTMENTS.filter((d) => d.division === selectedDivision);
+    return matched.length > 0 ? matched : CANONICAL_DEPARTMENTS;
+  }, [selectedDivision]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -525,13 +550,13 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                     Edit Personnel Record: {employee.employeeCode}
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {employee.firstName} {employee.lastName} • {employee.department}
+                    {employee.firstName} {employee.lastName} {employee.nameAmharic ? `(${employee.nameAmharic})` : ""} • {employee.department}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -545,221 +570,367 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
             )}
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    First Name *
-                  </label>
-                  <input
-                    type="text"
-                    name="firstName"
-                    required
-                    defaultValue={employee.firstName}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
+              {/* Section 1: Basic Identity & Names */}
+              <div>
+                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">
+                  1. Personal Identity &amp; Demographic Profile
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      First Name *
+                    </label>
+                    <input
+                      type="text"
+                      name="firstName"
+                      required
+                      defaultValue={employee.firstName}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Last Name *
+                    </label>
+                    <input
+                      type="text"
+                      name="lastName"
+                      required
+                      defaultValue={employee.lastName}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Full Name in Amharic (የሙሉ ስም)
+                    </label>
+                    <input
+                      type="text"
+                      name="nameAmharic"
+                      placeholder="e.g. አበበ ከበደ ታደሰ"
+                      defaultValue={employee.nameAmharic || ""}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Last Name *
-                  </label>
-                  <input
-                    type="text"
-                    name="lastName"
-                    required
-                    defaultValue={employee.lastName}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Gender
+                    </label>
+                    <select
+                      name="gender"
+                      defaultValue={employee.gender || "MALE"}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="MALE">Male (ወንድ)</option>
+                      <option value="FEMALE">Female (ሴት)</option>
+                    </select>
+                  </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Corporate Division *
-                  </label>
-                  <select
-                    name="division"
-                    required
-                    defaultValue={employee.division || "Engineering & Project Delivery Division"}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    {CANONICAL_DIVISIONS.map((div) => (
-                      <option key={div} value={div}>
-                        {div}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Marital Status
+                    </label>
+                    <select
+                      name="maritalStatus"
+                      defaultValue={employee.maritalStatus || "SINGLE"}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="SINGLE">Single (ያላገባ/ች)</option>
+                      <option value="MARRIED">Married (ያገባ/ች)</option>
+                      <option value="DIVORCED">Divorced (የተፋታ/ች)</option>
+                      <option value="WIDOWED">Widowed (የሞተበት/ባት)</option>
+                    </select>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Department *
-                  </label>
-                  <select
-                    name="department"
-                    required
-                    defaultValue={employee.department}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    {/* Include employee's current department if not in canonical list */}
-                    {!CANONICAL_DEPARTMENTS.some((d) => d.name === employee.department) && (
-                      <option value={employee.department}>{employee.department}</option>
-                    )}
-                    {CANONICAL_DEPARTMENTS.map((dept) => (
-                      <option key={dept.code} value={dept.name}>
-                        {dept.code} • {dept.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Position *
-                  </label>
-                  <input
-                    type="text"
-                    name="position"
-                    required
-                    defaultValue={employee.position}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Employment Type
-                  </label>
-                  <select
-                    name="employmentType"
-                    defaultValue={employee.employmentType}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    <option value="PERMANENT">Permanent Staff</option>
-                    <option value="TEMPORARY">Temporary Project Contract</option>
-                    <option value="APPRENTICE">Graduate Apprentice</option>
-                  </select>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Date of Birth
+                    </label>
+                    <input
+                      type="date"
+                      name="dateOfBirth"
+                      defaultValue={employee.dateOfBirth ? employee.dateOfBirth.split("T")[0] : ""}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-mono"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Basic Monthly Salary (ETB) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    name="basicSalary"
-                    required
-                    defaultValue={employee.basicSalary}
-                    className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
+              {/* Section 2: Organizational Placement */}
+              <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">
+                  2. Corporate Organization &amp; Placement
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Corporate Division *
+                    </label>
+                    <select
+                      name="division"
+                      required
+                      value={selectedDivision}
+                      onChange={(e) => {
+                        const newDiv = e.target.value;
+                        setSelectedDivision(newDiv);
+                        const deptsForNewDiv = CANONICAL_DEPARTMENTS.filter((d) => d.division === newDiv);
+                        if (deptsForNewDiv.length > 0) {
+                          setSelectedDept(deptsForNewDiv[0].name);
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    >
+                      {CANONICAL_DIVISIONS.map((div) => (
+                        <option key={div} value={div}>
+                          {div}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Department *
+                    </label>
+                    <select
+                      name="department"
+                      required
+                      value={selectedDept}
+                      onChange={(e) => setSelectedDept(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    >
+                      {!availableDepts.some((d) => d.name === selectedDept) && (
+                        <option value={selectedDept}>{selectedDept}</option>
+                      )}
+                      {availableDepts.map((dept) => (
+                        <option key={dept.code} value={dept.name}>
+                          {dept.code} • {dept.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Position / Role *
+                    </label>
+                    <input
+                      type="text"
+                      name="position"
+                      required
+                      defaultValue={employee.position}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Job Grade Band
-                  </label>
-                  <select
-                    name="grade"
-                    defaultValue={employee.grade || "GRADE-VII"}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    {employee.grade && !CANONICAL_GRADES.some((g) => g.code === employee.grade) && (
-                      <option value={employee.grade}>{employee.grade} (Custom / Legacy)</option>
-                    )}
-                    {CANONICAL_GRADES.map((g) => (
-                      <option key={g.code} value={g.code}>
-                        {g.code} ({g.min.toLocaleString()} - {g.max.toLocaleString()} ETB)
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Employment Basis
+                    </label>
+                    <select
+                      name="employmentType"
+                      defaultValue={employee.employmentType}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    >
+                      <option value="PERMANENT">Permanent Staff (ቋሚ ሰራተኛ)</option>
+                      <option value="CONTRACT">Project Contract (የኮንትራት ሰራተኛ)</option>
+                      <option value="TEMPORARY">Temporary Operative (ጊዜያዊ ሰራተኛ)</option>
+                      <option value="DAILY_LABORER">Daily Laborer (የቀን ሰራተኛ)</option>
+                      <option value="APPRENTICE">Graduate Apprentice (ተለማማጅ)</option>
+                    </select>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Salary Step Scale
-                  </label>
-                  <select
-                    name="scale"
-                    defaultValue={employee.scale || "Step 1"}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
-                  >
-                    {employee.scale && !CANONICAL_STEPS.some((s) => s.step === employee.scale) && (
-                      <option value={employee.scale}>{employee.scale} (Custom)</option>
-                    )}
-                    {CANONICAL_STEPS.map((s) => (
-                      <option key={s.step} value={s.step}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Active Status
+                    </label>
+                    <select
+                      name="status"
+                      defaultValue={employee.status}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-bold"
+                    >
+                      <option value="ACTIVE">ACTIVE (ንቁ)</option>
+                      <option value="ON_LEAVE">ON_LEAVE (በእረፍት ላይ)</option>
+                      <option value="SUSPENDED">SUSPENDED (የታገደ)</option>
+                      <option value="TRANSFERRED">TRANSFERRED (የተዛወረ)</option>
+                      <option value="TERMINATED">TERMINATED (የተሰናበተ)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    MoREV TIN Number
-                  </label>
-                  <input
-                    type="text"
-                    name="tinNumber"
-                    defaultValue={employee.tinNumber || ""}
-                    className="w-full px-3 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+              {/* Section 3: Compensation, Salary Scale & Hire Date */}
+              <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">
+                  3. Compensation, Grade Band &amp; Hire Date
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Basic Salary (ETB) *
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      name="basicSalary"
+                      required
+                      defaultValue={employee.basicSalary}
+                      className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    POEPA Pension ID
-                  </label>
-                  <input
-                    type="text"
-                    name="pensionId"
-                    defaultValue={employee.pensionId || ""}
-                    className="w-full px-3 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Job Grade Band
+                    </label>
+                    <select
+                      name="grade"
+                      defaultValue={employee.grade || "GRADE-VII"}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    >
+                      {employee.grade && !CANONICAL_GRADES.some((g) => g.code === employee.grade) && (
+                        <option value={employee.grade}>{employee.grade} (Custom)</option>
+                      )}
+                      {CANONICAL_GRADES.map((g) => (
+                        <option key={g.code} value={g.code}>
+                          {g.code} ({g.min.toLocaleString()} - {g.max.toLocaleString()} ETB)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Bank Account No.
-                  </label>
-                  <input
-                    type="text"
-                    name="bankAccount"
-                    defaultValue={employee.bankAccount || ""}
-                    className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Step Scale
+                    </label>
+                    <select
+                      name="scale"
+                      defaultValue={employee.scale || "Step 1"}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    >
+                      {employee.scale && !CANONICAL_STEPS.some((s) => s.step === employee.scale) && (
+                        <option value={employee.scale}>{employee.scale} (Custom)</option>
+                      )}
+                      {CANONICAL_STEPS.map((s) => (
+                        <option key={s.step} value={s.step}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Date of Hire
+                    </label>
+                    <input
+                      type="date"
+                      name="hireDate"
+                      defaultValue={employee.hireDate ? employee.hireDate.split("T")[0] : ""}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-mono"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Education Level
-                  </label>
-                  <input
-                    type="text"
-                    name="educationLevel"
-                    defaultValue={employee.educationLevel || ""}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+              {/* Section 4: Statutory & Banking Credentials */}
+              <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">
+                  4. Statutory Compliance &amp; Banking Credentials
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      MoREV TIN Number
+                    </label>
+                    <input
+                      type="text"
+                      name="tinNumber"
+                      placeholder="e.g. 0091829421"
+                      defaultValue={employee.tinNumber || ""}
+                      className="w-full px-3 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Emergency Contact
-                  </label>
-                  <input
-                    type="text"
-                    name="emergencyContact"
-                    defaultValue={employee.emergencyContact || ""}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  />
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      POEPA Pension Scheme ID
+                    </label>
+                    <input
+                      type="text"
+                      name="pensionId"
+                      placeholder="e.g. PEN-8829"
+                      defaultValue={employee.pensionId || ""}
+                      className="w-full px-3 py-2 text-xs font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Bank &amp; Account No.
+                    </label>
+                    <input
+                      type="text"
+                      name="bankAccount"
+                      placeholder="e.g. CBE-10004928172"
+                      defaultValue={employee.bankAccount || ""}
+                      className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 5: Academic Qualifications & Emergency */}
+              <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">
+                  5. Education &amp; Emergency Contact
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Education Level
+                    </label>
+                    <input
+                      type="text"
+                      name="educationLevel"
+                      placeholder="e.g. BSc Civil Engineering"
+                      defaultValue={employee.educationLevel || ""}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Field of Study
+                    </label>
+                    <input
+                      type="text"
+                      name="fieldOfStudy"
+                      placeholder="e.g. Construction Technology"
+                      defaultValue={employee.fieldOfStudy || ""}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Emergency Contact
+                    </label>
+                    <input
+                      type="text"
+                      name="emergencyContact"
+                      placeholder="e.g. Aster Bekele (0911-223344)"
+                      defaultValue={employee.emergencyContact || ""}
+                      className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -767,19 +938,148 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg"
+                  className="px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-xs cursor-pointer"
                 >
-                  {isPending ? "Updating..." : "Save Changes"}
+                  {isPending ? "Saving Changes..." : "Save Changes"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteEmployeeModal({
+  employeeId,
+  employeeCode,
+  employeeName,
+  currentStatus = "ACTIVE",
+  redirectOnDelete = false,
+}: {
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  currentStatus?: string;
+  redirectOnDelete?: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [permanent, setPermanent] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteEmployee(employeeId, permanent);
+      if (res.success) {
+        setIsOpen(false);
+        if (redirectOnDelete) {
+          router.push("/hr/directory");
+        } else {
+          router.refresh();
+        }
+      } else {
+        setError(res.message || "Failed to delete employee.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+        title={`Delete / Archive Employee (${employeeCode})`}
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-red-50 dark:bg-red-950 text-red-600 rounded-xl">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Delete Employee Record
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    {employeeName} ({employeeCode})
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div className="mt-4 space-y-3 text-xs text-gray-600 dark:text-gray-300">
+              <p>
+                Are you sure you want to remove <strong>{employeeName}</strong> (Code:{" "}
+                <span className="font-mono font-bold text-blue-600">{employeeCode}</span>)?
+              </p>
+
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl space-y-1 text-amber-800 dark:text-amber-300">
+                <span className="font-bold block">Statutory Audit Protection:</span>
+                <p className="text-[11px] leading-relaxed">
+                  By default, employees with linked payroll records, timesheets, or leave requests are safely set to{" "}
+                  <strong>TERMINATED</strong> to preserve labor and tax compliance history.
+                </p>
+              </div>
+
+              <label className="flex items-start gap-2 pt-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={permanent}
+                  onChange={(e) => setPermanent(e.target.checked)}
+                  className="rounded border-gray-300 text-red-600 focus:ring-red-500 mt-0.5"
+                />
+                <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                  Permanent Purge: Completely remove this employee and all linked records from the database.
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleDelete}
+                className="px-4 py-2 text-xs font-bold rounded-xl text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 transition-colors shadow-xs cursor-pointer"
+              >
+                {isPending ? "Processing..." : permanent ? "Permanently Delete" : "Confirm Archive / Remove"}
+              </button>
+            </div>
           </div>
         </div>
       )}

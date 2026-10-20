@@ -27,7 +27,13 @@ import {
 } from "lucide-react";
 import {
   NewOrgUnitModal,
+  EditOrgUnitModal,
+  ViewOrgUnitModal,
+  DeleteOrgUnitButton,
   NewSalaryGradeModal,
+  EditSalaryGradeModal,
+  ViewSalaryGradeModal,
+  DeleteSalaryGradeScaleButton,
 } from "./OrganizationModals";
 
 export interface DepartmentItem {
@@ -323,9 +329,14 @@ export function OrganizationClientView({
                         <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-300">
                           {unit.code}
                         </span>
-                        <span className="text-[10px] uppercase font-bold text-slate-400">
-                          {unit.unitType}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-[10px] uppercase font-bold text-slate-400 mr-1">
+                            {unit.unitType}
+                          </span>
+                          <ViewOrgUnitModal unit={unit} />
+                          <EditOrgUnitModal unit={unit} />
+                          <DeleteOrgUnitButton id={unit.id} unitName={unit.name} />
+                        </div>
                       </div>
                       <h4 className="font-black text-base mt-2 text-white">{unit.name}</h4>
                       <p className="text-xs text-slate-400 mt-0.5">{unit.nameAmharic}</p>
@@ -418,13 +429,18 @@ export function OrganizationClientView({
                             / {div.totalStaffCount} Cap
                           </span>
                         </div>
-                        <Link
-                          href={`/hr/directory?division=${encodeURIComponent(div.name)}`}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
-                          title="View Division Staff"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                        </Link>
+                        <div className="flex items-center gap-1">
+                          <ViewOrgUnitModal unit={div} />
+                          <EditOrgUnitModal unit={div} />
+                          <DeleteOrgUnitButton id={div.id} unitName={div.name} />
+                          <Link
+                            href={`/hr/directory?division=${encodeURIComponent(div.name)}`}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
+                            title="View Division Staff"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </Link>
+                        </div>
                       </div>
                     </div>
 
@@ -533,6 +549,7 @@ export function OrganizationClientView({
                     <th className="p-3.5">Min Education</th>
                     <th className="p-3.5">Min Exp</th>
                     <th className="p-3.5 text-center">9-Step Scale</th>
+                    <th className="p-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -581,6 +598,13 @@ export function OrganizationClientView({
                         >
                           View 9 Steps
                         </button>
+                      </td>
+                      <td className="p-3.5 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <ViewSalaryGradeModal grade={grade} />
+                          <EditSalaryGradeModal grade={grade} />
+                          <DeleteSalaryGradeScaleButton id={grade.id} gradeName={`${grade.gradeCode} - ${grade.gradeName}`} />
+                        </div>
                       </td>
                     </tr>
                   ))}

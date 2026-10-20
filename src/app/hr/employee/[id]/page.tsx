@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import {
   EditEmployeeModal,
+  DeleteEmployeeModal,
   EmployeeStatusButton,
   TransferEmployeeModal,
   DisciplinaryModal,
@@ -151,6 +152,11 @@ export default async function EmployeeFilePage({
     employeeCode: emp.employeeCode,
     firstName: emp.firstName,
     lastName: emp.lastName,
+    nameAmharic: emp.nameAmharic,
+    departmentAmharic: deptRecord?.nameAmharic || undefined,
+    positionAmharic: emp.positionAmharic,
+    dateOfBirth: emp.dateOfBirth ? emp.dateOfBirth.toISOString().split("T")[0] : undefined,
+    maritalStatus: emp.maritalStatus || undefined,
     gender: emp.gender,
     division: divisionName,
     department: emp.department,
@@ -257,6 +263,13 @@ export default async function EmployeeFilePage({
               currentStatus={emp.status}
             />
             <EditEmployeeModal employee={modalData} />
+            <DeleteEmployeeModal
+              employeeId={emp.id}
+              employeeCode={emp.employeeCode}
+              employeeName={`${emp.firstName} ${emp.lastName}`}
+              currentStatus={emp.status}
+              redirectOnDelete={true}
+            />
             <TransferEmployeeModal
               employeeId={emp.id}
               employeeName={`${emp.firstName} ${emp.lastName}`}

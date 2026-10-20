@@ -27,6 +27,7 @@ import {
 import {
   AddEmployeeModal,
   EditEmployeeModal,
+  DeleteEmployeeModal,
   EmployeeStatusButton,
   EmployeeModalData,
 } from "./EmployeeModals";
@@ -514,13 +515,22 @@ export default function EmployeeDirectoryClient({
                   currentStatus={emp.status}
                 />
 
-                <Link
-                  href={`/hr/employee/${emp.id}`}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:underline"
-                >
-                  360° Master File
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
+                <div className="flex items-center gap-1.5">
+                  <EditEmployeeModal employee={emp} />
+                  <DeleteEmployeeModal
+                    employeeId={emp.id}
+                    employeeCode={emp.employeeCode}
+                    employeeName={`${emp.firstName} ${emp.lastName}`}
+                    currentStatus={emp.status}
+                  />
+                  <Link
+                    href={`/hr/employee/${emp.id}`}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:underline ml-1"
+                  >
+                    360° Master
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
             </div>
           ))}
@@ -630,8 +640,14 @@ export default function EmployeeDirectoryClient({
                     </td>
 
                     <td className="whitespace-nowrap py-3.5 pl-3 pr-4 sm:pr-6 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
                         <EditEmployeeModal employee={emp} />
+                        <DeleteEmployeeModal
+                          employeeId={emp.id}
+                          employeeCode={emp.employeeCode}
+                          employeeName={`${emp.firstName} ${emp.lastName}`}
+                          currentStatus={emp.status}
+                        />
                         <Link
                           href={`/hr/employee/${emp.id}`}
                           className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 hover:bg-blue-100"

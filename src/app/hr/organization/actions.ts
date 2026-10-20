@@ -94,6 +94,11 @@ export async function updateOrganizationUnit(id: string, formData: FormData) {
 
 export async function deleteOrganizationUnit(id: string) {
   try {
+    const childCount = await prisma.organizationUnit.count({ where: { parentId: id } });
+    if (childCount > 0) {
+      return { success: false, error: `Cannot delete: ${childCount} subsidiary unit(s) are attached to it.` };
+    }
+
     await prisma.organizationUnit.delete({
       where: { id },
     });
@@ -180,5 +185,34 @@ export async function updateSalaryGradeScale(id: string, formData: FormData) {
   } catch (error: any) {
     console.error("Failed to update salary grade scale:", error);
     return { success: false, error: error.message || "Failed to update grade scale" };
+  }
+}
+
+export async function deleteSalaryGradeScale(id: string) {
+  try {
+    const grade = await prisma.salaryGradeScale.findUnique({ where: { id } });
+    if (!grade) {
+      return { success: false, error: "Salary grade scale not found" };
+    }
+
+    const empCount = await prisma.employee.count({
+      where: {
+        OR: [
+          { grade: grade.gradeCode },
+          { grade: grade.gradeName },
+        ],
+      },
+    });
+    if (empCount > 0) {
+      return { success: false, error: `Cannot delete grade scale: ${empCount} employee(s) are assigned to it.` };
+    }
+
+    await prisma.salaryGradeScale.delete({ where: { id } });
+    safeRevalidate("/hr/organization");
+    safeRevalidate("/hr/payroll");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Failed to delete salary grade scale:", error);
+    return { success: false, error: error.message || "Failed to delete grade scale" };
   }
 }
