@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { requireProjectPermission } from "@/lib/permissions";
+import { requireProjectPermission, requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreateProjectSchema,
@@ -23,6 +23,11 @@ export async function createProject(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; projectId?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROJECTS", "CREATE", "PMO_CREATE_PROJECT");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateFormData(CreateProjectSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -122,6 +127,11 @@ export async function updateProject(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PMO_CREATE_PROJECT");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     if (!id || typeof id !== "string") {
       return { success: false, message: "Valid Project ID is required." };
     }
@@ -192,6 +202,11 @@ export async function updateProjectStatus(
   newStatus: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PMO_CREATE_PROJECT");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const project = await prisma.project.findUnique({
       where: { id },
       select: { code: true, name: true, status: true },
@@ -237,6 +252,11 @@ export async function deleteProject(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PMO_CREATE_PROJECT");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const project = await prisma.project.findUnique({
       where: { id },
       include: {

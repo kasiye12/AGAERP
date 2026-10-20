@@ -40,6 +40,9 @@ import {
   NewProjectModal,
   ProjectStatusButton,
   AssignProjectUserModal,
+  ViewProjectModal,
+  EditProjectModal,
+  DeleteProjectButton,
 } from "./ProjectModals";
 import { StatusBadge } from "@/components/common/StatusBadge";
 
@@ -923,12 +926,22 @@ export function ProjectsClientView({
                         </Link>
                       </div>
 
-                      <Link
-                        href={`/projects/${p.id}`}
-                        className="inline-flex items-center font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 gap-0.5"
-                      >
-                        360° Control Hub <ChevronRight className="w-3.5 h-3.5" />
-                      </Link>
+                      <div className="flex items-center gap-1">
+                        <ViewProjectModal project={p} variant="icon" />
+                        <EditProjectModal project={p} managers={managers} variant="icon" />
+                        <DeleteProjectButton
+                          projectId={p.id}
+                          projectCode={p.code}
+                          disabled={p.contractsCount > 0 || p.subContractorsCount > 0}
+                          variant="icon"
+                        />
+                        <Link
+                          href={`/projects/${p.id}`}
+                          className="inline-flex items-center font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 gap-0.5 ml-1"
+                        >
+                          360° Control Hub <ChevronRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 );
@@ -1101,6 +1114,14 @@ export function ProjectsClientView({
                         </td>
                         <td className="py-3 px-4 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <ViewProjectModal project={p} variant="icon" />
+                            <EditProjectModal project={p} managers={managers} variant="icon" />
+                            <DeleteProjectButton
+                              projectId={p.id}
+                              projectCode={p.code}
+                              disabled={p.contractsCount > 0 || p.subContractorsCount > 0}
+                              variant="icon"
+                            />
                             <Link
                               href={`/boq-items?project=${p.id}`}
                               className="px-2 py-1 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded font-semibold text-[11px] transition-colors"
