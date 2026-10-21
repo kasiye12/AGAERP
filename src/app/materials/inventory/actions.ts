@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   ReceiveGoodsNoteSchema,
@@ -17,6 +18,11 @@ export async function receiveGoodsNote(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "WRITE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to log Goods Receiving Notes." };
+    }
+
     const vResult = validateFormData(ReceiveGoodsNoteSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -120,6 +126,11 @@ export async function receiveGoodsFromPurchaseOrder(formData: FormData): Promise
   voucherNo?: string;
 }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "WRITE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to process Model 19 GRN from Purchase Order." };
+    }
+
     const vResult = validateFormData(ReceiveGoodsFromPOSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -263,6 +274,11 @@ export async function issueStoreVoucher(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "WRITE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to issue Store Issue Vouchers." };
+    }
+
     const vResult = validateFormData(IssueStoreVoucherSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -357,6 +373,11 @@ export async function transferStoreVoucher(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "WRITE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to transfer warehouse materials." };
+    }
+
     const vResult = validateFormData(TransferStoreVoucherSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -480,6 +501,11 @@ export async function returnMaterialVoucher(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "WRITE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to log Store Return Vouchers." };
+    }
+
     const vResult = validateFormData(ReturnMaterialVoucherSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -572,6 +598,11 @@ export async function reconcileStockBalance(formData: FormData): Promise<{
   message?: string;
 }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "WRITE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to reconcile warehouse stock balance." };
+    }
+
     const vResult = validateFormData(ReconcileStockBalanceSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };

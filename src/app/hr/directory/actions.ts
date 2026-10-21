@@ -430,10 +430,9 @@ export async function deleteEmployee(
       await prisma.$transaction([
         prisma.leaveRequest.deleteMany({ where: { employeeId: id } }),
         prisma.medicalClaim.deleteMany({ where: { employeeId: id } }),
-        prisma.trainingSession.deleteMany({ where: { employeeId: id } }),
         prisma.performanceReview.deleteMany({ where: { employeeId: id } }),
         prisma.officialLetter.deleteMany({ where: { employeeId: id } }),
-        prisma.timesheet.deleteMany({ where: { employeeId: id } }),
+        prisma.timeSheet.deleteMany({ where: { employeeId: id } }),
         prisma.disciplinaryRecord.deleteMany({ where: { employeeId: id } }),
         prisma.clearanceRecord.deleteMany({ where: { employeeId: id } }),
         prisma.safetyIncident.deleteMany({ where: { employeeId: id } }),

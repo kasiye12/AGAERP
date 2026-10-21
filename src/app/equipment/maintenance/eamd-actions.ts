@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreateBreakdownReportSchema,
@@ -20,6 +21,11 @@ import {
  */
 export async function logBreakdownReport(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(CreateBreakdownReportSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -117,6 +123,11 @@ export async function logBreakdownReport(formData: FormData): Promise<{ success:
  */
 export async function resolveBreakdownStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(UpdateBreakdownStatusSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -181,6 +192,11 @@ export async function resolveBreakdownStatus(formData: FormData): Promise<{ succ
  */
 export async function logSparePartExpense(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(RecordSparePartExpenseSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -266,6 +282,11 @@ export async function logSparePartExpense(formData: FormData): Promise<{ success
  */
 export async function createMaintenanceRequisition(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(CreateMaintenanceRequisitionSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -363,6 +384,11 @@ export async function createMaintenanceRequisition(formData: FormData): Promise<
  */
 export async function createExternalRepairOrder(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(CreateExternalRepairOrderSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -451,6 +477,11 @@ export async function createExternalRepairOrder(formData: FormData): Promise<{ s
  */
 export async function checkoutWorkshopTool(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(WorkshopToolControlSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -507,6 +538,11 @@ export async function checkoutWorkshopTool(formData: FormData): Promise<{ succes
  */
 export async function returnWorkshopTool(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(ReturnWorkshopToolSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -537,6 +573,11 @@ export async function returnWorkshopTool(formData: FormData): Promise<{ success:
  */
 export async function createCannibalizationRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(CreateCannibalizationRequestSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -628,6 +669,11 @@ export async function createCannibalizationRequest(formData: FormData): Promise<
  */
 export async function createPMScheduleEntry(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(CreatePMScheduleEntrySchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };

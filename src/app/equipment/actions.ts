@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   RegisterEquipmentSchema,
@@ -12,6 +13,11 @@ export async function registerEquipment(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_MANAGE_ASSETS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(RegisterEquipmentSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -78,6 +84,11 @@ export async function updateEquipment(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_MANAGE_ASSETS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     if (!id || typeof id !== "string") {
       return { success: false, message: "Valid Equipment ID is required." };
     }
@@ -136,6 +147,11 @@ export async function updateEquipmentStatus(
   newStatus: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_MANAGE_ASSETS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     if (!id) {
       return { success: false, message: "Equipment ID is required." };
     }
@@ -191,6 +207,11 @@ export async function deleteEquipment(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_MANAGE_ASSETS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     if (!id || typeof id !== "string") {
       return { success: false, message: "Valid Equipment ID is required." };
     }

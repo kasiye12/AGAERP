@@ -36,6 +36,8 @@ import {
   StoreIssueModal,
   GoodsReceiptModal,
   ApproveRejectButtons,
+  ViewMaterialRequestModal,
+  DeleteMaterialRequestButton,
 } from "./RequestModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -780,7 +782,9 @@ export default function MaterialRequestsClientView({
 
                             {/* Actions */}
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <div className="flex items-center justify-end gap-2">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <ViewMaterialRequestModal request={req} />
+
                                 <Link
                                   href={`/materials/requests/reports/requisition-slip?id=${req.id}`}
                                   className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition"
@@ -817,6 +821,12 @@ export default function MaterialRequestsClientView({
                                     </Link>
                                   </>
                                 )}
+
+                                <DeleteMaterialRequestButton
+                                  requestId={req.id}
+                                  requestNo={req.requestNo}
+                                  status={req.status}
+                                />
                               </div>
                             </td>
                           </tr>
@@ -944,14 +954,22 @@ export default function MaterialRequestsClientView({
                             />
                           )}
                         </div>
-                        <Link
-                          href={`/materials/requests/reports/requisition-slip?id=${req.id}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 bg-slate-100 dark:bg-slate-800 rounded-lg transition"
-                          title="Print Official Requisition Voucher (OF-012)"
-                        >
-                          <Printer className="w-3 h-3" />
-                          <span>OF-012</span>
-                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <ViewMaterialRequestModal request={req} />
+                          <Link
+                            href={`/materials/requests/reports/requisition-slip?id=${req.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 bg-slate-100 dark:bg-slate-800 rounded-lg transition"
+                            title="Print Official Requisition Voucher (OF-012)"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>OF-012</span>
+                          </Link>
+                          <DeleteMaterialRequestButton
+                            requestId={req.id}
+                            requestNo={req.requestNo}
+                            status={req.status}
+                          />
+                        </div>
                       </div>
                     </div>
                   );

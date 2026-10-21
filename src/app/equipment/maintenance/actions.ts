@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreateMaintenanceJobCardSchema,
@@ -10,6 +11,11 @@ import {
 
 export async function createJobCard(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(CreateMaintenanceJobCardSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -71,6 +77,11 @@ export async function createJobCard(formData: FormData): Promise<{ success: bool
 
 export async function addServiceInput(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(AddServiceInputSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -126,6 +137,11 @@ export async function addServiceInput(formData: FormData): Promise<{ success: bo
 
 export async function completeJobCard(jobCardId: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "APPROVE", "EQP_WORKSHOP_MAINTENANCE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     if (!jobCardId || typeof jobCardId !== "string") {
       return { success: false, message: "Valid Job Card ID is required." };
     }

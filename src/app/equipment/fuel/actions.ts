@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextFuelVoucherNumber(projectCode?: string) {
   try {
@@ -80,6 +81,11 @@ export async function issueFuelDispenseLog(formData: {
   remarks?: string;
 }) {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const bowser = await prisma.fuelBowser.findUnique({
       where: { id: formData.bowserId },
       include: { project: true },
@@ -243,6 +249,11 @@ export async function recordFuelIntake(formData: {
   remarks?: string;
 }) {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const bowser = await prisma.fuelBowser.findUnique({
       where: { id: formData.bowserId },
     });
@@ -329,6 +340,11 @@ export async function recordDipstickReconciliation(formData: {
   syncBowserBalance?: boolean;
 }) {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const bowser = await prisma.fuelBowser.findUnique({
       where: { id: formData.bowserId },
     });
@@ -420,6 +436,11 @@ export async function registerFuelBowser(formData: {
   projectId: string;
 }) {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_MANAGE_ASSETS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const project = await prisma.project.findUnique({
       where: { id: formData.projectId },
     });
@@ -475,6 +496,11 @@ export async function updateDispenseLogStatus(formData: {
   remarks?: string;
 }) {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const updated = await prisma.fuelDispenseLog.update({
       where: { id: formData.logId },
       data: {

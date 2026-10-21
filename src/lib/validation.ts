@@ -10,10 +10,10 @@ export function formatZodError(error: z.ZodError): string {
   return issues.map((i: any) => i.message || "Invalid input").join("; ");
 }
 
-export function validateInput<T>(
-  schema: z.ZodType<T>,
+export function validateInput<S extends z.ZodTypeAny>(
+  schema: S,
   data: unknown
-): { success: true; data: T } | { success: false; error: string } {
+): { success: true; data: z.infer<S> } | { success: false; error: string } {
   const result = schema.safeParse(data);
   if (!result.success) {
     return { success: false, error: formatZodError(result.error) };
@@ -37,10 +37,10 @@ export function formDataToObject(formData: FormData): Record<string, any> {
   return obj;
 }
 
-export function validateFormData<T>(
-  schema: z.ZodType<T>,
+export function validateFormData<S extends z.ZodTypeAny>(
+  schema: S,
   formData: FormData
-): { success: true; data: T } | { success: false; error: string } {
+): { success: true; data: z.infer<S> } | { success: false; error: string } {
   const raw = formDataToObject(formData);
   return validateInput(schema, raw);
 }

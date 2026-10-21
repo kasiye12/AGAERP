@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreateMaterialItemSchema,
@@ -20,6 +21,19 @@ export async function createMaterialItem(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; materialId?: string }> {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "CREATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission Denied: Insufficient authorization to create material catalog items.",
+      };
+    }
+
     const validation = validateFormData(CreateMaterialItemSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -121,6 +135,19 @@ export async function updateMaterialItem(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "UPDATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission Denied: Insufficient authorization to update material catalog items.",
+      };
+    }
+
     const validation = validateFormData(UpdateMaterialItemSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -177,6 +204,19 @@ export async function deleteMaterialItem(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "DELETE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission Denied: Insufficient authorization to delete material catalog items.",
+      };
+    }
+
     if (!id || typeof id !== "string") {
       return { success: false, message: "Valid Material ID is required." };
     }

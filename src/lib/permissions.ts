@@ -227,7 +227,7 @@ export async function requireProjectPermission(
 export async function requireModulePermission(
   userId?: string | null,
   module: string = "HR",
-  action: "CREATE" | "READ" | "UPDATE" | "DELETE" | "APPROVE" | "VIEW" | "EDIT" = "READ",
+  action: "CREATE" | "READ" | "UPDATE" | "DELETE" | "APPROVE" | "VIEW" | "EDIT" | "WRITE" = "READ",
   specificPermissionName?: string
 ): Promise<{ allowed: boolean; roleName?: string; username?: string; message?: string; userId?: string }> {
   try {
@@ -298,7 +298,7 @@ export async function requireModulePermission(
     // 3. Module-Level CRUD Action Resolution
     const modUpper = module.toUpperCase();
     const normalizedAction =
-      action === "VIEW" ? "READ" : action === "EDIT" ? "UPDATE" : action;
+      action === "VIEW" ? "READ" : action === "EDIT" || action === "WRITE" ? "UPDATE" : action;
 
     const rolePerms = user.role.permissions.filter(
       (p) => p.module.toUpperCase() === modUpper || p.module === "GENERAL"

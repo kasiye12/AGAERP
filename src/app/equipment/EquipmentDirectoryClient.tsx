@@ -30,6 +30,7 @@ import {
   EditEquipmentModal,
   EquipmentStatusButton,
   DeleteEquipmentButton,
+  ViewEquipmentModal,
 } from "./EquipmentModals";
 
 export interface SerializedEquipment {
@@ -664,6 +665,7 @@ export default function EquipmentDirectoryClient({
                     </h4>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
+                    <ViewEquipmentModal equipment={eq} />
                     <EditEquipmentModal equipment={eq} />
                     <DeleteEquipmentButton
                       equipmentId={eq.id}
@@ -1180,6 +1182,7 @@ export default function EquipmentDirectoryClient({
                             <FileText className="w-3.5 h-3.5" />
                           </Link>
                         )}
+                        <ViewEquipmentModal equipment={eq} />
                         <EditEquipmentModal equipment={eq} />
                         <DeleteEquipmentButton
                           equipmentId={eq.id}

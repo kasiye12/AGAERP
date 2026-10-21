@@ -24,6 +24,7 @@ import {
 import {
   AddMaterialModal,
   EditMaterialModal,
+  ViewMaterialModal,
   DeleteMaterialButton,
   MaterialData,
   StoreOption,
@@ -483,6 +484,7 @@ export function MaterialsCatalogClient({ materials, stores }: Props) {
                         </span>
 
                         <div className="flex items-center gap-1">
+                          <ViewMaterialModal material={item} />
                           <EditMaterialModal material={item} />
                           <DeleteMaterialButton
                             id={item.id}
@@ -577,13 +579,16 @@ export function MaterialsCatalogClient({ materials, stores }: Props) {
                               : "OK"}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right space-x-1">
-                          <EditMaterialModal material={item} />
-                          <DeleteMaterialButton
-                            id={item.id}
-                            name={item.name}
-                            code={item.code}
-                          />
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <ViewMaterialModal material={item} />
+                            <EditMaterialModal material={item} />
+                            <DeleteMaterialButton
+                              id={item.id}
+                              name={item.name}
+                              code={item.code}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );

@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   DispatchEquipmentSchema,
@@ -14,6 +15,11 @@ import {
 
 export async function dispatchEquipmentToSite(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(DispatchEquipmentSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -75,6 +81,11 @@ export async function dispatchEquipmentToSite(formData: FormData): Promise<{ suc
 
 export async function transferEquipmentSiteToSite(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(TransferEquipmentSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -146,6 +157,11 @@ export async function transferEquipmentSiteToSite(formData: FormData): Promise<{
 
 export async function demobilizeEquipment(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(DemobilizeEquipmentSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -204,6 +220,11 @@ export async function demobilizeEquipment(formData: FormData): Promise<{ success
 
 export async function recordCommercialRental(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_MANAGE_LEASES");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(RecordCommercialRentalSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -312,6 +333,11 @@ export async function recordCommercialRental(formData: FormData): Promise<{ succ
 
 export async function logEquipmentTimeSheet(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(LogEquipmentTimeSheetSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -378,6 +404,11 @@ export async function logEquipmentTimeSheet(formData: FormData): Promise<{ succe
 
 export async function logEquipmentDailyShift(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "WRITE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(LogEquipmentDailyShiftSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -538,6 +569,11 @@ export async function logEquipmentDailyShift(formData: FormData): Promise<{ succ
 
 export async function deleteEquipmentDailyShift(id: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     if (!id || typeof id !== "string") {
       return { success: false, message: "Valid Shift Log ID is required." };
     }

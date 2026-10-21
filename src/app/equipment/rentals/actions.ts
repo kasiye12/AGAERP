@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import {
   validateInput,
@@ -145,6 +146,11 @@ export async function createRentalAgreement(
   input: CreateRentalAgreementInput
 ): Promise<{ success: boolean; agreement?: any; error?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "CREATE", "EQP_MANAGE_LEASES");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const validation = validateInput(CreateRentalAgreementSchema, input);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -272,6 +278,11 @@ export async function issueEquipmentPaymentCertificate(
   input: IssuePaymentCertificateInput
 ): Promise<{ success: boolean; certificate?: any; error?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "APPROVE", "EQP_CERTIFY_PAYMENT");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const validation = validateInput(IssuePaymentCertificateSchema, input);
     if (!validation.success) {
       return { success: false, error: validation.error };

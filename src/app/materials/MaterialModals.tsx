@@ -17,6 +17,10 @@ import {
   Scale,
   Building2,
   Layers,
+  Eye,
+  CheckCircle2,
+  MapPin,
+  ShieldCheck,
 } from "lucide-react";
 
 const CATEGORIES = [
@@ -289,11 +293,207 @@ export function AddMaterialModal({
   );
 }
 
+export function ViewMaterialModal({
+  material,
+  variant = "icon",
+}: {
+  material: MaterialData;
+  variant?: "icon" | "button";
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const totalOnHand = (material.inventory || []).reduce(
+    (sum, inv) => sum + Number(inv.quantityOnHand || 0),
+    0
+  );
+  const minReorder = (material.inventory || []).reduce(
+    (max, inv) => Math.max(max, Number(inv.reorderLevel || 0)),
+    0
+  );
+  const unitCost = Number(material.unitCost || 0);
+  const totalValuation = totalOnHand > 0 ? totalOnHand * unitCost : 0;
+
+  return (
+    <>
+      {variant === "button" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors"
+        >
+          <Eye className="w-3.5 h-3.5" />
+          <span>View SKU</span>
+        </button>
+      ) : (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="p-1.5 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-md transition-colors"
+          title="View Material SKU Details"
+        >
+          <Eye className="w-4 h-4" />
+        </button>
+      )}
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in text-left">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
+            <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50 dark:bg-slate-800/50">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-2 py-0.5 rounded">
+                    {material.code}
+                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                    {material.category}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {material.name}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Standard UoM: <strong className="text-slate-700 dark:text-slate-300">{material.uom}</strong> &bull; Cataloged Master SKU
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {/* Key Valuation & Stock KPI Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Standard Cost</span>
+                  <span className="text-sm font-mono font-bold text-slate-900 dark:text-white">
+                    {unitCost.toLocaleString()} ETB
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">per {material.uom}</span>
+                </div>
+
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Physical Stock</span>
+                  <span className="text-sm font-mono font-bold text-slate-900 dark:text-white">
+                    {totalOnHand.toLocaleString()}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">{material.uom} in storage</span>
+                </div>
+
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Valuation</span>
+                  <span className="text-sm font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {totalValuation.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">at standard cost</span>
+                </div>
+
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Stock Health</span>
+                  <span className={`inline-block mt-0.5 text-xs font-bold px-2 py-0.5 rounded-full ${
+                    totalOnHand <= 0
+                      ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                      : totalOnHand <= minReorder
+                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  }`}>
+                    {totalOnHand <= 0 ? "DEPLETED" : totalOnHand <= minReorder ? "LOW BUFFER" : "ADEQUATE"}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">Buffer: {minReorder} {material.uom}</span>
+                </div>
+              </div>
+
+              {/* Warehouse Depot Distribution */}
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-1.5">
+                  <Warehouse className="w-4 h-4 text-blue-600" />
+                  Warehouse Depot Stock Breakdown ({material.inventory?.length || 0} Stores)
+                </h4>
+
+                {(!material.inventory || material.inventory.length === 0) ? (
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+                    No physical warehouse balances allocated. Item is active in catalog.
+                  </div>
+                ) : (
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
+                        <tr>
+                          <th className="py-2.5 px-3">Depot Store</th>
+                          <th className="py-2.5 px-3">Location</th>
+                          <th className="py-2.5 px-3 text-right">Available Qty</th>
+                          <th className="py-2.5 px-3 text-right">Buffer Level</th>
+                          <th className="py-2.5 px-3 text-right">Store Valuation</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {material.inventory.map((inv) => {
+                          const qty = Number(inv.quantityOnHand || 0);
+                          const storeVal = qty * unitCost;
+                          return (
+                            <tr key={inv.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                              <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white">
+                                {inv.store.name}
+                              </td>
+                              <td className="py-2 px-3 text-slate-500">
+                                {inv.store.location || "Central Yard"}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
+                                {qty.toLocaleString()} {material.uom}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono text-slate-500">
+                                {Number(inv.reorderLevel || 0)} {material.uom}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                {storeVal.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Quality & Statutory Standard Reference */}
+              <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 rounded-xl space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+                <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300 font-bold">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Quality Assurance &amp; ESA/ERA Standard Specification</span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Receipt and issuance of this commodity must conform to Ethiopian Standards Agency (ESA) benchmarks and Ethiopian Roads Administration (ERA) Technical Specifications. Periodic sieve analysis, batch certificates, and compressive strength reports are mandated.
+                </p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function EditMaterialModal({
   material,
+  variant = "icon",
   onUpdated,
 }: {
   material: MaterialData;
+  variant?: "icon" | "button";
   onUpdated?: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -320,13 +520,23 @@ export function EditMaterialModal({
 
   return (
     <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="p-1.5 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-md transition-colors"
-        title="Edit Material"
-      >
-        <Edit2 className="w-4 h-4" />
-      </button>
+      {variant === "button" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+        >
+          <Edit2 className="w-3.5 h-3.5" />
+          <span>Edit</span>
+        </button>
+      ) : (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="p-1.5 text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-md transition-colors"
+          title="Edit Material"
+        >
+          <Edit2 className="w-4 h-4" />
+        </button>
+      )}
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
@@ -463,11 +673,13 @@ export function DeleteMaterialButton({
   id,
   name,
   code,
+  variant = "icon",
   onDeleted,
 }: {
   id: string;
   name: string;
   code: string;
+  variant?: "icon" | "button";
   onDeleted?: () => void;
 }) {
   const [loading, setLoading] = useState(false);
@@ -491,7 +703,16 @@ export function DeleteMaterialButton({
     }
   }
 
-  return (
+  return variant === "button" ? (
+    <button
+      onClick={handleDelete}
+      disabled={loading}
+      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 dark:text-rose-300 transition-colors disabled:opacity-50"
+    >
+      <Trash2 className="w-3.5 h-3.5" />
+      <span>Delete</span>
+    </button>
+  ) : (
     <button
       onClick={handleDelete}
       disabled={loading}

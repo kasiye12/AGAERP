@@ -642,8 +642,8 @@ export async function deleteDisciplinaryType(id: string) {
   const count = await prisma.disciplinaryRecord.count({
     where: {
       OR: [
-        { violationType: discType.name },
-        { violationType: discType.code },
+        { offenseCategory: discType.name },
+        { offenseCategory: discType.code },
       ],
     },
   });

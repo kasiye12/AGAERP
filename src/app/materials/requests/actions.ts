@@ -5,10 +5,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { requireModulePermission } from "@/lib/permissions";
 import { validateFormData, SubmitMaterialRequestSchema } from "@/lib/validation";
 
 export async function submitMultiItemRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "CREATE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to submit material requisitions." };
+    }
+
     const session = await getServerSession(authOptions);
     let requestorId = (session?.user as any)?.id;
 
@@ -87,6 +93,11 @@ export async function updateRequestStatus(
   newStatus: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "APPROVE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to update requisition status." };
+    }
+
     if (!requestId || typeof requestId !== "string") {
       return { success: false, message: "Valid Request ID is required." };
     }
@@ -129,6 +140,11 @@ export async function updateRequestStatus(
 
 export async function issueStoreVoucher(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "WRITE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to issue store materials." };
+    }
+
     const requestId = (formData.get("requestId") as string)?.trim();
     const storeId = (formData.get("storeId") as string)?.trim();
     const remarks = (formData.get("remarks") as string)?.trim() || "Issued per approved requisition";
@@ -228,6 +244,11 @@ export async function issueStoreVoucher(formData: FormData): Promise<{ success: 
 
 export async function receiveStoreGoods(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "WRITE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to log Goods Receiving Notes." };
+    }
+
     const storeId = formData.get("storeId") as string;
     const materialId = formData.get("materialId") as string;
     const quantityStr = formData.get("quantity") as string;
@@ -311,5 +332,58 @@ export async function receiveStoreGoods(formData: FormData): Promise<{ success: 
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to log Goods Receiving Note." };
+  }
+}
+
+export async function deleteMaterialRequest(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "DELETE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Permission Denied: Insufficient authorization to delete material requisitions." };
+    }
+
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Request ID is required." };
+    }
+
+    const request = await prisma.materialRequest.findUnique({
+      where: { id },
+      include: { items: true },
+    });
+
+    if (!request) {
+      return { success: false, message: "Material requisition not found." };
+    }
+
+    if (request.status === "ISSUED") {
+      return {
+        success: false,
+        message: "Cannot delete requisition: Store Issue Voucher (SIV) has already been authorized and inventory deducted.",
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.materialRequestItem.deleteMany({ where: { requestId: id } });
+      await tx.materialRequest.delete({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE_MATERIAL_REQUEST",
+          entity: "MaterialRequest",
+          entityId: id,
+          changes: {
+            requestNo: request.requestNo,
+            requestType: request.requestType,
+            status: request.status,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/materials/requests");
+    return { success: true, message: `Requisition ${request.requestNo} deleted successfully.` };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete material requisition." };
   }
 }
