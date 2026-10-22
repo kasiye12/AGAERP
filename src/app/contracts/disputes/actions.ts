@@ -9,6 +9,7 @@ import {
   CreateDisputeAdjudicationSchema,
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+import { requireModulePermission } from "@/lib/permissions";
 
 /**
  * Generate sequential Dispute Reference Number: DAB-YYYY-DISP-XXXX
@@ -50,6 +51,8 @@ export async function createDisputeAdjudication(formData: FormData) {
         error: "Unauthorized: Active session required to submit DAB dispute referral.",
       };
     }
+
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
 
     const vResult = validateFormData(CreateDisputeAdjudicationSchema, formData);
     if (!vResult.success) {
@@ -249,6 +252,8 @@ export async function updateDisputeStatus(id: string, formData: FormData) {
       return { success: false, error: "Unauthorized" };
     }
 
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const dispute = await prisma.disputeAdjudication.findUnique({
       where: { id },
     });
@@ -369,6 +374,8 @@ export async function deleteDisputeAdjudication(id: string) {
     if (!session?.user) {
       return { success: false, error: "Unauthorized" };
     }
+
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
 
     const dispute = await prisma.disputeAdjudication.findUnique({
       where: { id },

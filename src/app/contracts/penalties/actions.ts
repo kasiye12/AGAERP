@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextPenaltyNumber() {
   const year = new Date().getFullYear();
@@ -13,6 +14,8 @@ export async function getNextPenaltyNumber() {
 
 export async function issueDelayPenalty(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+
     const subContractorId = formData.get("subContractorId") as string;
     const projectId = formData.get("projectId") as string;
     const milestoneTitle = (formData.get("milestoneTitle") as string)?.trim();
@@ -101,6 +104,8 @@ export async function issueDelayPenalty(formData: FormData) {
 
 export async function grantExtensionOfTime(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const penaltyId = formData.get("penaltyId") as string;
     const additionalEotDays = parseInt(formData.get("additionalEotDays") as string, 10) || 0;
     const eotJustification = (formData.get("eotJustification") as string)?.trim();
@@ -169,6 +174,8 @@ export async function grantExtensionOfTime(formData: FormData) {
 
 export async function deductPenaltyFromIPC(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const penaltyId = formData.get("penaltyId") as string;
     const deductedIpcRef = (formData.get("deductedIpcRef") as string)?.trim();
     const deductionDateStr = formData.get("deductionDate") as string;
@@ -216,6 +223,8 @@ export async function deductPenaltyFromIPC(formData: FormData) {
 
 export async function waiveDelayPenalty(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const penaltyId = formData.get("penaltyId") as string;
     const waivedReason = (formData.get("waivedReason") as string)?.trim();
 
@@ -262,6 +271,8 @@ export async function waiveDelayPenalty(formData: FormData) {
 
 export async function disputeDelayPenalty(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const penaltyId = formData.get("penaltyId") as string;
     const disputeNotes = (formData.get("disputeNotes") as string)?.trim();
 
@@ -306,6 +317,8 @@ export async function disputeDelayPenalty(formData: FormData) {
 
 export async function cancelDelayPenalty(penaltyId: string) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const existing = await prisma.subcontractorDelayPenalty.findUnique({
       where: { id: penaltyId },
     });
@@ -334,5 +347,49 @@ export async function cancelDelayPenalty(penaltyId: string) {
   } catch (error: any) {
     console.error("cancelDelayPenalty error:", error);
     return { success: false, error: error.message || "Failed to cancel penalty." };
+  }
+}
+
+export async function deleteDelayPenalty(penaltyId: string) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+
+    const existing = await prisma.subcontractorDelayPenalty.findUnique({
+      where: { id: penaltyId },
+      include: { subContractor: true },
+    });
+    if (!existing) {
+      return { success: false, error: "Delay penalty record not found." };
+    }
+
+    if (existing.status === "DEDUCTED_FROM_IPC") {
+      return {
+        success: false,
+        error: `Cannot delete liquidated damages record already deducted from IPC (${existing.deductedIpcRef || "IPC"}). Reverse the IPC deduction first.`,
+      };
+    }
+
+    await prisma.subcontractorDelayPenalty.delete({
+      where: { id: penaltyId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_PENALTY",
+        entity: "SubcontractorDelayPenalty",
+        entityId: penaltyId,
+        changes: {
+          penaltyRef: existing.penaltyRef,
+          subcontractor: existing.subContractor?.name,
+          assessedLdAmount: existing.assessedLdAmount.toString(),
+        },
+      },
+    });
+
+    revalidatePath("/contracts/penalties");
+    return { success: true };
+  } catch (error: any) {
+    console.error("deleteDelayPenalty error:", error);
+    return { success: false, error: error.message || "Failed to delete delay penalty." };
   }
 }

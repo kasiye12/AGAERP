@@ -27,6 +27,8 @@ import {
   Gavel,
   HelpCircle,
   BookOpen,
+  Eye,
+  Edit3,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
@@ -1172,6 +1174,341 @@ export function DeleteDisputeModal({
           >
             {isPending ? "Deleting..." : "Confirm Delete"}
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 5. VIEW DOSSIER MODAL
+// -------------------------------------------------------------
+export function ViewDisputeModal({
+  isOpen,
+  onClose,
+  dispute,
+  onEdit,
+  onPrint,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  dispute: DisputeAdjudicationData | null;
+  onEdit?: () => void;
+  onPrint?: () => void;
+}) {
+  if (!isOpen || !dispute) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-4xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
+        {/* Header */}
+        <div className="p-6 bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-500/20 rounded-2xl border border-amber-400/30">
+              <Gavel className="w-6 h-6 text-amber-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold font-mono tracking-tight text-amber-200">
+                  {dispute.disputeNo}
+                </h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/10 text-amber-100 border border-white/20">
+                  {dispute.formCode || "MODEL_DAB_01"}
+                </span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/10 text-slate-300 border border-white/10">
+                  {dispute.docRef}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 mt-0.5 font-medium line-clamp-1">
+                {dispute.title}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+              {dispute.status?.replace(/_/g, " ")}
+            </span>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-white/10 rounded-full text-slate-400 hover:text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto space-y-6 text-xs">
+          {/* 4 Financial & EOT KPIs */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                Claimed by Referral
+              </div>
+              <div className="text-base font-black font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {Number(dispute.claimedAmount || 0).toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-blue-600 dark:text-blue-400 mt-0.5 font-bold">
+                +{dispute.claimedEotDays || 0} Days EOT
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-emerald-800 dark:text-emerald-300">
+                DAB Awarded Decision
+              </div>
+              <div className="text-base font-black font-mono text-emerald-950 dark:text-emerald-100 mt-1">
+                {Number(dispute.awardedAmount || 0).toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-bold">
+                +{dispute.awardedEotDays || 0} Days EOT
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                Engineer Determination
+              </div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {Number(dispute.engineerDeterminationAmount || 0).toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                +{dispute.engineerDeterminationEot || 0} Days EOT
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300">
+                Adjudicator Daily Fee
+              </div>
+              <div className="text-base font-bold font-mono text-amber-950 dark:text-amber-100 mt-1">
+                {Number(dispute.adjudicatorFeePerDay || 0).toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-amber-700 dark:text-amber-400 mt-0.5 font-mono">
+                Interest: {Number(dispute.interestRate || 0)}% p.a.
+              </div>
+            </div>
+          </div>
+
+          {/* Dossier Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Left: Contract & Referral */}
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Contractual Baseline & Referral
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Prime Contract:</span>
+                <div className="font-bold text-slate-900 dark:text-slate-100">
+                  {dispute.contract?.title || "N/A"}
+                </div>
+                {dispute.contract?.contractNo && (
+                  <div className="text-[10px] text-slate-500 font-mono">
+                    {dispute.contract.contractNo}
+                  </div>
+                )}
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Project:</span>
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {dispute.project?.name || "N/A"}
+                </div>
+              </div>
+              {dispute.claim && (
+                <div>
+                  <span className="text-slate-500 text-[11px]">Preceding Claim:</span>
+                  <div className="font-mono font-bold text-purple-700 dark:text-purple-400">
+                    {dispute.claim.claimNo} • {dispute.claim.claimTitle}
+                  </div>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
+                <div>
+                  <span className="text-slate-500 text-[10px]">Dispute Type:</span>
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    {dispute.disputeType?.replace(/_/g, " ")}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px]">Referral Party:</span>
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    {dispute.referralParty}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px]">Referral Date:</span>
+                  <div className="font-medium text-slate-700 dark:text-slate-300">
+                    {formatDeterministicDate(dispute.referralDate)}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px]">Statutory 84-Day Deadline:</span>
+                  <div className="font-bold text-rose-600 dark:text-rose-400">
+                    {formatDeterministicDate(dispute.statutoryDeadline84)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Adjudication Board & Hearing */}
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Dispute Adjudication Board (DAB)
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Board Type:</span>
+                <div className="font-bold text-slate-900 dark:text-slate-100">
+                  {dispute.dabBoardType?.replace(/_/g, " ")}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Chairman / Sole Adjudicator:</span>
+                <div className="font-bold text-amber-900 dark:text-amber-200">
+                  {dispute.chairmanName}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="text-slate-500 text-[10px]">Contractor Appointee:</span>
+                  <div className="font-medium text-slate-800 dark:text-slate-200">
+                    {dispute.contractorMember || "Sole Adjudicator"}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px]">Employer Appointee:</span>
+                  <div className="font-medium text-slate-800 dark:text-slate-200">
+                    {dispute.employerMember || "Sole Adjudicator"}
+                  </div>
+                </div>
+              </div>
+              <div className="pt-1 border-t border-slate-200 dark:border-slate-700">
+                <span className="text-slate-500 text-[10px]">Hearing Schedule & Venue:</span>
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {dispute.hearingDate
+                    ? `${formatDeterministicDate(dispute.hearingDate)} at ${dispute.hearingLocation || "Site Office"}`
+                    : "Hearing Not Yet Convened"}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[10px]">DAB Decision Date:</span>
+                <div className="font-bold text-emerald-700 dark:text-emerald-400">
+                  {dispute.dabDecisionDate
+                    ? formatDeterministicDate(dispute.dabDecisionDate)
+                    : "Decision Pending Delivery"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Decision Summary */}
+          {dispute.dabDecisionSummary && (
+            <div className="p-4 bg-emerald-50/40 dark:bg-slate-800/60 rounded-2xl border border-emerald-200/60 dark:border-slate-700 space-y-1.5">
+              <div className="text-[10px] uppercase font-bold text-emerald-900 dark:text-emerald-300">
+                DAB Binding Written Decision Summary (FIDIC Cl. 20.4)
+              </div>
+              <p className="text-slate-800 dark:text-slate-200 text-xs leading-relaxed whitespace-pre-line">
+                {dispute.dabDecisionSummary}
+              </p>
+            </div>
+          )}
+
+          {/* Post-Decision Notice of Dissatisfaction & Arbitration */}
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+            <div className="text-[10px] uppercase font-bold text-slate-500">
+              Escalation & Arbitration Status (FIDIC Cl. 20.4–20.6)
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div>
+                <span className="text-slate-500 text-[10px]">NOD Lodged:</span>
+                <div className="font-bold">
+                  {dispute.nodSubmitted ? (
+                    <span className="text-rose-600 dark:text-rose-400">Yes (Dissatisfied)</span>
+                  ) : (
+                    <span className="text-slate-600 dark:text-slate-400">No (Accepted)</span>
+                  )}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[10px]">NOD Date & Party:</span>
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {dispute.nodDate ? `${formatDeterministicDate(dispute.nodDate)} (${dispute.nodParty})` : "N/A"}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[10px]">28-Day NOD Deadline:</span>
+                <div className="font-medium text-slate-700 dark:text-slate-300">
+                  {dispute.statutoryNodDeadline28
+                    ? formatDeterministicDate(dispute.statutoryNodDeadline28)
+                    : "N/A"}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[10px]">Amicable 56-Day Expiry:</span>
+                <div className="font-medium text-slate-700 dark:text-slate-300">
+                  {dispute.amicableSettlementExpiry
+                    ? formatDeterministicDate(dispute.amicableSettlementExpiry)
+                    : "N/A"}
+                </div>
+              </div>
+            </div>
+
+            {(dispute.arbitrationForum || Number(dispute.arbitrationAwardAmount) > 0) && (
+              <div className="p-3 bg-red-50/50 dark:bg-red-950/30 rounded-xl border border-red-200/50 dark:border-red-900/40 space-y-1">
+                <div className="font-bold text-red-900 dark:text-red-300 text-xs">
+                  Arbitration Proceedings ({dispute.arbitrationForum || "Arbitration Tribunal"})
+                </div>
+                <div className="text-[11px] text-slate-700 dark:text-slate-300 flex flex-wrap gap-4">
+                  <span>Tribunal: <strong>{dispute.arbitrationTribunal || "Ad-hoc"}</strong></span>
+                  <span>Award: <strong>{Number(dispute.arbitrationAwardAmount || 0).toLocaleString()} ETB</strong></span>
+                  <span>EOT: <strong>+{dispute.arbitrationAwardEotDays || 0} Days</strong></span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Digital Security Hash */}
+          {dispute.securityHash && (
+            <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-xl font-mono text-[10px] text-slate-500 flex items-center justify-between">
+              <span>Security Hash (SHA-256): {dispute.securityHash}</span>
+              <span className="text-emerald-600 font-bold">VERIFIED</span>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="text-[11px] text-slate-500">
+            FIDIC (1999) Clause 20 Adjudication Record
+          </div>
+          <div className="flex items-center gap-2">
+            {onPrint && (
+              <button
+                type="button"
+                onClick={onPrint}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:border-amber-700 flex items-center gap-1.5 transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print DAB-01
+              </button>
+            )}
+            {onEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 flex items-center gap-1.5 transition"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Update Decision
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2 text-xs font-bold rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 transition"
+            >
+              Close Dossier
+            </button>
+          </div>
         </div>
       </div>
     </div>

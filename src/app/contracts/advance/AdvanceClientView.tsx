@@ -22,6 +22,8 @@ import {
   ShieldAlert,
   Percent,
   Layers,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -29,6 +31,10 @@ import {
   RecordRecoveryModal,
   RegisterAdvanceGuaranteeModal,
   OfficialAdvanceRecoveryPrintModal,
+  ViewAdvanceAccountModal,
+  DeleteAdvanceAccountModal,
+  DeleteAmortizationRecoveryModal,
+  DeleteAdvanceGuaranteeModal,
   ADVANCE_STATUS_META,
 } from "./AdvanceModals";
 
@@ -59,6 +65,12 @@ export function AdvanceClientView({
   const [isRecordRecoveryOpen, setIsRecordRecoveryOpen] = useState(false);
   const [isRegisterBGOpen, setIsRegisterBGOpen] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
+
+  // View & Delete modals state
+  const [accountToView, setAccountToView] = useState<any>(null);
+  const [accountToDelete, setAccountToDelete] = useState<any>(null);
+  const [recoveryToDelete, setRecoveryToDelete] = useState<any>(null);
+  const [guaranteeToDelete, setGuaranteeToDelete] = useState<any>(null);
 
   // Selected records
   const [selectedRecovery, setSelectedRecovery] = useState<any>(recoveries[0] || null);
@@ -436,21 +448,37 @@ export function AdvanceClientView({
                             {statusMeta.label}
                           </span>
                         </td>
-                        <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
-                          {unamortized > 0 && (
+                        <td className="p-3.5 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
-                              onClick={() => setIsRecordRecoveryOpen(true)}
-                              className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition"
+                              onClick={() => setAccountToView(account)}
+                              title="View Advance Account Dossier"
+                              className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition"
                             >
-                              Deduct IPC
+                              <Eye className="w-3.5 h-3.5" />
                             </button>
-                          )}
-                          <button
-                            onClick={() => setIsRegisterBGOpen(true)}
-                            className="px-2 py-1 text-[11px] font-semibold text-purple-700 hover:bg-purple-50 rounded-lg transition"
-                          >
-                            Bond +
-                          </button>
+                            {unamortized > 0 && (
+                              <button
+                                onClick={() => setIsRecordRecoveryOpen(true)}
+                                className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg transition"
+                              >
+                                Deduct IPC
+                              </button>
+                            )}
+                            <button
+                              onClick={() => setIsRegisterBGOpen(true)}
+                              className="px-2 py-1 text-[11px] font-semibold text-purple-700 hover:bg-purple-50 rounded-lg transition"
+                            >
+                              Bond +
+                            </button>
+                            <button
+                              onClick={() => setAccountToDelete(account)}
+                              title="Delete Advance Account"
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -503,7 +531,7 @@ export function AdvanceClientView({
                     <th className="p-3.5 text-right">Recovery Deducted</th>
                     <th className="p-3.5 text-right">Prior vs Remaining</th>
                     <th className="p-3.5">Bank Reduction Ref</th>
-                    <th className="p-3.5 text-right">Action</th>
+                    <th className="p-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -556,16 +584,25 @@ export function AdvanceClientView({
                         )}
                       </td>
                       <td className="p-3.5 text-right">
-                        <button
-                          onClick={() => {
-                            setSelectedRecovery(rec);
-                            setIsPrintOpen(true);
-                          }}
-                          className="px-3 py-1.5 text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg shadow-sm transition flex items-center gap-1.5 ml-auto"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          Print OF-055
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => {
+                              setSelectedRecovery(rec);
+                              setIsPrintOpen(true);
+                            }}
+                            className="px-3 py-1.5 text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg shadow-sm transition flex items-center gap-1.5"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            Print OF-055
+                          </button>
+                          <button
+                            onClick={() => setRecoveryToDelete(rec)}
+                            title="Delete Amortization Recovery"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -611,17 +648,26 @@ export function AdvanceClientView({
                         <p className="text-[11px] text-slate-500">{bg.issuingBank}</p>
                       </div>
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
-                        isDischarged
-                          ? "bg-slate-100 text-slate-600 border-slate-200"
-                          : bg.status === "REDUCED"
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : "bg-purple-50 text-purple-700 border-purple-200"
-                      }`}
-                    >
-                      {bg.status}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                          isDischarged
+                            ? "bg-slate-100 text-slate-600 border-slate-200"
+                            : bg.status === "REDUCED"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-purple-50 text-purple-700 border-purple-200"
+                        }`}
+                      >
+                        {bg.status}
+                      </span>
+                      <button
+                        onClick={() => setGuaranteeToDelete(bg)}
+                        title="Delete Bank Guarantee"
+                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="text-xs space-y-1">
@@ -794,6 +840,30 @@ export function AdvanceClientView({
           recovery={selectedRecovery}
         />
       )}
+
+      <ViewAdvanceAccountModal
+        isOpen={!!accountToView}
+        onClose={() => setAccountToView(null)}
+        account={accountToView}
+      />
+
+      <DeleteAdvanceAccountModal
+        isOpen={!!accountToDelete}
+        onClose={() => setAccountToDelete(null)}
+        account={accountToDelete}
+      />
+
+      <DeleteAmortizationRecoveryModal
+        isOpen={!!recoveryToDelete}
+        onClose={() => setRecoveryToDelete(null)}
+        recovery={recoveryToDelete}
+      />
+
+      <DeleteAdvanceGuaranteeModal
+        isOpen={!!guaranteeToDelete}
+        onClose={() => setGuaranteeToDelete(null)}
+        guarantee={guaranteeToDelete}
+      />
     </div>
   );
 }

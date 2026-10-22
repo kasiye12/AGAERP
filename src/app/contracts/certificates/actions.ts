@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { requireModulePermission } from "@/lib/permissions";
 
 /**
  * Generate sequential Payment Voucher Number: PV-YYYY-XXXX
@@ -45,6 +46,7 @@ export async function getNextIpcNumber(subContractorId: string): Promise<string>
  */
 export async function createSubcontractorIpc(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const subContractorId = (formData.get("subContractorId") as string)?.trim();
     let certificateNo = (formData.get("certificateNo") as string)?.trim();
     const description = (formData.get("description") as string)?.trim();
@@ -259,6 +261,7 @@ export async function createSubcontractorIpc(formData: FormData) {
  */
 export async function updateIpcStatus(id: string, newStatus: string) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
     const cert = await prisma.paymentCertificate.findUnique({
       where: { id },
       include: { subContractor: true },
@@ -364,6 +367,7 @@ export async function updateIpcStatus(id: string, newStatus: string) {
  */
 export async function deleteIpc(id: string) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
     const cert = await prisma.paymentCertificate.findUnique({
       where: { id },
     });

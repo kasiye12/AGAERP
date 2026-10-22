@@ -24,6 +24,7 @@ import {
   Scale,
   Percent,
   Lock,
+  Eye,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
@@ -1390,6 +1391,335 @@ export function DeleteFinalPaymentModal({
           >
             {isPending ? "Deleting..." : "Confirm Delete"}
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 5. VIEW FINAL PAYMENT CERTIFICATE DOSSIER MODAL (MODEL FPC-02)
+// -------------------------------------------------------------
+export function ViewFinalPaymentModal({
+  certificate,
+  isOpen,
+  onClose,
+  onPrint,
+}: {
+  certificate: FinalPaymentCertificateData | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onPrint?: () => void;
+}) {
+  if (!isOpen || !certificate) return null;
+
+  const grossSum = Number(certificate.finalGrossContractSum || 0);
+  const prevIpc = Number(certificate.previousInterimPayments || 0);
+  const totalDeductions = Number(certificate.totalDeductionsCredits || 0);
+  const balanceDue = Number(certificate.finalBalanceDue || 0);
+
+  const execWorks = Number(certificate.executedWorksValuation || 0);
+  const variations = Number(certificate.approvedVariationsValuation || 0);
+  const priceAdj = Number(certificate.priceAdjustmentValuation || 0);
+  const claims = Number(certificate.approvedClaimsValuation || 0);
+
+  const retTotal = Number(certificate.totalRetentionWithheld || 0);
+  const retToc = Number(certificate.retentionReleasedAtTOC || 0);
+  const retFpc = Number(certificate.retentionReleasedAtFPC || 0);
+  const advRec = Number(certificate.advancePaymentRecovered || 0);
+  const ld = Number(certificate.liquidatedDamagesDeduction || 0);
+  const contra = Number(certificate.contraChargesDeduction || 0);
+  const vat = Number(certificate.vatAmount || 0);
+  const wht = Number(certificate.withholdingTaxDeduction || 0);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400">
+              <Award className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Final Payment Certificate Dossier
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                  {certificate.formCode || "MODEL FPC-02"}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+                  {certificate.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-mono mt-0.5">
+                Ref: {certificate.certificateNo} • Doc Code: {certificate.docRef || "OF/TNT/CON/072"} • FIDIC Cl. 14.13
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 space-y-6 max-h-[78vh] overflow-y-auto">
+          {/* 4 Financial KPI Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+              <span className="text-[11px] font-medium text-slate-500">Final Gross Contract Sum</span>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-0.5">
+                ETB {grossSum.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
+              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">Previous Interim IPCs</span>
+              <div className="text-base font-bold font-mono text-amber-700 dark:text-amber-400 mt-0.5">
+                ETB {prevIpc.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800">
+              <span className="text-[11px] font-medium text-purple-700 dark:text-purple-400">Total Deductions</span>
+              <div className="text-base font-bold font-mono text-purple-700 dark:text-purple-400 mt-0.5">
+                ETB {totalDeductions.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800">
+              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                Final Net Balance Due ({certificate.balancePayableTo === "EMPLOYER_TO_CONTRACTOR" ? "PAYABLE" : "RECOVERABLE"})
+              </span>
+              <div className="text-base font-bold font-mono text-emerald-700 dark:text-emerald-400 mt-0.5">
+                ETB {balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+          </div>
+
+          {/* Contract & Scope Details */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 space-y-3">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Contract & Statement Identification
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div>
+                <span className="text-slate-500 block">Prime Contract:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {certificate.contract?.title || certificate.contract?.contractNo || "Prime Infrastructure Contract"}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Employer / Client:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {certificate.contract?.clientName || "Ministry / Regional Infrastructure Bureau"}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Draft Final Statement Ref (Cl. 14.11):</span>
+                <span className="font-semibold font-mono text-slate-900 dark:text-white">
+                  {certificate.statementRef || "STATEMENT-FINAL-SETTLEMENT"}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Preceding Certificates:</span>
+                <span className="font-semibold font-mono text-slate-900 dark:text-white">
+                  TOC: {certificate.takingOverCertNo || "—"} • FPC/DLC: {certificate.performanceCertNo || "—"}
+                </span>
+              </div>
+              <div className="md:col-span-2">
+                <span className="text-slate-500 block">Scope of Works:</span>
+                <p className="mt-1 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 leading-relaxed">
+                  {certificate.contractScope}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Additive Valuation & Deductions Reconciliation */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 space-y-3">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Final Account Reconciliation Recapitulation (FIDIC Cl. 14.11 & 14.13)
+            </h3>
+            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+              <table className="w-full text-xs">
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-700 font-mono">
+                  <tr className="bg-slate-50/50 dark:bg-slate-800/30">
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">1. Executed Works Final Measurement</td>
+                    <td className="py-2 px-3 text-right font-semibold text-slate-900 dark:text-white">
+                      ETB {execWorks.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">2. Approved Variations (Cl. 13.3)</td>
+                    <td className="py-2 px-3 text-right font-semibold text-blue-600 dark:text-blue-400">
+                      +ETB {variations.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">3. Price Adjustment / Escalation (Cl. 13.8)</td>
+                    <td className="py-2 px-3 text-right font-semibold text-blue-600 dark:text-blue-400">
+                      +ETB {priceAdj.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">4. Approved Claims Determination (Cl. 20.1)</td>
+                    <td className="py-2 px-3 text-right font-semibold text-blue-600 dark:text-blue-400">
+                      +ETB {claims.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr className="bg-slate-100/70 dark:bg-slate-800/60 font-bold">
+                    <td className="py-2 px-3 text-slate-800 dark:text-slate-200 font-sans">FINAL GROSS CONTRACT SUM (1 + 2 + 3 + 4)</td>
+                    <td className="py-2 px-3 text-right text-slate-900 dark:text-white">
+                      ETB {grossSum.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">5. Less: Cumulative Previous Interim Certificates (IPCs)</td>
+                    <td className="py-2 px-3 text-right font-semibold text-red-600 dark:text-red-400">
+                      -ETB {prevIpc.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">6. Add: Net Retention Due in Final (Total Withheld ETB {retTotal.toLocaleString()} - Released TOC ETB {retToc.toLocaleString()} - Released FPC ETB {retFpc.toLocaleString()})</td>
+                    <td className="py-2 px-3 text-right font-semibold text-purple-600 dark:text-purple-400">
+                      +ETB {Number(certificate.netRetentionDueInFinal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">7. Less: Advance Mobilization Recovery</td>
+                    <td className="py-2 px-3 text-right font-semibold text-red-600 dark:text-red-400">
+                      -ETB {advRec.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">8. Less: Liquidated Damages / Penalties</td>
+                    <td className="py-2 px-3 text-right font-semibold text-slate-600 dark:text-slate-400">
+                      -ETB {ld.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">9. Less: Subcontractor / Material Contra-charges</td>
+                    <td className="py-2 px-3 text-right font-semibold text-slate-600 dark:text-slate-400">
+                      -ETB {contra.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 text-slate-600 dark:text-slate-400 font-sans">10. Statutory Taxes: VAT (+ETB {vat.toLocaleString()}) / WHT (-ETB {wht.toLocaleString()})</td>
+                    <td className="py-2 px-3 text-right font-semibold text-slate-700 dark:text-slate-300">
+                      ETB {(vat - wht).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                  <tr className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 font-extrabold text-sm">
+                    <td className="py-3 px-3 font-sans">FINAL BALANCE DUE ({certificate.balancePayableTo})</td>
+                    <td className="py-3 px-3 text-right">
+                      ETB {balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Deed of Discharge */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 space-y-3">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              FIDIC Clause 14.12 Written Discharge Status
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div>
+                <span className="text-slate-500 block">Discharge Deed Executed:</span>
+                <span className={`inline-flex items-center gap-1 font-semibold ${certificate.dischargeSigned ? "text-emerald-700" : "text-amber-700"}`}>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {certificate.dischargeSigned ? "Executed & Sealed" : "Pending Signature"}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Execution Date:</span>
+                <span className="font-semibold font-mono text-slate-900 dark:text-white">
+                  {formatDeterministicDate(certificate.dischargeDate)}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Discharge Reference:</span>
+                <span className="font-semibold font-mono text-slate-900 dark:text-white">
+                  {certificate.dischargeRef || "DOD/TNT/FINAL-RELEASE"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Joint Committee Representatives */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 space-y-3">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Joint Commercial Endorsements
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Contractor PM</span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 mt-1 block">
+                  {certificate.contractorRepresentative || "Eng. Dawit Tadesse"}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Supervising Consultant</span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 mt-1 block">
+                  {certificate.supervisingConsultant || "Eng. Fikru Haile"}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Employer Representative</span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 mt-1 block">
+                  {certificate.employerRepresentative || "Ato Getachew Molla"}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Auditor Representative</span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 mt-1 block">
+                  {certificate.auditorRepresentative || "Audit General"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Cryptographic Document Security Seal */}
+          {certificate.securityHash && (
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <DocumentSecuritySeal
+                documentRef={certificate.certificateNo}
+                documentType={certificate.formCode || "MODEL_FPC_02"}
+                issueDate={certificate.certificationDate}
+                securityHash={certificate.securityHash}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700">
+          <div className="text-xs text-slate-500 font-mono">
+            Audit ID: {certificate.id}
+          </div>
+          <div className="flex items-center gap-2">
+            {onPrint && (
+              <button
+                type="button"
+                onClick={onPrint}
+                className="px-4 py-2 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print FPC-02
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

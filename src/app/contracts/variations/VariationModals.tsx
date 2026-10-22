@@ -16,15 +16,17 @@ import {
   Calendar,
   Layers,
   Sparkles,
-  Award,
   Trash2,
   Check,
+  Edit,
+  Eye,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import {
   createSubcontractorVariationOrder,
+  updateSubcontractorVariationOrder,
   updateVariationStatus,
   deleteVariationOrder,
 } from "./actions";
@@ -822,6 +824,241 @@ export function DeleteVariationModal({
             {loading ? "Deleting..." : "Confirm Delete"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ========================================================
+// 4. EDIT VARIATION ORDER MODAL
+// ========================================================
+export function EditVariationOrderModal({
+  variation,
+  isOpen,
+  onClose,
+}: {
+  variation: any;
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const [variationType, setVariationType] = useState<string>(variation?.variationType || "ADDITION");
+  const [quantity, setQuantity] = useState<number>(Number(variation?.quantity) || 1);
+  const [unitRate, setUnitRate] = useState<number>(Number(variation?.unitRate) || 0);
+  const [eotDays, setEotDays] = useState<number>(variation?.eotDays || 0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !variation) return null;
+
+  const baseContractSum = Number(variation.baseContractSum || 0);
+  const priorVoSum = Number(variation.previousVoSum || 0);
+  const multiplier = variationType === "OMISSION" ? -1 : 1;
+  const thisVoAmount = quantity * unitRate * multiplier;
+  const newRevisedSum = baseContractSum + priorVoSum + thisVoAmount;
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    const res = await updateSubcontractorVariationOrder(variation.id, formData);
+    setLoading(false);
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.message || "Failed to update variation order.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h3 className="font-bold text-slate-900 dark:text-white text-base">
+              Edit Subcontract Variation Order
+            </h3>
+            <p className="text-xs text-slate-500 font-mono">
+              {variation.voNumber} • {variation.subContractor?.name || "Subcontractor"}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 text-red-600 rounded-xl text-xs font-semibold">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Variation Title / Engineering Scope *
+            </label>
+            <input
+              type="text"
+              name="title"
+              defaultValue={variation.title}
+              required
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Variation Type
+              </label>
+              <select
+                name="variationType"
+                value={variationType}
+                onChange={(e) => setVariationType(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                <option value="ADDITION">Addition (ተጨማሪ ስራ)</option>
+                <option value="OMISSION">Omission (የቀነሰ ስራ)</option>
+                <option value="SUBSTITUTION">Substitution (የተተካ ስራ)</option>
+                <option value="PRICE_ESCALATION">Price Escalation (የዋጋ ማስተካከያ)</option>
+                <option value="DAYWORK">Daywork Rate (የቀን ስራ)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                BOQ Item Reference #
+              </label>
+              <input
+                type="text"
+                name="boqItemRef"
+                defaultValue={variation.boqItemRef || ""}
+                placeholder="e.g. BOQ Item 4.2.1"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Quantity
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                name="quantity"
+                value={quantity}
+                onChange={(e) => setQuantity(parseFloat(e.target.value) || 0)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Unit (e.g. M3, TON)
+              </label>
+              <input
+                type="text"
+                name="unit"
+                defaultValue={variation.unit || "LS"}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Unit Rate (ETB)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                name="unitRate"
+                value={unitRate}
+                onChange={(e) => setUnitRate(parseFloat(e.target.value) || 0)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Extension of Time (EoT Days)
+              </label>
+              <input
+                type="number"
+                name="eotDays"
+                value={eotDays}
+                onChange={(e) => setEotDays(parseInt(e.target.value, 10) || 0)}
+                min="0"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Site Instruction Ref
+              </label>
+              <input
+                type="text"
+                name="siteInstructionRef"
+                defaultValue={variation.siteInstructionRef || ""}
+                placeholder="e.g. SI/TNT/BR/014"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Scope Description & Technical Justification
+            </label>
+            <textarea
+              name="description"
+              rows={2}
+              defaultValue={variation.description}
+              required
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          {/* Financial Calculation Banner */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 font-mono text-xs">
+            <div className="flex justify-between text-slate-500">
+              <span>This VO Net Impact:</span>
+              <span className={thisVoAmount >= 0 ? "text-emerald-600 font-bold" : "text-rose-600 font-bold"}>
+                {thisVoAmount >= 0 ? "+" : ""}ETB {thisVoAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+            <div className="flex justify-between font-bold text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-700">
+              <span>Revised Subcontract Total:</span>
+              <span>ETB {newRevisedSum.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md disabled:opacity-50"
+            >
+              {loading ? "Saving Changes..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

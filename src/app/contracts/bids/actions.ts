@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreateBidProposalSchema,
@@ -10,6 +11,11 @@ import {
 
 export async function createBidProposal(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(CreateBidProposalSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -70,7 +76,7 @@ export async function createBidProposal(formData: FormData): Promise<{ success: 
     });
 
     revalidatePath("/contracts/bids");
-    return { success: true };
+    return { success: true, message: `Bid proposal ${bidCode} created successfully.` };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to create bid proposal." };
   }
@@ -78,10 +84,15 @@ export async function createBidProposal(formData: FormData): Promise<{ success: 
 
 export async function updateBidStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const bidId = (formData.get("bidId") as string)?.trim();
     const status = (formData.get("status") as string)?.trim();
 
-    const validStatuses = ["PREPARATION", "SUBMITTED", "UNDER_EVALUATION", "AWARDED", "LOST", "CANCELLED"];
+    const validStatuses = ["PREPARATION", "SUBMITTED", "UNDER_EVALUATION", "AWARDED", "LOST", "CANCELLED", "WON"];
     if (!bidId || !status || !validStatuses.includes(status)) {
       return { success: false, message: `Valid bid ID and status (${validStatuses.join(", ")}) are required.` };
     }
@@ -106,7 +117,7 @@ export async function updateBidStatus(formData: FormData): Promise<{ success: bo
     });
 
     revalidatePath("/contracts/bids");
-    return { success: true };
+    return { success: true, message: `Bid ${bid.bidCode} updated to ${status}.` };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to update bid status." };
   }
@@ -114,6 +125,11 @@ export async function updateBidStatus(formData: FormData): Promise<{ success: bo
 
 export async function toggleBidMilestone(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const bidId = (formData.get("bidId") as string)?.trim();
     const field = (formData.get("field") as string)?.trim();
     const value = formData.get("value") === "true";
@@ -158,6 +174,11 @@ export async function toggleBidMilestone(formData: FormData): Promise<{ success:
 
 export async function updateBidProposal(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(UpdateBidProposalSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -210,8 +231,61 @@ export async function updateBidProposal(formData: FormData): Promise<{ success: 
     });
 
     revalidatePath("/contracts/bids");
-    return { success: true };
+    return { success: true, message: `Bid ${bid.bidCode} updated successfully.` };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to update bid proposal." };
+  }
+}
+
+export async function deleteBidProposal(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Bid Proposal ID is required." };
+    }
+
+    const bid = await prisma.bidProposal.findUnique({
+      where: { id },
+    });
+
+    if (!bid) {
+      return { success: false, message: "Bid proposal record not found." };
+    }
+
+    if (bid.status === "WON" || bid.status === "AWARDED") {
+      return {
+        success: false,
+        message: `Cannot delete tender bid ${bid.bidCode}: It has already been marked as WON / AWARDED. Cancel or archive the record instead.`,
+      };
+    }
+
+    await prisma.bidProposal.delete({ where: { id } });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_BID_PROPOSAL",
+        entity: "BidProposal",
+        entityId: id,
+        changes: {
+          bidCode: bid.bidCode,
+          projectName: bid.projectName,
+          clientName: bid.clientName,
+          boqAmount: bid.boqAmount ? Number(bid.boqAmount) : null,
+          status: bid.status,
+        },
+      },
+    });
+
+    revalidatePath("/contracts/bids");
+    return { success: true, message: `Bid proposal ${bid.bidCode} deleted successfully.` };
+  } catch (error: any) {
+    console.error("Error deleting bid proposal:", error);
+    return { success: false, message: error?.message || "Failed to delete bid proposal." };
   }
 }

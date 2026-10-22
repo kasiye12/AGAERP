@@ -9,6 +9,7 @@ import {
   CreatePerformanceCertificateSchema,
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+import { requireModulePermission } from "@/lib/permissions";
 
 /**
  * Generate sequential Performance Certificate Number: FPC-YYYY-XXXX
@@ -47,6 +48,7 @@ export async function createPerformanceCertificate(formData: FormData) {
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required to issue Performance Certificate." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
 
     const vResult = validateFormData(CreatePerformanceCertificateSchema, formData);
     if (!vResult.success) {
@@ -196,6 +198,7 @@ export async function updatePerformanceCertificateStatus(
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
 
     const existing = await prisma.performanceCertificate.findUnique({
       where: { id },
@@ -259,6 +262,7 @@ export async function deletePerformanceCertificate(id: string) {
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
 
     const cert = await prisma.performanceCertificate.findUnique({
       where: { id },

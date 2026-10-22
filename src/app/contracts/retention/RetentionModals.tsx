@@ -16,6 +16,9 @@ import {
   CreditCard,
   FileText,
   Landmark,
+  Trash2,
+  Eye,
+  ShieldAlert,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -25,6 +28,9 @@ import {
   issueRetentionReleaseCertificate,
   registerBankGuarantee,
   transitionDLPStatus,
+  deleteRetentionAccount,
+  deleteRetentionReleaseCertificate,
+  deleteRetentionBankGuarantee,
 } from "./actions";
 
 // Release type metadata
@@ -1132,6 +1138,428 @@ export function OfficialRetentionReleasePrintModal({
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 6. VIEW RETENTION ACCOUNT DOSSIER (360°)
+// ==========================================
+export function ViewRetentionAccountModal({
+  isOpen,
+  onClose,
+  account,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  account: any;
+}) {
+  if (!isOpen || !account) return null;
+
+  const sum = Number(account.subcontractSum || 0);
+  const ceiling = Number(account.retentionCeiling || 0);
+  const withheld = Number(account.totalWithheld || 0);
+  const released = Number(account.totalReleased || 0);
+  const balance = Number(account.currentBalance || 0);
+  const bgSecured = Number(account.bankGuaranteeSecured || 0);
+  const rate = Number(account.retentionRate || 5);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="px-6 py-5 bg-gradient-to-r from-slate-900 via-slate-850 to-blue-950 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-blue-500/20 border border-blue-400/30 rounded-2xl">
+              <ShieldCheck className="w-6 h-6 text-blue-400" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold text-blue-300">
+                  {account.accountNo}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    account.status === "FULLY_RELEASED"
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                      : account.status === "BG_SUBSTITUTED"
+                      ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                      : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                  }`}
+                >
+                  {account.status}
+                </span>
+              </div>
+              <h2 className="text-lg font-black tracking-tight text-white">
+                {account.subContractor?.name || "Subcontractor"}
+              </h2>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto space-y-6">
+          {/* Subcontractor & Project Context */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 text-xs">
+            <div>
+              <span className="text-slate-400 uppercase font-semibold text-[10px]">Project Site</span>
+              <p className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-0.5">
+                {account.project?.name || "N/A"}
+              </p>
+              <p className="text-[11px] text-slate-500">{account.project?.code}</p>
+            </div>
+            <div>
+              <span className="text-slate-400 uppercase font-semibold text-[10px]">Trade Specialty</span>
+              <p className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-0.5">
+                {account.subContractor?.trade || "General Trade"}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                TIN: {account.subContractor?.tinNumber || "N/A"} | VAT: {account.subContractor?.vatNumber || "N/A"}
+              </p>
+            </div>
+          </div>
+
+          {/* 4 Financial KPIs */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800">
+              <span className="text-[10px] text-slate-500 font-semibold uppercase">Subcontract Sum</span>
+              <p className="text-sm font-mono font-black text-slate-900 dark:text-white mt-1">
+                {sum.toLocaleString()} ETB
+              </p>
+              <span className="text-[10px] text-slate-400">Base contract value</span>
+            </div>
+            <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 rounded-2xl border border-blue-100 dark:border-blue-900/40">
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
+                Ceiling ({rate}%)
+              </span>
+              <p className="text-sm font-mono font-black text-blue-900 dark:text-blue-300 mt-1">
+                {ceiling.toLocaleString()} ETB
+              </p>
+              <span className="text-[10px] text-blue-500">FIDIC Clause 14.9</span>
+            </div>
+            <div className="p-3.5 bg-amber-50/50 dark:bg-amber-950/20 rounded-2xl border border-amber-100 dark:border-amber-900/40">
+              <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold uppercase">
+                Total Withheld
+              </span>
+              <p className="text-sm font-mono font-black text-amber-900 dark:text-amber-300 mt-1">
+                {withheld.toLocaleString()} ETB
+              </p>
+              <span className="text-[10px] text-amber-500">IPC deductions</span>
+            </div>
+            <div className="p-3.5 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-2xl border border-emerald-100 dark:border-emerald-900/40">
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase">
+                Current Escrow
+              </span>
+              <p className="text-sm font-mono font-black text-emerald-900 dark:text-emerald-300 mt-1">
+                {balance.toLocaleString()} ETB
+              </p>
+              <span className="text-[10px] text-emerald-600 font-semibold">Active holding</span>
+            </div>
+          </div>
+
+          {/* Secondary Financial breakdown: Released & BG */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500">Total Disbursed Back:</span>
+                <span className="font-mono font-bold text-emerald-700">{released.toLocaleString()} ETB</span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-500">Bank Guarantee Substituted:</span>
+                <span className="font-mono font-bold text-purple-700">{bgSecured.toLocaleString()} ETB</span>
+              </div>
+              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden mt-2">
+                <div
+                  className="bg-emerald-500 h-2 rounded-full"
+                  style={{ width: `${ceiling > 0 ? Math.min(100, (withheld / ceiling) * 100) : 0}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+                <span>Withholding Progress</span>
+                <span>{ceiling > 0 ? ((withheld / ceiling) * 100).toFixed(1) : 0}% of ceiling</span>
+              </div>
+            </div>
+
+            {/* DLP Information */}
+            <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Defects Liability Duration:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  {account.dlpDurationMonths || 12} Months
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">DLP Warranty Status:</span>
+                <span className="font-bold text-blue-600">
+                  {account.dlpStatus || "ACTIVE_WORKS"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Warranty Commencement:</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300">
+                  {account.dlpStartDate ? formatDeterministicDate(account.dlpStartDate) : "Pending TOC"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Warranty Expiration:</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300">
+                  {account.dlpEndDate ? formatDeterministicDate(account.dlpEndDate) : "Pending TOC"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-5 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition"
+          >
+            Close Dossier
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 7. DELETE RETENTION ACCOUNT MODAL
+// ==========================================
+export function DeleteRetentionAccountModal({
+  isOpen,
+  onClose,
+  account,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  account: any;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !account) return null;
+
+  const hasWithholdings = Number(account.totalWithheld || 0) > 0;
+
+  async function handleDelete() {
+    setLoading(true);
+    setError(null);
+    const res = await deleteRetentionAccount(account.id);
+    setLoading(false);
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.error || "Failed to delete retention account.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-rose-600">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/60 rounded-xl">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="font-bold text-slate-900 dark:text-white">Delete Retention Escrow Account</h3>
+            <p className="text-xs text-slate-500 font-mono">{account.accountNo}</p>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Are you sure you want to delete retention escrow account <strong className="text-slate-800 dark:text-slate-200">{account.accountNo}</strong> for <strong className="text-slate-800 dark:text-slate-200">{account.subContractor?.name}</strong>?
+        </p>
+
+        {hasWithholdings && (
+          <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl text-xs text-amber-800 dark:text-amber-300">
+            <strong>Warning:</strong> This account has {Number(account.totalWithheld).toLocaleString()} ETB in recorded withholdings. Accounts with active withholdings or certificates cannot be deleted.
+          </div>
+        )}
+
+        {error && (
+          <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-xl text-xs font-semibold">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={loading || hasWithholdings}
+            className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50"
+          >
+            {loading ? "Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 8. DELETE RELEASE CERTIFICATE MODAL
+// ==========================================
+export function DeleteRetentionCertificateModal({
+  isOpen,
+  onClose,
+  certificate,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  certificate: any;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !certificate) return null;
+
+  async function handleDelete() {
+    setLoading(true);
+    setError(null);
+    const res = await deleteRetentionReleaseCertificate(certificate.id);
+    setLoading(false);
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.error || "Failed to delete release certificate.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-rose-600">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/60 rounded-xl">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="font-bold text-slate-900 dark:text-white">Delete Release Certificate</h3>
+            <p className="text-xs text-slate-500 font-mono">{certificate.releaseCertNo}</p>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Are you sure you want to delete certificate <strong className="text-slate-800 dark:text-slate-200">{certificate.releaseCertNo}</strong> for <strong className="text-slate-800 dark:text-slate-200">{Number(certificate.amountReleased).toLocaleString()} ETB</strong>?
+        </p>
+
+        <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl text-xs text-amber-800 dark:text-amber-300">
+          <strong>Notice:</strong> Deleting this certificate will revert the released sum back into the escrow holding balance and delete any linked payment voucher.
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-xl text-xs font-semibold">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={loading}
+            className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50"
+          >
+            {loading ? "Reverting & Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 9. DELETE RETENTION GUARANTEE MODAL
+// ==========================================
+export function DeleteRetentionGuaranteeModal({
+  isOpen,
+  onClose,
+  guarantee,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  guarantee: any;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !guarantee) return null;
+
+  async function handleDelete() {
+    setLoading(true);
+    setError(null);
+    const res = await deleteRetentionBankGuarantee(guarantee.id);
+    setLoading(false);
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.error || "Failed to delete bank guarantee.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-rose-600">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/60 rounded-xl">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="font-bold text-slate-900 dark:text-white">Delete Bank Guarantee Bond</h3>
+            <p className="text-xs text-slate-500 font-mono">{guarantee.guaranteeNo}</p>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Are you sure you want to delete bank guarantee <strong className="text-slate-800 dark:text-slate-200">{guarantee.guaranteeNo}</strong> from <strong className="text-slate-800 dark:text-slate-200">{guarantee.issuingBank}</strong> for <strong className="text-slate-800 dark:text-slate-200">{Number(guarantee.guaranteeAmount).toLocaleString()} ETB</strong>?
+        </p>
+
+        {error && (
+          <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-xl text-xs font-semibold">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={loading}
+            className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50"
+          >
+            {loading ? "Deleting..." : "Confirm Delete"}
+          </button>
         </div>
       </div>
     </div>

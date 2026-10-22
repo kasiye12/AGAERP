@@ -10,6 +10,7 @@ import {
   CreateSnagItemSchema,
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+import { requireModulePermission } from "@/lib/permissions";
 
 /**
  * Generate sequential Taking-Over Certificate Number: TOC-YYYY-XXXX
@@ -51,6 +52,7 @@ export async function createTakingOverCertificate(
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required to issue Taking-Over Certificate." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
 
     const vResult = validateFormData(CreateTakingOverCertificateSchema, formData);
     if (!vResult.success) {
@@ -185,6 +187,7 @@ export async function updateTakingOverStatus(
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
 
     const cert = await prisma.takingOverCertificate.findUnique({
       where: { id },
@@ -245,6 +248,7 @@ export async function addSnagItem(formData: FormData) {
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
 
     const vResult = validateFormData(CreateSnagItemSchema, formData);
     if (!vResult.success) {
@@ -296,6 +300,7 @@ export async function resolveSnagItem(
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
 
     const existing = await prisma.snagListItem.findUnique({
       where: { id: snagId },
@@ -325,6 +330,36 @@ export async function resolveSnagItem(
 }
 
 /**
+ * Delete a Snag / Punch List item
+ */
+export async function deleteSnagItem(snagId: string) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required." };
+    }
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+
+    const existing = await prisma.snagListItem.findUnique({
+      where: { id: snagId },
+    });
+    if (!existing) {
+      return { success: false, error: "Snag list item not found." };
+    }
+
+    await prisma.snagListItem.delete({
+      where: { id: snagId },
+    });
+
+    revalidatePath("/contracts/taking-over");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting snag item:", error);
+    return { success: false, error: error?.message || "Failed to delete snag item." };
+  }
+}
+
+/**
  * Delete a Taking-Over Certificate (blocked if already completed)
  */
 export async function deleteTakingOverCertificate(id: string) {
@@ -333,6 +368,7 @@ export async function deleteTakingOverCertificate(id: string) {
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
 
     const cert = await prisma.takingOverCertificate.findUnique({
       where: { id },

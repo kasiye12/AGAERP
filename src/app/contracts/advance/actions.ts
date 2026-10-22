@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextRecoveryNumber() {
   try {
@@ -49,6 +50,7 @@ export async function createAdvanceAccount(formData: {
   notes?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const sub = await prisma.subContractor.findUnique({
       where: { id: formData.subContractorId },
     });
@@ -120,6 +122,7 @@ export async function recordAmortizationRecovery(formData: {
   remarks?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const account = await prisma.subcontractorAdvanceAccount.findUnique({
       where: { id: formData.advanceAccountId },
       include: {
@@ -247,6 +250,7 @@ export async function registerAdvanceGuarantee(formData: {
   notes?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const account = await prisma.subcontractorAdvanceAccount.findUnique({
       where: { id: formData.advanceAccountId },
       include: { subContractor: true },
@@ -305,6 +309,7 @@ export async function issueGuaranteeReductionCertificate(formData: {
   notes?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
     const guarantee = await prisma.advanceBankGuarantee.findUnique({
       where: { id: formData.guaranteeId },
       include: { advanceAccount: { include: { subContractor: true } } },
@@ -356,5 +361,165 @@ export async function issueGuaranteeReductionCertificate(formData: {
   } catch (error: any) {
     console.error("Error issuing guarantee reduction certificate:", error);
     return { success: false, error: error.message || "Failed to issue reduction certificate." };
+  }
+}
+
+export async function deleteAdvanceAccount(id: string) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const account = await prisma.subcontractorAdvanceAccount.findUnique({
+      where: { id },
+      include: {
+        recoveries: true,
+        bankGuarantees: true,
+      },
+    });
+
+    if (!account) {
+      return { success: false, error: "Advance account not found." };
+    }
+
+    if (Number(account.cumulativeAmortized) > 0 || account.recoveries.length > 0 || account.bankGuarantees.length > 0) {
+      return {
+        success: false,
+        error: "Cannot delete advance account with recorded amortization recoveries or active bank guarantees.",
+      };
+    }
+
+    await prisma.subcontractorAdvanceAccount.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "SubcontractorAdvanceAccount",
+        entityId: id,
+        changes: {
+          summary: `Deleted advance account ${account.advanceAccountNo}.`,
+        },
+      },
+    });
+
+    revalidatePath("/contracts/advance");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting advance account:", error);
+    return { success: false, error: error.message || "Failed to delete advance account." };
+  }
+}
+
+export async function deleteAmortizationRecovery(id: string) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const rec = await prisma.advanceAmortizationRecovery.findUnique({
+      where: { id },
+      include: {
+        advanceAccount: {
+          include: { bankGuarantees: true },
+        },
+      },
+    });
+
+    if (!rec) {
+      return { success: false, error: "Amortization recovery record not found." };
+    }
+
+    const recAmount = Number(rec.recoveryAmount);
+
+    await prisma.$transaction(async (tx) => {
+      // 1. Revert Advance Account Balances and Status
+      const currentUnamortized = Number(rec.advanceAccount.unamortizedBalance);
+      const newUnamortized = currentUnamortized + recAmount;
+      const newCumulative = Math.max(0, Number(rec.advanceAccount.cumulativeAmortized) - recAmount);
+      const newStatus = newCumulative === 0 ? "ACTIVE_DISBURSED" : "AMORTIZING";
+
+      await tx.subcontractorAdvanceAccount.update({
+        where: { id: rec.advanceAccountId },
+        data: {
+          cumulativeAmortized: newCumulative,
+          unamortizedBalance: newUnamortized,
+          status: newStatus,
+        },
+      });
+
+      // 2. Revert Subcontractor Master recoveredAdvance cache
+      await tx.subContractor.update({
+        where: { id: rec.advanceAccount.subContractorId },
+        data: {
+          recoveredAdvance: { decrement: recAmount },
+        },
+      });
+
+      // 3. Revert Bank Guarantee Reduction if applicable
+      if (rec.advanceAccount.bankGuarantees && rec.advanceAccount.bankGuarantees.length > 0) {
+        const activeBg = rec.advanceAccount.bankGuarantees[0];
+        await tx.advanceBankGuarantee.update({
+          where: { id: activeBg.id },
+          data: {
+            currentGuaranteeAmount: { increment: recAmount },
+            cumulativeReduction: { decrement: recAmount },
+            status: "ACTIVE",
+          },
+        });
+      }
+
+      // 4. Delete the recovery
+      await tx.advanceAmortizationRecovery.delete({
+        where: { id },
+      });
+
+      // 5. Audit Log
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "AdvanceAmortizationRecovery",
+          entityId: id,
+          changes: {
+            summary: `Deleted advance recovery ${rec.recoveryRef} and restored ${recAmount.toLocaleString()} ETB to unamortized balance.`,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/contracts/advance");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting amortization recovery:", error);
+    return { success: false, error: error.message || "Failed to delete amortization recovery." };
+  }
+}
+
+export async function deleteAdvanceGuarantee(id: string) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const bg = await prisma.advanceBankGuarantee.findUnique({
+      where: { id },
+    });
+
+    if (!bg) {
+      return { success: false, error: "Advance bank guarantee not found." };
+    }
+
+    await prisma.advanceBankGuarantee.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "AdvanceBankGuarantee",
+        entityId: id,
+        changes: {
+          summary: `Deleted advance bank guarantee ${bg.guaranteeNo}.`,
+        },
+      },
+    });
+
+    revalidatePath("/contracts/advance");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting advance guarantee:", error);
+    return { success: false, error: error.message || "Failed to delete advance guarantee." };
   }
 }

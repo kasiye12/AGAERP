@@ -23,6 +23,7 @@ import {
   UserCheck,
   Wrench,
   Percent,
+  Eye,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
@@ -32,6 +33,7 @@ import {
   updateTakingOverStatus,
   addSnagItem,
   resolveSnagItem,
+  deleteSnagItem,
   deleteTakingOverCertificate,
 } from "./actions";
 
@@ -1262,6 +1264,23 @@ export function SnagListModal({
                           <span>Verify (Engineer)</span>
                         </button>
                       )}
+                      <button
+                        onClick={() => {
+                          if (confirm("Are you sure you want to delete this punch list item?")) {
+                            startTransition(async () => {
+                              const res = await deleteSnagItem(item.id);
+                              if (!res.success) {
+                                setError(res.error || "Failed to delete snag item");
+                              }
+                            });
+                          }
+                        }}
+                        disabled={isPending}
+                        title="Delete Snag Item"
+                        className="p-1 hover:bg-red-50 text-red-500 rounded transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 ))
@@ -1470,6 +1489,335 @@ export function DeleteTakingOverModal({
               className="px-5 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold shadow-md transition-colors"
             >
               {isPending ? "Deleting..." : "Confirm Delete"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 6. VIEW TAKING-OVER DOSSIER MODAL (MODEL TOC-01 / OF-070)
+// -------------------------------------------------------------
+export function ViewTakingOverModal({
+  isOpen,
+  onClose,
+  certificate,
+  onPrint,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  certificate: any;
+  onPrint?: () => void;
+}) {
+  if (!isOpen || !certificate) return null;
+
+  const totalContractVal = Number(certificate.totalCertifiedContractValue || 0);
+  const release50 = Number(certificate.retention50ReleaseSum || 0);
+  const remainingRetention = Number(certificate.retentionBalanceRemaining || 0);
+  const dnpDays = certificate.dnpDays || 365;
+
+  const snags = certificate.snagListItems || [];
+  const pendingSnags = snags.filter((s: any) => s.status === "PENDING").length;
+  const rectifiedSnags = snags.filter(
+    (s: any) => s.status === "RECTIFIED" || s.status === "VERIFIED_BY_ENGINEER"
+  ).length;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400">
+              <Award className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Taking-Over Certificate Dossier
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">
+                  {certificate.formCode || "MODEL TOC-01"}
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    certificate.status === "FINAL_HANDOVER_COMPLETE"
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
+                      : certificate.status === "EMPLOYER_APPROVED"
+                      ? "bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300"
+                      : "bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300"
+                  }`}
+                >
+                  {certificate.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-mono mt-0.5">
+                Ref: {certificate.certificateNo} • Doc Code: {certificate.docRef || "OF/TNT/CON/070"}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 space-y-6 max-h-[78vh] overflow-y-auto">
+          {/* 4 Financial & DNP KPI Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+              <span className="text-[11px] font-medium text-slate-500">Certified Contract Sum</span>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-0.5">
+                ETB {totalContractVal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800">
+              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                50% Retention Released
+              </span>
+              <div className="text-base font-bold font-mono text-emerald-700 dark:text-emerald-400 mt-0.5">
+                ETB {release50.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
+              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                Remaining Retention (DNP)
+              </span>
+              <div className="text-base font-bold font-mono text-amber-700 dark:text-amber-400 mt-0.5">
+                ETB {remainingRetention.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800">
+              <span className="text-[11px] font-medium text-purple-700 dark:text-purple-400">DNP Duration</span>
+              <div className="text-base font-bold font-mono text-purple-700 dark:text-purple-400 mt-0.5">
+                {dnpDays} Days
+              </div>
+            </div>
+          </div>
+
+          {/* Project & Scope Details */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 space-y-3">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Project & Scope of Taking-Over
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div>
+                <span className="text-slate-500 block">Project:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {certificate.project?.name || "General Civil Works"} ({certificate.project?.code || "PRJ"})
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Prime Contract:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {certificate.contract?.title || certificate.contract?.contractNo || "FIDIC Red Book Standard"}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Scope Coverage:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {certificate.takingOverScope === "WHOLE_WORKS"
+                    ? "Whole of the Works (FIDIC 10.1)"
+                    : certificate.takingOverScope === "SECTION_OF_WORKS"
+                    ? "Specific Section / Milestone (FIDIC 10.2)"
+                    : "Substantial Part / Facility"}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Section Chainage / Station:</span>
+                <span className="font-semibold font-mono text-slate-900 dark:text-white">
+                  {certificate.sectionChainage || "Complete Alignment"}
+                </span>
+              </div>
+              <div className="md:col-span-2">
+                <span className="text-slate-500 block">Detailed Scope Description:</span>
+                <p className="mt-1 text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                  {certificate.scopeDescription}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Milestones & Statutory Dates */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 space-y-3">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Milestones & Defects Notification Period (DNP)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div>
+                <span className="text-slate-500 block">Substantial Completion Date:</span>
+                <span className="font-semibold font-mono text-slate-900 dark:text-white">
+                  {formatDeterministicDate(certificate.substantialCompletionDate)}
+                </span>
+                {certificate.completionDateEth && (
+                  <span className="text-[11px] text-slate-400 block font-mono">
+                    Eth: {certificate.completionDateEth}
+                  </span>
+                )}
+              </div>
+              <div>
+                <span className="text-slate-500 block">DNP Expiry Date:</span>
+                <span className="font-semibold font-mono text-purple-700 dark:text-purple-400">
+                  {formatDeterministicDate(certificate.dnpExpiryDate)}
+                </span>
+                {certificate.dnpExpiryDateEth && (
+                  <span className="text-[11px] text-slate-400 block font-mono">
+                    Eth: {certificate.dnpExpiryDateEth}
+                  </span>
+                )}
+              </div>
+              <div>
+                <span className="text-slate-500 block">Defects Period Status:</span>
+                <span className="font-semibold text-slate-900 dark:text-white">
+                  {dnpDays} Days statutory liability (FIDIC Cl. 11)
+                </span>
+              </div>
+              {certificate.handoverNotes && (
+                <div className="md:col-span-3">
+                  <span className="text-slate-500 block">Handover Notes & Observations:</span>
+                  <p className="mt-1 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 italic">
+                    {certificate.handoverNotes}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Punch List Summary */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                Outstanding Punch List / Snag Items ({snags.length})
+              </h3>
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
+                  {pendingSnags} Pending
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">
+                  {rectifiedSnags} Resolved / Verified
+                </span>
+              </div>
+            </div>
+
+            {snags.length > 0 ? (
+              <div className="divide-y divide-slate-200 dark:divide-slate-700 max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                {snags.map((s: any, idx: number) => (
+                  <div
+                    key={s.id || idx}
+                    className="p-2.5 flex items-center justify-between text-xs bg-slate-50/50 dark:bg-slate-800/30"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                        <span className="font-mono text-[10px] text-slate-400">#{s.itemNo || idx + 1}</span>
+                        <span>{s.description}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 flex items-center gap-3">
+                        <span>Loc: {s.location || "Site"}</span>
+                        <span>Trade: {s.responsibleTrade}</span>
+                        <span>Target: {formatDeterministicDate(s.targetRectificationDate)}</span>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        s.status === "VERIFIED_BY_ENGINEER"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : s.status === "RECTIFIED"
+                          ? "bg-blue-100 text-blue-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {s.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-4 text-xs text-slate-400 italic">
+                Zero outstanding defects recorded at time of inspection.
+              </div>
+            )}
+          </div>
+
+          {/* Joint Committee Representatives */}
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 space-y-3">
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              Joint Handover Committee Signatures
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">Contractor PM</span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 mt-1 block">
+                  {certificate.contractorRepresentative || "Eng. Dawit Tadesse"}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">
+                  Supervising Consultant / RE
+                </span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 mt-1 block">
+                  {certificate.supervisingConsultant || "Eng. Fikru Haile"}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">
+                  Employer Representative
+                </span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 mt-1 block">
+                  {certificate.employerRepresentative || "Ato Getachew Molla"}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 uppercase block font-semibold">
+                  Authority Representative
+                </span>
+                <span className="font-medium text-slate-800 dark:text-slate-200 mt-1 block">
+                  {certificate.authorityRepresentative || "Eng. Mesfin Assefa"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Cryptographic SHA-256 Seal */}
+          {certificate.securityHash && (
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+              <DocumentSecuritySeal
+                documentRef={certificate.certificateNo}
+                documentType={certificate.formCode || "MODEL_TOC_01"}
+                securityToken={`TNT-SEC-${certificate.certificateNo.replace(/[^A-Z0-9]/g, "")}`}
+                securityHash={certificate.securityHash}
+                issueDate={certificate.substantialCompletionDate}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700">
+          <div className="text-xs text-slate-500 font-mono">
+            Audit ID: {certificate.id}
+          </div>
+          <div className="flex items-center gap-2">
+            {onPrint && (
+              <button
+                type="button"
+                onClick={onPrint}
+                className="px-4 py-2 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Sheet
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm"
+            >
+              Close
             </button>
           </div>
         </div>

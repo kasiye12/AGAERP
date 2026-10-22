@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextContraChargeNumber() {
   try {
@@ -30,6 +31,8 @@ export async function issueContraCharge(formData: {
   remarks?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+
     const sub = await prisma.subContractor.findUnique({
       where: { id: formData.subContractorId },
     });
@@ -105,6 +108,8 @@ export async function agreeContraCharge(formData: {
   remarks?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: formData.chargeId },
       include: { subContractor: true },
@@ -150,6 +155,8 @@ export async function deductFromIPC(formData: {
   remarks?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: formData.chargeId },
       include: { subContractor: true },
@@ -193,6 +200,8 @@ export async function disputeContraCharge(formData: {
   disputeNotes: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: formData.chargeId },
     });
@@ -231,6 +240,8 @@ export async function cancelContraCharge(formData: {
   reason: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: formData.chargeId },
     });
@@ -261,5 +272,47 @@ export async function cancelContraCharge(formData: {
   } catch (error: any) {
     console.error("Error cancelling contra-charge:", error);
     return { success: false, error: error.message || "Failed to cancel contra-charge." };
+  }
+}
+
+export async function deleteContraCharge(chargeId: string) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+
+    const existing = await prisma.subcontractorContraCharge.findUnique({
+      where: { id: chargeId },
+      include: { subContractor: true },
+    });
+    if (!existing) return { success: false, error: "Contra-charge not found." };
+
+    if (existing.status === "DEDUCTED_FROM_IPC") {
+      return {
+        success: false,
+        error: `Cannot delete contra-charge already deducted from IPC (${existing.deductedFromIpcRef || "IPC"}). Reverse the IPC deduction before deleting.`,
+      };
+    }
+
+    await prisma.subcontractorContraCharge.delete({
+      where: { id: chargeId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "SubcontractorContraCharge",
+        entityId: chargeId,
+        changes: {
+          summary: `Deleted Contra-Charge ${existing.chargeRef} (${Number(existing.totalChargeAmount).toLocaleString()} ETB) for ${existing.subContractor?.name || "Subcontractor"}.`,
+          chargeRef: existing.chargeRef,
+          totalChargeAmount: existing.totalChargeAmount,
+        },
+      },
+    });
+
+    revalidatePath("/contracts/contra-charges");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting contra-charge:", error);
+    return { success: false, error: error.message || "Failed to delete contra-charge." };
   }
 }

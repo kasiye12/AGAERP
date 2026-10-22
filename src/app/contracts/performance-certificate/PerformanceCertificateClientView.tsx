@@ -27,12 +27,14 @@ import {
   MapPin,
   Percent,
   Lock,
+  Eye,
 } from "lucide-react";
 import {
   NewPerformanceCertificateModal,
   OfficialPerformanceCertificatePrintModal,
   UpdatePerformanceStatusModal,
   DeletePerformanceCertificateModal,
+  ViewPerformanceCertificateModal,
   ContractOption,
   PerformanceCertificateData,
 } from "./PerformanceCertificateModals";
@@ -56,6 +58,7 @@ export function PerformanceCertificateClientView({
 
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [viewCert, setViewCert] = useState<PerformanceCertificateData | null>(null);
   const [printCert, setPrintCert] = useState<PerformanceCertificateData | null>(null);
   const [statusCert, setStatusCert] = useState<PerformanceCertificateData | null>(null);
   const [deleteCert, setDeleteCert] = useState<PerformanceCertificateData | null>(null);
@@ -445,6 +448,14 @@ export function PerformanceCertificateClientView({
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
+                              onClick={() => setViewCert(cert)}
+                              className="p-1 rounded text-gray-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                              title="View Performance Certificate Dossier"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
                               onClick={() => setPrintCert(cert)}
                               className="px-2.5 py-1 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-900 rounded-lg text-xs font-semibold hover:bg-blue-100 transition-colors flex items-center gap-1"
                               title="Print Official Form Model FPC-01"
@@ -705,6 +716,17 @@ export function PerformanceCertificateClientView({
         isOpen={!!statusCert}
         onClose={() => setStatusCert(null)}
         certificate={statusCert}
+      />
+
+      <ViewPerformanceCertificateModal
+        isOpen={!!viewCert}
+        onClose={() => setViewCert(null)}
+        certificate={viewCert}
+        onPrint={() => {
+          const target = viewCert;
+          setViewCert(null);
+          setPrintCert(target);
+        }}
       />
 
       <DeletePerformanceCertificateModal

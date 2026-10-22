@@ -20,6 +20,8 @@ import {
   Layers,
   ChevronRight,
   Scale,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -29,6 +31,7 @@ import {
   AddTakeOffModal,
   AddEvaluationModal,
   UpdateSubcontractStatusModal,
+  DeleteSubcontractModal,
   ProjectOption,
   SubcontractorOption,
 } from "./SubcontractModals";
@@ -49,6 +52,7 @@ export function SubcontractClientView({
   const [selectedAgreementForRate, setSelectedAgreementForRate] = useState<string | null>(null);
   const [selectedAgreementForTakeOff, setSelectedAgreementForTakeOff] = useState<string | null>(null);
   const [selectedAgreementForEval, setSelectedAgreementForEval] = useState<string | null>(null);
+  const [selectedAgreementForDelete, setSelectedAgreementForDelete] = useState<any | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
 
   // Compute KPI summaries
@@ -327,10 +331,10 @@ export function SubcontractClientView({
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => setSelectedAgreementForPrint(agreement)}
-                          title="Print Official Form SUB-01"
+                          title="View 360° Agreement & Print (Model SUB-01)"
                           className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300 transition-colors"
                         >
-                          <Printer className="w-3.5 h-3.5" />
+                          <Eye className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => setSelectedAgreementForRate(agreement.id)}
@@ -359,6 +363,13 @@ export function SubcontractClientView({
                           className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setSelectedAgreementForDelete(agreement)}
+                          title="Delete Subcontract Agreement"
+                          className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </td>
@@ -580,6 +591,14 @@ export function SubcontractClientView({
         <AddEvaluationModal
           agreementId={selectedAgreementForEval}
           onClose={() => setSelectedAgreementForEval(null)}
+        />
+      )}
+
+      {selectedAgreementForDelete && (
+        <DeleteSubcontractModal
+          agreement={selectedAgreementForDelete}
+          isOpen={!!selectedAgreementForDelete}
+          onClose={() => setSelectedAgreementForDelete(null)}
         />
       )}
     </div>

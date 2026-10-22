@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextReleaseCertificateNumber() {
   try {
@@ -32,6 +33,7 @@ export async function createRetentionAccount(formData: {
   dlpDurationMonths?: number;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const sub = await prisma.subContractor.findUnique({
       where: { id: formData.subContractorId },
     });
@@ -85,6 +87,7 @@ export async function recordRetentionWithholding(formData: {
   ipcRef?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
     const account = await prisma.subcontractorRetentionAccount.findUnique({
       where: { id: formData.accountId },
       include: { subContractor: true },
@@ -137,6 +140,7 @@ export async function issueRetentionReleaseCertificate(formData: {
   remarks?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const account = await prisma.subcontractorRetentionAccount.findUnique({
       where: { id: formData.retentionAccountId },
       include: { subContractor: true, project: true },
@@ -275,6 +279,7 @@ export async function registerBankGuarantee(formData: {
   notes?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const account = await prisma.subcontractorRetentionAccount.findUnique({
       where: { id: formData.retentionAccountId },
       include: { subContractor: true },
@@ -338,6 +343,7 @@ export async function transitionDLPStatus(formData: {
   dlpEndDate?: Date;
 }) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
     const updated = await prisma.subcontractorRetentionAccount.update({
       where: { id: formData.accountId },
       data: {
@@ -364,5 +370,148 @@ export async function transitionDLPStatus(formData: {
   } catch (error: any) {
     console.error("Error updating DLP status:", error);
     return { success: false, error: error.message || "Failed to update DLP status." };
+  }
+}
+
+export async function deleteRetentionAccount(id: string) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const account = await prisma.subcontractorRetentionAccount.findUnique({
+      where: { id },
+      include: {
+        releases: true,
+        bankGuarantees: true,
+      },
+    });
+
+    if (!account) {
+      return { success: false, error: "Retention account not found." };
+    }
+
+    if (Number(account.totalWithheld) > 0 || account.releases.length > 0 || account.bankGuarantees.length > 0) {
+      return {
+        success: false,
+        error: "Cannot delete retention account with accumulated withholdings, release certificates, or active bank guarantees.",
+      };
+    }
+
+    await prisma.subcontractorRetentionAccount.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "SubcontractorRetentionAccount",
+        entityId: id,
+        changes: {
+          summary: `Deleted retention account ${account.accountNo}.`,
+        },
+      },
+    });
+
+    revalidatePath("/contracts/retention");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting retention account:", error);
+    return { success: false, error: error.message || "Failed to delete retention account." };
+  }
+}
+
+export async function deleteRetentionReleaseCertificate(id: string) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const cert = await prisma.retentionReleaseCertificate.findUnique({
+      where: { id },
+      include: { retentionAccount: true },
+    });
+
+    if (!cert) {
+      return { success: false, error: "Release certificate not found." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      // Revert released amount back to account balance
+      await tx.subcontractorRetentionAccount.update({
+        where: { id: cert.retentionAccountId },
+        data: {
+          totalReleased: { decrement: cert.amountReleased },
+          currentBalance: { increment: cert.amountReleased },
+          status: "HOLDING",
+        },
+      });
+
+      // If linked payment voucher exists, delete it
+      if (cert.linkedPaymentVoucherNo) {
+        await tx.paymentVoucher.deleteMany({
+          where: { voucherNo: cert.linkedPaymentVoucherNo },
+        });
+      }
+
+      await tx.retentionReleaseCertificate.delete({
+        where: { id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "RetentionReleaseCertificate",
+          entityId: id,
+          changes: {
+            summary: `Deleted retention release certificate ${cert.releaseCertNo} and restored ${Number(cert.amountReleased).toLocaleString()} ETB to escrow.`,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/contracts/retention");
+    revalidatePath("/finance/payables");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting release certificate:", error);
+    return { success: false, error: error.message || "Failed to delete release certificate." };
+  }
+}
+
+export async function deleteRetentionBankGuarantee(id: string) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const bg = await prisma.retentionBankGuarantee.findUnique({
+      where: { id },
+    });
+
+    if (!bg) {
+      return { success: false, error: "Bank guarantee not found." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.subcontractorRetentionAccount.update({
+        where: { id: bg.retentionAccountId },
+        data: {
+          bankGuaranteeSecured: { decrement: bg.guaranteeAmount },
+        },
+      });
+
+      await tx.retentionBankGuarantee.delete({
+        where: { id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "RetentionBankGuarantee",
+          entityId: id,
+          changes: {
+            summary: `Deleted retention bank guarantee ${bg.guaranteeNo} (${Number(bg.guaranteeAmount).toLocaleString()} ETB).`,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/contracts/retention");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting retention bank guarantee:", error);
+    return { success: false, error: error.message || "Failed to delete bank guarantee." };
   }
 }

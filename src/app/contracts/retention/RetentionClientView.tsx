@@ -21,6 +21,8 @@ import {
   Clock,
   ArrowRight,
   ShieldAlert,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -29,6 +31,10 @@ import {
   IssueRetentionReleaseModal,
   RegisterBankGuaranteeModal,
   OfficialRetentionReleasePrintModal,
+  ViewRetentionAccountModal,
+  DeleteRetentionAccountModal,
+  DeleteRetentionCertificateModal,
+  DeleteRetentionGuaranteeModal,
   RETENTION_RELEASE_TYPES,
 } from "./RetentionModals";
 
@@ -60,6 +66,12 @@ export function RetentionClientView({
   const [isReleaseOpen, setIsReleaseOpen] = useState(false);
   const [isRegisterBGOpen, setIsRegisterBGOpen] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
+
+  // View & Delete modals state
+  const [accountToView, setAccountToView] = useState<any>(null);
+  const [accountToDelete, setAccountToDelete] = useState<any>(null);
+  const [certToDelete, setCertToDelete] = useState<any>(null);
+  const [guaranteeToDelete, setGuaranteeToDelete] = useState<any>(null);
 
   // Selected records
   const [selectedAccount, setSelectedAccount] = useState<any>(accounts[0] || null);
@@ -459,14 +471,21 @@ export function RetentionClientView({
                             </span>
                           </td>
                           <td className="p-3 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                onClick={() => setAccountToView(acc)}
+                                title="View Account Dossier"
+                                className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
                               <button
                                 onClick={() => {
                                   setSelectedAccount(acc);
                                   setIsWithholdOpen(true);
                                 }}
                                 title="Add IPC Retention Deduction"
-                                className="p-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded font-bold text-[10px]"
+                                className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded font-bold text-[10px]"
                               >
                                 + Deduct
                               </button>
@@ -476,9 +495,16 @@ export function RetentionClientView({
                                   setIsReleaseOpen(true);
                                 }}
                                 title="Issue Release Certificate"
-                                className="p-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded font-bold text-[10px]"
+                                className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded font-bold text-[10px]"
                               >
                                 Release
+                              </button>
+                              <button
+                                onClick={() => setAccountToDelete(acc)}
+                                title="Delete Retention Account"
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           </td>
@@ -528,7 +554,7 @@ export function RetentionClientView({
                     <th className="p-3">Completion Ref</th>
                     <th className="p-3">Linked PV-01</th>
                     <th className="p-3 text-center">Status</th>
-                    <th className="p-3 text-center">Print</th>
+                    <th className="p-3 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
@@ -585,16 +611,26 @@ export function RetentionClientView({
                             </span>
                           </td>
                           <td className="p-3 text-center">
-                            <button
-                              onClick={() => {
-                                setSelectedCertificate(cert);
-                                setIsPrintOpen(true);
-                              }}
-                              className="px-2.5 py-1 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1 mx-auto transition"
-                            >
-                              <Printer className="w-3 h-3 text-amber-600" />
-                              OF-054
-                            </button>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => {
+                                  setSelectedCertificate(cert);
+                                  setIsPrintOpen(true);
+                                }}
+                                title="Print OF-054 Certificate"
+                                className="px-2.5 py-1 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1 transition"
+                              >
+                                <Printer className="w-3 h-3 text-amber-600" />
+                                OF-054
+                              </button>
+                              <button
+                                onClick={() => setCertToDelete(cert)}
+                                title="Delete Release Certificate"
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -640,12 +676,13 @@ export function RetentionClientView({
                     <th className="p-3 text-center">Grace (Days)</th>
                     <th className="p-3">Safe Custody Location</th>
                     <th className="p-3 text-center">Status</th>
+                    <th className="p-3 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {guarantees.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="p-8 text-center text-slate-400 italic">
+                      <td colSpan={10} className="p-8 text-center text-slate-400 italic">
                         No retention bank guarantee bonds registered.
                       </td>
                     </tr>
@@ -682,6 +719,15 @@ export function RetentionClientView({
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
                             {bg.status}
                           </span>
+                        </td>
+                        <td className="p-3 text-center">
+                          <button
+                            onClick={() => setGuaranteeToDelete(bg)}
+                            title="Delete Bank Guarantee"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -815,6 +861,30 @@ export function RetentionClientView({
         isOpen={isPrintOpen}
         onClose={() => setIsPrintOpen(false)}
         certificate={selectedCertificate}
+      />
+
+      <ViewRetentionAccountModal
+        isOpen={!!accountToView}
+        onClose={() => setAccountToView(null)}
+        account={accountToView}
+      />
+
+      <DeleteRetentionAccountModal
+        isOpen={!!accountToDelete}
+        onClose={() => setAccountToDelete(null)}
+        account={accountToDelete}
+      />
+
+      <DeleteRetentionCertificateModal
+        isOpen={!!certToDelete}
+        onClose={() => setCertToDelete(null)}
+        certificate={certToDelete}
+      />
+
+      <DeleteRetentionGuaranteeModal
+        isOpen={!!guaranteeToDelete}
+        onClose={() => setGuaranteeToDelete(null)}
+        guarantee={guaranteeToDelete}
       />
     </div>
   );

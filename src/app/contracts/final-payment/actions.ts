@@ -9,6 +9,7 @@ import {
   CreateFinalPaymentCertificateSchema,
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+import { requireModulePermission } from "@/lib/permissions";
 
 /**
  * Generate sequential Final Payment Certificate Number: FPC-YYYY-FINAL-XXXX
@@ -50,6 +51,7 @@ export async function createFinalPaymentCertificate(formData: FormData) {
         error: "Unauthorized: Active session required to issue Final Payment Certificate.",
       };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
 
     const vResult = validateFormData(CreateFinalPaymentCertificateSchema, formData);
     if (!vResult.success) {
@@ -243,6 +245,7 @@ export async function updateFinalPaymentCertificateStatus(
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
 
     const existing = await prisma.finalPaymentCertificate.findUnique({
       where: { id },
@@ -305,6 +308,7 @@ export async function deleteFinalPaymentCertificate(id: string) {
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
 
     const cert = await prisma.finalPaymentCertificate.findUnique({
       where: { id },

@@ -24,6 +24,8 @@ import {
   Landmark,
   BarChart3,
   BookOpen,
+  Eye,
+  Edit3,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
@@ -1286,6 +1288,353 @@ export function DeleteEscalationModal({
           >
             {isPending ? "Deleting..." : "Confirm Delete"}
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 6. VIEW ESCALATION CERTIFICATE DOSSIER MODAL
+// -------------------------------------------------------------
+export function ViewEscalationModal({
+  isOpen,
+  onClose,
+  certificate,
+  onEdit,
+  onPrint,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  certificate: any;
+  onEdit?: () => void;
+  onPrint?: () => void;
+}) {
+  if (!isOpen || !certificate) return null;
+
+  const pN = Number(certificate.adjustmentFactorPn || 1);
+  const netEscalation = Number(certificate.netEscalationAmount || 0);
+  const executedVal = Number(certificate.executedWorkValuation || 0);
+  const ratePercent = Number(certificate.escalationRatePercent || 0);
+
+  const components = [
+    { name: "Fixed Non-Adjustable Portion", code: "a", w: Number(certificate.weightFixed || 0), lo: 1, ln: 1, ratio: 1 },
+    { name: "Direct Site Labor", code: "b", w: Number(certificate.weightLabor || 0), lo: Number(certificate.baseIndexLabor || 1), ln: Number(certificate.currentIndexLabor || 1), ratio: Number(certificate.currentIndexLabor || 1) / (Number(certificate.baseIndexLabor) || 1) },
+    { name: "Fuel & Diesel Energy", code: "c", w: Number(certificate.weightFuel || 0), lo: Number(certificate.baseIndexFuel || 1), ln: Number(certificate.currentIndexFuel || 1), ratio: Number(certificate.currentIndexFuel || 1) / (Number(certificate.baseIndexFuel) || 1) },
+    { name: "Portland Cement", code: "d", w: Number(certificate.weightCement || 0), lo: Number(certificate.baseIndexCement || 1), ln: Number(certificate.currentIndexCement || 1), ratio: Number(certificate.currentIndexCement || 1) / (Number(certificate.baseIndexCement) || 1) },
+    { name: "Bitumen & Asphalt Binder", code: "e", w: Number(certificate.weightBitumen || 0), lo: Number(certificate.baseIndexBitumen || 1), ln: Number(certificate.currentIndexBitumen || 1), ratio: Number(certificate.currentIndexBitumen || 1) / (Number(certificate.baseIndexBitumen) || 1) },
+    { name: "Reinforcing Steel Bars", code: "f", w: Number(certificate.weightSteel || 0), lo: Number(certificate.baseIndexSteel || 1), ln: Number(certificate.currentIndexSteel || 1), ratio: Number(certificate.currentIndexSteel || 1) / (Number(certificate.baseIndexSteel) || 1) },
+    { name: "Equipment & Mechanical Spares", code: "g", w: Number(certificate.weightEquipment || 0), lo: Number(certificate.baseIndexEquipment || 1), ln: Number(certificate.currentIndexEquipment || 1), ratio: Number(certificate.currentIndexEquipment || 1) / (Number(certificate.baseIndexEquipment) || 1) },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-4xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
+        {/* Header */}
+        <div className="p-6 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-blue-500/20 rounded-2xl border border-blue-400/30">
+              <Scale className="w-6 h-6 text-blue-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold font-mono tracking-tight text-blue-200">
+                  {certificate.certificateNo}
+                </h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/10 text-blue-100 border border-white/20">
+                  {certificate.formCode || "MODEL_PA_01"}
+                </span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/10 text-slate-300 border border-white/10">
+                  {certificate.docRef}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 mt-0.5">
+                FIDIC Cl. 13.8 Price Adjustment Certificate • Interim Payment Ref: {certificate.ipcRef}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                certificate.status === "PAID"
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                  : certificate.status === "EMPLOYER_APPROVED"
+                  ? "bg-blue-500/20 text-blue-300 border border-blue-400/30"
+                  : certificate.status === "ENGINEER_CERTIFIED"
+                  ? "bg-indigo-500/20 text-indigo-300 border border-indigo-400/30"
+                  : certificate.status === "DISPUTED"
+                  ? "bg-rose-500/20 text-rose-300 border border-rose-400/30"
+                  : "bg-amber-500/20 text-amber-300 border border-amber-400/30"
+              }`}
+            >
+              {certificate.status}
+            </span>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-white/10 rounded-full text-slate-400 hover:text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto space-y-6 text-xs">
+          {/* 4 Financial & Calculation KPIs */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-blue-800 dark:text-blue-300">
+                Net Price Escalation
+              </div>
+              <div className="text-base font-black font-mono text-blue-950 dark:text-blue-100 mt-1">
+                {netEscalation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+              </div>
+              <div className="text-[10px] text-blue-600 dark:text-blue-400 mt-0.5">
+                Vn × (Pn - 1)
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                Adjustment Factor (Pn)
+              </div>
+              <div className="text-base font-black font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {pN.toFixed(5)}
+              </div>
+              <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-bold">
+                +{ratePercent.toFixed(2)}% net escalation
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                Executed Valuation (Vn)
+              </div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {executedVal.toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                Effective works this IPC
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                Cumulative To Date
+              </div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {Number(certificate.cumulativeToDate || 0).toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                Previous: {Number(certificate.cumulativePrevious || 0).toLocaleString()} ETB
+              </div>
+            </div>
+          </div>
+
+          {/* Contractual & Billing Details */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Contractual & IPC Baseline
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Contract:</span>
+                <div className="font-bold text-slate-900 dark:text-slate-100">
+                  {certificate.contract?.title || "N/A"}
+                </div>
+                {certificate.contract?.contractNo && (
+                  <div className="text-[10px] text-slate-500 font-mono">
+                    {certificate.contract.contractNo}
+                  </div>
+                )}
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Project:</span>
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {certificate.project?.name || "N/A"}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Interim Payment Certificate:</span>
+                <div className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                  {certificate.ipcRef}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Billing Period & Governing Protocol
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Billing Month:</span>
+                <div className="font-bold text-slate-900 dark:text-slate-100">
+                  {certificate.billingMonth} {certificate.billingMonthEth ? `(${certificate.billingMonthEth})` : ""}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Issue Date:</span>
+                <div className="font-medium text-slate-700 dark:text-slate-300">
+                  {formatDeterministicDate(certificate.issueDate)}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Governing Standard:</span>
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  FIDIC Conditions of Contract Clause 13.8 (Price Adjustments)
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 7-Component Index Breakdown Table */}
+          <div className="space-y-2">
+            <div className="text-[10px] uppercase font-bold text-slate-500">
+              Clause 13.8 Weighting & Cost Indices Component Matrix
+            </div>
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase text-[10px]">
+                  <tr>
+                    <th className="p-2.5">Component</th>
+                    <th className="p-2.5 text-center">Sym</th>
+                    <th className="p-2.5 text-right">Weight (w)</th>
+                    <th className="p-2.5 text-right">Base Lo</th>
+                    <th className="p-2.5 text-right">Current Ln</th>
+                    <th className="p-2.5 text-right">Ratio (Ln/Lo)</th>
+                    <th className="p-2.5 text-right">Weighted Term</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {components.map((c) => {
+                    const contribution = c.code === "a" ? c.w : c.w * c.ratio;
+                    return (
+                      <tr key={c.code} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
+                        <td className="p-2.5 font-medium text-slate-900 dark:text-white">
+                          {c.name}
+                        </td>
+                        <td className="p-2.5 text-center font-mono font-bold text-blue-600">
+                          {c.code}
+                        </td>
+                        <td className="p-2.5 text-right font-mono">
+                          {c.w.toFixed(3)}
+                        </td>
+                        <td className="p-2.5 text-right font-mono text-slate-500">
+                          {c.code === "a" ? "—" : c.lo.toFixed(2)}
+                        </td>
+                        <td className="p-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                          {c.code === "a" ? "—" : c.ln.toFixed(2)}
+                        </td>
+                        <td className="p-2.5 text-right font-mono">
+                          {c.code === "a" ? "1.00000" : c.ratio.toFixed(5)}
+                        </td>
+                        <td className="p-2.5 text-right font-mono font-bold text-slate-900 dark:text-white">
+                          {contribution.toFixed(5)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="bg-slate-50 dark:bg-slate-800 font-bold border-t border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <td colSpan={2} className="p-2.5 text-slate-900 dark:text-white uppercase text-[10px]">
+                      Sum of Components (Pn Factor)
+                    </td>
+                    <td className="p-2.5 text-right font-mono">
+                      {components.reduce((acc, c) => acc + c.w, 0).toFixed(3)}
+                    </td>
+                    <td colSpan={3}></td>
+                    <td className="p-2.5 text-right font-mono text-blue-600 dark:text-blue-400 font-black text-sm">
+                      {pN.toFixed(5)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          {/* Remarks & Endorsements */}
+          {certificate.engineerRemarks && (
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-1">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Engineer Remarks & Determination Notes
+              </div>
+              <p className="text-slate-700 dark:text-slate-300 whitespace-pre-line">
+                {certificate.engineerRemarks}
+              </p>
+            </div>
+          )}
+
+          {/* Endorsements Matrix */}
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div className="text-[10px] uppercase font-bold text-slate-500 mb-3">
+              Official Endorsement Sign-off
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[10px] text-slate-400 uppercase">Contractor QS (Prepared)</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
+                  {certificate.contractorQS || "TNT Commercial QS"}
+                </div>
+              </div>
+              <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[10px] text-slate-400 uppercase">Resident Engineer (Certified)</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
+                  {certificate.residentEngineer || "Awaiting Certification"}
+                </div>
+              </div>
+              <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[10px] text-slate-400 uppercase">Employer Rep (Approved)</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
+                  {certificate.employerRep || "Awaiting Approval"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Security Seal */}
+          {certificate.securityHash && (
+            <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-xl font-mono text-[10px] text-slate-500 flex items-center justify-between">
+              <span>Security Hash (SHA-256): {certificate.securityHash}</span>
+              <span className="text-emerald-600 font-bold">VERIFIED</span>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="text-[11px] text-slate-500">
+            Form Model PA-01 • Ethiopian Statistics Service (ESS) Price Indices
+          </div>
+          <div className="flex items-center gap-2">
+            {onPrint && (
+              <button
+                type="button"
+                onClick={onPrint}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-300 dark:bg-blue-900/40 dark:text-blue-200 dark:border-blue-700 flex items-center gap-1.5 transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print PA-01
+              </button>
+            )}
+            {onEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 flex items-center gap-1.5 transition"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Update Status
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2 text-xs font-bold rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 transition"
+            >
+              Close Dossier
+            </button>
+          </div>
         </div>
       </div>
     </div>

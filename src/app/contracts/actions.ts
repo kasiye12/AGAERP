@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreateContractSchema,
@@ -11,6 +12,11 @@ import {
 
 export async function createContract(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(CreateContractSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -106,6 +112,11 @@ export async function createContract(formData: FormData): Promise<{ success: boo
 
 export async function updateContract(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(UpdateContractSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -210,6 +221,11 @@ export async function updateContract(formData: FormData): Promise<{ success: boo
 
 export async function recordVariationOrder(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validation = validateFormData(RecordVariationOrderSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -317,6 +333,11 @@ export async function toggleContractStatus(
   newStatus: "ACTIVE" | "PENDING_SIGNING" | "ON_HOLD" | "COMPLETED" | "TERMINATED"
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const validStatuses = ["ACTIVE", "PENDING_SIGNING", "ON_HOLD", "COMPLETED", "TERMINATED"];
     if (!contractId || !newStatus || !validStatuses.includes(newStatus)) {
       return { success: false, message: "Valid contract ID and status are required." };
@@ -355,6 +376,11 @@ export async function deleteVariationOrder(
   contractId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     if (!voId || !contractId) {
       return { success: false, message: "Variation Order ID and Contract ID are required." };
     }
@@ -408,5 +434,68 @@ export async function deleteVariationOrder(
   } catch (error: any) {
     console.error("Error deleting variation order:", error);
     return { success: false, message: error.message || "Failed to delete variation order." };
+  }
+}
+
+export async function deleteContract(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Contract ID is required." };
+    }
+
+    const contract = await prisma.contract.findUnique({
+      where: { id },
+      include: {
+        variationOrders: true,
+        bankGuarantees: true,
+        clientInvoices: true,
+      },
+    });
+
+    if (!contract) {
+      return { success: false, message: "Contract record not found." };
+    }
+
+    if (
+      contract.variationOrders.length > 0 ||
+      contract.bankGuarantees.length > 0 ||
+      contract.clientInvoices.length > 0
+    ) {
+      return {
+        success: false,
+        message: `Cannot delete contract ${contract.contractNo}: It has linked variation orders (${contract.variationOrders.length}), bank guarantees (${contract.bankGuarantees.length}), or client billing invoices (${contract.clientInvoices.length}).`,
+      };
+    }
+
+    await prisma.contract.delete({ where: { id } });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_CONTRACT",
+        entity: "Contract",
+        entityId: id,
+        changes: {
+          contractNo: contract.contractNo,
+          title: contract.title,
+          contractValue: Number(contract.contractValue),
+        },
+      },
+    });
+
+    revalidatePath("/contracts");
+    if (contract.projectId) {
+      revalidatePath(`/projects/${contract.projectId}`);
+    }
+    return { success: true, message: `Contract ${contract.contractNo} deleted successfully.` };
+  } catch (error: any) {
+    console.error("Error deleting contract:", error);
+    return { success: false, message: error.message || "Failed to delete contract." };
   }
 }

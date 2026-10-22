@@ -3,6 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { requireModulePermission } from "@/lib/permissions";
 
 /**
  * Generate sequential Final Payment Certificate Number: FPC/YYYY/XXXX
@@ -52,6 +55,12 @@ async function generatePaymentVoucherNo(): Promise<string> {
  */
 export async function createSubcontractorFinalAccount(formData: FormData) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, message: "Unauthorized: Active session required." };
+    }
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+
     const subContractorId = (formData.get("subContractorId") as string)?.trim();
     const projectId = (formData.get("projectId") as string)?.trim();
     const title = (formData.get("title") as string)?.trim();
@@ -254,6 +263,12 @@ export async function createSubcontractorFinalAccount(formData: FormData) {
  */
 export async function updateFinalAccountStatus(id: string, newStatus: string) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, message: "Unauthorized: Active session required." };
+    }
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const fpc = await prisma.subcontractorFinalAccount.findUnique({
       where: { id },
       include: { subContractor: true },
@@ -339,12 +354,25 @@ export async function updateFinalAccountStatus(id: string, newStatus: string) {
  */
 export async function deleteFinalAccount(id: string) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, message: "Unauthorized: Active session required." };
+    }
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+
     const fpc = await prisma.subcontractorFinalAccount.findUnique({
       where: { id },
     });
 
     if (!fpc) {
       return { success: false, message: "Final Account record not found." };
+    }
+
+    if (fpc.status === "PAID") {
+      return {
+        success: false,
+        message: "Cannot delete a Final Account certificate that has already been settled and marked PAID.",
+      };
     }
 
     await prisma.$transaction(async (tx) => {

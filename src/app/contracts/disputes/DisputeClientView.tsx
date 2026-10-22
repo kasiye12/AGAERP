@@ -33,12 +33,14 @@ import {
   HelpCircle,
   ArrowRight,
   Award,
+  Eye,
 } from "lucide-react";
 import {
   NewDisputeModal,
   OfficialDisputePrintModal,
   UpdateDisputeStatusModal,
   DeleteDisputeModal,
+  ViewDisputeModal,
   ContractOption,
   DisputeAdjudicationData,
 } from "./DisputeModals";
@@ -62,6 +64,7 @@ export function DisputeClientView({
 
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [viewDispute, setViewDispute] = useState<DisputeAdjudicationData | null>(null);
   const [printDispute, setPrintDispute] = useState<DisputeAdjudicationData | null>(null);
   const [statusDispute, setStatusDispute] = useState<DisputeAdjudicationData | null>(null);
   const [deleteDispute, setDeleteDispute] = useState<DisputeAdjudicationData | null>(null);
@@ -542,8 +545,15 @@ export function DisputeClientView({
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
+                              onClick={() => setViewDispute(disp)}
+                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50 transition-colors"
+                              title="View Dispute Dossier"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
                               onClick={() => setPrintDispute(disp)}
-                              className="p-1.5 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50 transition-colors"
+                              className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors"
                               title="Print Official Sheet (DAB-01)"
                             >
                               <Printer className="w-4 h-4" />
@@ -948,6 +958,24 @@ export function DisputeClientView({
           isOpen={isNewModalOpen}
           onClose={() => setIsNewModalOpen(false)}
           contracts={contracts}
+        />
+      )}
+
+      {viewDispute && (
+        <ViewDisputeModal
+          isOpen={!!viewDispute}
+          onClose={() => setViewDispute(null)}
+          dispute={viewDispute}
+          onEdit={() => {
+            const d = viewDispute;
+            setViewDispute(null);
+            setStatusDispute(d);
+          }}
+          onPrint={() => {
+            const d = viewDispute;
+            setViewDispute(null);
+            setPrintDispute(d);
+          }}
         />
       )}
 

@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextClaimNumber(): Promise<string> {
   const currentYear = new Date().getFullYear();
@@ -12,6 +13,7 @@ export async function getNextClaimNumber(): Promise<string> {
 
 export async function createContractClaim(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const contractId = formData.get("contractId") as string;
     const projectId = formData.get("projectId") as string;
     const claimTitle = (formData.get("claimTitle") as string)?.trim();
@@ -77,6 +79,7 @@ export async function createContractClaim(formData: FormData) {
 
 export async function addClaimCostItem(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
     const claimId = formData.get("claimId") as string;
     const costCategory = formData.get("costCategory") as string;
     const description = (formData.get("description") as string)?.trim();
@@ -126,8 +129,60 @@ export async function addClaimCostItem(formData: FormData) {
   }
 }
 
+export async function updateContractClaim(claimId: string, formData: FormData) {
+  try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const claimTitle = (formData.get("claimTitle") as string)?.trim();
+    const clauseReference = (formData.get("clauseReference") as string)?.trim();
+    const claimCategory = formData.get("claimCategory") as string;
+    const eventStartDateStr = formData.get("eventStartDate") as string;
+    const eventEndDateStr = formData.get("eventEndDate") as string;
+    const noticeDateStr = formData.get("noticeDate") as string;
+    const noticeRef = (formData.get("noticeRef") as string)?.trim() || null;
+    const detailedSubmissionDateStr = formData.get("detailedSubmissionDate") as string;
+    const eotDaysClaimed = parseInt(formData.get("eotDaysClaimed") as string, 10) || 0;
+    const financialAmountClaimed = parseFloat(formData.get("financialAmountClaimed") as string) || 0;
+    const justification = (formData.get("justification") as string)?.trim();
+    const contemporaryRecords = (formData.get("contemporaryRecords") as string)?.trim() || null;
+
+    const updated = await prisma.contractClaim.update({
+      where: { id: claimId },
+      data: {
+        claimTitle: claimTitle || undefined,
+        clauseReference: clauseReference || undefined,
+        claimCategory: claimCategory || undefined,
+        eventStartDate: eventStartDateStr ? new Date(eventStartDateStr) : undefined,
+        eventEndDate: eventEndDateStr ? new Date(eventEndDateStr) : null,
+        noticeDate: noticeDateStr ? new Date(noticeDateStr) : undefined,
+        noticeRef,
+        detailedSubmissionDate: detailedSubmissionDateStr ? new Date(detailedSubmissionDateStr) : null,
+        eotDaysClaimed,
+        financialAmountClaimed,
+        justification: justification || undefined,
+        contemporaryRecords,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE",
+        entity: "ContractClaim",
+        entityId: claimId,
+        changes: { summary: `Updated claim ${updated.claimNo}.` },
+      },
+    });
+
+    revalidatePath("/contracts/claims");
+    return { success: true };
+  } catch (err: any) {
+    console.error("Error updating claim:", err);
+    return { success: false, error: err.message || "Failed to update claim." };
+  }
+}
+
 export async function recordEngineerDetermination(formData: FormData) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
     const claimId = formData.get("claimId") as string;
     const eotDaysApproved = parseInt(formData.get("eotDaysApproved") as string, 10) || 0;
     const financialAmountApproved = parseFloat(formData.get("financialAmountApproved") as string) || 0;
@@ -160,6 +215,7 @@ export async function recordEngineerDetermination(formData: FormData) {
 
 export async function updateClaimStatus(claimId: string, status: string) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
     await prisma.contractClaim.update({
       where: { id: claimId },
       data: { status },
@@ -175,8 +231,26 @@ export async function updateClaimStatus(claimId: string, status: string) {
 
 export async function deleteContractClaim(claimId: string) {
   try {
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const claim = await prisma.contractClaim.findUnique({
+      where: { id: claimId },
+    });
+
+    if (!claim) {
+      return { success: false, error: "Claim not found." };
+    }
+
     await prisma.contractClaim.delete({
       where: { id: claimId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "ContractClaim",
+        entityId: claimId,
+        changes: { summary: `Deleted contract claim ${claim.claimNo}.` },
+      },
     });
 
     revalidatePath("/contracts/claims");

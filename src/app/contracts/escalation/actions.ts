@@ -10,6 +10,7 @@ import {
   CreatePriceIndexBulletinSchema,
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
+import { requireModulePermission } from "@/lib/permissions";
 
 /**
  * Generate sequential Certificate Number: PA-YYYY-XXXX
@@ -48,6 +49,8 @@ export async function createPriceAdjustmentCertificate(formData: FormData) {
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required to generate price adjustment." };
     }
+
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
 
     const vResult = validateFormData(CreatePriceAdjustmentSchema, formData);
     if (!vResult.success) {
@@ -228,6 +231,8 @@ export async function updateEscalationStatus(
       return { success: false, error: "Unauthorized: Active session required." };
     }
 
+    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+
     const cert = await prisma.priceAdjustmentCertificate.findUnique({
       where: { id },
     });
@@ -288,6 +293,8 @@ export async function deletePriceAdjustmentCertificate(id: string) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
 
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+
     const cert = await prisma.priceAdjustmentCertificate.findUnique({
       where: { id },
     });
@@ -338,6 +345,8 @@ export async function publishPriceIndexBulletin(formData: FormData) {
     if (!session?.user) {
       return { success: false, error: "Unauthorized: Active session required." };
     }
+
+    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
 
     const vResult = validateFormData(CreatePriceIndexBulletinSchema, formData);
     if (!vResult.success) {
@@ -396,5 +405,54 @@ export async function publishPriceIndexBulletin(formData: FormData) {
   } catch (error: any) {
     console.error("Error publishing Price Index Bulletin:", error);
     return { success: false, error: error?.message || "Failed to publish index bulletin." };
+  }
+}
+
+/**
+ * Delete a National Cost Index Bulletin
+ */
+export async function deletePriceIndexBulletin(bulletinCode: string) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required." };
+    }
+
+    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+
+    const existing = await prisma.priceIndexBulletin.findUnique({
+      where: { bulletinCode },
+    });
+    if (!existing) {
+      return { success: false, error: "Price index bulletin not found." };
+    }
+
+    await prisma.priceIndexBulletin.delete({
+      where: { bulletinCode },
+    });
+
+    try {
+      await prisma.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "PriceIndexBulletin",
+          entityId: bulletinCode,
+          userId: (session.user as any)?.id || null,
+          changes: {
+            bulletinCode,
+            periodMonth: existing.periodMonth,
+            periodYear: existing.periodYear,
+          },
+        },
+      });
+    } catch (auditErr) {
+      console.warn("Audit log creation warning:", auditErr);
+    }
+
+    revalidatePath("/contracts/escalation");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting Price Index Bulletin:", error);
+    return { success: false, error: error?.message || "Failed to delete index bulletin." };
   }
 }

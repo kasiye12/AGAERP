@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   CreateSubcontractAgreementSchema,
   CreateSubcontractRateScheduleSchema,
@@ -27,6 +28,11 @@ export async function getNextSubcontractNumber(): Promise<string> {
 
 export async function createSubcontractAgreement(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const rawData = {
       projectId: formData.get("projectId") as string,
       subContractorId: formData.get("subContractorId") as string,
@@ -129,6 +135,11 @@ export async function createSubcontractAgreement(formData: FormData) {
 
 export async function updateSubcontractStatus(id: string, status: string, remarks?: string) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const updated = await prisma.subcontractAgreement.update({
       where: { id },
       data: {
@@ -156,6 +167,11 @@ export async function updateSubcontractStatus(id: string, status: string, remark
 
 export async function deleteSubcontractAgreement(id: string) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const record = await prisma.subcontractAgreement.findUnique({
       where: { id },
     });
@@ -187,6 +203,11 @@ export async function deleteSubcontractAgreement(id: string) {
 
 export async function addSubcontractRateItem(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const rawData = {
       agreementId: formData.get("agreementId") as string,
       itemNo: formData.get("itemNo") as string,
@@ -226,6 +247,11 @@ export async function addSubcontractRateItem(formData: FormData) {
 
 export async function addSubcontractTakeOff(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const rawData = {
       agreementId: formData.get("agreementId") as string,
       sheetNo: formData.get("sheetNo") as string,
@@ -270,6 +296,11 @@ export async function addSubcontractTakeOff(formData: FormData) {
 
 export async function addSubcontractEvaluation(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const rawData = {
       agreementId: formData.get("agreementId") as string,
       evalPeriod: formData.get("evalPeriod") as string,

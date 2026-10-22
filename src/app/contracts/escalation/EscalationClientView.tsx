@@ -25,6 +25,7 @@ import {
   MoreVertical,
   Edit3,
   Trash2,
+  Eye,
 } from "lucide-react";
 import {
   NewEscalationModal,
@@ -32,9 +33,11 @@ import {
   UpdateEscalationStatusModal,
   NewPriceIndexBulletinModal,
   DeleteEscalationModal,
+  ViewEscalationModal,
   ContractOption,
   BulletinOption,
 } from "./EscalationModals";
+import { deletePriceIndexBulletin } from "./actions";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
 interface EscalationCertificate {
@@ -127,9 +130,12 @@ export function EscalationClientView({
   // Modal States
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [isBulletinModalOpen, setIsBulletinModalOpen] = useState(false);
+  const [viewCert, setViewCert] = useState<EscalationCertificate | null>(null);
   const [printCert, setPrintCert] = useState<EscalationCertificate | null>(null);
   const [updateStatusCert, setUpdateStatusCert] = useState<EscalationCertificate | null>(null);
   const [deleteCert, setDeleteCert] = useState<EscalationCertificate | null>(null);
+  const [deleteBulletinCode, setDeleteBulletinCode] = useState<string | null>(null);
+  const [isDeletingBulletin, setIsDeletingBulletin] = useState(false);
 
   // Filtered Certificates
   const filteredCertificates = useMemo(() => {
@@ -533,6 +539,13 @@ export function EscalationClientView({
                           <td className="px-4 py-3 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
+                                onClick={() => setViewCert(cert)}
+                                title="View Price Adjustment Dossier"
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <button
                                 onClick={() => setPrintCert(cert)}
                                 title="Print Official Form Model PA-01"
                                 className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors"
@@ -599,6 +612,7 @@ export function EscalationClientView({
                     <th className="px-3 py-3 text-right">Steel (So/Sn)</th>
                     <th className="px-3 py-3 text-right">Equipment (Eo/En)</th>
                     <th className="px-3 py-3 text-right">CPI</th>
+                    <th className="px-3 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
@@ -618,6 +632,15 @@ export function EscalationClientView({
                       <td className="px-3 py-3 text-right font-mono font-semibold">{Number(b.indexEquipment).toFixed(1)}</td>
                       <td className="px-3 py-3 text-right font-mono text-slate-400">
                         {b.consumerPriceIndex ? Number(b.consumerPriceIndex).toFixed(1) : "-"}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <button
+                          onClick={() => setDeleteBulletinCode(b.bulletinCode)}
+                          title="Delete Bulletin"
+                          className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -770,6 +793,24 @@ export function EscalationClientView({
         onClose={() => setIsBulletinModalOpen(false)}
       />
 
+      {viewCert && (
+        <ViewEscalationModal
+          isOpen={!!viewCert}
+          onClose={() => setViewCert(null)}
+          certificate={viewCert}
+          onEdit={() => {
+            const c = viewCert;
+            setViewCert(null);
+            setUpdateStatusCert(c);
+          }}
+          onPrint={() => {
+            const c = viewCert;
+            setViewCert(null);
+            setPrintCert(c);
+          }}
+        />
+      )}
+
       <OfficialEscalationPrintModal
         isOpen={!!printCert}
         onClose={() => setPrintCert(null)}
@@ -787,6 +828,42 @@ export function EscalationClientView({
         onClose={() => setDeleteCert(null)}
         certificate={deleteCert}
       />
+
+      {deleteBulletinCode && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs">
+          <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <Trash2 className="w-6 h-6" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Delete Price Index Bulletin</h3>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Are you sure you want to delete monthly bulletin <span className="font-mono font-bold text-slate-900 dark:text-white">{deleteBulletinCode}</span>? This action cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setDeleteBulletinCode(null)}
+                className="px-3 py-1.5 text-xs text-slate-500 hover:text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setIsDeletingBulletin(true);
+                  await deletePriceIndexBulletin(deleteBulletinCode);
+                  setIsDeletingBulletin(false);
+                  setDeleteBulletinCode(null);
+                }}
+                disabled={isDeletingBulletin}
+                className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-sm disabled:opacity-50"
+              >
+                {isDeletingBulletin ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

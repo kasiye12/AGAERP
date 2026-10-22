@@ -36,6 +36,8 @@ import {
   EditBidModal,
   QuickStatusButton,
   MilestoneToggle,
+  ViewBidModal,
+  DeleteBidButton,
 } from "./BidModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -592,7 +594,15 @@ export function BidsClientView({
                             />
                           </td>
                           <td className="py-3 px-4 text-right">
-                            <EditBidModal bid={bid as any} />
+                            <div className="inline-flex items-center gap-1.5 justify-end">
+                              <ViewBidModal bid={bid as any} />
+                              <EditBidModal bid={bid as any} />
+                              <DeleteBidButton
+                                bidId={bid.id}
+                                bidCode={bid.bidCode}
+                                status={bid.status}
+                              />
+                            </div>
                           </td>
                         </tr>
                       );
@@ -691,8 +701,19 @@ export function BidsClientView({
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
-                      <EditBidModal bid={bid as any} />
+                    <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-[11px] text-gray-400 font-mono">
+                        {bid.bidCode}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <ViewBidModal bid={bid as any} />
+                        <EditBidModal bid={bid as any} />
+                        <DeleteBidButton
+                          bidId={bid.id}
+                          bidCode={bid.bidCode}
+                          status={bid.status}
+                        />
+                      </div>
                     </div>
                   </div>
                 );

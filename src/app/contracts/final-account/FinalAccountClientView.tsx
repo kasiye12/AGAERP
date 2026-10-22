@@ -25,12 +25,14 @@ import {
   CheckSquare,
   FileText,
   AlertTriangle,
+  Eye,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   NewFinalAccountModal,
   OfficialFinalAccountPrintModal,
   DeleteFinalAccountModal,
+  ViewFinalAccountModal,
   SubcontractorOption,
   ProjectOption,
 } from "./FinalAccountModals";
@@ -53,6 +55,7 @@ export function FinalAccountClientView({
 
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [viewTarget, setViewTarget] = useState<any | null>(null);
   const [printTarget, setPrintTarget] = useState<any | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
 
@@ -464,6 +467,13 @@ export function FinalAccountClientView({
                           <td className="px-4 py-3.5 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <button
+                                onClick={() => setViewTarget(fpc)}
+                                className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                                title="View Subcontractor Final Account Dossier"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <button
                                 onClick={() => setPrintTarget(fpc)}
                                 className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
                                 title="Print Official Form OF-061 Sheet"
@@ -706,6 +716,17 @@ export function FinalAccountClientView({
         isOpen={!!printTarget}
         onClose={() => setPrintTarget(null)}
         fpc={printTarget}
+      />
+
+      <ViewFinalAccountModal
+        isOpen={!!viewTarget}
+        onClose={() => setViewTarget(null)}
+        fpc={viewTarget}
+        onPrint={() => {
+          const target = viewTarget;
+          setViewTarget(null);
+          setPrintTarget(target);
+        }}
       />
 
       <DeleteFinalAccountModal

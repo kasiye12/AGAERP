@@ -20,6 +20,8 @@ import {
   ArrowRight,
   TrendingDown,
   Building2,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -27,6 +29,8 @@ import {
   DeductFromIpcModal,
   AgreeContraChargeModal,
   OfficialContraChargePrintModal,
+  ViewContraChargeModal,
+  DeleteContraChargeModal,
   CONTRA_CATEGORY_META,
   CONTRA_STATUS_META,
 } from "./ContraChargeModals";
@@ -55,6 +59,8 @@ export function ContraChargeClientView({
   const [isDeductOpen, setIsDeductOpen] = useState(false);
   const [isAgreeOpen, setIsAgreeOpen] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [isViewOpen, setIsViewOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   // Selected records
   const [selectedCharge, setSelectedCharge] = useState<any>(charges[0] || null);
@@ -445,6 +451,16 @@ export function ContraChargeClientView({
                           </span>
                         </td>
                         <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                          <button
+                            onClick={() => {
+                              setSelectedCharge(charge);
+                              setIsViewOpen(true);
+                            }}
+                            title="View Debit Note Dossier"
+                            className="p-1.5 text-slate-500 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition inline-flex items-center"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                           {charge.status === "NOTIFIED" && (
                             <button
                               onClick={() => {
@@ -476,6 +492,16 @@ export function ContraChargeClientView({
                           >
                             <Printer className="w-3 h-3" />
                             OF-056
+                          </button>
+                          <button
+                            onClick={() => {
+                              setSelectedCharge(charge);
+                              setIsDeleteOpen(true);
+                            }}
+                            title="Delete Contra-Charge"
+                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition inline-flex items-center"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </td>
                       </tr>
@@ -582,6 +608,22 @@ export function ContraChargeClientView({
 
       {selectedCharge && (
         <>
+          <ViewContraChargeModal
+            isOpen={isViewOpen}
+            onClose={() => setIsViewOpen(false)}
+            charge={selectedCharge}
+            onPrint={() => {
+              setIsViewOpen(false);
+              setIsPrintOpen(true);
+            }}
+          />
+
+          <DeleteContraChargeModal
+            isOpen={isDeleteOpen}
+            onClose={() => setIsDeleteOpen(false)}
+            charge={selectedCharge}
+          />
+
           <DeductFromIpcModal
             isOpen={isDeductOpen}
             onClose={() => setIsDeductOpen(false)}

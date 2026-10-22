@@ -23,12 +23,15 @@ import {
   Trash2,
   ExternalLink,
   Award,
+  Edit,
+  Eye,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   NewVariationOrderModal,
   OfficialVariationOrderPrintModal,
   DeleteVariationModal,
+  EditVariationOrderModal,
   VARIATION_TYPE_META,
 } from "./VariationModals";
 
@@ -51,6 +54,7 @@ export function VariationClientView({
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [printVo, setPrintVo] = useState<any | null>(null);
+  const [editVo, setEditVo] = useState<any | null>(null);
   const [deleteVo, setDeleteVo] = useState<any | null>(null);
 
   // KPIs
@@ -479,9 +483,16 @@ export function VariationClientView({
                             <button
                               onClick={() => setPrintVo(v)}
                               className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40 transition-colors"
-                              title="Print Form OF-059 Certificate"
+                              title="View 360° & Print Form OF-059 Certificate"
                             >
-                              <Printer className="w-4 h-4" />
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => setEditVo(v)}
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                              title="Edit variation order parameters"
+                            >
+                              <Edit className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => setDeleteVo(v)}
@@ -710,6 +721,14 @@ export function VariationClientView({
           variation={printVo}
           isOpen={!!printVo}
           onClose={() => setPrintVo(null)}
+        />
+      )}
+
+      {editVo && (
+        <EditVariationOrderModal
+          variation={editVo}
+          isOpen={!!editVo}
+          onClose={() => setEditVo(null)}
         />
       )}
 

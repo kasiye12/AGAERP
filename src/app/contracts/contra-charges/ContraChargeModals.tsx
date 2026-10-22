@@ -20,6 +20,8 @@ import {
   FileText,
   AlertOctagon,
   Percent,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -29,6 +31,7 @@ import {
   deductFromIPC,
   disputeContraCharge,
   cancelContraCharge,
+  deleteContraCharge,
 } from "./actions";
 
 export const CONTRA_CATEGORY_META: Record<
@@ -944,6 +947,389 @@ export function OfficialContraChargePrintModal({
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ViewContraChargeModal({
+  isOpen,
+  onClose,
+  charge,
+  onPrint,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  charge: any;
+  onPrint?: () => void;
+}) {
+  if (!isOpen || !charge) return null;
+
+  const catMeta = CONTRA_CATEGORY_META[charge.chargeCategory] || CONTRA_CATEGORY_META.OTHER;
+  const statusMeta = CONTRA_STATUS_META[charge.status] || CONTRA_STATUS_META.NOTIFIED;
+  const CatIcon = catMeta.icon;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="p-6 bg-gradient-to-r from-amber-900 to-slate-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-500/20 rounded-2xl border border-amber-400/30">
+              <Scale className="w-6 h-6 text-amber-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold font-mono tracking-tight text-amber-200">
+                  {charge.chargeRef}
+                </h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/10 text-amber-100 border border-white/20">
+                  {charge.docRef || "OF/TNT/CON/056"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300">
+                Subcontract Backcharge Debit Note • FIDIC Cl. 13 & 15 Offsetting
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-bold border ${statusMeta.color}`}
+            >
+              {statusMeta.label}
+            </span>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-white/10 rounded-full text-slate-400 hover:text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto space-y-6 text-xs">
+          {/* 4 Financial KPIs */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="p-3.5 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-300">
+                Total Debit Sum
+              </div>
+              <div className="text-base font-black font-mono text-amber-950 dark:text-amber-100 mt-1">
+                {Number(charge.totalChargeAmount).toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-amber-700/80 dark:text-amber-400 mt-0.5">
+                Total to deduct
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-400">
+                Base Gross Cost
+              </div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {Number(charge.grossAmount).toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                Before markup
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-400">
+                Admin Markup ({Number(charge.administrativeMarkup)}%)
+              </div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {Number(charge.markupAmount).toLocaleString()} ETB
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                Storage & Handling fee
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-600 dark:text-slate-400">
+                Quantity & Rate
+              </div>
+              <div className="text-sm font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {Number(charge.quantity).toLocaleString()} {charge.unitOfMeasure || "LS"}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
+                @ {Number(charge.unitRate).toLocaleString()} ETB
+              </div>
+            </div>
+          </div>
+
+          {/* Subcontractor & Project dossier */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Subcontractor & Project Information
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Subcontractor:</span>
+                <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                  {charge.subContractor?.name || "N/A"}
+                </div>
+                {charge.subContractor?.trade && (
+                  <div className="text-[10px] text-slate-500">
+                    Trade: {charge.subContractor.trade}
+                  </div>
+                )}
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Project Site:</span>
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {charge.project?.name || "N/A"}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Charge Date:</span>
+                <div className="font-medium text-slate-700 dark:text-slate-300">
+                  {formatDeterministicDate(charge.chargeDate)}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Category & Contractual Baseline
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Category:</span>
+                <div className="mt-1">
+                  <span
+                    className={`px-2.5 py-1 rounded text-xs font-bold border inline-flex items-center gap-1.5 ${catMeta.color}`}
+                  >
+                    <CatIcon className="w-3.5 h-3.5" />
+                    {catMeta.label}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">{catMeta.desc}</p>
+              </div>
+              <div className="pt-1">
+                <span className="text-slate-500 text-[11px]">Supporting Reference:</span>
+                <div className="font-mono font-bold text-purple-700 dark:text-purple-400">
+                  {charge.supportingDocRef || "None provided"}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Deducted From IPC:</span>
+                <div className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  {charge.deductedFromIpcRef || "Not yet deducted (Pending)"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Scope description */}
+          <div className="p-4 bg-amber-50/30 dark:bg-slate-800/60 rounded-2xl border border-amber-200/60 dark:border-slate-700 space-y-2">
+            <div className="text-[10px] uppercase font-bold text-amber-900 dark:text-amber-300">
+              Scope of Backcharge / Description of Incurred Costs
+            </div>
+            <p className="text-slate-800 dark:text-slate-200 text-xs leading-relaxed whitespace-pre-line">
+              {charge.description}
+            </p>
+          </div>
+
+          {/* Conditional banners: Agreed, Disputed, Remarks */}
+          {charge.status === "AGREED" && charge.agreedDate && (
+            <div className="p-4 bg-purple-50 dark:bg-purple-950/40 rounded-2xl border border-purple-200 dark:border-purple-800 space-y-1">
+              <div className="flex items-center gap-2 text-purple-800 dark:text-purple-300 font-bold">
+                <CheckCircle2 className="w-4 h-4" />
+                Agreement Recorded
+              </div>
+              <p className="text-slate-700 dark:text-slate-300 text-xs">
+                Agreed on {formatDeterministicDate(charge.agreedDate)} by subcontractor representative{" "}
+                <strong>{charge.subcontractorRepresentative || "N/A"}</strong>.
+              </p>
+            </div>
+          )}
+
+          {charge.status === "DISPUTED" && (
+            <div className="p-4 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-200 dark:border-rose-800 space-y-1">
+              <div className="flex items-center gap-2 text-rose-800 dark:text-rose-300 font-bold">
+                <AlertOctagon className="w-4 h-4" />
+                Dispute Lodged by Subcontractor
+              </div>
+              <p className="text-slate-700 dark:text-slate-300 text-xs">
+                {charge.disputeNotes || "No dispute explanation logged."}
+              </p>
+            </div>
+          )}
+
+          {charge.remarks && (
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-1">
+              <div className="text-[10px] uppercase font-bold text-slate-500">Remarks & Audit Notes</div>
+              <p className="text-slate-700 dark:text-slate-300 text-xs whitespace-pre-line">
+                {charge.remarks}
+              </p>
+            </div>
+          )}
+
+          {/* Signatures & Authorizations */}
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div className="text-[10px] uppercase font-bold text-slate-500 mb-3">
+              Institutional Authorizations
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[10px] text-slate-400 uppercase">Commercial QS (Issuer)</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
+                  {charge.issuedBy || "TNT Commercial QS"}
+                </div>
+              </div>
+              <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[10px] text-slate-400 uppercase">Subcontractor Rep</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
+                  {charge.subcontractorRepresentative || "Awaiting Signature"}
+                </div>
+              </div>
+              <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[10px] text-slate-400 uppercase">Project Manager</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
+                  {charge.pmApprovedBy || "Project Manager"}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="text-[11px] text-slate-500">
+            Official TNT Construction & Trading Record
+          </div>
+          <div className="flex items-center gap-2">
+            {onPrint && (
+              <button
+                type="button"
+                onClick={onPrint}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:border-amber-700 flex items-center gap-1.5 transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print OF-056
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2 text-xs font-bold rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 transition"
+            >
+              Close Dossier
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DeleteContraChargeModal({
+  isOpen,
+  onClose,
+  charge,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  charge: any;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !charge) return null;
+
+  const isDeducted = charge.status === "DEDUCTED_FROM_IPC";
+
+  async function handleDelete() {
+    setLoading(true);
+    setError(null);
+    const res = await deleteContraCharge(charge.id);
+    setLoading(false);
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.error || "Failed to delete contra-charge.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-rose-600">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/60 rounded-xl">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="font-bold text-slate-900 dark:text-white">Delete Contra-Charge Debit Note</h3>
+            <p className="text-xs text-slate-500 font-mono">{charge.chargeRef}</p>
+          </div>
+        </div>
+
+        {isDeducted ? (
+          <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl text-xs text-amber-800 dark:text-amber-200 space-y-1">
+            <div className="font-bold flex items-center gap-1.5">
+              <AlertOctagon className="w-4 h-4 text-amber-600" />
+              Deletion Blocked: Already Deducted from IPC
+            </div>
+            <p>
+              This debit note has already been offset against Interim Payment Certificate{" "}
+              <strong>{charge.deductedFromIpcRef}</strong>. You must reverse or cancel the IPC offset
+              before deleting this record.
+            </p>
+          </div>
+        ) : (
+          <div className="text-xs text-slate-600 dark:text-slate-400 space-y-2 leading-relaxed">
+            <p>
+              Are you sure you want to permanently delete contra-charge{" "}
+              <strong className="text-slate-800 dark:text-slate-200 font-mono">{charge.chargeRef}</strong>?
+            </p>
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 font-sans">
+              <div>
+                <span className="text-slate-500">Subcontractor: </span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {charge.subContractor?.name || "N/A"}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500">Project: </span>
+                <span className="text-slate-700 dark:text-slate-300">{charge.project?.name || "N/A"}</span>
+              </div>
+              <div>
+                <span className="text-slate-500">Total Debit Sum: </span>
+                <span className="font-mono font-bold text-amber-900 dark:text-amber-300">
+                  {Number(charge.totalChargeAmount).toLocaleString()} ETB
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-xl text-xs font-semibold">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            {isDeducted ? "Close" : "Cancel"}
+          </button>
+          {!isDeducted && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {loading ? "Deleting..." : "Confirm Delete"}
+            </button>
+          )}
         </div>
       </div>
     </div>

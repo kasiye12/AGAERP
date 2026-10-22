@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreateBankGuaranteeSchema,
@@ -11,6 +12,11 @@ import {
 
 export async function createBankGuarantee(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const validation = validateFormData(CreateBankGuaranteeSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -66,6 +72,22 @@ export async function createBankGuarantee(formData: FormData) {
       },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_BANK_GUARANTEE",
+        entity: "BankGuarantee",
+        entityId: guarantee.id,
+        changes: {
+          guaranteeNo,
+          guaranteeType,
+          issuingBank,
+          amount,
+          expiryDate: expiryDate.toISOString(),
+          contractId,
+        },
+      },
+    });
+
     revalidatePath("/contracts");
     revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
@@ -78,6 +100,11 @@ export async function createBankGuarantee(formData: FormData) {
 
 export async function amortizeBankGuarantee(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const validation = validateFormData(AmortizeBankGuaranteeSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -119,6 +146,20 @@ export async function amortizeBankGuarantee(formData: FormData) {
       },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        action: "AMORTIZE_BANK_GUARANTEE",
+        entity: "BankGuarantee",
+        entityId: id,
+        changes: {
+          guaranteeNo: current.guaranteeNo,
+          recoveryAmount,
+          newAmortized,
+          ipcReference,
+        },
+      },
+    });
+
     revalidatePath("/contracts");
     revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
@@ -131,6 +172,11 @@ export async function amortizeBankGuarantee(formData: FormData) {
 
 export async function extendBankGuarantee(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const validation = validateFormData(ExtendBankGuaranteeSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -163,6 +209,20 @@ export async function extendBankGuarantee(formData: FormData) {
       },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        action: "EXTEND_BANK_GUARANTEE",
+        entity: "BankGuarantee",
+        entityId: id,
+        changes: {
+          guaranteeNo: current.guaranteeNo,
+          previousExpiryDate: current.expiryDate,
+          newExpiryDate,
+          riderReference,
+        },
+      },
+    });
+
     revalidatePath("/contracts");
     revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
@@ -175,6 +235,11 @@ export async function extendBankGuarantee(formData: FormData) {
 
 export async function releaseBankGuarantee(id: string, dischargeReason?: string) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     if (!id || typeof id !== "string") {
       return { success: false, error: "Valid Bank Guarantee ID is required." };
     }
@@ -198,6 +263,18 @@ export async function releaseBankGuarantee(id: string, dischargeReason?: string)
       },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        action: "RELEASE_BANK_GUARANTEE",
+        entity: "BankGuarantee",
+        entityId: id,
+        changes: {
+          guaranteeNo: current.guaranteeNo,
+          dischargeReason,
+        },
+      },
+    });
+
     revalidatePath("/contracts");
     revalidatePath("/contracts/guarantees");
     revalidatePath("/analytics");
@@ -210,12 +287,38 @@ export async function releaseBankGuarantee(id: string, dischargeReason?: string)
 
 export async function deleteBankGuarantee(id: string) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     if (!id || typeof id !== "string") {
       return { success: false, error: "Valid Bank Guarantee ID is required." };
     }
 
+    const current = await prisma.bankGuarantee.findUnique({
+      where: { id },
+    });
+
+    if (!current) {
+      return { success: false, error: "Bank Guarantee record not found." };
+    }
+
     await prisma.bankGuarantee.delete({
       where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_BANK_GUARANTEE",
+        entity: "BankGuarantee",
+        entityId: id,
+        changes: {
+          guaranteeNo: current.guaranteeNo,
+          guaranteeType: current.guaranteeType,
+          amount: Number(current.amount),
+        },
+      },
     });
 
     revalidatePath("/contracts");

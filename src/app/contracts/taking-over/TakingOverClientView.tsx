@@ -28,6 +28,7 @@ import {
   MapPin,
   Wrench,
   Percent,
+  Eye,
 } from "lucide-react";
 import {
   NewTakingOverModal,
@@ -35,6 +36,7 @@ import {
   SnagListModal,
   UpdateTakingOverStatusModal,
   DeleteTakingOverModal,
+  ViewTakingOverModal,
   ContractOption,
 } from "./TakingOverModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -111,6 +113,7 @@ export function TakingOverClientView({
 
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [viewCert, setViewCert] = useState<TakingOverCertificateRecord | null>(null);
   const [printCert, setPrintCert] = useState<TakingOverCertificateRecord | null>(null);
   const [snagCert, setSnagCert] = useState<TakingOverCertificateRecord | null>(null);
   const [statusCert, setStatusCert] = useState<TakingOverCertificateRecord | null>(null);
@@ -617,6 +620,13 @@ export function TakingOverClientView({
                           <td className="py-3.5 px-4 text-right">
                             <div className="flex items-center justify-end gap-1">
                               <button
+                                onClick={() => setViewCert(cert)}
+                                title="View Taking-Over Dossier (Model TOC-01)"
+                                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg transition-colors"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <button
                                 onClick={() => setPrintCert(cert)}
                                 title="Print Official Taking-Over Sheet (Model TOC-01)"
                                 className="p-1.5 hover:bg-slate-100 text-blue-700 rounded-lg transition-colors"
@@ -978,6 +988,19 @@ export function TakingOverClientView({
           isOpen={Boolean(statusCert)}
           onClose={() => setStatusCert(null)}
           certificate={statusCert}
+        />
+      )}
+
+      {viewCert && (
+        <ViewTakingOverModal
+          isOpen={Boolean(viewCert)}
+          onClose={() => setViewCert(null)}
+          certificate={viewCert}
+          onPrint={() => {
+            const target = viewCert;
+            setViewCert(null);
+            setPrintCert(target);
+          }}
         />
       )}
 

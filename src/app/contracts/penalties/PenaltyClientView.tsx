@@ -22,6 +22,8 @@ import {
   ChevronRight,
   TrendingDown,
   Info,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -30,6 +32,8 @@ import {
   DeductPenaltyFromIpcModal,
   WaivePenaltyModal,
   OfficialDelayNoticePrintModal,
+  ViewPenaltyModal,
+  DeletePenaltyModal,
   PENALTY_STATUS_META,
 } from "./PenaltyModals";
 import { cancelDelayPenalty } from "./actions";
@@ -54,6 +58,8 @@ export function PenaltyClientView({
 
   // Modals state
   const [isNewOpen, setIsNewOpen] = useState(false);
+  const [isViewOpen, setIsViewOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isEotOpen, setIsEotOpen] = useState(false);
   const [isDeductOpen, setIsDeductOpen] = useState(false);
   const [isWaiveOpen, setIsWaiveOpen] = useState(false);
@@ -473,6 +479,17 @@ export function PenaltyClientView({
                             <button
                               onClick={() => {
                                 setSelectedPenalty(p);
+                                setIsViewOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
+                              title="View Delay Notice Dossier"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                setSelectedPenalty(p);
                                 setIsPrintOpen(true);
                               }}
                               className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
@@ -534,6 +551,17 @@ export function PenaltyClientView({
                                   <XCircle className="w-4 h-4" />
                                 </button>
                               )}
+
+                            <button
+                              onClick={() => {
+                                setSelectedPenalty(p);
+                                setIsDeleteOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
+                              title="Delete Delay Notice"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -787,6 +815,22 @@ export function PenaltyClientView({
         penalty={selectedPenalty}
         isOpen={isPrintOpen}
         onClose={() => setIsPrintOpen(false)}
+      />
+
+      <ViewPenaltyModal
+        penalty={selectedPenalty}
+        isOpen={isViewOpen}
+        onClose={() => setIsViewOpen(false)}
+        onPrint={() => {
+          setIsViewOpen(false);
+          setIsPrintOpen(true);
+        }}
+      />
+
+      <DeletePenaltyModal
+        penalty={selectedPenalty}
+        isOpen={isDeleteOpen}
+        onClose={() => setIsDeleteOpen(false)}
       />
     </div>
   );

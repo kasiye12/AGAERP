@@ -16,6 +16,8 @@ import {
   TrendingDown,
   Info,
   ShieldAlert,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -24,6 +26,7 @@ import {
   deductPenaltyFromIPC,
   waiveDelayPenalty,
   disputeDelayPenalty,
+  deleteDelayPenalty,
 } from "./actions";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 
@@ -1055,6 +1058,429 @@ export function OfficialDelayNoticePrintModal({
               <div className="text-[10px] text-slate-500">Received &amp; Acknowledged</div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 6. VIEW PENALTY DOSSIER MODAL
+// -------------------------------------------------------------
+export function ViewPenaltyModal({
+  isOpen,
+  onClose,
+  penalty,
+  onPrint,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  penalty: any;
+  onPrint?: () => void;
+}) {
+  if (!isOpen || !penalty) return null;
+
+  const statusMeta = PENALTY_STATUS_META[penalty.status] || PENALTY_STATUS_META.NOTIFIED;
+  const StatusIcon = statusMeta.icon;
+
+  const scheduled = new Date(penalty.scheduledDate);
+  const actual = new Date(penalty.actualDate);
+  const totalElapsedDays = Math.ceil((actual.getTime() - scheduled.getTime()) / (1000 * 60 * 60 * 24));
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="p-6 bg-gradient-to-r from-rose-950 via-slate-900 to-rose-950 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-rose-500/20 rounded-2xl border border-rose-400/30">
+              <Clock className="w-6 h-6 text-rose-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold font-mono tracking-tight text-rose-200">
+                  {penalty.penaltyRef}
+                </h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/10 text-rose-100 border border-white/20">
+                  {penalty.formCode || "OF/TNT/CON/058"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300">
+                Milestone Delay Notice & Liquidated Damages Assessment • FIDIC Cl. 8.7
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold border ${statusMeta.badge}`}
+            >
+              <StatusIcon className="w-3.5 h-3.5" />
+              <span>{statusMeta.label}</span>
+            </span>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-white/10 rounded-full text-slate-400 hover:text-white transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 overflow-y-auto space-y-6 text-xs">
+          {/* 4 Financial & Schedule KPIs */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="p-3.5 bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-rose-800 dark:text-rose-300">
+                Assessed Damages (LD)
+              </div>
+              <div className="text-base font-black font-mono text-rose-950 dark:text-rose-100 mt-1">
+                ETB {Number(penalty.assessedLdAmount).toLocaleString()}
+              </div>
+              <div className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5">
+                Capped at 10% Subcontract Sum
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                Net Delay Days
+              </div>
+              <div className="text-base font-black font-mono text-slate-900 dark:text-slate-100 mt-1">
+                {penalty.netDelayDays} Days
+              </div>
+              <div className="text-[10px] text-purple-600 dark:text-purple-400 mt-0.5">
+                {penalty.extensionOfTimeDays > 0 ? `+${penalty.extensionOfTimeDays}d EoT relief` : "No EoT relief"}
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                Daily Rate ({Number(penalty.dailyRatePercent)}%/day)
+              </div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                ETB {((Number(penalty.dailyRatePercent) / 100) * Number(penalty.subcontractSum)).toLocaleString()}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                Per calendar day
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl">
+              <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">
+                10% Ceiling Cap
+              </div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">
+                ETB {Number(penalty.maxLdCapAmount).toLocaleString()}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                Sub: ETB {Number(penalty.subcontractSum).toLocaleString()}
+              </div>
+            </div>
+          </div>
+
+          {/* Dossier Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Subcontractor & Milestone
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Subcontractor:</span>
+                <div className="font-bold text-slate-900 dark:text-slate-100">
+                  {penalty.subContractor?.name || "N/A"}
+                </div>
+                {penalty.subContractor?.trade && (
+                  <div className="text-[10px] text-slate-500">
+                    Trade: {penalty.subContractor.trade}
+                  </div>
+                )}
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Project:</span>
+                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                  {penalty.project?.name || "N/A"}
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[11px]">Milestone Title:</span>
+                <div className="font-semibold text-rose-900 dark:text-rose-200">
+                  {penalty.milestoneTitle}
+                </div>
+                {penalty.milestoneCode && (
+                  <div className="text-[10px] font-mono text-slate-500">
+                    WBS Code: {penalty.milestoneCode}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div className="text-[10px] uppercase font-bold text-slate-500">
+                Schedule & Delay Quantification
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="text-slate-500 text-[10px]">Scheduled Target:</span>
+                  <div className="font-medium text-slate-800 dark:text-slate-200">
+                    {formatDeterministicDate(penalty.scheduledDate)}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px]">Actual Completion:</span>
+                  <div className="font-medium text-slate-800 dark:text-slate-200">
+                    {formatDeterministicDate(penalty.actualDate)}
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
+                <div>
+                  <span className="text-slate-500 text-[10px]">Elapsed:</span>
+                  <div className="font-bold text-slate-800 dark:text-slate-200">
+                    {totalElapsedDays} Days
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px]">EoT Relief:</span>
+                  <div className="font-bold text-purple-600 dark:text-purple-400">
+                    {penalty.extensionOfTimeDays} Days
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px]">Net Delay:</span>
+                  <div className="font-bold text-rose-600 dark:text-rose-400">
+                    {penalty.netDelayDays} Days
+                  </div>
+                </div>
+              </div>
+              <div>
+                <span className="text-slate-500 text-[10px]">Raw Calculated LD:</span>
+                <div className="font-mono text-slate-700 dark:text-slate-300">
+                  ETB {Number(penalty.calculatedLdAmount).toLocaleString()}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Delay Justification */}
+          <div className="p-4 bg-rose-50/30 dark:bg-slate-800/60 rounded-2xl border border-rose-200/60 dark:border-slate-700 space-y-1.5">
+            <div className="text-[10px] uppercase font-bold text-rose-900 dark:text-rose-300">
+              Contractual Delay Assessment & Justification (FIDIC Cl. 8.7)
+            </div>
+            <p className="text-slate-800 dark:text-slate-200 text-xs leading-relaxed whitespace-pre-line">
+              {penalty.delayJustification}
+            </p>
+          </div>
+
+          {/* Conditional Banners */}
+          {penalty.status === "DEDUCTED_FROM_IPC" && (
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800 space-y-1">
+              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold">
+                <CheckCircle2 className="w-4 h-4" />
+                Deducted from IPC Valuation
+              </div>
+              <p className="text-slate-700 dark:text-slate-300 text-xs">
+                Offset against <strong>{penalty.deductedIpcRef}</strong> on{" "}
+                {formatDeterministicDate(penalty.deductionDate)}.
+              </p>
+            </div>
+          )}
+
+          {penalty.status === "WAIVED_WITH_EOT" && (
+            <div className="p-4 bg-purple-50 dark:bg-purple-950/40 rounded-2xl border border-purple-200 dark:border-purple-800 space-y-1">
+              <div className="flex items-center gap-2 text-purple-800 dark:text-purple-300 font-bold">
+                <Scale className="w-4 h-4" />
+                Liquidated Damages Waived
+              </div>
+              <p className="text-slate-700 dark:text-slate-300 text-xs">
+                {penalty.waivedReason || "Waived with full extension of time relief."}
+              </p>
+            </div>
+          )}
+
+          {penalty.status === "DISPUTED" && (
+            <div className="p-4 bg-amber-50 dark:bg-amber-950/40 rounded-2xl border border-amber-200 dark:border-amber-800 space-y-1">
+              <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold">
+                <AlertTriangle className="w-4 h-4" />
+                Dispute Statement Lodged by Subcontractor
+              </div>
+              <p className="text-slate-700 dark:text-slate-300 text-xs">
+                {penalty.disputeNotes || "No dispute statement recorded."}
+              </p>
+            </div>
+          )}
+
+          {/* Signatures & Authorizations */}
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div className="text-[10px] uppercase font-bold text-slate-500 mb-3">
+              Institutional Authorizations
+            </div>
+            <div className="grid grid-cols-4 gap-2 text-center text-xs">
+              <div className="p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[9px] text-slate-400 uppercase">Prepared By</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 truncate">
+                  {penalty.preparedBy || "Lead Claims QS"}
+                </div>
+              </div>
+              <div className="p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[9px] text-slate-400 uppercase">Site Manager</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 truncate">
+                  {penalty.siteManagerApprovedBy || "Awaiting Sign"}
+                </div>
+              </div>
+              <div className="p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[9px] text-slate-400 uppercase">Commercial Dir</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 truncate">
+                  {penalty.commercialDirectorBy || "Awaiting Sign"}
+                </div>
+              </div>
+              <div className="p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="text-[9px] text-slate-400 uppercase">Subcontractor Rep</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 mt-0.5 truncate">
+                  {penalty.subcontractorRepresentative || "Acknowledged"}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="text-[11px] text-slate-500">
+            Official TNT Delay Notice • FIDIC Cl. 8.7
+          </div>
+          <div className="flex items-center gap-2">
+            {onPrint && (
+              <button
+                type="button"
+                onClick={onPrint}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 dark:bg-rose-900/40 dark:text-rose-200 dark:border-rose-700 flex items-center gap-1.5 transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print OF-058
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2 text-xs font-bold rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 transition"
+            >
+              Close Dossier
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 7. DELETE PENALTY MODAL
+// -------------------------------------------------------------
+export function DeletePenaltyModal({
+  isOpen,
+  onClose,
+  penalty,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  penalty: any;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !penalty) return null;
+
+  const isDeducted = penalty.status === "DEDUCTED_FROM_IPC";
+
+  async function handleDelete() {
+    setLoading(true);
+    setError(null);
+    const res = await deleteDelayPenalty(penalty.id);
+    setLoading(false);
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.error || "Failed to delete penalty notice.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-rose-600">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/60 rounded-xl">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="font-bold text-slate-900 dark:text-white">Delete Liquidated Damages Notice</h3>
+            <p className="text-xs text-slate-500 font-mono">{penalty.penaltyRef}</p>
+          </div>
+        </div>
+
+        {isDeducted ? (
+          <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl text-xs text-amber-800 dark:text-amber-200 space-y-1">
+            <div className="font-bold flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 text-amber-600" />
+              Deletion Blocked: Already Deducted from IPC
+            </div>
+            <p>
+              This penalty notice has already been deducted from Interim Payment Certificate{" "}
+              <strong>{penalty.deductedIpcRef}</strong>. You must reverse or cancel the IPC deduction
+              before deleting this record.
+            </p>
+          </div>
+        ) : (
+          <div className="text-xs text-slate-600 dark:text-slate-400 space-y-2 leading-relaxed">
+            <p>
+              Are you sure you want to permanently delete delay penalty notice{" "}
+              <strong className="text-slate-800 dark:text-slate-200 font-mono">{penalty.penaltyRef}</strong>?
+            </p>
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 font-sans">
+              <div>
+                <span className="text-slate-500">Subcontractor: </span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  {penalty.subContractor?.name || "N/A"}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500">Milestone: </span>
+                <span className="text-slate-700 dark:text-slate-300">{penalty.milestoneTitle}</span>
+              </div>
+              <div>
+                <span className="text-slate-500">Assessed LD: </span>
+                <span className="font-mono font-bold text-rose-700 dark:text-rose-400">
+                  ETB {Number(penalty.assessedLdAmount).toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-xl text-xs font-semibold">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            {isDeducted ? "Close" : "Cancel"}
+          </button>
+          {!isDeducted && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {loading ? "Deleting..." : "Confirm Delete"}
+            </button>
+          )}
         </div>
       </div>
     </div>

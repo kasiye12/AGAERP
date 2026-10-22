@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -22,6 +23,11 @@ export async function getNextVoNumber(): Promise<string> {
 
 export async function createSubcontractorVariationOrder(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const session = await getServerSession(authOptions);
     const userEmail = session?.user?.email || "qs@tntconstruction.et";
 
@@ -131,8 +137,91 @@ export async function createSubcontractorVariationOrder(formData: FormData) {
   }
 }
 
+export async function updateSubcontractorVariationOrder(id: string, formData: FormData) {
+  try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const title = formData.get("title") as string;
+    const variationType = (formData.get("variationType") as string) || "ADDITION";
+    const description = formData.get("description") as string;
+    const boqItemRef = (formData.get("boqItemRef") as string) || null;
+    const unit = (formData.get("unit") as string) || "LS";
+    const quantity = parseFloat((formData.get("quantity") as string) || "1");
+    const unitRate = parseFloat((formData.get("unitRate") as string) || "0");
+    const eotDays = parseInt((formData.get("eotDays") as string) || "0", 10);
+    const justification = (formData.get("justification") as string) || "";
+    const siteInstructionRef = (formData.get("siteInstructionRef") as string) || null;
+    const consultantApprovalRef = (formData.get("consultantApprovalRef") as string) || null;
+
+    const existing = await prisma.subcontractorVariationOrder.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Variation order record not found." };
+    }
+
+    let rawAmount = quantity * unitRate;
+    if (variationType === "OMISSION") {
+      rawAmount = -Math.abs(rawAmount);
+    } else {
+      rawAmount = Math.abs(rawAmount);
+    }
+
+    const revisedSubcontractSum = Number(existing.baseContractSum) + Number(existing.previousVoSum) + rawAmount;
+
+    const updated = await prisma.subcontractorVariationOrder.update({
+      where: { id },
+      data: {
+        title,
+        variationType,
+        description,
+        boqItemRef,
+        unit,
+        quantity,
+        unitRate,
+        amount: rawAmount,
+        eotDays,
+        revisedSubcontractSum,
+        justification,
+        siteInstructionRef,
+        consultantApprovalRef,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_SUBCONTRACT_VARIATION_ORDER",
+        entity: "SubcontractorVariationOrder",
+        entityId: id,
+        changes: {
+          voNumber: existing.voNumber,
+          title,
+          amount: rawAmount,
+          variationType,
+        },
+      },
+    });
+
+    revalidatePath("/contracts/variations");
+    revalidatePath("/contracts");
+    return { success: true, variation: updated };
+  } catch (error: any) {
+    console.error("Update variation order error:", error);
+    return { success: false, message: error?.message || "Failed to update variation order." };
+  }
+}
+
 export async function updateVariationStatus(id: string, status: string, reviewerNotes?: string) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const session = await getServerSession(authOptions);
     const userEmail = session?.user?.email || "admin@tnt.et";
 
@@ -180,6 +269,11 @@ export async function updateVariationStatus(id: string, status: string, reviewer
 
 export async function deleteVariationOrder(id: string) {
   try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const session = await getServerSession(authOptions);
     const userEmail = session?.user?.email || "admin@tnt.et";
 

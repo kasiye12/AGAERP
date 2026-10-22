@@ -33,12 +33,14 @@ import {
   UserCheck,
   Coins,
   AlertCircle,
+  Eye,
 } from "lucide-react";
 import {
   NewFinalPaymentModal,
   OfficialFinalPaymentPrintModal,
   UpdateFinalPaymentStatusModal,
   DeleteFinalPaymentModal,
+  ViewFinalPaymentModal,
   ContractOption,
   FinalPaymentCertificateData,
 } from "./FinalPaymentModals";
@@ -62,6 +64,7 @@ export function FinalPaymentClientView({
 
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [viewCert, setViewCert] = useState<FinalPaymentCertificateData | null>(null);
   const [printCert, setPrintCert] = useState<FinalPaymentCertificateData | null>(null);
   const [statusCert, setStatusCert] = useState<FinalPaymentCertificateData | null>(null);
   const [deleteCert, setDeleteCert] = useState<FinalPaymentCertificateData | null>(null);
@@ -547,6 +550,13 @@ export function FinalPaymentClientView({
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
+                              onClick={() => setViewCert(cert)}
+                              className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors"
+                              title="View Final Payment Certificate Dossier (FPC-02)"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
                               onClick={() => setPrintCert(cert)}
                               className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 transition-colors"
                               title="Print Official Sheet (FPC-02)"
@@ -915,6 +925,19 @@ export function FinalPaymentClientView({
           isOpen={!!statusCert}
           onClose={() => setStatusCert(null)}
           certificate={statusCert}
+        />
+      )}
+
+      {viewCert && (
+        <ViewFinalPaymentModal
+          isOpen={!!viewCert}
+          onClose={() => setViewCert(null)}
+          certificate={viewCert}
+          onPrint={() => {
+            const target = viewCert;
+            setViewCert(null);
+            setPrintCert(target);
+          }}
         />
       )}
 

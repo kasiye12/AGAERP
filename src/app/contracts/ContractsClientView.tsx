@@ -40,6 +40,8 @@ import {
   EditContractModal,
   ContractStatusButton,
   DeleteVOButton,
+  ViewContractModal,
+  DeleteContractButton,
 } from "./ContractModals";
 import {
   BankGuaranteeData,
@@ -753,13 +755,19 @@ export function ContractsClientView({
 
                   {/* Actions footer */}
                   <div className="mt-5 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <ViewContractModal contract={c} />
                       <RecordVariationOrderModal
                         contractId={c.id}
                         contractNo={c.contractNo}
                         currentContractSum={c.effectiveValue}
                       />
                       <EditContractModal contract={c as any} projects={projects} />
+                      <DeleteContractButton
+                        contractId={c.id}
+                        contractNo={c.contractNo}
+                        disabled={c.variationOrders.length > 0 || (Boolean(c.bankGuarantees) && (c.bankGuarantees?.length ?? 0) > 0)}
+                      />
                     </div>
 
                     {c.project && (
@@ -857,12 +865,18 @@ export function ContractsClientView({
                         </td>
                         <td className="py-3 px-4 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <ViewContractModal contract={c} />
                             <RecordVariationOrderModal
                               contractId={c.id}
                               contractNo={c.contractNo}
                               currentContractSum={c.effectiveValue}
                             />
                             <EditContractModal contract={c as any} projects={projects} />
+                            <DeleteContractButton
+                              contractId={c.id}
+                              contractNo={c.contractNo}
+                              disabled={c.variationOrders.length > 0 || (Boolean(c.bankGuarantees) && (c.bankGuarantees?.length ?? 0) > 0)}
+                            />
                           </div>
                         </td>
                       </tr>
