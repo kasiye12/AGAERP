@@ -39,6 +39,9 @@ import {
   RegisterAssetModal,
   ManageLifecycleModal,
   DepreciationScheduleModal,
+  ViewFixedAssetModal,
+  EditFixedAssetModal,
+  DeleteFixedAssetButton,
 } from "./FixedAssetModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -678,7 +681,9 @@ export default function FixedAssetsClientView({
 
                           {/* Actions */}
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <ViewFixedAssetModal asset={asset} triggerVariant="icon" />
+                              <EditFixedAssetModal asset={asset} triggerVariant="icon" />
                               <DepreciationScheduleModal
                                 assetCode={asset.assetCode}
                                 name={asset.name}
@@ -696,6 +701,12 @@ export default function FixedAssetsClientView({
                                 currentStatus={asset.status}
                                 currentLocation={asset.location}
                                 currentCustodian={asset.custodian}
+                              />
+                              <DeleteFixedAssetButton
+                                assetId={asset.id}
+                                assetCode={asset.assetCode}
+                                name={asset.name}
+                                triggerVariant="icon"
                               />
                             </div>
                           </td>
@@ -780,23 +791,33 @@ export default function FixedAssetsClientView({
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
-                      <DepreciationScheduleModal
-                        assetCode={asset.assetCode}
-                        name={asset.name}
-                        purchaseValue={asset.cost}
-                        salvageValue={asset.salvage}
-                        depreciationRate={asset.rate}
-                        usefulLifeYears={asset.life}
-                        purchaseDate={asset.purchaseDate}
-                        serviceStart={asset.serviceStart || asset.purchaseDate}
-                      />
-                      <ManageLifecycleModal
+                      <div className="flex items-center gap-1.5">
+                        <ViewFixedAssetModal asset={asset} triggerVariant="icon" />
+                        <EditFixedAssetModal asset={asset} triggerVariant="icon" />
+                        <DepreciationScheduleModal
+                          assetCode={asset.assetCode}
+                          name={asset.name}
+                          purchaseValue={asset.cost}
+                          salvageValue={asset.salvage}
+                          depreciationRate={asset.rate}
+                          usefulLifeYears={asset.life}
+                          purchaseDate={asset.purchaseDate}
+                          serviceStart={asset.serviceStart || asset.purchaseDate}
+                        />
+                        <ManageLifecycleModal
+                          assetId={asset.id}
+                          assetCode={asset.assetCode}
+                          name={asset.name}
+                          currentStatus={asset.status}
+                          currentLocation={asset.location}
+                          currentCustodian={asset.custodian}
+                        />
+                      </div>
+                      <DeleteFixedAssetButton
                         assetId={asset.id}
                         assetCode={asset.assetCode}
                         name={asset.name}
-                        currentStatus={asset.status}
-                        currentLocation={asset.location}
-                        currentCustodian={asset.custodian}
+                        triggerVariant="icon"
                       />
                     </div>
                   </div>

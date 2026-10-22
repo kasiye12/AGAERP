@@ -29,6 +29,13 @@ import {
   ToggleVehicleStatusButton,
   VehicleOption,
   DriverOption,
+  ViewVehicleModal,
+  EditVehicleModal,
+  DeleteVehicleButton,
+  ViewDriverModal,
+  EditDriverModal,
+  DeleteDriverButton,
+  DeleteFuelTransactionButton,
 } from "./FleetModals";
 import { AddVehicleModal, AddDriverModal } from "./dispatch/DispatchModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -503,10 +510,23 @@ export default function FleetClientView({
 
                     {/* Card Footer */}
                     <div className="px-5 py-3 bg-gray-50 dark:bg-slate-800/40 flex justify-between items-center text-xs border-t border-gray-100 dark:border-slate-800">
-                      <span className="font-mono text-gray-500 dark:text-gray-400 text-[11px]">
-                        Eco-Efficiency: <strong className="text-emerald-600">{eff} KM/L</strong>
-                      </span>
-                      <ToggleVehicleStatusButton vehicleId={vehicle.id} currentStatus={vehicle.status} />
+                      <div className="flex items-center gap-1">
+                        <ViewVehicleModal vehicle={vehicle} triggerVariant="icon" />
+                        <EditVehicleModal vehicle={vehicle} triggerVariant="icon" />
+                        <DeleteVehicleButton
+                          vehicleId={vehicle.id}
+                          plateNumber={vehicle.plateNumber}
+                          make={vehicle.make}
+                          model={vehicle.model}
+                          triggerVariant="icon"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-gray-500 dark:text-gray-400 text-[11px] hidden sm:inline">
+                          Eco: <strong className="text-emerald-600">{eff} KM/L</strong>
+                        </span>
+                        <ToggleVehicleStatusButton vehicleId={vehicle.id} currentStatus={vehicle.status} />
+                      </div>
                     </div>
                   </div>
                 );
@@ -541,12 +561,13 @@ export default function FleetClientView({
                       <th className="py-2.5 px-3 text-left">Mission / Destination</th>
                       <th className="py-2.5 px-3 text-right">Fuel Volume</th>
                       <th className="py-2.5 px-3 text-right">Odometer</th>
+                      <th className="py-2.5 px-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-slate-800/80">
                     {recentTrips.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="py-6 text-center text-gray-400 italic">
+                        <td colSpan={6} className="py-6 text-center text-gray-400 italic">
                           No petroleum records logged.
                         </td>
                       </tr>
@@ -573,6 +594,15 @@ export default function FleetClientView({
                           </td>
                           <td className="py-3 px-3 text-right font-mono font-semibold text-gray-900 dark:text-white">
                             {trip.mileage ? `${trip.mileage.toLocaleString()} KM` : "—"}
+                          </td>
+                          <td className="py-3 px-3 text-right">
+                            <DeleteFuelTransactionButton
+                              transactionId={trip.id}
+                              vehiclePlate={trip.vehiclePlate}
+                              fuelAmount={trip.fuelConsumed}
+                              destination={trip.destination}
+                              triggerVariant="icon"
+                            />
                           </td>
                         </tr>
                       ))
@@ -692,17 +722,27 @@ export default function FleetClientView({
                         </span>
                       </div>
                     </div>
-                    <DriverScorecardModal
-                      driver={{
-                        id: driver.id,
-                        name: `${driver.firstName} ${driver.lastName}`,
-                        licenseNumber: driver.licenseNumber,
-                        status: driver.status,
-                      }}
-                      tripsCount={driver.tripsCount}
-                      totalDistance={driver.totalDistance}
-                      totalFuel={driver.totalFuel}
-                    />
+                    <div className="flex items-center gap-1">
+                      <ViewDriverModal driver={driver} triggerVariant="icon" />
+                      <EditDriverModal driver={driver} triggerVariant="icon" />
+                      <DriverScorecardModal
+                        driver={{
+                          id: driver.id,
+                          name: `${driver.firstName} ${driver.lastName}`,
+                          licenseNumber: driver.licenseNumber,
+                          status: driver.status,
+                        }}
+                        tripsCount={driver.tripsCount}
+                        totalDistance={driver.totalDistance}
+                        totalFuel={driver.totalFuel}
+                      />
+                      <DeleteDriverButton
+                        driverId={driver.id}
+                        driverName={`${driver.firstName} ${driver.lastName}`}
+                        licenseNumber={driver.licenseNumber}
+                        triggerVariant="icon"
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100 dark:border-slate-800/80 text-xs">

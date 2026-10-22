@@ -43,6 +43,9 @@ import {
   CompleteTripButton,
   AddVehicleModal,
   AddDriverModal,
+  ViewDispatchTripModal,
+  EditDispatchTripModal,
+  DeleteDispatchTripButton,
 } from "./DispatchModals";
 import { formatDeterministicDate, formatDeterministicDateTime, formatDeterministicTime } from "@/lib/dateUtils";
 import {
@@ -880,21 +883,41 @@ export default function FleetDispatchClientView({
                         </div>
 
                         {/* Return Confirmation Button & Waybill Button */}
-                        <div className="w-full pt-1 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openWaybillModal(trip, "waybill")}
-                            className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition"
-                            title="Print Official Freight Waybill & Gate Pass (Model TR-01)"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-blue-600" />
-                            <span>Waybill (TR-01)</span>
-                          </button>
-                          <div className="flex-1">
-                            <CompleteTripButton
+                        <div className="w-full pt-1 space-y-2">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openWaybillModal(trip, "waybill")}
+                              className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition"
+                              title="Print Official Freight Waybill & Gate Pass (Model TR-01)"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-blue-600" />
+                              <span>Waybill (TR-01)</span>
+                            </button>
+                            <div className="flex-1">
+                              <CompleteTripButton
+                                tripId={trip.id}
+                                vehiclePlate={trip.vehicle.plateNumber}
+                                departureTime={formatDeterministicDate(trip.departureTime)}
+                              />
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-gray-100 dark:border-slate-800">
+                            <ViewDispatchTripModal trip={trip} />
+                            <EditDispatchTripModal
+                              trip={trip}
+                              vehicles={vehicleOptions}
+                              drivers={driverOptions}
+                              projects={projectOptions}
+                            />
+                            <DeleteDispatchTripButton
                               tripId={trip.id}
-                              vehiclePlate={trip.vehicle.plateNumber}
-                              departureTime={formatDeterministicDate(trip.departureTime)}
+                              tripSummary={{
+                                plateNumber: trip.vehicle.plateNumber,
+                                driverName: `${trip.driver.firstName} ${trip.driver.lastName}`,
+                                destination: trip.destination,
+                                isCompleted: false,
+                              }}
                             />
                           </div>
                         </div>
@@ -1121,6 +1144,22 @@ export default function FleetDispatchClientView({
                                     departureTime={formatDeterministicDate(trip.departureTime)}
                                   />
                                 )}
+                                <ViewDispatchTripModal trip={trip} />
+                                <EditDispatchTripModal
+                                  trip={trip}
+                                  vehicles={vehicleOptions}
+                                  drivers={driverOptions}
+                                  projects={projectOptions}
+                                />
+                                <DeleteDispatchTripButton
+                                  tripId={trip.id}
+                                  tripSummary={{
+                                    plateNumber: trip.vehicle.plateNumber,
+                                    driverName: `${trip.driver.firstName} ${trip.driver.lastName}`,
+                                    destination: trip.destination,
+                                    isCompleted,
+                                  }}
+                                />
                               </div>
                             </td>
                           </tr>
@@ -1212,7 +1251,7 @@ export default function FleetDispatchClientView({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => openWaybillModal(trip, "waybill")}
@@ -1242,6 +1281,22 @@ export default function FleetDispatchClientView({
                             {effRating.text}
                           </span>
                         )}
+                        <ViewDispatchTripModal trip={trip} />
+                        <EditDispatchTripModal
+                          trip={trip}
+                          vehicles={vehicleOptions}
+                          drivers={driverOptions}
+                          projects={projectOptions}
+                        />
+                        <DeleteDispatchTripButton
+                          tripId={trip.id}
+                          tripSummary={{
+                            plateNumber: trip.vehicle.plateNumber,
+                            driverName: `${trip.driver.firstName} ${trip.driver.lastName}`,
+                            destination: trip.destination,
+                            isCompleted,
+                          }}
+                        />
                       </div>
                     </div>
                   </div>

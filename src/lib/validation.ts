@@ -883,9 +883,26 @@ export const CreateFixedAssetSchema = z.object({
 
 export const UpdateAssetStatusSchema = z.object({
   assetId: stringNonEmpty("Asset ID"),
-  status: z.enum(["IN_USE", "UNDER_MAINTENANCE", "DISPOSED", "RETIRED", "IDLE"]),
+  status: z.enum(["IN_USE", "UNDER_MAINTENANCE", "DISPOSED", "RETIRED", "IDLE", "MAINTENANCE", "SOLD"]),
   location: optionalString,
   custodian: optionalString,
+});
+
+export const UpdateFixedAssetSchema = z.object({
+  assetId: stringNonEmpty("Asset ID"),
+  name: stringNonEmpty("Fixed Asset Name"),
+  category: stringNonEmpty("Asset Class / Category"),
+  subCategory: optionalString,
+  purchaseValue: positiveNumberCoerce("Purchase Acquisition Cost"),
+  salvageValue: optionalNumberCoerce("Residual / Salvage Value", 0).default(0),
+  usefulLifeYears: optionalNumberCoerce("Useful life in years", 1),
+  purchaseDate: validDateString("Acquisition Date"),
+  serviceStart: optionalDateString("Service Commissioning Date"),
+  depreciationRate: numberCoerce("Annual Depreciation Rate %", 0),
+  location: optionalString,
+  custodian: optionalString,
+  ownershipType: optionalString.default("TNT"),
+  status: z.enum(["IN_USE", "UNDER_MAINTENANCE", "DISPOSED", "RETIRED", "IDLE", "MAINTENANCE", "SOLD"]).optional(),
 });
 
 export const LogFuelTransactionSchema = z.object({
@@ -961,6 +978,19 @@ export const CompleteTripSchema = z.object({
   arrivalTime: optionalDateString("Arrival time"),
 });
 
+export const UpdateDispatchRequestSchema = z.object({
+  tripId: stringNonEmpty("Trip ID"),
+  vehicleId: stringNonEmpty("Vehicle"),
+  driverId: stringNonEmpty("Driver"),
+  projectId: optionalString,
+  destination: stringNonEmpty("Destination"),
+  purpose: stringNonEmpty("Mission / Purpose"),
+  departureTime: optionalDateString("Departure time"),
+  arrivalTime: optionalDateString("Arrival time"),
+  mileage: optionalNumberCoerce("Mileage / odometer", 0),
+  fuelConsumed: optionalNumberCoerce("Fuel consumed (liters)", 0),
+});
+
 export const RegisterVehicleSchema = z.object({
   plateNumber: stringNonEmpty("Plate Number").transform((v) => v.toUpperCase()),
   make: stringNonEmpty("Vehicle Make / Manufacturer"),
@@ -968,10 +998,27 @@ export const RegisterVehicleSchema = z.object({
   year: numberCoerce("Manufacturing Year", 1950),
 });
 
+export const UpdateVehicleSchema = z.object({
+  vehicleId: stringNonEmpty("Vehicle ID"),
+  plateNumber: stringNonEmpty("Plate Number").transform((v) => v.toUpperCase()),
+  make: stringNonEmpty("Vehicle Make / Manufacturer"),
+  model: stringNonEmpty("Vehicle Model"),
+  year: numberCoerce("Manufacturing Year", 1950),
+  status: z.enum(["AVAILABLE", "ON_TRIP", "MAINTENANCE", "RETIRED"]).default("AVAILABLE"),
+});
+
 export const RegisterDriverSchema = z.object({
   firstName: stringNonEmpty("Driver First Name"),
   lastName: stringNonEmpty("Driver Last Name"),
   licenseNumber: stringNonEmpty("Driving License Number").transform((v) => v.toUpperCase()),
+});
+
+export const UpdateDriverSchema = z.object({
+  driverId: stringNonEmpty("Driver ID"),
+  firstName: stringNonEmpty("Driver First Name"),
+  lastName: stringNonEmpty("Driver Last Name"),
+  licenseNumber: stringNonEmpty("Driving License Number").transform((v) => v.toUpperCase()),
+  status: z.enum(["ACTIVE", "ON_LEAVE", "SUSPENDED", "TERMINATED"]).default("ACTIVE"),
 });
 
 // -------------------------------------------------------------

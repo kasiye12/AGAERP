@@ -8,10 +8,17 @@ import {
   CompleteTripSchema,
   RegisterVehicleSchema,
   RegisterDriverSchema,
+  UpdateDispatchRequestSchema,
 } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function createDispatchRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "FLEET", "CREATE", "FLT_DISPATCH_TRIP");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to dispatch fleet vehicles." };
+    }
+
     const validation = validateFormData(CreateDispatchRequestSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -73,8 +80,205 @@ export async function createDispatchRequest(formData: FormData): Promise<{ succe
   }
 }
 
+export async function updateDispatchRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FLEET", "UPDATE", "FLT_DISPATCH_TRIP");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to update dispatch records." };
+    }
+
+    const validation = validateFormData(UpdateDispatchRequestSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const {
+      tripId,
+      vehicleId,
+      driverId,
+      projectId,
+      destination,
+      purpose,
+      departureTime: departureTimeStr,
+      arrivalTime: arrivalTimeStr,
+      mileage,
+      fuelConsumed,
+    } = validation.data;
+
+    const existingTrip = await prisma.tripLog.findUnique({
+      where: { id: tripId },
+      include: { vehicle: true, driver: true },
+    });
+
+    if (!existingTrip) {
+      return { success: false, message: "Trip record not found." };
+    }
+
+    const departureTime = departureTimeStr ? new Date(departureTimeStr) : existingTrip.departureTime;
+    const arrivalTime = arrivalTimeStr ? new Date(arrivalTimeStr) : null;
+
+    // Vehicle reassignment & status sync:
+    if (existingTrip.vehicleId !== vehicleId) {
+      // Revert old vehicle if it was on trip and has no other active trips
+      const otherActiveOld = await prisma.tripLog.count({
+        where: {
+          vehicleId: existingTrip.vehicleId,
+          arrivalTime: null,
+          id: { not: tripId },
+        },
+      });
+      if (otherActiveOld === 0) {
+        await prisma.vehicle.update({
+          where: { id: existingTrip.vehicleId },
+          data: { status: "AVAILABLE" },
+        });
+      }
+
+      // If new trip is active (no arrival time), mark new vehicle as ON_TRIP
+      if (!arrivalTime) {
+        await prisma.vehicle.update({
+          where: { id: vehicleId },
+          data: { status: "ON_TRIP" },
+        });
+      }
+    } else {
+      // Same vehicle, but arrivalTime may have changed
+      if (arrivalTime) {
+        // Trip is completed: if vehicle has no other active trips, set to AVAILABLE
+        const otherActive = await prisma.tripLog.count({
+          where: {
+            vehicleId,
+            arrivalTime: null,
+            id: { not: tripId },
+          },
+        });
+        if (otherActive === 0) {
+          await prisma.vehicle.update({
+            where: { id: vehicleId },
+            data: { status: "AVAILABLE" },
+          });
+        }
+      } else {
+        // Trip is ongoing: ensure vehicle status is ON_TRIP
+        await prisma.vehicle.update({
+          where: { id: vehicleId },
+          data: { status: "ON_TRIP" },
+        });
+      }
+    }
+
+    const updatedTrip = await prisma.tripLog.update({
+      where: { id: tripId },
+      data: {
+        vehicleId,
+        driverId,
+        projectId: projectId && projectId !== "NONE" ? projectId : null,
+        destination: destination.trim(),
+        purpose: purpose.trim(),
+        departureTime,
+        arrivalTime,
+        mileage: mileage != null ? mileage : null,
+        fuelConsumed: fuelConsumed != null ? fuelConsumed : null,
+      },
+      include: {
+        vehicle: true,
+        driver: true,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_DISPATCH_TRIP",
+        entity: "TripLog",
+        entityId: updatedTrip.id,
+        changes: {
+          plateNumber: updatedTrip.vehicle.plateNumber,
+          driver: `${updatedTrip.driver.firstName} ${updatedTrip.driver.lastName}`,
+          destination: updatedTrip.destination,
+          purpose: updatedTrip.purpose,
+          mileage,
+          fuelConsumed,
+          departureTime: updatedTrip.departureTime.toISOString(),
+          arrivalTime: updatedTrip.arrivalTime ? updatedTrip.arrivalTime.toISOString() : null,
+        },
+      },
+    });
+
+    revalidatePath("/fleet/dispatch");
+    revalidatePath("/fleet");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to update trip record." };
+  }
+}
+
+export async function deleteDispatchRequest(tripId: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FLEET", "DELETE", "FLT_DISPATCH_TRIP");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to delete dispatch records." };
+    }
+
+    const trip = await prisma.tripLog.findUnique({
+      where: { id: tripId },
+      include: { vehicle: true, driver: true },
+    });
+
+    if (!trip) {
+      return { success: false, message: "Trip record not found." };
+    }
+
+    // If trip was active (no arrival time), check if vehicle needs to be restored to AVAILABLE
+    if (!trip.arrivalTime) {
+      const otherActive = await prisma.tripLog.count({
+        where: {
+          vehicleId: trip.vehicleId,
+          arrivalTime: null,
+          id: { not: tripId },
+        },
+      });
+      if (otherActive === 0) {
+        await prisma.vehicle.update({
+          where: { id: trip.vehicleId },
+          data: { status: "AVAILABLE" },
+        });
+      }
+    }
+
+    await prisma.tripLog.delete({
+      where: { id: tripId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_DISPATCH_TRIP",
+        entity: "TripLog",
+        entityId: trip.id,
+        changes: {
+          deletedTripId: trip.id,
+          plateNumber: trip.vehicle.plateNumber,
+          driver: `${trip.driver.firstName} ${trip.driver.lastName}`,
+          destination: trip.destination,
+          departureTime: trip.departureTime.toISOString(),
+        },
+      },
+    });
+
+    revalidatePath("/fleet/dispatch");
+    revalidatePath("/fleet");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete trip record." };
+  }
+}
+
 export async function completeTrip(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "FLEET", "UPDATE", "FLT_DISPATCH_TRIP");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to complete trip logs." };
+    }
+
     const validation = validateFormData(CompleteTripSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -139,6 +343,11 @@ export async function completeTrip(formData: FormData): Promise<{ success: boole
 
 export async function registerVehicle(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "FLEET", "CREATE", "FLT_VIEW_FLEET");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to register fleet vehicles." };
+    }
+
     const validation = validateFormData(RegisterVehicleSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -175,6 +384,11 @@ export async function registerVehicle(formData: FormData): Promise<{ success: bo
 
 export async function registerDriver(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "FLEET", "CREATE", "FLT_VIEW_FLEET");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to register drivers." };
+    }
+
     const validation = validateFormData(RegisterDriverSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
