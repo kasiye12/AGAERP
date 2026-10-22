@@ -7,9 +7,11 @@ import {
   generatePaymentVoucherNumber,
   generateWithholdingReceiptNumber,
 } from "@/lib/statutoryPayables";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreatePaymentVoucherSchema,
+  UpdatePaymentVoucherSchema,
   AuditPaymentVoucherSchema,
   ApprovePaymentVoucherSchema,
   DisbursePaymentVoucherSchema,
@@ -28,6 +30,11 @@ function safeRevalidate(path: string) {
 
 export async function createPaymentVoucher(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message || "Unauthorized to create payment vouchers." };
+    }
+
     const validation = validateFormData(CreatePaymentVoucherSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -204,6 +211,11 @@ export async function createPaymentVoucher(formData: FormData) {
 
 export async function auditPaymentVoucher(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message || "Unauthorized to audit payment vouchers." };
+    }
+
     const validation = validateFormData(AuditPaymentVoucherSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -251,6 +263,11 @@ export async function auditPaymentVoucher(formData: FormData) {
 
 export async function approvePaymentVoucher(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "APPROVE");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message || "Unauthorized to approve payment vouchers." };
+    }
+
     const validation = validateFormData(ApprovePaymentVoucherSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -295,6 +312,11 @@ export async function approvePaymentVoucher(formData: FormData) {
 
 export async function disbursePaymentVoucher(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "APPROVE");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message || "Unauthorized to disburse payment vouchers." };
+    }
+
     const validation = validateFormData(DisbursePaymentVoucherSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -590,6 +612,11 @@ export async function disbursePaymentVoucher(formData: FormData) {
 
 export async function markWithholdingRemitted(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message || "Unauthorized to remit tax withholding." };
+    }
+
     const validation = validateFormData(MarkWithholdingRemittedSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -618,7 +645,7 @@ export async function markWithholdingRemitted(formData: FormData) {
         action: "REMIT_WITHHOLDING_TAX",
         entity: "WithholdingTaxReceipt",
         entityId: receiptId,
-        changes: { remittedToMoREV: true, morevBatchRef },
+        changes: { remittedToMoREV: true, morevBatchRef, updatedBy: auth.username },
       },
     });
 
@@ -634,6 +661,11 @@ export async function markWithholdingRemitted(formData: FormData) {
 
 export async function deletePaymentVoucher(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message || "Unauthorized to delete payment vouchers." };
+    }
+
     const validation = validateFormData(DeletePaymentVoucherSchema, formData);
     if (!validation.success) {
       return { success: false, error: validation.error };
@@ -664,7 +696,7 @@ export async function deletePaymentVoucher(formData: FormData) {
         action: "DELETE_PAYMENT_VOUCHER",
         entity: "PaymentVoucher",
         entityId: voucherId,
-        changes: { voucherNo: voucher.voucherNo, payeeName: voucher.payeeName },
+        changes: { voucherNo: voucher.voucherNo, payeeName: voucher.payeeName, deletedBy: auth.username },
       },
     });
 
@@ -678,12 +710,201 @@ export async function deletePaymentVoucher(formData: FormData) {
   }
 }
 
+export async function updatePaymentVoucher(formData: FormData): Promise<{
+  success: boolean;
+  error?: string;
+  message?: string;
+}> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message || "Unauthorized to update payment vouchers." };
+    }
+
+    const validation = validateFormData(UpdatePaymentVoucherSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+
+    const {
+      voucherId,
+      payeeType,
+      payeeName,
+      payeeNameAmharic,
+      payeeTin,
+      payeeVatNo,
+      bankName,
+      bankAccountNo,
+      paymentMethod,
+      checkOrReferenceNo,
+      projectId,
+      description,
+      category,
+      grossAmount,
+      applyVat,
+      hasExemptionCert,
+      retentionRate,
+      advanceRecovery,
+      otherDeductions,
+      voucherDate: voucherDateStr,
+      remarks,
+    } = validation.data;
+
+    const voucher = await prisma.paymentVoucher.findUnique({
+      where: { id: voucherId },
+      include: { withholdingReceipt: true },
+    });
+
+    if (!voucher) {
+      return { success: false, error: "Payment voucher not found." };
+    }
+
+    if (voucher.status !== "DRAFT") {
+      return {
+        success: false,
+        error: `Cannot edit voucher ${voucher.voucherNo} because its status is ${voucher.status}. Only DRAFT vouchers may be amended.`,
+      };
+    }
+
+    const voucherDate = voucherDateStr ? new Date(voucherDateStr) : voucher.voucherDate;
+
+    // Recalculate financial breakdown
+    const calc = calculatePaymentVoucherFinancials({
+      grossAmount,
+      category,
+      applyVat,
+      payeeTin,
+      hasExemptionCert,
+      retentionRate: retentionRate ?? undefined,
+      advanceRecovery: advanceRecovery ?? undefined,
+      otherDeductions: otherDeductions ?? undefined,
+    });
+
+    await prisma.$transaction(async (tx) => {
+      // If WHT is now > 0 and previously didn't have receipt
+      let whtReceiptNo = voucher.whtReceiptNo;
+      if (calc.whtAmount > 0 && !whtReceiptNo) {
+        const totalReceipts = await tx.withholdingTaxReceipt.count();
+        whtReceiptNo = generateWithholdingReceiptNumber(totalReceipts + 1);
+
+        await tx.withholdingTaxReceipt.create({
+          data: {
+            receiptNo: whtReceiptNo,
+            receiptDate: voucherDate,
+            receiptDateEth: voucher.voucherDateEth || "12/04/2016 ዓ.ም",
+            paymentVoucherId: voucher.id,
+            withholdingAgentName: "TNT Construction & Trading",
+            withholdingAgentTin: "0004589211",
+            payeeName,
+            payeeNameAmharic: payeeNameAmharic || null,
+            payeeTin: payeeTin || null,
+            taxReason:
+              calc.whtRate === 30
+                ? "NON_TIN_PENALTY"
+                : category === "SUBCONTRACT_WORK" || category === "EQUIPMENT_RENTAL"
+                ? "SUPPLY_OF_SERVICES"
+                : "SUPPLY_OF_GOODS",
+            statutoryArticle:
+              calc.whtRate === 30
+                ? "Proclamation No. 979/2016 Art. 92(3)"
+                : "Proclamation No. 979/2016 Art. 92(1)",
+            grossBase: calc.grossAmount,
+            taxRate: calc.whtRate,
+            taxWithheld: calc.whtAmount,
+            certifiedBy: auth.username || "Finance Officer",
+            remittedToMoREV: false,
+          },
+        });
+      } else if (calc.whtAmount > 0 && voucher.withholdingReceipt) {
+        await tx.withholdingTaxReceipt.update({
+          where: { id: voucher.withholdingReceipt.id },
+          data: {
+            grossBase: calc.grossAmount,
+            taxRate: calc.whtRate,
+            taxWithheld: calc.whtAmount,
+            payeeName,
+            payeeNameAmharic: payeeNameAmharic || null,
+            payeeTin: payeeTin || null,
+          },
+        });
+      } else if (calc.whtAmount === 0 && voucher.withholdingReceipt) {
+        await tx.withholdingTaxReceipt.delete({
+          where: { id: voucher.withholdingReceipt.id },
+        });
+        whtReceiptNo = null;
+      }
+
+      await tx.paymentVoucher.update({
+        where: { id: voucherId },
+        data: {
+          payeeType,
+          payeeName,
+          payeeNameAmharic: payeeNameAmharic || null,
+          payeeTin,
+          payeeVatNo: payeeVatNo || null,
+          bankName,
+          bankAccountNo: bankAccountNo || null,
+          paymentMethod,
+          checkOrReferenceNo: checkOrReferenceNo || null,
+          projectId: projectId || null,
+          description,
+          category,
+          grossAmount,
+          vatRate: calc.vatRate,
+          vatAmount: calc.vatAmount,
+          totalInvoiceAmount: calc.totalInvoiceAmount,
+          whtRate: calc.whtRate,
+          whtAmount: calc.whtAmount,
+          retentionRate: retentionRate ?? 0,
+          retentionAmount: calc.retentionAmount,
+          advanceRecovery: advanceRecovery ?? 0,
+          otherDeductions: otherDeductions ?? 0,
+          netPayable: calc.netPayable,
+          voucherDate,
+          remarks: remarks || null,
+          whtReceiptNo,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "UPDATE_PAYMENT_VOUCHER",
+          entity: "PaymentVoucher",
+          entityId: voucherId,
+          changes: {
+            voucherNo: voucher.voucherNo,
+            grossAmount,
+            netPayable: calc.netPayable,
+            updatedBy: auth.username,
+          },
+        },
+      });
+    });
+
+    safeRevalidate("/finance/payables");
+    safeRevalidate("/finance");
+
+    return {
+      success: true,
+      message: `Voucher ${voucher.voucherNo} updated successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error updating payment voucher:", error);
+    return { success: false, error: error.message || "Failed to update payment voucher." };
+  }
+}
+
 export async function createPaymentVoucherFromThreeWayMatch(formData: FormData): Promise<{
   success: boolean;
   message?: string;
   voucherNo?: string;
 }> {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to create payment vouchers." };
+    }
+
     const validation = validateFormData(CreateThreeWayMatchVoucherSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };

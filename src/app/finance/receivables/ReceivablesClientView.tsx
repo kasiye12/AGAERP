@@ -14,6 +14,7 @@ import {
   Filter,
   Plus,
   Trash2,
+  Edit3,
   ExternalLink,
   Layers,
   Scale,
@@ -34,6 +35,8 @@ import {
   OfficialInvoicePrintModal,
   OfficialCashReceiptPrintModal,
   DeleteInvoiceModal,
+  EditClientInvoiceModal,
+  DeleteReceiptModal,
   ContractOption,
   ProjectOption,
 } from "./ReceivableModals";
@@ -62,6 +65,8 @@ export function ReceivablesClientView({
   const [printInvoiceTarget, setPrintInvoiceTarget] = useState<any | null>(null);
   const [printReceiptTarget, setPrintReceiptTarget] = useState<any | null>(null);
   const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<any | null>(null);
+  const [editInvoiceTarget, setEditInvoiceTarget] = useState<any | null>(null);
+  const [deleteReceiptTarget, setDeleteReceiptTarget] = useState<any | null>(null);
 
   // -----------------------------------------------------------
   // KPIs
@@ -513,6 +518,15 @@ export function ReceivablesClientView({
                               >
                                 <Printer className="w-4 h-4" />
                               </button>
+                              {inv.status !== "PAID" && (
+                                <button
+                                  onClick={() => setEditInvoiceTarget(inv)}
+                                  className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 rounded-lg transition-colors"
+                                  title="Edit Client Invoice"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 onClick={() => setDeleteInvoiceTarget(inv)}
                                 className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition-colors"
@@ -614,13 +628,22 @@ export function ReceivablesClientView({
                       </td>
 
                       <td className="px-4 py-3.5 text-right">
-                        <button
-                          onClick={() => setPrintReceiptTarget(crv)}
-                          className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-                          title="Print Model RV-01 Receipt"
-                        >
-                          <Printer className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => setPrintReceiptTarget(crv)}
+                            className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                            title="Print Model RV-01 Receipt"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setDeleteReceiptTarget(crv)}
+                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition-colors"
+                            title="Delete Receipt (RV-01)"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -824,6 +847,18 @@ export function ReceivablesClientView({
         isOpen={!!deleteInvoiceTarget}
         onClose={() => setDeleteInvoiceTarget(null)}
         invoice={deleteInvoiceTarget}
+      />
+
+      <EditClientInvoiceModal
+        isOpen={!!editInvoiceTarget}
+        onClose={() => setEditInvoiceTarget(null)}
+        invoice={editInvoiceTarget}
+      />
+
+      <DeleteReceiptModal
+        isOpen={!!deleteReceiptTarget}
+        onClose={() => setDeleteReceiptTarget(null)}
+        receipt={deleteReceiptTarget}
       />
     </div>
   );

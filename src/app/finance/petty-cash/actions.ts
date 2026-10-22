@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextPettyCashVoucherNumber(floatId: string) {
   try {
@@ -34,6 +35,8 @@ export async function issuePettyCashVoucher(formData: {
   approvedBy?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "FINANCE", "CREATE");
+
     const float = await prisma.siteImprestFloat.findUnique({
       where: { id: formData.imprestFloatId },
     });
@@ -115,6 +118,189 @@ export async function issuePettyCashVoucher(formData: {
   }
 }
 
+export async function updatePettyCashVoucher(
+  voucherId: string,
+  formData: {
+    payeeName: string;
+    category: string;
+    description: string;
+    amount: number;
+    receiptRef?: string;
+    paidBy?: string;
+    verifiedBy?: string;
+    approvedBy?: string;
+  }
+) {
+  try {
+    await requireModulePermission(undefined, "FINANCE", "UPDATE");
+
+    const existingVoucher = await prisma.pettyCashVoucher.findUnique({
+      where: { id: voucherId },
+      include: {
+        imprestFloat: true,
+        replenishment: true,
+      },
+    });
+
+    if (!existingVoucher) {
+      return { success: false, error: "Petty Cash Voucher not found." };
+    }
+
+    if (existingVoucher.replenishment && existingVoucher.replenishment.status === "DISBURSED") {
+      if (Number(existingVoucher.amount) !== Number(formData.amount)) {
+        return {
+          success: false,
+          error: `Voucher amount cannot be changed because this voucher has already been reimbursed and disbursed in replenishment batch ${existingVoucher.replenishment.replenishmentNo}.`,
+        };
+      }
+    }
+
+    const oldAmount = Number(existingVoucher.amount);
+    const newAmount = Number(formData.amount);
+    const amountDiff = newAmount - oldAmount;
+
+    if (amountDiff !== 0 && (!existingVoucher.replenishment || existingVoucher.replenishment.status !== "DISBURSED")) {
+      const currentCash = Number(existingVoucher.imprestFloat.currentCashBalance);
+      if (amountDiff > 0 && currentCash < amountDiff) {
+        return {
+          success: false,
+          error: `Insufficient cash in safe! Increasing voucher by ${amountDiff.toLocaleString()} ETB requires safe cash of at least ${amountDiff.toLocaleString()} ETB, but current balance is ${currentCash.toLocaleString()} ETB.`,
+        };
+      }
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (amountDiff !== 0 && (!existingVoucher.replenishment || existingVoucher.replenishment.status !== "DISBURSED")) {
+        await tx.siteImprestFloat.update({
+          where: { id: existingVoucher.imprestFloatId },
+          data: {
+            currentCashBalance: { decrement: amountDiff },
+            unreplenishedVouchersTotal: { increment: amountDiff },
+          },
+        });
+
+        if (existingVoucher.replenishmentId) {
+          await tx.imprestReplenishment.update({
+            where: { id: existingVoucher.replenishmentId },
+            data: {
+              amountRequested: { increment: amountDiff },
+            },
+          });
+        }
+      }
+
+      const v = await tx.pettyCashVoucher.update({
+        where: { id: voucherId },
+        data: {
+          payeeName: formData.payeeName,
+          category: formData.category,
+          description: formData.description,
+          amount: newAmount,
+          receiptRef: formData.receiptRef || null,
+          paidBy: formData.paidBy || existingVoucher.paidBy,
+          verifiedBy: formData.verifiedBy || null,
+          approvedBy: formData.approvedBy || null,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "UPDATE",
+          entity: "PettyCashVoucher",
+          entityId: v.id,
+          changes: {
+            summary: `Updated PCV ${v.voucherNo} (${oldAmount} -> ${newAmount} ETB). Payee: ${formData.payeeName}.`,
+            oldAmount,
+            newAmount,
+            payee: formData.payeeName,
+          },
+        },
+      });
+
+      return v;
+    });
+
+    revalidatePath("/finance/petty-cash");
+    revalidatePath("/finance");
+    return { success: true, voucher: updated };
+  } catch (error: any) {
+    console.error("Error updating petty cash voucher:", error);
+    return { success: false, error: error.message || "Failed to update petty cash voucher." };
+  }
+}
+
+export async function deletePettyCashVoucher(voucherId: string) {
+  try {
+    await requireModulePermission(undefined, "FINANCE", "DELETE");
+
+    const voucher = await prisma.pettyCashVoucher.findUnique({
+      where: { id: voucherId },
+      include: {
+        imprestFloat: true,
+        replenishment: true,
+      },
+    });
+
+    if (!voucher) {
+      return { success: false, error: "Petty Cash Voucher not found." };
+    }
+
+    if (voucher.replenishment && voucher.replenishment.status === "DISBURSED") {
+      return {
+        success: false,
+        error: `Cannot delete voucher ${voucher.voucherNo} because it has already been disbursed in replenishment batch ${voucher.replenishment.replenishmentNo}.`,
+      };
+    }
+
+    const amount = Number(voucher.amount);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.siteImprestFloat.update({
+        where: { id: voucher.imprestFloatId },
+        data: {
+          currentCashBalance: { increment: amount },
+          unreplenishedVouchersTotal: { decrement: amount },
+        },
+      });
+
+      if (voucher.replenishmentId) {
+        await tx.imprestReplenishment.update({
+          where: { id: voucher.replenishmentId },
+          data: {
+            amountRequested: { decrement: amount },
+            vouchersCount: { decrement: 1 },
+          },
+        });
+      }
+
+      await tx.pettyCashVoucher.delete({
+        where: { id: voucherId },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "PettyCashVoucher",
+          entityId: voucherId,
+          changes: {
+            summary: `Deleted PCV ${voucher.voucherNo} (${amount.toLocaleString()} ETB). Cash restored to float safe ${voucher.imprestFloat.floatCode}.`,
+            amount,
+            voucherNo: voucher.voucherNo,
+            floatCode: voucher.imprestFloat.floatCode,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/finance/petty-cash");
+    revalidatePath("/finance");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting petty cash voucher:", error);
+    return { success: false, error: error.message || "Failed to delete petty cash voucher." };
+  }
+}
+
 export async function requestImprestReplenishment(formData: {
   imprestFloatId: string;
   voucherIds: string[];
@@ -122,6 +308,8 @@ export async function requestImprestReplenishment(formData: {
   remarks?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "FINANCE", "CREATE");
+
     const float = await prisma.siteImprestFloat.findUnique({
       where: { id: formData.imprestFloatId },
     });
@@ -209,6 +397,8 @@ export async function approveAndDisburseReplenishment(formData: {
   generatePV?: boolean;
 }) {
   try {
+    await requireModulePermission(undefined, "FINANCE", "APPROVE");
+
     const replenishment = await prisma.imprestReplenishment.findUnique({
       where: { id: formData.replenishmentId },
       include: { imprestFloat: { include: { project: true } } },
@@ -313,6 +503,64 @@ export async function approveAndDisburseReplenishment(formData: {
   }
 }
 
+export async function deleteImprestReplenishment(replenishmentId: string) {
+  try {
+    await requireModulePermission(undefined, "FINANCE", "DELETE");
+
+    const replenishment = await prisma.imprestReplenishment.findUnique({
+      where: { id: replenishmentId },
+      include: { vouchers: true },
+    });
+
+    if (!replenishment) {
+      return { success: false, error: "Replenishment record not found." };
+    }
+
+    if (replenishment.status === "DISBURSED") {
+      return {
+        success: false,
+        error: "Cannot delete a replenishment request that has already been approved and disbursed.",
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      // 1. Detach vouchers and restore their status to SETTLED
+      await tx.pettyCashVoucher.updateMany({
+        where: { replenishmentId },
+        data: {
+          replenishmentId: null,
+          status: "SETTLED",
+        },
+      });
+
+      // 2. Delete replenishment record
+      await tx.imprestReplenishment.delete({
+        where: { id: replenishmentId },
+      });
+
+      // 3. Log audit event
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "ImprestReplenishment",
+          entityId: replenishmentId,
+          changes: {
+            summary: `Cancelled & Deleted replenishment request ${replenishment.replenishmentNo} (${Number(replenishment.amountRequested).toLocaleString()} ETB, ${replenishment.vouchers.length} vouchers restored to active register).`,
+            amountRequested: replenishment.amountRequested,
+            vouchersCount: replenishment.vouchers.length,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/finance/petty-cash");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting replenishment request:", error);
+    return { success: false, error: error.message || "Failed to delete replenishment request." };
+  }
+}
+
 export async function reconcileCashCount(formData: {
   floatId: string;
   countedCash: number;
@@ -321,6 +569,8 @@ export async function reconcileCashCount(formData: {
   remarks?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "FINANCE", "UPDATE");
+
     const float = await prisma.siteImprestFloat.findUnique({
       where: { id: formData.floatId },
     });
@@ -378,6 +628,8 @@ export async function createSiteImprestFloat(formData: {
   bankAccountRef?: string;
 }) {
   try {
+    await requireModulePermission(undefined, "FINANCE", "CREATE");
+
     const existing = await prisma.siteImprestFloat.findUnique({
       where: { floatCode: formData.floatCode },
     });
@@ -421,3 +673,114 @@ export async function createSiteImprestFloat(formData: {
     return { success: false, error: error.message || "Failed to create float account." };
   }
 }
+
+export async function updateSiteImprestFloat(
+  floatId: string,
+  formData: {
+    custodianName: string;
+    custodianPhone?: string;
+    location: string;
+    authorizedCeiling: number;
+    lowFloatThreshold?: number;
+    bankAccountRef?: string;
+    status?: string;
+  }
+) {
+  try {
+    await requireModulePermission(undefined, "FINANCE", "UPDATE");
+
+    const existing = await prisma.siteImprestFloat.findUnique({
+      where: { id: floatId },
+    });
+
+    if (!existing) {
+      return { success: false, error: "Site Imprest Float not found." };
+    }
+
+    const updated = await prisma.siteImprestFloat.update({
+      where: { id: floatId },
+      data: {
+        custodianName: formData.custodianName,
+        custodianPhone: formData.custodianPhone || null,
+        location: formData.location,
+        authorizedCeiling: formData.authorizedCeiling,
+        lowFloatThreshold: formData.lowFloatThreshold ?? existing.lowFloatThreshold,
+        bankAccountRef: formData.bankAccountRef || null,
+        status: formData.status || existing.status,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE",
+        entity: "SiteImprestFloat",
+        entityId: floatId,
+        changes: {
+          summary: `Updated Site Imprest Float ${existing.floatCode}: Custodian ${formData.custodianName}, Ceiling ${formData.authorizedCeiling.toLocaleString()} ETB, Status ${formData.status || existing.status}.`,
+        },
+      },
+    });
+
+    revalidatePath("/finance/petty-cash");
+    return { success: true, float: updated };
+  } catch (error: any) {
+    console.error("Error updating site imprest float:", error);
+    return { success: false, error: error.message || "Failed to update float account." };
+  }
+}
+
+export async function deleteSiteImprestFloat(floatId: string) {
+  try {
+    await requireModulePermission(undefined, "FINANCE", "DELETE");
+
+    const float = await prisma.siteImprestFloat.findUnique({
+      where: { id: floatId },
+      include: {
+        vouchers: { select: { id: true } },
+        replenishments: { select: { id: true } },
+      },
+    });
+
+    if (!float) {
+      return { success: false, error: "Site Imprest Float not found." };
+    }
+
+    if (float.vouchers.length > 0) {
+      return {
+        success: false,
+        error: `Cannot delete float ${float.floatCode} because it contains ${float.vouchers.length} registered petty cash vouchers. Archive or close the float instead.`,
+      };
+    }
+
+    if (float.replenishments.length > 0) {
+      return {
+        success: false,
+        error: `Cannot delete float ${float.floatCode} because it contains ${float.replenishments.length} replenishment records.`,
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.siteImprestFloat.delete({
+        where: { id: floatId },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "SiteImprestFloat",
+          entityId: floatId,
+          changes: {
+            summary: `Deleted Site Imprest Float ${float.floatCode} (Location: ${float.location}, Ceiling: ${Number(float.authorizedCeiling).toLocaleString()} ETB).`,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/finance/petty-cash");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting site imprest float:", error);
+    return { success: false, error: error.message || "Failed to delete float account." };
+  }
+}
+

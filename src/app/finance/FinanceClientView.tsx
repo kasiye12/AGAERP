@@ -29,9 +29,18 @@ import {
   Landmark,
   Sparkles,
   Receipt,
+  Eye,
+  Edit3,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
-import { NewAccountModal, BalancedJournalModal } from "./ledger/LedgerModals";
+import {
+  NewAccountModal,
+  BalancedJournalModal,
+  ViewAccountModal,
+  EditAccountModal,
+  DeleteAccountModal,
+} from "./ledger/LedgerModals";
 
 export interface AccountData {
   id: string;
@@ -87,6 +96,9 @@ export function FinanceClientView({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClass, setSelectedClass] = useState("ALL");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [viewAccount, setViewAccount] = useState<any | null>(null);
+  const [editAccount, setEditAccount] = useState<any | null>(null);
+  const [deleteAccount, setDeleteAccount] = useState<any | null>(null);
 
   // Filtered accounts
   const filteredAccounts = useMemo(() => {
@@ -482,6 +494,7 @@ export function FinanceClientView({
                       <th className="py-3 px-4 text-center font-semibold">Normal Balance</th>
                       <th className="py-3 px-4 text-right font-semibold">Current Balance (ETB)</th>
                       <th className="py-3 px-4 text-right font-semibold">Statement Mapping</th>
+                      <th className="py-3 px-4 text-right font-semibold">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
@@ -528,13 +541,38 @@ export function FinanceClientView({
                               ? "Balance Sheet (SOFP)"
                               : "Income Statement (P&L)"}
                           </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                onClick={() => setViewAccount(acc)}
+                                title="View Account Dossier"
+                                className="p-1.5 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setEditAccount(acc)}
+                                title="Edit Account Code"
+                                className="p-1.5 rounded-lg text-gray-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setDeleteAccount(acc)}
+                                title="Delete Account"
+                                className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
 
                     {filteredAccounts.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-gray-400 text-xs">
+                        <td colSpan={7} className="py-8 text-center text-gray-400 text-xs">
                           No ledger accounts found matching current search.
                         </td>
                       </tr>
@@ -593,11 +631,29 @@ export function FinanceClientView({
                     </div>
 
                     <div className="mt-3 pt-2 border-t border-gray-100 dark:border-slate-800 flex justify-between items-center text-[10px] text-gray-400">
-                      <span>
-                        {acc.type === "ASSET" || acc.type === "LIABILITY" || acc.type === "EQUITY"
-                          ? "Statement of Financial Position"
-                          : "Statement of Comprehensive Income"}
-                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => setViewAccount(acc)}
+                          className="p-1 text-gray-500 hover:text-blue-600 rounded transition"
+                          title="View Account Dossier"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setEditAccount(acc)}
+                          className="p-1 text-gray-500 hover:text-amber-600 rounded transition"
+                          title="Edit Account Code"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteAccount(acc)}
+                          className="p-1 text-gray-400 hover:text-red-600 rounded transition"
+                          title="Delete Account"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                       <Link
                         href="/finance/ledger"
                         className="text-blue-600 dark:text-blue-400 font-semibold hover:underline"
@@ -812,6 +868,40 @@ export function FinanceClientView({
             </div>
           </div>
         </div>
+      )}
+
+      {/* View Account Modal */}
+      {viewAccount && (
+        <ViewAccountModal
+          account={viewAccount}
+          onClose={() => setViewAccount(null)}
+          onEdit={() => {
+            const acc = viewAccount;
+            setViewAccount(null);
+            setEditAccount(acc);
+          }}
+          onDelete={() => {
+            const acc = viewAccount;
+            setViewAccount(null);
+            setDeleteAccount(acc);
+          }}
+        />
+      )}
+
+      {/* Edit Account Modal */}
+      {editAccount && (
+        <EditAccountModal
+          account={editAccount}
+          onClose={() => setEditAccount(null)}
+        />
+      )}
+
+      {/* Delete Account Modal */}
+      {deleteAccount && (
+        <DeleteAccountModal
+          account={deleteAccount}
+          onClose={() => setDeleteAccount(null)}
+        />
       )}
     </div>
   );

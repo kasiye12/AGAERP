@@ -22,6 +22,9 @@ import {
   Layers,
   ShieldCheck,
   AlertTriangle,
+  Eye,
+  Edit3,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatETB } from "@/lib/statutoryTaxes";
@@ -29,6 +32,12 @@ import {
   NewAccountModal,
   BalancedJournalModal,
   AccountClassFilter,
+  ViewAccountModal,
+  EditAccountModal,
+  DeleteAccountModal,
+  ViewJournalVoucherModal,
+  DeleteJournalVoucherModal,
+  JournalVoucherItem,
 } from "./LedgerModals";
 import {
   SearchableSelect,
@@ -98,6 +107,13 @@ export function LedgerClientView({
   const [jvSearchQuery, setJvSearchQuery] = useState("");
   const [jvProjectFilter, setJvProjectFilter] = useState("ALL");
   const [jvStatusFilter, setJvStatusFilter] = useState("ALL");
+
+  // Modal Dialog States
+  const [viewAccount, setViewAccount] = useState<AccountItem | null>(null);
+  const [editAccount, setEditAccount] = useState<AccountItem | null>(null);
+  const [deleteAccountTarget, setDeleteAccountTarget] = useState<AccountItem | null>(null);
+  const [viewVoucher, setViewVoucher] = useState<JournalVoucherItem | null>(null);
+  const [deleteVoucherTarget, setDeleteVoucherTarget] = useState<JournalVoucherItem | null>(null);
 
   const toggleExpand = (accountId: string) => {
     setExpandedAccounts((prev) => ({
@@ -520,11 +536,49 @@ export function LedgerClientView({
                         </div>
                       </div>
 
-                      <div className="text-right sm:pr-2">
-                        <div className="text-base font-mono font-bold text-gray-900 dark:text-white">
-                          {formatETB(Number(acc.balance))}
+                      <div className="flex items-center gap-3 self-end sm:self-center">
+                        <div className="text-right sm:pr-2">
+                          <div className="text-base font-mono font-bold text-gray-900 dark:text-white">
+                            {formatETB(Number(acc.balance))}
+                          </div>
+                          <span className="text-[11px] text-gray-400">Closing Balance</span>
                         </div>
-                        <span className="text-[11px] text-gray-400">Closing Balance</span>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setViewAccount(acc);
+                            }}
+                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-lg transition-colors"
+                            title="View Account Dossier"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditAccount(acc);
+                            }}
+                            className="p-1.5 text-gray-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/60 rounded-lg transition-colors"
+                            title="Edit Account Code"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteAccountTarget(acc);
+                            }}
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-lg transition-colors"
+                            title="Delete Account"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
 
@@ -724,15 +778,34 @@ export function LedgerClientView({
                         </span>
                       </td>
                       <td className="py-3 px-3 text-center">
-                        <Link
-                          href={`/finance/ledger/reports/journal-voucher?ref=${encodeURIComponent(
-                            jv.reference
-                          )}`}
-                          target="_blank"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 text-[11px] font-bold transition-colors shadow-2xs"
-                        >
-                          <Printer className="w-3 h-3" /> OF-003 🖨️
-                        </Link>
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewVoucher(jv)}
+                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-lg transition-colors"
+                            title="View Voucher Dossier"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <Link
+                            href={`/finance/ledger/reports/journal-voucher?ref=${encodeURIComponent(
+                              jv.reference
+                            )}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 text-[11px] font-bold transition-colors shadow-2xs"
+                            title="Print Official OF-003 Voucher"
+                          >
+                            <Printer className="w-3 h-3" /> OF-003 🖨️
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteVoucherTarget(jv)}
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-lg transition-colors"
+                            title="Reverse & Delete Journal Voucher"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -767,6 +840,60 @@ export function LedgerClientView({
           All journal vouchers maintain perpetual double-entry debit-credit equilibrium (&sum; Dr = &sum; Cr) and retain immutable audit timestamps.
         </p>
       </div>
+
+      {/* Modal Dialogs */}
+      {viewAccount && (
+        <ViewAccountModal
+          account={viewAccount}
+          onClose={() => setViewAccount(null)}
+          onEdit={() => {
+            const acc = viewAccount;
+            setViewAccount(null);
+            setEditAccount(acc);
+          }}
+          onDelete={() => {
+            const acc = viewAccount;
+            setViewAccount(null);
+            setDeleteAccountTarget(acc);
+          }}
+        />
+      )}
+
+      {editAccount && (
+        <EditAccountModal
+          account={editAccount}
+          onClose={() => setEditAccount(null)}
+        />
+      )}
+
+      {deleteAccountTarget && (
+        <DeleteAccountModal
+          account={deleteAccountTarget}
+          onClose={() => setDeleteAccountTarget(null)}
+        />
+      )}
+
+      {viewVoucher && (
+        <ViewJournalVoucherModal
+          voucher={viewVoucher}
+          matchingTransactions={transactions.filter(
+            (t) => (t.reference || "JV-UNREFERENCED") === viewVoucher.reference
+          )}
+          onClose={() => setViewVoucher(null)}
+          onDelete={() => {
+            const v = viewVoucher;
+            setViewVoucher(null);
+            setDeleteVoucherTarget(v);
+          }}
+        />
+      )}
+
+      {deleteVoucherTarget && (
+        <DeleteJournalVoucherModal
+          voucher={deleteVoucherTarget}
+          onClose={() => setDeleteVoucherTarget(null)}
+        />
+      )}
     </div>
   );
 }

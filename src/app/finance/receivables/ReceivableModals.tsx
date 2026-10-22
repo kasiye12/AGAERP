@@ -22,11 +22,14 @@ import {
   TrendingUp,
   Wallet,
   ArrowRight,
+  Edit3,
+  Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createClientInvoice,
+  updateClientInvoice,
   recordCashReceiptVoucher,
   deleteClientInvoice,
   deleteCashReceiptVoucher,
@@ -1045,6 +1048,383 @@ export function DeleteInvoiceModal({
             className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-xl shadow transition-colors"
           >
             {loading ? "Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function EditClientInvoiceModal({
+  isOpen,
+  onClose,
+  invoice,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  invoice: any | null;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const [title, setTitle] = useState(invoice?.title || "");
+  const [description, setDescription] = useState(invoice?.description || "");
+  const [billingPeriod, setBillingPeriod] = useState(invoice?.billingPeriod || "");
+  const [ipcNumber, setIpcNumber] = useState(invoice?.ipcNumber || "");
+  const [dueDate, setDueDate] = useState(
+    invoice?.dueDate ? new Date(invoice.dueDate).toISOString().split("T")[0] : ""
+  );
+
+  const [grossValuation, setGrossValuation] = useState<number>(Number(invoice?.grossValuation || 0));
+  const [advanceAmortization, setAdvanceAmortization] = useState<number>(Number(invoice?.advanceAmortization || 0));
+  const [retentionWithheld, setRetentionWithheld] = useState<number>(Number(invoice?.retentionWithheld || 0));
+  const [otherDeductions, setOtherDeductions] = useState<number>(Number(invoice?.otherDeductions || 0));
+
+  // Reset fields when invoice prop updates
+  React.useEffect(() => {
+    if (invoice) {
+      setTitle(invoice.title || "");
+      setDescription(invoice.description || "");
+      setBillingPeriod(invoice.billingPeriod || "");
+      setIpcNumber(invoice.ipcNumber || "");
+      setDueDate(invoice.dueDate ? new Date(invoice.dueDate).toISOString().split("T")[0] : "");
+      setGrossValuation(Number(invoice.grossValuation || 0));
+      setAdvanceAmortization(Number(invoice.advanceAmortization || 0));
+      setRetentionWithheld(Number(invoice.retentionWithheld || 0));
+      setOtherDeductions(Number(invoice.otherDeductions || 0));
+    }
+  }, [invoice]);
+
+  if (!isOpen || !invoice) return null;
+
+  const hasReceipts = invoice.receipts && invoice.receipts.length > 0;
+
+  // Live calculation if editable
+  const vatAmount = Math.round(grossValuation * 0.15 * 100) / 100;
+  const whtAmount = Math.round(grossValuation * 0.02 * 100) / 100;
+  const totalInvoice = Math.round((grossValuation - advanceAmortization - retentionWithheld - otherDeductions + vatAmount) * 100) / 100;
+  const netBilled = Math.round((totalInvoice - whtAmount) * 100) / 100;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    const formData = new FormData();
+    formData.set("title", title);
+    formData.set("description", description);
+    formData.set("billingPeriod", billingPeriod);
+    if (ipcNumber) formData.set("ipcNumber", ipcNumber);
+    if (dueDate) formData.set("dueDate", dueDate);
+
+    if (!hasReceipts) {
+      formData.set("grossValuation", grossValuation.toString());
+      formData.set("advanceAmortization", advanceAmortization.toString());
+      formData.set("retentionWithheld", retentionWithheld.toString());
+      formData.set("otherDeductions", otherDeductions.toString());
+    }
+
+    const res = await updateClientInvoice(invoice.id, formData);
+    setLoading(false);
+
+    if (!res.success) {
+      setError(res.message);
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4 my-8 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/60 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400">
+              <Edit3 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-sm font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-800">
+                  {invoice.invoiceNo}
+                </span>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Edit Client Invoice
+                </h3>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Client: {invoice.clientName}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs rounded-xl flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
+              Invoice Title / Subject *
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
+                Billing Period *
+              </label>
+              <input
+                type="text"
+                required
+                value={billingPeriod}
+                onChange={(e) => setBillingPeriod(e.target.value)}
+                placeholder="e.g. Meskerem 2017 / Sep 2026"
+                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
+                Linked IPC Number
+              </label>
+              <input
+                type="text"
+                value={ipcNumber}
+                onChange={(e) => setIpcNumber(e.target.value)}
+                placeholder="e.g. CLIENT-IPC-004"
+                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
+                Due Date
+              </label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
+              Description / Scope of Executed Works *
+            </label>
+            <textarea
+              required
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          {!hasReceipts ? (
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+              <span className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider block">
+                Financial Buildup (Uncollected Invoice)
+              </span>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-0.5">Gross Work Value</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={grossValuation || ""}
+                    onChange={(e) => setGrossValuation(parseFloat(e.target.value) || 0)}
+                    className="w-full p-2 rounded-lg font-mono font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-0.5">Advance Amortization</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={advanceAmortization || ""}
+                    onChange={(e) => setAdvanceAmortization(parseFloat(e.target.value) || 0)}
+                    className="w-full p-2 rounded-lg font-mono border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-0.5">5% Retention</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={retentionWithheld || ""}
+                    onChange={(e) => setRetentionWithheld(parseFloat(e.target.value) || 0)}
+                    className="w-full p-2 rounded-lg font-mono border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-0.5">Other Deductions</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={otherDeductions || ""}
+                    onChange={(e) => setOtherDeductions(parseFloat(e.target.value) || 0)}
+                    className="w-full p-2 rounded-lg font-mono border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Financial Calculation Bar */}
+              <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 flex items-center justify-between font-mono text-[11px]">
+                <div>
+                  <span className="text-slate-400">VAT (15%): </span>
+                  <strong className="text-blue-600">{vatAmount.toLocaleString()}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400">WHT (2%): </span>
+                  <strong className="text-amber-600">{whtAmount.toLocaleString()}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400">Net Receivable: </span>
+                  <strong className="text-emerald-600 font-bold">{netBilled.toLocaleString()} ETB</strong>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300">
+              <strong>Notice:</strong> Financial amounts cannot be altered because {invoice.receipts.length} cash collection receipts have already been registered against this invoice.
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition-colors"
+            >
+              {loading ? "Saving..." : "Update Invoice"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export function DeleteReceiptModal({
+  isOpen,
+  onClose,
+  receipt,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  receipt: any | null;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!isOpen || !receipt) return null;
+
+  async function handleDelete() {
+    setLoading(true);
+    setError("");
+    const res = await deleteCashReceiptVoucher(receipt.id);
+    setLoading(false);
+
+    if (!res.success) {
+      setError(res.message);
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-red-600">
+          <div className="p-3 bg-red-100 dark:bg-red-950/60 rounded-xl">
+            <Trash2 className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Delete Cash Receipt Voucher</h3>
+            <p className="text-xs text-slate-500 font-mono">{receipt.receiptNo}</p>
+          </div>
+        </div>
+
+        {error && (
+          <p className="text-xs text-red-600 bg-red-50 dark:bg-red-950 p-2.5 rounded-lg border border-red-200 dark:border-red-900">
+            {error}
+          </p>
+        )}
+
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs font-mono">
+          <div className="flex justify-between">
+            <span className="text-slate-500">Payer:</span>
+            <strong className="text-slate-900 dark:text-white font-sans">{receipt.receivedFrom}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Deposit Amount:</span>
+            <strong className="text-emerald-600">ETB {Number(receipt.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Total Settled:</span>
+            <strong className="text-slate-900 dark:text-white">ETB {Number(receipt.totalCreditSettled).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+          </div>
+        </div>
+
+        <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl text-xs text-red-800 dark:text-red-300 leading-relaxed">
+          <div className="font-bold flex items-center gap-1.5 mb-1">
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            General Ledger Reversal Notice
+          </div>
+          Deleting this cash receipt voucher will automatically decrement the bank account balance (1000) and restore the Accounts Receivable (1200) balance on the linked client invoice.
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={loading}
+            className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow transition-colors"
+          >
+            {loading ? "Reversing..." : "Confirm Reverse & Delete"}
           </button>
         </div>
       </div>

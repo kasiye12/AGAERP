@@ -26,16 +26,23 @@ import {
   Clock,
   Trash2,
   ExternalLink,
+  Eye,
+  Edit3,
+  Check,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createBankAccount,
-  createBankReconciliation,
-  addReconciliationItem,
-  approveBankReconciliation,
-  deleteBankReconciliation,
+  updateBankAccount,
   deleteBankAccount,
+  createBankReconciliation,
+  updateBankReconciliation,
+  deleteBankReconciliation,
+  addReconciliationItem,
+  updateReconciliationItem,
+  deleteReconciliationItem,
+  approveBankReconciliation,
   toggleItemCleared,
 } from "./actions";
 
@@ -1274,3 +1281,929 @@ export function DeleteReconciliationModal({
     </div>
   );
 }
+
+// -------------------------------------------------------------
+// 6. VIEW BANK ACCOUNT DOSSIER MODAL
+// -------------------------------------------------------------
+export function ViewBankAccountModal({
+  isOpen,
+  onClose,
+  bankAccount,
+  onEdit,
+  onDelete,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  bankAccount: any | null;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  if (!isOpen || !bankAccount) return null;
+
+  const bookBal = Number(bankAccount.currentBookBalance || 0);
+  const bankBal = Number(bankAccount.currentBankBalance || 0);
+  const diff = bankBal - bookBal;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">
+      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-5 text-xs">
+        {/* Header */}
+        <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-blue-50 dark:bg-blue-950/60 rounded-xl text-blue-600 border border-blue-200 dark:border-blue-900">
+              <Landmark className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  {bankAccount.bankName}
+                </h3>
+                <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 rounded font-mono text-[10px] font-bold">
+                  {bankAccount.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-mono">
+                {bankAccount.accountNumber} • Branch: {bankAccount.branchName}
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Financial Metrics */}
+        <div className="grid grid-cols-3 gap-3">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800">
+            <span className="text-[10px] font-bold text-slate-500 uppercase block">Bank Statement</span>
+            <strong className="text-sm font-black text-blue-600 dark:text-blue-400 font-mono">
+              ETB {bankBal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </strong>
+          </div>
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800">
+            <span className="text-[10px] font-bold text-slate-500 uppercase block">GL Book Balance</span>
+            <strong className="text-sm font-black text-purple-600 dark:text-purple-400 font-mono">
+              ETB {bookBal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </strong>
+          </div>
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800">
+            <span className="text-[10px] font-bold text-slate-500 uppercase block">Variance / Float</span>
+            <strong className={`text-sm font-black font-mono ${Math.abs(diff) < 0.01 ? "text-emerald-600" : "text-amber-600"}`}>
+              ETB {diff.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </strong>
+          </div>
+        </div>
+
+        {/* Details Dossier */}
+        <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <span className="text-slate-400 text-[10px] uppercase block">Account Classification:</span>
+              <strong className="text-slate-900 dark:text-white font-medium">{bankAccount.accountType}</strong>
+            </div>
+            <div>
+              <span className="text-slate-400 text-[10px] uppercase block">Currency:</span>
+              <strong className="text-slate-900 dark:text-white font-mono">{bankAccount.currency || "ETB"}</strong>
+            </div>
+            <div>
+              <span className="text-slate-400 text-[10px] uppercase block">GL Chart Code:</span>
+              <strong className="text-slate-900 dark:text-white font-mono">{bankAccount.glAccountCode}</strong>
+            </div>
+            <div>
+              <span className="text-slate-400 text-[10px] uppercase block">Dedicated Project:</span>
+              <strong className="text-slate-900 dark:text-white">
+                {bankAccount.project ? `[${bankAccount.project.code}] ${bankAccount.project.name}` : "Corporate Operating Treasury"}
+              </strong>
+            </div>
+          </div>
+
+          {bankAccount.signatories && (
+            <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
+              <span className="text-slate-400 text-[10px] uppercase block">Authorized Bank Signatories:</span>
+              <p className="text-slate-800 dark:text-slate-200 font-medium mt-0.5">{bankAccount.signatories}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div>
+            {onDelete && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onDelete();
+                }}
+                className="px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg flex items-center gap-1.5 transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Account
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+            >
+              Close
+            </button>
+            {onEdit && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onEdit();
+                }}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Edit Account
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 7. EDIT BANK ACCOUNT MODAL
+// -------------------------------------------------------------
+export function EditBankAccountModal({
+  isOpen,
+  onClose,
+  bankAccount,
+  projects,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  bankAccount: any | null;
+  projects: ProjectOption[];
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !bankAccount) return null;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const res = await updateBankAccount(formData);
+      if (res.success) {
+        onClose();
+      } else {
+        setError(res.error || res.message || "Failed to update bank account.");
+      }
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">
+      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-6 text-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-blue-100 dark:bg-blue-950 text-blue-600 rounded-lg">
+              <Landmark className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Bank Account Record
+              </h3>
+              <p className="text-xs text-slate-500 font-mono">{bankAccount.accountNumber}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs flex items-center gap-2 border border-red-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <input type="hidden" name="id" value={bankAccount.id} />
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Account Number *
+              </label>
+              <input
+                type="text"
+                name="accountNumber"
+                defaultValue={bankAccount.accountNumber}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Bank Name *
+              </label>
+              <input
+                type="text"
+                name="bankName"
+                defaultValue={bankAccount.bankName}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Branch Name *
+              </label>
+              <input
+                type="text"
+                name="branchName"
+                defaultValue={bankAccount.branchName}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Account Type *
+              </label>
+              <select
+                name="accountType"
+                defaultValue={bankAccount.accountType || "OPERATING"}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-semibold"
+              >
+                <option value="OPERATING">OPERATING (Main Cash Flow)</option>
+                <option value="ESCROW">ESCROW (Project Collateral)</option>
+                <option value="RETENTION">RETENTION (Statutory 5% Hold)</option>
+                <option value="PAYROLL">PAYROLL (Staff Salaries)</option>
+                <option value="LC_MARGIN">LC MARGIN (Documentary Credit)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                GL Account Code *
+              </label>
+              <input
+                type="text"
+                name="glAccountCode"
+                defaultValue={bankAccount.glAccountCode || "1000"}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Account Status *
+              </label>
+              <select
+                name="status"
+                defaultValue={bankAccount.status || "ACTIVE"}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-bold"
+              >
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="DORMANT">DORMANT</option>
+                <option value="CLOSED">CLOSED</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Current Book Balance (ETB)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                name="currentBookBalance"
+                defaultValue={Number(bankAccount.currentBookBalance || 0)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Current Bank Balance (ETB)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                name="currentBankBalance"
+                defaultValue={Number(bankAccount.currentBankBalance || 0)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Assigned Project (Optional)
+            </label>
+            <select
+              name="projectId"
+              defaultValue={bankAccount.projectId || "NONE"}
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+            >
+              <option value="NONE">None (Corporate General Treasury)</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  [{p.code}] {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Authorized Signatories
+            </label>
+            <textarea
+              name="signatories"
+              rows={2}
+              defaultValue={bankAccount.signatories || ""}
+              placeholder="e.g. Managing Director & Senior Treasury Head"
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isPending}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition"
+            >
+              {isPending ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 8. DELETE BANK ACCOUNT CONFIRMATION MODAL
+// -------------------------------------------------------------
+export function DeleteBankAccountModal({
+  isOpen,
+  onClose,
+  bankAccount,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  bankAccount: any | null;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !bankAccount) return null;
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteBankAccount(bankAccount.id);
+      if (res.success) {
+        onClose();
+      } else {
+        setError(res.error || res.message || "Failed to delete bank account.");
+      }
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-6 text-xs space-y-4">
+        <div className="flex items-center gap-3 text-red-600">
+          <div className="p-2.5 bg-red-50 dark:bg-red-950/60 rounded-xl border border-red-200 dark:border-red-900">
+            <Trash2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Delete Bank Account
+            </h3>
+            <p className="text-xs text-slate-500 font-mono">{bankAccount.accountNumber}</p>
+          </div>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs flex items-center gap-2 border border-red-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 text-xs">
+          <div className="flex justify-between">
+            <span className="text-slate-500">Institution:</span>
+            <strong className="text-slate-900 dark:text-white">{bankAccount.bankName}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Branch:</span>
+            <span className="text-slate-700 dark:text-slate-300">{bankAccount.branchName}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Book Balance:</span>
+            <strong className="text-slate-900 dark:text-white font-mono">
+              ETB {Number(bankAccount.currentBookBalance || 0).toLocaleString()}
+            </strong>
+          </div>
+        </div>
+
+        <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+          Are you sure you want to delete this bank account? If this account has any associated monthly reconciliation statements, the deletion will be blocked by enterprise financial audit rules.
+        </p>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            onClick={onClose}
+            disabled={isPending}
+            className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleDelete}
+            disabled={isPending}
+            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50"
+          >
+            {isPending ? "Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 9. EDIT RECONCILIATION STATEMENT MODAL
+// -------------------------------------------------------------
+export function EditReconciliationModal({
+  isOpen,
+  onClose,
+  reconciliation,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  reconciliation: any | null;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !reconciliation) return null;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const res = await updateBankReconciliation(formData);
+      if (res.success) {
+        onClose();
+      } else {
+        setError(res.error || res.message || "Failed to update reconciliation.");
+      }
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">
+      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-6 text-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-blue-100 dark:bg-blue-950 text-blue-600 rounded-lg">
+              <Scale className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Bank Reconciliation Statement
+              </h3>
+              <p className="text-xs text-slate-500 font-mono">{reconciliation.reconciliationNo}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs flex items-center gap-2 border border-red-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <input type="hidden" name="id" value={reconciliation.id} />
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Period Name (Eth / Greg) *
+              </label>
+              <input
+                type="text"
+                name="periodNameEth"
+                defaultValue={reconciliation.periodNameEth}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Fiscal Year *
+              </label>
+              <input
+                type="text"
+                name="fiscalYear"
+                defaultValue={reconciliation.fiscalYear || "2017 E.C. / 2026 G.C."}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Statement Ending Balance (ETB) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                name="statementEndingBalance"
+                defaultValue={Number(reconciliation.statementEndingBalance)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                GL Cash Book Balance (ETB) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                name="bookEndingBalance"
+                defaultValue={Number(reconciliation.bookEndingBalance)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Prepared By
+              </label>
+              <input
+                type="text"
+                name="preparedBy"
+                defaultValue={reconciliation.preparedBy}
+                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Verified By
+              </label>
+              <input
+                type="text"
+                name="verifiedBy"
+                defaultValue={reconciliation.verifiedBy || "Internal Audit Inspector"}
+                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Approved By
+              </label>
+              <input
+                type="text"
+                name="approvedBy"
+                defaultValue={reconciliation.approvedBy || "Finance & Commercial Director"}
+                className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Audit Notes & Remarks
+            </label>
+            <textarea
+              name="notes"
+              rows={2}
+              defaultValue={reconciliation.notes || ""}
+              placeholder="Explanatory notes regarding timing differences..."
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isPending}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition"
+            >
+              {isPending ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 10. EDIT RECONCILIATION ITEM MODAL
+// -------------------------------------------------------------
+export function EditReconciliationItemModal({
+  isOpen,
+  onClose,
+  item,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  item: any | null;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !item) return null;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const res = await updateReconciliationItem(formData);
+      if (res.success) {
+        onClose();
+      } else {
+        setError(res.error || res.message || "Failed to update item.");
+      }
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-6 text-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-blue-100 dark:bg-blue-950 text-blue-600 rounded-lg">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Reconciliation Item
+              </h3>
+              <p className="text-xs text-slate-500 font-mono">{item.reference}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs flex items-center gap-2 border border-red-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <input type="hidden" name="id" value={item.id} />
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Item Classification *
+              </label>
+              <select
+                name="itemType"
+                defaultValue={item.itemType}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-medium"
+              >
+                <option value="OUTSTANDING_CHECK">(-) Outstanding Check / CPO</option>
+                <option value="DEPOSIT_IN_TRANSIT">(+) Deposit in Transit (CRV)</option>
+                <option value="DIRECT_CREDIT">(+) Bank Direct Credit / Interest</option>
+                <option value="BANK_CHARGE">(-) Bank Charge / Fee / Excise</option>
+                <option value="BOOK_ERROR">Book Correction Entry</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Status *
+              </label>
+              <select
+                name="status"
+                defaultValue={item.status || "OUTSTANDING"}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-bold"
+              >
+                <option value="OUTSTANDING">OUTSTANDING</option>
+                <option value="CLEARED">CLEARED</option>
+                <option value="CANCELLED">CANCELLED</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Instrument Reference *
+              </label>
+              <input
+                type="text"
+                name="reference"
+                defaultValue={item.reference}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Amount (ETB) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                name="amount"
+                defaultValue={Number(item.amount)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Payee / Depositor Commercial Name *
+            </label>
+            <input
+              type="text"
+              name="payeeOrPayer"
+              defaultValue={item.payeeOrPayer}
+              required
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Remarks
+            </label>
+            <input
+              type="text"
+              name="notes"
+              defaultValue={item.notes || ""}
+              placeholder="e.g. PV-00234 check dated 15/01/2026"
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isPending}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition"
+            >
+              {isPending ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 11. DELETE RECONCILIATION ITEM MODAL
+// -------------------------------------------------------------
+export function DeleteReconciliationItemModal({
+  isOpen,
+  onClose,
+  item,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  item: any | null;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !item) return null;
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteReconciliationItem(item.id);
+      if (res.success) {
+        onClose();
+      } else {
+        setError(res.error || res.message || "Failed to delete item.");
+      }
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3">
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-6 text-xs space-y-4">
+        <div className="flex items-center gap-3 text-red-600">
+          <div className="p-2.5 bg-red-50 dark:bg-red-950/60 rounded-xl border border-red-200 dark:border-red-900">
+            <Trash2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Delete Reconciliation Item
+            </h3>
+            <p className="text-xs text-slate-500 font-mono">{item.reference}</p>
+          </div>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs flex items-center gap-2 border border-red-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1 text-xs font-mono">
+          <div className="flex justify-between">
+            <span className="text-slate-500">Payee/Depositor:</span>
+            <strong className="text-slate-900 dark:text-white font-sans">{item.payeeOrPayer}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Item Type:</span>
+            <span className="text-slate-700 dark:text-slate-300">{item.itemType}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Amount:</span>
+            <strong className="text-red-600 dark:text-red-400">
+              ETB {Number(item.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </strong>
+          </div>
+        </div>
+
+        <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+          Are you sure you want to delete this reconciliation line item? The parent reconciliation adjusted balance and discrepancy will be recalculated automatically.
+        </p>
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button
+            onClick={onClose}
+            disabled={isPending}
+            className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleDelete}
+            disabled={isPending}
+            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50"
+          >
+            {isPending ? "Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+

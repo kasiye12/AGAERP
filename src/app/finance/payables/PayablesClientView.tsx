@@ -27,10 +27,12 @@ import {
   Briefcase,
   Layers,
   Truck,
+  Edit3,
 } from "lucide-react";
 import {
   NewPaymentVoucherModal,
   ThreeWayMatchVoucherModal,
+  EditPaymentVoucherModal,
   AuditVoucherButton,
   ApproveVoucherButton,
   DisburseVoucherButton,
@@ -167,6 +169,8 @@ export default function PayablesClientView({
 
   const [selectedWhtForModal, setSelectedWhtForModal] = useState<WithholdingTaxReceiptCertificateData | null>(null);
   const [isWhtModalOpen, setIsWhtModalOpen] = useState(false);
+
+  const [editingVoucher, setEditingVoucher] = useState<SerializedPaymentVoucher | null>(null);
 
   // Filtered Vouchers
   const filteredVouchers = useMemo(() => {
@@ -795,6 +799,17 @@ export default function PayablesClientView({
                                 </Link>
                               )}
 
+                              {v.status === "DRAFT" && (
+                                <button
+                                  onClick={() => setEditingVoucher(v)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-amber-900 dark:text-amber-300 bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 dark:hover:bg-amber-900 rounded transition-colors shadow-xs border border-amber-300 dark:border-amber-800"
+                                  title="Edit DRAFT Payment Voucher"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  <span>Edit</span>
+                                </button>
+                              )}
+
                               {v.status === "DRAFT" && <DeleteVoucherButton voucherId={v.id} />}
                             </div>
                           </td>
@@ -1320,6 +1335,14 @@ export default function PayablesClientView({
         isOpen={isWhtModalOpen}
         onClose={() => setIsWhtModalOpen(false)}
       />
+
+      {editingVoucher && (
+        <EditPaymentVoucherModal
+          voucher={editingVoucher}
+          projects={projects}
+          onClose={() => setEditingVoucher(null)}
+        />
+      )}
 
     </div>
   );

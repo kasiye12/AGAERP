@@ -19,9 +19,11 @@ import {
   Calendar,
   Send,
   Truck,
+  Edit3,
 } from "lucide-react";
 import {
   createPaymentVoucher,
+  updatePaymentVoucher,
   createPaymentVoucherFromThreeWayMatch,
   auditPaymentVoucher,
   approvePaymentVoucher,
@@ -1549,3 +1551,513 @@ export function ThreeWayMatchVoucherModal({
   );
 }
 
+export function EditPaymentVoucherModal({
+  voucher,
+  projects = [],
+  onClose,
+}: {
+  voucher: any;
+  projects?: PayableProjectOption[];
+  onClose: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [payeeType, setPayeeType] = useState<"SUPPLIER" | "SUBCONTRACTOR" | "EQUIPMENT_LESSOR" | "OTHER">(
+    voucher.payeeType || "SUPPLIER"
+  );
+  const [payeeName, setPayeeName] = useState(voucher.payeeName || "");
+  const [payeeNameAmharic, setPayeeNameAmharic] = useState(voucher.payeeNameAmharic || "");
+  const [payeeTin, setPayeeTin] = useState(voucher.payeeTin || "");
+  const [payeeVatNo, setPayeeVatNo] = useState(voucher.payeeVatNo || "");
+  const [bankName, setBankName] = useState(voucher.bankName || "Commercial Bank of Ethiopia");
+  const [bankAccountNo, setBankAccountNo] = useState(voucher.bankAccountNo || "");
+  const [projectId, setProjectId] = useState(voucher.projectId || "");
+  const [category, setCategory] = useState(voucher.category || "MATERIAL_SUPPLY");
+  const [description, setDescription] = useState(voucher.description || "");
+  const [paymentMethod, setPaymentMethod] = useState(voucher.paymentMethod || "BANK_TRANSFER");
+  const [checkOrReferenceNo, setCheckOrReferenceNo] = useState(voucher.checkOrReferenceNo || "");
+
+  const [grossAmount, setGrossAmount] = useState<number>(Number(voucher.grossAmount || 0));
+  const [applyVat, setApplyVat] = useState(voucher.applyVat ?? (Number(voucher.vatAmount || 0) > 0));
+  const [hasExemptionCert, setHasExemptionCert] = useState(voucher.hasExemptionCert ?? false);
+  const [retentionRate, setRetentionRate] = useState<number>(Number(voucher.retentionRate || 0));
+  const [advanceRecovery, setAdvanceRecovery] = useState<number>(Number(voucher.advanceRecovery || 0));
+  const [otherDeductions, setOtherDeductions] = useState<number>(Number(voucher.otherDeductions || 0));
+
+  const initDate = voucher.voucherDate
+    ? new Date(voucher.voucherDate).toISOString().split("T")[0]
+    : new Date().toISOString().split("T")[0];
+  const [voucherDate, setVoucherDate] = useState(initDate);
+  const [remarks, setRemarks] = useState(voucher.remarks || "");
+
+  // Live financial computation
+  const liveCalc = useMemo(() => {
+    return calculatePaymentVoucherFinancials({
+      grossAmount,
+      category,
+      applyVat,
+      payeeTin,
+      hasExemptionCert,
+      retentionRate,
+      advanceRecovery,
+      otherDeductions,
+    });
+  }, [grossAmount, category, applyVat, payeeTin, hasExemptionCert, retentionRate, advanceRecovery, otherDeductions]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    try {
+      const formData = new FormData();
+      formData.set("voucherId", voucher.id);
+      formData.set("payeeType", payeeType);
+      formData.set("payeeName", payeeName);
+      if (payeeNameAmharic) formData.set("payeeNameAmharic", payeeNameAmharic);
+      formData.set("payeeTin", payeeTin);
+      if (payeeVatNo) formData.set("payeeVatNo", payeeVatNo);
+      formData.set("bankName", bankName);
+      if (bankAccountNo) formData.set("bankAccountNo", bankAccountNo);
+      formData.set("paymentMethod", paymentMethod);
+      if (checkOrReferenceNo) formData.set("checkOrReferenceNo", checkOrReferenceNo);
+      if (projectId) formData.set("projectId", projectId);
+      formData.set("description", description);
+      formData.set("category", category);
+      formData.set("grossAmount", grossAmount.toString());
+      formData.set("applyVat", applyVat ? "true" : "false");
+      formData.set("hasExemptionCert", hasExemptionCert ? "true" : "false");
+      formData.set("retentionRate", retentionRate.toString());
+      formData.set("advanceRecovery", advanceRecovery.toString());
+      formData.set("otherDeductions", otherDeductions.toString());
+      formData.set("voucherDate", voucherDate);
+      if (remarks) formData.set("remarks", remarks);
+
+      const res = await updatePaymentVoucher(formData);
+      if (res.success) {
+        onClose();
+      } else {
+        setError(res.error || "Failed to update payment voucher.");
+      }
+    } catch (err: any) {
+      setError(err?.message || "An unexpected error occurred.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 my-8 p-6 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/60 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400">
+              <Edit3 className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-sm font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-800">
+                  {voucher.voucherNo}
+                </span>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Edit Payment Voucher (PV-01 / OF-001)
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Amend disbursement parameters for DRAFT payment voucher under Ethiopian AABE &amp; IFRS standards
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+          {/* Section 1: Beneficiary Information */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+              <User className="w-4 h-4 text-blue-600" />
+              <span>1. Payee &amp; Beneficiary Profile</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Payee Type *
+                </label>
+                <select
+                  value={payeeType}
+                  onChange={(e: any) => setPayeeType(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                >
+                  <option value="SUPPLIER">Material Supplier</option>
+                  <option value="SUBCONTRACTOR">Subcontractor</option>
+                  <option value="EQUIPMENT_LESSOR">Equipment Lessor</option>
+                  <option value="OTHER">Other Payee</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Payee English Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={payeeName}
+                  onChange={(e) => setPayeeName(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Payee Amharic Name (የተከፋይ ስም)
+                </label>
+                <input
+                  type="text"
+                  value={payeeNameAmharic}
+                  onChange={(e) => setPayeeNameAmharic(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-serif"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Payee TIN Number (የግብር ከፋይ መለያ) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={payeeTin}
+                  onChange={(e) => setPayeeTin(e.target.value)}
+                  className="w-full p-2 font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  VAT Registration No
+                </label>
+                <input
+                  type="text"
+                  value={payeeVatNo}
+                  onChange={(e) => setPayeeVatNo(e.target.value)}
+                  className="w-full p-2 font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Cost Center / Project Tag
+                </label>
+                <select
+                  value={projectId}
+                  onChange={(e) => setProjectId(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="">Central Corporate Overhead (HQ)</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} - {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Banking & Disbursement Channel */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+              <Landmark className="w-4 h-4 text-emerald-600" />
+              <span>2. Banking &amp; Disbursement Channel</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Payment Method *
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                >
+                  <option value="BANK_TRANSFER">Bank Direct Transfer</option>
+                  <option value="CHECK">Commercial Check</option>
+                  <option value="CPO">Certified Payment Order (CPO)</option>
+                  <option value="TELEBIRR">Telebirr Merchant</option>
+                  <option value="CASH">Cash Petty Disbursement</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Bank Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Bank Account Number
+                </label>
+                <input
+                  type="text"
+                  value={bankAccountNo}
+                  onChange={(e) => setBankAccountNo(e.target.value)}
+                  className="w-full p-2 font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Check / Ref Number
+                </label>
+                <input
+                  type="text"
+                  value={checkOrReferenceNo}
+                  onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                  className="w-full p-2 font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Expenditure Scope & Description */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+              <FileCheck className="w-4 h-4 text-indigo-600" />
+              <span>3. Expenditure Classification &amp; Narration</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Category *
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                >
+                  {Object.values(EXPENDITURE_CATEGORIES).map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.nameEn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Voucher Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={voucherDate}
+                  onChange={(e) => setVoucherDate(e.target.value)}
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Remarks / Internal Audit Memo
+                </label>
+                <input
+                  type="text"
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder="e.g. Approved under Board Minute #45"
+                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                Detailed Purpose &amp; Narration *
+              </label>
+              <textarea
+                required
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          {/* Section 4: Financial Buildup & Statutory Tax Computation */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+              <DollarSign className="w-4 h-4 text-emerald-600" />
+              <span>4. Financial Buildup &amp; Statutory Taxes (Ethiopian MoREV)</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Gross Amount (ETB) *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={grossAmount || ""}
+                  onChange={(e) => setGrossAmount(parseFloat(e.target.value) || 0)}
+                  className="w-full p-2 font-mono font-bold text-slate-900 dark:text-white text-base rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Retention Rate %
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="100"
+                  value={retentionRate || ""}
+                  onChange={(e) => setRetentionRate(parseFloat(e.target.value) || 0)}
+                  className="w-full p-2 font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Advance Recovery (ETB)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={advanceRecovery || ""}
+                  onChange={(e) => setAdvanceRecovery(parseFloat(e.target.value) || 0)}
+                  className="w-full p-2 font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
+                  Other Deductions (ETB)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={otherDeductions || ""}
+                  onChange={(e) => setOtherDeductions(parseFloat(e.target.value) || 0)}
+                  className="w-full p-2 font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-6 pt-1">
+              <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={applyVat}
+                  onChange={(e) => setApplyVat(e.target.checked)}
+                  className="w-4 h-4 rounded text-blue-600"
+                />
+                <span>Apply 15% VAT (የተጨማሪ እሴት ታክስ)</span>
+              </label>
+
+              <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={hasExemptionCert}
+                  onChange={(e) => setHasExemptionCert(e.target.checked)}
+                  className="w-4 h-4 rounded text-amber-600"
+                />
+                <span>Has Statutory Tax Exemption Certificate (ከግብር ነፃ)</span>
+              </label>
+            </div>
+
+            {/* Financial Summary Preview */}
+            <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-2 text-center font-mono">
+              <div className="p-1.5 bg-slate-50 dark:bg-slate-800 rounded">
+                <span className="text-[10px] text-slate-400 block font-sans">VAT 15%</span>
+                <strong className="text-blue-600 dark:text-blue-400 text-xs">
+                  {liveCalc.vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </strong>
+              </div>
+              <div className="p-1.5 bg-slate-50 dark:bg-slate-800 rounded">
+                <span className="text-[10px] text-slate-400 block font-sans">WHT ({liveCalc.whtRate}%)</span>
+                <strong className="text-amber-600 dark:text-amber-400 text-xs">
+                  {liveCalc.whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </strong>
+              </div>
+              <div className="p-1.5 bg-slate-50 dark:bg-slate-800 rounded">
+                <span className="text-[10px] text-slate-400 block font-sans">Retention</span>
+                <strong className="text-rose-600 dark:text-rose-400 text-xs">
+                  {liveCalc.retentionAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </strong>
+              </div>
+              <div className="p-1.5 bg-slate-50 dark:bg-slate-800 rounded">
+                <span className="text-[10px] text-slate-400 block font-sans">Deductions</span>
+                <strong className="text-purple-600 dark:text-purple-400 text-xs">
+                  {(liveCalc.advanceRecovery + liveCalc.otherDeductions).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </strong>
+              </div>
+              <div className="p-1.5 bg-emerald-50 dark:bg-emerald-950/60 rounded border border-emerald-200 dark:border-emerald-800">
+                <span className="text-[10px] text-emerald-800 dark:text-emerald-300 block font-sans font-bold">
+                  Net Payable
+                </span>
+                <strong className="text-emerald-600 dark:text-emerald-400 text-xs">
+                  {liveCalc.netPayable.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-5 py-2 font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg shadow-sm transition-colors"
+            >
+              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Save Changes</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

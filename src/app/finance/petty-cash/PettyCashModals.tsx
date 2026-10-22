@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   X,
   Plus,
@@ -17,15 +17,26 @@ import {
   ArrowRight,
   RefreshCw,
   Scale,
+  Eye,
+  Edit3,
+  Trash2,
+  Phone,
+  MapPin,
+  Calendar,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   issuePettyCashVoucher,
+  updatePettyCashVoucher,
+  deletePettyCashVoucher,
   requestImprestReplenishment,
   approveAndDisburseReplenishment,
+  deleteImprestReplenishment,
   reconcileCashCount,
   createSiteImprestFloat,
+  updateSiteImprestFloat,
+  deleteSiteImprestFloat,
 } from "./actions";
 
 // Category metadata
@@ -1222,3 +1233,1107 @@ export function OfficialPettyCashPrintModal({
     </div>
   );
 }
+
+// ==========================================
+// 6. VIEW PETTY CASH VOUCHER (FORM OF-042) DOSSIER
+// ==========================================
+export function ViewPettyCashVoucherModal({
+  isOpen,
+  onClose,
+  voucher,
+  onPrint,
+  onEdit,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  voucher: any | null;
+  onPrint?: () => void;
+  onEdit?: () => void;
+}) {
+  if (!isOpen || !voucher) return null;
+
+  const cat =
+    PETTY_CASH_CATEGORIES[voucher.category] || PETTY_CASH_CATEGORIES.OTHER;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden">
+        {/* Header */}
+        <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 rounded-xl">
+              <Receipt className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                  {voucher.voucherNo}
+                </h3>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    voucher.status === "SETTLED"
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                      : voucher.status === "INCLUDED_IN_REPLENISHMENT"
+                      ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                      : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  }`}
+                >
+                  {voucher.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-mono">
+                Official Form OF-042 • {formatDeterministicDate(voucher.voucherDate)}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content Body */}
+        <div className="p-6 space-y-4 text-xs">
+          {/* Amount Hero Banner */}
+          <div className="p-4 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 block">
+                Disbursed Petty Cash Amount
+              </span>
+              <div className="text-2xl font-black text-amber-900 dark:text-amber-300 font-mono">
+                ETB {Number(voucher.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full text-xs font-bold border ${cat.color}`}
+            >
+              {cat.label}
+            </span>
+          </div>
+
+          {/* Details Grid */}
+          <div className="grid grid-cols-2 gap-3 p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/80 dark:border-slate-800">
+            <div>
+              <span className="text-slate-400 uppercase text-[10px] font-semibold block">Payee / Recipient</span>
+              <strong className="text-slate-900 dark:text-white text-xs">{voucher.payeeName}</strong>
+            </div>
+            <div>
+              <span className="text-slate-400 uppercase text-[10px] font-semibold block">Safe Imprest Float</span>
+              <strong className="text-slate-900 dark:text-white font-mono text-xs">
+                {voucher.imprestFloat?.floatCode || "N/A"} ({voucher.imprestFloat?.location || "Site"})
+              </strong>
+            </div>
+            <div>
+              <span className="text-slate-400 uppercase text-[10px] font-semibold block">Receipt Ref Slip</span>
+              <span className="font-mono text-slate-700 dark:text-slate-300 font-bold">
+                {voucher.receiptRef || "No external slip attached"}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-400 uppercase text-[10px] font-semibold block">Associated Project</span>
+              <span className="text-slate-700 dark:text-slate-300">
+                {voucher.imprestFloat?.project?.name || "General Site Operations"}
+              </span>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div className="space-y-1">
+            <span className="text-slate-400 uppercase text-[10px] font-semibold">Expense Description & Purpose</span>
+            <div className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 leading-relaxed font-sans">
+              {voucher.description}
+            </div>
+          </div>
+
+          {/* Sign-off Matrix */}
+          <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+            <span className="text-slate-400 uppercase text-[10px] font-semibold block mb-2">3-Tier Verification Signatures</span>
+            <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+              <div className="p-2 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 block uppercase">Cashier</span>
+                <strong className="text-slate-800 dark:text-slate-200 truncate block">{voucher.paidBy}</strong>
+              </div>
+              <div className="p-2 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 block uppercase">Site RE</span>
+                <strong className="text-slate-800 dark:text-slate-200 truncate block">{voucher.verifiedBy || "Not Recorded"}</strong>
+              </div>
+              <div className="p-2 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700">
+                <span className="text-[10px] text-slate-400 block uppercase">Project Manager</span>
+                <strong className="text-emerald-700 dark:text-emerald-400 truncate block">{voucher.approvedBy || "Not Recorded"}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition"
+          >
+            Close
+          </button>
+          <div className="flex items-center gap-2">
+            {onEdit && voucher.status !== "INCLUDED_IN_REPLENISHMENT" && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onEdit();
+                }}
+                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Edit Voucher
+              </button>
+            )}
+            {onPrint && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onPrint();
+                }}
+                className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1.5 transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print OF-042
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 7. EDIT PETTY CASH VOUCHER
+// ==========================================
+export function EditPettyCashVoucherModal({
+  isOpen,
+  onClose,
+  voucher,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  voucher: any | null;
+}) {
+  const [payeeName, setPayeeName] = useState(voucher?.payeeName || "");
+  const [category, setCategory] = useState(voucher?.category || "EMERGENCY_PARTS");
+  const [amount, setAmount] = useState(voucher ? String(voucher.amount) : "");
+  const [receiptRef, setReceiptRef] = useState(voucher?.receiptRef || "");
+  const [description, setDescription] = useState(voucher?.description || "");
+  const [verifiedBy, setVerifiedBy] = useState(voucher?.verifiedBy || "");
+  const [approvedBy, setApprovedBy] = useState(voucher?.approvedBy || "");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (voucher) {
+      setPayeeName(voucher.payeeName);
+      setCategory(voucher.category);
+      setAmount(String(voucher.amount));
+      setReceiptRef(voucher.receiptRef || "");
+      setDescription(voucher.description);
+      setVerifiedBy(voucher.verifiedBy || "");
+      setApprovedBy(voucher.approvedBy || "");
+      setError("");
+    }
+  }, [voucher]);
+
+  if (!isOpen || !voucher) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    const parsedAmount = parseFloat(amount);
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      setError("Please enter a valid positive voucher amount.");
+      setLoading(false);
+      return;
+    }
+
+    const res = await updatePettyCashVoucher(voucher.id, {
+      payeeName,
+      category,
+      amount: parsedAmount,
+      receiptRef,
+      description,
+      verifiedBy,
+      approvedBy,
+    });
+
+    setLoading(false);
+    if (!res.success) {
+      setError(res.error || "Failed to update petty cash voucher.");
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Edit Petty Cash Voucher
+            </h3>
+            <p className="text-xs text-slate-500 font-mono">{voucher.voucherNo}</p>
+          </div>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 rounded-xl text-xs flex items-center gap-2 border border-red-200 dark:border-red-900">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Payee / Recipient *
+              </label>
+              <input
+                type="text"
+                value={payeeName}
+                onChange={(e) => setPayeeName(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Amount (ETB) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Category *
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-medium"
+              >
+                {Object.entries(PETTY_CASH_CATEGORIES).map(([key, val]) => (
+                  <option key={key} value={key}>
+                    {val.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Receipt / Tax Invoice Ref
+              </label>
+              <input
+                type="text"
+                value={receiptRef}
+                onChange={(e) => setReceiptRef(e.target.value)}
+                placeholder="e.g. REC-99238"
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Description / Business Justification *
+            </label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Verified By (Site RE)
+              </label>
+              <input
+                type="text"
+                value={verifiedBy}
+                onChange={(e) => setVerifiedBy(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Approved By (PM)
+              </label>
+              <input
+                type="text"
+                value={approvedBy}
+                onChange={(e) => setApprovedBy(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition"
+            >
+              {loading ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 8. DELETE PETTY CASH VOUCHER
+// ==========================================
+export function DeletePettyCashVoucherModal({
+  isOpen,
+  onClose,
+  voucher,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  voucher: any | null;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!isOpen || !voucher) return null;
+
+  async function handleDelete() {
+    setLoading(true);
+    setError("");
+
+    const res = await deletePettyCashVoucher(voucher.id);
+    setLoading(false);
+
+    if (!res.success) {
+      setError(res.error || "Failed to delete voucher.");
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-red-600">
+          <div className="p-3 bg-red-100 dark:bg-red-950/60 rounded-xl">
+            <Trash2 className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Delete Petty Cash Voucher</h3>
+            <p className="text-xs text-slate-500 font-mono">{voucher.voucherNo}</p>
+          </div>
+        </div>
+
+        {error && (
+          <p className="text-xs text-red-600 bg-red-50 dark:bg-red-950 p-2.5 rounded-lg border border-red-200 dark:border-red-900">
+            {error}
+          </p>
+        )}
+
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs font-mono">
+          <div className="flex justify-between">
+            <span className="text-slate-500">Payee:</span>
+            <strong className="text-slate-900 dark:text-white font-sans">{voucher.payeeName}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Amount:</span>
+            <strong className="text-red-600">ETB {Number(voucher.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Float Safe:</span>
+            <strong className="text-slate-900 dark:text-white">{voucher.imprestFloat?.floatCode || "Site Float"}</strong>
+          </div>
+        </div>
+
+        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
+          <div className="font-bold flex items-center gap-1.5 mb-1">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            Physical Cash Reversal
+          </div>
+          Deleting this voucher will automatically restore <strong>ETB {Number(voucher.amount).toLocaleString()}</strong> back to the float safe balance and reduce unreplenished expenditure.
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={loading}
+            className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow transition"
+          >
+            {loading ? "Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 9. DELETE IMPREST REPLENISHMENT BATCH
+// ==========================================
+export function DeleteReplenishmentModal({
+  isOpen,
+  onClose,
+  replenishment,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  replenishment: any | null;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!isOpen || !replenishment) return null;
+
+  async function handleDelete() {
+    setLoading(true);
+    setError("");
+
+    const res = await deleteImprestReplenishment(replenishment.id);
+    setLoading(false);
+
+    if (!res.success) {
+      setError(res.error || "Failed to delete replenishment.");
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-red-600">
+          <div className="p-3 bg-red-100 dark:bg-red-950/60 rounded-xl">
+            <Trash2 className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Delete Replenishment Request</h3>
+            <p className="text-xs text-slate-500 font-mono">{replenishment.replenishmentNo}</p>
+          </div>
+        </div>
+
+        {error && (
+          <p className="text-xs text-red-600 bg-red-50 dark:bg-red-950 p-2.5 rounded-lg border border-red-200 dark:border-red-900">
+            {error}
+          </p>
+        )}
+
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs font-mono">
+          <div className="flex justify-between">
+            <span className="text-slate-500">Requested By:</span>
+            <strong className="text-slate-900 dark:text-white font-sans">{replenishment.requestedBy}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Amount Requested:</span>
+            <strong className="text-red-600">ETB {Number(replenishment.amountRequested).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Vouchers Count:</span>
+            <strong className="text-slate-900 dark:text-white">{replenishment.vouchersCount} vouchers</strong>
+          </div>
+        </div>
+
+        <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+          <div className="font-bold flex items-center gap-1.5 mb-1">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            Voucher Release Notice
+          </div>
+          Deleting this replenishment request will unbind all {replenishment.vouchersCount} linked vouchers and return them to the active register so they can be re-bundled or edited.
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={loading}
+            className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow transition"
+          >
+            {loading ? "Cancelling..." : "Confirm Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 10. NEW SITE IMPREST FLOAT MODAL
+// ==========================================
+export function NewSiteImprestFloatModal({
+  isOpen,
+  onClose,
+  projects,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  projects: any[];
+}) {
+  const [projectId, setProjectId] = useState(projects[0]?.id || "");
+  const [floatCode, setFloatCode] = useState("");
+  const [custodianName, setCustodianName] = useState("");
+  const [custodianPhone, setCustodianPhone] = useState("");
+  const [location, setLocation] = useState("");
+  const [authorizedCeiling, setAuthorizedCeiling] = useState("100000");
+  const [lowFloatThreshold, setLowFloatThreshold] = useState("25000");
+  const [bankAccountRef, setBankAccountRef] = useState("CBE - 1000293847291");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!isOpen) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    const ceiling = parseFloat(authorizedCeiling);
+    if (isNaN(ceiling) || ceiling <= 0) {
+      setError("Authorized ceiling must be a positive number.");
+      setLoading(false);
+      return;
+    }
+
+    const threshold = lowFloatThreshold ? parseFloat(lowFloatThreshold) : ceiling * 0.25;
+
+    const res = await createSiteImprestFloat({
+      floatCode: floatCode.toUpperCase().trim(),
+      projectId,
+      custodianName,
+      custodianPhone,
+      location,
+      authorizedCeiling: ceiling,
+      lowFloatThreshold: threshold,
+      bankAccountRef,
+    });
+
+    setLoading(false);
+    if (!res.success) {
+      setError(res.error || "Failed to create site float.");
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 rounded-lg">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Register New Site Imprest Float
+              </h3>
+              <p className="text-xs text-slate-500">Project Safe & Cashier Authorization</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs flex items-center gap-2 border border-red-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Project Site *
+              </label>
+              <select
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Float Code *
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. IMP-AWASH-02"
+                value={floatCode}
+                onChange={(e) => setFloatCode(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold uppercase"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Custodian / Cashier Name *
+              </label>
+              <input
+                type="text"
+                value={custodianName}
+                onChange={(e) => setCustodianName(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Custodian Phone
+              </label>
+              <input
+                type="text"
+                placeholder="+251 9..."
+                value={custodianPhone}
+                onChange={(e) => setCustodianPhone(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Physical Vault / Safe Location *
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Awash Site Camp Office Vault Room #2"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              required
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Authorized Ceiling (ETB) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={authorizedCeiling}
+                onChange={(e) => setAuthorizedCeiling(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Low Float Alarm Threshold (ETB)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={lowFloatThreshold}
+                onChange={(e) => setLowFloatThreshold(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Bank Account Ref
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. CBE Awash Branch - 1000293847291"
+              value={bankAccountRef}
+              onChange={(e) => setBankAccountRef(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow transition"
+            >
+              {loading ? "Registering..." : "Create Imprest Float"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 11. EDIT SITE IMPREST FLOAT MODAL
+// ==========================================
+export function EditSiteImprestFloatModal({
+  isOpen,
+  onClose,
+  float,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  float: any | null;
+}) {
+  const [custodianName, setCustodianName] = useState(float?.custodianName || "");
+  const [custodianPhone, setCustodianPhone] = useState(float?.custodianPhone || "");
+  const [location, setLocation] = useState(float?.location || "");
+  const [authorizedCeiling, setAuthorizedCeiling] = useState(float ? String(float.authorizedCeiling) : "");
+  const [lowFloatThreshold, setLowFloatThreshold] = useState(float ? String(float.lowFloatThreshold) : "");
+  const [bankAccountRef, setBankAccountRef] = useState(float?.bankAccountRef || "");
+  const [status, setStatus] = useState(float?.status || "ACTIVE");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (float) {
+      setCustodianName(float.custodianName);
+      setCustodianPhone(float.custodianPhone || "");
+      setLocation(float.location);
+      setAuthorizedCeiling(String(float.authorizedCeiling));
+      setLowFloatThreshold(String(float.lowFloatThreshold));
+      setBankAccountRef(float.bankAccountRef || "");
+      setStatus(float.status || "ACTIVE");
+      setError("");
+    }
+  }, [float]);
+
+  if (!isOpen || !float) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    const ceiling = parseFloat(authorizedCeiling);
+    if (isNaN(ceiling) || ceiling <= 0) {
+      setError("Authorized ceiling must be a positive number.");
+      setLoading(false);
+      return;
+    }
+
+    const res = await updateSiteImprestFloat(float.id, {
+      custodianName,
+      custodianPhone,
+      location,
+      authorizedCeiling: ceiling,
+      lowFloatThreshold: lowFloatThreshold ? parseFloat(lowFloatThreshold) : undefined,
+      bankAccountRef,
+      status,
+    });
+
+    setLoading(false);
+    if (!res.success) {
+      setError(res.error || "Failed to update site float.");
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Edit Site Imprest Float
+            </h3>
+            <p className="text-xs text-slate-500 font-mono">{float.floatCode}</p>
+          </div>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs flex items-center gap-2 border border-red-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Custodian Name *
+              </label>
+              <input
+                type="text"
+                value={custodianName}
+                onChange={(e) => setCustodianName(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Custodian Phone
+              </label>
+              <input
+                type="text"
+                value={custodianPhone}
+                onChange={(e) => setCustodianPhone(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+              Physical Safe Location *
+            </label>
+            <input
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              required
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Authorized Ceiling (ETB) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={authorizedCeiling}
+                onChange={(e) => setAuthorizedCeiling(e.target.value)}
+                required
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Low Float Alarm Threshold (ETB)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                value={lowFloatThreshold}
+                onChange={(e) => setLowFloatThreshold(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Bank Account Ref
+              </label>
+              <input
+                type="text"
+                value={bankAccountRef}
+                onChange={(e) => setBankAccountRef(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                Float Status *
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-bold"
+              >
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="FROZEN">FROZEN</option>
+                <option value="CLOSED">CLOSED</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 rounded-xl"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition"
+            >
+              {loading ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 12. DELETE SITE IMPREST FLOAT MODAL
+// ==========================================
+export function DeleteSiteImprestFloatModal({
+  isOpen,
+  onClose,
+  float,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  float: any | null;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!isOpen || !float) return null;
+
+  async function handleDelete() {
+    setLoading(true);
+    setError("");
+
+    const res = await deleteSiteImprestFloat(float.id);
+    setLoading(false);
+
+    if (!res.success) {
+      setError(res.error || "Failed to delete float.");
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+        <div className="flex items-center gap-3 text-red-600">
+          <div className="p-3 bg-red-100 dark:bg-red-950/60 rounded-xl">
+            <Trash2 className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Delete Site Imprest Float</h3>
+            <p className="text-xs text-slate-500 font-mono">{float.floatCode}</p>
+          </div>
+        </div>
+
+        {error && (
+          <p className="text-xs text-red-600 bg-red-50 dark:bg-red-950 p-2.5 rounded-lg border border-red-200 dark:border-red-900">
+            {error}
+          </p>
+        )}
+
+        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs font-mono">
+          <div className="flex justify-between">
+            <span className="text-slate-500">Custodian:</span>
+            <strong className="text-slate-900 dark:text-white font-sans">{float.custodianName}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Ceiling:</span>
+            <strong className="text-slate-900 dark:text-white">ETB {Number(float.authorizedCeiling).toLocaleString()}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Location:</span>
+            <strong className="text-slate-900 dark:text-white font-sans">{float.location}</strong>
+          </div>
+        </div>
+
+        <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl text-xs text-red-800 dark:text-red-300 leading-relaxed">
+          <div className="font-bold flex items-center gap-1.5 mb-1">
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            Permanent Account Deletion
+          </div>
+          This operation will permanently remove the site imprest float account. A float can only be deleted if it has 0 associated vouchers and 0 replenishment records.
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={loading}
+            className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow transition"
+          >
+            {loading ? "Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+

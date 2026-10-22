@@ -279,6 +279,37 @@ export const CreatePaymentVoucherSchema = z.object({
   remarks: optionalString,
 });
 
+export const UpdatePaymentVoucherSchema = z.object({
+  voucherId: stringNonEmpty("Voucher ID"),
+  payeeType: z.enum(["SUPPLIER", "SUBCONTRACTOR", "EQUIPMENT_LESSOR", "OTHER"]).default("SUPPLIER"),
+  payeeName: stringNonEmpty("Payee Beneficiary Name"),
+  payeeNameAmharic: optionalString,
+  payeeTin: tinSchema,
+  payeeVatNo: optionalString,
+  bankName: stringNonEmpty("Disbursement Bank Name"),
+  bankAccountNo: optionalString,
+  paymentMethod: z.enum(["BANK_TRANSFER", "CASH", "CHECK", "TELEBIRR", "CPO"]).default("BANK_TRANSFER"),
+  checkOrReferenceNo: optionalString,
+  projectId: optionalString,
+  description: stringNonEmpty("Expenditure Purpose & Description"),
+  category: z.enum([
+    "MATERIAL_SUPPLY",
+    "SUBCONTRACT_WORK",
+    "EQUIPMENT_RENTAL",
+    "SITE_OPERATIONS",
+    "PROFESSIONAL_FEES",
+    "UTILITY",
+  ]).default("MATERIAL_SUPPLY"),
+  grossAmount: positiveNumberCoerce("Gross payment amount"),
+  applyVat: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(true)),
+  hasExemptionCert: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+  retentionRate: optionalNumberCoerce("Contract retention rate %", 0).default(0),
+  advanceRecovery: optionalNumberCoerce("Advance recovery amortization", 0).default(0),
+  otherDeductions: optionalNumberCoerce("Operational & contra-charge deductions", 0).default(0),
+  voucherDate: validDateString("Voucher date"),
+  remarks: optionalString,
+});
+
 export const DisbursePaymentVoucherSchema = z.object({
   voucherId: stringNonEmpty("Voucher ID"),
   disbursedBy: stringNonEmpty("Disbursing Cashier / Officer"),
@@ -322,6 +353,13 @@ export const CreateAccountSchema = z.object({
   accountName: stringNonEmpty("Account Name"),
   type: z.enum(["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"]).default("ASSET"),
   initialBalance: optionalNumberCoerce("Initial Balance", 0).default(0),
+});
+
+export const UpdateAccountSchema = z.object({
+  id: stringNonEmpty("Account ID"),
+  accountCode: stringNonEmpty("Account Code"),
+  accountName: stringNonEmpty("Account Name"),
+  type: z.enum(["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"]).default("ASSET"),
 });
 
 export const PostJournalEntrySchema = z.object({
@@ -384,6 +422,17 @@ export const ReviseBudgetAllocationSchema = z.object({
   reason: stringNonEmpty("Justification Reason"),
 });
 
+export const UpdateBudgetAllocationSchema = z.object({
+  budgetId: stringNonEmpty("Budget ID"),
+  fiscalYear: stringNonEmpty("Fiscal Year"),
+  totalAmount: positiveNumberCoerce("Total Budget Ceiling"),
+  allocatedAmount: optionalNumberCoerce("Allocated Budget Amount"),
+  status: z.enum(["APPROVED", "DRAFT", "REVISED", "CLOSED"]).default("APPROVED"),
+  budgetType: z.enum(["PROJECT", "DEPARTMENT"]).default("PROJECT"),
+  projectId: optionalString,
+  department: optionalString,
+});
+
 export const TransferBudgetFundsSchema = z.object({
   sourceBudgetId: stringNonEmpty("Source Budget Allocation"),
   targetBudgetId: stringNonEmpty("Destination Budget Allocation"),
@@ -392,6 +441,88 @@ export const TransferBudgetFundsSchema = z.object({
 }).refine((data) => data.sourceBudgetId !== data.targetBudgetId, {
   message: "Source and destination budgets cannot be identical.",
   path: ["targetBudgetId"],
+});
+
+export const CreateBankAccountSchema = z.object({
+  accountNumber: stringNonEmpty("Account Number"),
+  bankName: stringNonEmpty("Bank Name"),
+  branchName: stringNonEmpty("Branch Name"),
+  accountType: z.enum(["OPERATING", "ESCROW", "RETENTION", "PAYROLL", "LC_MARGIN"]).default("OPERATING"),
+  currency: optionalString.default("ETB"),
+  glAccountCode: optionalString.default("1000"),
+  currentBookBalance: optionalNumberCoerce("Current Book Balance", 0),
+  currentBankBalance: optionalNumberCoerce("Current Bank Balance", 0),
+  signatories: optionalString,
+  projectId: optionalString,
+  status: z.enum(["ACTIVE", "DORMANT", "CLOSED"]).default("ACTIVE"),
+});
+
+export const UpdateBankAccountSchema = z.object({
+  id: stringNonEmpty("Bank Account ID"),
+  accountNumber: stringNonEmpty("Account Number"),
+  bankName: stringNonEmpty("Bank Name"),
+  branchName: stringNonEmpty("Branch Name"),
+  accountType: z.enum(["OPERATING", "ESCROW", "RETENTION", "PAYROLL", "LC_MARGIN"]).default("OPERATING"),
+  currency: optionalString.default("ETB"),
+  glAccountCode: optionalString.default("1000"),
+  currentBookBalance: optionalNumberCoerce("Current Book Balance", 0),
+  currentBankBalance: optionalNumberCoerce("Current Bank Balance", 0),
+  signatories: optionalString,
+  projectId: optionalString,
+  status: z.enum(["ACTIVE", "DORMANT", "CLOSED"]).default("ACTIVE"),
+});
+
+export const CreateBankReconciliationSchema = z.object({
+  bankAccountId: stringNonEmpty("Bank Account ID"),
+  periodStart: validDateString("Period Start Date"),
+  periodEnd: validDateString("Period End Date"),
+  periodNameEth: stringNonEmpty("Ethiopian Period Name"),
+  fiscalYear: optionalString.default("2017 E.C. / 2026 G.C."),
+  statementEndingBalance: numberCoerce("Statement Ending Balance", 0),
+  bookEndingBalance: numberCoerce("Book Ending Balance", 0),
+  depositsInTransit: optionalNumberCoerce("Deposits in Transit", 0),
+  outstandingChecks: optionalNumberCoerce("Outstanding Checks", 0),
+  bankDirectCredits: optionalNumberCoerce("Bank Direct Credits", 0),
+  bankDirectDebits: optionalNumberCoerce("Bank Direct Debits", 0),
+  notes: optionalString,
+  preparedBy: optionalString.default("Senior Treasury Accountant"),
+  verifiedBy: optionalString.default("Internal Audit Inspector"),
+  approvedBy: optionalString.default("Finance & Commercial Director"),
+});
+
+export const UpdateBankReconciliationSchema = z.object({
+  id: stringNonEmpty("Reconciliation ID"),
+  periodNameEth: optionalString,
+  fiscalYear: optionalString,
+  notes: optionalString,
+  statementEndingBalance: optionalNumberCoerce("Statement Ending Balance"),
+  bookEndingBalance: optionalNumberCoerce("Book Ending Balance"),
+  preparedBy: optionalString,
+  verifiedBy: optionalString,
+  approvedBy: optionalString,
+});
+
+export const CreateReconciliationItemSchema = z.object({
+  reconciliationId: stringNonEmpty("Reconciliation ID"),
+  itemType: z.enum(["DEPOSIT_IN_TRANSIT", "OUTSTANDING_CHECK", "BANK_CHARGE", "DIRECT_CREDIT", "BOOK_ERROR"]),
+  itemDate: optionalDateString("Item Date"),
+  itemDateEth: optionalString,
+  reference: stringNonEmpty("Reference / Check / CRV No"),
+  payeeOrPayer: stringNonEmpty("Payee or Payer"),
+  amount: positiveNumberCoerce("Item Amount"),
+  notes: optionalString,
+});
+
+export const UpdateReconciliationItemSchema = z.object({
+  id: stringNonEmpty("Item ID"),
+  itemType: z.enum(["DEPOSIT_IN_TRANSIT", "OUTSTANDING_CHECK", "BANK_CHARGE", "DIRECT_CREDIT", "BOOK_ERROR"]),
+  itemDate: optionalDateString("Item Date"),
+  itemDateEth: optionalString,
+  reference: stringNonEmpty("Reference / Check / CRV No"),
+  payeeOrPayer: stringNonEmpty("Payee or Payer"),
+  amount: positiveNumberCoerce("Item Amount"),
+  status: z.enum(["OUTSTANDING", "CLEARED", "CANCELLED"]).default("OUTSTANDING"),
+  notes: optionalString,
 });
 
 // -------------------------------------------------------------
@@ -2370,6 +2501,54 @@ export const CreateSalaryGradeScaleSchema = z.object({
   minExperienceYears: optionalNumberCoerce("Minimum Years Experience", 0).default(0),
   minimumEducation: stringNonEmpty("Minimum Education Required"),
   competencyProfile: optionalString,
+});
+
+// -------------------------------------------------------------
+// Domain Schemas: Petty Cash & Site Imprest Floats (Form OF-042 / OF-043)
+// -------------------------------------------------------------
+
+export const CreatePettyCashVoucherSchema = z.object({
+  imprestFloatId: stringNonEmpty("Site Imprest Float"),
+  payeeName: stringNonEmpty("Payee Name"),
+  category: z.string().min(1, "Category is required"),
+  description: stringNonEmpty("Expense Description"),
+  amount: positiveNumberCoerce("Voucher Amount"),
+  receiptRef: optionalString,
+  paidBy: stringNonEmpty("Paid By (Cashier)"),
+  verifiedBy: optionalString,
+  approvedBy: optionalString,
+});
+
+export const UpdatePettyCashVoucherSchema = z.object({
+  payeeName: stringNonEmpty("Payee Name"),
+  category: z.string().min(1, "Category is required"),
+  description: stringNonEmpty("Expense Description"),
+  amount: positiveNumberCoerce("Voucher Amount"),
+  receiptRef: optionalString,
+  paidBy: optionalString,
+  verifiedBy: optionalString,
+  approvedBy: optionalString,
+});
+
+export const CreateSiteImprestFloatSchema = z.object({
+  floatCode: stringNonEmpty("Float Code"),
+  projectId: stringNonEmpty("Project Site"),
+  custodianName: stringNonEmpty("Custodian Name"),
+  custodianPhone: optionalString,
+  location: stringNonEmpty("Safe Location"),
+  authorizedCeiling: positiveNumberCoerce("Authorized Ceiling (ETB)"),
+  lowFloatThreshold: optionalNumberCoerce("Low Float Warning Threshold (ETB)"),
+  bankAccountRef: optionalString,
+});
+
+export const UpdateSiteImprestFloatSchema = z.object({
+  custodianName: stringNonEmpty("Custodian Name"),
+  custodianPhone: optionalString,
+  location: stringNonEmpty("Safe Location"),
+  authorizedCeiling: positiveNumberCoerce("Authorized Ceiling (ETB)"),
+  lowFloatThreshold: optionalNumberCoerce("Low Float Warning Threshold (ETB)"),
+  bankAccountRef: optionalString,
+  status: z.enum(["ACTIVE", "FROZEN", "CLOSED"]).default("ACTIVE"),
 });
 
 

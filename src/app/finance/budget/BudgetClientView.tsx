@@ -32,12 +32,18 @@ import {
   ShieldCheck,
   Building2,
   FileCheck,
+  Eye,
+  Trash2,
+  Edit3,
 } from "lucide-react";
 import {
   NewBudgetAllocationModal,
   RecordExpenseModal,
   ReviseBudgetModal,
   TransferFundsModal,
+  ViewBudgetAllocationModal,
+  EditBudgetAllocationModal,
+  DeleteBudgetAllocationModal,
 } from "./BudgetModals";
 import { BudgetReportModal } from "@/components/common/BudgetReportModal";
 
@@ -83,6 +89,11 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
   const [burnSeverityFilter, setBurnSeverityFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+
+  // Modal target states
+  const [viewBudgetTarget, setViewBudgetTarget] = useState<SerializedBudget | null>(null);
+  const [editBudgetTarget, setEditBudgetTarget] = useState<SerializedBudget | null>(null);
+  const [deleteBudgetTarget, setDeleteBudgetTarget] = useState<SerializedBudget | null>(null);
 
   // Unique fiscal years for filter
   const fiscalYears = useMemo(() => {
@@ -585,6 +596,20 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap text-right">
                             <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => setViewBudgetTarget(b)}
+                                className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg transition"
+                                title="View Envelope Dossier"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setEditBudgetTarget(b)}
+                                className="p-1.5 text-gray-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-lg transition"
+                                title="Edit Budget Envelope"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
                               <RecordExpenseModal
                                 budget={{
                                   id: b.id,
@@ -605,6 +630,13 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
                                   targetName: b.targetName,
                                 }}
                               />
+                              <button
+                                onClick={() => setDeleteBudgetTarget(b)}
+                                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition"
+                                title="Delete Budget Envelope"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -729,27 +761,52 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end gap-2">
-                      <ReviseBudgetModal
-                        budget={{
-                          id: b.id,
-                          budgetCode: b.budgetCode,
-                          totalAmount: b.totalAmount,
-                          allocatedAmount: b.allocatedAmount,
-                          targetName: b.targetName,
-                        }}
-                      />
-                      <RecordExpenseModal
-                        budget={{
-                          id: b.id,
-                          budgetCode: b.budgetCode,
-                          fiscalYear: b.fiscalYear,
-                          totalAmount: b.totalAmount,
-                          allocatedAmount: b.allocatedAmount,
-                          utilizedAmount: b.utilizedAmount,
-                          targetName: b.targetName,
-                        }}
-                      />
+                    <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => setViewBudgetTarget(b)}
+                          className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg transition"
+                          title="View Envelope Dossier"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setEditBudgetTarget(b)}
+                          className="p-1.5 text-gray-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-lg transition"
+                          title="Edit Budget Envelope"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteBudgetTarget(b)}
+                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition"
+                          title="Delete Budget Envelope"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <ReviseBudgetModal
+                          budget={{
+                            id: b.id,
+                            budgetCode: b.budgetCode,
+                            totalAmount: b.totalAmount,
+                            allocatedAmount: b.allocatedAmount,
+                            targetName: b.targetName,
+                          }}
+                        />
+                        <RecordExpenseModal
+                          budget={{
+                            id: b.id,
+                            budgetCode: b.budgetCode,
+                            fiscalYear: b.fiscalYear,
+                            totalAmount: b.totalAmount,
+                            allocatedAmount: b.allocatedAmount,
+                            utilizedAmount: b.utilizedAmount,
+                            targetName: b.targetName,
+                          }}
+                        />
+                      </div>
                     </div>
                   </div>
                 );
@@ -965,6 +1022,29 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
         isOpen={isReportModalOpen}
         onClose={() => setIsReportModalOpen(false)}
         fiscalYear={fiscalYearFilter !== "ALL" ? fiscalYearFilter : "2024"}
+      />
+
+      {/* View Budget Allocation Dossier Modal */}
+      <ViewBudgetAllocationModal
+        isOpen={!!viewBudgetTarget}
+        onClose={() => setViewBudgetTarget(null)}
+        budget={viewBudgetTarget}
+        onEdit={() => setEditBudgetTarget(viewBudgetTarget)}
+      />
+
+      {/* Edit Budget Allocation Modal */}
+      <EditBudgetAllocationModal
+        isOpen={!!editBudgetTarget}
+        onClose={() => setEditBudgetTarget(null)}
+        budget={editBudgetTarget}
+        projects={projects}
+      />
+
+      {/* Delete Budget Allocation Modal */}
+      <DeleteBudgetAllocationModal
+        isOpen={!!deleteBudgetTarget}
+        onClose={() => setDeleteBudgetTarget(null)}
+        budget={deleteBudgetTarget}
       />
     </div>
   );

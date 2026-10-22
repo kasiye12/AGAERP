@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { requireModulePermission } from "@/lib/permissions";
 
 /**
  * Generate sequential Client Invoice Number: INV/YYYY/XXXX
@@ -45,6 +46,11 @@ export async function getNextReceiptNumber(): Promise<string> {
  */
 export async function createClientInvoice(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to create client invoices." };
+    }
+
     const contractId = (formData.get("contractId") as string)?.trim();
     const projectId = (formData.get("projectId") as string)?.trim();
     const billingPeriod = (formData.get("billingPeriod") as string)?.trim();
@@ -171,6 +177,11 @@ export async function createClientInvoice(formData: FormData) {
  */
 export async function recordCashReceiptVoucher(formData: FormData) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to record cash receipts." };
+    }
+
     const clientInvoiceId = (formData.get("clientInvoiceId") as string)?.trim() || null;
     const contractId = (formData.get("contractId") as string)?.trim() || null;
     const projectId = (formData.get("projectId") as string)?.trim() || null;
@@ -320,6 +331,11 @@ export async function recordCashReceiptVoucher(formData: FormData) {
  */
 export async function updateInvoiceStatus(id: string, newStatus: string) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to update invoice status." };
+    }
+
     const inv = await prisma.clientInvoice.findUnique({
       where: { id },
     });
@@ -333,6 +349,15 @@ export async function updateInvoiceStatus(id: string, newStatus: string) {
       data: { status: newStatus },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_INVOICE_STATUS",
+        entity: "ClientInvoice",
+        entityId: id,
+        changes: { previous: inv.status, updated: newStatus, updatedBy: auth.username },
+      },
+    });
+
     revalidatePath("/finance/receivables");
 
     return { success: true, message: `Invoice status updated to ${newStatus}.` };
@@ -343,10 +368,115 @@ export async function updateInvoiceStatus(id: string, newStatus: string) {
 }
 
 /**
+ * Update Client Invoice details
+ */
+export async function updateClientInvoice(id: string, formData: FormData) {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to update client invoices." };
+    }
+
+    const inv = await prisma.clientInvoice.findUnique({
+      where: { id },
+      include: { receipts: true },
+    });
+
+    if (!inv) {
+      return { success: false, message: "Client invoice not found." };
+    }
+
+    if (inv.status === "PAID") {
+      return { success: false, message: "Cannot edit an invoice that is already fully PAID." };
+    }
+
+    const title = (formData.get("title") as string)?.trim() || inv.title;
+    const description = (formData.get("description") as string)?.trim() || inv.description;
+    const billingPeriod = (formData.get("billingPeriod") as string)?.trim() || inv.billingPeriod;
+    const ipcNumber = (formData.get("ipcNumber") as string)?.trim() || inv.ipcNumber;
+    const dueDateStr = (formData.get("dueDate") as string)?.trim();
+    const dueDate = dueDateStr ? new Date(dueDateStr) : inv.dueDate;
+
+    let grossValuation = Number(inv.grossValuation);
+    let advanceAmortization = Number(inv.advanceAmortization);
+    let retentionWithheld = Number(inv.retentionWithheld);
+    let otherDeductions = Number(inv.otherDeductions);
+    let vatAmount = Number(inv.vatAmount);
+    let whtAmount = Number(inv.whtAmount);
+    let totalInvoiceAmount = Number(inv.totalInvoiceAmount);
+    let netAmountBilled = Number(inv.netAmountBilled);
+    let balanceDue = Number(inv.balanceDue);
+
+    if (inv.receipts.length === 0 && formData.has("grossValuation")) {
+      const newGross = parseFloat((formData.get("grossValuation") as string) || "0");
+      if (newGross > 0) {
+        grossValuation = newGross;
+        advanceAmortization = Math.max(0, parseFloat((formData.get("advanceAmortization") as string) || "0"));
+        retentionWithheld = Math.max(0, parseFloat((formData.get("retentionWithheld") as string) || "0"));
+        otherDeductions = Math.max(0, parseFloat((formData.get("otherDeductions") as string) || "0"));
+        vatAmount = Math.round(grossValuation * 0.15 * 100) / 100;
+        whtAmount = Math.round(grossValuation * 0.02 * 100) / 100;
+        totalInvoiceAmount = Math.round((grossValuation - advanceAmortization - retentionWithheld - otherDeductions + vatAmount) * 100) / 100;
+        netAmountBilled = Math.round((totalInvoiceAmount - whtAmount) * 100) / 100;
+        balanceDue = netAmountBilled;
+      }
+    }
+
+    await prisma.clientInvoice.update({
+      where: { id },
+      data: {
+        title,
+        description,
+        billingPeriod,
+        ipcNumber,
+        dueDate,
+        grossValuation,
+        advanceAmortization,
+        retentionWithheld,
+        otherDeductions,
+        vatAmount,
+        whtAmount,
+        totalInvoiceAmount,
+        netAmountBilled,
+        balanceDue,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_CLIENT_INVOICE",
+        entity: "ClientInvoice",
+        entityId: id,
+        changes: {
+          invoiceNo: inv.invoiceNo,
+          title,
+          grossValuation,
+          netAmountBilled,
+          updatedBy: auth.username,
+        },
+      },
+    });
+
+    revalidatePath("/finance/receivables");
+    revalidatePath("/finance");
+
+    return { success: true, message: `Client Invoice "${inv.invoiceNo}" updated successfully.` };
+  } catch (error: any) {
+    console.error("Error updating client invoice:", error);
+    return { success: false, message: error?.message || "Failed to update client invoice." };
+  }
+}
+
+/**
  * Delete draft Client Invoice
  */
 export async function deleteClientInvoice(id: string) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to delete client invoices." };
+    }
+
     const inv = await prisma.clientInvoice.findUnique({
       where: { id },
       include: { receipts: true },
@@ -367,6 +497,15 @@ export async function deleteClientInvoice(id: string) {
       where: { id },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_CLIENT_INVOICE",
+        entity: "ClientInvoice",
+        entityId: id,
+        changes: { invoiceNo: inv.invoiceNo, clientName: inv.clientName, deletedBy: auth.username },
+      },
+    });
+
     revalidatePath("/finance/receivables");
 
     return { success: true, message: "Client invoice deleted successfully." };
@@ -381,6 +520,11 @@ export async function deleteClientInvoice(id: string) {
  */
 export async function deleteCashReceiptVoucher(id: string) {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to delete cash receipt vouchers." };
+    }
+
     const crv = await prisma.cashReceiptVoucher.findUnique({
       where: { id },
       include: { clientInvoice: true },
@@ -431,6 +575,15 @@ export async function deleteCashReceiptVoucher(id: string) {
 
       await tx.cashReceiptVoucher.delete({
         where: { id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE_CASH_RECEIPT_VOUCHER",
+          entity: "CashReceiptVoucher",
+          entityId: id,
+          changes: { receiptNo: crv.receiptNo, amount: Number(crv.amount), deletedBy: auth.username },
+        },
       });
     });
 

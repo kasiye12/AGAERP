@@ -2,10 +2,12 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   validateInput,
   CreateAccountSchema,
+  UpdateAccountSchema,
   PostBalancedJournalSchema,
 } from "@/lib/validation";
 
@@ -13,6 +15,11 @@ export async function createAccount(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to create accounts." };
+    }
+
     const validation = validateFormData(CreateAccountSchema, formData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -49,6 +56,7 @@ export async function createAccount(
           accountName,
           type,
           initialBalance,
+          createdBy: auth.username,
         },
       },
     });
@@ -69,6 +77,160 @@ export async function createAccount(
   }
 }
 
+export async function updateAccount(
+  id: string,
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to update accounts." };
+    }
+
+    formData.set("id", id);
+    const validation = validateFormData(UpdateAccountSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+    const { accountCode, accountName, type } = validation.data;
+
+    const existing = await prisma.account.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Account not found." };
+    }
+
+    // Check code collision with other account
+    if (accountCode !== existing.accountCode) {
+      const duplicateCode = await prisma.account.findUnique({
+        where: { accountCode },
+      });
+      if (duplicateCode) {
+        return {
+          success: false,
+          message: `Account code "${accountCode}" is already in use by "${duplicateCode.accountName}".`,
+        };
+      }
+    }
+
+    const updated = await prisma.account.update({
+      where: { id },
+      data: {
+        accountCode,
+        accountName,
+        type,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_ACCOUNT",
+        entity: "Account",
+        entityId: updated.id,
+        changes: {
+          previous: {
+            accountCode: existing.accountCode,
+            accountName: existing.accountName,
+            type: existing.type,
+          },
+          updated: {
+            accountCode,
+            accountName,
+            type,
+          },
+          updatedBy: auth.username,
+        },
+      },
+    });
+
+    revalidatePath("/finance/ledger");
+    revalidatePath("/finance/statements");
+    revalidatePath("/finance");
+    return {
+      success: true,
+      message: `Account "${accountCode} - ${accountName}" updated successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error updating account:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to update account.",
+    };
+  }
+}
+
+export async function deleteAccount(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to delete accounts." };
+    }
+
+    const account = await prisma.account.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: { transactions: true },
+        },
+      },
+    });
+
+    if (!account) {
+      return { success: false, message: "Account not found." };
+    }
+
+    if (account._count.transactions > 0) {
+      return {
+        success: false,
+        message: `Cannot delete account "${account.accountCode}" because it contains ${account._count.transactions} posted transactions. Under AABE & IFRS audit standards, accounts with transaction history cannot be purged.`,
+      };
+    }
+
+    if (Math.abs(Number(account.balance)) > 0.001) {
+      return {
+        success: false,
+        message: `Cannot delete account "${account.accountCode}" with a non-zero balance (${Number(account.balance).toLocaleString()} ETB). Please clear the balance with an adjusting journal voucher first.`,
+      };
+    }
+
+    await prisma.account.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_ACCOUNT",
+        entity: "Account",
+        entityId: id,
+        changes: {
+          accountCode: account.accountCode,
+          accountName: account.accountName,
+          type: account.type,
+          deletedBy: auth.username,
+        },
+      },
+    });
+
+    revalidatePath("/finance/ledger");
+    revalidatePath("/finance/statements");
+    revalidatePath("/finance");
+    return {
+      success: true,
+      message: `Account "${account.accountCode} - ${account.accountName}" deleted successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error deleting account:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to delete account.",
+    };
+  }
+}
+
 export async function postBalancedJournal(
   voucherData: {
     reference: string;
@@ -83,6 +245,11 @@ export async function postBalancedJournal(
   }
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to post journal vouchers." };
+    }
+
     const validation = validateInput(PostBalancedJournalSchema, voucherData);
     if (!validation.success) {
       return { success: false, message: validation.error };
@@ -150,6 +317,7 @@ export async function postBalancedJournal(
             totalDebit,
             totalCredit,
             linesCount: entries.length,
+            postedBy: auth.username,
           },
         },
       });
@@ -167,6 +335,154 @@ export async function postBalancedJournal(
     return {
       success: false,
       message: error.message || "Failed to post balanced journal entry.",
+    };
+  }
+}
+
+export async function deleteJournalVoucher(
+  reference: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to delete journal vouchers." };
+    }
+
+    if (!reference || reference.trim() === "") {
+      return { success: false, message: "Valid voucher reference required." };
+    }
+
+    const txRecords = await prisma.transaction.findMany({
+      where: { reference },
+      include: { account: true },
+    });
+
+    if (txRecords.length === 0) {
+      return { success: false, message: `No transactions found under voucher reference "${reference}".` };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      // Revert account balances
+      for (const entry of txRecords) {
+        let reverseDelta = 0;
+        if (entry.account.type === "ASSET" || entry.account.type === "EXPENSE") {
+          reverseDelta = entry.type === "DEBIT" ? -Number(entry.amount) : Number(entry.amount);
+        } else {
+          reverseDelta = entry.type === "CREDIT" ? -Number(entry.amount) : Number(entry.amount);
+        }
+
+        await tx.account.update({
+          where: { id: entry.accountId },
+          data: {
+            balance: {
+              increment: reverseDelta,
+            },
+          },
+        });
+      }
+
+      // Delete the transactions
+      await tx.transaction.deleteMany({
+        where: { reference },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE_JOURNAL_VOUCHER",
+          entity: "Transaction",
+          entityId: reference,
+          changes: {
+            reference,
+            deletedEntriesCount: txRecords.length,
+            deletedBy: auth.username,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/finance/ledger");
+    revalidatePath("/finance/statements");
+    revalidatePath("/finance");
+    return {
+      success: true,
+      message: `Journal Voucher "${reference}" (${txRecords.length} entries) successfully reversed and deleted.`,
+    };
+  } catch (error: any) {
+    console.error("Error deleting journal voucher:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to delete journal voucher.",
+    };
+  }
+}
+
+export async function deleteTransaction(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to delete transactions." };
+    }
+
+    const txRecord = await prisma.transaction.findUnique({
+      where: { id },
+      include: { account: true },
+    });
+
+    if (!txRecord) {
+      return { success: false, message: "Transaction record not found." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      let reverseDelta = 0;
+      if (txRecord.account.type === "ASSET" || txRecord.account.type === "EXPENSE") {
+        reverseDelta = txRecord.type === "DEBIT" ? -Number(txRecord.amount) : Number(txRecord.amount);
+      } else {
+        reverseDelta = txRecord.type === "CREDIT" ? -Number(txRecord.amount) : Number(txRecord.amount);
+      }
+
+      await tx.account.update({
+        where: { id: txRecord.accountId },
+        data: {
+          balance: {
+            increment: reverseDelta,
+          },
+        },
+      });
+
+      await tx.transaction.delete({
+        where: { id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE_TRANSACTION",
+          entity: "Transaction",
+          entityId: id,
+          changes: {
+            reference: txRecord.reference,
+            accountId: txRecord.accountId,
+            amount: Number(txRecord.amount),
+            type: txRecord.type,
+            deletedBy: auth.username,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/finance/ledger");
+    revalidatePath("/finance/statements");
+    revalidatePath("/finance");
+    return {
+      success: true,
+      message: "Transaction entry successfully reversed and deleted.",
+    };
+  } catch (error: any) {
+    console.error("Error deleting transaction:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to delete transaction.",
     };
   }
 }

@@ -27,6 +27,8 @@ import {
   FileText,
   ShieldCheck,
   RefreshCw,
+  Eye,
+  Edit3,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -35,6 +37,12 @@ import {
   AddReconciliationItemModal,
   OfficialReconciliationPrintModal,
   DeleteReconciliationModal,
+  ViewBankAccountModal,
+  EditBankAccountModal,
+  DeleteBankAccountModal,
+  EditReconciliationModal,
+  EditReconciliationItemModal,
+  DeleteReconciliationItemModal,
   BankAccountOption,
   ProjectOption,
 } from "./ReconciliationModals";
@@ -62,6 +70,12 @@ export function ReconciliationClientView({
   const [addItemTarget, setAddItemTarget] = useState<any | null>(null);
   const [printRecTarget, setPrintRecTarget] = useState<any | null>(null);
   const [deleteRecTarget, setDeleteRecTarget] = useState<any | null>(null);
+  const [viewAccountTarget, setViewAccountTarget] = useState<any | null>(null);
+  const [editAccountTarget, setEditAccountTarget] = useState<any | null>(null);
+  const [deleteAccountTarget, setDeleteAccountTarget] = useState<any | null>(null);
+  const [editRecTarget, setEditRecTarget] = useState<any | null>(null);
+  const [editItemTarget, setEditItemTarget] = useState<any | null>(null);
+  const [deleteItemTarget, setDeleteItemTarget] = useState<any | null>(null);
 
   // -----------------------------------------------------------
   // KPIs
@@ -546,25 +560,33 @@ export function ReconciliationClientView({
                       <td className="px-4 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => setAddItemTarget(r)}
-                            title="Add Uncleared Item"
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            onClick={() => setPrintRecTarget(r)}
+                            title="View / Print Model BR-01 Dossier"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 transition"
                           >
-                            <Plus className="w-4 h-4 text-blue-600" />
+                            <Eye className="w-4 h-4" />
                           </button>
 
                           <button
-                            onClick={() => setPrintRecTarget(r)}
-                            title="Print Model BR-01"
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            onClick={() => setEditRecTarget(r)}
+                            title="Edit Reconciliation Statement"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-600 transition"
                           >
-                            <Printer className="w-4 h-4 text-emerald-600" />
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            onClick={() => setAddItemTarget(r)}
+                            title="Add Uncleared Item"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 transition"
+                          >
+                            <Plus className="w-4 h-4" />
                           </button>
 
                           <button
                             onClick={() => setDeleteRecTarget(r)}
-                            title="Delete"
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600"
+                            title="Delete Statement"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 transition"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -650,6 +672,35 @@ export function ReconciliationClientView({
                   <span>Dedicated Project: [{acc.project.code}] {acc.project.name}</span>
                 </div>
               )}
+
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                <span className="text-[11px] font-mono text-slate-400">
+                  {acc.glAccountCode} • {acc.currency}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setViewAccountTarget(acc)}
+                    className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition"
+                    title="View Account Dossier"
+                  >
+                    <Eye className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setEditAccountTarget(acc)}
+                    className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-lg transition"
+                    title="Edit Bank Account"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setDeleteAccountTarget(acc)}
+                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition"
+                    title="Delete Bank Account"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             </div>
           ))}
         </div>
@@ -715,14 +766,30 @@ export function ReconciliationClientView({
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-right">
-                      <button
-                        onClick={async () => {
-                          await toggleItemCleared(chk.id, chk.status !== "CLEARED");
-                        }}
-                        className="px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                      >
-                        {chk.status === "CLEARED" ? "Mark Unpresented" : "Mark Cleared"}
-                      </button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={async () => {
+                            await toggleItemCleared(chk.id, chk.status !== "CLEARED");
+                          }}
+                          className="px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          {chk.status === "CLEARED" ? "Mark Unpresented" : "Mark Cleared"}
+                        </button>
+                        <button
+                          onClick={() => setEditItemTarget(chk)}
+                          title="Edit Item"
+                          className="p-1.5 text-slate-400 hover:text-amber-600 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 transition"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteItemTarget(chk)}
+                          title="Delete Item"
+                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -792,14 +859,30 @@ export function ReconciliationClientView({
                       </span>
                     </td>
                     <td className="px-4 py-3.5 text-right">
-                      <button
-                        onClick={async () => {
-                          await toggleItemCleared(dep.id, dep.status !== "CLEARED");
-                        }}
-                        className="px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                      >
-                        {dep.status === "CLEARED" ? "Mark In-Transit" : "Mark Credited"}
-                      </button>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={async () => {
+                            await toggleItemCleared(dep.id, dep.status !== "CLEARED");
+                          }}
+                          className="px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          {dep.status === "CLEARED" ? "Mark In-Transit" : "Mark Credited"}
+                        </button>
+                        <button
+                          onClick={() => setEditItemTarget(dep)}
+                          title="Edit Item"
+                          className="p-1.5 text-slate-400 hover:text-amber-600 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 transition"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteItemTarget(dep)}
+                          title="Delete Item"
+                          className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -847,6 +930,51 @@ export function ReconciliationClientView({
           reconciliationNo={deleteRecTarget.reconciliationNo}
         />
       )}
+
+      {/* View Bank Account Modal */}
+      <ViewBankAccountModal
+        isOpen={!!viewAccountTarget}
+        onClose={() => setViewAccountTarget(null)}
+        bankAccount={viewAccountTarget}
+        onEdit={() => setEditAccountTarget(viewAccountTarget)}
+        onDelete={() => setDeleteAccountTarget(viewAccountTarget)}
+      />
+
+      {/* Edit Bank Account Modal */}
+      <EditBankAccountModal
+        isOpen={!!editAccountTarget}
+        onClose={() => setEditAccountTarget(null)}
+        bankAccount={editAccountTarget}
+        projects={projects}
+      />
+
+      {/* Delete Bank Account Modal */}
+      <DeleteBankAccountModal
+        isOpen={!!deleteAccountTarget}
+        onClose={() => setDeleteAccountTarget(null)}
+        bankAccount={deleteAccountTarget}
+      />
+
+      {/* Edit Reconciliation Modal */}
+      <EditReconciliationModal
+        isOpen={!!editRecTarget}
+        onClose={() => setEditRecTarget(null)}
+        reconciliation={editRecTarget}
+      />
+
+      {/* Edit Reconciliation Item Modal */}
+      <EditReconciliationItemModal
+        isOpen={!!editItemTarget}
+        onClose={() => setEditItemTarget(null)}
+        item={editItemTarget}
+      />
+
+      {/* Delete Reconciliation Item Modal */}
+      <DeleteReconciliationItemModal
+        isOpen={!!deleteItemTarget}
+        onClose={() => setDeleteItemTarget(null)}
+        item={deleteItemTarget}
+      />
     </div>
   );
 }
