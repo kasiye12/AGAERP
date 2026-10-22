@@ -2,16 +2,23 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   validateInput,
   CreatePurchaseRequisitionSchema,
+  UpdatePurchaseRequisitionSchema,
   ApprovePurchaseRequisitionSchema,
   RejectPurchaseRequisitionSchema,
 } from "@/lib/validation";
 
 export async function createPurchaseRequisition(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "CREATE", "PRC_MANAGE_REQUISITIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(CreatePurchaseRequisitionSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -49,10 +56,14 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
       return { success: false, message: "All items must specify a material and positive requested quantity." };
     }
 
-    // Default to first user if auth session not active in server action
-    const defaultUser = await prisma.user.findFirst();
-    if (!defaultUser) {
-      return { success: false, message: "No registered user found to assign requestor." };
+    // Assign requestor: prefer active authenticated user ID, fall back to default user
+    let requestorId = auth.userId;
+    if (!requestorId) {
+      const defaultUser = await prisma.user.findFirst();
+      if (!defaultUser) {
+        return { success: false, message: "No registered user found to assign requestor." };
+      }
+      requestorId = defaultUser.id;
     }
 
     const year = new Date().getFullYear();
@@ -68,7 +79,7 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
           requisitionDateEth: ethDate,
           materialRequestId: materialRequestId || null,
           projectId: projectId || null,
-          requestedById: defaultUser.id,
+          requestedById: requestorId,
           department: department || undefined,
           purpose,
           urgency: urgency || undefined,
@@ -117,22 +128,205 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
   }
 }
 
+export async function updatePurchaseRequisition(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "UPDATE", "PRC_MANAGE_REQUISITIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const vResult = validateFormData(UpdatePurchaseRequisitionSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const { id, projectId, department, purpose, urgency, requiredDate: requiredDateStr, itemsJson } = vResult.data;
+
+    const existingPR = await prisma.purchaseRequisition.findUnique({
+      where: { id },
+      include: {
+        quotations: { select: { id: true } },
+        purchaseOrders: { select: { id: true } },
+      },
+    });
+
+    if (!existingPR) {
+      return { success: false, message: "Purchase Requisition not found." };
+    }
+
+    const isAdmin =
+      auth.roleName?.toLowerCase().includes("administrator") ||
+      auth.roleName?.toLowerCase().includes("director");
+
+    if (!isAdmin && (existingPR.quotations.length > 0 || existingPR.purchaseOrders.length > 0)) {
+      return {
+        success: false,
+        message: `Cannot edit Purchase Requisition ${existingPR.prNumber} because it already has linked quotations or purchase orders. Only administrators may modify active tenders.`,
+      };
+    }
+
+    let parsedItems: Array<{
+      materialId: string;
+      quantityRequested: number;
+      estimatedUnitPrice?: number;
+      specifications?: string;
+    }> | null = null;
+
+    if (itemsJson) {
+      try {
+        const items = JSON.parse(itemsJson);
+        if (Array.isArray(items) && items.length > 0) {
+          parsedItems = items.filter((it) => it.quantityRequested > 0 && it.materialId);
+        }
+      } catch {
+        return { success: false, message: "Invalid JSON format for line items." };
+      }
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.purchaseRequisition.update({
+        where: { id },
+        data: {
+          projectId: projectId || null,
+          department: department || undefined,
+          purpose: purpose || null,
+          urgency: urgency || undefined,
+          requiredDate: requiredDateStr ? new Date(requiredDateStr) : null,
+        },
+      });
+
+      if (parsedItems && parsedItems.length > 0) {
+        await tx.purchaseRequisitionItem.deleteMany({
+          where: { requisitionId: id },
+        });
+
+        await tx.purchaseRequisitionItem.createMany({
+          data: parsedItems.map((item) => ({
+            requisitionId: id,
+            materialId: item.materialId,
+            quantityRequested: item.quantityRequested,
+            estimatedUnitPrice: item.estimatedUnitPrice || 0,
+            estimatedTotalPrice: (item.quantityRequested || 0) * (item.estimatedUnitPrice || 0),
+            specifications: item.specifications || null,
+          })),
+        });
+      }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PURCHASE_REQUISITION",
+        entity: "PurchaseRequisition",
+        entityId: id,
+        changes: {
+          prNumber: existingPR.prNumber,
+          department,
+          urgency,
+          itemsUpdated: Boolean(parsedItems),
+        },
+      },
+    });
+
+    revalidatePath("/procurement/requisitions");
+    revalidatePath("/materials/requests");
+    revalidatePath("/procurement");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to update purchase requisition." };
+  }
+}
+
+export async function deletePurchaseRequisition(id: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "DELETE", "PRC_MANAGE_REQUISITIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    if (!id) {
+      return { success: false, message: "Valid Purchase Requisition ID is required." };
+    }
+
+    const pr = await prisma.purchaseRequisition.findUnique({
+      where: { id },
+      include: {
+        quotations: { select: { id: true, quotationNo: true } },
+        purchaseOrders: { select: { id: true, poNumber: true } },
+      },
+    });
+
+    if (!pr) {
+      return { success: false, message: "Purchase Requisition not found." };
+    }
+
+    if (pr.quotations.length > 0 || pr.purchaseOrders.length > 0) {
+      return {
+        success: false,
+        message: `Cannot delete Requisition ${pr.prNumber} because it is linked to active quotations (${pr.quotations.length}) or purchase orders (${pr.purchaseOrders.length}). Please cancel or delete the downstream documents first.`,
+      };
+    }
+
+    const isAdmin =
+      auth.roleName?.toLowerCase().includes("administrator") ||
+      auth.roleName?.toLowerCase().includes("director");
+
+    if (pr.status === "APPROVED" && !isAdmin) {
+      return {
+        success: false,
+        message: `Requisition ${pr.prNumber} is already APPROVED. Only an executive administrator may delete authorized requisitions.`,
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.purchaseRequisitionItem.deleteMany({
+        where: { requisitionId: id },
+      });
+      await tx.purchaseRequisition.delete({
+        where: { id },
+      });
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_PURCHASE_REQUISITION",
+        entity: "PurchaseRequisition",
+        entityId: id,
+        changes: {
+          prNumber: pr.prNumber,
+          status: pr.status,
+          department: pr.department,
+        },
+      },
+    });
+
+    revalidatePath("/procurement/requisitions");
+    revalidatePath("/materials/requests");
+    revalidatePath("/procurement");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete purchase requisition." };
+  }
+}
+
 export async function approvePurchaseRequisition(id: string, remarks?: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "APPROVE", "PRC_APPROVE_REQUISITIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateInput(ApprovePurchaseRequisitionSchema, { id, remarks });
     if (!vResult.success) {
       return { success: false, message: vResult.error };
     }
 
-    const adminUser = await prisma.user.findFirst({
-      where: { role: { name: "Admin" } },
-    }) || await prisma.user.findFirst();
+    const approverId = auth.userId || (await prisma.user.findFirst())?.id || null;
 
     const pr = await prisma.purchaseRequisition.update({
       where: { id: vResult.data.id },
       data: {
         status: "APPROVED",
-        approvedById: adminUser?.id || null,
+        approvedById: approverId,
         approvalRemarks: vResult.data.remarks || "Approved for RFQ price quotation solicitation",
       },
     });
@@ -152,6 +346,7 @@ export async function approvePurchaseRequisition(id: string, remarks?: string): 
 
     revalidatePath("/procurement/requisitions");
     revalidatePath("/procurement/quotations");
+    revalidatePath("/procurement");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to approve requisition." };
@@ -160,6 +355,11 @@ export async function approvePurchaseRequisition(id: string, remarks?: string): 
 
 export async function rejectPurchaseRequisition(id: string, reason: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "APPROVE", "PRC_APPROVE_REQUISITIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateInput(RejectPurchaseRequisitionSchema, { id, reason });
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -187,6 +387,7 @@ export async function rejectPurchaseRequisition(id: string, reason: string): Pro
     });
 
     revalidatePath("/procurement/requisitions");
+    revalidatePath("/procurement");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to reject requisition." };

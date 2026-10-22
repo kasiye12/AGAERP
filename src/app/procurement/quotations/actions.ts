@@ -2,15 +2,22 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   validateInput,
   CreateQuotationSchema,
+  UpdateQuotationSchema,
   EvaluateAndAwardQuotationSchema,
 } from "@/lib/validation";
 
 export async function createQuotation(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "CREATE", "PRC_MANAGE_QUOTATIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(CreateQuotationSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -122,9 +129,245 @@ export async function createQuotation(formData: FormData): Promise<{ success: bo
 
     revalidatePath("/procurement/quotations");
     revalidatePath("/procurement/requisitions");
+    revalidatePath("/procurement");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to record quotation." };
+  }
+}
+
+export async function updateQuotation(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "UPDATE", "PRC_MANAGE_QUOTATIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const vResult = validateFormData(UpdateQuotationSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const {
+      id,
+      quotationNo,
+      supplierId,
+      deliveryTimeDays,
+      paymentTerms,
+      warrantyPeriod,
+      taxConfigId,
+      itemsJson,
+    } = vResult.data;
+
+    const existingQuote = await prisma.quotation.findUnique({
+      where: { id },
+      include: {
+        purchaseOrders: { select: { id: true, poNumber: true } },
+        items: true,
+        purchaseRequisition: true,
+        supplier: true,
+      },
+    });
+
+    if (!existingQuote) {
+      return { success: false, message: "Quotation not found." };
+    }
+
+    const isAdmin =
+      auth.roleName?.toLowerCase().includes("administrator") ||
+      auth.roleName?.toLowerCase().includes("director");
+
+    if (existingQuote.purchaseOrders.length > 0 && !isAdmin) {
+      return {
+        success: false,
+        message: `Cannot modify Quotation ${existingQuote.quotationNo} because it has linked Purchase Orders (${existingQuote.purchaseOrders.map((p) => p.poNumber).join(", ")}). Only an administrator may amend awarded bids.`,
+      };
+    }
+
+    // Determine Tax Rate
+    let taxRate = Number(existingQuote.taxRate);
+    if (taxConfigId && taxConfigId !== existingQuote.taxConfigId) {
+      const taxConfig = await prisma.taxConfig.findUnique({
+        where: { id: taxConfigId },
+      });
+      if (taxConfig) {
+        taxRate = Number(taxConfig.rate);
+      }
+    }
+
+    let parsedItems: Array<{
+      materialId: string;
+      quantity: number;
+      unitPrice: number;
+      brandOrigin?: string;
+    }> | null = null;
+
+    if (itemsJson) {
+      try {
+        const items = JSON.parse(itemsJson);
+        if (Array.isArray(items) && items.length > 0) {
+          parsedItems = items.filter((it) => it.quantity > 0 && it.unitPrice >= 0 && it.materialId);
+        }
+      } catch {
+        return { success: false, message: "Invalid JSON format for line items." };
+      }
+    }
+
+    let subtotal = Number(existingQuote.subtotal);
+    let taxAmount = Number(existingQuote.taxAmount);
+    let grandTotal = Number(existingQuote.grandTotal);
+
+    if (parsedItems && parsedItems.length > 0) {
+      subtotal = parsedItems.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0), 0);
+      taxAmount = (subtotal * taxRate) / 100;
+      grandTotal = subtotal + taxAmount;
+    } else if (taxRate !== Number(existingQuote.taxRate)) {
+      taxAmount = (subtotal * taxRate) / 100;
+      grandTotal = subtotal + taxAmount;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.quotation.update({
+        where: { id },
+        data: {
+          quotationNo: quotationNo || undefined,
+          supplierId: supplierId || undefined,
+          deliveryTimeDays: deliveryTimeDays ?? undefined,
+          paymentTerms: paymentTerms || undefined,
+          warrantyPeriod: warrantyPeriod !== undefined ? warrantyPeriod : undefined,
+          taxConfigId: taxConfigId || undefined,
+          taxRate,
+          taxAmount,
+          subtotal,
+          grandTotal,
+        },
+      });
+
+      if (parsedItems && parsedItems.length > 0) {
+        await tx.quotationItem.deleteMany({
+          where: { quotationId: id },
+        });
+
+        await tx.quotationItem.createMany({
+          data: parsedItems.map((it) => ({
+            quotationId: id,
+            materialId: it.materialId,
+            quantity: it.quantity,
+            unitPrice: it.unitPrice,
+            totalPrice: (it.quantity || 0) * (it.unitPrice || 0),
+            brandOrigin: it.brandOrigin || null,
+          })),
+        });
+      }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_SUPPLIER_QUOTATION",
+        entity: "Quotation",
+        entityId: id,
+        changes: {
+          quotationNo: existingQuote.quotationNo,
+          grandTotal,
+          itemsCount: parsedItems ? parsedItems.length : existingQuote.items.length,
+        },
+      },
+    });
+
+    revalidatePath("/procurement/quotations");
+    revalidatePath("/procurement/requisitions");
+    revalidatePath("/procurement/orders");
+    revalidatePath("/procurement");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to update quotation." };
+  }
+}
+
+export async function deleteQuotation(id: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "DELETE", "PRC_MANAGE_QUOTATIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    if (!id) {
+      return { success: false, message: "Valid Quotation ID is required." };
+    }
+
+    const quote = await prisma.quotation.findUnique({
+      where: { id },
+      include: {
+        purchaseOrders: { select: { id: true, poNumber: true } },
+        purchaseRequisition: true,
+      },
+    });
+
+    if (!quote) {
+      return { success: false, message: "Quotation not found." };
+    }
+
+    if (quote.purchaseOrders.length > 0) {
+      return {
+        success: false,
+        message: `Cannot delete Quotation ${quote.quotationNo} because Purchase Order (${quote.purchaseOrders.map((p) => p.poNumber).join(", ")}) was already issued against it. Please cancel or delete the Purchase Order first.`,
+      };
+    }
+
+    const isAdmin =
+      auth.roleName?.toLowerCase().includes("administrator") ||
+      auth.roleName?.toLowerCase().includes("director");
+
+    if (quote.isWinningBid && !isAdmin) {
+      return {
+        success: false,
+        message: `Quotation ${quote.quotationNo} is an awarded winning bid. Only an executive administrator may revoke and delete awarded quotations.`,
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.quotationItem.deleteMany({
+        where: { quotationId: id },
+      });
+      await tx.quotation.delete({
+        where: { id },
+      });
+
+      // If the deleted quote was the winning bid, check if other quotes exist for this PR
+      if (quote.isWinningBid) {
+        const remainingQuotes = await tx.quotation.findMany({
+          where: { prId: quote.prId },
+        });
+
+        if (remainingQuotes.length === 0) {
+          await tx.purchaseRequisition.update({
+            where: { id: quote.prId },
+            data: { status: "APPROVED" },
+          });
+        }
+      }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_SUPPLIER_QUOTATION",
+        entity: "Quotation",
+        entityId: id,
+        changes: {
+          quotationNo: quote.quotationNo,
+          prId: quote.prId,
+          wasWinningBid: quote.isWinningBid,
+        },
+      },
+    });
+
+    revalidatePath("/procurement/quotations");
+    revalidatePath("/procurement/requisitions");
+    revalidatePath("/procurement/orders");
+    revalidatePath("/procurement");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete quotation." };
   }
 }
 
@@ -136,6 +379,11 @@ export async function evaluateAndAwardQuotation(
   remarks: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "APPROVE", "PRC_AWARD_QUOTATIONS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateInput(EvaluateAndAwardQuotationSchema, {
       quotationId,
       technicalScore,

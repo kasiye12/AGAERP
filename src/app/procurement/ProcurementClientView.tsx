@@ -27,9 +27,18 @@ import {
   Scale,
   Sparkles,
   ExternalLink,
+  Eye,
+  Edit3,
+  Trash2,
 } from "lucide-react";
-import { NewPOModal } from "./orders/POModals";
+import {
+  NewPOModal,
+  EditPOModal,
+  EditPOModalData,
+  DeletePOButton,
+} from "./orders/POModals";
 import { RegisterVendorModal } from "./vendors/VendorModals";
+import { PurchaseOrderModal, PODetail } from "@/components/common/PurchaseOrderModal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SupplierData {
@@ -47,11 +56,13 @@ export interface SupplierData {
 
 export interface PurchaseOrderLineData {
   id: string;
+  materialId?: string;
   materialName: string;
   materialCode: string;
   quantity: number;
   unitPrice: number;
   uom: string;
+  receivedQuantity?: number;
 }
 
 export interface PurchaseOrderData {
@@ -60,12 +71,27 @@ export interface PurchaseOrderData {
   orderDate: string;
   supplierId: string;
   supplierName: string;
+  supplierCode?: string;
   supplierTin: string | null;
+  supplierAddress?: string | null;
+  supplierPhone?: string | null;
   projectId?: string | null;
   projectCode?: string | null;
   projectName?: string | null;
   status: string;
+  subtotal?: number;
+  taxConfigId?: string | null;
+  taxName?: string | null;
+  taxRate?: number;
+  taxAmount?: number;
+  whtRate?: number;
+  whtAmount?: number;
   totalAmount: number;
+  netPayable?: number | null;
+  deliveryTerms?: string | null;
+  deliveryDueDate?: string | null;
+  prNumber?: string | null;
+  quotationNo?: string | null;
   lines: PurchaseOrderLineData[];
 }
 
@@ -75,6 +101,7 @@ export interface MaterialOption {
   code: string;
   uom: string;
   category: string;
+  unitCost?: number | null;
 }
 
 export interface ProjectOption {
@@ -83,13 +110,84 @@ export interface ProjectOption {
   code: string;
 }
 
+export interface TaxConfigOption {
+  id: string;
+  code: string;
+  name: string;
+  rate: number;
+  taxType: string;
+}
+
 interface ProcurementClientViewProps {
   suppliers: SupplierData[];
   purchaseOrders: PurchaseOrderData[];
   materials: MaterialOption[];
   projects: ProjectOption[];
+  taxConfigs?: TaxConfigOption[];
   totalSpend: number;
   activeOrdersCount: number;
+}
+
+function getPODetailFromCommand(po: PurchaseOrderData): PODetail {
+  return {
+    id: po.id,
+    poNumber: po.poNumber,
+    orderDate: po.orderDate,
+    status: po.status,
+    supplierName: po.supplierName,
+    supplierCode: po.supplierCode || "SUP-001",
+    supplierTin: po.supplierTin,
+    supplierAddress: po.supplierAddress || null,
+    supplierPhone: po.supplierPhone || null,
+    projectName: po.projectName || "Central Logistics Depot",
+    prNumber: po.prNumber || null,
+    quotationNo: po.quotationNo || null,
+    subtotal: po.subtotal || po.totalAmount,
+    taxName: po.taxName || "VAT (15%)",
+    taxRate: po.taxRate || 15.0,
+    taxAmount: po.taxAmount || 0,
+    whtRate: po.whtRate || 0,
+    whtAmount: po.whtAmount || 0,
+    totalAmount: po.totalAmount,
+    netPayable: po.netPayable || null,
+    deliveryTerms: po.deliveryTerms || null,
+    deliveryDueDate: po.deliveryDueDate || null,
+    lines: po.lines.map((l) => ({
+      id: l.id,
+      materialCode: l.materialCode,
+      materialName: l.materialName,
+      uom: l.uom,
+      quantity: l.quantity,
+      receivedQuantity: l.receivedQuantity || 0,
+      unitPrice: l.unitPrice,
+      totalPrice: l.quantity * l.unitPrice,
+    })),
+  };
+}
+
+function getEditPODataFromCommand(
+  po: PurchaseOrderData,
+  defaultMaterialId: string
+): EditPOModalData {
+  return {
+    id: po.id,
+    poNumber: po.poNumber,
+    supplierId: po.supplierId,
+    projectId: po.projectId || null,
+    orderDate: po.orderDate,
+    deliveryTerms: po.deliveryTerms || "Site Offloaded Included",
+    deliveryDueDate: po.deliveryDueDate || null,
+    taxConfigId: po.taxConfigId || null,
+    status: po.status,
+    fulfillmentPercent: po.status === "RECEIVED" ? 100 : 0,
+    lines: po.lines.map((l) => ({
+      id: l.id,
+      materialId: l.materialId || defaultMaterialId,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      receivedQuantity: l.receivedQuantity || 0,
+    })),
+  };
 }
 
 export function ProcurementClientView({
@@ -97,9 +195,14 @@ export function ProcurementClientView({
   purchaseOrders,
   materials,
   projects,
+  taxConfigs = [],
   totalSpend,
   activeOrdersCount,
 }: ProcurementClientViewProps) {
+  const [viewingPO, setViewingPO] = useState<PODetail | null>(null);
+  const [editingPO, setEditingPO] = useState<EditPOModalData | null>(null);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+
   const [activeTab, setActiveTab] = useState<
     "orders" | "vendors" | "matching" | "governance"
   >("orders");
@@ -593,12 +696,40 @@ export function ProcurementClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <Link
-                            href={`/procurement/orders/${po.id}`}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                          >
-                            View LPO <ExternalLink className="w-3 h-3" />
-                          </Link>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setViewingPO(getPODetailFromCommand(po))}
+                              className="p-1.5 text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                              title="View Model PO (የዕቃ ግዥ ማዘዣ ቅጽ)"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPO(getEditPODataFromCommand(po, materials[0]?.id || ""));
+                                setIsEditOpen(true);
+                              }}
+                              className="p-1.5 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                              title="Edit Purchase Order (የዕቃ ማዘዣ ማስተካከያ)"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <DeletePOButton
+                              poId={po.id}
+                              poNumber={po.poNumber}
+                              disabled={po.status === "RECEIVED"}
+                              variant="icon"
+                            />
+                            <Link
+                              href={`/procurement/orders/${po.id}`}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline ml-1"
+                              title="360° Traceability Trail"
+                            >
+                              360° Trail <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -677,12 +808,39 @@ export function ProcurementClientView({
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-2 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+                  <div className="mt-4 pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setViewingPO(getPODetailFromCommand(po))}
+                        className="p-1.5 text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        title="View Model PO (የዕቃ ግዥ ማዘዣ ቅጽ)"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingPO(getEditPODataFromCommand(po, materials[0]?.id || ""));
+                          setIsEditOpen(true);
+                        }}
+                        className="p-1.5 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        title="Edit Purchase Order (የዕቃ ማዘዣ ማስተካከያ)"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <DeletePOButton
+                        poId={po.id}
+                        poNumber={po.poNumber}
+                        disabled={po.status === "RECEIVED"}
+                        variant="icon"
+                      />
+                    </div>
                     <Link
                       href={`/procurement/orders/${po.id}`}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                     >
-                      View Order &rarr;
+                      360° Trail &rarr;
                     </Link>
                   </div>
                 </div>
@@ -901,6 +1059,31 @@ export function ProcurementClientView({
           </div>
         </div>
       )}
+
+      {/* Model PO Certificate Modal */}
+      <PurchaseOrderModal
+        po={viewingPO}
+        onClose={() => setViewingPO(null)}
+      />
+
+      {/* Edit PO Modal */}
+      <EditPOModal
+        isOpen={isEditOpen}
+        onClose={() => {
+          setIsEditOpen(false);
+          setEditingPO(null);
+        }}
+        po={editingPO}
+        suppliers={suppliers.map((s) => ({
+          id: s.id,
+          name: s.name,
+          supplierCode: s.supplierCode,
+          tinNumber: s.tinNumber,
+        }))}
+        projects={projects}
+        materials={materials}
+        taxConfigs={taxConfigs}
+      />
     </div>
   );
 }

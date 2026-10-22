@@ -9,6 +9,7 @@ import {
   submitVendorEvaluation,
   updatePrequalificationTier,
   deleteVendor,
+  deleteVendorEvaluation,
 } from "./actions";
 import {
   Plus,
@@ -952,6 +953,26 @@ export function EvaluateVendorModal({ vendor }: { vendor: VendorModalData }) {
 
 export function VendorScorecardModal({ vendor }: { vendor: VendorModalData }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [deletingEvalId, setDeletingEvalId] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function handleDeleteEvaluation(evalId: string, period: string) {
+    if (
+      !confirm(
+        `Are you sure you want to delete the ${period} performance evaluation? The vendor's overall rating will be recomputed automatically.`
+      )
+    ) {
+      return;
+    }
+    setDeletingEvalId(evalId);
+    const res = await deleteVendorEvaluation(evalId);
+    setDeletingEvalId(null);
+    if (res.success) {
+      router.refresh();
+    } else {
+      alert(res.message || "Failed to delete evaluation.");
+    }
+  }
 
   const evaluations = vendor.evaluations || [];
   const ratingNum = vendor.rating ? Number(vendor.rating) : 4.0;
@@ -1102,21 +1123,32 @@ export function VendorScorecardModal({ vendor }: { vendor: VendorModalData }) {
                             Evaluated by {ev.evaluatorName} • {formatDeterministicDate(ev.createdAt)}
                           </span>
                         </div>
-                        <div className="text-right">
-                          <span className="text-lg font-black font-mono text-amber-500">
-                            {Number(ev.overallScore).toFixed(2)}
-                          </span>
-                          <span
-                            className={`block text-[10px] font-bold uppercase px-1.5 py-0.2 rounded ${
-                              ev.status === "APPROVED"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                : ev.status === "CONDITIONAL"
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                                : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                            }`}
+                        <div className="flex items-center gap-2">
+                          <div className="text-right">
+                            <span className="text-lg font-black font-mono text-amber-500">
+                              {Number(ev.overallScore).toFixed(2)}
+                            </span>
+                            <span
+                              className={`block text-[10px] font-bold uppercase px-1.5 py-0.2 rounded ${
+                                ev.status === "APPROVED"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                  : ev.status === "CONDITIONAL"
+                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                  : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                              }`}
+                            >
+                              {ev.status}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEvaluation(ev.id, ev.reviewPeriod)}
+                            disabled={deletingEvalId === ev.id}
+                            title="Delete this evaluation record"
+                            className="p-1 text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-white dark:hover:bg-slate-900 transition disabled:opacity-40 cursor-pointer"
                           >
-                            {ev.status}
-                          </span>
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
 

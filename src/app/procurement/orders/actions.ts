@@ -6,6 +6,7 @@ import { requireModulePermission } from "@/lib/permissions";
 import {
   validateFormData,
   CreatePurchaseOrderSchema,
+  UpdatePurchaseOrderSchema,
   UpdatePOStatusSchema,
 } from "@/lib/validation";
 
@@ -198,6 +199,167 @@ export async function updatePOStatus(formData: FormData): Promise<{ success: boo
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to update purchase order status." };
+  }
+}
+
+export async function updatePurchaseOrder(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "UPDATE", "PRC_CREATE_PO");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const validation = validateFormData(UpdatePurchaseOrderSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const {
+      poId,
+      supplierId,
+      projectId,
+      orderDate: orderDateStr,
+      deliveryTerms,
+      deliveryDueDate: deliveryDueDateStr,
+      taxConfigId,
+      status,
+      itemsJson,
+    } = validation.data;
+
+    const existingPO = await prisma.purchaseOrder.findUnique({
+      where: { id: poId },
+      include: {
+        lines: true,
+        supplier: true,
+        inventoryTransactions: { select: { id: true } },
+        paymentVouchers: { select: { id: true } },
+      },
+    });
+
+    if (!existingPO) {
+      return { success: false, message: "Purchase Order not found." };
+    }
+
+    const hasReceivedItems = existingPO.lines.some((l) => Number(l.receivedQuantity) > 0);
+    const hasTransactions = existingPO.inventoryTransactions.length > 0 || existingPO.paymentVouchers.length > 0;
+    const isLocked = hasReceivedItems || hasTransactions || existingPO.status === "RECEIVED";
+
+    const isAdmin =
+      auth.roleName?.toLowerCase().includes("administrator") ||
+      auth.roleName?.toLowerCase().includes("director");
+
+    if (isLocked && !isAdmin) {
+      return {
+        success: false,
+        message: `Cannot modify Purchase Order ${existingPO.poNumber} because goods have been received or payments disbursed. Only administrators may modify locked orders.`,
+      };
+    }
+
+    let parsedItems: Array<{ materialId: string; quantity: number; unitPrice: number }> | null = null;
+    if (itemsJson) {
+      try {
+        const raw = JSON.parse(itemsJson);
+        if (Array.isArray(raw) && raw.length > 0) {
+          parsedItems = raw.filter((it) => it.quantity > 0 && it.unitPrice >= 0 && it.materialId);
+        }
+      } catch {
+        return { success: false, message: "Invalid JSON format for line items." };
+      }
+    }
+
+    // Determine Tax Rate from Admin TaxConfig
+    let taxRate = Number(existingPO.taxRate);
+    if (taxConfigId && taxConfigId !== existingPO.taxConfigId) {
+      const taxCfg = await prisma.taxConfig.findUnique({
+        where: { id: taxConfigId },
+      });
+      if (taxCfg) {
+        taxRate = Number(taxCfg.rate);
+      }
+    }
+
+    const targetSupplierId = supplierId || existingPO.supplierId;
+    const supplier = await prisma.supplier.findUnique({
+      where: { id: targetSupplierId },
+    });
+
+    let subtotal = Number(existingPO.subtotal);
+    if (parsedItems && parsedItems.length > 0) {
+      subtotal = parsedItems.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0), 0);
+    }
+
+    const taxAmount = (subtotal * taxRate) / 100;
+    const totalAmount = subtotal + taxAmount;
+
+    let whtRate = 0;
+    if (!supplier?.tinNumber) {
+      whtRate = 30.0;
+    } else if (subtotal >= 10000) {
+      whtRate = 3.0;
+    }
+    const whtAmount = (subtotal * whtRate) / 100;
+    const netPayable = Math.max(0, totalAmount - whtAmount);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.purchaseOrder.update({
+        where: { id: poId },
+        data: {
+          supplierId: targetSupplierId,
+          projectId: projectId || existingPO.projectId,
+          orderDate: orderDateStr ? new Date(orderDateStr) : undefined,
+          deliveryTerms: deliveryTerms !== undefined ? deliveryTerms : undefined,
+          deliveryDueDate: deliveryDueDateStr ? new Date(deliveryDueDateStr) : undefined,
+          taxConfigId: taxConfigId || undefined,
+          status: status || undefined,
+          subtotal,
+          taxRate,
+          taxAmount,
+          whtRate,
+          whtAmount,
+          totalAmount,
+          netPayable,
+        },
+      });
+
+      if (parsedItems && parsedItems.length > 0 && (!isLocked || isAdmin)) {
+        await tx.purchaseOrderLine.deleteMany({
+          where: { poId },
+        });
+
+        await tx.purchaseOrderLine.createMany({
+          data: parsedItems.map((item) => ({
+            poId,
+            materialId: item.materialId,
+            quantity: item.quantity,
+            receivedQuantity: 0,
+            unitPrice: item.unitPrice,
+            totalPrice: item.quantity * item.unitPrice,
+          })),
+        });
+      }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PURCHASE_ORDER",
+        entity: "PurchaseOrder",
+        entityId: poId,
+        changes: {
+          poNumber: existingPO.poNumber,
+          totalAmount,
+          netPayable,
+          status: status || existingPO.status,
+          linesUpdated: Boolean(parsedItems),
+        },
+      },
+    });
+
+    revalidatePath("/procurement/orders");
+    revalidatePath("/procurement");
+    revalidatePath("/materials/inventory");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to update purchase order." };
   }
 }
 

@@ -4,7 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { formatETB } from "@/lib/statutoryTaxes";
 import { PurchaseRequisitionModal, PRDetail } from "@/components/common/PurchaseRequisitionModal";
-import { NewPRModal, ApprovePRModal } from "./PRModals";
+import {
+  NewPRModal,
+  ApprovePRModal,
+  ViewPRModal,
+  EditPRModal,
+  DeletePRModal,
+  PRDetailModalData,
+} from "./PRModals";
+import { Eye, Edit3, Trash2 } from "lucide-react";
 
 interface PRRowData {
   id: string;
@@ -68,6 +76,9 @@ export function RequisitionsClientView({
   const [isNewModalOpen, setIsNewModalOpen] = useState(Boolean(preselectedMrId));
   const [viewingPR, setViewingPR] = useState<PRDetail | null>(null);
   const [approvingPR, setApprovingPR] = useState<{ id: string; prNumber: string } | null>(null);
+  const [viewingPRDetail, setViewingPRDetail] = useState<PRDetailModalData | null>(null);
+  const [editingPR, setEditingPR] = useState<PRDetailModalData | null>(null);
+  const [deletingPR, setDeletingPR] = useState<{ id: string; prNumber: string; status: string; totalEstimatedCost: number } | null>(null);
 
   const filteredPRs = prs.filter((p) => {
     const matchesSearch =
@@ -292,56 +303,61 @@ export function RequisitionsClientView({
                     <td className="px-4 py-3 text-center whitespace-nowrap">
                       {getStatusBadge(pr.status)}
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
-                      <button
-                        onClick={() =>
-                          setViewingPR({
-                            id: pr.id,
-                            prNumber: pr.prNumber,
-                            requisitionDate: pr.requisitionDate,
-                            requisitionDateEth: pr.requisitionDateEth,
-                            materialRequestNo: pr.materialRequestNo,
-                            projectName: pr.projectName,
-                            department: pr.department,
-                            purpose: pr.purpose,
-                            urgency: pr.urgency,
-                            status: pr.status,
-                            requestedByName: pr.requestedByName,
-                            approvedByName: pr.approvedByName,
-                            approvalRemarks: pr.approvalRemarks,
-                            items: pr.items,
-                          })
-                        }
-                        className="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-slate-800 text-xs font-medium transition-colors"
-                      >
-                        Model PR 📄
-                      </button>
-
-                      <Link
-                        href={`/procurement/requisitions/reports/requisition-slip?id=${pr.id}`}
-                        className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 px-2 py-1 rounded-lg hover:bg-slate-800 text-xs font-semibold transition-colors"
-                        title="Print Official Document OF/TNT/PRO/001"
-                      >
-                        Print OF-001 🖨️
-                      </Link>
-
-                      {pr.status === "PENDING_APPROVAL" && (
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
-                          onClick={() => setApprovingPR({ id: pr.id, prNumber: pr.prNumber })}
-                          className="px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold transition-colors"
+                          type="button"
+                          onClick={() => setViewingPRDetail(pr)}
+                          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                          title="View Requisition Details"
                         >
-                          Approve ✍️
+                          <Eye className="w-4 h-4" />
                         </button>
-                      )}
 
-                      {pr.status === "APPROVED" && (
-                        <Link
-                          href={`/procurement/quotations?prId=${pr.id}`}
-                          className="inline-block px-2.5 py-1 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/30 rounded-lg text-xs font-semibold transition-colors"
+                        <button
+                          type="button"
+                          onClick={() => setEditingPR(pr)}
+                          className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                          title="Edit Purchase Requisition"
                         >
-                          Solicit Bids (RFQ) ⚖️
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setDeletingPR(pr)}
+                          className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                          title="Delete Purchase Requisition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+
+                        <Link
+                          href={`/procurement/requisitions/reports/requisition-slip?id=${pr.id}`}
+                          className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 px-2 py-1 rounded-lg hover:bg-slate-800 text-xs font-semibold transition-colors"
+                          title="Print Official Document OF/TNT/PRO/001"
+                        >
+                          OF-001 🖨️
                         </Link>
-                      )}
+
+                        {pr.status === "PENDING_APPROVAL" && (
+                          <button
+                            onClick={() => setApprovingPR({ id: pr.id, prNumber: pr.prNumber })}
+                            className="px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Approve ✍️
+                          </button>
+                        )}
+
+                        {pr.status === "APPROVED" && (
+                          <Link
+                            href={`/procurement/quotations?prId=${pr.id}`}
+                            className="inline-block px-2.5 py-1 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/30 rounded-lg text-xs font-semibold transition-colors"
+                          >
+                            Solicit Bids (RFQ) ⚖️
+                          </Link>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -365,6 +381,23 @@ export function RequisitionsClientView({
         prId={approvingPR?.id || null}
         prNumber={approvingPR?.prNumber || null}
         onClose={() => setApprovingPR(null)}
+      />
+
+      <ViewPRModal
+        pr={viewingPRDetail}
+        onClose={() => setViewingPRDetail(null)}
+      />
+
+      <EditPRModal
+        pr={editingPR}
+        materials={materials}
+        projects={projects}
+        onClose={() => setEditingPR(null)}
+      />
+
+      <DeletePRModal
+        pr={deletingPR}
+        onClose={() => setDeletingPR(null)}
       />
 
       <PurchaseRequisitionModal

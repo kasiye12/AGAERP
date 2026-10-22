@@ -4,7 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { formatETB } from "@/lib/statutoryTaxes";
 import { QuotationComparisonModal, QuotationComparisonData } from "@/components/common/QuotationComparisonModal";
-import { NewQuotationModal, EvaluateBidModal } from "./QuotationModals";
+import {
+  NewQuotationModal,
+  EvaluateBidModal,
+  ViewQuotationModal,
+  EditQuotationModal,
+  DeleteQuotationModal,
+  QuotationDetailModalData,
+} from "./QuotationModals";
+import { Eye, Edit3, Trash2 } from "lucide-react";
 
 interface QuotationRowItem {
   id: string;
@@ -74,6 +82,9 @@ export function QuotationsClientView({
   const [isNewModalOpen, setIsNewModalOpen] = useState(Boolean(preselectedPrId));
   const [evaluatingQuote, setEvaluatingQuote] = useState<QuotationRowItem | null>(null);
   const [matrixData, setMatrixData] = useState<QuotationComparisonData | null>(null);
+  const [viewingQuote, setViewingQuote] = useState<QuotationDetailModalData | null>(null);
+  const [editingQuote, setEditingQuote] = useState<QuotationDetailModalData | null>(null);
+  const [deletingQuote, setDeletingQuote] = useState<{ id: string; quotationNo: string; supplierName: string; isWinningBid: boolean; grandTotal: number } | null>(null);
 
   // Group quotations by PR
   const groupedByPR: Record<string, QuotationRowItem[]> = {};
@@ -363,21 +374,59 @@ export function QuotationsClientView({
                             )}
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap">
-                            {!q.isWinningBid ? (
+                            <div className="flex items-center justify-end gap-1.5">
                               <button
-                                onClick={() => setEvaluatingQuote(q)}
-                                className="px-2.5 py-1 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-lg text-xs font-semibold transition-colors"
+                                type="button"
+                                onClick={() => setViewingQuote(q)}
+                                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                                title="View Quotation Details"
                               >
-                                Evaluate ⚖️
+                                <Eye className="w-4 h-4" />
                               </button>
-                            ) : (
-                              <Link
-                                href={`/procurement/orders?quotationId=${q.id}`}
-                                className="px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold transition-colors"
+
+                              <button
+                                type="button"
+                                onClick={() => setEditingQuote(q)}
+                                className="p-1.5 text-slate-400 hover:text-amber-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                                title="Edit Quotation Offer"
                               >
-                                Issue PO 🛒
-                              </Link>
-                            )}
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDeletingQuote({
+                                    id: q.id,
+                                    quotationNo: q.quotationNo,
+                                    supplierName: q.supplierName,
+                                    isWinningBid: q.isWinningBid,
+                                    grandTotal: q.grandTotal,
+                                  })
+                                }
+                                className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition cursor-pointer"
+                                title="Delete Quotation"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+
+                              {!q.isWinningBid ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setEvaluatingQuote(q)}
+                                  className="px-2.5 py-1 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  Evaluate ⚖️
+                                </button>
+                              ) : (
+                                <Link
+                                  href={`/procurement/orders?quotationId=${q.id}`}
+                                  className="px-2.5 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-semibold transition-colors"
+                                >
+                                  Issue PO 🛒
+                                </Link>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -403,6 +452,23 @@ export function QuotationsClientView({
       <EvaluateBidModal
         quote={evaluatingQuote}
         onClose={() => setEvaluatingQuote(null)}
+      />
+
+      <ViewQuotationModal
+        quote={viewingQuote}
+        onClose={() => setViewingQuote(null)}
+      />
+
+      <EditQuotationModal
+        quote={editingQuote}
+        suppliers={suppliers}
+        taxConfigs={taxConfigs}
+        onClose={() => setEditingQuote(null)}
+      />
+
+      <DeleteQuotationModal
+        quote={deletingQuote}
+        onClose={() => setDeletingQuote(null)}
       />
 
       <QuotationComparisonModal

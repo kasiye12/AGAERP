@@ -410,3 +410,71 @@ export async function deleteVendor(vendorId: string): Promise<{ success: boolean
   }
 }
 
+export async function deleteVendorEvaluation(evaluationId: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "PROCUREMENT", "DELETE", "PRC_MANAGE_VENDORS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    if (!evaluationId) {
+      return { success: false, message: "Valid evaluation ID is required." };
+    }
+
+    const evaluation = await prisma.vendorEvaluation.findUnique({
+      where: { id: evaluationId },
+      select: { id: true, supplierId: true, reviewPeriod: true, overallScore: true },
+    });
+
+    if (!evaluation) {
+      return { success: false, message: "Vendor evaluation not found." };
+    }
+
+    await prisma.vendorEvaluation.delete({
+      where: { id: evaluationId },
+    });
+
+    // Recompute supplier overall rating
+    const remainingEvaluations = await prisma.vendorEvaluation.findMany({
+      where: { supplierId: evaluation.supplierId },
+      select: { overallScore: true },
+    });
+
+    const newAvgRating = remainingEvaluations.length > 0
+      ? Number(
+          (
+            remainingEvaluations.reduce((acc, ev) => acc + Number(ev.overallScore), 0) /
+            remainingEvaluations.length
+          ).toFixed(2)
+        )
+      : 4.0;
+
+    await prisma.supplier.update({
+      where: { id: evaluation.supplierId },
+      data: { rating: newAvgRating },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_VENDOR_EVALUATION",
+        entity: "VendorEvaluation",
+        entityId: evaluationId,
+        changes: {
+          supplierId: evaluation.supplierId,
+          reviewPeriod: evaluation.reviewPeriod,
+          previousScore: evaluation.overallScore,
+          newAverageRating: newAvgRating,
+        },
+      },
+    });
+
+    revalidatePath("/procurement/vendors");
+    revalidatePath("/procurement/orders");
+    revalidatePath("/procurement");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete vendor evaluation." };
+  }
+}
+
+

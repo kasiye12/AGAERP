@@ -33,6 +33,7 @@ import {
   Building2,
   Tag,
   Eye,
+  Edit3,
   Trash2,
 } from "lucide-react";
 import {
@@ -40,6 +41,8 @@ import {
   GenerateRFQModal,
   UpdatePOStatusButton,
   DeletePOButton,
+  EditPOModal,
+  EditPOModalData,
 } from "./POModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { PurchaseOrderModal, PODetail } from "@/components/common/PurchaseOrderModal";
@@ -132,6 +135,28 @@ function getPODetail(po: SerializedPO): PODetail {
   };
 }
 
+function getEditPOData(po: SerializedPO): EditPOModalData {
+  return {
+    id: po.id,
+    poNumber: po.poNumber,
+    supplierId: po.supplierId,
+    projectId: po.projectId,
+    orderDate: po.orderDate,
+    deliveryTerms: po.deliveryTerms,
+    deliveryDueDate: po.deliveryDueDate,
+    taxConfigId: po.taxConfigId,
+    status: po.status,
+    fulfillmentPercent: po.fulfillmentPercent,
+    lines: po.lines.map((l) => ({
+      id: l.id,
+      materialId: l.materialId,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      receivedQuantity: l.receivedQuantity,
+    })),
+  };
+}
+
 export interface SupplierOption {
   id: string;
   name: string;
@@ -174,6 +199,8 @@ export function PurchaseOrdersClientView({
   preselectedQuotationId,
 }: PurchaseOrdersClientViewProps) {
   const [viewingPO, setViewingPO] = useState<PODetail | null>(null);
+  const [editingPO, setEditingPO] = useState<EditPOModalData | null>(null);
+  const [isEditOpen, setIsEditOpen] = useState(false);
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<
     "orders" | "rfq" | "grn" | "statutory"
@@ -767,6 +794,17 @@ export function PurchaseOrdersClientView({
                             >
                               <Eye className="w-4 h-4" />
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPO(getEditPOData(po));
+                                setIsEditOpen(true);
+                              }}
+                              className="p-1.5 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                              title="Edit Purchase Order (የዕቃ ማዘዣ ማስተካከያ)"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
                             <DeletePOButton
                               poId={po.id}
                               poNumber={po.poNumber}
@@ -890,6 +928,17 @@ export function PurchaseOrdersClientView({
                         title="View Model PO (የዕቃ ግዥ ማዘዣ ቅጽ)"
                       >
                         <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingPO(getEditPOData(po));
+                          setIsEditOpen(true);
+                        }}
+                        className="p-1.5 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                        title="Edit Purchase Order (የዕቃ ማዘዣ ማስተካከያ)"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <DeletePOButton
                         poId={po.id}
@@ -1096,6 +1145,20 @@ export function PurchaseOrdersClientView({
       <PurchaseOrderModal
         po={viewingPO}
         onClose={() => setViewingPO(null)}
+      />
+
+      {/* Edit PO Modal */}
+      <EditPOModal
+        isOpen={isEditOpen}
+        onClose={() => {
+          setIsEditOpen(false);
+          setEditingPO(null);
+        }}
+        po={editingPO}
+        suppliers={suppliers}
+        projects={projects}
+        materials={materials}
+        taxConfigs={taxConfigs}
       />
     </div>
   );

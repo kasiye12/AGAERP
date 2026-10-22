@@ -691,6 +691,18 @@ export const UpdatePOStatusSchema = z.object({
   status: z.enum(["DRAFT", "PENDING_APPROVAL", "APPROVED", "ISSUED", "COMPLETED", "CANCELLED"]),
 });
 
+export const UpdatePurchaseOrderSchema = z.object({
+  poId: stringNonEmpty("Purchase Order ID"),
+  supplierId: optionalString,
+  projectId: optionalString,
+  orderDate: optionalDateString("Order Date"),
+  deliveryTerms: optionalString,
+  deliveryDueDate: optionalDateString("Delivery Due Date"),
+  taxConfigId: optionalString,
+  status: z.enum(["DRAFT", "PENDING_APPROVAL", "APPROVED", "ISSUED", "COMPLETED", "CANCELLED"]).optional(),
+  itemsJson: optionalString,
+});
+
 export const RegisterVendorSchema = z.object({
   name: stringNonEmpty("Vendor Commercial Name"),
   contactPerson: optionalString,
@@ -1421,6 +1433,16 @@ export const CreatePurchaseRequisitionSchema = z.object({
   itemsJson: stringNonEmpty("Line items JSON"),
 });
 
+export const UpdatePurchaseRequisitionSchema = z.object({
+  id: stringNonEmpty("Purchase Requisition ID"),
+  projectId: optionalString,
+  department: optionalString.default("SITE_OPERATIONS"),
+  purpose: optionalString,
+  urgency: optionalString.default("NORMAL"),
+  requiredDate: optionalDateString("Required Date"),
+  itemsJson: optionalString,
+});
+
 export const ApprovePurchaseRequisitionSchema = z.object({
   id: stringNonEmpty("Purchase Requisition ID"),
   remarks: optionalString,
@@ -1440,6 +1462,17 @@ export const CreateQuotationSchema = z.object({
   warrantyPeriod: optionalString,
   taxConfigId: optionalString,
   itemsJson: stringNonEmpty("Quoted items JSON"),
+});
+
+export const UpdateQuotationSchema = z.object({
+  id: stringNonEmpty("Quotation ID"),
+  quotationNo: optionalString,
+  supplierId: optionalString,
+  deliveryTimeDays: optionalNumberCoerce("Delivery Time (Days)", 1),
+  paymentTerms: optionalString,
+  warrantyPeriod: optionalString,
+  taxConfigId: optionalString,
+  itemsJson: optionalString,
 });
 
 export const EvaluateAndAwardQuotationSchema = z.object({
