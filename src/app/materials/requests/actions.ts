@@ -6,7 +6,11 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
-import { validateFormData, SubmitMaterialRequestSchema } from "@/lib/validation";
+import {
+  validateFormData,
+  SubmitMaterialRequestSchema,
+  UpdateMaterialRequestSchema,
+} from "@/lib/validation";
 
 export async function submitMultiItemRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -387,3 +391,89 @@ export async function deleteMaterialRequest(
     return { success: false, message: error?.message || "Failed to delete material requisition." };
   }
 }
+
+export async function updateMaterialRequest(
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "UPDATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission Denied: Insufficient authorization to update material requisition.",
+      };
+    }
+
+    const validation = validateFormData(UpdateMaterialRequestSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const {
+      id,
+      projectId,
+      requestType,
+      chassisNo,
+      modelNo,
+      plateNumber,
+      currentSmu,
+      purposeDescription,
+      status,
+    } = validation.data;
+
+    const existing = await prisma.materialRequest.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Material requisition not found." };
+    }
+
+    if (existing.status === "ISSUED" && status !== "ISSUED") {
+      return {
+        success: false,
+        message: "Cannot modify status of a requisition whose Store Issue Voucher (SIV) has already been dispatched.",
+      };
+    }
+
+    await prisma.materialRequest.update({
+      where: { id },
+      data: {
+        projectId: projectId && projectId !== "NONE" ? projectId : null,
+        requestType,
+        chassisNo: chassisNo || null,
+        modelNo: modelNo || null,
+        plateNumber: plateNumber || null,
+        currentSmu: currentSmu ?? null,
+        purposeDescription: purposeDescription || null,
+        status: status || existing.status,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_MATERIAL_REQUEST",
+        entity: "MaterialRequest",
+        entityId: id,
+        changes: {
+          requestNo: existing.requestNo,
+          requestType,
+          status,
+          projectId,
+        },
+      },
+    });
+
+    revalidatePath("/materials/requests");
+    return { success: true, message: `Requisition ${existing.requestNo} updated successfully.` };
+  } catch (error: any) {
+    console.error("Error updating material request:", error);
+    return { success: false, message: error?.message || "Failed to update material requisition." };
+  }
+}
+

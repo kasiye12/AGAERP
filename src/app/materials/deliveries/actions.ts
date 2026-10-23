@@ -2,6 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
+import { validateFormData, UpdateDeliveryLogSchema } from "@/lib/validation";
 
 export interface DeliveryFilterOptions {
   search?: string;
@@ -182,6 +184,19 @@ export async function createDailyDelivery(input: CreateDeliveryInput) {
 
 export async function updateDailyDelivery(id: string, input: Partial<CreateDeliveryInput>) {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "UPDATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to update delivery records.",
+      };
+    }
+
     const updated = await prisma.dailyDeliveryLog.update({
       where: { id },
       data: {
@@ -217,6 +232,19 @@ export async function updateDailyDelivery(id: string, input: Partial<CreateDeliv
 
 export async function deleteDailyDelivery(id: string) {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "DELETE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to delete delivery records.",
+      };
+    }
+
     await prisma.dailyDeliveryLog.delete({ where: { id } });
     revalidatePath("/materials/deliveries");
     revalidatePath("/materials/inventory/reports/daily-delivery");
@@ -388,4 +416,148 @@ export async function authorizeDeliveryTier(
     return { success: false, error: err.message || "Failed to digitally authorize delivery." };
   }
 }
+
+export async function updateDeliveryLog(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "UPDATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission Denied: Insufficient authorization to update delivery records.",
+      };
+    }
+
+    const validation = validateFormData(UpdateDeliveryLogSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const {
+      id,
+      projectName,
+      category,
+      itemDescription,
+      unit,
+      quantity,
+      fromSource,
+      plateNo,
+      damagedQty,
+      shortageQty,
+      remarks,
+      authorizationTier,
+    } = validation.data;
+
+    const existing = await prisma.dailyDeliveryLog.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Delivery log record not found." };
+    }
+
+    await prisma.dailyDeliveryLog.update({
+      where: { id },
+      data: {
+        projectName: projectName || existing.projectName,
+        category: category || existing.category,
+        itemDescription,
+        unit,
+        quantity,
+        fromSource: fromSource || existing.fromSource,
+        plateNo: plateNo || existing.plateNo,
+        damagedQty,
+        shortageQty,
+        remarks,
+        authorizationTier: authorizationTier || existing.authorizationTier,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_DAILY_DELIVERY_LOG",
+        entity: "DailyDeliveryLog",
+        entityId: id,
+        changes: {
+          receiptVoucherNo: existing.receiptVoucherNo,
+          itemDescription,
+          quantity,
+          category,
+        },
+      },
+    });
+
+    revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory/reports/daily-delivery");
+    return { success: true, message: "Delivery log updated successfully." };
+  } catch (error: any) {
+    console.error("Error updating delivery log:", error);
+    return { success: false, message: error?.message || "Failed to update delivery log." };
+  }
+}
+
+export async function deleteDeliveryLog(id: string): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "DELETE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission Denied: Insufficient authorization to delete delivery records.",
+      };
+    }
+
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Delivery Log ID is required." };
+    }
+
+    const existing = await prisma.dailyDeliveryLog.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Delivery log record not found." };
+    }
+
+    await prisma.dailyDeliveryLog.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_DAILY_DELIVERY_LOG",
+        entity: "DailyDeliveryLog",
+        entityId: id,
+        changes: {
+          receiptVoucherNo: existing.receiptVoucherNo,
+          itemDescription: existing.itemDescription,
+          quantity: Number(existing.quantity),
+          deleted: true,
+        },
+      },
+    });
+
+    revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory/reports/daily-delivery");
+    return { success: true, message: `Delivery record ${existing.receiptVoucherNo || id} deleted successfully.` };
+  } catch (error: any) {
+    console.error("Error deleting delivery log:", error);
+    return { success: false, message: error?.message || "Failed to delete delivery log." };
+  }
+}
+
 

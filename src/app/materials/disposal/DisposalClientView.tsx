@@ -27,6 +27,9 @@ import {
   OfficialDisposalPrintModal,
   NewDisposalModal,
   UpdateDisposalStatusModal,
+  ViewDisposalModal,
+  EditDisposalModal,
+  DeleteDisposalButton,
   StoreOption,
   ProjectOption,
 } from "./DisposalModals";
@@ -333,6 +336,7 @@ export function DisposalClientView({
                   </td>
                   <td className="p-3.5 text-right">
                     <div className="flex items-center justify-end gap-1">
+                      <ViewDisposalModal record={r} />
                       <button
                         onClick={() => setSelectedRecordForPrint(r)}
                         title="Print Official Form MD-01 Certificate"
@@ -343,10 +347,18 @@ export function DisposalClientView({
                       <button
                         onClick={() => setSelectedRecordForStatus(r)}
                         title="Review Board Approval Status"
-                        className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                        className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 transition-colors"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                       </button>
+                      <EditDisposalModal record={r} />
+                      <DeleteDisposalButton
+                        disposalId={r.id}
+                        disposalNo={r.disposalNo}
+                        itemName={r.itemName}
+                        status={r.boardApprovalStatus}
+                        isStockDeducted={r.stockBalanceDeducted}
+                      />
                     </div>
                   </td>
                 </tr>

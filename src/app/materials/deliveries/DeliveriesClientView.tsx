@@ -43,6 +43,11 @@ import {
   authorizeDeliveryTier,
   CreateDeliveryInput,
 } from "./actions";
+import {
+  ViewDeliveryModal,
+  EditDeliveryModal,
+  DeleteDeliveryButton,
+} from "./DeliveryModals";
 
 interface DeliveryItem {
   id: string;
@@ -874,6 +879,7 @@ export function DeliveriesClientView({
                       <td className="py-2.5 px-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           <button
+                            type="button"
                             onClick={() => {
                               setSelectedVoucherForModal(item);
                               setViewVoucherModalOpen(true);
@@ -881,22 +887,17 @@ export function DeliveriesClientView({
                             title="View Digital Electronic Voucher (No Paper Pad Needed)"
                             className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/40 transition-colors"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <FileText className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            onClick={() => openEditModal(item)}
-                            title="Edit Record"
-                            className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/40 transition-colors"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item.id, item.itemDescription)}
-                            title="Delete Record"
-                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/40 transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <ViewDeliveryModal delivery={item} />
+                          <EditDeliveryModal delivery={item} />
+                          <DeleteDeliveryButton
+                            deliveryId={item.id}
+                            receiptVoucherNo={item.receiptVoucherNo}
+                            itemDescription={item.itemDescription}
+                            quantity={item.quantity}
+                            unit={item.unit}
+                          />
                         </div>
                       </td>
                     </tr>

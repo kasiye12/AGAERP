@@ -8,6 +8,8 @@ import {
   transferStoreVoucher,
   returnMaterialVoucher,
   reconcileStockBalance,
+  updateInventoryTransaction,
+  deleteInventoryTransaction,
 } from "./actions";
 import { GoodsReceivingNoteModal, GRNDetail } from "@/components/common/GoodsReceivingNoteModal";
 import { formatETB } from "@/lib/statutoryTaxes";
@@ -29,6 +31,9 @@ import {
   TrendingUp,
   Fuel,
   FileText,
+  Eye,
+  Edit3,
+  Trash2,
 } from "lucide-react";
 
 interface MaterialSummary {
@@ -1645,6 +1650,470 @@ export function ReconcileStockModal({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export interface TransactionDetail {
+  id: string;
+  voucherType: string;
+  voucherNo: string;
+  date: string | Date;
+  quantity: number;
+  unitPrice: number;
+  remarks?: string | null;
+  status: string;
+  material: {
+    name: string;
+    code: string;
+    uom: string;
+  };
+  store?: {
+    name: string;
+  } | null;
+  destinationStoreId?: string | null;
+  project?: {
+    code: string;
+    name: string;
+  } | null;
+}
+
+export function ViewInventoryTransactionModal({
+  transaction,
+}: {
+  transaction: TransactionDetail;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const totalValuation = transaction.quantity * transaction.unitPrice;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg transition-colors cursor-pointer"
+        title="View Transaction Dossier"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Package className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                      {transaction.voucherNo}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300">
+                      {transaction.voucherType}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 font-mono">
+                    {new Date(transaction.date).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Material Commodity:</span>
+                  <span className="font-bold text-gray-900 dark:text-white">
+                    {transaction.material.name} ({transaction.material.code})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Quantity Transacted:</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {transaction.quantity.toLocaleString()} {transaction.material.uom}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Unit Valuation:</span>
+                  <span className="font-mono text-gray-700 dark:text-gray-300">
+                    {transaction.unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5">
+                  <span className="font-semibold text-gray-700 dark:text-gray-300">Total Transaction Value:</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {totalValuation.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="p-3 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/40">
+                  <span className="text-[10px] text-gray-400 uppercase font-semibold block">Store / Depot</span>
+                  <span className="font-semibold text-gray-900 dark:text-white mt-0.5 block">
+                    {transaction.store ? transaction.store.name : "Central Depot"}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-800/40">
+                  <span className="text-[10px] text-gray-400 uppercase font-semibold block">Project Allocation</span>
+                  <span className="font-semibold text-gray-900 dark:text-white mt-0.5 block">
+                    {transaction.project ? `${transaction.project.code} - ${transaction.project.name}` : "Warehouse Stock"}
+                  </span>
+                </div>
+              </div>
+
+              {transaction.remarks && (
+                <div className="p-3 rounded-xl border border-gray-100 dark:border-slate-800">
+                  <span className="text-[10px] text-gray-400 uppercase font-semibold block mb-1">Remarks & Details</span>
+                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed">{transaction.remarks}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300"
+              >
+                Close Dossier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditInventoryTransactionModal({
+  transaction,
+  projects = [],
+}: {
+  transaction: TransactionDetail;
+  projects?: { id: string; code: string; name: string }[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const formattedDate = typeof transaction.date === "string"
+    ? transaction.date.slice(0, 10)
+    : new Date(transaction.date).toISOString().slice(0, 10);
+
+  const [quantity, setQuantity] = useState<number | string>(transaction.quantity);
+  const [unitPrice, setUnitPrice] = useState<number | string>(transaction.unitPrice);
+  const [date, setDate] = useState(formattedDate);
+  const [remarks, setRemarks] = useState(transaction.remarks || "");
+  const [projectId, setProjectId] = useState<string>(
+    transaction.project?.code ? (projects.find(p => p.code === transaction.project?.code)?.id || "") : ""
+  );
+  const [status, setStatus] = useState(transaction.status);
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+
+    const formData = new FormData();
+    formData.append("id", transaction.id);
+    formData.append("quantity", String(quantity));
+    formData.append("unitPrice", String(unitPrice));
+    formData.append("date", date);
+    if (remarks) formData.append("remarks", remarks);
+    if (projectId) formData.append("projectId", projectId);
+    formData.append("status", status);
+
+    startTransition(async () => {
+      const res = await updateInventoryTransaction(formData);
+      if (res.success) {
+        setIsOpen(false);
+      } else {
+        setError(res.message || "Failed to update transaction.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg transition-colors cursor-pointer"
+        title="Edit Inventory Transaction"
+      >
+        <Edit3 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Edit Store Voucher
+                  </h3>
+                  <p className="text-xs text-gray-500 font-mono">
+                    {transaction.voucherType} • {transaction.voucherNo}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="my-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="py-3 space-y-3 text-xs">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                <span className="text-gray-500 block text-[11px]">Material Item:</span>
+                <span className="font-bold text-gray-900 dark:text-white text-xs block">
+                  {transaction.material.name} ({transaction.material.code})
+                </span>
+                <span className="text-gray-500 block text-[11px] mt-1">Store / Depot:</span>
+                <span className="font-semibold text-gray-800 dark:text-gray-200 block">
+                  {transaction.store ? transaction.store.name : "Central Depot"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Quantity ({transaction.material.uom}) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    className="w-full text-xs font-mono rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Unit Price (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    className="w-full text-xs font-mono rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Transaction Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
+                  >
+                    <option value="APPROVED">APPROVED (Authorized)</option>
+                    <option value="PENDING">PENDING</option>
+                    <option value="DRAFT">DRAFT</option>
+                  </select>
+                </div>
+              </div>
+
+              {projects.length > 0 && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Project Allocation
+                  </label>
+                  <select
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
+                  >
+                    <option value="">Warehouse Stock (Unassigned)</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} - {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Remarks / Justification
+                </label>
+                <textarea
+                  rows={2}
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50"
+                >
+                  {isPending ? "Saving..." : "Save Voucher Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteInventoryTransactionButton({
+  transactionId,
+  voucherNo,
+  voucherType,
+  materialName,
+  quantity,
+  uom,
+}: {
+  transactionId: string;
+  voucherNo: string;
+  voucherType: string;
+  materialName: string;
+  quantity: number;
+  uom: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteInventoryTransaction(transactionId);
+      if (res.success) {
+        setIsOpen(false);
+      } else {
+        setError(res.message || "Failed to delete transaction.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg transition-colors cursor-pointer"
+        title="Delete Transaction & Reverse Stock"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Delete Inventory Voucher
+                </h3>
+                <p className="text-xs text-gray-500 font-mono">
+                  {voucherType} • {voucherNo}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs text-gray-600 dark:text-gray-300">
+              <p>Are you sure you want to delete this warehouse voucher?</p>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Material:</span>
+                  <span className="font-bold text-gray-900 dark:text-white">{materialName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Voucher Quantity:</span>
+                  <span className="font-mono font-bold text-rose-600">{quantity.toLocaleString()} {uom}</span>
+                </div>
+              </div>
+
+              <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 rounded-lg text-amber-800 dark:text-amber-200 text-[11px]">
+                <strong>Warning:</strong> Deleting this voucher will automatically reverse its stock impact on the warehouse inventory balance. This action cannot be undone and will be logged in the audit trail.
+              </div>
+
+              {error && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300"
+              >
+                Keep Voucher
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+              >
+                {isPending ? "Reversing & Deleting..." : "Confirm Deletion"}
+              </button>
+            </div>
           </div>
         </div>
       )}

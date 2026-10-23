@@ -3,7 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
-import { CreateDisposalRecordSchema } from "@/lib/validation";
+import { CreateDisposalRecordSchema, UpdateDisposalRecordSchema, validateFormData } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
   try {
@@ -22,6 +23,19 @@ export async function getNextDisposalNumber(): Promise<string> {
 
 export async function createDisposalRecord(formData: FormData) {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "CREATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to create disposal records.",
+      };
+    }
+
     const rawData = {
       itemCategory: (formData.get("itemCategory") as any) || "CONSUMABLE_MATERIAL",
       itemName: formData.get("itemName") as string,
@@ -133,6 +147,19 @@ export async function updateDisposalStatus(
   buyerTin?: string
 ) {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "UPDATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to update disposal records.",
+      };
+    }
+
     const record = await prisma.disposalRecord.findUnique({
       where: { id },
     });
@@ -218,8 +245,131 @@ export async function updateDisposalStatus(
   }
 }
 
+export async function updateDisposalRecord(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+  error?: string;
+}> {
+  try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "UPDATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to update disposal records.",
+      };
+    }
+
+    const validation = validateFormData(UpdateDisposalRecordSchema, formData);
+    if (!validation.success) {
+      return { success: false, error: validation.error };
+    }
+
+    const {
+      id,
+      conditionReason,
+      disposalMethod,
+      committeeRecommendation,
+      committeeChairperson,
+      technicalInspector,
+      financeRepresentative,
+      internalAuditWitness,
+      boardApprovalStatus,
+      reservePrice,
+      realizedSalePrice,
+      buyerName,
+      buyerTin,
+      remarks,
+    } = validation.data;
+
+    const existing = await prisma.disposalRecord.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      return { success: false, error: "Disposal record not found." };
+    }
+
+    if (existing.boardApprovalStatus === "EXECUTED_ARCHIVED") {
+      return {
+        success: false,
+        error: "Cannot edit an executed and archived disposal certificate.",
+      };
+    }
+
+    const netProfitLoss =
+      realizedSalePrice && realizedSalePrice > 0
+        ? realizedSalePrice - Number(existing.bookValue)
+        : existing.netDisposalProfitLoss;
+
+    await prisma.disposalRecord.update({
+      where: { id },
+      data: {
+        conditionReason: conditionReason || existing.conditionReason,
+        disposalMethod: disposalMethod || existing.disposalMethod,
+        committeeRecommendation,
+        committeeChairperson: committeeChairperson || existing.committeeChairperson,
+        technicalInspector: technicalInspector || existing.technicalInspector,
+        financeRepresentative: financeRepresentative || existing.financeRepresentative,
+        internalAuditWitness: internalAuditWitness || existing.internalAuditWitness,
+        boardApprovalStatus: boardApprovalStatus || existing.boardApprovalStatus,
+        reservePrice: reservePrice ?? existing.reservePrice,
+        realizedSalePrice: realizedSalePrice ?? existing.realizedSalePrice,
+        netDisposalProfitLoss: netProfitLoss,
+        buyerName: buyerName !== undefined ? buyerName : existing.buyerName,
+        buyerTin: buyerTin !== undefined ? buyerTin : existing.buyerTin,
+        remarks: remarks !== undefined ? remarks : existing.remarks,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_DISPOSAL_RECORD",
+        entity: "DisposalRecord",
+        entityId: id,
+        changes: {
+          disposalNo: existing.disposalNo,
+          itemName: existing.itemName,
+          disposalMethod: disposalMethod || existing.disposalMethod,
+          boardApprovalStatus: boardApprovalStatus || existing.boardApprovalStatus,
+          realizedSalePrice,
+        },
+      },
+    });
+
+    safeRevalidate("/materials/disposal");
+    safeRevalidate("/materials/inventory");
+    safeRevalidate("/fixed-assets");
+
+    return {
+      success: true,
+      message: `Disposal record ${existing.disposalNo} updated successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Failed to update disposal record:", error);
+    return { success: false, error: error.message || "Failed to update disposal record." };
+  }
+}
+
 export async function deleteDisposalRecord(id: string) {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "DELETE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to delete disposal records.",
+      };
+    }
+
     const record = await prisma.disposalRecord.findUnique({
       where: { id },
     });
@@ -228,8 +378,11 @@ export async function deleteDisposalRecord(id: string) {
       return { success: false, error: "Disposal record not found" };
     }
 
-    if (record.boardApprovalStatus === "EXECUTED_ARCHIVED") {
-      return { success: false, error: "Cannot delete an executed and archived disposal certificate" };
+    if (record.boardApprovalStatus === "EXECUTED_ARCHIVED" || record.stockBalanceDeducted) {
+      return {
+        success: false,
+        error: "Cannot delete an executed/archived disposal certificate where inventory/assets have been retired.",
+      };
     }
 
     await prisma.disposalRecord.delete({

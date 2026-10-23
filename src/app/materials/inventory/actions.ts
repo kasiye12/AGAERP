@@ -11,6 +11,7 @@ import {
   TransferStoreVoucherSchema,
   ReturnMaterialVoucherSchema,
   ReconcileStockBalanceSchema,
+  UpdateInventoryTransactionSchema,
 } from "@/lib/validation";
 
 export async function receiveGoodsNote(formData: FormData): Promise<{
@@ -725,6 +726,286 @@ export async function reconcileStockBalance(formData: FormData): Promise<{
     return {
       success: false,
       message: error.message || "Failed to reconcile stock balance.",
+    };
+  }
+}
+
+export async function updateInventoryTransaction(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "UPDATE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission Denied: Insufficient authorization to update store transactions.",
+      };
+    }
+
+    const validation = validateFormData(UpdateInventoryTransactionSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const { id, quantity: newQty, unitPrice, date, remarks, projectId, status } = validation.data;
+
+    const txRecord = await prisma.inventoryTransaction.findUnique({
+      where: { id },
+      include: { material: true, store: true },
+    });
+
+    if (!txRecord) {
+      return { success: false, message: "Inventory transaction not found." };
+    }
+
+    const oldQty = Number(txRecord.quantity);
+    const delta = newQty - oldQty;
+
+    await prisma.$transaction(async (tx) => {
+      // Adjust stock balances if quantity changed and a store is assigned
+      if (delta !== 0 && txRecord.storeId) {
+        const sourceInv = await tx.inventory.findUnique({
+          where: {
+            materialId_storeId: {
+              materialId: txRecord.materialId,
+              storeId: txRecord.storeId,
+            },
+          },
+        });
+
+        if (txRecord.voucherType === "SRV") {
+          // Goods Inflow: delta > 0 adds more stock, delta < 0 reduces received stock
+          if (delta < 0 && sourceInv && Number(sourceInv.quantityOnHand) + delta < 0) {
+            throw new Error(
+              `Cannot reduce received quantity by ${Math.abs(delta)}: Stock balance (${Number(sourceInv.quantityOnHand)}) would become negative.`
+            );
+          }
+          if (sourceInv) {
+            await tx.inventory.update({
+              where: { id: sourceInv.id },
+              data: { quantityOnHand: { increment: delta } },
+            });
+          }
+        } else if (txRecord.voucherType === "SIV") {
+          // Goods Outflow: delta > 0 issues more stock (decrement), delta < 0 issues less (increment)
+          if (delta > 0 && sourceInv && Number(sourceInv.quantityOnHand) - delta < 0) {
+            throw new Error(
+              `Cannot increase issued quantity by ${delta}: Insufficient stock on hand (${Number(sourceInv.quantityOnHand)} ${txRecord.material.uom}).`
+            );
+          }
+          if (sourceInv) {
+            await tx.inventory.update({
+              where: { id: sourceInv.id },
+              data: { quantityOnHand: { decrement: delta } },
+            });
+          }
+        } else if (txRecord.voucherType === "ISTV") {
+          // Transfer: source decrements, destination increments
+          if (delta > 0 && sourceInv && Number(sourceInv.quantityOnHand) - delta < 0) {
+            throw new Error(
+              `Cannot increase transfer quantity by ${delta}: Insufficient source stock on hand.`
+            );
+          }
+          if (sourceInv) {
+            await tx.inventory.update({
+              where: { id: sourceInv.id },
+              data: { quantityOnHand: { decrement: delta } },
+            });
+          }
+          if (txRecord.destinationStoreId) {
+            const destInv = await tx.inventory.findUnique({
+              where: {
+                materialId_storeId: {
+                  materialId: txRecord.materialId,
+                  storeId: txRecord.destinationStoreId,
+                },
+              },
+            });
+            if (destInv) {
+              await tx.inventory.update({
+                where: { id: destInv.id },
+                data: { quantityOnHand: { increment: delta } },
+              });
+            }
+          }
+        }
+      }
+
+      // Update the transaction record
+      await tx.inventoryTransaction.update({
+        where: { id },
+        data: {
+          quantity: newQty,
+          unitPrice: unitPrice !== undefined ? unitPrice : txRecord.unitPrice,
+          date: date ? new Date(date) : txRecord.date,
+          remarks: remarks !== undefined ? remarks : txRecord.remarks,
+          projectId: projectId && projectId !== "NONE" ? projectId : null,
+          status: status || txRecord.status,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "UPDATE_INVENTORY_TRANSACTION",
+          entity: "InventoryTransaction",
+          entityId: id,
+          changes: {
+            voucherNo: txRecord.voucherNo,
+            voucherType: txRecord.voucherType,
+            oldQuantity: oldQty,
+            newQuantity: newQty,
+            unitPrice,
+            remarks,
+            status,
+          },
+        },
+      });
+    });
+
+    try {
+      revalidatePath("/materials/inventory");
+      revalidatePath("/materials");
+    } catch {}
+
+    return {
+      success: true,
+      message: `Voucher ${txRecord.voucherNo} updated successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error updating inventory transaction:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to update inventory transaction.",
+    };
+  }
+}
+
+export async function deleteInventoryTransaction(id: string): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const auth = await requireModulePermission(undefined, "MATERIALS", "DELETE", "MAT_MANAGE_ITEMS");
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Permission Denied: Insufficient authorization to delete store transactions.",
+      };
+    }
+
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Transaction ID is required." };
+    }
+
+    const txRecord = await prisma.inventoryTransaction.findUnique({
+      where: { id },
+      include: { material: true, store: true },
+    });
+
+    if (!txRecord) {
+      return { success: false, message: "Inventory transaction not found." };
+    }
+
+    const qty = Number(txRecord.quantity);
+
+    await prisma.$transaction(async (tx) => {
+      // Reverse stock impacts if a store was involved
+      if (txRecord.storeId) {
+        const sourceInv = await tx.inventory.findUnique({
+          where: {
+            materialId_storeId: {
+              materialId: txRecord.materialId,
+              storeId: txRecord.storeId,
+            },
+          },
+        });
+
+        if (txRecord.voucherType === "SRV") {
+          // Deleting a receipt: must deduct the received qty from stock
+          if (sourceInv && Number(sourceInv.quantityOnHand) < qty) {
+            throw new Error(
+              `Cannot delete receiving voucher ${txRecord.voucherNo}: Current stock (${Number(sourceInv.quantityOnHand)}) is less than received quantity (${qty}). Stock has already been consumed or issued.`
+            );
+          }
+          if (sourceInv) {
+            await tx.inventory.update({
+              where: { id: sourceInv.id },
+              data: { quantityOnHand: { decrement: qty } },
+            });
+          }
+        } else if (txRecord.voucherType === "SIV") {
+          // Deleting an issue: restore stock back to store
+          if (sourceInv) {
+            await tx.inventory.update({
+              where: { id: sourceInv.id },
+              data: { quantityOnHand: { increment: qty } },
+            });
+          }
+        } else if (txRecord.voucherType === "ISTV") {
+          // Deleting a transfer: restore source, deduct from destination
+          if (sourceInv) {
+            await tx.inventory.update({
+              where: { id: sourceInv.id },
+              data: { quantityOnHand: { increment: qty } },
+            });
+          }
+          if (txRecord.destinationStoreId) {
+            const destInv = await tx.inventory.findUnique({
+              where: {
+                materialId_storeId: {
+                  materialId: txRecord.materialId,
+                  storeId: txRecord.destinationStoreId,
+                },
+              },
+            });
+            if (destInv && Number(destInv.quantityOnHand) < qty) {
+              throw new Error(
+                `Cannot delete transfer voucher ${txRecord.voucherNo}: Destination store stock (${Number(destInv.quantityOnHand)}) is less than transferred quantity (${qty}).`
+              );
+            }
+            if (destInv) {
+              await tx.inventory.update({
+                where: { id: destInv.id },
+                data: { quantityOnHand: { decrement: qty } },
+              });
+            }
+          }
+        }
+      }
+
+      await tx.inventoryTransaction.delete({ where: { id } });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE_INVENTORY_TRANSACTION",
+          entity: "InventoryTransaction",
+          entityId: id,
+          changes: {
+            voucherNo: txRecord.voucherNo,
+            voucherType: txRecord.voucherType,
+            quantity: qty,
+            materialName: txRecord.material.name,
+            deleted: true,
+          },
+        },
+      });
+    });
+
+    try {
+      revalidatePath("/materials/inventory");
+      revalidatePath("/materials");
+    } catch {}
+
+    return {
+      success: true,
+      message: `Voucher ${txRecord.voucherNo} deleted and stock balances successfully reversed.`,
+    };
+  } catch (error: any) {
+    console.error("Error deleting inventory transaction:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to delete inventory transaction.",
     };
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   X,
   Printer,
@@ -21,6 +22,8 @@ import {
   HardHat,
   Trash2,
   Package,
+  Eye,
+  Edit3,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
@@ -28,6 +31,7 @@ import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createDisposalRecord,
   updateDisposalStatus,
+  updateDisposalRecord,
   deleteDisposalRecord,
 } from "./actions";
 
@@ -684,3 +688,598 @@ export function UpdateDisposalStatusModal({
     </div>
   );
 }
+
+export function ViewDisposalModal({ record }: { record: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300 transition-colors"
+        title="View Condemnation & Disposal Survey Details"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Gavel className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                      {record.disposalNo}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                      {record.itemCategory?.replace(/_/g, " ")}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 font-mono">
+                    Form MD-01 • {record.docRef || "OF/TNT/MAT/035"} • {formatDeterministicDate(record.disposalDate)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Content Body */}
+            <div className="py-4 space-y-4 text-xs">
+              {/* Item Specs */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Asset / Material Description:</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-right">
+                    {record.itemName}
+                  </span>
+                </div>
+                {record.serialOrPlateNo && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Serial / Plate No:</span>
+                    <span className="font-mono font-bold text-gray-800 dark:text-gray-200">
+                      {record.serialOrPlateNo}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Surveyed Quantity:</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                    {Number(record.quantity).toLocaleString()} {record.uom}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Condition Assessment:</span>
+                  <span className="font-semibold text-rose-600 dark:text-rose-400">
+                    {record.conditionReason?.replace(/_/g, " ")}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Recommended Disposal Method:</span>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    {record.disposalMethod?.replace(/_/g, " ")}
+                  </span>
+                </div>
+              </div>
+
+              {/* Valuation & Financial Recovery */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Acquisition Cost</p>
+                  <p className="font-mono font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    ETB {Number(record.acquisitionCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Book Value</p>
+                  <p className="font-mono font-bold text-xs text-amber-600 dark:text-amber-400 mt-1">
+                    ETB {Number(record.bookValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Reserve Price</p>
+                  <p className="font-mono font-bold text-xs text-slate-800 dark:text-slate-200 mt-1">
+                    ETB {Number(record.reservePrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Realized Sale</p>
+                  <p className="font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 mt-1">
+                    ETB {Number(record.realizedSalePrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+              </div>
+
+              {/* Committee Recommendation & Sign-offs */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-2">
+                <p className="font-bold text-gray-700 dark:text-gray-300">Condemnation Committee Recommendation:</p>
+                <p className="text-gray-600 dark:text-gray-400 italic bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                  "{record.committeeRecommendation}"
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 text-[11px]">
+                  <div>
+                    <span className="text-gray-400">Chairperson: </span>
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">{record.committeeChairperson || "Ato Dereje Alemu"}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400">Tech Inspector: </span>
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">{record.technicalInspector || "Eng. Yared Tesfaye"}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400">Finance Rep: </span>
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">{record.financeRepresentative || "Ato Solomon Kebede"}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400">Audit Witness: </span>
+                    <span className="font-semibold text-gray-700 dark:text-gray-300">{record.internalAuditWitness || "W/ro Bethlehem Girma"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Status and Buyer Info */}
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-blue-50/50 dark:bg-blue-950/30 rounded-xl border border-blue-100 dark:border-blue-900/40">
+                <div className="space-y-1">
+                  <span className="text-gray-500">Board Approval Status: </span>
+                  <span className="font-bold font-mono text-blue-700 dark:text-blue-300">
+                    {record.boardApprovalStatus}
+                  </span>
+                  {record.stockBalanceDeducted && (
+                    <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded">
+                      <CheckCircle2 className="w-3 h-3" /> Ledger Stock Retired
+                    </span>
+                  )}
+                </div>
+                {record.buyerName && (
+                  <div className="text-right">
+                    <span className="text-gray-500">Buyer: </span>
+                    <span className="font-bold text-gray-800 dark:text-gray-200">{record.buyerName}</span>
+                    {record.buyerTin && <span className="text-gray-400 font-mono text-[10px]"> (TIN: {record.buyerTin})</span>}
+                  </div>
+                )}
+              </div>
+
+              {record.remarks && (
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl">
+                  <span className="text-gray-500 font-semibold">Remarks: </span>
+                  <span className="text-gray-700 dark:text-gray-300">{record.remarks}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditDisposalModal({ record }: { record: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const router = useRouter();
+
+  const isLocked = record.boardApprovalStatus === "EXECUTED_ARCHIVED";
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.set("id", record.id);
+
+    startTransition(async () => {
+      const res = await updateDisposalRecord(formData);
+      if (res.success) {
+        setSuccess(res.message || "Disposal record successfully updated.");
+        setTimeout(() => {
+          setIsOpen(false);
+          setSuccess(null);
+          router.refresh();
+        }, 800);
+      } else {
+        setError(res.error || "Failed to update disposal record.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+        title="Edit Condemnation & Disposal Record"
+      >
+        <Edit3 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Edit Disposal Record
+                  </h3>
+                  <p className="text-xs text-gray-500 font-mono">
+                    {record.disposalNo} • {record.itemName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {isLocked ? (
+              <div className="py-6 space-y-4">
+                <div className="p-4 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600" />
+                  <div>
+                    <p className="font-bold">Record Locked Against Modification</p>
+                    <p className="mt-1">
+                      This disposal certificate has already reached <span className="font-mono font-bold">EXECUTED_ARCHIVED</span> status.
+                      Ledger deductions and fixed asset retirements have already been formalized under Ethiopian Model MD-01 regulations.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    className="px-4 py-2 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="py-4 space-y-4 text-xs">
+                {error && (
+                  <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                    {error}
+                  </div>
+                )}
+                {success && (
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-600 dark:text-emerald-300 font-medium flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                    <span>{success}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Condition Assessment Reason
+                    </label>
+                    <select
+                      name="conditionReason"
+                      defaultValue={record.conditionReason}
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="OBSOLETE_SURPLUS">Obsolete / Surplus Material</option>
+                      <option value="BEYOND_ECONOMIC_REPAIR">Beyond Economic Repair (BER)</option>
+                      <option value="DAMAGED_SCRAP">Damaged Scrap / Residual Metal</option>
+                      <option value="EXPIRED_SHELF_LIFE">Expired Shelf-Life Chemical / Batch</option>
+                      <option value="PROJECT_COMPLETION_EXCESS">Project Completion Excess</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Disposal Method
+                    </label>
+                    <select
+                      name="disposalMethod"
+                      defaultValue={record.disposalMethod}
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="PUBLIC_AUCTION_SALE">Public Auction Sale (MM-MD-007)</option>
+                      <option value="DIRECT_NEGOTIATION">Direct Commercial Sale</option>
+                      <option value="DONATION_TRANSFER">Donation / Inter-Agency Transfer</option>
+                      <option value="CONTROLLED_INCINERATION">Controlled Incineration / Destruction</option>
+                      <option value="SCRAP_DESTRUCTION">Scrap Dismantling</option>
+                      <option value="PROJECT_TRANSFER">Project Site Re-Allocation</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Condemnation Committee Recommendation *
+                  </label>
+                  <textarea
+                    name="committeeRecommendation"
+                    required
+                    defaultValue={record.committeeRecommendation}
+                    rows={2}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter board recommendation rationale..."
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Approval Status
+                    </label>
+                    <select
+                      name="boardApprovalStatus"
+                      defaultValue={record.boardApprovalStatus}
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="COMMITTEE_RECOMMENDED">COMMITTEE_RECOMMENDED</option>
+                      <option value="DIRECTOR_APPROVED">DIRECTOR_APPROVED</option>
+                      <option value="REJECTED_BY_BOARD">REJECTED_BY_BOARD</option>
+                      <option value="EXECUTED_ARCHIVED">EXECUTED_ARCHIVED</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Reserve Price (ETB)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      name="reservePrice"
+                      defaultValue={Number(record.reservePrice || 0)}
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Realized Sale (ETB)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      name="realizedSalePrice"
+                      defaultValue={Number(record.realizedSalePrice || 0)}
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Buyer Name / Firm
+                    </label>
+                    <input
+                      type="text"
+                      name="buyerName"
+                      defaultValue={record.buyerName || ""}
+                      placeholder="e.g. Akaki Steel Rolling"
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Buyer TIN
+                    </label>
+                    <input
+                      type="text"
+                      name="buyerTin"
+                      defaultValue={record.buyerTin || ""}
+                      placeholder="e.g. 0019283741"
+                      className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Disposal Committee Chair
+                    </label>
+                    <input
+                      type="text"
+                      name="committeeChairperson"
+                      defaultValue={record.committeeChairperson || ""}
+                      className="w-full p-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Technical Inspector
+                    </label>
+                    <input
+                      type="text"
+                      name="technicalInspector"
+                      defaultValue={record.technicalInspector || ""}
+                      className="w-full p-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Remarks / Audit Notes
+                  </label>
+                  <textarea
+                    name="remarks"
+                    defaultValue={record.remarks || ""}
+                    rows={2}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                    placeholder="Optional remarks..."
+                  />
+                </div>
+
+                <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+                  >
+                    {isPending ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteDisposalButton({
+  disposalId,
+  disposalNo,
+  itemName,
+  status,
+  isStockDeducted,
+}: {
+  disposalId: string;
+  disposalNo: string;
+  itemName: string;
+  status: string;
+  isStockDeducted?: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const isExecuted = status === "EXECUTED_ARCHIVED" || !!isStockDeducted;
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteDisposalRecord(disposalId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.error || "Failed to delete disposal record.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300 transition-colors"
+        title="Delete Condemnation Record"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800 text-rose-600">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Delete Disposal Record
+                </h3>
+                <p className="text-xs text-gray-500 font-mono">
+                  {disposalNo}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs">
+              {isExecuted ? (
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200">
+                  <p className="font-bold">Deletion Prohibited</p>
+                  <p className="mt-1">
+                    Cannot delete an executed/archived disposal certificate ({status}). Warehouse stock deductions and asset write-offs have already been executed.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-gray-600 dark:text-gray-300">
+                    Are you sure you want to permanently delete this material condemnation & disposal survey?
+                  </p>
+                  <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60 space-y-1">
+                    <p className="font-bold text-gray-800 dark:text-gray-200">{itemName}</p>
+                    <p className="text-gray-500 font-mono text-[11px]">Record: {disposalNo}</p>
+                    <p className="text-gray-500 font-mono text-[11px]">Approval Stage: {status}</p>
+                  </div>
+                  <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+                    This action will be audited in compliance with Ethiopian Public Procurement and Property Administration Agency directives.
+                  </p>
+                </>
+              )}
+
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              {!isExecuted && (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleDelete}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+                >
+                  {isPending ? "Deleting..." : "Confirm Delete"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+

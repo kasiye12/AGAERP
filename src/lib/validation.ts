@@ -668,6 +668,18 @@ export const SubmitMaterialRequestSchema = z.object({
   })).min(1, "At least one material item is required.")),
 });
 
+export const UpdateMaterialRequestSchema = z.object({
+  id: stringNonEmpty("Request ID"),
+  projectId: optionalString,
+  requestType: z.enum(["GENERAL", "MR_EQ", "URGENT", "TRANSFER"]).default("GENERAL"),
+  chassisNo: optionalString,
+  modelNo: optionalString,
+  plateNumber: optionalString,
+  currentSmu: optionalNumberCoerce("Current SMU Reading"),
+  purposeDescription: optionalString,
+  status: optionalString.default("PENDING_PM"),
+});
+
 // -------------------------------------------------------------
 // Domain Schemas: Procurement & Vendors
 // -------------------------------------------------------------
@@ -1687,6 +1699,16 @@ export const ReconcileStockBalanceSchema = z.object({
   remarks: optionalString,
 });
 
+export const UpdateInventoryTransactionSchema = z.object({
+  id: stringNonEmpty("Transaction ID"),
+  quantity: positiveNumberCoerce("Transaction Quantity"),
+  unitPrice: optionalNumberCoerce("Unit Price"),
+  date: optionalDateString("Transaction Date"),
+  remarks: optionalString,
+  projectId: optionalString,
+  status: optionalString.default("APPROVED"),
+});
+
 // -------------------------------------------------------------
 // Domain Schemas: Project Progress, Subcontractors, WBS & Closure
 // -------------------------------------------------------------
@@ -2647,6 +2669,38 @@ export const CreateDisposalRecordSchema = z.object({
   buyerName: optionalString,
   buyerTin: optionalString,
   remarks: optionalString,
+});
+
+export const UpdateDisposalRecordSchema = z.object({
+  id: stringNonEmpty("Disposal Record ID"),
+  conditionReason: optionalString,
+  disposalMethod: optionalString,
+  committeeRecommendation: stringNonEmpty("Disposal Recommendation"),
+  committeeChairperson: optionalString,
+  technicalInspector: optionalString,
+  financeRepresentative: optionalString,
+  internalAuditWitness: optionalString,
+  boardApprovalStatus: optionalString,
+  reservePrice: optionalNumberCoerce("Reserve Price (ETB)", 0).default(0),
+  realizedSalePrice: optionalNumberCoerce("Realized Sale Price (ETB)", 0).default(0),
+  buyerName: optionalString,
+  buyerTin: optionalString,
+  remarks: optionalString,
+});
+
+export const UpdateDeliveryLogSchema = z.object({
+  id: stringNonEmpty("Delivery Log ID"),
+  projectName: optionalString,
+  category: optionalString,
+  itemDescription: stringNonEmpty("Item Description"),
+  unit: stringNonEmpty("Unit"),
+  quantity: positiveNumberCoerce("Delivered Quantity"),
+  fromSource: optionalString,
+  plateNo: optionalString,
+  damagedQty: optionalNumberCoerce("Damaged Quantity", 0).default(0),
+  shortageQty: optionalNumberCoerce("Shortage Quantity", 0).default(0),
+  remarks: optionalString,
+  authorizationTier: optionalString,
 });
 
 // -------------------------------------------------------------

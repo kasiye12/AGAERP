@@ -49,6 +49,9 @@ import {
   TransferMaterialModal,
   ReturnMaterialModal,
   ReconcileStockModal,
+  ViewInventoryTransactionModal,
+  EditInventoryTransactionModal,
+  DeleteInventoryTransactionButton,
 } from "./InventoryModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { StoreVoucherModal, StoreVoucherData } from "@/components/common/StoreVoucherModal";
@@ -1602,14 +1605,26 @@ export function InventoryClientView({
                           {tx.remarks || "-"}
                         </td>
                         <td className="py-3 px-4 text-center">
-                          <button
-                            onClick={() => openVoucherFromTx(tx)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-bold shadow-2xs transition-colors cursor-pointer group whitespace-nowrap"
-                            title="Preview & Print Official Store Voucher (Directive 43/2010)"
-                          >
-                            <FileText className="w-3.5 h-3.5 group-hover:scale-110 transition-transform text-blue-600 dark:text-blue-400" />
-                            <span>View Model {getModelNo(tx.voucherType)}</span>
-                          </button>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <ViewInventoryTransactionModal transaction={tx} />
+                            <EditInventoryTransactionModal transaction={tx} projects={projects} />
+                            <button
+                              onClick={() => openVoucherFromTx(tx)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[10px] font-bold shadow-2xs transition-colors cursor-pointer group whitespace-nowrap"
+                              title="Preview & Print Official Store Voucher (Directive 43/2010)"
+                            >
+                              <FileText className="w-3 h-3 group-hover:scale-110 transition-transform text-blue-600 dark:text-blue-400" />
+                              <span>Model {getModelNo(tx.voucherType)}</span>
+                            </button>
+                            <DeleteInventoryTransactionButton
+                              transactionId={tx.id}
+                              voucherNo={tx.voucherNo}
+                              voucherType={tx.voucherType}
+                              materialName={tx.material.name}
+                              quantity={tx.quantity}
+                              uom={tx.material.uom}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );
