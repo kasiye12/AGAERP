@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   Trash2,
@@ -17,13 +18,19 @@ import {
   Check,
   FileText,
   Briefcase,
+  X,
+  Eye,
+  Edit3,
 } from "lucide-react";
 import {
   initiateClearanceProcess,
+  updateClearanceRecord,
   toggleDepartmentClearance,
   disburseTerminalBenefit,
   deleteClearanceRecord,
 } from "./actions";
+import { formatDeterministicDate } from "@/lib/dateUtils";
+import { formatBirrInWordsEn } from "@/lib/amountInWords";
 import {
   STATUTORY_TERMINATION_TYPES,
   CLEARANCE_DEPARTMENTS,
@@ -591,29 +598,731 @@ export function DisbursePaymentButton({
   );
 }
 
-export function DeleteClearanceButton({ clearanceId }: { clearanceId: string }) {
-  const [loading, setLoading] = useState(false);
+export function ViewClearanceRecordModal({
+  clearance,
+}: {
+  clearance: {
+    id: string;
+    clearanceNo: string;
+    employee: {
+      employeeCode: string;
+      firstName: string;
+      lastName: string;
+      department: string;
+      position: string;
+      basicSalary: any;
+    };
+    terminationDate: Date | string;
+    terminationDateEth?: string | null;
+    terminationType: string;
+    reasonDescription?: string | null;
+    hireDateSnapshot: Date | string;
+    tenureYears: any;
+    tenureMonths: number;
+    dailyWage: any;
+    severanceDays: any;
+    severancePay: any;
+    unusedLeaveDays: any;
+    unusedLeavePayout: any;
+    noticePay: any;
+    grossTerminalBenefit: any;
+    deductions: any;
+    netTerminalPay: any;
+    siteToolsCleared: boolean;
+    siteToolsOfficer?: string | null;
+    storeInventoryCleared: boolean;
+    storeKeeperOfficer?: string | null;
+    fleetTransportCleared: boolean;
+    fleetOfficer?: string | null;
+    financeSettled: boolean;
+    financeOfficer?: string | null;
+    itAccessRevoked: boolean;
+    itOfficer?: string | null;
+    securityPassReturned: boolean;
+    securityOfficer?: string | null;
+    jobSummary?: string | null;
+    conductGrade?: string;
+    certificateNotes?: string | null;
+    status: string;
+    disbursedAt?: Date | string | null;
+    approvedBy?: string | null;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const termDef = STATUTORY_TERMINATION_TYPES[clearance.terminationType];
 
-  const handleDelete = async () => {
-    if (!confirm("Are you sure you want to permanently delete this clearance record?")) return;
-    setLoading(true);
-    try {
-      await deleteClearanceRecord(clearanceId);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
+        title="View 360° Clearance & Terminal Benefit Dossier"
+      >
+        <Eye className="w-4 h-4 text-blue-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Briefcase className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                      Model TC-01 Terminal Clearance Dossier
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase border ${
+                        clearance.status === "TERMINAL_PAY_DISBURSED"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : clearance.status === "DEPARTMENTALLY_CLEARED"
+                          ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300"
+                          : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300"
+                      }`}
+                    >
+                      {clearance.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
+                    Order Ref: {clearance.clearanceNo} • Termination: {formatDeterministicDate(clearance.terminationDate)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Dossier Body */}
+            <div className="mt-4 space-y-4 text-xs">
+              {/* Employee Summary Card */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Separated Staff</span>
+                  <span className="font-bold text-gray-900 dark:text-white mt-0.5 block truncate">
+                    {clearance.employee.firstName} {clearance.employee.lastName}
+                  </span>
+                  <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 block">
+                    {clearance.employee.employeeCode}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Position & Dept</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200 mt-0.5 block truncate">
+                    {clearance.employee.position}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">
+                    {clearance.employee.department}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Tenure Completed</span>
+                  <span className="font-medium text-gray-900 dark:text-white mt-0.5 block">
+                    {Number(clearance.tenureYears)} yrs, {clearance.tenureMonths} mos
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">
+                    Hired: {formatDeterministicDate(clearance.hireDateSnapshot)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Exit Category</span>
+                  <span className="font-semibold text-gray-900 dark:text-white mt-0.5 block truncate">
+                    {termDef?.nameEn || clearance.terminationType}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">
+                    {termDef?.statutoryBasis || "Proc. No. 1156/2019"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Statutory Severance & Terminal Pay Breakdown */}
+              <div className="p-3.5 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200 dark:border-emerald-800/50 space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 block">
+                  Statutory Severance & Terminal Compensation (Labour Proclamation 1156/2019 Art. 39–40)
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-center">
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-emerald-200 dark:border-emerald-800/40">
+                    <span className="text-[10px] text-slate-500 block">Severance Pay</span>
+                    <span className="font-bold text-slate-900 dark:text-white text-xs mt-0.5 block">
+                      {Number(clearance.severancePay).toLocaleString()} ETB
+                    </span>
+                    <span className="text-[9px] text-slate-400 block">{Number(clearance.severanceDays)} days</span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-emerald-200 dark:border-emerald-800/40">
+                    <span className="text-[10px] text-slate-500 block">Unused Leave Pay</span>
+                    <span className="font-bold text-slate-900 dark:text-white text-xs mt-0.5 block">
+                      {Number(clearance.unusedLeavePayout).toLocaleString()} ETB
+                    </span>
+                    <span className="text-[9px] text-slate-400 block">{Number(clearance.unusedLeaveDays)} days</span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-emerald-200 dark:border-emerald-800/40">
+                    <span className="text-[10px] text-slate-500 block">Notice in Lieu</span>
+                    <span className="font-bold text-slate-900 dark:text-white text-xs mt-0.5 block">
+                      {Number(clearance.noticePay).toLocaleString()} ETB
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-rose-200 dark:border-rose-800/40">
+                    <span className="text-[10px] text-rose-600 block">Deductions</span>
+                    <span className="font-bold text-rose-700 dark:text-rose-400 text-xs mt-0.5 block">
+                      -{Number(clearance.deductions).toLocaleString()} ETB
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3 bg-white dark:bg-slate-800/90 rounded-xl border border-emerald-300 dark:border-emerald-700 text-center space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                    Net Terminal Compensation Certified
+                  </span>
+                  <div className="text-xl font-black text-emerald-700 dark:text-emerald-300 font-mono">
+                    {Number(clearance.netTerminalPay).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </div>
+                  <p className="text-[10px] text-emerald-800 dark:text-emerald-400 italic">
+                    {formatBirrInWordsEn(Number(clearance.netTerminalPay))}
+                  </p>
+                </div>
+              </div>
+
+              {/* 6-Department Sign-off Matrix */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                  6-Department Handover & Property Clearance Checklist
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-semibold block">Site Tools</span>
+                      <span className="text-[9px] text-slate-400 block">{clearance.siteToolsOfficer || "Pending"}</span>
+                    </div>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${clearance.siteToolsCleared ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                      {clearance.siteToolsCleared ? "Cleared" : "Pending"}
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-semibold block">Store / Inventory</span>
+                      <span className="text-[9px] text-slate-400 block">{clearance.storeKeeperOfficer || "Pending"}</span>
+                    </div>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${clearance.storeInventoryCleared ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                      {clearance.storeInventoryCleared ? "Cleared" : "Pending"}
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-semibold block">Fleet & Fuel</span>
+                      <span className="text-[9px] text-slate-400 block">{clearance.fleetOfficer || "Pending"}</span>
+                    </div>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${clearance.fleetTransportCleared ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                      {clearance.fleetTransportCleared ? "Cleared" : "Pending"}
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-semibold block">Finance & Advances</span>
+                      <span className="text-[9px] text-slate-400 block">{clearance.financeOfficer || "Pending"}</span>
+                    </div>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${clearance.financeSettled ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                      {clearance.financeSettled ? "Cleared" : "Pending"}
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-semibold block">IT & Digital Access</span>
+                      <span className="text-[9px] text-slate-400 block">{clearance.itOfficer || "Pending"}</span>
+                    </div>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${clearance.itAccessRevoked ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                      {clearance.itAccessRevoked ? "Cleared" : "Pending"}
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-semibold block">Security ID Pass</span>
+                      <span className="text-[9px] text-slate-400 block">{clearance.securityOfficer || "Pending"}</span>
+                    </div>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${clearance.securityPassReturned ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                      {clearance.securityPassReturned ? "Cleared" : "Pending"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Service & Conduct Details */}
+              {(clearance.jobSummary || clearance.conductGrade) && (
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1">
+                  <div className="flex justify-between items-center text-[10px] text-slate-500">
+                    <span className="font-bold uppercase tracking-wider">Service Assessment</span>
+                    <span>Conduct Grade: <strong>{clearance.conductGrade || "EXCELLENT"}</strong></span>
+                  </div>
+                  {clearance.jobSummary && (
+                    <p className="text-slate-700 dark:text-slate-300 italic">{clearance.jobSummary}</p>
+                  )}
+                  {clearance.certificateNotes && (
+                    <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700">
+                      Notes: {clearance.certificateNotes}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {clearance.disbursedAt && (
+                <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-emerald-800 dark:text-emerald-300 text-[11px] flex justify-between items-center">
+                  <span>Disbursed on: {formatDeterministicDate(clearance.disbursedAt)}</span>
+                  <span>Approved by: {clearance.approvedBy || "Finance Controller"}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex justify-end pt-4 mt-5 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 transition"
+              >
+                Close Dossier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditClearanceRecordModal({
+  clearance,
+}: {
+  clearance: {
+    id: string;
+    clearanceNo: string;
+    employee: {
+      firstName: string;
+      lastName: string;
+      employeeCode: string;
+      basicSalary: any;
+    };
+    hireDateSnapshot: Date | string;
+    terminationDate: Date | string;
+    terminationType: string;
+    reasonDescription?: string | null;
+    unusedLeaveDays: any;
+    deductions: any;
+    jobSummary?: string | null;
+    conductGrade?: string;
+    certificateNotes?: string | null;
+    status: string;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const formattedTermDate = typeof clearance.terminationDate === "string"
+    ? clearance.terminationDate.slice(0, 10)
+    : new Date(clearance.terminationDate).toISOString().slice(0, 10);
+
+  const [terminationDate, setTerminationDate] = useState(formattedTermDate);
+  const [terminationType, setTerminationType] = useState(clearance.terminationType);
+  const [reasonDescription, setReasonDescription] = useState(clearance.reasonDescription || "");
+  const [unusedLeaveDays, setUnusedLeaveDays] = useState<number | string>(Number(clearance.unusedLeaveDays) || 0);
+  const [noticeDays, setNoticeDays] = useState<number | string>(0);
+  const [deductions, setDeductions] = useState<number | string>(Number(clearance.deductions) || 0);
+  const [jobSummary, setJobSummary] = useState(clearance.jobSummary || "");
+  const [conductGrade, setConductGrade] = useState(clearance.conductGrade || "EXCELLENT");
+  const [certificateNotes, setCertificateNotes] = useState(clearance.certificateNotes || "");
+
+  const liveCalc = useMemo(() => {
+    return calculateStatutorySeverance(
+      Number(clearance.employee.basicSalary),
+      new Date(clearance.hireDateSnapshot),
+      new Date(terminationDate || new Date()),
+      terminationType,
+      {
+        unusedLeaveDays: Number(unusedLeaveDays) || 0,
+        noticeDays: Number(noticeDays) || 0,
+        deductions: Number(deductions) || 0,
+      }
+    );
+  }, [clearance.employee.basicSalary, clearance.hireDateSnapshot, terminationDate, terminationType, unusedLeaveDays, noticeDays, deductions]);
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+
+    const formData = new FormData();
+    formData.append("id", clearance.id);
+    formData.append("terminationDate", terminationDate);
+    formData.append("terminationType", terminationType);
+    if (reasonDescription) formData.append("reasonDescription", reasonDescription);
+    formData.append("unusedLeaveDays", String(unusedLeaveDays));
+    formData.append("noticeDays", String(noticeDays));
+    formData.append("deductions", String(deductions));
+    if (jobSummary) formData.append("jobSummary", jobSummary);
+    formData.append("conductGrade", conductGrade);
+    if (certificateNotes) formData.append("certificateNotes", certificateNotes);
+
+    startTransition(async () => {
+      const res = await updateClearanceRecord(formData);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to update clearance record.");
+      }
+    });
   };
 
   return (
-    <button
-      onClick={handleDelete}
-      disabled={loading}
-      className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-      title="Delete Record"
-    >
-      <Trash2 className="w-4 h-4" />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-lg transition-colors cursor-pointer"
+        title="Edit Clearance Order"
+      >
+        <Edit3 className="w-4 h-4 text-amber-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Edit Clearance Order
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                    Ref: {clearance.clearanceNo} • {clearance.employee.firstName} {clearance.employee.lastName} ({clearance.employee.employeeCode})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Termination / Exit Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={terminationDate}
+                    onChange={(e) => setTerminationDate(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Termination Exit Category *
+                  </label>
+                  <select
+                    value={terminationType}
+                    onChange={(e) => setTerminationType(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  >
+                    {Object.entries(STATUTORY_TERMINATION_TYPES).map(([key, def]) => (
+                      <option key={key} value={key}>
+                        {def.nameEn} ({def.statutoryBasis})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Reason / Background Particulars
+                </label>
+                <input
+                  type="text"
+                  value={reasonDescription}
+                  onChange={(e) => setReasonDescription(e.target.value)}
+                  placeholder="e.g. End of fixed-term construction project contract"
+                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              {/* Financial Inputs */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Unused Leave (Days)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={unusedLeaveDays}
+                    onChange={(e) => setUnusedLeaveDays(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Notice In Lieu (Days)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={noticeDays}
+                    onChange={(e) => setNoticeDays(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Liabilities / Deductions (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={deductions}
+                    onChange={(e) => setDeductions(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Live Terminal Benefit Calculation */}
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800 flex justify-between items-center font-mono">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300 block">
+                    Calculated Net Terminal Payout
+                  </span>
+                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                    Severance: {liveCalc.severancePay.toLocaleString()} ETB ({liveCalc.severanceDays}d)
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-base font-black text-emerald-700 dark:text-emerald-300 block">
+                    {liveCalc.netTerminalPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                  <span className="text-[10px] text-emerald-600 block">
+                    Tenure: {liveCalc.tenureYears}y, {liveCalc.tenureMonths}m
+                  </span>
+                </div>
+              </div>
+
+              {/* Conduct & Notes */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Conduct Grade
+                  </label>
+                  <select
+                    value={conductGrade}
+                    onChange={(e) => setConductGrade(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  >
+                    <option value="EXCELLENT">EXCELLENT (በጣም ጥሩ / ምስጉን)</option>
+                    <option value="VERY_GOOD">VERY GOOD (በጣም ጥሩ)</option>
+                    <option value="GOOD">GOOD (ጥሩ)</option>
+                    <option value="SATISFACTORY">SATISFACTORY (አጥጋቢ)</option>
+                    <option value="UNSATISFACTORY">UNSATISFACTORY (ዝቅተኛ)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Certificate Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={certificateNotes}
+                    onChange={(e) => setCertificateNotes(e.target.value)}
+                    placeholder="Optional certificate remarks..."
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Job Summary
+                </label>
+                <textarea
+                  rows={2}
+                  value={jobSummary}
+                  onChange={(e) => setJobSummary(e.target.value)}
+                  placeholder="Summary of employee's role and contributions..."
+                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              {error && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50"
+                >
+                  {isPending ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteClearanceButton({
+  clearanceId,
+  clearanceNo,
+  employeeName,
+  terminationType,
+  netTerminalPay,
+}: {
+  clearanceId: string;
+  clearanceNo?: string;
+  employeeName?: string;
+  terminationType?: string;
+  netTerminalPay?: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteClearanceRecord(clearanceId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete clearance record.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        disabled={isPending}
+        className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+        title="Delete Record"
+      >
+        <Trash2 className="w-4 h-4 text-rose-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Delete Clearance Record
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                  Ref: {clearanceNo || clearanceId.slice(0, 8)}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs text-gray-600 dark:text-gray-300">
+              <p>Are you sure you want to permanently delete this terminal clearance record?</p>
+
+              {(employeeName || terminationType || netTerminalPay !== undefined) && (
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1">
+                  {employeeName && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Employee:</span>
+                      <span className="font-bold text-gray-900 dark:text-white">{employeeName}</span>
+                    </div>
+                  )}
+                  {terminationType && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Exit Type:</span>
+                      <span className="font-semibold text-rose-600">{terminationType}</span>
+                    </div>
+                  )}
+                  {netTerminalPay !== undefined && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Net Terminal Pay:</span>
+                      <span className="font-mono font-bold text-emerald-600">{netTerminalPay.toLocaleString()} ETB</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {error && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
+
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                Deleting this record will restore the employee&apos;s status to <strong>ACTIVE</strong> if no other clearance records exist. This action will be recorded in the audit log.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50"
+              >
+                Keep Record
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Confirm Deletion"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

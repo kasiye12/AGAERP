@@ -32,6 +32,8 @@ import {
   BatchApproveModal,
   BatchDisburseModal,
   BatchRevertModal,
+  ViewPayrollRecordModal,
+  DeletePayrollRecordButton,
 } from "./PayrollModals";
 import { updatePayrollStatus, PayrollBatchStatus } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
@@ -937,6 +939,12 @@ export default function PayrollClientView({
                         </td>
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
+                            <ViewPayrollRecordModal
+                              record={pr}
+                              month={month}
+                              year={year}
+                            />
+
                             <EditPayrollRecordModal
                               record={{
                                 id: pr.id,
@@ -959,6 +967,14 @@ export default function PayrollClientView({
                               <Printer className="w-3 h-3" />
                               Slip
                             </Link>
+
+                            <DeletePayrollRecordButton
+                              recordId={pr.id}
+                              employeeName={pr.employeeName}
+                              employeeCode={pr.employeeCode}
+                              netPay={pr.netPay}
+                              status={pr.status}
+                            />
 
                             {pr.status === "DRAFT" && (
                               <button

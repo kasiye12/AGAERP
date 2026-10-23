@@ -34,6 +34,8 @@ import {
   RecordHearingModal,
   StatusActionModal,
   DeleteDisciplinaryButton,
+  ViewDisciplinaryRecordModal,
+  EditDisciplinaryRecordModal,
 } from "./DisciplineModals";
 
 interface DisciplinaryRecordItem {
@@ -427,20 +429,33 @@ export function DisciplineClientView({
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <ViewDisciplinaryRecordModal record={rec} />
+
+                              <EditDisciplinaryRecordModal record={rec} />
+
                               <button
                                 onClick={() => openCertificateModal(rec)}
-                                className="px-2.5 py-1 text-xs font-semibold bg-red-50 hover:bg-red-100 dark:bg-red-950/60 dark:hover:bg-red-900/80 text-red-700 dark:text-red-300 rounded border border-red-200 dark:border-red-800 flex items-center gap-1"
+                                className="px-2.5 py-1 text-xs font-semibold bg-red-50 hover:bg-red-100 dark:bg-red-950/60 dark:hover:bg-red-900/80 text-red-700 dark:text-red-300 rounded border border-red-200 dark:border-red-800 flex items-center gap-1 cursor-pointer"
+                                title="Open Model DC-01 Certificate"
                               >
                                 <Printer className="w-3.5 h-3.5" />
                                 <span>Model DC-01</span>
                               </button>
+
                               <StatusActionModal
                                 recordId={rec.id}
                                 currentStatus={rec.status}
                                 recordNo={rec.recordNo}
                               />
-                              <DeleteDisciplinaryButton recordId={rec.id} />
+
+                              <DeleteDisciplinaryButton
+                                recordId={rec.id}
+                                recordNo={rec.recordNo}
+                                employeeName={`${rec.employee.firstName} ${rec.employee.lastName}`}
+                                offenseCategory={rec.offenseCategory}
+                                sanctionType={rec.sanctionType}
+                              />
                             </div>
                           </td>
                         </tr>

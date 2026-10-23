@@ -35,6 +35,8 @@ import {
   InitiateClearanceModal,
   DepartmentChecklistModal,
   DisbursePaymentButton,
+  ViewClearanceRecordModal,
+  EditClearanceRecordModal,
   DeleteClearanceButton,
 } from "./ClearanceModals";
 
@@ -477,9 +479,14 @@ export function ClearanceClientView({
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="flex items-center justify-end gap-1.5">
+                              <ViewClearanceRecordModal clearance={rec} />
+                              {rec.status !== "TERMINAL_PAY_DISBURSED" && (
+                                <EditClearanceRecordModal clearance={rec} />
+                              )}
                               <button
                                 onClick={() => openCertificateModal(rec)}
-                                className="px-2.5 py-1 text-xs font-semibold bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/80 text-blue-700 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-800 flex items-center gap-1"
+                                className="px-2.5 py-1 text-xs font-semibold bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/80 text-blue-700 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-800 flex items-center gap-1 cursor-pointer"
+                                title="Print / Export Model TC-01 Certificate of Service"
                               >
                                 <Printer className="w-3.5 h-3.5" />
                                 <span>Model TC-01</span>
@@ -510,7 +517,13 @@ export function ClearanceClientView({
                                   amount={Number(rec.netTerminalPay)}
                                 />
                               )}
-                              <DeleteClearanceButton clearanceId={rec.id} />
+                              <DeleteClearanceButton
+                                clearanceId={rec.id}
+                                clearanceNo={rec.clearanceNo}
+                                employeeName={`${rec.employee.firstName} ${rec.employee.lastName}`}
+                                terminationType={rec.terminationType}
+                                netTerminalPay={Number(rec.netTerminalPay)}
+                              />
                             </div>
                           </td>
                         </tr>

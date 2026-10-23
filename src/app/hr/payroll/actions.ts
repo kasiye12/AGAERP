@@ -449,3 +449,61 @@ export async function batchUpdatePayrollStatus(
     return { success: false, message: error.message || "Failed to update records." };
   }
 }
+
+export async function deletePayrollRecord(id: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to delete payroll records." };
+    }
+
+    if (!id || typeof id !== "string" || !id.trim()) {
+      return { success: false, message: "Valid payroll record ID is required." };
+    }
+
+    const record = await prisma.payrollRecord.findUnique({
+      where: { id: id.trim() },
+      include: { employee: true },
+    });
+
+    if (!record) {
+      return { success: false, message: "Payroll record not found." };
+    }
+
+    if (record.status === "PAID") {
+      return {
+        success: false,
+        message: "Cannot delete a disbursed (PAID) payroll record with posted General Ledger journal transactions.",
+      };
+    }
+
+    await prisma.payrollRecord.delete({
+      where: { id: id.trim() },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_PAYROLL_RECORD",
+        entity: "PayrollRecord",
+        entityId: id,
+        changes: {
+          employeeCode: record.employee.employeeCode,
+          employeeName: `${record.employee.firstName} ${record.employee.lastName}`,
+          month: record.month,
+          year: record.year,
+          netPay: record.netPay,
+          status: record.status,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    return {
+      success: true,
+      message: `Payroll record for ${record.employee.firstName} ${record.employee.lastName} deleted successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error deleting payroll record:", error);
+    return { success: false, message: error.message || "Failed to delete payroll record." };
+  }
+}

@@ -17,6 +17,7 @@ import {
   SubmitLeaveRequestSchema,
   ReviewLeaveRequestSchema,
   SuspendAnnualLeaveSchema,
+  UpdateLeaveRequestSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 
@@ -457,6 +458,158 @@ export async function calculateTerminationLeavePayoutAction(
   } catch (error: any) {
     console.error("Error calculating termination payout:", error);
     return { success: false, message: error.message || "Failed to calculate termination payout." };
+  }
+}
+
+export async function updateLeaveRequest(
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_LEAVE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const vResult = validateFormData(UpdateLeaveRequestSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const {
+      id,
+      leaveType,
+      startDate: startDateStr,
+      endDate: endDateStr,
+      reason,
+      medicalCertNo,
+      hospitalName,
+    } = vResult.data;
+
+    const existing = await prisma.leaveRequest.findUnique({
+      where: { id },
+      include: {
+        employee: {
+          include: {
+            leaveRequests: {
+              where: { status: "APPROVED", id: { not: id } },
+            },
+          },
+        },
+      },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Leave request not found." };
+    }
+
+    if (existing.status === "APPROVED") {
+      return {
+        success: false,
+        message: "Cannot edit an approved leave certificate. Contact HR Admin to cancel or review.",
+      };
+    }
+
+    const startDate = new Date(startDateStr);
+    const endDate = new Date(endDateStr);
+    const employee = existing.employee;
+
+    // Recalculate prior days
+    const oneYearAgo = new Date();
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    let priorSickDays = 0;
+    let priorAnnualDays = 0;
+
+    employee.leaveRequests.forEach((req) => {
+      const s = new Date(req.startDate);
+      const e = new Date(req.endDate);
+      const days = Math.ceil((e.getTime() - s.getTime()) / (1000 * 3600 * 24)) + 1;
+      if (req.leaveType === "SICK" && e >= oneYearAgo) {
+        priorSickDays += days;
+      }
+      if (req.leaveType === "ANNUAL") {
+        priorAnnualDays += days;
+      }
+    });
+
+    const tenure = calculateAnnualLeaveEntitlement(employee.hireDate, startDate);
+    const annualBalanceRemaining = Math.max(0, tenure.statutoryDays - priorAnnualDays);
+
+    const validation = validateLeaveApplication(
+      {
+        id: employee.id,
+        gender: employee.gender,
+        hireDate: employee.hireDate,
+        basicSalary: Number(employee.basicSalary),
+      },
+      leaveType,
+      startDate,
+      endDate,
+      {
+        medicalCertNo,
+        hospitalName,
+        priorSickDaysInLast12Months: priorSickDays,
+        annualLeaveBalanceRemaining: annualBalanceRemaining,
+      }
+    );
+
+    if (!validation.isValid) {
+      return {
+        success: false,
+        message: validation.errors.join(" "),
+      };
+    }
+
+    const category = LEAVE_REGULATIONS_PROCLAMATION_1156[leaveType];
+    let payTierBreakdown: string | null = null;
+    if (leaveType === "SICK") {
+      const sickTiers = calculateSickLeavePayTiers(priorSickDays, validation.durationDays, Number(employee.basicSalary));
+      payTierBreakdown = sickTiers.explanation;
+    } else {
+      payTierBreakdown = `${category?.payPercentage || 100}% Statutory Remuneration`;
+    }
+
+    await prisma.leaveRequest.update({
+      where: { id },
+      data: {
+        leaveType,
+        startDate,
+        endDate,
+        reason,
+        medicalCertNo,
+        hospitalName,
+        payTierBreakdown,
+        statutoryArticle: category?.legalArticle || "Labour Proclamation No. 1156/2019",
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_LEAVE_REQUEST",
+        entity: "LeaveRequest",
+        entityId: id,
+        changes: {
+          certificateNo: existing.certificateNo,
+          leaveType,
+          startDate: startDateStr,
+          endDate: endDateStr,
+          reason,
+          medicalCertNo,
+          hospitalName,
+          payTierBreakdown,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/leave");
+    safeRevalidate("/hr");
+    safeRevalidate(`/hr/employee/${existing.employeeId}`);
+    return {
+      success: true,
+      message: `Leave request (${existing.certificateNo}) updated successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error updating leave request:", error);
+    return { success: false, message: error.message || "Failed to update leave request." };
   }
 }
 

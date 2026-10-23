@@ -7,7 +7,7 @@ import {
   calculateRegularHourlyRate,
   generateTimesheetNumber,
 } from "@/lib/statutoryOvertime";
-import { validateFormData, RecordMonthlyTimesheetSchema } from "@/lib/validation";
+import { validateFormData, RecordMonthlyTimesheetSchema, UpdateTimesheetSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
@@ -318,6 +318,131 @@ export async function syncTimesheetToMonthlyPayroll(
   }
 }
 
+export async function updateTimesheet(
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const vResult = validateFormData(UpdateTimesheetSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const {
+      id,
+      scheduledDays,
+      daysPresent,
+      daysOnLeave,
+      daysAbsent,
+      regularHours,
+      dayOtHours,
+      nightOtHours,
+      restDayOtHours,
+      holidayOtHours,
+      workLocation,
+      dutyDescription,
+      timekeeperName,
+      supervisorName,
+      remarks,
+    } = vResult.data;
+
+    const existing = await prisma.timeSheet.findUnique({
+      where: { id },
+      include: { employee: true },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Timesheet not found." };
+    }
+
+    if (existing.syncedToPayroll) {
+      const payroll = await prisma.payrollRecord.findUnique({
+        where: {
+          employeeId_month_year: {
+            employeeId: existing.employeeId,
+            month: existing.month,
+            year: existing.year,
+          },
+        },
+      });
+      if (payroll && payroll.status === "PAID") {
+        return {
+          success: false,
+          message: "Cannot modify timesheet because payroll for this period has already been disbursed (PAID).",
+        };
+      }
+    }
+
+    const basicSalary = Number(existing.employee.basicSalary);
+    const overtimeCalc = calculateStatutoryOvertime(basicSalary, {
+      dayOtHours,
+      nightOtHours,
+      restDayOtHours,
+      holidayOtHours,
+    });
+
+    await prisma.timeSheet.update({
+      where: { id },
+      data: {
+        scheduledDays,
+        daysPresent,
+        daysOnLeave,
+        daysAbsent,
+        regularHours,
+        dayOtHours,
+        nightOtHours,
+        restDayOtHours,
+        holidayOtHours,
+        totalOtHours: overtimeCalc.totalRawOtHours,
+        hourlyRate: overtimeCalc.hourlyRate,
+        dayOtPay: overtimeCalc.tiers.day.totalPay,
+        nightOtPay: overtimeCalc.tiers.night.totalPay,
+        restDayOtPay: overtimeCalc.tiers.restDay.totalPay,
+        holidayOtPay: overtimeCalc.tiers.holiday.totalPay,
+        grossOtPay: overtimeCalc.grossOtPay,
+        workLocation: workLocation !== undefined ? workLocation : existing.workLocation,
+        dutyDescription: dutyDescription !== undefined ? dutyDescription : existing.dutyDescription,
+        timekeeperName: timekeeperName !== undefined ? timekeeperName : existing.timekeeperName,
+        supervisorName: supervisorName !== undefined ? supervisorName : existing.supervisorName,
+        remarks: remarks !== undefined ? remarks : existing.remarks,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_TIMESHEET",
+        entity: "TimeSheet",
+        entityId: id,
+        changes: {
+          timesheetNo: existing.timesheetNo,
+          employee: `${existing.employee.firstName} ${existing.employee.lastName}`,
+          periodName: existing.periodName,
+          regularHours,
+          totalOtHours: overtimeCalc.totalRawOtHours,
+          grossOtPay: overtimeCalc.grossOtPay,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/timesheet");
+    safeRevalidate("/hr");
+    safeRevalidate("/hr/payroll");
+    safeRevalidate(`/hr/employee/${existing.employeeId}`);
+
+    return {
+      success: true,
+      message: `Timesheet ${existing.timesheetNo} updated successfully (+${overtimeCalc.grossOtPay.toLocaleString()} ETB OT).`,
+    };
+  } catch (error: any) {
+    console.error("Error updating timesheet:", error);
+    return { success: false, message: error.message || "Failed to update timesheet." };
+  }
+}
+
 export async function deleteTimesheet(
   timesheetId: string
 ): Promise<{ success: boolean; message?: string }> {
@@ -340,6 +465,24 @@ export async function deleteTimesheet(
       return { success: false, message: "Timesheet not found." };
     }
 
+    if (timesheet.syncedToPayroll) {
+      const payroll = await prisma.payrollRecord.findUnique({
+        where: {
+          employeeId_month_year: {
+            employeeId: timesheet.employeeId,
+            month: timesheet.month,
+            year: timesheet.year,
+          },
+        },
+      });
+      if (payroll && payroll.status === "PAID") {
+        return {
+          success: false,
+          message: "Cannot delete timesheet: payroll for this period has already been disbursed (PAID).",
+        };
+      }
+    }
+
     await prisma.timeSheet.delete({
       where: { id: timesheetId },
     });
@@ -359,9 +502,10 @@ export async function deleteTimesheet(
     });
 
     safeRevalidate("/hr/timesheet");
+    safeRevalidate("/hr/payroll");
     safeRevalidate(`/hr/employee/${timesheet.employeeId}`);
 
-    return { success: true, message: "Timesheet deleted successfully." };
+    return { success: true, message: `Timesheet ${timesheet.timesheetNo} deleted successfully.` };
   } catch (error: any) {
     console.error("Error deleting timesheet:", error);
     return { success: false, message: error.message || "Failed to delete timesheet." };

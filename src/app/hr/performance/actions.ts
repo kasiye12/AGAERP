@@ -7,7 +7,7 @@ import {
   calculateMeritCompensation,
   generateAppraisalNumber,
 } from "@/lib/performanceAppraisal";
-import { validateFormData, CreatePerformanceAppraisalSchema } from "@/lib/validation";
+import { validateFormData, CreatePerformanceAppraisalSchema, UpdatePerformanceAppraisalSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 
 function safeRevalidate(path: string) {
@@ -138,6 +138,121 @@ export async function createPerformanceAppraisal(
   } catch (error: any) {
     console.error("Error creating performance appraisal:", error);
     return { success: false, message: error.message || "Failed to create performance appraisal." };
+  }
+}
+
+export async function updatePerformanceAppraisal(
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const vResult = validateFormData(UpdatePerformanceAppraisalSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const {
+      id,
+      reviewPeriod,
+      cycleType,
+      qualityScore,
+      timelinessScore,
+      safetyScore,
+      leadershipScore,
+      resourceScore,
+      feedback,
+      strengths,
+      improvements,
+      recommendedAction,
+      incrementPercent: customIncrement,
+      bonusAmount: customBonus,
+      proposedGrade,
+      evaluatorName,
+      evaluatorTitle,
+    } = vResult.data;
+
+    const existing = await prisma.performanceReview.findUnique({
+      where: { id },
+      include: { employee: true },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Appraisal not found." };
+    }
+
+    // Weighted Score Calculation
+    const scoring = calculateWeightedAppraisalScore({
+      qualityScore,
+      timelinessScore,
+      safetyScore,
+      leadershipScore,
+      resourceScore,
+    });
+
+    const merit = calculateMeritCompensation(
+      Number(existing.employee.basicSalary),
+      scoring.overallScore,
+      customIncrement !== null ? customIncrement : undefined,
+      customBonus !== null ? customBonus : undefined
+    );
+
+    await prisma.performanceReview.update({
+      where: { id },
+      data: {
+        reviewPeriod,
+        cycleType,
+        score: scoring.overallScore,
+        overallRating: scoring.ratingBracket.rating,
+        qualityScore,
+        timelinessScore,
+        safetyScore,
+        leadershipScore,
+        resourceScore,
+        feedback,
+        strengths: strengths || null,
+        improvements: improvements || null,
+        recommendedAction,
+        incrementPercent: merit.incrementPercent,
+        bonusAmount: merit.bonusAmount,
+        proposedGrade: proposedGrade || null,
+        evaluatorName: evaluatorName || existing.evaluatorName,
+        evaluatorTitle: evaluatorTitle || existing.evaluatorTitle,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_PERFORMANCE_APPRAISAL",
+        entity: "PerformanceReview",
+        entityId: id,
+        changes: {
+          appraisalNo: existing.appraisalNo,
+          employee: `${existing.employee.firstName} ${existing.employee.lastName}`,
+          reviewPeriod,
+          score: scoring.overallScore,
+          rating: scoring.ratingBracket.labelEn,
+          recommendedAction,
+          incrementPercent: merit.incrementPercent,
+          bonusAmount: merit.bonusAmount,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/performance");
+    safeRevalidate("/hr");
+    safeRevalidate(`/hr/employee/${existing.employeeId}`);
+
+    return {
+      success: true,
+      message: `Performance appraisal (${existing.appraisalNo}) updated successfully with score ${scoring.overallScore}/5.0 (${scoring.ratingBracket.labelEn}).`,
+    };
+  } catch (error: any) {
+    console.error("Error updating performance appraisal:", error);
+    return { success: false, message: error.message || "Failed to update appraisal." };
   }
 }
 

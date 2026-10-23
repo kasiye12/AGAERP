@@ -38,6 +38,9 @@ import {
   SuspendAnnualLeaveModal,
   TerminationPayoutModal,
   EmployeeOption,
+  ViewLeaveRequestModal,
+  EditLeaveRequestModal,
+  DeleteLeaveRequestButton,
 } from "./LeaveModals";
 import { LeaveRequestCertificateModal, LeaveCertificateData } from "@/components/common/LeaveRequestCertificateModal";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
@@ -568,6 +571,9 @@ export default function LeaveClientView({
 
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            {/* Universal 360 View Dossier */}
+                            <ViewLeaveRequestModal leave={leave} />
+
                             {/* Certificate (Model LR-01) Preview Button */}
                             <button
                               onClick={() => handleOpenCertificate(leave)}
@@ -593,29 +599,38 @@ export default function LeaveClientView({
 
                             {/* Review Action for PENDING */}
                             {leave.status === "PENDING" && (
-                              <>
-                                <ReviewLeaveModal
-                                  leave={{
-                                    id: leave.id,
-                                    certificateNo: leave.certificateNo,
-                                    employeeName: leave.employeeName,
-                                    employeeCode: leave.employeeCode,
-                                    department: leave.department,
-                                    leaveType: leave.leaveType,
-                                    startDate: leave.startDate,
-                                    endDate: leave.endDate,
-                                    durationDays: leave.durationDays,
-                                    reason: leave.reason,
-                                    medicalCertNo: leave.medicalCertNo,
-                                    hospitalName: leave.hospitalName,
-                                    payTierBreakdown: leave.payTierBreakdown,
-                                  }}
-                                />
-                                <CancelLeaveButton
-                                  leaveId={leave.id}
-                                  employeeName={leave.employeeName}
-                                />
-                              </>
+                              <ReviewLeaveModal
+                                leave={{
+                                  id: leave.id,
+                                  certificateNo: leave.certificateNo,
+                                  employeeName: leave.employeeName,
+                                  employeeCode: leave.employeeCode,
+                                  department: leave.department,
+                                  leaveType: leave.leaveType,
+                                  startDate: leave.startDate,
+                                  endDate: leave.endDate,
+                                  durationDays: leave.durationDays,
+                                  reason: leave.reason,
+                                  medicalCertNo: leave.medicalCertNo,
+                                  hospitalName: leave.hospitalName,
+                                  payTierBreakdown: leave.payTierBreakdown,
+                                }}
+                              />
+                            )}
+
+                            {/* Edit Action for non-approved leaves */}
+                            {leave.status !== "APPROVED" && (
+                              <EditLeaveRequestModal leave={leave} />
+                            )}
+
+                            {/* Delete/Cancel Action for non-approved leaves */}
+                            {leave.status !== "APPROVED" && (
+                              <DeleteLeaveRequestButton
+                                leaveId={leave.id}
+                                employeeName={leave.employeeName}
+                                certificateNo={leave.certificateNo}
+                                leaveType={leave.leaveType}
+                              />
                             )}
 
                             {/* Official Amharic Approval Letter Link */}

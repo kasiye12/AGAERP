@@ -30,6 +30,8 @@ import {
   NewAppraisalModal,
   EmployeeFeedbackModal,
   DeleteAppraisalButton,
+  ViewPerformanceAppraisalModal,
+  EditPerformanceAppraisalModal,
   PerformanceEmployeeOption,
 } from "./PerformanceModals";
 import {
@@ -521,7 +523,11 @@ export default function PerformanceClientView({
 
                           {/* Actions */}
                           <td className="py-3 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <ViewPerformanceAppraisalModal review={r} />
+
+                              <EditPerformanceAppraisalModal review={r} />
+
                               <button
                                 onClick={() => handleOpenCertificate(r)}
                                 title="Open Model PR-01 Certificate"
@@ -541,6 +547,9 @@ export default function PerformanceClientView({
                               <DeleteAppraisalButton
                                 reviewId={r.id}
                                 appraisalNo={r.appraisalNo}
+                                employeeName={r.employeeName}
+                                reviewPeriod={r.reviewPeriod}
+                                score={r.score}
                               />
                             </div>
                           </td>

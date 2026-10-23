@@ -12,6 +12,7 @@ import {
   validateInput,
   validateFormData,
   InitiateClearanceSchema,
+  UpdateClearanceSchema,
   ToggleDepartmentClearanceSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
@@ -134,6 +135,115 @@ export async function initiateClearanceProcess(
   } catch (error: any) {
     console.error("Error initiating clearance:", error);
     return { success: false, message: error.message || "Failed to initiate clearance order." };
+  }
+}
+
+export async function updateClearanceRecord(
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const vResult = validateFormData(UpdateClearanceSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const {
+      id,
+      terminationDate: terminationDateStr,
+      terminationType,
+      reasonDescription,
+      unusedLeaveDays,
+      noticeDays,
+      deductions,
+      jobSummary,
+      conductGrade,
+      certificateNotes,
+    } = vResult.data;
+
+    const existing = await prisma.clearanceRecord.findUnique({
+      where: { id },
+      include: { employee: true },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Clearance record not found." };
+    }
+
+    if (existing.status === "TERMINAL_PAY_DISBURSED") {
+      return { success: false, message: "Cannot edit a clearance record after terminal benefits have been disbursed." };
+    }
+
+    const terminationDate = new Date(terminationDateStr);
+    const terminationDateEth = formatEthiopianDate(terminationDate);
+    const hireDate = new Date(existing.hireDateSnapshot || existing.employee.hireDate);
+    const basicSalary = Number(existing.employee.basicSalary);
+
+    const calc = calculateStatutorySeverance(
+      basicSalary,
+      hireDate,
+      terminationDate,
+      terminationType,
+      {
+        unusedLeaveDays: unusedLeaveDays ?? 0,
+        noticeDays: noticeDays ?? 0,
+        deductions: deductions ?? 0,
+      }
+    );
+
+    await prisma.clearanceRecord.update({
+      where: { id },
+      data: {
+        terminationDate,
+        terminationDateEth,
+        terminationType,
+        reasonDescription: reasonDescription || null,
+        tenureYears: calc.tenureYears,
+        tenureMonths: calc.tenureMonths,
+        dailyWage: calc.dailyWage,
+        severanceDays: calc.severanceDays,
+        severancePay: calc.severancePay,
+        unusedLeaveDays: calc.unusedLeaveDays,
+        unusedLeavePayout: calc.unusedLeavePayout,
+        noticePay: calc.noticePay,
+        grossTerminalBenefit: calc.grossTerminalBenefit,
+        deductions: calc.deductions,
+        netTerminalPay: calc.netTerminalPay,
+        jobSummary: jobSummary || existing.jobSummary,
+        conductGrade,
+        certificateNotes: certificateNotes || null,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_CLEARANCE_RECORD",
+        entity: "ClearanceRecord",
+        entityId: id,
+        changes: {
+          clearanceNo: existing.clearanceNo,
+          employee: `${existing.employee.firstName} ${existing.employee.lastName}`,
+          terminationType,
+          netTerminalPay: calc.netTerminalPay,
+        },
+      },
+    });
+
+    revalidatePath("/hr/clearance");
+    revalidatePath("/hr");
+    revalidatePath(`/hr/employee/${existing.employeeId}`);
+
+    return {
+      success: true,
+      message: `Clearance order ${existing.clearanceNo} updated successfully (Net Terminal Pay: ${calc.netTerminalPay.toLocaleString()} ETB).`,
+    };
+  } catch (error: any) {
+    console.error("Error updating clearance record:", error);
+    return { success: false, message: error.message || "Failed to update clearance record." };
   }
 }
 

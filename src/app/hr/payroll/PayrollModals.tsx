@@ -6,6 +6,7 @@ import {
   generateMonthlyPayroll,
   updatePayrollRecord,
   batchUpdatePayrollStatus,
+  deletePayrollRecord,
 } from "./actions";
 import {
   Calculator,
@@ -18,7 +19,17 @@ import {
   Building2,
   Receipt,
   Scale,
+  Eye,
+  Trash2,
+  ShieldCheck,
+  FileText,
+  Printer,
+  ExternalLink,
+  User,
+  Landmark,
+  Coins,
 } from "lucide-react";
+import Link from "next/link";
 
 const MONTH_NAMES = [
   "",
@@ -789,6 +800,385 @@ export function BatchRevertModal({
                 className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50"
               >
                 {isPending ? "Reverting..." : `Confirm Revert to ${targetStatus}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ViewPayrollRecordModal({
+  record,
+  month,
+  year,
+}: {
+  record: {
+    id: string;
+    employeeId?: string;
+    employeeCode: string;
+    employeeName: string;
+    department: string;
+    position: string;
+    bankAccount?: string | null;
+    tinNumber?: string | null;
+    pensionId?: string | null;
+    basicSalary: number;
+    allowances: number;
+    grossEarnings?: number;
+    taxAmount: number;
+    employeePension?: number;
+    employerPension?: number;
+    totalPension?: number;
+    netPay: number;
+    status: string;
+    employmentType?: string;
+    location?: string | null;
+    projectName?: string | null;
+  };
+  month: number;
+  year: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const basicSalary = Number(record.basicSalary) || 0;
+  const allowances = Number(record.allowances) || 0;
+  const gross = Number(record.grossEarnings) || Math.round((basicSalary + allowances) * 100) / 100;
+  const tax = Number(record.taxAmount) || 0;
+  const employeePension = Number(record.employeePension) || Math.round(basicSalary * 0.07 * 100) / 100;
+  const employerPension = Number(record.employerPension) || Math.round(basicSalary * 0.11 * 100) / 100;
+  const totalPension = Number(record.totalPension) || Math.round((employeePension + employerPension) * 100) / 100;
+  const totalDeductions = Math.round((tax + employeePension) * 100) / 100;
+  const netPay = Number(record.netPay) || Math.round((gross - totalDeductions) * 100) / 100;
+  const costToCompany = Math.round((gross + employerPension) * 100) / 100;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-400 hover:text-blue-600 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        title="View 360° Ethiopian Payslip Dossier"
+      >
+        <Eye className="w-3.5 h-3.5 text-blue-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Receipt className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                      Staff Payroll Slip & Statutory Tax Dossier
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase border ${
+                        record.status === "PAID"
+                          ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300"
+                          : record.status === "APPROVED"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : record.status === "VERIFIED"
+                          ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300"
+                          : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300"
+                      }`}
+                    >
+                      {record.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
+                    TNT Construction & Trading • Period: {MONTH_NAMES[month]} {year}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Dossier Content */}
+            <div className="space-y-4 mt-5 text-xs">
+              {/* Employee Information Card */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                  <div>
+                    <span className="text-sm font-bold text-gray-900 dark:text-white">
+                      {record.employeeName}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 font-mono block">
+                      Code: {record.employeeCode} • {record.department}
+                    </span>
+                    <span className="text-[11px] text-gray-600 dark:text-gray-300">
+                      Position: {record.position}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-gray-400 block font-mono">TIN: {record.tinNumber || "N/A"}</span>
+                    <span className="text-[10px] text-gray-400 block font-mono">Pension ID: {record.pensionId || "N/A"}</span>
+                    <span className="text-[10px] text-gray-400 block font-mono">Bank: {record.bankAccount || "Cash at Site"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Earnings & Deductions Dual Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Gross Earnings */}
+                <div className="p-3.5 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-100 dark:border-emerald-900/40 space-y-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400 block">
+                    Gross Earnings (ገቢ)
+                  </span>
+                  <div className="flex justify-between items-center py-1 border-b border-emerald-100/60 dark:border-emerald-900/30">
+                    <span className="text-gray-600 dark:text-gray-400">Basic Salary:</span>
+                    <span className="font-mono font-medium text-gray-900 dark:text-white">
+                      {basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-1 border-b border-emerald-100/60 dark:border-emerald-900/30">
+                    <span className="text-gray-600 dark:text-gray-400">Allowances & Overtime:</span>
+                    <span className="font-mono font-medium text-gray-900 dark:text-white">
+                      {allowances.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center pt-1 font-bold text-emerald-700 dark:text-emerald-400">
+                    <span>Total Gross Earnings:</span>
+                    <span className="font-mono">
+                      {gross.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                </div>
+
+                {/* Deductions */}
+                <div className="p-3.5 bg-rose-50/50 dark:bg-rose-950/20 rounded-xl border border-rose-100 dark:border-rose-900/40 space-y-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-400 block">
+                    Statutory Deductions (ተቀናሾች)
+                  </span>
+                  <div className="flex justify-between items-center py-1 border-b border-rose-100/60 dark:border-rose-900/30">
+                    <span className="text-gray-600 dark:text-gray-400">Income Tax (Proc. 979/2016):</span>
+                    <span className="font-mono font-medium text-rose-600 dark:text-rose-400">
+                      -{tax.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-1 border-b border-rose-100/60 dark:border-rose-900/30">
+                    <span className="text-gray-600 dark:text-gray-400">Employee Pension (7%):</span>
+                    <span className="font-mono font-medium text-rose-600 dark:text-rose-400">
+                      -{employeePension.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center pt-1 font-bold text-rose-700 dark:text-rose-400">
+                    <span>Total Deductions:</span>
+                    <span className="font-mono">
+                      -{totalDeductions.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Net Take-Home Pay Banner */}
+              <div className="p-4 bg-gradient-to-r from-emerald-500/10 to-teal-500/10 rounded-xl border border-emerald-500/20 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                <div>
+                  <span className="text-[10px] uppercase font-black tracking-wider text-emerald-800 dark:text-emerald-400 block">
+                    Net Take-Home Salary (የተጣራ ክፍያ)
+                  </span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    Payable via {record.bankAccount ? `Bank Account (${record.bankAccount})` : "Direct Cash Payment"}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                    {netPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+              </div>
+
+              {/* Employer Statutory Contributions */}
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                  Employer Mandatory Contributions (የአሰሪው ድርሻ)
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center pt-1">
+                  <div className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] text-gray-500 block">Employer Pension (11%)</span>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white">
+                      {employerPension.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                  <div className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] text-gray-500 block">Total Combined Pension (18%)</span>
+                    <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                      {totalPension.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                  <div className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] text-gray-500 block">Total Cost to Company (CTC)</span>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white">
+                      {costToCompany.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Statutory Compliance Footer */}
+              <div className="p-2.5 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-100 dark:border-blue-900/40 flex items-start gap-2 text-[11px] text-gray-600 dark:text-gray-400">
+                <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-gray-900 dark:text-white">
+                    Ethiopian Statutory Legal Compliance:
+                  </span>{" "}
+                  Computed in compliance with FDRE Income Tax Proclamation No. 979/2016 Schedule &apos;A&apos; and Private Organizations Employees Pension Proclamation No. 715/2011 (Amended).
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Buttons */}
+            <div className="flex justify-between items-center pt-4 mt-5 border-t border-gray-100 dark:border-slate-800">
+              <Link
+                href={`/hr/payroll/payslip/${record.id}`}
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 hover:bg-blue-100 transition"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Open Official Printable Payslip
+              </Link>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 transition"
+              >
+                Close Dossier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeletePayrollRecordButton({
+  recordId,
+  employeeName,
+  employeeCode,
+  netPay,
+  status,
+}: {
+  recordId: string;
+  employeeName: string;
+  employeeCode: string;
+  netPay: number;
+  status: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const isDisbursed = status === "PAID";
+
+  const handleDelete = () => {
+    if (isDisbursed) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await deletePayrollRecord(recordId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete record.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        disabled={isDisbursed}
+        className="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+        title={isDisbursed ? "Cannot delete disbursed payroll record" : "Delete Payroll Record"}
+      >
+        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Confirm Payroll Slip Deletion
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                  Ref: {employeeCode}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs text-gray-600 dark:text-gray-300">
+              <p>
+                Are you sure you want to permanently delete the payroll slip for:
+              </p>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Employee:</span>
+                  <span className="font-bold text-gray-900 dark:text-white">{employeeName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Code:</span>
+                  <span className="font-mono text-gray-900 dark:text-white">{employeeCode}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Net Pay:</span>
+                  <span className="font-mono font-bold text-emerald-600">
+                    {netPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Current Status:</span>
+                  <span className="font-semibold text-blue-600">{status}</span>
+                </div>
+              </div>
+
+              {error && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
+
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                This deletion will be permanently logged in the system audit trail. If needed, this employee&apos;s payroll can be recomputed in the next batch generation.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Confirm Deletion"}
               </button>
             </div>
           </div>

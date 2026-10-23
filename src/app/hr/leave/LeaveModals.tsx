@@ -4,6 +4,7 @@ import React, { useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   submitLeaveRequest,
+  updateLeaveRequest,
   reviewLeaveRequest,
   deleteLeaveRequest,
   suspendAnnualLeaveForInpatientSickness,
@@ -28,6 +29,8 @@ import {
   Info,
   Building,
   Check,
+  Eye,
+  Edit3,
 } from "lucide-react";
 import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
 import {
@@ -841,3 +844,499 @@ export function CancelLeaveButton({
     </button>
   );
 }
+
+export function ViewLeaveRequestModal({
+  leave,
+}: {
+  leave: {
+    id: string;
+    certificateNo: string;
+    employeeName: string;
+    employeeNameAmharic?: string | null;
+    employeeCode: string;
+    department: string;
+    position: string;
+    leaveType: string;
+    startDate: string;
+    endDate: string;
+    durationDays: number;
+    reason: string | null;
+    status: string;
+    appliedAt?: string;
+    medicalCertNo?: string | null;
+    hospitalName?: string | null;
+    isSuspended?: boolean;
+    suspendedDate?: string | null;
+    suspensionRemarks?: string | null;
+    payTierBreakdown?: string | null;
+    statutoryArticle?: string | null;
+    reviewedBy?: string | null;
+    reviewedAt?: string | null;
+    remarks?: string | null;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const reg = LEAVE_REGULATIONS_PROCLAMATION_1156[leave.leaveType];
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1 text-gray-400 hover:text-blue-600 transition-colors cursor-pointer"
+        title="View Leave Certificate Dossier"
+      >
+        <Eye className="w-3.5 h-3.5 text-blue-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Calendar className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                      Statutory Leave Certificate Dossier
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase border ${
+                        leave.status === "APPROVED"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : leave.status === "REJECTED"
+                          ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300"
+                          : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300"
+                      }`}
+                    >
+                      {leave.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
+                    Cert No: {leave.certificateNo} • TNT Construction & Trading
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Dossier Content */}
+            <div className="space-y-4 mt-5 text-xs">
+              {/* Employee Card */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+                  Employee Details
+                </span>
+                <div className="text-sm font-bold text-gray-900 dark:text-white">
+                  {leave.employeeName}
+                  {leave.employeeNameAmharic ? ` (${leave.employeeNameAmharic})` : ""}
+                </div>
+                <div className="text-xs text-gray-600 dark:text-gray-400 font-mono mt-0.5">
+                  Code: {leave.employeeCode} • {leave.department} • {leave.position}
+                </div>
+              </div>
+
+              {/* Leave Specifications */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Leave Category</span>
+                  <span className="font-bold text-gray-900 dark:text-white mt-1 block">
+                    {reg?.nameEn || leave.leaveType}
+                  </span>
+                  <span className="text-[11px] text-gray-500 block">
+                    {reg?.nameAm || ""}
+                  </span>
+                </div>
+
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Authorized Duration</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400 mt-1 block text-sm">
+                    {leave.durationDays} Working Days
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">
+                    {formatDeterministicDate(leave.startDate)} to {formatDeterministicDate(leave.endDate)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Remuneration & Pay Tier */}
+              <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-100 dark:border-blue-900/40 space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-800 dark:text-blue-400 block">
+                  Statutory Pay & Remuneration Tier
+                </span>
+                <div className="font-medium text-gray-900 dark:text-white">
+                  {leave.payTierBreakdown || `${reg?.payPercentage || 100}% Statutory Remuneration`}
+                </div>
+                <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                  Legal Basis: {leave.statutoryArticle || reg?.legalArticle || "Labour Proclamation No. 1156/2019"}
+                </div>
+              </div>
+
+              {/* Reason / Medical Cert */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Application Reason & Justification</span>
+                <p className="text-gray-800 dark:text-gray-200 italic">
+                  &quot;{leave.reason || "Standard statutory leave entitlement."}&quot;
+                </p>
+                {(leave.medicalCertNo || leave.hospitalName) && (
+                  <div className="pt-1.5 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-[11px] font-mono text-gray-600 dark:text-gray-400">
+                    <span>Medical Cert: {leave.medicalCertNo || "Attached"}</span>
+                    <span>Hospital: {leave.hospitalName || "Accredited Medical Facility"}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Reviewer / Decision notes */}
+              {leave.reviewedBy && (
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-200 dark:border-slate-700/60">
+                  <div className="flex justify-between text-[11px] font-semibold text-gray-700 dark:text-gray-300">
+                    <span>Decision by: {leave.reviewedBy}</span>
+                    <span>{leave.reviewedAt ? formatDeterministicDate(leave.reviewedAt) : ""}</span>
+                  </div>
+                  {leave.remarks && (
+                    <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-1">
+                      Remarks: {leave.remarks}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex justify-end pt-4 mt-5 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 transition"
+              >
+                Close Dossier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditLeaveRequestModal({
+  leave,
+}: {
+  leave: {
+    id: string;
+    certificateNo: string;
+    employeeName: string;
+    leaveType: string;
+    startDate: string;
+    endDate: string;
+    reason: string | null;
+    medicalCertNo?: string | null;
+    hospitalName?: string | null;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const [leaveType, setLeaveType] = useState(leave.leaveType);
+  const [startDate, setStartDate] = useState(leave.startDate.slice(0, 10));
+  const [endDate, setEndDate] = useState(leave.endDate.slice(0, 10));
+  const [reason, setReason] = useState(leave.reason || "");
+  const [medicalCertNo, setMedicalCertNo] = useState(leave.medicalCertNo || "");
+  const [hospitalName, setHospitalName] = useState(leave.hospitalName || "");
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    const formData = new FormData();
+    formData.append("id", leave.id);
+    formData.append("leaveType", leaveType);
+    formData.append("startDate", startDate);
+    formData.append("endDate", endDate);
+    if (reason) formData.append("reason", reason);
+    if (medicalCertNo) formData.append("medicalCertNo", medicalCertNo);
+    if (hospitalName) formData.append("hospitalName", hospitalName);
+
+    startTransition(async () => {
+      const res = await updateLeaveRequest(formData);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to update leave request.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1 text-gray-400 hover:text-amber-600 transition-colors cursor-pointer"
+        title="Edit Leave Request"
+      >
+        <Edit3 className="w-3.5 h-3.5 text-amber-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Edit Statutory Leave Request
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                    Cert: {leave.certificateNo} • {leave.employeeName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Leave Category *
+                </label>
+                <select
+                  value={leaveType}
+                  onChange={(e) => setLeaveType(e.target.value)}
+                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                >
+                  {Object.entries(LEAVE_REGULATIONS_PROCLAMATION_1156).map(([key, reg]) => (
+                    <option key={key} value={key}>
+                      {reg.nameEn} ({reg.nameAm})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Start Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    End Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {leaveType === "SICK" && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Medical Cert No
+                    </label>
+                    <input
+                      type="text"
+                      value={medicalCertNo}
+                      onChange={(e) => setMedicalCertNo(e.target.value)}
+                      placeholder="e.g. MC-98214"
+                      className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Hospital / Clinic
+                    </label>
+                    <input
+                      type="text"
+                      value={hospitalName}
+                      onChange={(e) => setHospitalName(e.target.value)}
+                      placeholder="e.g. Tikur Anbessa Hospital"
+                      className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Reason / Purpose
+                </label>
+                <textarea
+                  rows={2}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Provide brief context or emergency details..."
+                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              {error && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50"
+                >
+                  {isPending ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteLeaveRequestButton({
+  leaveId,
+  employeeName,
+  certificateNo,
+  leaveType,
+}: {
+  leaveId: string;
+  employeeName: string;
+  certificateNo?: string;
+  leaveType?: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteLeaveRequest(leaveId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to cancel leave request.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1 text-gray-400 hover:text-rose-600 transition-colors cursor-pointer"
+        title="Cancel / Delete Leave Request"
+      >
+        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Cancel Leave Request
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                  Cert: {certificateNo || leaveId.slice(0, 8)}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs text-gray-600 dark:text-gray-300">
+              <p>Are you sure you want to cancel and delete this leave request?</p>
+
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Employee:</span>
+                  <span className="font-bold text-gray-900 dark:text-white">{employeeName}</span>
+                </div>
+                {leaveType && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Category:</span>
+                    <span className="font-semibold text-blue-600">{leaveType}</span>
+                  </div>
+                )}
+              </div>
+
+              {error && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
+
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                Once cancelled, this request will be permanently removed and logged in the HR audit trail.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50"
+              >
+                Keep Request
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+              >
+                {isPending ? "Cancelling..." : "Confirm Cancellation"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+

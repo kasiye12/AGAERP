@@ -8,7 +8,7 @@ import {
   calculateFineAmount,
 } from "@/lib/statutoryDiscipline";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
-import { validateFormData, RecordDisciplinaryHearingSchema } from "@/lib/validation";
+import { validateFormData, RecordDisciplinaryHearingSchema, UpdateDisciplinaryHearingSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 
 export async function recordDisciplinaryHearing(
@@ -131,6 +131,109 @@ export async function recordDisciplinaryHearing(
   } catch (error: any) {
     console.error("Error recording disciplinary hearing:", error);
     return { success: false, message: error.message || "Failed to record disciplinary order." };
+  }
+}
+
+export async function updateDisciplinaryRecord(
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const vResult = validateFormData(UpdateDisciplinaryHearingSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const {
+      id,
+      incidentDate: incidentDateStr,
+      location,
+      offenseCategory,
+      statutoryArticle,
+      offenseDetails,
+      witnesses,
+      employeeStatement,
+      plea,
+      sanctionType,
+      fineAmount: fineAmountInput,
+      fineDays: fineDaysInput,
+      suspensionDays: suspensionDaysInput,
+      committeeChair,
+      unionRepName,
+      hearingDate: hearingDateStr,
+    } = vResult.data;
+
+    const existing = await prisma.disciplinaryRecord.findUnique({
+      where: { id },
+      include: { employee: true },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Disciplinary record not found." };
+    }
+
+    const incidentDate = new Date(incidentDateStr);
+    const incidentDateEth = formatEthiopianDate(incidentDate);
+    const hearingDate = hearingDateStr ? new Date(hearingDateStr) : existing.hearingDate;
+
+    let fineAmount = fineAmountInput ? Number(fineAmountInput) : 0;
+    if ((!fineAmount || fineAmount === 0) && fineDaysInput && Number(fineDaysInput) > 0) {
+      fineAmount = calculateFineAmount(Number(existing.employee.basicSalary), Number(fineDaysInput));
+    }
+
+    const suspensionDays = suspensionDaysInput ? parseInt(String(suspensionDaysInput), 10) : 0;
+
+    await prisma.disciplinaryRecord.update({
+      where: { id },
+      data: {
+        incidentDate,
+        incidentDateEth,
+        location,
+        offenseCategory,
+        statutoryArticle,
+        offenseDetails,
+        witnesses: witnesses || null,
+        employeeStatement: employeeStatement || null,
+        plea,
+        sanctionType,
+        fineAmount: fineAmount > 0 ? fineAmount : null,
+        suspensionDays: suspensionDays > 0 ? suspensionDays : null,
+        committeeChair: committeeChair || existing.committeeChair,
+        unionRepName: unionRepName || null,
+        hearingDate,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_DISCIPLINARY_RECORD",
+        entity: "DisciplinaryRecord",
+        entityId: id,
+        changes: {
+          recordNo: existing.recordNo,
+          employee: `${existing.employee.firstName} ${existing.employee.lastName}`,
+          sanctionType,
+          statutoryArticle,
+          fineAmount,
+        },
+      },
+    });
+
+    revalidatePath("/hr/discipline");
+    revalidatePath("/hr");
+    revalidatePath(`/hr/employee/${existing.employeeId}`);
+
+    return {
+      success: true,
+      message: `Disciplinary order ${existing.recordNo} updated successfully.`,
+    };
+  } catch (error: any) {
+    console.error("Error updating disciplinary record:", error);
+    return { success: false, message: error.message || "Failed to update disciplinary record." };
   }
 }
 

@@ -28,6 +28,8 @@ import {
   RecordTimeSheetModal,
   SyncPayrollButton,
   DeleteTimeSheetButton,
+  ViewTimesheetModal,
+  EditTimesheetModal,
   TimeSheetEmployeeOption,
 } from "./TimeSheetModals";
 import {
@@ -501,7 +503,11 @@ export default function TimeSheetClientView({
 
                         {/* Actions */}
                         <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            <ViewTimesheetModal timesheet={ts} />
+
+                            <EditTimesheetModal timesheet={ts} />
+
                             <button
                               onClick={() => handleOpenCertificate(ts)}
                               title="View & Print Model TS-01"
@@ -522,6 +528,10 @@ export default function TimeSheetClientView({
                             <DeleteTimeSheetButton
                               timesheetId={ts.id}
                               timesheetNo={ts.timesheetNo}
+                              employeeName={ts.employeeName}
+                              periodName={ts.periodName}
+                              grossOtPay={ts.grossOtPay}
+                              isSynced={ts.syncedToPayroll}
                             />
                           </div>
                         </td>

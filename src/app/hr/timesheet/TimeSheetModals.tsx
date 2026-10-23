@@ -19,6 +19,8 @@ import {
   Sparkles,
   MapPin,
   Check,
+  Eye,
+  Edit3,
 } from "lucide-react";
 import {
   STATUTORY_OVERTIME_TIERS,
@@ -28,6 +30,7 @@ import {
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
 import {
   recordMonthlyTimesheet,
+  updateTimesheet,
   syncTimesheetToMonthlyPayroll,
   deleteTimesheet,
 } from "./actions";
@@ -643,37 +646,761 @@ export function SyncPayrollButton({
   );
 }
 
-export function DeleteTimeSheetButton({
-  timesheetId,
-  timesheetNo,
+export function ViewTimesheetModal({
+  timesheet,
 }: {
-  timesheetId: string;
-  timesheetNo: string;
+  timesheet: {
+    id: string;
+    timesheetNo: string;
+    employeeName: string;
+    employeeNameAmharic?: string | null;
+    employeeCode: string;
+    department: string;
+    position: string;
+    projectName?: string | null;
+    workLocation?: string | null;
+    month: number;
+    year: number;
+    periodName: string;
+    basicSalary: number;
+    scheduledDays: number;
+    daysPresent: number;
+    daysOnLeave: number;
+    daysAbsent: number;
+    regularHours: number;
+    dayOtHours: number;
+    nightOtHours: number;
+    restDayOtHours: number;
+    holidayOtHours: number;
+    totalOtHours: number;
+    hourlyRate: number;
+    dayOtPay: number;
+    nightOtPay: number;
+    restDayOtPay: number;
+    holidayOtPay: number;
+    grossOtPay: number;
+    dutyDescription?: string | null;
+    timekeeperName?: string | null;
+    supervisorName?: string | null;
+    remarks?: string | null;
+    status: string;
+    syncedToPayroll: boolean;
+  };
 }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
+        title="View 360° Timesheet & Overtime Dossier"
+      >
+        <Eye className="w-4 h-4 text-blue-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Clock className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                      Model TS-01 Labor Timesheet Dossier
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase border ${
+                        timesheet.syncedToPayroll
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300"
+                      }`}
+                    >
+                      {timesheet.syncedToPayroll ? "Payroll Synced" : "Approved • Unsynced"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
+                    TS No: {timesheet.timesheetNo} • Period: {timesheet.periodName} (Month {timesheet.month}/{timesheet.year})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Dossier Body */}
+            <div className="mt-4 space-y-4 text-xs">
+              {/* Employee Summary Card */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Employee</span>
+                  <span className="font-bold text-gray-900 dark:text-white mt-0.5 block truncate">
+                    {timesheet.employeeName}
+                  </span>
+                  <span className="text-[11px] font-mono text-blue-600 dark:text-blue-400 block">
+                    {timesheet.employeeCode}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Designation</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200 mt-0.5 block truncate">
+                    {timesheet.position}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">
+                    {timesheet.department}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Basic Salary</span>
+                  <span className="font-mono font-bold text-gray-900 dark:text-white mt-0.5 block">
+                    {timesheet.basicSalary.toLocaleString()} ETB
+                  </span>
+                  <span className="text-[10px] text-slate-500 block">
+                    @ {timesheet.hourlyRate.toFixed(2)} ETB/hr
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Assignment</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200 mt-0.5 block truncate">
+                    {timesheet.projectName || "General Operations"}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block truncate">
+                    {timesheet.workLocation || "Head Office / Site"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Attendance & Working Hours */}
+              <div className="p-3 bg-slate-50/70 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-700/60">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-2">
+                  Monthly Attendance & Labor Hours
+                </span>
+                <div className="grid grid-cols-5 gap-2 text-center font-mono">
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] text-slate-400 block">Scheduled</span>
+                    <span className="font-bold text-slate-800 dark:text-white text-sm">{timesheet.scheduledDays}d</span>
+                  </div>
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-emerald-200 dark:border-emerald-800/40">
+                    <span className="text-[10px] text-emerald-600 block font-semibold">Present</span>
+                    <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm">{timesheet.daysPresent}d</span>
+                  </div>
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-blue-200 dark:border-blue-800/40">
+                    <span className="text-[10px] text-blue-600 block font-semibold">On Leave</span>
+                    <span className="font-bold text-blue-700 dark:text-blue-400 text-sm">{timesheet.daysOnLeave}d</span>
+                  </div>
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-rose-200 dark:border-rose-800/40">
+                    <span className="text-[10px] text-rose-600 block font-semibold">Absent</span>
+                    <span className="font-bold text-rose-700 dark:text-rose-400 text-sm">{timesheet.daysAbsent}d</span>
+                  </div>
+                  <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] text-slate-400 block">Regular Hrs</span>
+                    <span className="font-bold text-slate-800 dark:text-white text-sm">{timesheet.regularHours}h</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Statutory Overtime Tiers Breakdown */}
+              <div className="p-3 bg-amber-50/50 dark:bg-amber-950/20 rounded-xl border border-amber-200/70 dark:border-amber-900/40 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
+                    Statutory Overtime Calculation (Labour Proc. No. 1156/2019 Art. 68)
+                  </span>
+                  <span className="font-mono text-xs font-bold text-amber-800 dark:text-amber-400">
+                    Total: {timesheet.totalOtHours.toFixed(1)} hrs
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="p-2 bg-white dark:bg-slate-800/90 rounded-lg border border-amber-200 dark:border-amber-800/50 text-center">
+                    <span className="text-[10px] text-slate-500 block">Day OT (Art. 68(1)(a/b))</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-white block mt-0.5">
+                      {timesheet.dayOtHours} hrs
+                    </span>
+                    <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400">
+                      +{timesheet.dayOtPay.toLocaleString()} ETB
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800/90 rounded-lg border border-amber-200 dark:border-amber-800/50 text-center">
+                    <span className="text-[10px] text-slate-500 block">Night OT (10pm-6am, 1.5x)</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-white block mt-0.5">
+                      {timesheet.nightOtHours} hrs
+                    </span>
+                    <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400">
+                      +{timesheet.nightOtPay.toLocaleString()} ETB
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800/90 rounded-lg border border-amber-200 dark:border-amber-800/50 text-center">
+                    <span className="text-[10px] text-slate-500 block">Rest Day (2.0x)</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-white block mt-0.5">
+                      {timesheet.restDayOtHours} hrs
+                    </span>
+                    <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400">
+                      +{timesheet.restDayOtPay.toLocaleString()} ETB
+                    </span>
+                  </div>
+
+                  <div className="p-2 bg-white dark:bg-slate-800/90 rounded-lg border border-amber-200 dark:border-amber-800/50 text-center">
+                    <span className="text-[10px] text-slate-500 block">Holiday (2.5x)</span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-white block mt-0.5">
+                      {timesheet.holidayOtHours} hrs
+                    </span>
+                    <span className="font-mono text-[10px] text-amber-700 dark:text-amber-400">
+                      +{timesheet.holidayOtPay.toLocaleString()} ETB
+                    </span>
+                  </div>
+                </div>
+
+                {/* Gross Overtime Total */}
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800 text-center space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    Gross Statutory Overtime Remuneration
+                  </span>
+                  <div className="text-xl font-black text-emerald-700 dark:text-emerald-300 font-mono">
+                    +{timesheet.grossOtPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </div>
+                  <p className="text-[10px] text-emerald-800 dark:text-emerald-400 italic">
+                    {formatBirrInWordsEn(timesheet.grossOtPay)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Duty & Signatories */}
+              {(timesheet.dutyDescription || timesheet.timekeeperName || timesheet.supervisorName || timesheet.remarks) && (
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1.5">
+                  {timesheet.dutyDescription && (
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">Duty / Task: </span>
+                      {timesheet.dutyDescription}
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center text-[10px] text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700">
+                    <span>Recorded by: {timesheet.timekeeperName || "Site Attendance Clerk"}</span>
+                    <span>Approved by: {timesheet.supervisorName || "Resident Project Engineer"}</span>
+                  </div>
+                  {timesheet.remarks && (
+                    <div className="text-[10px] text-slate-500 italic">
+                      Remarks: {timesheet.remarks}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex justify-end pt-4 mt-5 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 transition"
+              >
+                Close Dossier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditTimesheetModal({
+  timesheet,
+}: {
+  timesheet: {
+    id: string;
+    timesheetNo: string;
+    employeeName: string;
+    employeeCode: string;
+    basicSalary: number;
+    scheduledDays: number;
+    daysPresent: number;
+    daysOnLeave: number;
+    daysAbsent: number;
+    regularHours: number;
+    dayOtHours: number;
+    nightOtHours: number;
+    restDayOtHours: number;
+    holidayOtHours: number;
+    workLocation?: string | null;
+    dutyDescription?: string | null;
+    timekeeperName?: string | null;
+    supervisorName?: string | null;
+    remarks?: string | null;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
-  const handleDelete = () => {
-    if (confirm(`Are you sure you want to delete timesheet ${timesheetNo}?`)) {
-      startTransition(async () => {
-        const res = await deleteTimesheet(timesheetId);
-        if (res.success) {
-          router.refresh();
-        } else {
-          alert(res.message || "Failed to delete timesheet.");
-        }
-      });
-    }
+  const [scheduledDays, setScheduledDays] = useState(timesheet.scheduledDays);
+  const [daysPresent, setDaysPresent] = useState(timesheet.daysPresent);
+  const [daysOnLeave, setDaysOnLeave] = useState(timesheet.daysOnLeave);
+  const [daysAbsent, setDaysAbsent] = useState(timesheet.daysAbsent);
+  const [regularHours, setRegularHours] = useState(timesheet.regularHours);
+
+  const [dayOtHours, setDayOtHours] = useState(timesheet.dayOtHours);
+  const [nightOtHours, setNightOtHours] = useState(timesheet.nightOtHours);
+  const [restDayOtHours, setRestDayOtHours] = useState(timesheet.restDayOtHours);
+  const [holidayOtHours, setHolidayOtHours] = useState(timesheet.holidayOtHours);
+
+  const [workLocation, setWorkLocation] = useState(timesheet.workLocation || "");
+  const [dutyDescription, setDutyDescription] = useState(timesheet.dutyDescription || "");
+  const [timekeeperName, setTimekeeperName] = useState(timesheet.timekeeperName || "");
+  const [supervisorName, setSupervisorName] = useState(timesheet.supervisorName || "");
+  const [remarks, setRemarks] = useState(timesheet.remarks || "");
+
+  const calculatedOvertime = useMemo(() => {
+    return calculateStatutoryOvertime(timesheet.basicSalary, {
+      dayOtHours: Number(dayOtHours) || 0,
+      nightOtHours: Number(nightOtHours) || 0,
+      restDayOtHours: Number(restDayOtHours) || 0,
+      holidayOtHours: Number(holidayOtHours) || 0,
+    });
+  }, [timesheet.basicSalary, dayOtHours, nightOtHours, restDayOtHours, holidayOtHours]);
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+
+    const formData = new FormData();
+    formData.append("id", timesheet.id);
+    formData.append("scheduledDays", String(scheduledDays));
+    formData.append("daysPresent", String(daysPresent));
+    formData.append("daysOnLeave", String(daysOnLeave));
+    formData.append("daysAbsent", String(daysAbsent));
+    formData.append("regularHours", String(regularHours));
+    formData.append("dayOtHours", String(dayOtHours));
+    formData.append("nightOtHours", String(nightOtHours));
+    formData.append("restDayOtHours", String(restDayOtHours));
+    formData.append("holidayOtHours", String(holidayOtHours));
+    if (workLocation) formData.append("workLocation", workLocation);
+    if (dutyDescription) formData.append("dutyDescription", dutyDescription);
+    if (timekeeperName) formData.append("timekeeperName", timekeeperName);
+    if (supervisorName) formData.append("supervisorName", supervisorName);
+    if (remarks) formData.append("remarks", remarks);
+
+    startTransition(async () => {
+      const res = await updateTimesheet(formData);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to update timesheet.");
+      }
+    });
   };
 
   return (
-    <button
-      onClick={handleDelete}
-      disabled={isPending}
-      title="Delete Timesheet"
-      className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
-    >
-      <Trash2 className="w-4 h-4" />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-lg transition-colors cursor-pointer"
+        title="Edit Timesheet"
+      >
+        <Edit3 className="w-4 h-4 text-amber-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Edit Labor Timesheet
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                    TS No: {timesheet.timesheetNo} • {timesheet.employeeName} ({timesheet.employeeCode})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
+              {/* Attendance Inputs */}
+              <div>
+                <span className="block font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  Attendance & Standard Hours
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Scheduled Days</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={31}
+                      value={scheduledDays}
+                      onChange={(e) => setScheduledDays(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Days Present</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={31}
+                      value={daysPresent}
+                      onChange={(e) => setDaysPresent(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Days on Leave</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={31}
+                      value={daysOnLeave}
+                      onChange={(e) => setDaysOnLeave(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Days Absent</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={31}
+                      value={daysAbsent}
+                      onChange={(e) => setDaysAbsent(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Regular Hours</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={260}
+                      value={regularHours}
+                      onChange={(e) => setRegularHours(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Overtime Hours Inputs */}
+              <div>
+                <span className="block font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  Statutory Overtime Hours (Proc. No. 1156/2019)
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Day OT (1.25x/1.5x)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={dayOtHours}
+                      onChange={(e) => setDayOtHours(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Night OT (1.5x)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={nightOtHours}
+                      onChange={(e) => setNightOtHours(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Rest Day OT (2.0x)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={restDayOtHours}
+                      onChange={(e) => setRestDayOtHours(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-1">Holiday OT (2.5x)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={holidayOtHours}
+                      onChange={(e) => setHolidayOtHours(Number(e.target.value))}
+                      className="w-full text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-center"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Overtime Preview */}
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800 flex justify-between items-center font-mono">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300 block">
+                    Calculated Overtime
+                  </span>
+                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                    {calculatedOvertime.totalRawOtHours.toFixed(1)} hrs total
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-base font-black text-emerald-700 dark:text-emerald-300 block">
+                    +{calculatedOvertime.grossOtPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                  <span className="text-[10px] text-emerald-600 block">
+                    Hourly base: {calculatedOvertime.hourlyRate.toFixed(2)} ETB
+                  </span>
+                </div>
+              </div>
+
+              {/* Site & Duty Details */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Work Location / Site
+                  </label>
+                  <input
+                    type="text"
+                    value={workLocation}
+                    onChange={(e) => setWorkLocation(e.target.value)}
+                    placeholder="e.g. Gerji Site, Building A"
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Duty / Task Description
+                  </label>
+                  <input
+                    type="text"
+                    value={dutyDescription}
+                    onChange={(e) => setDutyDescription(e.target.value)}
+                    placeholder="e.g. Concrete Pouring & Formwork"
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Timekeeper Name
+                  </label>
+                  <input
+                    type="text"
+                    value={timekeeperName}
+                    onChange={(e) => setTimekeeperName(e.target.value)}
+                    placeholder="Site Attendance Clerk"
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Supervisor Name
+                  </label>
+                  <input
+                    type="text"
+                    value={supervisorName}
+                    onChange={(e) => setSupervisorName(e.target.value)}
+                    placeholder="Resident Project Engineer"
+                    className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Remarks / Justification
+                </label>
+                <textarea
+                  rows={2}
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder="Optional site notes..."
+                  className="w-full text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              {error && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50"
+                >
+                  {isPending ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteTimeSheetButton({
+  timesheetId,
+  timesheetNo,
+  employeeName,
+  periodName,
+  grossOtPay,
+  isSynced,
+}: {
+  timesheetId: string;
+  timesheetNo: string;
+  employeeName?: string;
+  periodName?: string;
+  grossOtPay?: number;
+  isSynced?: boolean;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteTimesheet(timesheetId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete timesheet.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        disabled={isPending}
+        title="Delete Timesheet"
+        className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
+      >
+        <Trash2 className="w-4 h-4 text-rose-500" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Delete Labor Timesheet
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                  TS No: {timesheetNo}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs text-gray-600 dark:text-gray-300">
+              <p>Are you sure you want to permanently delete this timesheet record?</p>
+
+              {(employeeName || periodName || grossOtPay !== undefined) && (
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-1">
+                  {employeeName && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Employee:</span>
+                      <span className="font-bold text-gray-900 dark:text-white">{employeeName}</span>
+                    </div>
+                  )}
+                  {periodName && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Period:</span>
+                      <span className="font-semibold text-blue-600">{periodName}</span>
+                    </div>
+                  )}
+                  {grossOtPay !== undefined && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Gross OT:</span>
+                      <span className="font-mono font-bold text-emerald-600">+{grossOtPay.toLocaleString()} ETB</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {isSynced && (
+                <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 text-[11px]">
+                  <strong>Warning:</strong> This timesheet was synchronized to the payroll register. Deleting it will detach the overtime record from payroll.
+                </div>
+              )}
+
+              {error && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 text-xs">
+                  {error}
+                </div>
+              )}
+
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                This action cannot be undone and will be permanently recorded in the HR audit trail.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-3 py-1.5 text-xs font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50"
+              >
+                Keep Timesheet
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Confirm Deletion"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

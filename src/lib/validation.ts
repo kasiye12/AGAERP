@@ -1246,6 +1246,26 @@ export const ReviewLeaveRequestSchema = z.object({
   reviewerName: optionalString.default("HR Manager"),
 });
 
+export const UpdateLeaveRequestSchema = z.object({
+  id: stringNonEmpty("Leave Request ID"),
+  leaveType: z.string().trim().default("ANNUAL"),
+  startDate: stringNonEmpty("Leave Start Date"),
+  endDate: stringNonEmpty("Leave End Date"),
+  reason: optionalString,
+  medicalCertNo: optionalString,
+  hospitalName: optionalString,
+}).refine(
+  (data) => {
+    const s = new Date(data.startDate);
+    const e = new Date(data.endDate);
+    return !isNaN(s.getTime()) && !isNaN(e.getTime()) && e >= s;
+  },
+  {
+    message: "End date must be a valid date and cannot precede start date.",
+    path: ["endDate"],
+  }
+);
+
 export const SuspendAnnualLeaveSchema = z.object({
   leaveId: stringNonEmpty("Leave Request ID"),
   hospitalizationStartDateStr: stringNonEmpty("Hospitalization Start Date"),
@@ -1314,6 +1334,24 @@ export const RecordMonthlyTimesheetSchema = z.object({
   remarks: optionalString,
 });
 
+export const UpdateTimesheetSchema = z.object({
+  id: stringNonEmpty("Timesheet ID"),
+  scheduledDays: numberCoerce("Scheduled Days", 26).default(26),
+  daysPresent: numberCoerce("Days Present", 26).default(26),
+  daysOnLeave: numberCoerce("Days on Leave", 0).default(0),
+  daysAbsent: numberCoerce("Days Absent", 0).default(0),
+  regularHours: numberCoerce("Regular Working Hours", 208).default(208),
+  dayOtHours: numberCoerce("Day Overtime Hours", 0).default(0),
+  nightOtHours: numberCoerce("Night Overtime Hours", 0).default(0),
+  restDayOtHours: numberCoerce("Rest Day Overtime Hours", 0).default(0),
+  holidayOtHours: numberCoerce("Public Holiday Overtime Hours", 0).default(0),
+  workLocation: optionalString,
+  dutyDescription: optionalString,
+  timekeeperName: optionalString,
+  supervisorName: optionalString,
+  remarks: optionalString,
+});
+
 // -------------------------------------------------------------
 // Domain Schemas: HR Discipline & Hearings
 // -------------------------------------------------------------
@@ -1338,6 +1376,25 @@ export const RecordDisciplinaryHearingSchema = z.object({
   hearingDate: optionalString,
 });
 
+export const UpdateDisciplinaryHearingSchema = z.object({
+  id: stringNonEmpty("Disciplinary Record ID"),
+  incidentDate: stringNonEmpty("Incident Date"),
+  location: stringNonEmpty("Incident Location / Site"),
+  offenseCategory: stringNonEmpty("Offense Classification"),
+  statutoryArticle: stringNonEmpty("Statutory Article / Code Reference"),
+  offenseDetails: stringNonEmpty("Detailed Offense Particulars"),
+  witnesses: optionalString,
+  employeeStatement: optionalString,
+  plea: z.enum(["ADMITTED", "DENIED", "NO_CONTEST"]).default("DENIED"),
+  sanctionType: stringNonEmpty("Sanction Type"),
+  fineAmount: optionalNumberCoerce("Fine Amount (ETB)"),
+  fineDays: optionalNumberCoerce("Fine in Equivalent Days"),
+  suspensionDays: optionalNumberCoerce("Suspension Duration (Days)"),
+  committeeChair: optionalString,
+  unionRepName: optionalString,
+  hearingDate: optionalString,
+});
+
 // -------------------------------------------------------------
 // Domain Schemas: HR Clearance & Terminal Benefits
 // -------------------------------------------------------------
@@ -1345,6 +1402,19 @@ export const RecordDisciplinaryHearingSchema = z.object({
 export const InitiateClearanceSchema = z.object({
   employeeId: stringNonEmpty("Employee"),
   projectId: optionalString,
+  terminationDate: stringNonEmpty("Termination / Last Working Date"),
+  terminationType: stringNonEmpty("Termination Type / Category"),
+  reasonDescription: optionalString,
+  unusedLeaveDays: optionalNumberCoerce("Unused Leave Days", 0),
+  noticeDays: optionalNumberCoerce("Notice In Lieu Days", 0),
+  deductions: optionalNumberCoerce("Outstanding Liabilities / Deductions (ETB)", 0),
+  jobSummary: optionalString,
+  conductGrade: z.enum(["EXCELLENT", "VERY_GOOD", "GOOD", "SATISFACTORY", "UNSATISFACTORY"]).default("EXCELLENT"),
+  certificateNotes: optionalString,
+});
+
+export const UpdateClearanceSchema = z.object({
+  id: stringNonEmpty("Clearance Record ID"),
   terminationDate: stringNonEmpty("Termination / Last Working Date"),
   terminationType: stringNonEmpty("Termination Type / Category"),
   reasonDescription: optionalString,
@@ -1393,6 +1463,34 @@ export const CreatePerformanceAppraisalSchema = z.object({
   evaluatorName: optionalString.default("Resident Project Engineer"),
   evaluatorTitle: optionalString.default("Site Supervisor"),
   reviewerId: optionalString.default("REV-ADMIN"),
+});
+
+export const UpdatePerformanceAppraisalSchema = z.object({
+  id: stringNonEmpty("Appraisal ID"),
+  reviewPeriod: stringNonEmpty("Appraisal Review Period"),
+  cycleType: z.enum(["PROBATION", "ANNUAL", "MID_YEAR", "PROJECT_CLOSURE"]).default("ANNUAL"),
+  qualityScore: numberCoerce("Quality Score", 4.0),
+  timelinessScore: numberCoerce("Timeliness Score", 4.0),
+  safetyScore: numberCoerce("Safety Score", 4.0),
+  leadershipScore: numberCoerce("Leadership Score", 4.0),
+  resourceScore: numberCoerce("Resource Score", 4.0),
+  feedback: stringNonEmpty("Qualitative Evaluator Feedback"),
+  strengths: optionalString,
+  improvements: optionalString,
+  recommendedAction: z.enum([
+    "SALARY_INCREMENT",
+    "MERIT_PROMOTION",
+    "PERFORMANCE_BONUS",
+    "TRAINING_INTERVENTION",
+    "PROBATION_EXTENSION",
+    "PERFORMANCE_IMPROVEMENT_PLAN",
+    "DEMOTION_OR_TERMINATION",
+  ]).default("SALARY_INCREMENT"),
+  incrementPercent: optionalNumberCoerce("Recommended Increment %"),
+  bonusAmount: optionalNumberCoerce("Bonus Amount (ETB)"),
+  proposedGrade: optionalString,
+  evaluatorName: optionalString,
+  evaluatorTitle: optionalString,
 });
 
 // -------------------------------------------------------------
