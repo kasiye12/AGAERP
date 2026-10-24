@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { requireModulePermission } from "@/lib/permissions";
 
 async function getActor() {
   try {
@@ -77,6 +78,11 @@ export interface CreateSiteDiaryPayload {
 
 export async function createSiteDailyDiary(payload: CreateSiteDiaryPayload) {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "CREATE", "PRJ_SITE_OPERATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const actor = await getActor();
     const diaryNumber = payload.diaryNumber || (await getNextDiarySequence());
 
@@ -138,6 +144,21 @@ export async function createSiteDailyDiary(payload: CreateSiteDiaryPayload) {
       },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_SITE_DAILY_DIARY",
+        entity: "SiteDailyDiary",
+        entityId: diary.id,
+        changes: {
+          diaryNumber: diary.diaryNumber,
+          projectId: payload.projectId,
+          logDate: payload.logDate,
+          totalManpower,
+        },
+        userId: actor.userId,
+      },
+    });
+
     revalidatePath("/projects/diary");
     revalidatePath("/projects");
     return { success: true, diaryNumber: diary.diaryNumber };
@@ -147,8 +168,145 @@ export async function createSiteDailyDiary(payload: CreateSiteDiaryPayload) {
   }
 }
 
+export async function updateSiteDailyDiary(payload: CreateSiteDiaryPayload & { id: string }) {
+  try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_SITE_OPERATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
+    const actor = await getActor();
+
+    const existing = await prisma.siteDailyDiary.findUnique({ where: { id: payload.id } });
+    if (!existing) {
+      return { success: false, error: "Site daily diary not found." };
+    }
+
+    const totalManpower =
+      Number(payload.engineersCount || 0) +
+      Number(payload.foremenCount || 0) +
+      Number(payload.operatorsCount || 0) +
+      Number(payload.driversCount || 0) +
+      Number(payload.skilledTradesCount || 0) +
+      Number(payload.unskilledLaborCount || 0);
+
+    const totalEquipments =
+      Number(payload.activeEquipments || 0) +
+      Number(payload.standbyEquipments || 0) +
+      Number(payload.breakdownEquipments || 0);
+
+    const updated = await prisma.siteDailyDiary.update({
+      where: { id: payload.id },
+      data: {
+        projectId: payload.projectId,
+        logDate: new Date(payload.logDate || existing.logDate),
+        weather: payload.weather || "CLEAR_SUNNY",
+        siteCondition: payload.siteCondition || "DRY",
+        workHaltedRain: Boolean(payload.workHaltedRain),
+        rainHoursLost: payload.workHaltedRain ? Number(payload.rainHoursLost || 0) : 0,
+        temperatureCelsius: payload.temperatureCelsius ? Number(payload.temperatureCelsius) : 24,
+        shiftType: payload.shiftType || "DAY_SHIFT",
+        workingHours: payload.workingHours ? Number(payload.workingHours) : 8.0,
+
+        totalManpower,
+        engineersCount: Number(payload.engineersCount || 0),
+        foremenCount: Number(payload.foremenCount || 0),
+        operatorsCount: Number(payload.operatorsCount || 0),
+        driversCount: Number(payload.driversCount || 0),
+        skilledTradesCount: Number(payload.skilledTradesCount || 0),
+        unskilledLaborCount: Number(payload.unskilledLaborCount || 0),
+        manpowerLog: payload.manpowerLog || null,
+
+        totalEquipments,
+        activeEquipments: Number(payload.activeEquipments || 0),
+        standbyEquipments: Number(payload.standbyEquipments || 0),
+        breakdownEquipments: Number(payload.breakdownEquipments || 0),
+        equipmentLog: payload.equipmentLog || null,
+
+        materialsLog: payload.materialsLog || null,
+        chainageLocation: payload.chainageLocation || null,
+        activitiesDone: payload.activitiesDone,
+        boqOutputLog: payload.boqOutputLog || null,
+
+        safetyIncidents: payload.safetyIncidents || null,
+        qaTestsConducted: payload.qaTestsConducted || null,
+        instructionsReceived: payload.instructionsReceived || null,
+        siteVisitors: payload.siteVisitors || null,
+
+        preparedBy: payload.preparedBy || existing.preparedBy,
+        consultantRepresentative: payload.consultantRepresentative || existing.consultantRepresentative,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_SITE_DAILY_DIARY",
+        entity: "SiteDailyDiary",
+        entityId: updated.id,
+        changes: {
+          diaryNumber: updated.diaryNumber,
+          totalManpower,
+          totalEquipments,
+          workHaltedRain: updated.workHaltedRain,
+        },
+        userId: actor.userId,
+      },
+    });
+
+    revalidatePath("/projects/diary");
+    revalidatePath("/projects");
+    return { success: true };
+  } catch (err: any) {
+    console.error("updateSiteDailyDiary error:", err);
+    return { success: false, error: err.message || "Failed to update site diary log" };
+  }
+}
+
+export async function deleteSiteDailyDiary(id: string) {
+  try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PRJ_SITE_OPERATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
+    const actor = await getActor();
+
+    const existing = await prisma.siteDailyDiary.findUnique({ where: { id } });
+    if (!existing) {
+      return { success: false, error: "Site daily diary not found." };
+    }
+
+    await prisma.siteDailyDiary.delete({ where: { id } });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_SITE_DAILY_DIARY",
+        entity: "SiteDailyDiary",
+        entityId: id,
+        changes: {
+          diaryNumber: existing.diaryNumber,
+          logDate: existing.logDate.toISOString(),
+        },
+        userId: actor.userId,
+      },
+    });
+
+    revalidatePath("/projects/diary");
+    revalidatePath("/projects");
+    return { success: true };
+  } catch (err: any) {
+    console.error("deleteSiteDailyDiary error:", err);
+    return { success: false, error: err.message || "Failed to delete site diary log" };
+  }
+}
+
 export async function verifyConsultantSiteDiary(diaryId: string, comments: string) {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_SITE_OPERATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const actor = await getActor();
     await prisma.siteDailyDiary.update({
       where: { id: diaryId },
@@ -157,6 +315,16 @@ export async function verifyConsultantSiteDiary(diaryId: string, comments: strin
         consultantComments: comments || "Inspected and verified in compliance with technical specifications.",
         consultantSignedDate: new Date(),
         consultantRepresentative: actor.username,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "VERIFY_SITE_DAILY_DIARY",
+        entity: "SiteDailyDiary",
+        entityId: diaryId,
+        changes: { comments },
+        userId: actor.userId,
       },
     });
 

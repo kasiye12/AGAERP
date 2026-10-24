@@ -32,6 +32,9 @@ import {
   NewSiteInstructionModal,
   UpdateInstructionStatusModal,
   DeleteInstructionModal,
+  EditSiteInstructionModal,
+  ViewSiteInstructionModal,
+  DeleteSiteInstructionButton,
   ProjectOption,
 } from "./InstructionModals";
 
@@ -56,6 +59,7 @@ export function InstructionsClientView({
   const [printTarget, setPrintTarget] = useState<any | null>(null);
   const [statusTarget, setStatusTarget] = useState<any | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; no: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<any | null>(null);
 
   // Filtered dataset
   const filteredInstructions = useMemo(() => {
@@ -599,25 +603,37 @@ export function InstructionsClientView({
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setPrintTarget(inst)}
-                            title="Print Official Form SI-01 Sheet"
-                            className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
+                            title="View Official Form SI-01 Sheet"
+                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 hover:text-slate-900 transition-colors"
                           >
-                            <Printer className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => setStatusTarget(inst)}
-                            title="Update Status & Notes"
-                            className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors"
+                            onClick={() => setEditTarget(inst)}
+                            title="Edit Site Instruction"
+                            className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
                           >
                             <Edit className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => setDeleteTarget({ id: inst.id, no: inst.instructionNo })}
-                            title="Delete Instruction"
-                            className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-900 transition-colors"
+                            onClick={() => setStatusTarget(inst)}
+                            title="Workflow Status & Closeout"
+                            className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 hover:bg-amber-100 dark:hover:bg-amber-900 transition-colors"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <CheckCircle2 className="w-3.5 h-3.5" />
                           </button>
+                          <button
+                            onClick={() => setPrintTarget(inst)}
+                            title="Print Form SI-01 Sheet"
+                            className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 hover:bg-indigo-100 dark:hover:bg-indigo-900 transition-colors"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                          <DeleteSiteInstructionButton
+                            instructionId={inst.id}
+                            instructionNo={inst.instructionNo}
+                            variant="icon"
+                          />
                         </div>
                       </td>
                     </tr>
@@ -645,6 +661,19 @@ export function InstructionsClientView({
         <OfficialSiteInstructionPrintModal
           instruction={printTarget}
           onClose={() => setPrintTarget(null)}
+        />
+      )}
+
+      {editTarget && (
+        <EditSiteInstructionModal
+          isOpen={true}
+          instruction={editTarget}
+          projects={projects}
+          onClose={() => setEditTarget(null)}
+          onSuccess={() => {
+            setEditTarget(null);
+            window.location.reload();
+          }}
         />
       )}
 

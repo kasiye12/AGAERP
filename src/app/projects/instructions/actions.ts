@@ -1,11 +1,12 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { CreateSiteInstructionSchema } from "@/lib/validation";
+import { CreateSiteInstructionSchema, UpdateSiteInstructionSchema } from "@/lib/validation";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextSiteInstructionNumber(): Promise<string> {
   const currentYear = new Date().getFullYear();
@@ -35,6 +36,11 @@ export async function getNextSiteInstructionNumber(): Promise<string> {
 
 export async function createSiteInstruction(formData: FormData) {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "CREATE", "PRJ_CONTRACT_COMM");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to issue site instructions." };
+    }
+
     const session = await getServerSession(authOptions);
 
     const rawData = {
@@ -128,7 +134,7 @@ export async function createSiteInstruction(formData: FormData) {
           costImpact: Number(newInstruction.estimatedCostImpact || 0),
           timeImpactDays: newInstruction.estimatedDelayDays,
         },
-        userId: session?.user?.id || null,
+        userId: session?.user?.id || (perm as any).userId || null,
       },
     });
 
@@ -138,6 +144,115 @@ export async function createSiteInstruction(formData: FormData) {
   } catch (error: any) {
     console.error("Failed to create site instruction:", error);
     return { success: false, error: error.message || "Failed to create site instruction." };
+  }
+}
+
+export async function updateSiteInstruction(formData: FormData) {
+  try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_CONTRACT_COMM");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to edit site instructions." };
+    }
+
+    const session = await getServerSession(authOptions);
+
+    const rawData = {
+      id: formData.get("id") as string,
+      projectId: formData.get("projectId") as string,
+      contractId: (formData.get("contractId") as string) || undefined,
+      title: formData.get("title") as string,
+      instructionType: formData.get("instructionType") as string,
+      priority: formData.get("priority") as string,
+      issuanceDate: formData.get("issuanceDate") as string,
+      issuanceDateEth: (formData.get("issuanceDateEth") as string) || undefined,
+      complianceDeadline: (formData.get("complianceDeadline") as string) || undefined,
+      statutoryConfirmation2Day: (formData.get("statutoryConfirmation2Day") as string) || undefined,
+      isOralConfirmation: formData.get("isOralConfirmation"),
+      locationChainage: formData.get("locationChainage") as string,
+      structureElement: formData.get("structureElement") as string,
+      drawingReferences: (formData.get("drawingReferences") as string) || undefined,
+      instructionDetails: formData.get("instructionDetails") as string,
+      costImpactType: formData.get("costImpactType") as string,
+      estimatedCostImpact: formData.get("estimatedCostImpact") as string,
+      timeImpactType: formData.get("timeImpactType") as string,
+      estimatedDelayDays: formData.get("estimatedDelayDays") as string,
+      status: (formData.get("status") as string) || "ISSUED",
+      linkedVariationOrderRef: (formData.get("linkedVariationOrderRef") as string) || undefined,
+      linkedClaimRef: (formData.get("linkedClaimRef") as string) || undefined,
+      issuingEngineer: (formData.get("issuingEngineer") as string) || undefined,
+      supervisingFirm: (formData.get("supervisingFirm") as string) || undefined,
+      contractorRepresentative: (formData.get("contractorRepresentative") as string) || undefined,
+      qaQcInspector: (formData.get("qaQcInspector") as string) || undefined,
+      commercialQsReviewer: (formData.get("commercialQsReviewer") as string) || undefined,
+      acknowledgmentRemarks: (formData.get("acknowledgmentRemarks") as string) || undefined,
+      completionNotes: (formData.get("completionNotes") as string) || undefined,
+    };
+
+    const parsed = UpdateSiteInstructionSchema.parse(rawData);
+
+    const existing = await prisma.siteInstruction.findUnique({
+      where: { id: parsed.id },
+    });
+    if (!existing) {
+      return { success: false, error: "Site instruction not found." };
+    }
+
+    const updated = await prisma.siteInstruction.update({
+      where: { id: parsed.id },
+      data: {
+        projectId: parsed.projectId,
+        contractId: parsed.contractId || null,
+        title: parsed.title,
+        instructionType: parsed.instructionType,
+        priority: parsed.priority,
+        issuanceDate: new Date(parsed.issuanceDate),
+        issuanceDateEth: parsed.issuanceDateEth,
+        complianceDeadline: parsed.complianceDeadline ? new Date(parsed.complianceDeadline) : null,
+        statutoryConfirmation2Day: parsed.statutoryConfirmation2Day ? new Date(parsed.statutoryConfirmation2Day) : null,
+        isOralConfirmation: parsed.isOralConfirmation,
+        locationChainage: parsed.locationChainage,
+        structureElement: parsed.structureElement,
+        drawingReferences: parsed.drawingReferences,
+        instructionDetails: parsed.instructionDetails,
+        costImpactType: parsed.costImpactType,
+        estimatedCostImpact: parsed.estimatedCostImpact,
+        timeImpactType: parsed.timeImpactType,
+        estimatedDelayDays: parsed.estimatedDelayDays,
+        status: parsed.status || existing.status || "ISSUED",
+        linkedVariationOrderRef: parsed.linkedVariationOrderRef,
+        linkedClaimRef: parsed.linkedClaimRef,
+        issuingEngineer: parsed.issuingEngineer || existing.issuingEngineer || "Eng. Fikru Haile (Resident Engineer / Consultant)",
+        supervisingFirm: parsed.supervisingFirm || existing.supervisingFirm || "Associated Engineering Consultants (AEC)",
+        contractorRepresentative: parsed.contractorRepresentative || existing.contractorRepresentative || "Eng. Dawit Tadesse (TNT Project Manager)",
+        qaQcInspector: parsed.qaQcInspector,
+        commercialQsReviewer: parsed.commercialQsReviewer,
+        acknowledgmentRemarks: parsed.acknowledgmentRemarks,
+        completionNotes: parsed.completionNotes,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_SITE_INSTRUCTION",
+        entity: "SiteInstruction",
+        entityId: updated.id,
+        changes: {
+          instructionNo: updated.instructionNo,
+          title: updated.title,
+          status: updated.status,
+          costImpact: Number(updated.estimatedCostImpact || 0),
+          timeImpactDays: updated.estimatedDelayDays,
+        },
+        userId: session?.user?.id || (perm as any).userId || null,
+      },
+    });
+
+    revalidatePath("/projects/instructions");
+    revalidatePath("/projects");
+    return { success: true, instruction: updated };
+  } catch (error: any) {
+    console.error("Failed to update site instruction:", error);
+    return { success: false, error: error.message || "Failed to update site instruction." };
   }
 }
 
@@ -154,6 +269,11 @@ export async function updateSiteInstructionStatus(
   }
 ) {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_CONTRACT_COMM");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to update instruction status." };
+    }
+
     const session = await getServerSession(authOptions);
 
     const updateData: any = {
@@ -189,7 +309,7 @@ export async function updateSiteInstructionStatus(
         entity: "SiteInstruction",
         entityId: id,
         changes: { newStatus: status, ...extra },
-        userId: session?.user?.id || null,
+        userId: session?.user?.id || (perm as any).userId || null,
       },
     });
 
@@ -203,6 +323,11 @@ export async function updateSiteInstructionStatus(
 
 export async function deleteSiteInstruction(id: string) {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PRJ_CONTRACT_COMM");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete site instruction." };
+    }
+
     const session = await getServerSession(authOptions);
 
     const instruction = await prisma.siteInstruction.findUnique({
@@ -223,7 +348,7 @@ export async function deleteSiteInstruction(id: string) {
         entity: "SiteInstruction",
         entityId: id,
         changes: { instructionNo: instruction.instructionNo, title: instruction.title },
-        userId: session?.user?.id || null,
+        userId: session?.user?.id || (perm as any).userId || null,
       },
     });
 

@@ -19,12 +19,16 @@ import {
   Award,
   Layers,
   HardHat,
+  Edit,
+  Eye,
+  Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createSiteInstruction,
+  updateSiteInstruction,
   updateSiteInstructionStatus,
   deleteSiteInstruction,
 } from "./actions";
@@ -911,3 +915,478 @@ export function DeleteInstructionModal({
     </div>
   );
 }
+
+export function EditSiteInstructionModal({
+  instruction,
+  projects,
+  isOpen,
+  onClose,
+  onSuccess,
+}: {
+  instruction: any;
+  projects: ProjectOption[];
+  isOpen?: boolean;
+  onClose: () => void;
+  onSuccess?: () => void;
+}) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (isOpen === false || !instruction) return null;
+
+  const formatDateValue = (d?: string | Date | null) => {
+    if (!d) return "";
+    try {
+      return new Date(d).toISOString().split("T")[0];
+    } catch {
+      return "";
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    const result = await updateSiteInstruction(formData);
+
+    if (result.success) {
+      if (onSuccess) {
+        onSuccess();
+      } else {
+        onClose();
+      }
+    } else {
+      setError(result.error || "Failed to update site instruction.");
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 my-8">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+              <Edit className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Site Instruction ({instruction.instructionNo})
+              </h2>
+              <p className="text-xs text-slate-500">
+                FIDIC Clause 3.3 • Form Model SI-01 (OF/TNT/CON/048)
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+          <input type="hidden" name="id" value={instruction.id} />
+
+          {/* Project & Type */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Project *
+              </label>
+              <select
+                name="projectId"
+                required
+                defaultValue={instruction.projectId}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Instruction Type *
+              </label>
+              <select
+                name="instructionType"
+                required
+                defaultValue={instruction.instructionType}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="TECHNICAL_MODIFICATION">Technical Modification (የቴክኒክ ስራ ማሻሻያ)</option>
+                <option value="WORK_SUSPENSION">Work Suspension (የስራ ማቆም ትዕዛዝ)</option>
+                <option value="VARIATION_DIRECTIVE">Variation Directive (የስራ ለውጥ መመሪያ)</option>
+                <option value="DEFECT_RECTIFICATION">Defect Rectification (የጉድለት ማረሚያ)</option>
+                <option value="URGENT_SAFETY_HSE">Urgent Safety / HSE (አስቸኳይ የደህንነት ትዕዛዝ)</option>
+                <option value="METHOD_STATEMENT_REVISION">Method Statement Revision (የአሰራር ዘዴ ለውጥ)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Title */}
+          <div>
+            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              Instruction Title / Subject *
+            </label>
+            <input
+              type="text"
+              name="title"
+              required
+              defaultValue={instruction.title}
+              placeholder="e.g. Modification of Pier P2 Scour Protection Apron & Rip-rap Substitution"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          {/* Location & Structure Element */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Location / Chainage Station *
+              </label>
+              <input
+                type="text"
+                name="locationChainage"
+                required
+                defaultValue={instruction.locationChainage}
+                placeholder="e.g. Km 14+320 - Km 14+380 / Pier P2"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Structure Element / Work Item *
+              </label>
+              <input
+                type="text"
+                name="structureElement"
+                required
+                defaultValue={instruction.structureElement}
+                placeholder="e.g. Hydraulic Scour Protection & Basalt Gabion Apron"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          {/* Dates & Priority */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Issuance Date *
+              </label>
+              <input
+                type="date"
+                name="issuanceDate"
+                required
+                defaultValue={formatDateValue(instruction.issuanceDate)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Compliance Target Date
+              </label>
+              <input
+                type="date"
+                name="complianceDeadline"
+                defaultValue={formatDateValue(instruction.complianceDeadline)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Priority Level *
+              </label>
+              <select
+                name="priority"
+                defaultValue={instruction.priority}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="NORMAL">Normal</option>
+                <option value="HIGH">High</option>
+                <option value="URGENT_IMMEDIATE">Urgent / Immediate</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Status & Oral Confirmation */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Execution Status *
+              </label>
+              <select
+                name="status"
+                defaultValue={instruction.status}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="ISSUED">ISSUED (ትዕዛዝ ተሰጥቷል)</option>
+                <option value="ACKNOWLEDGED">ACKNOWLEDGED (ተቀባይነት አግኝቷል)</option>
+                <option value="IN_PROGRESS">IN_PROGRESS (በሂደት ላይ ያለ)</option>
+                <option value="COMPLETED_INSPECTED">COMPLETED_INSPECTED (ተጠናቆ የተመረመረ)</option>
+                <option value="DISPUTED_CANCELLED">DISPUTED_CANCELLED (ክርክር ያለበት/የተሰረዘ)</option>
+              </select>
+            </div>
+
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <div>
+                <span className="font-bold text-slate-900 dark:text-white block">
+                  Oral Instruction Origin
+                </span>
+                <p className="text-[11px] text-slate-500">
+                  FIDIC Cl. 3.3 oral instruction confirmation.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                name="isOralConfirmation"
+                value="true"
+                defaultChecked={Boolean(instruction.isOralConfirmation)}
+                className="w-4 h-4 text-blue-600 rounded"
+              />
+            </div>
+          </div>
+
+          {/* Details */}
+          <div>
+            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              Detailed Scope & Instructions *
+            </label>
+            <textarea
+              name="instructionDetails"
+              required
+              rows={4}
+              defaultValue={instruction.instructionDetails}
+              placeholder="State the detailed directive, technical specification requirements, materials to be used, and required actions..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          {/* Drawing references */}
+          <div>
+            <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              Referenced Drawings / Specifications
+            </label>
+            <input
+              type="text"
+              name="drawingReferences"
+              defaultValue={instruction.drawingReferences || ""}
+              placeholder="e.g. Standard Detail DWG-HYD-012 Rev C, Specification Cl. 2603"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          {/* Impact Estimates */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Cost Impact Type
+              </label>
+              <select
+                name="costImpactType"
+                defaultValue={instruction.costImpactType}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                <option value="ASSESSMENT_PENDING">Assessment Pending</option>
+                <option value="POTENTIAL_ADDITIONAL_COST">Potential Additional Cost</option>
+                <option value="POTENTIAL_COST_SAVINGS">Potential Cost Savings</option>
+                <option value="NO_COST_IMPACT">No Cost Impact</option>
+              </select>
+              <input
+                type="number"
+                name="estimatedCostImpact"
+                step="0.01"
+                placeholder="Estimated Amount (ETB)"
+                defaultValue={String(Number(instruction.estimatedCostImpact || 0))}
+                className="w-full mt-2 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Time Impact Type
+              </label>
+              <select
+                name="timeImpactType"
+                defaultValue={instruction.timeImpactType}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                <option value="ASSESSMENT_PENDING">Assessment Pending</option>
+                <option value="CRITICAL_PATH_DELAY">Critical Path Delay</option>
+                <option value="TIME_SAVINGS">Time Savings</option>
+                <option value="NO_TIME_IMPACT">No Time Impact</option>
+              </select>
+              <input
+                type="number"
+                name="estimatedDelayDays"
+                placeholder="Delay (Days)"
+                defaultValue={String(instruction.estimatedDelayDays || 0)}
+                className="w-full mt-2 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+          </div>
+
+          {/* Variation Order & Claim References */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Linked Variation Order Ref
+              </label>
+              <input
+                type="text"
+                name="linkedVariationOrderRef"
+                defaultValue={instruction.linkedVariationOrderRef || ""}
+                placeholder="e.g. VO-2026-MOD-004"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                Linked Claim / Dispute Ref
+              </label>
+              <input
+                type="text"
+                name="linkedClaimRef"
+                defaultValue={instruction.linkedClaimRef || ""}
+                placeholder="e.g. CLM-2026-003"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+          </div>
+
+          {/* Form Actions */}
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50 shadow-xs"
+            >
+              {isSubmitting ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export function ViewSiteInstructionModal({
+  instruction,
+  variant = "icon",
+}: {
+  instruction: any;
+  variant?: "icon" | "button";
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      {variant === "icon" ? (
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          title="View Official Site Instruction"
+          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 hover:text-slate-900 transition-colors"
+        >
+          <Eye className="w-3.5 h-3.5" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition"
+        >
+          <Eye className="w-3.5 h-3.5" />
+          View
+        </button>
+      )}
+
+      {isOpen && (
+        <OfficialSiteInstructionPrintModal
+          instruction={instruction}
+          onClose={() => setIsOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+export function DeleteSiteInstructionButton({
+  instructionId,
+  instructionNo,
+  variant = "icon",
+  onDeleted,
+}: {
+  instructionId: string;
+  instructionNo: string;
+  variant?: "icon" | "button";
+  onDeleted?: () => void;
+}) {
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    if (
+      !confirm(
+        `Are you sure you want to permanently delete site instruction ${instructionNo}? This action is recorded in the security audit stream.`
+      )
+    ) {
+      return;
+    }
+    setIsDeleting(true);
+    const res = await deleteSiteInstruction(instructionId);
+    if (res.success) {
+      if (onDeleted) {
+        onDeleted();
+      } else {
+        window.location.reload();
+      }
+    } else {
+      alert(res.error || "Failed to delete site instruction.");
+      setIsDeleting(false);
+    }
+  };
+
+  return variant === "icon" ? (
+    <button
+      type="button"
+      onClick={handleDelete}
+      disabled={isDeleting}
+      title="Delete Instruction"
+      className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-900 transition-colors disabled:opacity-50"
+    >
+      <Trash2 className="w-3.5 h-3.5" />
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={handleDelete}
+      disabled={isDeleting}
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition disabled:opacity-50"
+    >
+      <Trash2 className="w-3.5 h-3.5" />
+      {isDeleting ? "Deleting..." : "Delete"}
+    </button>
+  );
+}
+

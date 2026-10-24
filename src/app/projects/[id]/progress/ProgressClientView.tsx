@@ -35,7 +35,12 @@ import {
   FileCheck,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
-import ProgressIntakeModals from "./ProgressIntakeModals";
+import ProgressIntakeModals, {
+  ViewProgressReportModal,
+  EditProgressReportModal,
+  DeleteProgressReportButton,
+  DeleteQualityInspectionButton,
+} from "./ProgressIntakeModals";
 
 export interface SerializedProgressReport {
   id: string;
@@ -656,6 +661,11 @@ export default function ProgressClientView({
                           <span>Physical Completion:</span>
                           <span className="text-sm font-black">{Number(report.completionLevel).toFixed(1)}%</span>
                         </div>
+                        <div className="flex items-center gap-1 pl-1 border-l border-gray-100 dark:border-slate-800">
+                          <ViewProgressReportModal report={report} />
+                          <EditProgressReportModal report={report} projectId={project.id} />
+                          <DeleteProgressReportButton reportId={report.id} projectId={project.id} reportDate={formatDeterministicDate(report.reportDate)} />
+                        </div>
                       </div>
                     </div>
 
@@ -677,6 +687,7 @@ export default function ProgressClientView({
                       <th className="px-4 py-3.5 text-left">Frequency</th>
                       <th className="px-4 py-3.5 text-left">Activities & Field Observations</th>
                       <th className="px-4 py-3.5 text-right">Physical Completion</th>
+                      <th className="px-4 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-slate-800 bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300">
@@ -695,6 +706,13 @@ export default function ProgressClientView({
                         </td>
                         <td className="px-4 py-3.5 text-right font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
                           {Number(report.completionLevel).toFixed(1)}%
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            <ViewProgressReportModal report={report} />
+                            <EditProgressReportModal report={report} projectId={project.id} />
+                            <DeleteProgressReportButton reportId={report.id} projectId={project.id} reportDate={formatDeterministicDate(report.reportDate)} />
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -730,12 +748,13 @@ export default function ProgressClientView({
                     <th className="px-4 py-3.5 text-left">Inspector / Supervising Engineer</th>
                     <th className="px-4 py-3.5 text-left">Technical Remarks & Lab Results</th>
                     <th className="px-4 py-3.5 text-center">Outcome</th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800 bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300">
                   {filteredInspections.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                      <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
                         No quality inspections recorded matching the current filter.
                       </td>
                     </tr>
@@ -775,6 +794,13 @@ export default function ProgressClientView({
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${badgeClass}`}>
                               {insp.result}
                             </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                            <DeleteQualityInspectionButton
+                              inspectionId={insp.id}
+                              projectId={project.id}
+                              testType={typeLabels[insp.inspectionType] || insp.inspectionType}
+                            />
                           </td>
                         </tr>
                       );

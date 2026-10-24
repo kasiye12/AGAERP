@@ -26,10 +26,12 @@ import {
   X,
   MapPin,
   Eye,
+  Edit,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   NewInspectionModal,
+  EditQualityInspectionModal,
   ResolveNcrModal,
   OfficialQualityPrintModal,
   DeleteInspectionModal,
@@ -61,6 +63,7 @@ export function QualityClientView({
   const [printTarget, setPrintTarget] = useState<any | null>(null);
   const [resolveNcrTarget, setResolveNcrTarget] = useState<any | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; no: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<any | null>(null);
 
   // -----------------------------------------------------------
   // KPI CALCULATIONS
@@ -750,6 +753,14 @@ export function QualityClientView({
                           )}
 
                           <button
+                            onClick={() => setEditTarget(item)}
+                            title="Edit Record"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 transition-colors"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+
+                          <button
                             onClick={() =>
                               setDeleteTarget({
                                 id: item.id,
@@ -888,6 +899,12 @@ export function QualityClientView({
                         >
                           <Printer className="w-3 h-3" /> Sheet
                         </button>
+                        <button
+                          onClick={() => setEditTarget(cube)}
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-600 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 transition-colors flex items-center gap-1"
+                        >
+                          <Edit className="w-3 h-3" /> Edit
+                        </button>
                         {(cube.ncrIssued || cube.result === "FAIL") && (
                           <button
                             onClick={() => setResolveNcrTarget(cube)}
@@ -1012,6 +1029,13 @@ export function QualityClientView({
                             className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors"
                           >
                             <Printer className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setEditTarget(item)}
+                            title="Edit Record"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 transition-colors"
+                          >
+                            <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() =>
@@ -1203,6 +1227,15 @@ export function QualityClientView({
         onClose={() => setPrintTarget(null)}
         inspection={printTarget}
       />
+
+      {editTarget && (
+        <EditQualityInspectionModal
+          isOpen={Boolean(editTarget)}
+          onClose={() => setEditTarget(null)}
+          inspection={editTarget}
+          projects={projects}
+        />
+      )}
 
       {deleteTarget && (
         <DeleteInspectionModal

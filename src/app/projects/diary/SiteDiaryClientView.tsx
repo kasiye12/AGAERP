@@ -26,9 +26,18 @@ import {
   TrendingUp,
   Droplets,
   Wrench,
+  Edit,
+  Trash2,
+  Eye,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
-import { NewSiteDiaryModal, OfficialSiteDiaryPrintModal } from "./DiaryModals";
+import {
+  NewSiteDiaryModal,
+  OfficialSiteDiaryPrintModal,
+  EditSiteDiaryModal,
+  ViewSiteDiaryModal,
+  DeleteSiteDiaryButton,
+} from "./DiaryModals";
 
 interface ProjectOption {
   id: string;
@@ -107,6 +116,7 @@ export default function SiteDiaryClientView({
 
   const [showNewModal, setShowNewModal] = useState(false);
   const [selectedDiaryToPrint, setSelectedDiaryToPrint] = useState<SiteDiaryItem | null>(null);
+  const [editingDiary, setEditingDiary] = useState<SiteDiaryItem | null>(null);
 
   // Compute aggregate site metrics
   const totalDiariesCount = diaries.length;
@@ -425,13 +435,25 @@ export default function SiteDiaryClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <button
-                            onClick={() => setSelectedDiaryToPrint(diary)}
-                            className="px-2.5 py-1 text-xs font-bold text-amber-700 hover:text-amber-900 hover:bg-amber-50 rounded-lg transition flex items-center gap-1 ml-auto"
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                            Print OF-028
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <ViewSiteDiaryModal diary={diary} variant="icon" />
+                            <button
+                              onClick={() => setEditingDiary(diary)}
+                              title="Edit Site Diary"
+                              className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setSelectedDiaryToPrint(diary)}
+                              title="Print OF-028 Site Diary"
+                              className="px-2 py-1 text-xs font-bold text-amber-700 hover:text-amber-900 hover:bg-amber-50 rounded-lg transition flex items-center gap-1"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              OF-028
+                            </button>
+                            <DeleteSiteDiaryButton diaryId={diary.id} diaryNumber={diary.diaryNumber} variant="icon" />
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -502,13 +524,24 @@ export default function SiteDiaryClientView({
                     <span className="text-slate-500">
                       Supervising RE: <strong>{rd.consultantRepresentative || "Verified"}</strong>
                     </span>
-                    <button
-                      onClick={() => setSelectedDiaryToPrint(rd)}
-                      className="text-amber-800 font-bold hover:underline flex items-center gap-1"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      Print Claim Sheet
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <ViewSiteDiaryModal diary={rd} variant="icon" />
+                      <button
+                        onClick={() => setEditingDiary(rd)}
+                        title="Edit Site Diary"
+                        className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setSelectedDiaryToPrint(rd)}
+                        className="text-amber-800 font-bold hover:underline flex items-center gap-1 text-xs"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Print Claim Sheet
+                      </button>
+                      <DeleteSiteDiaryButton diaryId={rd.id} diaryNumber={rd.diaryNumber} variant="icon" />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -610,6 +643,15 @@ export default function SiteDiaryClientView({
           isOpen={true}
           onClose={() => setSelectedDiaryToPrint(null)}
           diary={selectedDiaryToPrint}
+        />
+      )}
+
+      {editingDiary && (
+        <EditSiteDiaryModal
+          isOpen={true}
+          onClose={() => setEditingDiary(null)}
+          diary={editingDiary}
+          projects={projects}
         />
       )}
     </div>

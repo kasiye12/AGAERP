@@ -4,7 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { validateFormData, CreateQualityInspectionSchema } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
+import {
+  validateFormData,
+  CreateQualityInspectionSchema,
+  UpdateQualityInspectionSchema,
+} from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
 
 export async function getNextInspectionNumber(): Promise<string> {
@@ -16,10 +21,12 @@ export async function getNextInspectionNumber(): Promise<string> {
 
 export async function createQualityInspection(formData: FormData) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-      return { success: false, error: "Unauthorized: Active session required to register quality inspection." };
+    const perm = await requireModulePermission(undefined, "PROJECTS", "CREATE", "PRJ_QUALITY_CONTROL");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
     }
+
+    const session = await getServerSession(authOptions);
 
     const vResult = validateFormData(CreateQualityInspectionSchema, formData);
     if (!vResult.success) {
@@ -77,7 +84,7 @@ export async function createQualityInspection(formData: FormData) {
         inspectionType,
         date: inspectionDate,
         dateEth,
-        inspector: inspector || "Lead QA/QC Materials Engineer",
+        inspector: (inspector || "Lead QA/QC Materials Engineer").trim(),
         result,
         remarks,
         rfiNumber,
@@ -108,12 +115,13 @@ export async function createQualityInspection(formData: FormData) {
           structureElement,
           securityToken: sec.securityToken,
           sha256Hash: sec.sha256Hash,
-          performedBy: (session.user as any)?.name || "User",
+          performedBy: (session?.user as any)?.name || "User",
         },
       },
     });
 
     revalidatePath("/projects/quality");
+    revalidatePath(`/projects/${projectId}/progress`);
     return { success: true, inspectionId: inspection.id, inspectionNo };
   } catch (error: any) {
     console.error("Failed to create quality inspection:", error);
@@ -121,12 +129,118 @@ export async function createQualityInspection(formData: FormData) {
   }
 }
 
+export async function updateQualityInspection(formData: FormData) {
+  try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_QUALITY_CONTROL");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
+    const session = await getServerSession(authOptions);
+
+    const vResult = validateFormData(UpdateQualityInspectionSchema, formData);
+    if (!vResult.success) {
+      return { success: false, error: vResult.error };
+    }
+
+    const {
+      id,
+      projectId,
+      inspectionType,
+      date: dateStr,
+      dateEth,
+      inspector,
+      result,
+      rfiNumber,
+      chainageLocation,
+      structureElement,
+      targetSpecification,
+      measuredValue,
+      slumpMm,
+      sampleAgeDays,
+      supervisingConsultant,
+      consultantEngineerName,
+      ncrIssued,
+      ncrNumber,
+      remarks,
+    } = vResult.data;
+
+    const existing = await prisma.qualityInspection.findUnique({ where: { id } });
+    if (!existing) {
+      return { success: false, error: "Quality inspection not found." };
+    }
+
+    const inspectionDate = dateStr ? new Date(dateStr) : existing.date;
+    const sec = generateDocumentSecurityHash({
+      referenceNumber: existing.inspectionNo || "QC-UPDATED",
+      documentType: inspectionType === "CONCRETE_CUBE" ? "MODEL_QC_01" : "MODEL_QC_02",
+      title: structureElement || "Quality Inspection",
+      department: "QA_QC_LABORATORY",
+      issueDate: inspectionDate,
+      projectId,
+    });
+
+    const isNcr = ncrIssued || result === "FAIL";
+
+    await prisma.qualityInspection.update({
+      where: { id },
+      data: {
+        inspectionType,
+        date: inspectionDate,
+        dateEth,
+        inspector: (inspector || "Lead QA/QC Materials Engineer").trim(),
+        result,
+        remarks,
+        rfiNumber,
+        chainageLocation,
+        structureElement,
+        targetSpecification,
+        measuredValue: measuredValue !== null ? measuredValue : undefined,
+        slumpMm: slumpMm !== null ? slumpMm : undefined,
+        sampleAgeDays: sampleAgeDays !== null ? sampleAgeDays : undefined,
+        supervisingConsultant,
+        consultantEngineerName,
+        consultantApprovalDate: result === "PASS" ? (existing.consultantApprovalDate || new Date()) : null,
+        ncrIssued: isNcr,
+        ncrNumber: isNcr ? ncrNumber || existing.ncrNumber || `NCR-${existing.inspectionNo}` : null,
+        securityHash: sec.sha256Hash,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_QUALITY_INSPECTION",
+        entity: "QualityInspection",
+        entityId: id,
+        changes: {
+          inspectionNo: existing.inspectionNo,
+          inspectionType,
+          result,
+          structureElement,
+          securityToken: sec.securityToken,
+          sha256Hash: sec.sha256Hash,
+          performedBy: (session?.user as any)?.name || "User",
+        },
+      },
+    });
+
+    revalidatePath("/projects/quality");
+    revalidatePath(`/projects/${projectId}/progress`);
+    return { success: true };
+  } catch (error: any) {
+    console.error("Failed to update quality inspection:", error);
+    return { success: false, error: error.message || "Failed to update quality inspection." };
+  }
+}
+
 export async function resolveNonConformance(formData: FormData) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-      return { success: false, error: "Unauthorized: Active session required to resolve NCR." };
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_QUALITY_CONTROL");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
     }
+
+    const session = await getServerSession(authOptions);
 
     const id = formData.get("id") as string;
     const ncrResolution = (formData.get("ncrResolution") as string)?.trim();
@@ -172,12 +286,13 @@ export async function resolveNonConformance(formData: FormData) {
           ncrResolution,
           result,
           securityToken: sec.securityToken,
-          performedBy: (session.user as any)?.name || "User",
+          performedBy: (session?.user as any)?.name || "User",
         },
       },
     });
 
     revalidatePath("/projects/quality");
+    revalidatePath(`/projects/${inspection.projectId}/progress`);
     return { success: true };
   } catch (error: any) {
     console.error("Failed to resolve NCR:", error);
@@ -187,10 +302,12 @@ export async function resolveNonConformance(formData: FormData) {
 
 export async function deleteQualityInspection(id: string) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-      return { success: false, error: "Unauthorized: Active session required to delete inspection." };
+    const perm = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PRJ_QUALITY_CONTROL");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
     }
+
+    const session = await getServerSession(authOptions);
 
     const record = await prisma.qualityInspection.delete({
       where: { id },
@@ -203,12 +320,13 @@ export async function deleteQualityInspection(id: string) {
         entityId: id,
         changes: {
           inspectionNo: record.inspectionNo,
-          performedBy: (session.user as any)?.name || "User",
+          performedBy: (session?.user as any)?.name || "User",
         },
       },
     });
 
     revalidatePath("/projects/quality");
+    revalidatePath(`/projects/${record.projectId}/progress`);
     return { success: true };
   } catch (error: any) {
     console.error("Failed to delete quality inspection:", error);

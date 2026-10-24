@@ -19,12 +19,14 @@ import {
   Trash2,
   ShieldCheck,
   Check,
+  Edit,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createQualityInspection,
+  updateQualityInspection,
   resolveNonConformance,
   deleteQualityInspection,
 } from "./actions";
@@ -363,6 +365,352 @@ export function NewInspectionModal({
               className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50"
             >
               {isPending ? "Recording..." : "Record Inspection Test"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 1b. EDIT QUALITY / LAB TEST INSPECTION MODAL
+// -------------------------------------------------------------
+export function EditQualityInspectionModal({
+  isOpen,
+  onClose,
+  inspection,
+  projects,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  inspection: any;
+  projects: ProjectOption[];
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const [inspectionType, setInspectionType] = useState<string>(
+    inspection?.inspectionType || "CONCRETE_CUBE"
+  );
+  const [result, setResult] = useState<string>(inspection?.result || "PASS");
+
+  if (!isOpen || !inspection) return null;
+
+  const dateFormatted = inspection.date
+    ? new Date(inspection.date).toISOString().split("T")[0]
+    : "";
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const res = await updateQualityInspection(formData);
+      if (res.success) {
+        onClose();
+      } else {
+        setError(res.error || "Failed to update inspection test.");
+      }
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/60 rounded-xl text-amber-600 border border-amber-200 dark:border-amber-800">
+              <ClipboardCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Quality & Material Lab Test: {inspection.inspectionNo}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Official RFI & Field Inspection Form OF/TNT/QC/071 • የጥራት ቁጥጥር ሰነድ
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-3 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+          <input type="hidden" name="id" value={inspection.id} />
+
+          {/* Project & Inspection Type */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Project Site *
+              </label>
+              <select
+                name="projectId"
+                required
+                defaultValue={inspection.projectId}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    [{p.code}] {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Test / Inspection Category *
+              </label>
+              <select
+                name="inspectionType"
+                required
+                value={inspectionType}
+                onChange={(e) => setInspectionType(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                <option value="CONCRETE_CUBE">Concrete Cube Compressive Strength (7d/28d)</option>
+                <option value="COMPACTION_TEST">Soil & Aggregate Compaction Field Density (FDT)</option>
+                <option value="ASPHALT_MARSHALL">Asphalt Concrete Marshall Stability & Flow</option>
+                <option value="MATERIAL_INSPECTION">Incoming Raw Material Verification (Cement/Steel/Bitumen)</option>
+                <option value="PRE_CONCRETE">Pre-Pour Formwork & Rebar Checklist</option>
+              </select>
+            </div>
+          </div>
+
+          {/* RFI Reference & Location */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                RFI Reference No.
+              </label>
+              <input
+                type="text"
+                name="rfiNumber"
+                defaultValue={inspection.rfiNumber || ""}
+                placeholder="e.g. RFI-MODJO-0120"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Chainage / Physical Location *
+              </label>
+              <input
+                type="text"
+                name="chainageLocation"
+                required
+                defaultValue={inspection.chainageLocation || ""}
+                placeholder="e.g. Km 18+240 (Awash River Bridge) / Km 14+100 RHS"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Structural Element / Course Description *
+            </label>
+            <input
+              type="text"
+              name="structureElement"
+              required
+              defaultValue={inspection.structureElement || ""}
+              placeholder="e.g. Pier P-03 Superstructure Cross Beam Concrete / Sub-base Layer 2"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+            />
+          </div>
+
+          {/* Laboratory Test Specifications & Measured Values */}
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <h4 className="font-bold text-slate-900 dark:text-white">
+              Laboratory Measurements & Technical Criteria
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Target Specification Criteria *
+                </label>
+                <input
+                  type="text"
+                  name="targetSpecification"
+                  required
+                  defaultValue={inspection.targetSpecification || ""}
+                  className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Measured Test Outcome *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  name="measuredValue"
+                  required
+                  defaultValue={inspection.measuredValue ? Number(inspection.measuredValue) : ""}
+                  placeholder="e.g. 28.5 (MPa) or 98.6 (%)"
+                  className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
+                />
+              </div>
+            </div>
+
+            {inspectionType === "CONCRETE_CUBE" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200 dark:border-slate-700">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Concrete Slump (mm)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    name="slumpMm"
+                    defaultValue={inspection.slumpMm ? Number(inspection.slumpMm) : "80"}
+                    placeholder="e.g. 75 mm"
+                    className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Curing Sample Age (Days)
+                  </label>
+                  <select
+                    name="sampleAgeDays"
+                    defaultValue={inspection.sampleAgeDays ? String(inspection.sampleAgeDays) : "28"}
+                    className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                  >
+                    <option value="7">7 Days (Early Strength ~65-70%)</option>
+                    <option value="14">14 Days (~85-90%)</option>
+                    <option value="28">28 Days (Design Characteristic Strength 100%)</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Test Date & Outcome */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Inspection Date *
+              </label>
+              <input
+                type="date"
+                name="date"
+                required
+                defaultValue={dateFormatted}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Ethiopian Date String
+              </label>
+              <input
+                type="text"
+                name="dateEth"
+                defaultValue={inspection.dateEth || ""}
+                placeholder="e.g. 21/01/2017 ዓ.ም"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Test Result Verdict *
+              </label>
+              <select
+                name="result"
+                required
+                value={result}
+                onChange={(e) => setResult(e.target.value)}
+                className={`w-full px-3 py-2 rounded-lg border font-bold ${
+                  result === "PASS"
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+                    : result === "FAIL"
+                    ? "border-red-500 bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-200"
+                    : "border-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                }`}
+              >
+                <option value="PASS">PASS (Complies with Specification)</option>
+                <option value="FAIL">FAIL (Non-Conformance Triggered)</option>
+                <option value="REWORK_REQUIRED">REWORK REQUIRED (Re-compact / Scarify)</option>
+                <option value="CONDITIONAL_PASS">CONDITIONAL PASS</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Consultant Sign-off & Personnel */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Supervising Consultant Firm
+              </label>
+              <input
+                type="text"
+                name="supervisingConsultant"
+                defaultValue={inspection.supervisingConsultant || "Core Consulting Engineers Plc"}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Consultant Materials Engineer
+              </label>
+              <input
+                type="text"
+                name="consultantEngineerName"
+                defaultValue={inspection.consultantEngineerName || ""}
+                placeholder="e.g. Eng. Petros Hailu"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Field Technician Remarks & Lab Findings
+            </label>
+            <textarea
+              name="remarks"
+              rows={2}
+              defaultValue={inspection.remarks || ""}
+              placeholder="e.g. Slump within specified limits, surface finish smooth, no honeycombing observed."
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold disabled:opacity-50"
+            >
+              {isPending ? "Updating..." : "Update Inspection Record"}
             </button>
           </div>
         </form>
