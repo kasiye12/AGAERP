@@ -13,7 +13,7 @@ export interface IsoDocumentFooterProps {
 
 export function IsoDocumentFooter({
   formRef,
-  systemName = "AGA Construction ERP • Enterprise Resource Planning Information System (AGA-ERP)",
+  systemName = "AGA Construction ERP • Multi-Company Enterprise Architecture",
   clause = "ISO 9001:2015 Quality Management System • PPPA Property Directive",
   showLogo = true,
   className = "",

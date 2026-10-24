@@ -43,35 +43,35 @@ export interface CompanyLetterheadProps {
 }
 
 export function CompanyLetterhead({
-  referenceNo = "TNT/HR/_____/2018",
+  referenceNo = "AGA/HR/_____/2018",
   dateStr,
   dateEt,
   children,
   settings = {},
   className = "",
 }: CompanyLetterheadProps) {
-  const companyNameEn = settings.companyNameEn || "TNT CONSTRUCTION & TRADING";
-  const companyNameAm = settings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች";
+  const companyNameEn = settings.companyNameEn || "AGA CONSTRUCTION ERP";
+  const companyNameAm = settings.companyNameAm || "አጋ ኮንስትራክሽን";
   const phone =
     settings.phone || "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69";
   const fax = settings.fax || "0116-63-12-63";
   const poBox = settings.poBox || "190038";
   const email =
-    settings.email || "tntconstruction22@yahoo.com / info@tntconstruction.et";
-  const mottoEn = settings.mottoEn || "Striving for Building The Future";
+    settings.email || "info@agaconstruction.et";
+  const mottoEn = settings.mottoEn || "Building Excellence, Managing Growth.";
   const showIsoBadges = settings.showIsoBadges !== false;
   const showAmharicHeader = settings.showAmharicHeader !== false;
   const showFooterSwoosh = settings.showFooterSwoosh !== false;
   const showWatermark = !!settings.showWatermark;
   const watermarkText = settings.watermarkText || "OFFICIAL";
-  const headerAccentColor = settings.headerAccentColor || "#dc2626";
+  const headerAccentColor = settings.headerAccentColor || "#f59e0b";
 
   // Assets & Style
   const letterheadStyle = settings.letterheadStyle || "GRAPHIC_BANNER";
-  const headerImageUrl = settings.headerImageUrl || "/images/company/tnt-header.png";
-  const footerImageUrl = settings.footerImageUrl || "/images/company/tnt-footer.png";
+  const headerImageUrl = settings.headerImageUrl || "/images/company/aga-header.png";
+  const footerImageUrl = settings.footerImageUrl || "/images/company/aga-footer.png";
   const fullLetterheadUrl =
-    settings.fullLetterheadUrl || "/images/company/tnt-letterhead-full.png";
+    settings.fullLetterheadUrl || "/images/company/aga-letterhead-full.png";
 
   const formattedDate = dateStr || formatDeterministicDate(new Date());
 
@@ -155,7 +155,7 @@ export function CompanyLetterhead({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={headerImageUrl}
-                alt="TNT Construction & Trading Official Letterhead"
+                alt={`${companyNameEn} Official Letterhead Header`}
                 className="w-full h-auto object-contain block select-none pointer-events-none"
                 style={{ maxHeight: "155px" }}
               />
@@ -174,7 +174,7 @@ export function CompanyLetterhead({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={footerImageUrl}
-                alt="TNT Construction & Trading Official Footer Banner"
+                alt={`${companyNameEn} Official Letterhead Footer`}
                 className="w-full h-auto object-contain block select-none pointer-events-none"
                 style={{ maxHeight: "155px" }}
               />
@@ -207,7 +207,7 @@ export function CompanyLetterhead({
       <div className="relative z-10 flex flex-col justify-between min-h-[1100px] p-8 sm:p-12 print:p-8">
         <div>
           <div className="flex items-center justify-between gap-4 pb-2">
-            {/* Left: TNT Official Emblem */}
+            {/* Left: Corporate Official Emblem */}
             <div className="shrink-0 flex items-center">
               <CompanyLogo size={88} src={settings.logoUrl || undefined} className="shadow-sm" />
             </div>

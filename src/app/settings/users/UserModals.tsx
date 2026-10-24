@@ -188,7 +188,7 @@ export function CreateUserModal({
               <input
                 type="text"
                 name="staffId"
-                placeholder="e.g. TNT/ENG/1045"
+                placeholder="e.g. AGA/ENG/1045"
                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
               />
             </div>
@@ -824,7 +824,7 @@ export function OfficialStaffAuthorizationCardModal({
           <div className="flex items-center gap-2">
             <BadgeCheck className="w-5 h-5 text-indigo-400" />
             <span className="text-sm font-bold">
-              Official ERP Authorization Card — Form OF/TNT/IT/009 (OF-057)
+              Official ERP Authorization Card — Form OF/AGA/IT/009 (OF-057)
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -853,10 +853,10 @@ export function OfficialStaffAuthorizationCardModal({
                 <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                    ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                    አጋ ኮንስትራክሽን
                   </h1>
                   <h2 className="text-base font-extrabold text-slate-800 tracking-wide">
-                    TNT CONSTRUCTION &amp; TRADING S.C.
+                    AGA CONSTRUCTION ERP
                   </h2>
                   <p className="text-xs text-slate-600 font-serif">
                     IT Systems &amp; Enterprise Governance Directorate • Head Office, Addis Ababa, Ethiopia
@@ -865,7 +865,7 @@ export function OfficialStaffAuthorizationCardModal({
               </div>
               <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5 text-xs font-mono">
                 <div className="font-bold text-slate-900">FORM OF-057</div>
-                <div className="text-slate-600">DOC: OF/TNT/IT/009</div>
+                <div className="text-slate-600">DOC: OF/AGA/IT/009</div>
                 <div className="text-slate-600">ISSUE: 03 • 2026</div>
                 <div className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold uppercase inline-block mt-1">
                   SECURITY: RESTRICTED
@@ -898,7 +898,7 @@ export function OfficialStaffAuthorizationCardModal({
                 @{user.username}
               </span>
               <span className="mt-2 text-xs px-2.5 py-0.5 bg-slate-900 text-white rounded-full font-bold">
-                {user.staffId || "TNT/EMP/1000"}
+                {user.staffId || "AGA/EMP/1000"}
               </span>
 
               {/* Barcode SVG */}
@@ -913,7 +913,7 @@ export function OfficialStaffAuthorizationCardModal({
                   ))}
                 </div>
                 <span className="text-[10px] font-mono tracking-widest text-slate-500 mt-1">
-                  *TNT-ERP-{user.username.toUpperCase()}*
+                  *AGA-ERP-{user.username.toUpperCase()}*
                 </span>
               </div>
             </div>
@@ -1053,7 +1053,7 @@ export function OfficialStaffAuthorizationCardModal({
                 />
                 <text className="text-[8px] font-black tracking-widest uppercase" fill="currentColor">
                   <textPath href="#userStampPath" startOffset="5%">
-                    ★ TNT CONSTRUCTION &amp; TRADING ★ ERP USER AUTH
+                    ★ AGA CONSTRUCTION ERP ★ ERP USER AUTH
                   </textPath>
                 </text>
                 <text x="70" y="65" textAnchor="middle" className="text-[7px] font-bold" fill="currentColor">

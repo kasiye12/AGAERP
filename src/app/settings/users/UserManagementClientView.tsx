@@ -189,7 +189,7 @@ export function UserManagementClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_ERP_User_Directory_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_ERP_User_Directory_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -496,7 +496,7 @@ export function UserManagementClientView({
                                 )}
                               </div>
                               <div className="text-[11px] font-mono text-slate-400">
-                                @{u.username} • {u.staffId || "TNT/EMP"}
+                                @{u.username} • {u.staffId || "AGA/EMP"}
                               </div>
                             </div>
                           </div>
@@ -670,7 +670,7 @@ export function UserManagementClientView({
                             {u.firstName} {u.lastName}
                           </h4>
                           <p className="text-xs text-indigo-600 dark:text-indigo-400 font-mono">
-                            @{u.username} • {u.staffId || "TNT/EMP"}
+                            @{u.username} • {u.staffId || "AGA/EMP"}
                           </p>
                         </div>
                       </div>

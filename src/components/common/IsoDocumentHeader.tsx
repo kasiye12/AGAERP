@@ -14,6 +14,10 @@ export interface IsoDocumentHeaderProps {
   subTitle?: string;
   logoSize?: number;
   className?: string;
+  companyNameEn?: string;
+  companyNameAm?: string;
+  mottoEn?: string;
+  mottoAm?: string;
 }
 
 export function IsoDocumentHeader({
@@ -27,6 +31,10 @@ export function IsoDocumentHeader({
   subTitle,
   logoSize = 52,
   className = "",
+  companyNameEn = "AGA CONSTRUCTION ERP",
+  companyNameAm = "አጋ ኮንስትራክሽን",
+  mottoEn = "Building Excellence, Managing Growth.",
+  mottoAm = "A — Adey · G — Geezawit · A — Aser",
 }: IsoDocumentHeaderProps) {
   return (
     <div
@@ -36,10 +44,10 @@ export function IsoDocumentHeader({
       <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
         <CompanyLogo size={logoSize} className="mb-1.5 shadow-sm" />
         <div className="font-black text-[11px] tracking-wider text-slate-950 leading-tight">
-          AGA CONSTRUCTION ERP
+          {companyNameEn}
         </div>
         <div className="text-[8px] text-amber-700 font-bold leading-tight">
-          A — Adey · G — Geezawit · A — Aser
+          {mottoAm}
         </div>
         <div className="text-[9px] text-slate-600 font-medium mt-0.5">
           {department}
@@ -52,7 +60,7 @@ export function IsoDocumentHeader({
           {titleAmharic}
         </div>
         <div className="text-xs sm:text-sm font-black text-black tracking-wide uppercase">
-          AGA CONSTRUCTION ERP • አጋ ኮንስትራክሽን
+          {companyNameEn} • {companyNameAm}
         </div>
         <div className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-blue-950 mt-1 border-t border-b border-black/30 py-0.5">
           {titleEnglish}

@@ -101,13 +101,13 @@ export default async function SettingsPage() {
     showFooterSwoosh: companySetting?.showFooterSwoosh ?? true,
     showWatermark: companySetting?.showWatermark ?? false,
     watermarkText: companySetting?.watermarkText || "OFFICIAL",
-    headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
-    refPrefix: companySetting?.refPrefix || "TNT/HR/",
+    headerAccentColor: companySetting?.headerAccentColor || "#f59e0b",
+    refPrefix: companySetting?.refPrefix || "AGA/ERP/",
     letterheadStyle: companySetting?.letterheadStyle || "GRAPHIC_BANNER",
-    logoUrl: companySetting?.logoUrl || "/images/company/tnt-logo.png",
-    headerImageUrl: companySetting?.headerImageUrl || "/images/company/tnt-header.png",
-    footerImageUrl: companySetting?.footerImageUrl || "/images/company/tnt-footer.png",
-    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/tnt-letterhead-full.png",
+    logoUrl: companySetting?.logoUrl || "/images/company/aga-logo.png",
+    headerImageUrl: companySetting?.headerImageUrl || "/images/company/aga-header.png",
+    footerImageUrl: companySetting?.footerImageUrl || "/images/company/aga-footer.png",
+    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/aga-letterhead-full.png",
   };
 
   return (

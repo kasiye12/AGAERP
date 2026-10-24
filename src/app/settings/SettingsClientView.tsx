@@ -130,20 +130,20 @@ export function SettingsClientView({
 
   const [formSettings, setFormSettings] = useState<CompanySettingsData>(
     initialSettings || {
-      companyNameEn: "TNT CONSTRUCTION & TRADING",
-      companyNameAm: "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+      companyNameEn: "AGA CONSTRUCTION ERP",
+      companyNameAm: "አጋ ኮንስትራክሽን",
       grade: "Grade 1 General Contractor (GC-1 / BC-1)",
       tinNumber: "0048192841",
       vatNumber: "9812749102",
-      phone: "+251 11-663-12-60 / +251 11-662-00-86",
+      phone: "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69",
       fax: "0116-63-12-63",
       poBox: "190038",
-      email: "info@tntconstruction.et",
+      email: "info@agaconstruction.et",
       address: "Bole Sub-City, Addis Ababa, Ethiopia",
-      mottoEn: "Striving for Building The Future",
-      mottoAm: "የጥራት ሥራ አመራረት የተከበረ",
+      mottoEn: "Building Excellence, Managing Growth.",
+      mottoAm: "A — Adey · G — Geezawit · A — Aser",
       vatRate: 15.0,
-      whtRate: 3.0,
+      whtRate: 2.0,
       whtNonTinRate: 30.0,
       pensionEmpRate: 7.0,
       pensionOrgRate: 11.0,
@@ -157,13 +157,13 @@ export function SettingsClientView({
       showFooterSwoosh: true,
       showWatermark: false,
       watermarkText: "OFFICIAL",
-      headerAccentColor: "#dc2626",
-      refPrefix: "TNT/HR/",
+      headerAccentColor: "#f59e0b",
+      refPrefix: "AGA/ERP/",
       letterheadStyle: "GRAPHIC_BANNER",
-      logoUrl: "/images/company/tnt-logo.png",
-      headerImageUrl: "/images/company/tnt-header.png",
-      footerImageUrl: "/images/company/tnt-footer.png",
-      fullLetterheadUrl: "/images/company/tnt-letterhead-full.png",
+      logoUrl: "/images/company/aga-logo.png",
+      headerImageUrl: "/images/company/aga-header.png",
+      footerImageUrl: "/images/company/aga-footer.png",
+      fullLetterheadUrl: "/images/company/aga-letterhead-full.png",
     }
   );
 
@@ -224,7 +224,7 @@ export function SettingsClientView({
   };
 
   const handleResetLogo = async () => {
-    if (!confirm("Reset company logo to default TNT emblem?")) return;
+    if (!confirm("Reset company logo to default AGA emblem?")) return;
     setUploadingTarget("logo");
     setUploadError(null);
     try {
@@ -235,7 +235,7 @@ export function SettingsClientView({
       });
       const data = await res.json();
       if (data.success) {
-        const defaultUrl = "/images/company/tnt-logo.png";
+        const defaultUrl = "/images/company/aga-logo.png";
         setFormSettings((prev) => ({ ...prev, logoUrl: defaultUrl }));
         dispatchCompanyLogoUpdate(defaultUrl);
         setSaveSuccessMsg("Company logo restored to official default.");
@@ -342,7 +342,7 @@ export function SettingsClientView({
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    link.setAttribute("download", `TNT_SYSTEM_AUDIT_LOGS_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_SYSTEM_AUDIT_LOGS_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -567,6 +567,38 @@ export function SettingsClientView({
       {/* Tab 1: Corporate Profile & Logistics Facilities */}
       {activeTab === "company" && (
         <div className="space-y-6">
+          {/* Executive Multi-Company Architecture Banner */}
+          <div className="p-4 rounded-xl bg-gradient-to-r from-amber-500/10 via-blue-500/10 to-slate-500/10 dark:from-amber-950/30 dark:via-blue-950/30 dark:to-slate-900 border border-amber-300 dark:border-amber-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 bg-amber-500 text-slate-950 rounded-xl font-black text-sm shadow-md shrink-0">
+                AGA
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                    Specialized Construction ERP • Multi-Company Architecture
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                    Developed by AGA
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                  Engineered to support multiple construction enterprises on a single unified platform. Each company registered in the system can independently configure and customize its own corporate profile, logo, ISO headers/footers, and document templates through the System Administrator.
+                </p>
+                <p className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold mt-1">
+                  A — Adey · G — Geezawit · A — Aser • Building Excellence, Managing Growth.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => setActiveTab("printTemplate")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg shadow-sm shrink-0 transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Customize Profile &amp; Templates</span>
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Primary Corporate Identity */}
             <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-6">
@@ -577,13 +609,13 @@ export function SettingsClientView({
                   </div>
                   <div>
                     <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                      AGA Construction ERP
+                      {formSettings.companyNameEn || "AGA Construction ERP"}
                     </h2>
                     <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-                      A — Adey · G — Geezawit · A — Aser
+                      {formSettings.companyNameAm || "አጋ ኮንስትራክሽን"} • {formSettings.mottoAm || "A — Adey · G — Geezawit · A — Aser"}
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Grade 1 General Contractor (GC-1 / BC-1) • Building Excellence, Managing Growth.
+                      {formSettings.grade || "Grade 1 General Contractor (GC-1 / BC-1)"} • {formSettings.mottoEn || "Building Excellence, Managing Growth."}
                     </p>
                   </div>
                 </div>
@@ -596,14 +628,18 @@ export function SettingsClientView({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 <div className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-lg border border-gray-100 dark:border-slate-800">
                   <span className="text-gray-500 dark:text-gray-400 block mb-1">Tax Identification Number (TIN)</span>
-                  <span className="font-mono font-bold text-base text-gray-900 dark:text-white">0048192841</span>
+                  <span className="font-mono font-bold text-base text-gray-900 dark:text-white">
+                    {formSettings.tinNumber || "0048192841"}
+                  </span>
                   <p className="text-[11px] text-gray-400 mt-1">Verified with FDRE Ministry of Revenues</p>
                 </div>
 
                 <div className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-lg border border-gray-100 dark:border-slate-800">
                   <span className="text-gray-500 dark:text-gray-400 block mb-1">VAT Registration Number</span>
-                  <span className="font-mono font-bold text-base text-gray-900 dark:text-white">9812749102</span>
-                  <p className="text-[11px] text-gray-400 mt-1">Standard Rate: 15.00% across all invoices</p>
+                  <span className="font-mono font-bold text-base text-gray-900 dark:text-white">
+                    {formSettings.vatNumber || "9812749102"}
+                  </span>
+                  <p className="text-[11px] text-gray-400 mt-1">Standard Rate: {formSettings.vatRate?.toFixed(2) || "15.00"}% across all invoices</p>
                 </div>
 
                 <div className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-lg border border-gray-100 dark:border-slate-800">
@@ -621,9 +657,11 @@ export function SettingsClientView({
                 <div className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-lg border border-gray-100 dark:border-slate-800 sm:col-span-2">
                   <span className="text-gray-500 dark:text-gray-400 block mb-1">Corporate Headquarters & Registered Office</span>
                   <span className="font-medium text-gray-900 dark:text-white text-sm">
-                    TNT Building, Bole Sub-City, Woreda 03, House No. 892, Addis Ababa, Ethiopia
+                    {formSettings.address || "AGA Headquarters, Bole Sub-City, Addis Ababa, Ethiopia"}
                   </span>
-                  <p className="text-[11px] text-gray-400 mt-1">Tel: +251 11 663 1234 • Email: info@tntconstruction.et • Web: www.tntconstruction.et</p>
+                  <p className="text-[11px] text-gray-400 mt-1">
+                    Tel: {formSettings.phone || "+251 11-663-12-60"} • Email: {formSettings.email || "info@agaconstruction.et"}
+                  </p>
                 </div>
               </div>
             </div>
@@ -717,7 +755,7 @@ export function SettingsClientView({
                   </span>
                 </div>
                 <p className="text-gray-500 dark:text-gray-400 mb-2">High-precision survey total stations, drills & safety PPE.</p>
-                <div className="text-[11px] text-gray-400 font-mono">Location: TNT Head Office Basement</div>
+                <div className="text-[11px] text-gray-400 font-mono">Location: Corporate Head Office Basement</div>
               </div>
             </div>
           </div>
@@ -1339,7 +1377,7 @@ export function SettingsClientView({
                         onClick={handleResetLogo}
                         disabled={uploadingTarget !== null}
                         className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 text-xs font-bold rounded-xl shadow-xs transition-colors"
-                        title="Reset to default TNT Construction logo"
+                        title="Reset to official corporate logo"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
                         <span>Reset Default</span>
@@ -1358,7 +1396,7 @@ export function SettingsClientView({
                       Official Letterhead Header &amp; Footer Graphic Studio
                     </h4>
                     <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
-                      Upload or replace the authentic TNT corporate header, fluid footer wave ribbon, or complete stationery.
+                      Upload or replace the authentic corporate header, fluid footer wave ribbon, or complete stationery.
                     </p>
                   </div>
                   {/* Letterhead Presentation Mode Selector */}
@@ -1399,7 +1437,7 @@ export function SettingsClientView({
                         )}
                       </div>
                       <p className="text-[10px] text-gray-500 mt-1.5 leading-snug">
-                        Top banner with TNT logo, Amharic/English titles &amp; red dividing stripe.
+                        Top banner with corporate logo, Amharic/English titles &amp; accent dividing stripe.
                       </p>
                     </div>
 
@@ -1876,7 +1914,7 @@ export function SettingsClientView({
                       className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
                     />
                     <span className="font-medium text-gray-800 dark:text-gray-200">
-                      Show TNT Fluid Footer Wave Ribbon
+                      Show Corporate Fluid Footer Wave Ribbon
                     </span>
                   </label>
 
@@ -1913,10 +1951,10 @@ export function SettingsClientView({
                       }
                       className="w-full px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
                     >
-                      <option value="#dc2626">TNT Crimson Red (#dc2626)</option>
-                      <option value="#1e40af">TNT Royal Blue (#1e40af)</option>
+                      <option value="#f59e0b">AGA Amber Gold (#f59e0b)</option>
+                      <option value="#2563eb">AGA Royal Blue (#2563eb)</option>
+                      <option value="#dc2626">Crimson Red (#dc2626)</option>
                       <option value="#059669">Emerald Green (#059669)</option>
-                      <option value="#d97706">Amber Gold (#d97706)</option>
                       <option value="#0f172a">Dark Slate (#0f172a)</option>
                     </select>
                   </div>
@@ -2239,7 +2277,7 @@ export function SettingsClientView({
                     ሕጋዊ የበዓላት ቀናት (Statutory Public Holidays Proclamation)
                   </h3>
                   <p className="text-xs text-gray-500">
-                    Official paid non-working days for TNT workforce under Ethiopian Labour Proclamation No. 1156/2019.
+                    Official paid non-working days for company workforce under Ethiopian Labour Proclamation No. 1156/2019.
                   </p>
                 </div>
               </div>
