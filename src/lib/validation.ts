@@ -155,6 +155,42 @@ export const CreateRentalAgreementSchema = z.object({
   path: ["endDate"],
 });
 
+export const UpdateRentalAgreementSchema = z.object({
+  id: stringNonEmpty("Rental Agreement ID"),
+  agreementType: z.enum(["HIRED_IN", "HIRED_OUT"]).default("HIRED_IN"),
+  vendorOrCustomerName: stringNonEmpty("Lessor or Customer Partner Name"),
+  vendorOrCustomerTin: optionalString,
+  licenseNumber: optionalString,
+  contactPhone: optionalString,
+  contactPerson: optionalString,
+  bankName: optionalString,
+  bankAccount: optionalString,
+  location: optionalString,
+  projectId: optionalString,
+  equipmentName: stringNonEmpty("Equipment / Machinery Name"),
+  equipmentCode: optionalString,
+  plateNumber: optionalString,
+  chassisNo: optionalString,
+  category: optionalString,
+  fuelMode: z.enum(["DRY_LEASE", "WET_LEASE"]).default("DRY_LEASE"),
+  operatorIncluded: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
+  operatorName: optionalString,
+  agreedHourlyRate: positiveNumberCoerce("Contract agreed hourly rate"),
+  agreedDailyRate: optionalNumberCoerce("Agreed daily rate"),
+  minMonthlyHours: optionalNumberCoerce("Minimum monthly guaranteed hours"),
+  overtimeMultiplier: optionalNumberCoerce("Overtime multiplier", 1.0).default(1.25),
+  advancePaymentAmount: optionalNumberCoerce("Advance payment pool").default(0),
+  advanceRecoveryRatePercent: optionalNumberCoerce("Advance recovery rate %", 0).default(20),
+  mobilizationFee: optionalNumberCoerce("Mobilization fee").default(0),
+  demobilizationFee: optionalNumberCoerce("Demobilization fee").default(0),
+  vatRate: optionalNumberCoerce("VAT Rate %", 15).default(15),
+  whtRate: optionalNumberCoerce("WHT Rate %", 2).default(2),
+  status: z.enum(["DRAFT", "ACTIVE", "SUSPENDED", "TERMINATED", "COMPLETED"]).default("ACTIVE"),
+  startDate: validDateString("Agreement start date"),
+  endDate: optionalDateString("Agreement end date"),
+  termsAndConditions: optionalString,
+});
+
 export const IssuePaymentCertificateSchema = z.object({
   agreementId: stringNonEmpty("Governing Rental Agreement"),
   periodStart: validDateString("Billing period start date"),
@@ -205,6 +241,24 @@ export const TransferEquipmentSchema = z.object({
   rentalRate: optionalNumberCoerce("Rental rate"),
 });
 
+export const UpdateEquipmentDeploymentSchema = z.object({
+  id: stringNonEmpty("Deployment Record ID"),
+  projectId: optionalString,
+  deployDate: optionalDateString("Deploy date"),
+  returnDate: optionalDateString("Return date"),
+  status: optionalString,
+  meterReading: optionalNumberCoerce("Opening meter reading"),
+  rentalRate: optionalNumberCoerce("Internal or commercial rental rate"),
+  operatorName: optionalString,
+  location: optionalString,
+  customerName: optionalString,
+  customerTin: optionalString,
+  durationDays: optionalNumberCoerce("Duration in days"),
+  totalWorkingHours: optionalNumberCoerce("Working hours"),
+  fuelSuppliedLiters: optionalNumberCoerce("Fuel supplied in liters"),
+});
+
+
 // -------------------------------------------------------------
 // Domain Schemas: Maintenance Job Cards
 // -------------------------------------------------------------
@@ -235,6 +289,55 @@ export const AddServiceInputSchema = z.object({
   quantityUsed: positiveNumberCoerce("Quantity used").default(1),
   description: stringNonEmpty("Service input description / work performed"),
 });
+
+export const UpdateJobCardSchema = z.object({
+  id: stringNonEmpty("Job Card ID"),
+  serviceType: z.enum(["PREVENTIVE", "BREAKDOWN", "REGULAR", "OVERHAUL"]),
+  complaint: stringNonEmpty("Complaint / Scope of work"),
+  mechanicName: optionalString,
+  status: z.enum(["OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"]).default("OPEN"),
+  partsCost: optionalNumberCoerce("Parts Cost"),
+  laborCost: optionalNumberCoerce("Labor Cost"),
+  outsourcedCost: optionalNumberCoerce("Outsourced / Specialist Cost"),
+  paymentStatus: optionalString,
+  paymentReference: optionalString,
+});
+
+export const UpdateFuelDispenseLogSchema = z.object({
+  id: stringNonEmpty("Log ID"),
+  meterBefore: numberCoerce("Meter Before", 0),
+  meterAfter: numberCoerce("Meter After", 0),
+  quantityLiters: positiveNumberCoerce("Quantity Dispensed (L)"),
+  unitPriceETB: optionalNumberCoerce("Unit Price (ETB)", 0),
+  currentSMU: optionalNumberCoerce("Current SMU (hrs)", 0),
+  previousSMU: optionalNumberCoerce("Previous SMU (hrs)", 0),
+  currentOdometer: optionalNumberCoerce("Current Odometer (km)", 0),
+  previousOdometer: optionalNumberCoerce("Previous Odometer (km)", 0),
+  workActivity: stringNonEmpty("Work Activity"),
+  siteLocation: stringNonEmpty("Site Location"),
+  equipmentOperator: stringNonEmpty("Equipment Operator"),
+  dispenserOperator: stringNonEmpty("Dispenser Operator"),
+  verifiedBy: optionalString,
+  approvedBy: optionalString,
+  status: z.enum(["ISSUED", "VERIFIED", "FLAGGED_AUDIT", "VOIDED"]).default("ISSUED"),
+  remarks: optionalString,
+});
+
+export const UpdateFuelBowserSchema = z.object({
+  id: stringNonEmpty("Bowser ID"),
+  name: stringNonEmpty("Bowser Name"),
+  bowserType: z.enum(["MOBILE_BOWSER", "STATIC_TANK", "SERVICE_TRUCK"]).default("MOBILE_BOWSER"),
+  plateNumber: optionalString,
+  capacityLiters: positiveNumberCoerce("Capacity (L)"),
+  currentFuelBalance: numberCoerce("Current Fuel Balance (L)", 0),
+  meterCurrentTotalizer: numberCoerce("Flow Meter Totalizer (L)", 0),
+  dispenserFlowMeterNo: optionalString,
+  assignedDriver: optionalString,
+  assignedDriverPhone: optionalString,
+  status: z.enum(["ACTIVE", "REPLENISHING", "MAINTENANCE", "DECOMMISSIONED"]).default("ACTIVE"),
+  projectId: optionalString,
+});
+
 
 // -------------------------------------------------------------
 // Domain Schemas: Accounts Payable & Payment Vouchers

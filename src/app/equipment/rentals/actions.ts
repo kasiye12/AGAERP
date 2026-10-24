@@ -7,6 +7,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import {
   validateInput,
   CreateRentalAgreementSchema,
+  UpdateRentalAgreementSchema,
   IssuePaymentCertificateSchema,
 } from "@/lib/validation";
 
@@ -652,6 +653,237 @@ export async function getShiftLogsForAgreementPeriod(
   } catch (err: any) {
     console.error("Failed to query shift logs for agreement:", err);
     return { success: false, error: err.message || "Failed to query shift logs." };
+  }
+}
+
+export async function updateRentalAgreement(formData: FormData) {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_MANAGE_LEASES");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const rawData = Object.fromEntries(formData.entries());
+    const validated = UpdateRentalAgreementSchema.safeParse(rawData);
+    if (!validated.success) {
+      return {
+        success: false,
+        message: validated.error.errors.map((e) => e.message).join(", "),
+      };
+    }
+
+    const {
+      id,
+      agreementType,
+      vendorOrCustomerName,
+      vendorOrCustomerTin,
+      licenseNumber,
+      contactPhone,
+      contactPerson,
+      bankName,
+      bankAccount,
+      location,
+      projectId,
+      equipmentName,
+      equipmentCode,
+      plateNumber,
+      chassisNo,
+      category,
+      fuelMode,
+      operatorIncluded,
+      operatorName,
+      agreedHourlyRate,
+      agreedDailyRate,
+      minMonthlyHours,
+      overtimeMultiplier,
+      advancePaymentAmount,
+      advanceRecoveryRatePercent,
+      mobilizationFee,
+      demobilizationFee,
+      vatRate,
+      whtRate,
+      status,
+      startDate,
+      endDate,
+      termsAndConditions,
+    } = validated.data;
+
+    const existing = await prisma.equipmentRentalAgreement.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      return { success: false, message: "Rental agreement not found." };
+    }
+
+    const agreementDate = new Date(startDate);
+    const agreementDateEth = formatEthiopianDate(agreementDate);
+
+    const updated = await prisma.equipmentRentalAgreement.update({
+      where: { id },
+      data: {
+        agreementType,
+        agreementDate,
+        agreementDateEth,
+        vendorOrCustomerName,
+        vendorOrCustomerTin: vendorOrCustomerTin || null,
+        licenseNumber: licenseNumber || null,
+        contactPhone: contactPhone || null,
+        contactPerson: contactPerson || null,
+        bankName: bankName || null,
+        bankAccount: bankAccount || null,
+        location: location || null,
+        projectId: projectId || null,
+        equipmentName,
+        equipmentCode: equipmentCode || null,
+        plateNumber: plateNumber || null,
+        chassisNo: chassisNo || null,
+        category: category || null,
+        fuelMode,
+        operatorIncluded: Boolean(operatorIncluded),
+        operatorName: operatorName || null,
+        agreedHourlyRate,
+        agreedDailyRate: agreedDailyRate || null,
+        minMonthlyHours: minMonthlyHours || 0,
+        overtimeMultiplier: overtimeMultiplier || 1.25,
+        advancePaymentAmount: advancePaymentAmount || 0,
+        advanceRecoveryRatePercent: advanceRecoveryRatePercent || 20,
+        mobilizationFee: mobilizationFee || 0,
+        demobilizationFee: demobilizationFee || 0,
+        vatRate: vatRate || 15,
+        whtRate: whtRate || 2,
+        status,
+        startDate: new Date(startDate),
+        endDate: endDate ? new Date(endDate) : null,
+        termsAndConditions: termsAndConditions || null,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE",
+        entity: "EquipmentRentalAgreement",
+        entityId: updated.id,
+        changes: {
+          agreementNo: updated.agreementNo,
+          vendorOrCustomerName,
+          status,
+          agreedHourlyRate,
+        },
+      },
+    });
+
+    revalidatePath("/equipment/rentals");
+    return { success: true, message: `Agreement ${updated.agreementNo} updated successfully.` };
+  } catch (error: any) {
+    console.error("Error updating rental agreement:", error);
+    return { success: false, message: error.message || "Failed to update rental agreement." };
+  }
+}
+
+export async function deleteRentalAgreement(id: string) {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_MANAGE_LEASES");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const agreement = await prisma.equipmentRentalAgreement.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: {
+            paymentCertificates: true,
+          },
+        },
+      },
+    });
+    if (!agreement) {
+      return { success: false, message: "Rental agreement not found." };
+    }
+
+    if (agreement._count.paymentCertificates > 0) {
+      return {
+        success: false,
+        message: `Cannot delete agreement ${agreement.agreementNo} because it has ${agreement._count.paymentCertificates} issued payment certificates. Cancel or complete it instead.`,
+      };
+    }
+
+    await prisma.equipmentRentalAgreement.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "EquipmentRentalAgreement",
+        entityId: id,
+        changes: {
+          agreementNo: agreement.agreementNo,
+          vendorOrCustomerName: agreement.vendorOrCustomerName,
+          equipmentName: agreement.equipmentName,
+        },
+      },
+    });
+
+    revalidatePath("/equipment/rentals");
+    return { success: true, message: `Rental agreement ${agreement.agreementNo} deleted successfully.` };
+  } catch (error: any) {
+    console.error("Error deleting rental agreement:", error);
+    return { success: false, message: error.message || "Failed to delete rental agreement." };
+  }
+}
+
+export async function deleteEquipmentPaymentCertificate(id: string) {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_CERTIFY_PAYMENT");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const cert = await prisma.equipmentPaymentCertificate.findUnique({
+      where: { id },
+      include: { agreement: true },
+    });
+    if (!cert) {
+      return { success: false, message: "Payment certificate not found." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      // Revert advance recovery if recovered on this certificate
+      if (Number(cert.advanceRecoveryAmount || 0) > 0) {
+        await tx.equipmentRentalAgreement.update({
+          where: { id: cert.agreementId },
+          data: {
+            advanceRecoveredAmount: {
+              decrement: Number(cert.advanceRecoveryAmount),
+            },
+          },
+        });
+      }
+
+      await tx.equipmentPaymentCertificate.delete({
+        where: { id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "EquipmentPaymentCertificate",
+          entityId: id,
+          changes: {
+            certificateNo: cert.certificateNo,
+            agreementNo: cert.agreement.agreementNo,
+            netPayable: Number(cert.netPayable),
+          },
+        },
+      });
+    });
+
+    revalidatePath("/equipment/rentals");
+    return { success: true, message: `Payment Certificate ${cert.certificateNo} deleted successfully.` };
+  } catch (error: any) {
+    console.error("Error deleting payment certificate:", error);
+    return { success: false, message: error.message || "Failed to delete payment certificate." };
   }
 }
 

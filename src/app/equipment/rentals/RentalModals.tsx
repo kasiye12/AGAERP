@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   X,
   Printer,
@@ -19,14 +20,23 @@ import {
   Percent,
   TrendingDown,
   CheckCircle,
+  CheckCircle2,
+  AlertTriangle,
   Zap,
   Search,
+  Eye,
+  Edit3,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import {
   createRentalAgreement,
   issueEquipmentPaymentCertificate,
   getShiftLogsForAgreementPeriod,
+  updateRentalAgreement,
+  deleteRentalAgreement,
+  deleteEquipmentPaymentCertificate,
 } from "./actions";
 import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 
@@ -1707,5 +1717,791 @@ export function PrintablePaymentCertificateModal({
         </div>
       </div>
     </div>
+  );
+}
+
+// ==========================================
+// 4. VIEW RENTAL AGREEMENT MODAL
+// ==========================================
+export function ViewRentalAgreementModal({ agreement }: { agreement: SerializedRentalAgreement }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const unrecovered = Math.max(
+    0,
+    Number(agreement.advancePaymentAmount || 0) - Number(agreement.advanceRecoveredAmount || 0)
+  );
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="View Agreement Details"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                      {agreement.agreementNo}
+                    </h3>
+                    <span
+                      className={`text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        agreement.agreementType === "HIRED_IN"
+                          ? "bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200"
+                          : "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200"
+                      }`}
+                    >
+                      {agreement.agreementType === "HIRED_IN" ? "Hired In" : "Hired Out"}
+                    </span>
+                    <span
+                      className={`text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        agreement.status === "ACTIVE"
+                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200"
+                          : "bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-gray-300"
+                      }`}
+                    >
+                      {agreement.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Date: {agreement.agreementDateEth} ({agreement.agreementDate.slice(0, 10)})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="py-4 space-y-4 text-xs">
+              {/* Partner & Machine info */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60">
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Counterparty / Partner</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-xs block">
+                    {agreement.vendorOrCustomerName}
+                  </span>
+                  <span className="font-mono text-gray-500 text-[11px] block">
+                    TIN: {agreement.vendorOrCustomerTin || "N/A"}
+                  </span>
+                  {agreement.contactPhone && (
+                    <span className="text-gray-500 text-[11px] block">Tel: {agreement.contactPhone}</span>
+                  )}
+                  {agreement.contactPerson && (
+                    <span className="text-gray-500 text-[11px] block">Contact: {agreement.contactPerson}</span>
+                  )}
+                  {agreement.bankName && (
+                    <span className="text-gray-500 text-[11px] block">Bank: {agreement.bankName} - {agreement.bankAccount}</span>
+                  )}
+                </div>
+
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Equipment Machinery</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-xs block">
+                    {agreement.equipmentName}
+                  </span>
+                  <span className="font-mono text-gray-500 text-[11px] block">
+                    Plate: {agreement.plateNumber || "N/A"} • Code: {agreement.equipmentCode || "N/A"}
+                  </span>
+                  <span className="text-gray-500 text-[11px] block">Category: {agreement.category || "General"}</span>
+                  <span className="text-gray-500 text-[11px] block">
+                    Assigned Project: {agreement.project?.name || "General Fleet"} ({agreement.location || "On-site"})
+                  </span>
+                </div>
+              </div>
+
+              {/* Commercial Terms */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Hourly Rate</p>
+                  <p className="font-mono font-bold text-sm text-amber-600 dark:text-amber-400 mt-0.5">
+                    ETB {Number(agreement.agreedHourlyRate).toLocaleString()}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Fuel Mode</p>
+                  <p className="font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    {agreement.fuelMode === "DRY_LEASE" ? "Dry Lease" : "Wet Lease"}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Operator</p>
+                  <p className="font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    {agreement.operatorIncluded ? `Incl. (${agreement.operatorName || "Provided"})` : "Bare Rental"}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Taxes</p>
+                  <p className="font-mono font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    VAT {Number(agreement.vatRate)}% • WHT {Number(agreement.whtRate)}%
+                  </p>
+                </div>
+              </div>
+
+              {/* Advance & Recovery */}
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 space-y-2">
+                <span className="text-gray-500 block text-[10px] uppercase font-bold">Advance Payment & Recovery</span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <span className="text-gray-500 text-[11px]">Total Advance:</span>
+                    <span className="ml-1 font-mono font-bold text-gray-800 dark:text-gray-200">
+                      ETB {Number(agreement.advancePaymentAmount).toLocaleString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500 text-[11px]">Recovered:</span>
+                    <span className="ml-1 font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      ETB {Number(agreement.advanceRecoveredAmount).toLocaleString()} ({Number(agreement.advanceRecoveryRatePercent)}%/cert)
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500 text-[11px]">Outstanding:</span>
+                    <span className="ml-1 font-mono font-bold text-amber-600 dark:text-amber-400">
+                      ETB {unrecovered.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Duration & Other fees */}
+              <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40">
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Contract Validity</span>
+                  <span className="text-gray-800 dark:text-gray-200 text-xs block mt-0.5">
+                    Start: {agreement.startDate.slice(0, 10)}
+                  </span>
+                  <span className="text-gray-800 dark:text-gray-200 text-xs block">
+                    End: {agreement.endDate ? agreement.endDate.slice(0, 10) : "Open-ended / Ongoing"}
+                  </span>
+                  {agreement.minMonthlyHours && Number(agreement.minMonthlyHours) > 0 && (
+                    <span className="text-gray-500 text-[11px] block mt-1">
+                      Min Guaranteed: {Number(agreement.minMonthlyHours)} hrs/month
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Mob / Demob Fees</span>
+                  <span className="text-gray-800 dark:text-gray-200 text-xs block mt-0.5">
+                    Mobilization: ETB {Number(agreement.mobilizationFee || 0).toLocaleString()}
+                  </span>
+                  <span className="text-gray-800 dark:text-gray-200 text-xs block">
+                    Demobilization: ETB {Number(agreement.demobilizationFee || 0).toLocaleString()}
+                  </span>
+                  <span className="text-gray-500 text-[11px] block mt-1">
+                    Prepared By: {agreement.preparedBy}
+                  </span>
+                </div>
+              </div>
+
+              {agreement.termsAndConditions && (
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40">
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold mb-1">Special Terms & Conditions</span>
+                  <p className="text-gray-700 dark:text-gray-300 text-xs whitespace-pre-line">
+                    {agreement.termsAndConditions}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 5. EDIT RENTAL AGREEMENT MODAL
+// ==========================================
+export function EditRentalAgreementModal({
+  agreement,
+  projects,
+}: {
+  agreement: SerializedRentalAgreement;
+  projects: ProjectOption[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.set("id", agreement.id);
+
+    startTransition(async () => {
+      const res = await updateRentalAgreement(formData);
+      if (res.success) {
+        setSuccess(res.message || "Agreement updated successfully.");
+        setTimeout(() => {
+          setIsOpen(false);
+          setSuccess(null);
+          router.refresh();
+        }, 800);
+      } else {
+        setError(res.message || "Failed to update agreement.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Edit Agreement"
+      >
+        <Edit3 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                    Edit {agreement.agreementNo}
+                  </h3>
+                  <p className="text-xs text-gray-500">{agreement.equipmentName} ({agreement.vendorOrCustomerName})</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="py-4 space-y-4 text-xs">
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+              {success && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-600 dark:text-emerald-300 font-medium flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>{success}</span>
+                </div>
+              )}
+
+              {/* Agreement Type & Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Agreement Type
+                  </label>
+                  <select
+                    name="agreementType"
+                    defaultValue={agreement.agreementType || "HIRED_IN"}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-semibold"
+                  >
+                    <option value="HIRED_IN">HIRED_IN (Rented from Vendor / Lessor)</option>
+                    <option value="HIRED_OUT">HIRED_OUT (Rented to Client / Subcontractor)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Status
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={agreement.status || "ACTIVE"}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-semibold"
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="DRAFT">DRAFT</option>
+                    <option value="SUSPENDED">SUSPENDED</option>
+                    <option value="TERMINATED">TERMINATED</option>
+                    <option value="COMPLETED">COMPLETED</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Partner Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Partner / Vendor Name *
+                  </label>
+                  <input
+                    type="text"
+                    name="vendorOrCustomerName"
+                    defaultValue={agreement.vendorOrCustomerName}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    TIN
+                  </label>
+                  <input
+                    type="text"
+                    name="vendorOrCustomerTin"
+                    defaultValue={agreement.vendorOrCustomerTin || ""}
+                    placeholder="10-digit TIN"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Phone / Contact
+                  </label>
+                  <input
+                    type="text"
+                    name="contactPhone"
+                    defaultValue={agreement.contactPhone || ""}
+                    placeholder="+251-..."
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+              </div>
+
+              {/* Machine Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Equipment / Machine Name *
+                  </label>
+                  <input
+                    type="text"
+                    name="equipmentName"
+                    defaultValue={agreement.equipmentName}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Plate Number
+                  </label>
+                  <input
+                    type="text"
+                    name="plateNumber"
+                    defaultValue={agreement.plateNumber || ""}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Machine Category
+                  </label>
+                  <input
+                    type="text"
+                    name="category"
+                    defaultValue={agreement.category || ""}
+                    placeholder="Excavator, Loader, etc."
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+              </div>
+
+              {/* Project & Operational Mode */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Assigned Project
+                  </label>
+                  <select
+                    name="projectId"
+                    defaultValue={agreement.projectId || ""}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  >
+                    <option value="">Corporate / General Fleet</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} - {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Fuel Mode
+                  </label>
+                  <select
+                    name="fuelMode"
+                    defaultValue={agreement.fuelMode || "DRY_LEASE"}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-semibold"
+                  >
+                    <option value="DRY_LEASE">Dry Lease (We supply fuel)</option>
+                    <option value="WET_LEASE">Wet Lease (Owner supplies fuel)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Operator Included
+                  </label>
+                  <select
+                    name="operatorIncluded"
+                    defaultValue={agreement.operatorIncluded ? "true" : "false"}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  >
+                    <option value="true">Yes, Operator Included</option>
+                    <option value="false">No, Bare Machine Rental</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Rates */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Agreed Hourly Rate (ETB) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="agreedHourlyRate"
+                    defaultValue={Number(agreement.agreedHourlyRate)}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono font-bold text-amber-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Advance Payment Pool (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="advancePaymentAmount"
+                    defaultValue={Number(agreement.advancePaymentAmount || 0)}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Advance Recovery % / Cert
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="advanceRecoveryRatePercent"
+                    defaultValue={Number(agreement.advanceRecoveryRatePercent || 20)}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Dates */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Agreement Start Date *
+                  </label>
+                  <input
+                    type="date"
+                    name="startDate"
+                    defaultValue={agreement.startDate.slice(0, 10)}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Agreement End Date
+                  </label>
+                  <input
+                    type="date"
+                    name="endDate"
+                    defaultValue={agreement.endDate ? agreement.endDate.slice(0, 10) : ""}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Terms */}
+              <div>
+                <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                  Terms & Conditions
+                </label>
+                <textarea
+                  name="termsAndConditions"
+                  defaultValue={agreement.termsAndConditions || ""}
+                  rows={3}
+                  className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden resize-none"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isPending ? "Saving..." : "Save Changes"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 6. DELETE RENTAL AGREEMENT BUTTON
+// ==========================================
+export function DeleteRentalAgreementButton({
+  agreementId,
+  agreementNo,
+  vendorOrCustomerName,
+  equipmentName,
+  certificateCount,
+}: {
+  agreementId: string;
+  agreementNo: string;
+  vendorOrCustomerName: string;
+  equipmentName: string;
+  certificateCount: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteRentalAgreement(agreementId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete rental agreement.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Delete Agreement"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800 text-rose-600">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                  Delete {agreementNo}
+                </h3>
+                <p className="text-xs text-gray-500">{equipmentName}</p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs">
+              <p className="text-gray-600 dark:text-gray-300">
+                Are you sure you want to permanently delete this commercial equipment rental agreement?
+              </p>
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60 space-y-1">
+                <p className="font-bold text-gray-800 dark:text-gray-200">{equipmentName}</p>
+                <p className="text-gray-500 font-mono">Agreement: {agreementNo}</p>
+                <p className="text-gray-500">Partner: {vendorOrCustomerName}</p>
+              </div>
+
+              {certificateCount > 0 ? (
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-300 font-medium">
+                  This agreement has {certificateCount} issued payment certificates and cannot be deleted. Change its status to TERMINATED or COMPLETED instead.
+                </div>
+              ) : (
+                <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+                  This action is permanent and will remove the agreement and its commercial parameters.
+                </p>
+              )}
+
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              {certificateCount === 0 && (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleDelete}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+                >
+                  {isPending ? "Deleting..." : "Confirm Delete"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 7. DELETE PAYMENT CERTIFICATE BUTTON
+// ==========================================
+export function DeletePaymentCertificateButton({
+  certificateId,
+  certificateNo,
+  agreementNo,
+  netPayable,
+}: {
+  certificateId: string;
+  certificateNo: string;
+  agreementNo: string;
+  netPayable: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteEquipmentPaymentCertificate(certificateId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete payment certificate.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Delete Certificate"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800 text-rose-600">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                  Delete {certificateNo}
+                </h3>
+                <p className="text-xs text-gray-500">Agreement: {agreementNo}</p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs">
+              <p className="text-gray-600 dark:text-gray-300">
+                Are you sure you want to permanently delete this equipment payment certificate?
+              </p>
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60 space-y-1">
+                <p className="font-bold text-gray-800 dark:text-gray-200">{certificateNo}</p>
+                <p className="text-gray-500 font-mono">Agreement: {agreementNo}</p>
+                <p className="font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  Certified Net: ETB {Number(netPayable).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+              <p className="text-emerald-600 dark:text-emerald-400 font-medium text-[11px] bg-emerald-50 dark:bg-emerald-950/30 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                Any advance payment deductions recovered on this certificate will be reversed and returned to the unrecovered advance pool.
+              </p>
+
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleDelete}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

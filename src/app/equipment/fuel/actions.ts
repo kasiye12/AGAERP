@@ -3,6 +3,10 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import {
+  UpdateFuelDispenseLogSchema,
+  UpdateFuelBowserSchema,
+} from "@/lib/validation";
 
 export async function getNextFuelVoucherNumber(projectCode?: string) {
   try {
@@ -528,5 +532,337 @@ export async function updateDispenseLogStatus(formData: {
   } catch (error: any) {
     console.error("Error updating dispense log status:", error);
     return { success: false, error: error.message || "Failed to update dispense log status." };
+  }
+}
+
+export async function updateFuelDispenseLog(formData: FormData) {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const rawData = Object.fromEntries(formData.entries());
+    const validated = UpdateFuelDispenseLogSchema.safeParse(rawData);
+    if (!validated.success) {
+      return {
+        success: false,
+        message: validated.error.errors.map((e) => e.message).join(", "),
+      };
+    }
+
+    const {
+      id,
+      meterBefore,
+      meterAfter,
+      quantityLiters,
+      unitPriceETB,
+      currentSMU,
+      previousSMU,
+      currentOdometer,
+      previousOdometer,
+      workActivity,
+      siteLocation,
+      equipmentOperator,
+      dispenserOperator,
+      verifiedBy,
+      approvedBy,
+      status,
+      remarks,
+    } = validated.data;
+
+    const existing = await prisma.fuelDispenseLog.findUnique({
+      where: { id },
+      include: { bowser: true },
+    });
+    if (!existing) {
+      return { success: false, message: "Fuel Dispense Voucher not found." };
+    }
+
+    // Operating hours calculation
+    let operatingHoursDiff: number | null = null;
+    let burnRatePerHour: number | null = null;
+    if (currentSMU != null && previousSMU != null && currentSMU > previousSMU) {
+      operatingHoursDiff = Number((currentSMU - previousSMU).toFixed(2));
+      if (operatingHoursDiff > 0) {
+        burnRatePerHour = Number((quantityLiters / operatingHoursDiff).toFixed(2));
+      }
+    }
+
+    // Distance calculation
+    let distanceDiffKm: number | null = null;
+    let efficiencyKmPerL: number | null = null;
+    if (currentOdometer != null && previousOdometer != null && currentOdometer > previousOdometer) {
+      distanceDiffKm = currentOdometer - previousOdometer;
+      if (quantityLiters > 0) {
+        efficiencyKmPerL = Number((distanceDiffKm / quantityLiters).toFixed(2));
+      }
+    }
+
+    // Benchmark comparison & anomaly detection
+    const benchmark = BENCHMARK_RATES[existing.equipmentCategory];
+    const benchmarkRate = benchmark ? benchmark.rate : null;
+    let anomalyStatus = "NORMAL";
+
+    if (burnRatePerHour && benchmarkRate && benchmark?.unit === "L/hr") {
+      if (burnRatePerHour > benchmarkRate * 1.2) {
+        anomalyStatus = "HIGH_CONSUMPTION";
+      }
+    } else if (efficiencyKmPerL && benchmarkRate && benchmark?.unit === "km/L") {
+      if (efficiencyKmPerL < benchmarkRate * 0.75) {
+        anomalyStatus = "HIGH_CONSUMPTION";
+      }
+    }
+
+    const unitPrice = unitPriceETB || Number(existing.unitPriceETB) || 96.5;
+    const totalValueETB = Number((quantityLiters * unitPrice).toFixed(2));
+    const qtyDelta = quantityLiters - Number(existing.quantityLiters);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      // If quantity changed, adjust bowser balance
+      if (Math.abs(qtyDelta) > 0.001) {
+        if (qtyDelta > 0 && Number(existing.bowser.currentFuelBalance) < qtyDelta) {
+          throw new Error(`Insufficient bowser balance to increase dispensed fuel by ${qtyDelta} L.`);
+        }
+        await tx.fuelBowser.update({
+          where: { id: existing.bowserId },
+          data: {
+            currentFuelBalance: {
+              decrement: qtyDelta,
+            },
+          },
+        });
+      }
+
+      const log = await tx.fuelDispenseLog.update({
+        where: { id },
+        data: {
+          meterBefore,
+          meterAfter,
+          quantityLiters,
+          unitPriceETB: unitPrice,
+          totalValueETB,
+          currentSMU: currentSMU ?? null,
+          previousSMU: previousSMU ?? null,
+          currentOdometer: currentOdometer ?? null,
+          previousOdometer: previousOdometer ?? null,
+          operatingHoursDiff,
+          distanceDiffKm,
+          burnRatePerHour,
+          efficiencyKmPerL,
+          anomalyStatus,
+          workActivity,
+          siteLocation,
+          equipmentOperator,
+          dispenserOperator,
+          verifiedBy: verifiedBy || null,
+          approvedBy: approvedBy || null,
+          status,
+          remarks: remarks || null,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "UPDATE",
+          entity: "FuelDispenseLog",
+          entityId: log.id,
+          changes: {
+            voucherNumber: log.voucherNumber,
+            quantityLiters,
+            oldQuantity: Number(existing.quantityLiters),
+            burnRatePerHour,
+            anomalyStatus,
+            status,
+          },
+        },
+      });
+
+      return log;
+    });
+
+    revalidatePath("/equipment/fuel");
+    return { success: true, message: `Voucher ${updated.voucherNumber} successfully updated.` };
+  } catch (error: any) {
+    console.error("Error updating fuel dispense voucher:", error);
+    return { success: false, message: error.message || "Failed to update fuel dispense log." };
+  }
+}
+
+export async function deleteFuelDispenseLog(id: string) {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_DISPATCH_SITE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const log = await prisma.fuelDispenseLog.findUnique({
+      where: { id },
+    });
+    if (!log) {
+      return { success: false, message: "Fuel Dispense Voucher not found." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      // Revert dispensed fuel back into bowser balance
+      await tx.fuelBowser.update({
+        where: { id: log.bowserId },
+        data: {
+          currentFuelBalance: {
+            increment: Number(log.quantityLiters),
+          },
+        },
+      });
+
+      await tx.fuelDispenseLog.delete({
+        where: { id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "DELETE",
+          entity: "FuelDispenseLog",
+          entityId: id,
+          changes: {
+            voucherNumber: log.voucherNumber,
+            quantityLiters: Number(log.quantityLiters),
+            bowserId: log.bowserId,
+            revertedToBowser: true,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/equipment/fuel");
+    return {
+      success: true,
+      message: `Voucher ${log.voucherNumber} deleted and ${Number(log.quantityLiters).toLocaleString()} L returned to bowser stock.`,
+    };
+  } catch (error: any) {
+    console.error("Error deleting fuel dispense voucher:", error);
+    return { success: false, message: error.message || "Failed to delete fuel dispense voucher." };
+  }
+}
+
+export async function updateFuelBowser(formData: FormData) {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "UPDATE", "EQP_MANAGE_ASSETS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const rawData = Object.fromEntries(formData.entries());
+    const validated = UpdateFuelBowserSchema.safeParse(rawData);
+    if (!validated.success) {
+      return {
+        success: false,
+        message: validated.error.errors.map((e) => e.message).join(", "),
+      };
+    }
+
+    const {
+      id,
+      name,
+      bowserType,
+      plateNumber,
+      capacityLiters,
+      currentFuelBalance,
+      meterCurrentTotalizer,
+      dispenserFlowMeterNo,
+      assignedDriver,
+      assignedDriverPhone,
+      status,
+      projectId,
+    } = validated.data;
+
+    const updated = await prisma.fuelBowser.update({
+      where: { id },
+      data: {
+        name,
+        bowserType,
+        plateNumber: plateNumber || null,
+        capacityLiters,
+        currentFuelBalance,
+        meterCurrentTotalizer,
+        dispenserFlowMeterNo: dispenserFlowMeterNo || null,
+        assignedDriver: assignedDriver || null,
+        assignedDriverPhone: assignedDriverPhone || null,
+        status,
+        projectId: projectId || undefined,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE",
+        entity: "FuelBowser",
+        entityId: updated.id,
+        changes: {
+          bowserCode: updated.bowserCode,
+          name,
+          status,
+          currentFuelBalance,
+        },
+      },
+    });
+
+    revalidatePath("/equipment/fuel");
+    return { success: true, message: `Fuel Bowser ${updated.bowserCode} successfully updated.` };
+  } catch (error: any) {
+    console.error("Error updating fuel bowser:", error);
+    return { success: false, message: error.message || "Failed to update fuel bowser." };
+  }
+}
+
+export async function deleteFuelBowser(id: string) {
+  try {
+    const perm = await requireModulePermission(undefined, "EQUIPMENT", "DELETE", "EQP_MANAGE_ASSETS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const bowser = await prisma.fuelBowser.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: {
+            dispenseLogs: true,
+            intakes: true,
+          },
+        },
+      },
+    });
+    if (!bowser) {
+      return { success: false, message: "Fuel Bowser not found." };
+    }
+
+    if (bowser._count.dispenseLogs > 0 || bowser._count.intakes > 0) {
+      return {
+        success: false,
+        message: `Cannot delete bowser ${bowser.bowserCode} because it has ${bowser._count.dispenseLogs} dispense logs and ${bowser._count.intakes} intake records. Decommission it instead.`,
+      };
+    }
+
+    await prisma.fuelBowser.delete({
+      where: { id },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "FuelBowser",
+        entityId: id,
+        changes: {
+          bowserCode: bowser.bowserCode,
+          name: bowser.name,
+        },
+      },
+    });
+
+    revalidatePath("/equipment/fuel");
+    return { success: true, message: `Fuel Bowser ${bowser.bowserCode} deleted successfully.` };
+  } catch (error: any) {
+    console.error("Error deleting fuel bowser:", error);
+    return { success: false, message: error.message || "Failed to delete fuel bowser." };
   }
 }

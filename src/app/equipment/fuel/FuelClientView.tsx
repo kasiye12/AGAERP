@@ -38,6 +38,12 @@ import {
   NewDipstickReconciliationModal,
   RegisterBowserModal,
   OfficialFuelVoucherPrintModal,
+  ViewFuelDispenseModal,
+  EditFuelDispenseModal,
+  DeleteFuelDispenseButton,
+  ViewBowserModal,
+  EditBowserModal,
+  DeleteBowserButton,
 } from "./FuelModals";
 
 export function FuelClientView({
@@ -333,15 +339,26 @@ export function FuelClientView({
                     </p>
                   </div>
 
-                  <span
-                    className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                      isLow
-                        ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 border border-red-200"
-                        : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200"
-                    }`}
-                  >
-                    {isLow ? "Low Fuel" : "Ready"}
-                  </span>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        isLow
+                          ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 border border-red-200"
+                          : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200"
+                      }`}
+                    >
+                      {isLow ? "Low Fuel" : "Ready"}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      <ViewBowserModal bowser={bowser} />
+                      <EditBowserModal bowser={bowser} projects={projects} />
+                      <DeleteBowserButton
+                        bowserId={bowser.id}
+                        bowserCode={bowser.bowserCode}
+                        bowserName={bowser.name}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Level Gauge Progress */}
@@ -607,12 +624,23 @@ export function FuelClientView({
                             </span>
                           </td>
                           <td className="p-3 text-center">
-                            <button
-                              onClick={() => setSelectedPrintLog(log)}
-                              className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shadow-sm transition-colors"
-                            >
-                              <Printer className="w-3 h-3" /> Form OF-033
-                            </button>
+                            <div className="flex items-center justify-center gap-1">
+                              <ViewFuelDispenseModal log={log} />
+                              <EditFuelDispenseModal log={log} />
+                              <DeleteFuelDispenseButton
+                                logId={log.id}
+                                voucherNumber={log.voucherNumber}
+                                equipmentName={log.equipmentName}
+                                quantityLiters={Number(log.quantityLiters)}
+                              />
+                              <button
+                                onClick={() => setSelectedPrintLog(log)}
+                                className="px-2 py-1 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shadow-sm transition-colors"
+                                title="Print Form OF-033 Voucher"
+                              >
+                                <Printer className="w-3 h-3" /> Form OF-033
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );

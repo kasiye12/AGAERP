@@ -34,6 +34,10 @@ import {
   NewRentalAgreementModal,
   IssuePaymentCertificateModal,
   PrintablePaymentCertificateModal,
+  ViewRentalAgreementModal,
+  EditRentalAgreementModal,
+  DeleteRentalAgreementButton,
+  DeletePaymentCertificateButton,
 } from "./RentalModals";
 
 interface RentalAgreementsClientViewProps {
@@ -602,14 +606,25 @@ export default function RentalAgreementsClientView({
                           </span>
                         </td>
 
-                        <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
-                          <button
-                            onClick={() => handleOpenCertForAgreement(agreement.id)}
-                            className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-900 transition-colors cursor-pointer"
-                            title="Issue Payment Certificate for this agreement"
-                          >
-                            + Issue EPC
-                          </button>
+                        <td className="p-3 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            <ViewRentalAgreementModal agreement={agreement} />
+                            <EditRentalAgreementModal agreement={agreement} projects={projects} />
+                            <DeleteRentalAgreementButton
+                              agreementId={agreement.id}
+                              agreementNo={agreement.agreementNo}
+                              vendorOrCustomerName={agreement.vendorOrCustomerName}
+                              equipmentName={agreement.equipmentName}
+                              certificateCount={agreement.paymentCertificates?.length || 0}
+                            />
+                            <button
+                              onClick={() => handleOpenCertForAgreement(agreement.id)}
+                              className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-900 transition-colors cursor-pointer"
+                              title="Issue Payment Certificate for this agreement"
+                            >
+                              + Issue EPC
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -735,6 +750,12 @@ export default function RentalAgreementsClientView({
 
                       <td className="p-3 text-right">
                         <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                          <DeletePaymentCertificateButton
+                            certificateId={cert.id}
+                            certificateNo={cert.certificateNo}
+                            agreementNo={cert.agreement?.agreementNo || "Agreement"}
+                            netPayable={Number(cert.netPayable)}
+                          />
                           <Link
                             href={`/equipment/rentals/certificates/${cert.id}`}
                             className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-800 transition-colors inline-flex items-center gap-1 shadow-2xs"

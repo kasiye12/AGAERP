@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   dispatchEquipmentToSite,
   transferEquipmentSiteToSite,
@@ -8,6 +9,8 @@ import {
   recordCommercialRental,
   logEquipmentTimeSheet,
   logEquipmentDailyShift,
+  updateEquipmentDeployment,
+  deleteEquipmentDeployment,
 } from "./actions";
 import {
   Truck,
@@ -24,8 +27,16 @@ import {
   FileText,
   CheckCircle2,
   Calendar,
+  Eye,
+  Edit3,
+  Trash2,
+  AlertTriangle,
+  X,
+  User,
+  Wrench,
 } from "lucide-react";
 import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export function DispatchModal({
   availableEquipment,
@@ -1406,4 +1417,545 @@ export function LogDailyShiftModal({
     </div>
   );
 }
+
+export function ViewDeploymentModal({ deployment }: { deployment: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="View Full Deployment Specification & SMU"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                      {deployment.equipment?.name || "Equipment Deployment"}
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        deployment.status === "ACTIVE"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : deployment.status === "TRANSFERRED"
+                          ? "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300"
+                          : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300"
+                      }`}
+                    >
+                      {deployment.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 font-mono">
+                    Plate: {deployment.equipment?.plateNumber || "No Plate"} • {deployment.equipment?.category || "Heavy Machinery"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="py-4 space-y-4 text-xs">
+              {/* Site & Project Linkage */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Assigned Project:</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-right">
+                    {deployment.project?.name || "Unassigned"} ({deployment.project?.code || "PRJ"})
+                  </span>
+                </div>
+                {deployment.location && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Site Location / Station:</span>
+                    <span className="font-semibold text-gray-800 dark:text-gray-200">{deployment.location}</span>
+                  </div>
+                )}
+                {deployment.operatorName && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Machine Operator:</span>
+                    <span className="font-semibold text-gray-800 dark:text-gray-200">{deployment.operatorName}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Timeline & Duration */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40">
+                  <span className="text-[10px] text-gray-500 font-bold uppercase">Mobilization Date</span>
+                  <p className="font-mono font-bold text-xs text-gray-900 dark:text-white mt-1">
+                    {formatDeterministicDate(deployment.deployDate)}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40">
+                  <span className="text-[10px] text-gray-500 font-bold uppercase">Demobilization Date</span>
+                  <p className="font-mono font-bold text-xs text-gray-900 dark:text-white mt-1">
+                    {deployment.returnDate ? formatDeterministicDate(deployment.returnDate) : "Currently on Site"}
+                  </p>
+                </div>
+              </div>
+
+              {/* SMU & Operational Telemetry */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Opening SMU</p>
+                  <p className="font-mono font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    {deployment.meterReading ? `${Number(deployment.meterReading).toLocaleString()} hrs` : "—"}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Rental Rate</p>
+                  <p className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 mt-1">
+                    {deployment.rentalRate ? `ETB ${Number(deployment.rentalRate).toLocaleString()}/hr` : "Internal"}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Working Hours</p>
+                  <p className="font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 mt-1">
+                    {deployment.totalWorkingHours ? `${Number(deployment.totalWorkingHours).toLocaleString()} hrs` : "0 hrs"}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Fuel Supplied</p>
+                  <p className="font-mono font-bold text-xs text-amber-600 dark:text-amber-400 mt-1">
+                    {deployment.fuelSuppliedLiters ? `${Number(deployment.fuelSuppliedLiters).toLocaleString()} L` : "—"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Commercial Client Info (if external lease) */}
+              {deployment.customerName && (
+                <div className="p-3 bg-blue-50/50 dark:bg-blue-950/30 rounded-xl border border-blue-100 dark:border-blue-900/40 space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Commercial Client / Lessee:</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{deployment.customerName}</span>
+                  </div>
+                  {deployment.customerTin && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Customer TIN:</span>
+                      <span className="font-mono text-gray-800 dark:text-gray-200">{deployment.customerTin}</span>
+                    </div>
+                  )}
+                  {deployment.durationDays && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Contract Duration:</span>
+                      <span className="font-semibold text-gray-800 dark:text-gray-200">{deployment.durationDays} Days</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditDeploymentModal({
+  deployment,
+  projects,
+}: {
+  deployment: any;
+  projects: Array<{ id: string; name: string; code: string }>;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.set("id", deployment.id);
+
+    startTransition(async () => {
+      const res = await updateEquipmentDeployment(formData);
+      if (res.success) {
+        setSuccess(res.message || "Equipment deployment successfully updated.");
+        setTimeout(() => {
+          setIsOpen(false);
+          setSuccess(null);
+          router.refresh();
+        }, 800);
+      } else {
+        setError(res.message || "Failed to update equipment deployment.");
+      }
+    });
+  };
+
+  const deployDateDefault = deployment.deployDate
+    ? new Date(deployment.deployDate).toISOString().slice(0, 10)
+    : "";
+  const returnDateDefault = deployment.returnDate
+    ? new Date(deployment.returnDate).toISOString().slice(0, 10)
+    : "";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Edit Deployment Parameters"
+      >
+        <Edit3 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Edit Equipment Deployment
+                  </h3>
+                  <p className="text-xs text-gray-500 font-mono">
+                    {deployment.equipment?.name} ({deployment.equipment?.plateNumber || "No Plate"})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="py-4 space-y-4 text-xs">
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+              {success && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-600 dark:text-emerald-300 font-medium flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>{success}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Destination Project Site
+                  </label>
+                  <select
+                    name="projectId"
+                    defaultValue={deployment.projectId}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  >
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} - {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Deployment Status
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={deployment.status}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  >
+                    <option value="ACTIVE">ACTIVE (On-Site Working)</option>
+                    <option value="RETURNED">RETURNED (Demobilized to Yard)</option>
+                    <option value="TRANSFERRED">TRANSFERRED (Re-assigned Site)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Mobilization Date
+                  </label>
+                  <input
+                    type="date"
+                    name="deployDate"
+                    defaultValue={deployDateDefault}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Demobilization Date
+                  </label>
+                  <input
+                    type="date"
+                    name="returnDate"
+                    defaultValue={returnDateDefault}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Opening Meter / SMU (hrs)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="meterReading"
+                    defaultValue={Number(deployment.meterReading || 0)}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Rental Rate (ETB / hr)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="rentalRate"
+                    defaultValue={Number(deployment.rentalRate || 0)}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Assigned Operator
+                  </label>
+                  <input
+                    type="text"
+                    name="operatorName"
+                    defaultValue={deployment.operatorName || ""}
+                    placeholder="e.g. Abebe Balcha"
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Work Location / Station
+                  </label>
+                  <input
+                    type="text"
+                    name="location"
+                    defaultValue={deployment.location || ""}
+                    placeholder="e.g. Quarry Pit 2, Ch 12+500"
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Commercial Client Name (if leased)
+                  </label>
+                  <input
+                    type="text"
+                    name="customerName"
+                    defaultValue={deployment.customerName || ""}
+                    placeholder="e.g. Oromia Roads Authority"
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Client TIN
+                  </label>
+                  <input
+                    type="text"
+                    name="customerTin"
+                    defaultValue={deployment.customerTin || ""}
+                    placeholder="e.g. 0018274628"
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+                >
+                  {isPending ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteDeploymentButton({
+  deploymentId,
+  equipmentName,
+  projectName,
+  status,
+  shiftCount = 0,
+}: {
+  deploymentId: string;
+  equipmentName: string;
+  projectName: string;
+  status: string;
+  shiftCount?: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const hasShifts = shiftCount > 0;
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteEquipmentDeployment(deploymentId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete equipment deployment.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Delete Equipment Deployment"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800 text-rose-600">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Delete Deployment Record
+                </h3>
+                <p className="text-xs text-gray-500 font-mono">
+                  {equipmentName} • {projectName}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs">
+              {hasShifts ? (
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200">
+                  <p className="font-bold">Active Shift Records Present</p>
+                  <p className="mt-1">
+                    This deployment record is linked to <strong className="font-mono">{shiftCount}</strong> recorded shift logs.
+                    To preserve equipment hour-meter audit trails, all shift logs must be deleted before this deployment can be removed.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-gray-600 dark:text-gray-300">
+                    Are you sure you want to permanently delete this equipment deployment record?
+                  </p>
+                  <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60 space-y-1">
+                    <p className="font-bold text-gray-800 dark:text-gray-200">{equipmentName}</p>
+                    <p className="text-gray-500">Assigned Site: {projectName}</p>
+                    <p className="text-gray-500">Status: {status}</p>
+                  </div>
+                  {status === "ACTIVE" && (
+                    <p className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">
+                      ✓ Machine operational status will be automatically restored to "AVAILABLE" in the master equipment directory.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              {!hasShifts && (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleDelete}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+                >
+                  {isPending ? "Deleting..." : "Confirm Delete"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 

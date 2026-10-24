@@ -39,6 +39,9 @@ import {
   DemobilizeButton,
   LogTimeSheetModal,
   LogDailyShiftModal,
+  ViewDeploymentModal,
+  EditDeploymentModal,
+  DeleteDeploymentButton,
   ShiftModalDeploymentOption,
 } from "./DeploymentModals";
 import { deleteEquipmentDailyShift } from "./actions";
@@ -1047,9 +1050,17 @@ export default function DeploymentClientView({
                                   <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                                   <span>ED-01</span>
                                 </button>
+                                <ViewDeploymentModal deployment={dep} />
+                                <EditDeploymentModal deployment={dep} projects={projects} />
                                 <DemobilizeButton
                                   deploymentId={dep.id}
                                   equipmentName={dep.equipment.name}
+                                />
+                                <DeleteDeploymentButton
+                                  deploymentId={dep.id}
+                                  equipmentName={dep.equipment.name}
+                                  projectName={dep.project.name}
+                                  status={dep.status}
                                 />
                               </div>
                             </td>
@@ -1259,9 +1270,17 @@ export default function DeploymentClientView({
                           <FileText className="w-3.5 h-3.5" />
                           <span>ED-01</span>
                         </button>
+                        <ViewDeploymentModal deployment={dep} />
+                        <EditDeploymentModal deployment={dep} projects={projects} />
                         <DemobilizeButton
                           deploymentId={dep.id}
                           equipmentName={dep.equipment.name}
+                        />
+                        <DeleteDeploymentButton
+                          deploymentId={dep.id}
+                          equipmentName={dep.equipment.name}
+                          projectName={dep.project.name}
+                          status={dep.status}
                         />
                       </div>
                     </div>

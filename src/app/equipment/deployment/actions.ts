@@ -7,6 +7,7 @@ import {
   validateFormData,
   DispatchEquipmentSchema,
   TransferEquipmentSchema,
+  UpdateEquipmentDeploymentSchema,
   DemobilizeEquipmentSchema,
   RecordCommercialRentalSchema,
   LogEquipmentTimeSheetSchema,
@@ -610,4 +611,202 @@ export async function deleteEquipmentDailyShift(id: string): Promise<{ success: 
     return { success: false, message: error?.message || "Failed to delete shift log." };
   }
 }
+
+export async function updateEquipmentDeployment(
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(
+      undefined,
+      "EQUIPMENT",
+      "UPDATE",
+      "EQP_DISPATCH_SITE"
+    );
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    const validation = validateFormData(UpdateEquipmentDeploymentSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const {
+      id,
+      projectId,
+      deployDate: deployDateStr,
+      returnDate: returnDateStr,
+      status,
+      meterReading,
+      rentalRate,
+      operatorName,
+      location,
+      customerName,
+      customerTin,
+      durationDays,
+      totalWorkingHours,
+      fuelSuppliedLiters,
+    } = validation.data;
+
+    const existing = await prisma.equipmentDeployment.findUnique({
+      where: { id },
+      include: { equipment: true, project: true },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Equipment deployment record not found." };
+    }
+
+    const deployDate = deployDateStr ? new Date(deployDateStr) : existing.deployDate;
+    const returnDate = returnDateStr ? new Date(returnDateStr) : existing.returnDate;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.equipmentDeployment.update({
+        where: { id },
+        data: {
+          projectId: projectId || existing.projectId,
+          deployDate,
+          returnDate,
+          status: status || existing.status,
+          meterReading: meterReading !== undefined ? meterReading : existing.meterReading,
+          rentalRate: rentalRate !== undefined ? rentalRate : existing.rentalRate,
+          operatorName: operatorName !== undefined ? operatorName : existing.operatorName,
+          location: location !== undefined ? location : existing.location,
+          customerName: customerName !== undefined ? customerName : existing.customerName,
+          customerTin: customerTin !== undefined ? customerTin : existing.customerTin,
+          durationDays: durationDays !== undefined ? durationDays : existing.durationDays,
+          totalWorkingHours: totalWorkingHours !== undefined ? totalWorkingHours : existing.totalWorkingHours,
+          fuelSuppliedLiters: fuelSuppliedLiters !== undefined ? fuelSuppliedLiters : existing.fuelSuppliedLiters,
+        },
+      });
+
+      // If status changed to RETURNED and previously ACTIVE, check if equipment should be marked AVAILABLE
+      if (status === "RETURNED" && existing.status === "ACTIVE") {
+        const otherActive = await tx.equipmentDeployment.findFirst({
+          where: {
+            equipmentId: existing.equipmentId,
+            id: { not: id },
+            status: "ACTIVE",
+          },
+        });
+        if (!otherActive) {
+          await tx.equipment.update({
+            where: { id: existing.equipmentId },
+            data: { status: "AVAILABLE" },
+          });
+        }
+      } else if (status === "ACTIVE" && existing.status !== "ACTIVE") {
+        await tx.equipment.update({
+          where: { id: existing.equipmentId },
+          data: { status: "DEPLOYED" },
+        });
+      }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_EQUIPMENT_DEPLOYMENT",
+        entity: "EquipmentDeployment",
+        entityId: id,
+        changes: {
+          equipment: `${existing.equipment.name} (${existing.equipment.plateNumber || "No Plate"})`,
+          project: existing.project.name,
+          status: status || existing.status,
+          meterReading,
+          rentalRate,
+        },
+      },
+    });
+
+    revalidatePath("/equipment/deployment");
+    revalidatePath("/equipment");
+    return { success: true, message: "Equipment deployment updated successfully." };
+  } catch (error: any) {
+    console.error("Error updating equipment deployment:", error);
+    return { success: false, message: error?.message || "Failed to update equipment deployment." };
+  }
+}
+
+export async function deleteEquipmentDeployment(
+  id: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const perm = await requireModulePermission(
+      undefined,
+      "EQUIPMENT",
+      "DELETE",
+      "EQP_DISPATCH_SITE"
+    );
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    if (!id || typeof id !== "string") {
+      return { success: false, message: "Valid Deployment ID is required." };
+    }
+
+    const deployment = await prisma.equipmentDeployment.findUnique({
+      where: { id },
+      include: {
+        equipment: true,
+        project: true,
+        shiftLogs: true,
+      },
+    });
+
+    if (!deployment) {
+      return { success: false, message: "Equipment deployment not found." };
+    }
+
+    if (deployment.shiftLogs.length > 0) {
+      return {
+        success: false,
+        message: `Cannot delete deployment record with ${deployment.shiftLogs.length} logged shift sheets. Delete the shift logs first.`,
+      };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.equipmentDeployment.delete({ where: { id } });
+
+      // If this deployment was ACTIVE and the machine is currently DEPLOYED, restore machine to AVAILABLE if no other active deployments exist
+      if (deployment.status === "ACTIVE") {
+        const otherActive = await tx.equipmentDeployment.findFirst({
+          where: {
+            equipmentId: deployment.equipmentId,
+            id: { not: id },
+            status: "ACTIVE",
+          },
+        });
+        if (!otherActive) {
+          await tx.equipment.update({
+            where: { id: deployment.equipmentId },
+            data: { status: "AVAILABLE" },
+          });
+        }
+      }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_EQUIPMENT_DEPLOYMENT",
+        entity: "EquipmentDeployment",
+        entityId: id,
+        changes: {
+          equipment: `${deployment.equipment.name} (${deployment.equipment.plateNumber || "No Plate"})`,
+          project: deployment.project.name,
+          deployDate: deployment.deployDate.toISOString(),
+          status: deployment.status,
+        },
+      },
+    });
+
+    revalidatePath("/equipment/deployment");
+    revalidatePath("/equipment");
+    return { success: true, message: `Deployment record for ${deployment.equipment.name} deleted successfully.` };
+  } catch (error: any) {
+    console.error("Error deleting equipment deployment:", error);
+    return { success: false, message: error?.message || "Failed to delete equipment deployment." };
+  }
+}
+
 

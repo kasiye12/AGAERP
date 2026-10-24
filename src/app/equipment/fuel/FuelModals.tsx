@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   X,
   Plus,
@@ -20,6 +21,11 @@ import {
   Layers,
   MapPin,
   User,
+  Eye,
+  Edit3,
+  Trash2,
+  Loader2,
+  Settings,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -29,6 +35,10 @@ import {
   recordDipstickReconciliation,
   registerFuelBowser,
   updateDispenseLogStatus,
+  updateFuelDispenseLog,
+  deleteFuelDispenseLog,
+  updateFuelBowser,
+  deleteFuelBowser,
 } from "./actions";
 
 export const EQUIPMENT_CATEGORIES: Record<
@@ -1733,5 +1743,1161 @@ export function OfficialFuelVoucherPrintModal({
         </div>
       </div>
     </div>
+  );
+}
+
+// ==========================================
+// 6. VIEW FUEL DISPENSE VOUCHER MODAL
+// ==========================================
+export function ViewFuelDispenseModal({ log }: { log: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="View Voucher Details"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Fuel className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                      {log.voucherNumber}
+                    </h3>
+                    <span
+                      className={`text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                        log.anomalyStatus === "HIGH_CONSUMPTION"
+                          ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 border border-red-200"
+                          : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200"
+                      }`}
+                    >
+                      {log.anomalyStatus === "HIGH_CONSUMPTION" ? "High Consumption" : "Normal"}
+                    </span>
+                    <span className="text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200">
+                      {log.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {formatDeterministicDate(new Date(log.dispenseDate))}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="py-4 space-y-4 text-xs">
+              {/* Asset & Bowser Banner */}
+              <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60">
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Equipment Asset</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-xs block">
+                    {log.equipmentName}
+                  </span>
+                  <span className="font-mono text-gray-500 text-[11px]">
+                    Code: {log.equipmentCode} ({log.equipmentCategory})
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Bowser / Fuel Depot</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-xs block">
+                    {log.bowser?.name || log.bowser?.bowserCode || "Fuel Bowser"}
+                  </span>
+                  <span className="font-mono text-gray-500 text-[11px]">
+                    Code: {log.bowser?.bowserCode}
+                  </span>
+                </div>
+              </div>
+
+              {/* Quantities & Flow Meter */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Dispensed</p>
+                  <p className="font-mono font-bold text-sm text-amber-600 dark:text-amber-400 mt-0.5">
+                    {Number(log.quantityLiters).toLocaleString()} L
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Rate (ETB/L)</p>
+                  <p className="font-mono font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    ETB {Number(log.unitPriceETB || 96.5).toFixed(2)}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Total Cost</p>
+                  <p className="font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 mt-1">
+                    ETB {Number(log.totalValueETB || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+              </div>
+
+              {/* Flow Meter & Hours/Km */}
+              <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40">
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Dispenser Flow Meter</span>
+                  <div className="font-mono text-gray-800 dark:text-gray-200 mt-1 text-[11px]">
+                    Before: {Number(log.meterBefore).toLocaleString()} L<br />
+                    After: {Number(log.meterAfter).toLocaleString()} L
+                  </div>
+                </div>
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Consumption Analysis</span>
+                  <div className="font-mono text-gray-800 dark:text-gray-200 mt-1 text-[11px]">
+                    {log.burnRatePerHour ? (
+                      <span>Burn Rate: <strong className="text-amber-600">{Number(log.burnRatePerHour).toFixed(2)} L/hr</strong></span>
+                    ) : log.efficiencyKmPerL ? (
+                      <span>Efficiency: <strong className="text-emerald-600">{Number(log.efficiencyKmPerL).toFixed(2)} km/L</strong></span>
+                    ) : (
+                      <span>N/A</span>
+                    )}
+                    {log.benchmarkRate && (
+                      <span className="block text-gray-500 text-[10px]">
+                        Benchmark: {Number(log.benchmarkRate).toFixed(1)} {log.burnRatePerHour ? "L/hr" : "km/L"}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* SMU / Odometer readings */}
+              {(log.currentSMU || log.currentOdometer) && (
+                <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40">
+                  {log.currentSMU && (
+                    <div>
+                      <span className="text-gray-500 block text-[10px] uppercase font-bold">Hour Meter (SMU)</span>
+                      <span className="font-mono text-gray-800 dark:text-gray-200 text-[11px]">
+                        Current: {Number(log.currentSMU).toFixed(1)} hrs (Prev: {Number(log.previousSMU || 0).toFixed(1)})
+                      </span>
+                    </div>
+                  )}
+                  {log.currentOdometer && (
+                    <div>
+                      <span className="text-gray-500 block text-[10px] uppercase font-bold">Odometer (Km)</span>
+                      <span className="font-mono text-gray-800 dark:text-gray-200 text-[11px]">
+                        Current: {log.currentOdometer.toLocaleString()} km (Prev: {(log.previousOdometer || 0).toLocaleString()})
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Operation & Operators */}
+              <div className="space-y-2 p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-gray-500">Site Location:</span>
+                    <span className="ml-1 font-semibold text-gray-800 dark:text-gray-200">{log.siteLocation}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Work Activity:</span>
+                    <span className="ml-1 font-semibold text-gray-800 dark:text-gray-200">{log.workActivity}</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-200 dark:border-slate-700">
+                  <div>
+                    <span className="text-gray-500">Equipment Operator:</span>
+                    <span className="ml-1 font-semibold text-gray-800 dark:text-gray-200">{log.equipmentOperator}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Dispenser Operator:</span>
+                    <span className="ml-1 font-semibold text-gray-800 dark:text-gray-200">{log.dispenserOperator}</span>
+                  </div>
+                </div>
+                {(log.verifiedBy || log.approvedBy) && (
+                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-200 dark:border-slate-700">
+                    <div>
+                      <span className="text-gray-500">Verified By:</span>
+                      <span className="ml-1 font-semibold text-gray-800 dark:text-gray-200">{log.verifiedBy || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-500">Approved By:</span>
+                      <span className="ml-1 font-semibold text-gray-800 dark:text-gray-200">{log.approvedBy || "—"}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {log.remarks && (
+                <div className="p-3 bg-amber-50/50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-900/40 text-amber-800 dark:text-amber-200">
+                  <span className="font-bold text-[10px] uppercase block mb-1">Remarks:</span>
+                  <span>{log.remarks}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 7. EDIT FUEL DISPENSE VOUCHER MODAL
+// ==========================================
+export function EditFuelDispenseModal({ log }: { log: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const router = useRouter();
+
+  const [meterBefore, setMeterBefore] = useState<number>(Number(log.meterBefore) || 0);
+  const [meterAfter, setMeterAfter] = useState<number>(Number(log.meterAfter) || 0);
+  const [quantityLiters, setQuantityLiters] = useState<number>(Number(log.quantityLiters) || 0);
+
+  const handleMeterChange = (before: number, after: number) => {
+    setMeterBefore(before);
+    setMeterAfter(after);
+    if (after >= before) {
+      setQuantityLiters(Number((after - before).toFixed(2)));
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.set("id", log.id);
+
+    startTransition(async () => {
+      const res = await updateFuelDispenseLog(formData);
+      if (res.success) {
+        setSuccess(res.message || "Voucher successfully updated.");
+        setTimeout(() => {
+          setIsOpen(false);
+          setSuccess(null);
+          router.refresh();
+        }, 800);
+      } else {
+        setError(res.message || "Failed to update fuel voucher.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setMeterBefore(Number(log.meterBefore) || 0);
+          setMeterAfter(Number(log.meterAfter) || 0);
+          setQuantityLiters(Number(log.quantityLiters) || 0);
+          setIsOpen(true);
+        }}
+        className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Edit Fuel Voucher"
+      >
+        <Edit3 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                    Edit {log.voucherNumber}
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    {log.equipmentName} ({log.equipmentCode})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="py-4 space-y-4 text-xs">
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+              {success && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-600 dark:text-emerald-300 font-medium flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>{success}</span>
+                </div>
+              )}
+
+              {/* Flow Meter Readings */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Meter Before (L)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="meterBefore"
+                    value={meterBefore}
+                    onChange={(e) => handleMeterChange(parseFloat(e.target.value) || 0, meterAfter)}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Meter After (L)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="meterAfter"
+                    value={meterAfter}
+                    onChange={(e) => handleMeterChange(meterBefore, parseFloat(e.target.value) || 0)}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Quantity (L)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="quantityLiters"
+                    value={quantityLiters}
+                    onChange={(e) => setQuantityLiters(parseFloat(e.target.value) || 0)}
+                    required
+                    className="w-full px-3 py-2 bg-amber-50/50 dark:bg-slate-800 border border-amber-300 dark:border-amber-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono font-bold text-amber-700 dark:text-amber-400"
+                  />
+                </div>
+              </div>
+
+              {/* Unit Price & Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Unit Price (ETB/L)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="unitPriceETB"
+                    defaultValue={Number(log.unitPriceETB) || 96.5}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Status
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={log.status || "ISSUED"}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-semibold"
+                  >
+                    <option value="ISSUED">ISSUED</option>
+                    <option value="VERIFIED">VERIFIED</option>
+                    <option value="FLAGGED_AUDIT">FLAGGED_AUDIT</option>
+                    <option value="VOIDED">VOIDED</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* SMU Readings */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Current Hour Meter (SMU)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    name="currentSMU"
+                    defaultValue={Number(log.currentSMU) || ""}
+                    placeholder="e.g. 1420.5"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Previous Hour Meter (SMU)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    name="previousSMU"
+                    defaultValue={Number(log.previousSMU) || ""}
+                    placeholder="e.g. 1408.0"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Odometer Readings */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Current Odometer (km)
+                  </label>
+                  <input
+                    type="number"
+                    name="currentOdometer"
+                    defaultValue={log.currentOdometer || ""}
+                    placeholder="For Dump Trucks / Pickups"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Previous Odometer (km)
+                  </label>
+                  <input
+                    type="number"
+                    name="previousOdometer"
+                    defaultValue={log.previousOdometer || ""}
+                    placeholder="Previous reading"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Location & Work Activity */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Site Location *
+                  </label>
+                  <input
+                    type="text"
+                    name="siteLocation"
+                    defaultValue={log.siteLocation}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Work Activity *
+                  </label>
+                  <input
+                    type="text"
+                    name="workActivity"
+                    defaultValue={log.workActivity}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+              </div>
+
+              {/* Operators */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Equipment Operator *
+                  </label>
+                  <input
+                    type="text"
+                    name="equipmentOperator"
+                    defaultValue={log.equipmentOperator}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Dispenser Operator *
+                  </label>
+                  <input
+                    type="text"
+                    name="dispenserOperator"
+                    defaultValue={log.dispenserOperator}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+              </div>
+
+              {/* Verification & Remarks */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Verified By
+                  </label>
+                  <input
+                    type="text"
+                    name="verifiedBy"
+                    defaultValue={log.verifiedBy || ""}
+                    placeholder="Mechanical Foreman"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Approved By
+                  </label>
+                  <input
+                    type="text"
+                    name="approvedBy"
+                    defaultValue={log.approvedBy || ""}
+                    placeholder="Project Manager"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                  Remarks / Observations
+                </label>
+                <textarea
+                  name="remarks"
+                  defaultValue={log.remarks || ""}
+                  rows={2}
+                  className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden resize-none"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isPending ? "Saving..." : "Save Changes"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 8. DELETE FUEL DISPENSE VOUCHER BUTTON
+// ==========================================
+export function DeleteFuelDispenseButton({
+  logId,
+  voucherNumber,
+  equipmentName,
+  quantityLiters,
+}: {
+  logId: string;
+  voucherNumber: string;
+  equipmentName: string;
+  quantityLiters: number;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteFuelDispenseLog(logId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete fuel voucher.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Delete Fuel Voucher"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800 text-rose-600">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                  Delete {voucherNumber}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  {equipmentName}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs">
+              <p className="text-gray-600 dark:text-gray-300">
+                Are you sure you want to permanently delete this fuel dispense voucher?
+              </p>
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60 space-y-1">
+                <p className="font-bold text-gray-800 dark:text-gray-200">{equipmentName}</p>
+                <p className="text-gray-500 font-mono">Voucher: {voucherNumber}</p>
+                <p className="text-amber-600 font-mono font-bold">Quantity: {Number(quantityLiters).toLocaleString()} Liters</p>
+              </div>
+              <p className="text-emerald-600 dark:text-emerald-400 font-medium text-[11px] bg-emerald-50 dark:bg-emerald-950/30 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                Note: Deleting this voucher will automatically reverse and return {Number(quantityLiters).toLocaleString()} L back to the bowser storage tank balance.
+              </p>
+
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleDelete}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 9. VIEW FUEL BOWSER MODAL
+// ==========================================
+export function ViewBowserModal({ bowser }: { bowser: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const balance = Number(bowser.currentFuelBalance);
+  const capacity = Number(bowser.capacityLiters);
+  const pct = capacity > 0 ? (balance / capacity) * 100 : 0;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="View Bowser Details"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Fuel className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                    {bowser.bowserCode}
+                  </h3>
+                  <p className="text-xs text-gray-500">{bowser.name}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="py-4 space-y-4 text-xs">
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Bowser Type:</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">{bowser.bowserType}</span>
+                </div>
+                {bowser.plateNumber && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Plate Number:</span>
+                    <span className="font-mono font-bold text-gray-800 dark:text-gray-200">{bowser.plateNumber}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Project / Location:</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">{bowser.project?.name || "Corporate Fleet"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Status:</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{bowser.status}</span>
+                </div>
+              </div>
+
+              {/* Balance gauge */}
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 space-y-2">
+                <div className="flex justify-between text-xs">
+                  <span className="text-gray-500 font-medium">Fuel Level:</span>
+                  <span className="font-mono font-bold text-gray-900 dark:text-white">
+                    {balance.toLocaleString()} / {capacity.toLocaleString()} L ({pct.toFixed(0)}%)
+                  </span>
+                </div>
+                <div className="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      pct < 25 ? "bg-red-500" : pct < 50 ? "bg-amber-500" : "bg-emerald-500"
+                    }`}
+                    style={{ width: `${Math.min(pct, 100)}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Totalizer & Custodian */}
+              <div className="grid grid-cols-2 gap-3 p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40">
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Meter Totalizer</span>
+                  <span className="font-mono font-bold text-gray-800 dark:text-gray-200 text-xs">
+                    {Number(bowser.meterCurrentTotalizer).toLocaleString()} L
+                  </span>
+                  {bowser.dispenserFlowMeterNo && (
+                    <span className="block text-[10px] text-gray-500 font-mono mt-0.5">
+                      SN: {bowser.dispenserFlowMeterNo}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <span className="text-gray-500 block text-[10px] uppercase font-bold">Assigned Custodian</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200 text-xs block">
+                    {bowser.assignedDriver || "Unassigned"}
+                  </span>
+                  {bowser.assignedDriverPhone && (
+                    <span className="block text-[10px] text-gray-500 font-mono mt-0.5">
+                      Tel: {bowser.assignedDriverPhone}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 10. EDIT FUEL BOWSER MODAL
+// ==========================================
+export function EditBowserModal({
+  bowser,
+  projects,
+}: {
+  bowser: any;
+  projects: any[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.set("id", bowser.id);
+
+    startTransition(async () => {
+      const res = await updateFuelBowser(formData);
+      if (res.success) {
+        setSuccess(res.message || "Bowser successfully updated.");
+        setTimeout(() => {
+          setIsOpen(false);
+          setSuccess(null);
+          router.refresh();
+        }, 800);
+      } else {
+        setError(res.message || "Failed to update bowser.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Edit Bowser"
+      >
+        <Edit3 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                    Edit {bowser.bowserCode}
+                  </h3>
+                  <p className="text-xs text-gray-500">{bowser.name}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="py-4 space-y-4 text-xs">
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+              {success && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-600 dark:text-emerald-300 font-medium flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>{success}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                  Bowser Name *
+                </label>
+                <input
+                  type="text"
+                  name="name"
+                  defaultValue={bowser.name}
+                  required
+                  className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Bowser Type
+                  </label>
+                  <select
+                    name="bowserType"
+                    defaultValue={bowser.bowserType || "MOBILE_BOWSER"}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  >
+                    <option value="MOBILE_BOWSER">Mobile Bowser Truck</option>
+                    <option value="STATIC_TANK">Static Bulk Fuel Tank</option>
+                    <option value="SERVICE_TRUCK">Field Service Utility Truck</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Plate Number
+                  </label>
+                  <input
+                    type="text"
+                    name="plateNumber"
+                    defaultValue={bowser.plateNumber || ""}
+                    placeholder="e.g. 3-ET-12345"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Capacity (L) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="capacityLiters"
+                    defaultValue={Number(bowser.capacityLiters)}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Current Balance (L) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="currentFuelBalance"
+                    defaultValue={Number(bowser.currentFuelBalance)}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono font-bold text-amber-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Meter Totalizer (L) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="meterCurrentTotalizer"
+                    defaultValue={Number(bowser.meterCurrentTotalizer)}
+                    required
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Assigned Driver / Custodian
+                  </label>
+                  <input
+                    type="text"
+                    name="assignedDriver"
+                    defaultValue={bowser.assignedDriver || ""}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Driver Phone
+                  </label>
+                  <input
+                    type="text"
+                    name="assignedDriverPhone"
+                    defaultValue={bowser.assignedDriverPhone || ""}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Project Location
+                  </label>
+                  <select
+                    name="projectId"
+                    defaultValue={bowser.projectId || ""}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden"
+                  >
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} - {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                    Status
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={bowser.status || "ACTIVE"}
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 outline-hidden font-semibold"
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="REPLENISHING">REPLENISHING</option>
+                    <option value="MAINTENANCE">MAINTENANCE</option>
+                    <option value="DECOMMISSIONED">DECOMMISSIONED</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isPending ? "Saving..." : "Save Changes"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 11. DELETE FUEL BOWSER BUTTON
+// ==========================================
+export function DeleteBowserButton({
+  bowserId,
+  bowserCode,
+  bowserName,
+}: {
+  bowserId: string;
+  bowserCode: string;
+  bowserName: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteFuelBowser(bowserId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete bowser.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Delete Bowser"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800 text-rose-600">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                  Delete {bowserCode}
+                </h3>
+                <p className="text-xs text-gray-500">{bowserName}</p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs">
+              <p className="text-gray-600 dark:text-gray-300">
+                Are you sure you want to permanently delete this fuel storage bowser / tank asset?
+              </p>
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60 space-y-1">
+                <p className="font-bold text-gray-800 dark:text-gray-200">{bowserName}</p>
+                <p className="text-gray-500 font-mono">Bowser Code: {bowserCode}</p>
+              </div>
+              <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+                Note: Bowsers with linked dispense logs or intake delivery records cannot be deleted. You can mark them as DECOMMISSIONED instead.
+              </p>
+
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleDelete}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

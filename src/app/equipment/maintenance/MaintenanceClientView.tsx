@@ -33,7 +33,13 @@ import {
   HardHat,
   FileText,
 } from "lucide-react";
-import { OpenJobCardButton, JobCardActions } from "./MaintenanceModals";
+import {
+  OpenJobCardButton,
+  JobCardActions,
+  ViewJobCardModal,
+  EditJobCardModal,
+  DeleteJobCardButton,
+} from "./MaintenanceModals";
 import {
   LogBreakdownButton,
   ResolveBreakdownModal,
@@ -1227,6 +1233,14 @@ export default function MaintenanceClientView({
                         {/* Actions */}
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
+                            <ViewJobCardModal jobCard={card} />
+                            <EditJobCardModal jobCard={card} />
+                            <DeleteJobCardButton
+                              jobCardId={card.id}
+                              jobNumber={card.jobNumber}
+                              assetName={card.equipment?.name || (card.vehicle ? `${card.vehicle.make} ${card.vehicle.model}` : "Asset")}
+                              status={card.status}
+                            />
                             <button
                               type="button"
                               onClick={() => openJobCardDocument(card)}

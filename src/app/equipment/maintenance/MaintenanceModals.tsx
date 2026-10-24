@@ -1,9 +1,34 @@
 "use client";
 
 import { useState, useTransition, useMemo, useEffect } from "react";
-import { Plus, Wrench, X, Loader2, CheckCircle2, AlertTriangle, Package, Check } from "lucide-react";
-import { createJobCard, addServiceInput, completeJobCard } from "./actions";
+import { useRouter } from "next/navigation";
+import {
+  Plus,
+  Wrench,
+  X,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
+  Package,
+  Check,
+  Eye,
+  Edit3,
+  Trash2,
+  DollarSign,
+  FileText,
+  Truck,
+  User,
+  Clock,
+} from "lucide-react";
+import {
+  createJobCard,
+  addServiceInput,
+  completeJobCard,
+  updateJobCard,
+  deleteJobCard,
+} from "./actions";
 import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
+import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface EquipmentOption {
   id: string;
@@ -471,3 +496,508 @@ export function JobCardActions({
     </div>
   );
 }
+
+export function ViewJobCardModal({ jobCard }: { jobCard: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const assetName =
+    jobCard.equipment?.name ||
+    (jobCard.vehicle ? `${jobCard.vehicle.make} ${jobCard.vehicle.model}` : "Asset Workshop Job");
+  const plateOrCode =
+    jobCard.equipment?.plateNumber ||
+    jobCard.equipment?.equipmentCode ||
+    jobCard.vehicle?.plateNumber ||
+    "No Identifier";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="View Job Card Details"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                      {jobCard.jobNumber}
+                    </h3>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        jobCard.status === "COMPLETED"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : jobCard.status === "IN_PROGRESS"
+                          ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                          : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                      }`}
+                    >
+                      {jobCard.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 font-mono">
+                    {assetName} ({plateOrCode}) • Service: {jobCard.serviceType}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="py-4 space-y-4 text-xs">
+              {/* Complaint & Scope */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-2">
+                <span className="text-gray-500 font-bold">Maintenance Complaint & Scope:</span>
+                <p className="font-medium text-gray-800 dark:text-gray-200 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                  {jobCard.complaint}
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                  <span className="text-gray-500">
+                    Lead Mechanic: <strong>{jobCard.mechanicName || "Assigned Crew"}</strong>
+                  </span>
+                  <span className="text-gray-500">
+                    Issue Date: <strong>{formatDeterministicDate(jobCard.issueDate)}</strong>
+                  </span>
+                  {jobCard.completionDate && (
+                    <span className="text-emerald-600 font-semibold">
+                      Completed: {formatDeterministicDate(jobCard.completionDate)}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Service Inputs */}
+              <div>
+                <span className="text-gray-500 font-bold block mb-2">Logged Parts & Inputs:</span>
+                {jobCard.serviceInputs && jobCard.serviceInputs.length > 0 ? (
+                  <div className="divide-y divide-gray-100 dark:divide-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                    {jobCard.serviceInputs.map((input: any) => (
+                      <div key={input.id} className="p-2.5 flex items-center justify-between bg-white dark:bg-slate-800">
+                        <div>
+                          <p className="font-bold text-gray-800 dark:text-gray-200">{input.description}</p>
+                          {input.material && (
+                            <p className="text-[10px] text-gray-400 font-mono">
+                              Warehouse Code: {input.material.code} • {input.material.unit}
+                            </p>
+                          )}
+                        </div>
+                        <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                          {Number(input.quantityUsed).toLocaleString()} {input.material?.unit || "units"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-400 italic p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl">
+                    No parts or consumable materials logged on this work order yet.
+                  </p>
+                )}
+              </div>
+
+              {/* Cost Summary */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Parts Cost</p>
+                  <p className="font-mono font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    ETB {Number(jobCard.partsCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Labor Cost</p>
+                  <p className="font-mono font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    ETB {Number(jobCard.laborCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Outsourced Cost</p>
+                  <p className="font-mono font-bold text-xs text-gray-800 dark:text-gray-200 mt-1">
+                    ETB {Number(jobCard.outsourcedCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-700/40 text-center">
+                  <p className="text-[10px] text-gray-500 font-bold uppercase">Total Cost</p>
+                  <p className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 mt-1">
+                    ETB {Number(jobCard.totalCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+              </div>
+
+              {jobCard.paymentReference && (
+                <div className="p-3 bg-blue-50/50 dark:bg-blue-950/30 rounded-xl border border-blue-100 dark:border-blue-900/40 flex justify-between">
+                  <span className="text-gray-500">Payment Reference:</span>
+                  <span className="font-mono font-bold text-gray-800 dark:text-gray-200">
+                    {jobCard.paymentReference} ({jobCard.paymentStatus || "UNPAID"})
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditJobCardModal({ jobCard }: { jobCard: any }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.set("id", jobCard.id);
+
+    startTransition(async () => {
+      const res = await updateJobCard(formData);
+      if (res.success) {
+        setSuccess(res.message || "Job Card successfully updated.");
+        setTimeout(() => {
+          setIsOpen(false);
+          setSuccess(null);
+          router.refresh();
+        }, 800);
+      } else {
+        setError(res.message || "Failed to update job card.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Edit Job Card"
+      >
+        <Edit3 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex justify-between items-start pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600">
+                  <Edit3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                    Edit {jobCard.jobNumber}
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    {jobCard.equipment?.name || (jobCard.vehicle ? `${jobCard.vehicle.make} ${jobCard.vehicle.model}` : "Asset")}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="py-4 space-y-4 text-xs">
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+              {success && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-600 dark:text-emerald-300 font-medium flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <span>{success}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Service Type
+                  </label>
+                  <select
+                    name="serviceType"
+                    defaultValue={jobCard.serviceType}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  >
+                    <option value="PREVENTIVE">Preventive Maintenance (PM)</option>
+                    <option value="BREAKDOWN">Corrective / Breakdown Repair</option>
+                    <option value="REGULAR">Regular Service / Inspection</option>
+                    <option value="OVERHAUL">Component Overhaul</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Job Status
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={jobCard.status}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  >
+                    <option value="OPEN">OPEN (Awaiting Inspection)</option>
+                    <option value="IN_PROGRESS">IN_PROGRESS (Under Service)</option>
+                    <option value="COMPLETED">COMPLETED (Released to Fleet)</option>
+                    <option value="CANCELLED">CANCELLED</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Defect / Scope of Work *
+                </label>
+                <textarea
+                  name="complaint"
+                  required
+                  defaultValue={jobCard.complaint}
+                  rows={2}
+                  className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Lead Mechanic / Technician
+                  </label>
+                  <input
+                    type="text"
+                    name="mechanicName"
+                    defaultValue={jobCard.mechanicName || ""}
+                    placeholder="e.g. Master Mechanic Yohannes"
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Labor Cost (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="laborCost"
+                    defaultValue={Number(jobCard.laborCost || 0)}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Parts Cost (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="partsCost"
+                    defaultValue={Number(jobCard.partsCost || 0)}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Outsourced Specialist Cost (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="outsourcedCost"
+                    defaultValue={Number(jobCard.outsourcedCost || 0)}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Payment Status
+                  </label>
+                  <select
+                    name="paymentStatus"
+                    defaultValue={jobCard.paymentStatus || "UNPAID"}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs"
+                  >
+                    <option value="UNPAID">UNPAID</option>
+                    <option value="PARTIALLY_PAID">PARTIALLY_PAID</option>
+                    <option value="PAID">PAID</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Payment Reference / Cheque No
+                  </label>
+                  <input
+                    type="text"
+                    name="paymentReference"
+                    defaultValue={jobCard.paymentReference || ""}
+                    placeholder="e.g. PV-2026-0412"
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+                >
+                  {isPending ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteJobCardButton({
+  jobCardId,
+  jobNumber,
+  assetName,
+  status,
+}: {
+  jobCardId: string;
+  jobNumber: string;
+  assetName: string;
+  status: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleDelete = () => {
+    setError(null);
+    startTransition(async () => {
+      const res = await deleteJobCard(jobCardId);
+      if (res.success) {
+        setIsOpen(false);
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to delete job card.");
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition"
+        title="Delete Job Card"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800 text-rose-600">
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white font-mono">
+                  Delete {jobNumber}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  {assetName}
+                </p>
+              </div>
+            </div>
+
+            <div className="py-4 space-y-3 text-xs">
+              <p className="text-gray-600 dark:text-gray-300">
+                Are you sure you want to permanently delete this workshop maintenance job card?
+              </p>
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700/60 space-y-1">
+                <p className="font-bold text-gray-800 dark:text-gray-200">{assetName}</p>
+                <p className="text-gray-500 font-mono">Job Card: {jobNumber}</p>
+                <p className="text-gray-500">Status: {status}</p>
+              </div>
+              <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+                Any service input records attached to this job card will also be removed. If this machine was under maintenance, its status will be automatically restored to "AVAILABLE" if no other open job cards exist.
+              </p>
+
+              {error && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl text-red-600 dark:text-red-300 font-medium">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleDelete}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
