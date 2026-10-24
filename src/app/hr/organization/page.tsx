@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { OrganizationClientView, DepartmentItem } from "./OrganizationClientView";
 
 export const metadata = {
-  title: "Organization Structure & Grades (OM-01) | TNT ERP",
+  title: "Organization Structure & Grades (OM-01) | AGA ERP",
   description: "Organizational Hierarchy, Units & 10-Tier Salary Grade Scales (HR-OM-001 - HR-OM-017)",
 };
 

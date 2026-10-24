@@ -954,7 +954,7 @@ export default function DigitalPadsClientView({
             <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60 p-6 rounded-2xl space-y-3">
               <div className="flex items-center gap-2">
                 <span className="p-1 rounded bg-emerald-100 text-emerald-800 font-bold text-xs">
-                  TNT ERP STANDARD
+                  AGA ERP STANDARD
                 </span>
                 <h3 className="font-bold text-sm text-emerald-950 dark:text-emerald-200">
                   100% Paperless Digital Voucher & Pad Studio

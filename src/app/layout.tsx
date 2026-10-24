@@ -6,13 +6,13 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider'
 import { PwaRegister } from '@/components/common/PwaRegister'
 
 export const metadata: Metadata = {
-  title: 'TNT Construction & Trading ERP',
-  description: 'Enterprise Resource Planning System for TNT Construction & Trading PLC',
+  title: 'AGA ERP • AGA Construction ERP',
+  description: 'AGA Construction ERP (A — Adey · G — Geezawit · A — Aser) • Building Excellence, Managing Growth.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'TNT ERP',
+    title: 'AGA ERP',
   },
 }
 

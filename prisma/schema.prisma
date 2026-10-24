@@ -2054,18 +2054,18 @@ model OfficialLetter {
 // ==========================================
 model CompanySetting {
   id                    String   @id @default("default")
-  companyNameEn         String   @default("TNT CONSTRUCTION & TRADING")
-  companyNameAm         String   @default("ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች")
+  companyNameEn         String   @default("AGA CONSTRUCTION ERP")
+  companyNameAm         String   @default("አጋ ኮንስትራክሽን")
   grade                 String   @default("Grade 1 General Contractor (GC-1 / BC-1)")
   tinNumber             String   @default("0048192841")
   vatNumber             String   @default("9812749102")
   phone                 String   @default("+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69")
   fax                   String   @default("0116-63-12-63")
   poBox                 String   @default("190038")
-  email                 String   @default("info@tntconstruction.et")
+  email                 String   @default("info@agaconstruction.et")
   address               String   @default("Bole Sub-City, Addis Ababa, Ethiopia")
-  mottoEn               String   @default("Striving for Building The Future")
-  mottoAm               String   @default("የጥራት ሥራ አመራረት የተከበረ")
+  mottoEn               String   @default("Building Excellence, Managing Growth.")
+  mottoAm               String   @default("A — Adey · G — Geezawit · A — Aser")
   
   // Statutory Rates
   vatRate               Decimal  @default(15.0) @db.Decimal(5, 2)

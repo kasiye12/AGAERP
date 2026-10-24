@@ -38,7 +38,7 @@ export function dispatchCompanyLogoUpdate(newLogoUrl: string) {
 export function CompanyLogo({
   size = "md",
   className = "",
-  alt = "TNT Construction & Trading",
+  alt = "AGA Construction ERP",
   variant = "circular",
   showRing = false,
   src,
@@ -48,7 +48,7 @@ export function CompanyLogo({
     if (cachedLogoUrl) return cachedLogoUrl;
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("tnt_company_logo");
+        const stored = localStorage.getItem("aga_company_logo");
         if (stored) return stored;
       } catch {
         // ignore
@@ -136,13 +136,13 @@ export function CompanyLogo({
   if (hasError) {
     return (
       <div
-        className={`bg-blue-950 text-amber-300 font-black flex flex-col items-center justify-center shadow-inner select-none print:bg-white print:text-blue-950 print:border print:border-black ${variantStyle} ${ringStyle} ${className}`}
-        style={{ width: pixelSize, height: pixelSize, fontSize: Math.max(9, pixelSize * 0.3) }}
+        className={`bg-slate-900 text-amber-400 font-black flex flex-col items-center justify-center shadow-inner select-none print:bg-white print:text-slate-950 print:border print:border-black ${variantStyle} ${ringStyle} ${className}`}
+        style={{ width: pixelSize, height: pixelSize, fontSize: Math.max(9, pixelSize * 0.32) }}
         title={alt}
       >
-        <span className="leading-tight">TNT</span>
+        <span className="leading-tight font-black tracking-wider text-amber-400">AGA</span>
         {pixelSize >= 48 && (
-          <span className="text-[8px] uppercase tracking-tighter opacity-80 font-bold">CONSTR</span>
+          <span className="text-[8px] uppercase tracking-tighter opacity-90 font-bold text-white">ERP</span>
         )}
       </div>
     );

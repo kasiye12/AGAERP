@@ -4,7 +4,7 @@ import { DisposalClientView } from "./DisposalClientView";
 import { Package, Trash2, Gavel } from "lucide-react";
 
 export const metadata = {
-  title: "Material & Asset Disposal (MD-01) | TNT ERP",
+  title: "Material & Asset Disposal (MD-01) | AGA ERP",
   description: "Form Model MD-01 • Condemnation, Scrap Surveying & Public Auction Management",
 };
 

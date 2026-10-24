@@ -577,10 +577,13 @@ export function SettingsClientView({
                   </div>
                   <div>
                     <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                      TNT Construction & Trading
+                      AGA Construction ERP
                     </h2>
+                    <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                      A — Adey · G — Geezawit · A — Aser
+                    </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Grade 1 General Contractor (GC-1 / BC-1) • Established Under Ethiopian Commercial Code
+                      Grade 1 General Contractor (GC-1 / BC-1) • Building Excellence, Managing Growth.
                     </p>
                   </div>
                 </div>

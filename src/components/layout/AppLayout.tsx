@@ -272,24 +272,24 @@ function NavGroup({
     <div className="mb-2">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full flex items-center justify-between px-3 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
+        className={`w-full flex items-center justify-between px-3 py-2 text-xs font-black uppercase tracking-wider rounded-xl transition-all ${
           isActiveGroup || isSpecialDashboardMatch
-            ? 'text-white bg-slate-800/50 shadow-xs'
-            : 'text-slate-400 hover:text-white hover:bg-slate-800/30'
+            ? 'text-amber-400 bg-slate-800/60 shadow-xs'
+            : 'text-amber-400/90 hover:text-amber-300 hover:bg-slate-800/40'
         }`}
       >
         <div className="flex items-center gap-2.5 truncate">
-          <group.icon className="w-4 h-4 text-indigo-400 opacity-80 shrink-0" />
+          <group.icon className="w-4 h-4 text-amber-400 shrink-0" />
           <span className="truncate">{group.title}</span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-[10px] text-slate-500 font-mono">
+          <span className="text-[10px] text-amber-400/70 font-mono font-bold">
             {displayedItems.length}
           </span>
           {isOpen ? (
-            <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+            <ChevronDown className="w-3.5 h-3.5 text-amber-400/70" />
           ) : (
-            <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+            <ChevronRight className="w-3.5 h-3.5 text-amber-400/70" />
           )}
         </div>
       </button>
@@ -309,13 +309,13 @@ function NavGroup({
                 className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-all group ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-sm font-semibold'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/50'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <item.icon
                     className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'
+                      isActive ? 'text-white' : 'text-slate-400 group-hover:text-amber-300'
                     }`}
                   />
                   <div className="flex flex-col min-w-0">
@@ -323,7 +323,7 @@ function NavGroup({
                       {item.name}
                     </span>
                     {item.amharic && (
-                      <span className="truncate text-[10px] text-slate-500 group-hover:text-slate-400 leading-tight">
+                      <span className="truncate text-[10px] text-slate-500 group-hover:text-slate-300 leading-tight">
                         {item.amharic}
                       </span>
                     )}
@@ -335,7 +335,7 @@ function NavGroup({
                     className={`ml-2 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 ${
                       isActive
                         ? 'bg-white/20 text-white'
-                        : 'bg-slate-800 text-slate-400 group-hover:text-indigo-300 group-hover:bg-indigo-950/40 border border-slate-700/50'
+                        : 'bg-slate-800 text-slate-400 group-hover:text-amber-300 group-hover:bg-amber-950/40 border border-slate-700/50'
                     }`}
                   >
                     {item.badge}
@@ -421,17 +421,25 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         }`}
       >
         {/* Brand Banner */}
-        <div className="flex items-center justify-between h-16 px-4 bg-[#0F172A] border-b border-slate-800">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black text-sm shadow-sm shrink-0">
-              <Building2 className="w-5 h-5 text-white" />
+        <div className="flex items-center justify-between min-h-[4.5rem] py-2 px-4 bg-[#0F172A] border-b border-slate-800">
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-sm shadow-md shrink-0">
+              <span className="font-black text-base tracking-tighter text-slate-950">AGA</span>
             </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-bold tracking-tight text-white leading-tight">
-                TNT ERP
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-black tracking-tight text-white leading-tight group-hover:text-amber-400 transition-colors">
+                  AGA ERP
+                </span>
+                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                  GC-1
+                </span>
+              </div>
+              <span className="text-[10px] font-bold text-amber-400 leading-tight truncate">
+                A — Adey · G — Geezawit · A — Aser
               </span>
-              <span className="text-[11px] font-medium text-slate-400 leading-tight">
-                Construction Management
+              <span className="text-[9px] font-medium text-slate-400 leading-tight truncate">
+                Building Excellence, Managing Growth.
               </span>
             </div>
           </Link>
@@ -442,6 +450,28 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* User Persona Profile Card in Sidebar (Matching Screenshot) */}
+        {session?.user && (
+          <div className="mx-3 mt-3 mb-1 p-2.5 rounded-xl bg-[#172033] border border-slate-800/80 shadow-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-bold shrink-0">
+                <ShieldCheck className="w-4 h-4 text-amber-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold text-white truncate leading-tight">
+                  {session.user.name || "Administrator"}
+                </p>
+                <div className="flex items-center gap-1 mt-0.5">
+                  <span className="text-[10px] font-semibold text-amber-400 truncate">
+                    {(session.user as any).role || "Admin"}
+                  </span>
+                  <span className="text-[8px] text-emerald-400 font-mono">• Online</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* User-Friendly Quick Filter Input */}
         <div className="px-3 pt-3 pb-2 border-b border-slate-800/60 bg-slate-950/40">
@@ -492,37 +522,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="p-3 border-t border-slate-800 bg-[#0F172A] space-y-2.5">
           <SidebarThemeToggle />
 
-          {session?.user && (
-            <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
-              <Link
-                href={
-                  (session.user as any).roleCode === 'ROLE_SYS_ADMIN' ||
-                  (session.user as any).role?.toLowerCase().includes('administrator')
-                    ? '/settings/users'
-                    : '/'
-                }
-                className="flex items-center gap-2.5 group transition-colors"
-              >
-                <div className="relative">
-                  <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
-                    {session.user.name?.charAt(0) || 'U'}
-                  </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-slate-900" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-white truncate group-hover:text-blue-400 transition-colors">
-                    {session.user.name}
-                  </p>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[10px] text-slate-400 truncate">
-                      {(session.user as any).role || 'Admin'}
-                    </span>
-                    <span className="text-[9px] text-emerald-400 font-mono">• Online</span>
-                  </div>
-                </div>
-              </Link>
-            </div>
-          )}
+          <div className="flex items-center justify-between px-1 text-[10px] text-slate-400 font-medium">
+            <span className="font-semibold text-slate-300">AGA Construction ERP</span>
+            <span className="text-amber-400 font-mono font-bold">v2.6</span>
+          </div>
         </div>
       </aside>
 

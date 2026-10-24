@@ -55,8 +55,8 @@ const TOUR_STEPS: TourStep[] = [
     icon: <FileCheck2 className="w-6 h-6 text-emerald-500" />,
     description: "Every single operational transaction generates a standardized, boardroom-grade printable ISO document.",
     points: [
-      "Authentic 3-column bounded header with vector TNT Construction & Trading crane logo.",
-      "Standard document codes: OF/TNT/CON/065, OF/TNT/MAT/035, OF/TNT/FIN/001, Form Model 19-22.",
+      "Authentic 3-column bounded header with vector AGA Construction ERP logo emblem.",
+      "Standard ISO document codes with cryptographic verification and circular seals.",
       "Multi-copy distribution protocols (Original, Duplicate, Triplicate, Quadruplicate).",
       "Multi-tier sign-off blocks with official circular seals.",
     ],

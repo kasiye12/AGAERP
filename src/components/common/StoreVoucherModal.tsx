@@ -1013,7 +1013,7 @@ export function StoreVoucherModal({
               {/* Bottom footer pagination */}
               <div className="flex justify-between items-center text-[9px] text-slate-400 pt-3 mt-2 border-t border-slate-200">
                 <span>Original: Accounts & Warehouse Store Control &bull; Copy: Site File</span>
-                <span>TNT ERP System Generated Official Store Voucher &bull; Directive 43/2010</span>
+                <span>AGA ERP System Generated Official Store Voucher &bull; Directive 43/2010</span>
                 <span>Page 1 of 1</span>
               </div>
             </div>

@@ -4,7 +4,7 @@ import { SubcontractClientView } from "./SubcontractClientView";
 import { Briefcase, FileCheck, ShieldCheck } from "lucide-react";
 
 export const metadata = {
-  title: "Subcontract Agreements (SUB-01) | TNT ERP",
+  title: "Subcontract Agreements (SUB-01) | AGA ERP",
   description: "FIDIC Conditions of Subcontract for Construction (2011) & Trade Partner Administration",
 };
 

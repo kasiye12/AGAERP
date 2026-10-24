@@ -90,7 +90,7 @@ export function TaxesClientView({ initialTaxes }: TaxesClientViewProps) {
           </div>
           <p className="text-xs text-slate-400 mt-2 max-w-2xl">
             Administer statutory and enterprise tax rules (Proclamation No. 285/2002, 979/2016, 308/2002).
-            Active configurations dynamically populate RFQs, Quotations, Purchase Orders, and Payment Vouchers across TNT ERP.
+            Active configurations dynamically populate RFQs, Quotations, Purchase Orders, and Payment Vouchers across AGA ERP.
           </p>
         </div>
 

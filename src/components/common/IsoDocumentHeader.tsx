@@ -35,10 +35,13 @@ export function IsoDocumentHeader({
       {/* Column 1: Logo & Company Emblem */}
       <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
         <CompanyLogo size={logoSize} className="mb-1.5 shadow-sm" />
-        <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight">
-          TNT CONSTRUCTION &amp; TRADING
+        <div className="font-black text-[11px] tracking-wider text-slate-950 leading-tight">
+          AGA CONSTRUCTION ERP
         </div>
-        <div className="text-[9px] text-slate-600 font-medium">
+        <div className="text-[8px] text-amber-700 font-bold leading-tight">
+          A — Adey · G — Geezawit · A — Aser
+        </div>
+        <div className="text-[9px] text-slate-600 font-medium mt-0.5">
           {department}
         </div>
       </div>
@@ -48,8 +51,8 @@ export function IsoDocumentHeader({
         <div className="text-lg sm:text-xl font-bold font-serif text-black leading-snug">
           {titleAmharic}
         </div>
-        <div className="text-xs sm:text-sm font-bold text-black tracking-wide uppercase">
-          TNT CONSTRUCTION AND TRADING
+        <div className="text-xs sm:text-sm font-black text-black tracking-wide uppercase">
+          AGA CONSTRUCTION ERP • አጋ ኮንስትራክሽን
         </div>
         <div className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-blue-950 mt-1 border-t border-b border-black/30 py-0.5">
           {titleEnglish}

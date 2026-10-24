@@ -840,7 +840,7 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
                   <CompanyLogo size={14} />
                   <span>Original: Equipment Maintenance Directorate &bull; Copy: Equipment File</span>
                 </span>
-                <span>TNT ERP System Generated Workshop Job Card &bull; Model JC-02</span>
+                <span>AGA ERP System Generated Workshop Job Card &bull; Model JC-02</span>
                 <span>Page 1 of 1</span>
               </div>
             </div>

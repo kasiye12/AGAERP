@@ -81,7 +81,7 @@ export function DocumentSecuritySeal({
               <path id="secPath" d="M 50 10 A 40 40 0 1 1 49.9 10" fill="none" />
               <text className="text-[7.5px] uppercase font-black tracking-widest fill-blue-900 dark:fill-blue-300">
                 <textPath href="#secPath" startOffset="50%" textAnchor="middle">
-                  ★ TNT ERP VALIDATION SEAL ★
+                  ★ AGA ERP VALIDATION SEAL ★
                 </textPath>
               </text>
             </svg>
