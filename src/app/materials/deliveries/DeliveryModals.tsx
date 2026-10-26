@@ -73,7 +73,7 @@ export function ViewDeliveryModal({ delivery }: { delivery: DeliveryItem }) {
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 font-mono">
-                    {delivery.docNo || "OF/TNT/SUP/033"} • {delivery.deliveryDateStr || (delivery.deliveryDate ? formatDeterministicDate(delivery.deliveryDate) : "Recorded")}
+                    {delivery.docNo || "OF/AGA/SUP/033"} • {delivery.deliveryDateStr || (delivery.deliveryDate ? formatDeterministicDate(delivery.deliveryDate) : "Recorded")}
                   </p>
                 </div>
               </div>

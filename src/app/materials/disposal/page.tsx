@@ -34,7 +34,7 @@ export default async function MaterialDisposalPage() {
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-              Form Model MD-01 • OF/TNT/MAT/035
+              Form Model MD-01 • OF/AGA/MAT/035
             </span>
             <span className="text-xs text-slate-500 font-mono">
               Sub-Module MD • Material & Asset Disposal Management

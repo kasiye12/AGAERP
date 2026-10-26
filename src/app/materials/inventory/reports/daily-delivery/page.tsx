@@ -135,7 +135,7 @@ export default async function DailyDeliveryReportPage({ searchParams }: DailyDel
 
           <div className="flex items-center gap-2">
             <PrintButton
-              label="Print Official Report (OF/TNT/SUP/033)"
+              label="Print Official Report (OF/AGA/SUP/033)"
               className="bg-blue-700 hover:bg-blue-800 text-white font-bold px-4 py-2 rounded-lg shadow-sm"
             />
           </div>
@@ -219,7 +219,7 @@ export default async function DailyDeliveryReportPage({ searchParams }: DailyDel
         </div>
       </div>
 
-      {/* Main Printable Document Canvas (matches OF/TNT/SUP/033) */}
+      {/* Main Printable Document Canvas (matches OF/AGA/SUP/033) */}
       <div className="max-w-7xl mx-auto bg-white text-black p-6 sm:p-8 rounded-lg shadow-md border border-slate-300 print:border-none print:shadow-none print:p-0 print:max-w-none space-y-6">
         {/* ISO 3-Column Corporate Header */}
         <div className="border-2 border-black flex flex-col sm:flex-row divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-black">
@@ -246,7 +246,7 @@ export default async function DailyDeliveryReportPage({ searchParams }: DailyDel
               የዕለት የዕቃዎች ርክክብ ሪፖርት • Daily Material Delivery Report
             </div>
             <div className="text-[11px] font-semibold text-slate-700 mt-0.5">
-              Standard Format: Model OF/TNT/SUP/033 • Issue No: 1
+              Standard Format: Model OF/AGA/SUP/033 • Issue No: 1
             </div>
           </div>
 
@@ -254,7 +254,7 @@ export default async function DailyDeliveryReportPage({ searchParams }: DailyDel
           <div className="w-full sm:w-60 flex flex-col justify-between text-xs divide-y divide-black/60 shrink-0">
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Document №:</span>
-              <span className="font-mono font-extrabold text-sm text-black">OF/TNT/SUP/033</span>
+              <span className="font-mono font-extrabold text-sm text-black">OF/AGA/SUP/033</span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
               <div>
@@ -476,8 +476,11 @@ export default async function DailyDeliveryReportPage({ searchParams }: DailyDel
           </div>
 
           <div className="flex justify-between items-center text-[10px] text-slate-500 pt-2 border-t border-black/20 font-mono">
-            <div>TNT Construction &amp; Trading ERP • 100% Paperless Digital Logistics Hub</div>
-            <div>Doc №: OF/TNT/SUP/033 • Electronic Verification Code: TNT-E-VOUCHER-ACTIVE</div>
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={16} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Doc №: OF/AGA/SUP/033 • Electronic Verification Code: AGA-E-VOUCHER-ACTIVE</div>
           </div>
         </div>
       </div>

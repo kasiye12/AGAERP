@@ -55,7 +55,7 @@ export default async function DailyDeliveriesPage() {
         </Link>
         <ChevronRight className="w-3.5 h-3.5" />
         <span className="font-semibold text-slate-800 dark:text-slate-200">
-          Daily Delivery Register (OF/TNT/SUP/033)
+          Daily Delivery Register (OF/AGA/SUP/033)
         </span>
       </div>
 

@@ -136,7 +136,7 @@ export function OfficialDisposalPrintModal({
 
             <div className="col-span-3 p-3 text-left text-[11px] font-mono space-y-1">
               <div>
-                <span className="font-bold">Doc No:</span> {record.docRef || "OF/TNT/MAT/035"}
+                <span className="font-bold">Doc No:</span> {record.docRef || "OF/AGA/MAT/035"}
               </div>
               <div>
                 <span className="font-bold">Form Code:</span> {record.formCode || "MODEL MD-01"}
@@ -333,12 +333,16 @@ export function OfficialDisposalPrintModal({
             <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3">
               <DocumentSecuritySeal
                 documentRef={record.disposalNo}
-                documentType="MODEL MD-01 (OF/TNT/MAT/035)"
+                documentType="MODEL MD-01 (OF/AGA/MAT/035)"
                 securityHash={record.securityHash}
                 issueDate={record.disposalDate}
               />
-              <div className="text-[10px] text-slate-500 text-right font-mono">
-                Official Document Security Verification • /verify?ref={record.disposalNo}
+              <div className="flex flex-col items-end gap-1 text-[10px] text-slate-500 font-mono">
+                <div className="flex items-center gap-2">
+                  <CompanyLogo size={16} className="rounded-full shadow-xs" />
+                  <span>Powered by AGA ERP • Specialized Construction ERP</span>
+                </div>
+                <div>Official Document Security Verification • /verify?ref={record.disposalNo}</div>
               </div>
             </div>
           </div>
@@ -385,7 +389,7 @@ export function NewDisposalModal({
               Log Material / Asset Condemnation Survey (Form Model MD-01)
             </h2>
             <p className="text-xs text-slate-500">
-              OF/TNT/MAT/035 • Sub-Module MD • Fulfills SRS MM-MD-001 through MM-MD-012
+              OF/AGA/MAT/035 • Sub-Module MD • Fulfills SRS MM-MD-001 through MM-MD-012
             </p>
           </div>
           <button
@@ -722,7 +726,7 @@ export function ViewDisposalModal({ record }: { record: any }) {
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 font-mono">
-                    Form MD-01 • {record.docRef || "OF/TNT/MAT/035"} • {formatDeterministicDate(record.disposalDate)}
+                    Form MD-01 • {record.docRef || "OF/AGA/MAT/035"} • {formatDeterministicDate(record.disposalDate)}
                   </p>
                 </div>
               </div>

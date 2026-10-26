@@ -112,7 +112,7 @@ export default async function RequisitionSlipReportPage({ searchParams }: Requis
           <div className="w-full sm:w-56 flex flex-col justify-between text-xs divide-y divide-black/60 shrink-0">
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Document №:</span>
-              <span className="font-mono font-extrabold text-sm text-black">OF/TNT/MAT/012</span>
+              <span className="font-mono font-extrabold text-sm text-black">OF/AGA/MAT/012</span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
               <div>
@@ -484,10 +484,10 @@ export default async function RequisitionSlipReportPage({ searchParams }: Requis
         <div className="border-t-2 border-black pt-3 text-[10px] text-slate-600 flex flex-col sm:flex-row justify-between items-center gap-2">
           <div className="flex items-center gap-2">
             <CompanyLogo size={18} className="rounded-full shadow-xs" />
-            <span>TNT Construction &amp; Trading • Material Management &amp; Inventory Information System (MM-IIS)</span>
+            <span>Powered by AGA ERP • Specialized Construction ERP</span>
           </div>
           <div className="font-mono">
-            Form Ref: OF/TNT/MAT/012 • ISO 9001:2015 Clause 8.4 • PPPA Property Directive
+            Form Ref: OF/AGA/MAT/012 • ISO 9001:2015 Clause 8.4 • PPPA Property Directive
           </div>
         </div>
       </div>

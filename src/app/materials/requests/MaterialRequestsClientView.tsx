@@ -263,7 +263,7 @@ export default function MaterialRequestsClientView({
     const link = document.createElement("a");
     const today = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_MATERIAL_REQUISITIONS_${today}.csv`);
+    link.setAttribute("download", `AGA_MATERIAL_REQUISITIONS_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -301,7 +301,7 @@ export default function MaterialRequestsClientView({
           <Link
             href="/materials/requests/reports/requisition-slip"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs font-semibold text-xs tracking-wide transition-all"
-            title="Official Site Material Requisition Slip Engine (OF/TNT/MAT/012)"
+            title="Official Site Material Requisition Slip Engine (OF/AGA/MAT/012)"
           >
             <FileText className="w-4 h-4" />
             <span>Requisition Slip (OF-012)</span>
@@ -438,7 +438,7 @@ export default function MaterialRequestsClientView({
             </span>
           </div>
           <h2 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
-            የሳይት ዕቃ መጠየቂያ ሰነድ • Material Requisition Slip (OF/TNT/MAT/012)
+            የሳይት ዕቃ መጠየቂያ ሰነድ • Material Requisition Slip (OF/AGA/MAT/012)
           </h2>
           <p className="text-xs text-blue-200/80 max-w-2xl">
             Compliant 3-column ISO bounded corporate document engine with 4-tier signature matrix (Site Foreman, Materials Engineer, Project Manager, Storekeeper) and machine chassis/model telemetry.
@@ -1181,7 +1181,7 @@ export default function MaterialRequestsClientView({
                   Dual-Signoff Issuance
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Per TNT Quality SOP TNT-MM-SIV-004, no material may leave Central Kality Depot or site stores without dual physical sign-offs: the Issuing Storekeeper and the Authorized Site Receiving Foreman.
+                  Per Standard Quality SOP SOP-MM-SIV-004, no material may leave Central Depot or site stores without dual physical sign-offs: the Issuing Storekeeper and the Authorized Site Receiving Foreman.
                 </p>
               </div>
 

@@ -148,13 +148,26 @@ export interface CreateDeliveryInput {
 
 export async function createDailyDelivery(input: CreateDeliveryInput) {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "CREATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to create delivery records.",
+      };
+    }
+
     if (!input.itemDescription || !input.quantity) {
       return { success: false, error: "Item description and quantity are required." };
     }
 
     const created = await prisma.dailyDeliveryLog.create({
       data: {
-        docNo: input.docNo || "OF/TNT/SUP/033",
+        docNo: input.docNo || "OF/AGA/SUP/033",
         projectName: input.projectName || "Design & Construction of Skills Park Development Project",
         category: input.category || "GENERAL",
         itemDescription: input.itemDescription.trim(),
@@ -288,7 +301,7 @@ export async function generateNextDigitalVouchers(category: string = "GENERAL") 
 
     // Cryptographic hash certifying tamper-evident electronic record (FDRE Proc. 1072/2018)
     const timestamp = Date.now().toString(36);
-    const digitalSignatureHash = `TNT-E-${issuePrefix}-${year}-${seq}-${timestamp}`.toUpperCase();
+    const digitalSignatureHash = `AGA-E-${issuePrefix}-${year}-${seq}-${timestamp}`.toUpperCase();
 
     return {
       success: true,
@@ -303,7 +316,7 @@ export async function generateNextDigitalVouchers(category: string = "GENERAL") 
       success: false,
       issueVoucherNo: `ISTV-${new Date().getFullYear()}-0001`,
       receiptVoucherNo: `ISTRV-${new Date().getFullYear()}-0001`,
-      digitalSignatureHash: "TNT-DIGITAL-RECORD",
+      digitalSignatureHash: "AGA-DIGITAL-RECORD",
       authorizationTier: "VERIFIED",
     };
   }
@@ -318,6 +331,19 @@ export async function batchGenerateDigitalVouchers(options: {
   projectName?: string;
 } = {}) {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "UPDATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to sequence digital vouchers.",
+      };
+    }
+
     const where: any = {
       OR: [
         { receiptVoucherNo: null },
@@ -362,7 +388,7 @@ export async function batchGenerateDigitalVouchers(options: {
       const seq = String(i + 1).padStart(4, "0");
       const issueVoucherNo = item.issueVoucherNo || `${issuePrefix}-${year}-${seq}`;
       const receiptVoucherNo = `${receiptPrefix}-${year}-${seq}`;
-      const digitalSignatureHash = `TNT-E-${issuePrefix}-${year}-${seq}`.toUpperCase();
+      const digitalSignatureHash = `AGA-E-${issuePrefix}-${year}-${seq}`.toUpperCase();
 
       await prisma.dailyDeliveryLog.update({
         where: { id: item.id },
@@ -399,6 +425,19 @@ export async function authorizeDeliveryTier(
   tier: "CHECKED" | "APPROVED" | "VERIFIED"
 ) {
   try {
+    const auth = await requireModulePermission(
+      undefined,
+      "MATERIALS",
+      "UPDATE",
+      "MAT_MANAGE_ITEMS"
+    );
+    if (!auth.allowed) {
+      return {
+        success: false,
+        error: auth.message || "Permission Denied: Insufficient authorization to authorize delivery vouchers.",
+      };
+    }
+
     const updated = await prisma.dailyDeliveryLog.update({
       where: { id },
       data: {

@@ -88,7 +88,7 @@ export default async function Model22GRNReportPage() {
           <div className="w-full sm:w-56 flex flex-col justify-between text-xs divide-y divide-black/60 shrink-0">
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Document №:</span>
-              <span className="font-mono font-extrabold text-sm text-black">OF/TNT/MAT/022</span>
+              <span className="font-mono font-extrabold text-sm text-black">OF/AGA/MAT/022</span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
               <div>
@@ -350,11 +350,12 @@ export default async function Model22GRNReportPage() {
 
         {/* Footer Audit Information */}
         <div className="border-t border-black/40 pt-4 flex flex-wrap items-center justify-between text-[10px] text-slate-600">
-          <div>
-            TNT Construction &amp; Trading • Materials Management Division • Head Office Addis Ababa, Ethiopia
+          <div className="flex items-center gap-2">
+            <CompanyLogo size={16} className="rounded-full shadow-xs" />
+            <span>Powered by AGA ERP • Specialized Construction ERP</span>
           </div>
           <div className="font-mono">
-            Generated: {new Date().toISOString()} • Doc Ref: OF/TNT/MAT/022 Rev. 02
+            Generated: {new Date().toISOString()} • Doc Ref: OF/AGA/MAT/022 Rev. 02
           </div>
         </div>
       </div>

@@ -185,7 +185,7 @@ export function DeliveriesClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Daily_Deliveries_${selectedCategory}_${new Date().toISOString().split("T")[0]}.csv`
+      `AGA_Daily_Deliveries_${selectedCategory}_${new Date().toISOString().split("T")[0]}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -335,7 +335,7 @@ export function DeliveriesClientView({
         if (res.success) {
           const newItem: DeliveryItem = {
             id: res.id!,
-            docNo: "OF/TNT/SUP/033",
+            docNo: "OF/AGA/SUP/033",
             projectName: formProject,
             category: formCategory,
             itemDescription: formDescription,
@@ -513,7 +513,7 @@ export function DeliveriesClientView({
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 text-xs font-mono font-extrabold bg-blue-500/30 border border-blue-400/40 rounded-md tracking-wider">
-              DOCUMENT: OF/TNT/SUP/033
+              DOCUMENT: OF/AGA/SUP/033
             </span>
             <span className="px-2.5 py-0.5 text-xs font-semibold bg-emerald-500/30 border border-emerald-400/40 rounded-md text-emerald-300">
               ISO 9001:2015 COMPLIANT
@@ -524,7 +524,7 @@ export function DeliveriesClientView({
             Daily Material Delivery Register
           </h1>
           <p className="text-xs sm:text-sm text-blue-200/80 max-w-2xl">
-            Official logistics log for material receipts, site-to-site transfers, and warehouse dispatches across TNT Construction &amp; Trading sites.
+            Official logistics log for material receipts, site-to-site transfers, and warehouse dispatches across project sites.
           </p>
         </div>
 
@@ -598,7 +598,7 @@ export function DeliveriesClientView({
               </span>
             </div>
             <p className="text-xs text-indigo-200/80 max-w-3xl leading-relaxed">
-              Manual carbon-copy voucher pads (ISTV, ISFATV, UMTR, SIV books) are fully obsolete. The TNT ERP automatically sequences official digital voucher codes, links dispatch with receipt, and executes multi-tier cryptographic sign-offs in real time.
+              Manual carbon-copy voucher pads (ISTV, ISFATV, UMTR, SIV books) are fully obsolete. The AGA ERP automatically sequences official digital voucher codes, links dispatch with receipt, and executes multi-tier cryptographic sign-offs in real time.
             </p>
           </div>
         </div>
@@ -955,7 +955,7 @@ export function DeliveriesClientView({
                   {editingItem ? "Edit Material Delivery Entry" : "Record New Delivery Voucher"}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Document Reference: OF/TNT/SUP/033 (Daily Material Delivery Report)
+                  Document Reference: OF/AGA/SUP/033 (Daily Material Delivery Report)
                 </p>
               </div>
               <button
@@ -1204,7 +1204,7 @@ export function DeliveriesClientView({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
-                      OF/TNT/SUP/033-EV
+                      OF/AGA/SUP/033-EV
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
                       100% Paperless Digital Voucher
@@ -1299,7 +1299,7 @@ export function DeliveriesClientView({
 
                   <div className="text-left sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-200">
                     <div className="font-mono text-xs font-black text-slate-900">
-                      DOC NO: OF/TNT/SUP/033-EV
+                      DOC NO: OF/AGA/SUP/033-EV
                     </div>
                     <div className="text-[10px] text-emerald-700 font-bold tracking-tight">
                       LEGAL STATUS: 100% PAPERLESS VALID
@@ -1636,7 +1636,7 @@ export function DeliveriesClientView({
                     </div>
                     <div className="font-mono text-[11px] font-bold text-slate-800 break-all">
                       {selectedVoucherForModal.digitalSignatureHash ||
-                        `TNT-E-VCH-${selectedVoucherForModal.category}-${selectedVoucherForModal.id.slice(0, 12).toUpperCase()}`}
+                        `AGA-E-VCH-${selectedVoucherForModal.category}-${selectedVoucherForModal.id.slice(0, 12).toUpperCase()}`}
                     </div>
                     <div className="text-[10px] text-slate-400">
                       System Generated: {new Date(selectedVoucherForModal.createdAt).toLocaleString("en-GB")}
@@ -1649,7 +1649,7 @@ export function DeliveriesClientView({
                     STATUS: OFFICIAL VALID
                   </div>
                   <div className="text-[9px] text-slate-400 mt-1">
-                    TNT ERP CENTRAL REPOSITORY ARCHIVE
+                    Powered by AGA ERP • Specialized Construction ERP
                   </div>
                 </div>
               </div>

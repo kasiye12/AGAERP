@@ -90,7 +90,7 @@ export default async function NewMaterialRequestPage() {
           New Multi-Item Material Requisition (MR)
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          TNT Construction & Trading • Multi-Stage Approval Workflow & Site Allocation
+          AGA Construction ERP • Multi-Stage Approval Workflow & Site Allocation
         </p>
       </div>
 

@@ -74,14 +74,14 @@ export async function createDisposalRecord(formData: FormData) {
 
     const securityHash = crypto
       .createHash("sha256")
-      .update(`${disposalNo}:${validated.itemCategory}:${validated.bookValue}:${validated.disposalMethod}:OF/TNT/MAT/035`)
+      .update(`${disposalNo}:${validated.itemCategory}:${validated.bookValue}:${validated.disposalMethod}:OF/AGA/MAT/035`)
       .digest("hex");
 
     const record = await prisma.disposalRecord.create({
       data: {
         disposalNo,
         formCode: "MODEL MD-01",
-        docRef: "OF/TNT/MAT/035",
+        docRef: "OF/AGA/MAT/035",
         issueNo: "01 • 2026",
         itemCategory: validated.itemCategory,
         itemName: validated.itemName,
