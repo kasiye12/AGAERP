@@ -19,17 +19,17 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      logoUrl: setting?.logoUrl || "/images/company/aga-logo.png",
-      companyNameEn: setting?.companyNameEn || "AGA CONSTRUCTION ERP",
-      companyNameAm: setting?.companyNameAm || "አጋ ኮንስትራክሽን",
+      logoUrl: setting?.logoUrl || "/images/company/tnt-logo.png",
+      companyNameEn: setting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
+      companyNameAm: setting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
       updatedAt: setting?.updatedAt || new Date().toISOString(),
     });
   } catch (error: any) {
     return NextResponse.json({
       success: true,
-      logoUrl: "/images/company/aga-logo.png",
-      companyNameEn: "AGA CONSTRUCTION ERP",
-      companyNameAm: "አጋ ኮንስትራክሽን",
+      logoUrl: "/images/company/tnt-logo.png",
+      companyNameEn: "TNT CONSTRUCTION & TRADING",
+      companyNameAm: "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
     });
   }
 }

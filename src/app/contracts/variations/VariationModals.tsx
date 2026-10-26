@@ -489,10 +489,10 @@ export function OfficialVariationOrderPrintModal({
                 <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                    ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                    አጋ ኮንስትራክሽን
                   </h1>
                   <h2 className="text-base font-extrabold text-slate-800 tracking-wide">
-                    TNT CONSTRUCTION &amp; TRADING S.C.
+                    AGA CONSTRUCTION ERP
                   </h2>
                   <p className="text-xs text-slate-600 font-serif">
                     Commercial &amp; Quantity Surveying Directorate • Head Office, Addis Ababa, Ethiopia
@@ -501,7 +501,7 @@ export function OfficialVariationOrderPrintModal({
               </div>
               <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5 text-xs font-mono">
                 <div className="font-bold text-slate-900">FORM OF-059</div>
-                <div className="text-slate-600">DOC: OF/TNT/CON/059</div>
+                <div className="text-slate-600">DOC: OF/AGA/CON/059</div>
                 <div className="text-slate-600">ISSUE: 02 • 2026</div>
                 <div className="px-2 py-0.5 bg-indigo-100 text-indigo-900 rounded font-bold uppercase inline-block mt-1">
                   FIDIC SUBCONTRACT CL. 13
@@ -688,7 +688,7 @@ export function OfficialVariationOrderPrintModal({
                 />
                 <text className="text-[9px] font-black tracking-widest uppercase fill-current">
                   <textPath href="#voStampCircle" startOffset="50%" textAnchor="middle">
-                    ★ TNT CONSTRUCTION &amp; TRADING ★
+                    ★ AGA CONSTRUCTION ERP ★
                   </textPath>
                 </text>
                 <path
@@ -1009,7 +1009,7 @@ export function EditVariationOrderModal({
                 type="text"
                 name="siteInstructionRef"
                 defaultValue={variation.siteInstructionRef || ""}
-                placeholder="e.g. SI/TNT/BR/014"
+                placeholder="e.g. SI/AGA/BR/014"
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
               />
             </div>

@@ -2805,6 +2805,34 @@ export const CreateSubcontractAgreementSchema = z.object({
   remarks: optionalString,
 });
 
+export const UpdateSubcontractAgreementSchema = z.object({
+  id: stringNonEmpty("Subcontract Agreement ID"),
+  title: stringNonEmpty("Subcontract Scope & Title"),
+  tradeCategory: z.enum([
+    "EARTHWORKS_EXCAVATION",
+    "REINFORCED_CONCRETE",
+    "ASPHALT_SURFACING",
+    "STRUCTURAL_STEEL",
+    "ELECTRICAL_MEP",
+    "FINISHING_MASONRY",
+  ]).default("REINFORCED_CONCRETE"),
+  scopeOfWork: stringNonEmpty("Detailed Scope of Subcontract Works"),
+  locationChainage: optionalString,
+  agreementDate: validDateString("Agreement Date"),
+  commencedDate: optionalDateString("Commencement Date"),
+  completionDeadline: validDateString("Completion Deadline"),
+  contractSum: positiveNumberCoerce("Agreed Contract Sum (ETB)"),
+  advancePaymentPercent: numberCoerce("Advance Payment %", 15).default(15.0),
+  advancePaymentSum: optionalNumberCoerce("Advance Payment Amount (ETB)", 0).default(0),
+  advanceGuaranteeRef: optionalString,
+  retentionPercent: numberCoerce("Retention Guarantee %", 5).default(5.0),
+  defectsLiabilityMonths: numberCoerce("Defects Liability (Months)", 12).default(12),
+  performanceBondPercent: numberCoerce("Performance Bond %", 10).default(10.0),
+  liquidatedDamagesPerDay: numberCoerce("Daily Delay Penalty (ETB)", 5000).default(5000),
+  disputeResolutionMode: z.enum(["DAB_FIDIC_SUB", "ARBITRATION_EIC", "AMICABLE_SETTLEMENT"]).default("DAB_FIDIC_SUB"),
+  remarks: optionalString,
+});
+
 export const CreateSubcontractRateScheduleSchema = z.object({
   agreementId: stringNonEmpty("Subcontract Agreement ID"),
   itemNo: stringNonEmpty("Item / Sr. No"),

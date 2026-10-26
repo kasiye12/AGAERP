@@ -69,8 +69,8 @@ export default async function SettingsPage() {
   };
 
   const serializedSettings = {
-    companyNameEn: companySetting?.companyNameEn || "AGA CONSTRUCTION ERP",
-    companyNameAm: companySetting?.companyNameAm || "አጋ ኮንስትራክሽን",
+    companyNameEn: companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
+    companyNameAm: companySetting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
     grade: companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)",
     tinNumber: companySetting?.tinNumber || "0048192841",
     vatNumber: companySetting?.vatNumber || "9812749102",
@@ -79,10 +79,10 @@ export default async function SettingsPage() {
       "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69",
     fax: companySetting?.fax || "0116-63-12-63",
     poBox: companySetting?.poBox || "190038",
-    email: companySetting?.email || "info@agaconstruction.et",
+    email: companySetting?.email || "info@tntconstruction.et",
     address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
-    mottoEn: companySetting?.mottoEn || "Building Excellence, Managing Growth.",
-    mottoAm: companySetting?.mottoAm || "A — Adey · G — Geezawit · A — Aser",
+    mottoEn: companySetting?.mottoEn || "Striving for Building The Future",
+    mottoAm: companySetting?.mottoAm || "የጥራት ሥራ አመራረት የተከበረ",
     vatRate: Number(companySetting?.vatRate || 15.0),
     whtRate: Number(companySetting?.whtRate || 3.0),
     whtNonTinRate: Number(companySetting?.whtNonTinRate || 30.0),

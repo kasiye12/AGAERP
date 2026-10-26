@@ -44,7 +44,7 @@ export async function createContractClaim(formData: FormData) {
       data: {
         claimNo,
         formCode: "MODEL CL-01",
-        docRef: "OF/TNT/CONT/025",
+        docRef: "OF/AGA/CONT/025",
         issueNo: "01 • 2026",
         contractId,
         projectId,

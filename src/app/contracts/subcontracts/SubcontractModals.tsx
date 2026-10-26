@@ -23,12 +23,14 @@ import {
   Trash2,
   Calculator,
   UserCheck,
+  Edit,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createSubcontractAgreement,
+  updateSubcontractAgreement,
   updateSubcontractStatus,
   deleteSubcontractAgreement,
   addSubcontractRateItem,
@@ -128,7 +130,7 @@ export function OfficialSubcontractPrintModal({
 
             <div className="col-span-3 p-3 text-left text-[11px] font-mono space-y-1">
               <div>
-                <span className="font-bold">Doc No:</span> {agreement.docRef || "OF/TNT/CON/065"}
+                <span className="font-bold">Doc No:</span> {agreement.docRef || "OF/AGA/CON/065"}
               </div>
               <div>
                 <span className="font-bold">Form Code:</span> {agreement.formCode || "MODEL SUB-01"}
@@ -336,7 +338,7 @@ export function OfficialSubcontractPrintModal({
               </div>
 
               <div className="border border-slate-200 dark:border-slate-700 p-2.5 rounded bg-white dark:bg-slate-900">
-                <span className="text-[10px] font-bold text-slate-500 block uppercase">TNT Commercial Director</span>
+                <span className="text-[10px] font-bold text-slate-500 block uppercase">Commercial Director</span>
                 <span className="font-bold text-xs mt-1 block">
                   {agreement.commercialDirectorSign || "Commercial Director"}
                 </span>
@@ -345,7 +347,7 @@ export function OfficialSubcontractPrintModal({
               </div>
 
               <div className="border border-slate-200 dark:border-slate-700 p-2.5 rounded bg-white dark:bg-slate-900">
-                <span className="text-[10px] font-bold text-slate-500 block uppercase">TNT Managing Director</span>
+                <span className="text-[10px] font-bold text-slate-500 block uppercase">Managing Director</span>
                 <span className="font-bold text-xs mt-1 block">
                   {agreement.managingDirectorSign || "Managing Director"}
                 </span>
@@ -367,7 +369,7 @@ export function OfficialSubcontractPrintModal({
             <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3">
               <DocumentSecuritySeal
                 documentRef={agreement.agreementNo}
-                documentType="MODEL SUB-01 (OF/TNT/CON/065)"
+                documentType="MODEL SUB-01 (OF/AGA/CON/065)"
                 securityHash={agreement.securityHash}
                 issueDate={agreement.agreementDate}
               />
@@ -419,7 +421,7 @@ export function NewSubcontractAgreementModal({
               Draft New Subcontract Agreement (Form Model SUB-01)
             </h2>
             <p className="text-xs text-slate-500">
-              OF/TNT/CON/065 • FIDIC Conditions of Subcontract for Construction (2011)
+              OF/AGA/CON/065 • FIDIC Conditions of Subcontract for Construction (2011)
             </p>
           </div>
           <button
@@ -1034,6 +1036,280 @@ export function DeleteSubcontractModal({
             {loading ? "Deleting..." : "Confirm Delete"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function EditSubcontractModal({
+  isOpen,
+  agreement,
+  onClose,
+}: {
+  isOpen: boolean;
+  agreement: any;
+  onClose: () => void;
+}) {
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !agreement) return null;
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.set("id", agreement.id);
+    const result = await updateSubcontractAgreement(formData);
+
+    if (result.success) {
+      onClose();
+    } else {
+      setError(result.error || "Failed to update subcontract agreement");
+      setSubmitting(false);
+    }
+  };
+
+  const formatDateVal = (dateVal: any) => {
+    if (!dateVal) return "";
+    try {
+      const d = new Date(dateVal);
+      return !isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
+    } catch {
+      return "";
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 my-8 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              Edit Subcontract Agreement
+            </h2>
+            <p className="text-xs text-slate-500 font-mono">
+              {agreement.agreementNo} • {agreement.formCode || "MODEL SUB-01"}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-4 p-3 rounded-lg bg-rose-50 text-rose-700 text-xs border border-rose-200">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Subcontract Agreement Title / Package *
+            </label>
+            <input
+              type="text"
+              name="title"
+              required
+              defaultValue={agreement.title}
+              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Trade Category
+              </label>
+              <select
+                name="tradeCategory"
+                defaultValue={agreement.tradeCategory}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="REINFORCED_CONCRETE">Reinforced Concrete & Rebar</option>
+                <option value="EARTHWORKS_EXCAVATION">Earthworks & Excavation</option>
+                <option value="ASPHALT_SURFACING">Asphalt Surfacing & Roadworks</option>
+                <option value="STRUCTURAL_STEEL">Structural Steelwork</option>
+                <option value="ELECTRICAL_MEP">Electrical & MEP Services</option>
+                <option value="FINISHING_MASONRY">Finishing & Masonry Works</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Agreed Contract Sum (ETB) *
+              </label>
+              <input
+                type="number"
+                name="contractSum"
+                step="0.01"
+                required
+                defaultValue={Number(agreement.contractSum)}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Advance Payment (%)
+              </label>
+              <input
+                type="number"
+                name="advancePaymentPercent"
+                step="0.1"
+                defaultValue={Number(agreement.advancePaymentPercent || 15.0)}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Agreement Date *
+              </label>
+              <input
+                type="date"
+                name="agreementDate"
+                required
+                defaultValue={formatDateVal(agreement.agreementDate)}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Commencement Date
+              </label>
+              <input
+                type="date"
+                name="commencedDate"
+                defaultValue={formatDateVal(agreement.commencedDate)}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Completion Deadline *
+              </label>
+              <input
+                type="date"
+                name="completionDeadline"
+                required
+                defaultValue={formatDateVal(agreement.completionDeadline)}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Detailed Scope of Subcontract Works *
+            </label>
+            <textarea
+              name="scopeOfWork"
+              required
+              rows={3}
+              defaultValue={agreement.scopeOfWork}
+              className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Site Location / Station / Chainage
+              </label>
+              <input
+                type="text"
+                name="locationChainage"
+                defaultValue={agreement.locationChainage || ""}
+                placeholder="e.g. Km 12+400 to Km 18+200 Left Hand Side"
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Dispute Resolution Mechanism
+              </label>
+              <select
+                name="disputeResolutionMode"
+                defaultValue={agreement.disputeResolutionMode}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="DAB_FIDIC_SUB">Dispute Adjudication Board (FIDIC Subcontract Cl. 20)</option>
+                <option value="ARBITRATION_EIC">Ethiopian Chamber of Commerce Arbitration</option>
+                <option value="AMICABLE_SETTLEMENT">Direct Managing Directors' Amicable Settlement</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Retention Guarantee (%)
+              </label>
+              <input
+                type="number"
+                name="retentionPercent"
+                step="0.1"
+                defaultValue={Number(agreement.retentionPercent || 5.0)}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Defects Liability (Months)
+              </label>
+              <input
+                type="number"
+                name="defectsLiabilityMonths"
+                defaultValue={agreement.defectsLiabilityMonths || 12}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Delay Penalty per Day (ETB)
+              </label>
+              <input
+                type="number"
+                name="liquidatedDamagesPerDay"
+                step="100"
+                defaultValue={Number(agreement.liquidatedDamagesPerDay || 5000)}
+                className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md disabled:opacity-50 flex items-center gap-2"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{submitting ? "Saving..." : "Save Changes"}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

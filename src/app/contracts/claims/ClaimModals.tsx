@@ -26,6 +26,7 @@ import {
   Clock,
   Trash2,
   ExternalLink,
+  Edit,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -34,6 +35,7 @@ import {
   addClaimCostItem,
   recordEngineerDetermination,
   deleteContractClaim,
+  updateContractClaim,
 } from "./actions";
 
 export interface ContractOption {
@@ -103,7 +105,7 @@ export function NewClaimModal({
                 Register Notice of Claim & EOT Application
               </h3>
               <p className="text-xs text-slate-500">
-                FIDIC Red Book Sub-Clause 20.1 & 8.4 • Form Model CL-01 (OF/TNT/CONT/025)
+                FIDIC Red Book Sub-Clause 20.1 & 8.4 • Form Model CL-01 (OF/AGA/CONT/025)
               </p>
             </div>
           </div>
@@ -239,7 +241,7 @@ export function NewClaimModal({
                 <input
                   type="text"
                   name="noticeRef"
-                  placeholder="e.g. TNT/ERA/LET/2026/0142"
+                  placeholder="e.g. AGA/ERA/LET/2026/0142"
                   className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
                 />
               </div>
@@ -741,7 +743,7 @@ export function OfficialClaimPrintModal({
               <CompanyLogo size={64} className="rounded object-contain" />
               <div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-950 uppercase">
-                  TNT CONSTRUCTION & TRADING
+                  AGA CONSTRUCTION ERP
                 </h1>
                 <p className="text-xs font-medium text-slate-700">
                   Contracts & Commercial Legal Directorate • Claim Particulars
@@ -1017,6 +1019,286 @@ export function DeleteClaimModal({
             {isPending ? "Deleting..." : "Confirm Delete"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// 6. EDIT CONTRACTOR CLAIM MODAL
+// -------------------------------------------------------------
+export function EditClaimModal({
+  isOpen,
+  onClose,
+  claim,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  claim: any;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !claim) return null;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const res = await updateContractClaim(claim.id, formData);
+      if (res.success) {
+        onClose();
+      } else {
+        setError(res.error || "Failed to update claim.");
+      }
+    });
+  };
+
+  const formatDateVal = (dateVal: any) => {
+    if (!dateVal) return "";
+    try {
+      const d = new Date(dateVal);
+      return !isNaN(d.getTime()) ? d.toISOString().split("T")[0] : "";
+    } catch {
+      return "";
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/60 rounded-xl text-amber-600 border border-amber-200 dark:border-amber-800">
+              <Edit className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Contractor Claim Particulars
+              </h3>
+              <p className="text-xs text-slate-500 font-mono">
+                {claim.claimNo} • {claim.formCode || "Model CL-01"}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-3 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+          {/* Title & Category */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Claim Title / Heading *
+              </label>
+              <input
+                type="text"
+                name="claimTitle"
+                required
+                defaultValue={claim.claimTitle}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Claim Category *
+              </label>
+              <select
+                name="claimCategory"
+                required
+                defaultValue={claim.claimCategory}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                <option value="RIGHT_OF_WAY_DELAY">Right of Way (RoW) Delay</option>
+                <option value="ADVERSE_WEATHER">Adverse Weather Conditions</option>
+                <option value="LATE_DRAWINGS_INSTRUCTIONS">Late Drawings or Instructions</option>
+                <option value="EMPLOYER_SUSPENSION">Employer / Engineer Suspension</option>
+                <option value="PRICE_ADJUSTMENT">Material Price Escalation</option>
+                <option value="VARIATION_IMPACT">Variation Cumulative Disruption</option>
+                <option value="FORCE_MAJEURE">Force Majeure / Exceptional Event</option>
+              </select>
+            </div>
+          </div>
+
+          {/* FIDIC Clause & Notice Particulars */}
+          <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 space-y-3">
+            <div className="flex items-center gap-2 font-bold text-amber-900 dark:text-amber-200">
+              <Clock className="w-4 h-4 text-amber-600" />
+              <span>FIDIC Contractual Clause & Statutory Notices</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  FIDIC Clause Reference *
+                </label>
+                <input
+                  type="text"
+                  name="clauseReference"
+                  required
+                  defaultValue={claim.clauseReference}
+                  className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Event Start Date *
+                </label>
+                <input
+                  type="date"
+                  name="eventStartDate"
+                  required
+                  defaultValue={formatDateVal(claim.eventStartDate)}
+                  className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Event End Date
+                </label>
+                <input
+                  type="date"
+                  name="eventEndDate"
+                  defaultValue={formatDateVal(claim.eventEndDate)}
+                  className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Notice Date to Engineer *
+                </label>
+                <input
+                  type="date"
+                  name="noticeDate"
+                  required
+                  defaultValue={formatDateVal(claim.noticeDate)}
+                  className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Notice Letter Ref
+                </label>
+                <input
+                  type="text"
+                  name="noticeRef"
+                  defaultValue={claim.noticeRef || ""}
+                  placeholder="e.g. AGA/ERA/LET/2026/0142"
+                  className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Detailed 42d Submission Date
+                </label>
+                <input
+                  type="date"
+                  name="detailedSubmissionDate"
+                  defaultValue={formatDateVal(claim.detailedSubmissionDate)}
+                  className="w-full px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Quantified Redress Claimed */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Extension of Time (EOT) Claimed (Calendar Days) *
+              </label>
+              <input
+                type="number"
+                name="eotDaysClaimed"
+                required
+                min="0"
+                defaultValue={claim.eotDaysClaimed}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Direct Prolongation Cost Claimed (ETB) *
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                name="financialAmountClaimed"
+                required
+                min="0"
+                defaultValue={Number(claim.financialAmountClaimed)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
+              />
+            </div>
+          </div>
+
+          {/* Narrative & Records */}
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Factual Narrative, Critical Path Impact & Causation Justification *
+            </label>
+            <textarea
+              name="justification"
+              required
+              rows={3}
+              defaultValue={claim.justification}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Contemporary Records Maintained
+            </label>
+            <input
+              type="text"
+              name="contemporaryRecords"
+              defaultValue={claim.contemporaryRecords || ""}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isPending}
+              className="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-2 disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{isPending ? "Saving Changes..." : "Save Changes"}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

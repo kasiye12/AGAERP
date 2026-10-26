@@ -31,10 +31,10 @@ export function IsoDocumentHeader({
   subTitle,
   logoSize = 52,
   className = "",
-  companyNameEn = "AGA CONSTRUCTION ERP",
-  companyNameAm = "አጋ ኮንስትራክሽን",
-  mottoEn = "Building Excellence, Managing Growth.",
-  mottoAm = "A — Adey · G — Geezawit · A — Aser",
+  companyNameEn = "TNT CONSTRUCTION & TRADING",
+  companyNameAm = "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+  mottoEn = "Striving for Building The Future",
+  mottoAm = "የጥራት ሥራ አመራረት የተከበረ",
 }: IsoDocumentHeaderProps) {
   return (
     <div

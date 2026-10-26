@@ -27,7 +27,7 @@ export function dispatchCompanyLogoUpdate(newLogoUrl: string) {
   cachedLogoUrl = newLogoUrl;
   if (typeof window !== "undefined") {
     try {
-      localStorage.setItem("tnt_company_logo", newLogoUrl);
+      localStorage.setItem("aga_company_logo", newLogoUrl);
     } catch {
       // LocalStorage access fallback
     }
@@ -102,7 +102,7 @@ export function CompanyLogo({
           if (data?.logoUrl) {
             cachedLogoUrl = data.logoUrl;
             try {
-              localStorage.setItem("tnt_company_logo", data.logoUrl);
+              localStorage.setItem("aga_company_logo", data.logoUrl);
             } catch {}
             setCurrentSrc(data.logoUrl);
           }

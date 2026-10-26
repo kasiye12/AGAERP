@@ -22,11 +22,13 @@ import {
   Scale,
   Eye,
   Trash2,
+  Edit,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   OfficialSubcontractPrintModal,
   NewSubcontractAgreementModal,
+  EditSubcontractModal,
   AddRateScheduleModal,
   AddTakeOffModal,
   AddEvaluationModal,
@@ -52,6 +54,7 @@ export function SubcontractClientView({
   const [selectedAgreementForRate, setSelectedAgreementForRate] = useState<string | null>(null);
   const [selectedAgreementForTakeOff, setSelectedAgreementForTakeOff] = useState<string | null>(null);
   const [selectedAgreementForEval, setSelectedAgreementForEval] = useState<string | null>(null);
+  const [selectedAgreementForEdit, setSelectedAgreementForEdit] = useState<any | null>(null);
   const [selectedAgreementForDelete, setSelectedAgreementForDelete] = useState<any | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
 
@@ -122,7 +125,7 @@ export function SubcontractClientView({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_Subcontract_Agreements_SUB01_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `AGA_Subcontract_Agreements_SUB01_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -335,6 +338,13 @@ export function SubcontractClientView({
                           className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300 transition-colors"
                         >
                           <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setSelectedAgreementForEdit(agreement)}
+                          title="Edit Subcontract Agreement"
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => setSelectedAgreementForRate(agreement.id)}
@@ -591,6 +601,14 @@ export function SubcontractClientView({
         <AddEvaluationModal
           agreementId={selectedAgreementForEval}
           onClose={() => setSelectedAgreementForEval(null)}
+        />
+      )}
+
+      {selectedAgreementForEdit && (
+        <EditSubcontractModal
+          agreement={selectedAgreementForEdit}
+          isOpen={!!selectedAgreementForEdit}
+          onClose={() => setSelectedAgreementForEdit(null)}
         />
       )}
 

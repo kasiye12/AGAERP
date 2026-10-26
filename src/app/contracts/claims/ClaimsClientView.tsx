@@ -23,6 +23,7 @@ import {
   Layers,
   TrendingUp,
   Plus,
+  Edit,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -31,6 +32,7 @@ import {
   EngineerDeterminationModal,
   OfficialClaimPrintModal,
   DeleteClaimModal,
+  EditClaimModal,
   ContractOption,
   ProjectOption,
 } from "./ClaimModals";
@@ -58,6 +60,7 @@ export function ClaimsClientView({
   const [addCostTarget, setAddCostTarget] = useState<any | null>(null);
   const [determinationTarget, setDeterminationTarget] = useState<any | null>(null);
   const [printClaimTarget, setPrintClaimTarget] = useState<any | null>(null);
+  const [editClaimTarget, setEditClaimTarget] = useState<any | null>(null);
   const [deleteClaimTarget, setDeleteClaimTarget] = useState<any | null>(null);
 
   // -----------------------------------------------------------
@@ -159,7 +162,7 @@ export function ClaimsClientView({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_Contractor_Claims_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `AGA_Contractor_Claims_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -226,7 +229,7 @@ export function ClaimsClientView({
             <span>Contractor Claims & Extension of Time (EOT)</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Form Model CL-01 (OF/TNT/CONT/025) • FIDIC Red Book Sub-Clause 20.1 & 8.4 • Statutory delay compensation & prolongation recovery
+            Form Model CL-01 (OF/AGA/CONT/025) • FIDIC Red Book Sub-Clause 20.1 & 8.4 • Statutory delay compensation & prolongation recovery
           </p>
         </div>
 
@@ -547,13 +550,22 @@ export function ClaimsClientView({
                             <Printer className="w-4 h-4 text-amber-600" />
                           </button>
 
+                          {/* Edit Particulars */}
+                          <button
+                            onClick={() => setEditClaimTarget(c)}
+                            title="Edit Claim Particulars"
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            <Edit className="w-4 h-4 text-blue-600" />
+                          </button>
+
                           {/* Add Cost Item */}
                           <button
                             onClick={() => setAddCostTarget(c)}
                             title="Add Prolongation Cost Line"
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                           >
-                            <Plus className="w-4 h-4 text-blue-600" />
+                            <Plus className="w-4 h-4 text-emerald-600" />
                           </button>
 
                           {/* Engineer Determination */}
@@ -826,6 +838,14 @@ export function ClaimsClientView({
           isOpen={!!printClaimTarget}
           onClose={() => setPrintClaimTarget(null)}
           claim={printClaimTarget}
+        />
+      )}
+
+      {editClaimTarget && (
+        <EditClaimModal
+          isOpen={!!editClaimTarget}
+          onClose={() => setEditClaimTarget(null)}
+          claim={editClaimTarget}
         />
       )}
 

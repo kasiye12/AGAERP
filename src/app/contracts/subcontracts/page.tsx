@@ -38,7 +38,7 @@ export default async function SubcontractsPage() {
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-              Form Model SUB-01 • OF/TNT/CON/065
+              Form Model SUB-01 • OF/AGA/CON/065
             </span>
             <span className="text-xs text-slate-500 font-mono">
               FIDIC Conditions of Subcontract (2011)

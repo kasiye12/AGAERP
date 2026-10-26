@@ -202,7 +202,7 @@ export function GuaranteesClientView({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_Bank_Guarantees_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `AGA_Bank_Guarantees_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -261,7 +261,7 @@ export function GuaranteesClientView({
             <span>Bank Guarantees & Security Bonds Portfolio</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Model BG-01 (OF/TNT/CONT/022) • FIDIC Red Book / URDG 758 • Advance Payment, Performance & Retention Bonds
+            Model BG-01 (OF/AGA/CONT/022) • FIDIC Red Book / URDG 758 • Advance Payment, Performance & Retention Bonds
           </p>
         </div>
 

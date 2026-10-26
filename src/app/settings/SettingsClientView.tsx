@@ -130,18 +130,18 @@ export function SettingsClientView({
 
   const [formSettings, setFormSettings] = useState<CompanySettingsData>(
     initialSettings || {
-      companyNameEn: "AGA CONSTRUCTION ERP",
-      companyNameAm: "አጋ ኮንስትራክሽን",
+      companyNameEn: "TNT CONSTRUCTION & TRADING",
+      companyNameAm: "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
       grade: "Grade 1 General Contractor (GC-1 / BC-1)",
       tinNumber: "0048192841",
       vatNumber: "9812749102",
       phone: "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69",
       fax: "0116-63-12-63",
       poBox: "190038",
-      email: "info@agaconstruction.et",
+      email: "info@tntconstruction.et",
       address: "Bole Sub-City, Addis Ababa, Ethiopia",
-      mottoEn: "Building Excellence, Managing Growth.",
-      mottoAm: "A — Adey · G — Geezawit · A — Aser",
+      mottoEn: "Striving for Building The Future",
+      mottoAm: "የጥራት ሥራ አመራረት የተከበረ",
       vatRate: 15.0,
       whtRate: 2.0,
       whtNonTinRate: 30.0,
@@ -576,14 +576,14 @@ export function SettingsClientView({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
-                    Specialized Construction ERP • Multi-Company Architecture
+                    AGA Construction ERP • Multi-Company Software Architecture
                   </h3>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                    Developed by AGA
+                    AGA Platform
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                  Engineered to support multiple construction enterprises on a single unified platform. Each company registered in the system can independently configure and customize its own corporate profile, logo, ISO headers/footers, and document templates through the System Administrator.
+                  <strong>AGA</strong> is the specialized Construction ERP software engine (similar to Axolon ERP or ERPNext). Built to support multiple construction companies, AGA ERP enables the System Administrator to independently configure each tenant company&apos;s name, logo, ISO headers, footers, and official document formats.
                 </p>
                 <p className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold mt-1">
                   A — Adey · G — Geezawit · A — Aser • Building Excellence, Managing Growth.

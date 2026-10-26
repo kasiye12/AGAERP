@@ -6,6 +6,7 @@ import crypto from "crypto";
 import { requireModulePermission } from "@/lib/permissions";
 import {
   CreateSubcontractAgreementSchema,
+  UpdateSubcontractAgreementSchema,
   CreateSubcontractRateScheduleSchema,
   CreateSubcontractTakeOffSchema,
   CreateSubcontractEvaluationSchema,
@@ -71,14 +72,14 @@ export async function createSubcontractAgreement(formData: FormData) {
 
     const securityHash = crypto
       .createHash("sha256")
-      .update(`${agreementNo}:${validated.projectId}:${validated.tradeCategory}:${validated.contractSum}:OF/TNT/CON/065`)
+      .update(`${agreementNo}:${validated.projectId}:${validated.tradeCategory}:${validated.contractSum}:OF/AGA/CON/065`)
       .digest("hex");
 
     const record = await prisma.subcontractAgreement.create({
       data: {
         agreementNo,
         formCode: "MODEL SUB-01",
-        docRef: "OF/TNT/CON/065",
+        docRef: "OF/AGA/CON/065",
         issueNo: "01 • 2026",
         title: validated.title,
         subContractorId: validated.subContractorId,
@@ -101,7 +102,7 @@ export async function createSubcontractAgreement(formData: FormData) {
         disputeResolutionMode: validated.disputeResolutionMode,
         status: "APPROVED_ACTIVE",
         managingDirectorSign: validated.managingDirectorSign || "Ato Tibebe Zerihun (Managing Director)",
-        commercialDirectorSign: validated.commercialDirectorSign || "Eng. Dawit Tadesse (TNT Commercial Director)",
+        commercialDirectorSign: validated.commercialDirectorSign || "Eng. Dawit Tadesse (Commercial Director)",
         subcontractorDirectorSign: validated.subcontractorDirectorSign || "Authorized Subcontractor Managing Director",
         residentEngineerWitness: validated.residentEngineerWitness || "Eng. Fikru Haile (Resident Engineer Witness)",
         signedDate: new Date(),
@@ -162,6 +163,88 @@ export async function updateSubcontractStatus(id: string, status: string, remark
   } catch (error: any) {
     console.error("Failed to update subcontract status:", error);
     return { success: false, error: error.message || "Failed to update status" };
+  }
+}
+
+export async function updateSubcontractAgreement(formData: FormData) {
+  try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
+    const rawData = {
+      id: formData.get("id") as string,
+      title: formData.get("title") as string,
+      tradeCategory: (formData.get("tradeCategory") as any) || "REINFORCED_CONCRETE",
+      scopeOfWork: formData.get("scopeOfWork") as string,
+      locationChainage: (formData.get("locationChainage") as string) || undefined,
+      agreementDate: formData.get("agreementDate") as string,
+      commencedDate: (formData.get("commencedDate") as string) || undefined,
+      completionDeadline: formData.get("completionDeadline") as string,
+      contractSum: formData.get("contractSum") as string,
+      advancePaymentPercent: formData.get("advancePaymentPercent") as string,
+      advancePaymentSum: formData.get("advancePaymentSum") as string,
+      advanceGuaranteeRef: (formData.get("advanceGuaranteeRef") as string) || undefined,
+      retentionPercent: formData.get("retentionPercent") as string,
+      defectsLiabilityMonths: formData.get("defectsLiabilityMonths") as string,
+      performanceBondPercent: formData.get("performanceBondPercent") as string,
+      liquidatedDamagesPerDay: formData.get("liquidatedDamagesPerDay") as string,
+      disputeResolutionMode: (formData.get("disputeResolutionMode") as any) || "DAB_FIDIC_SUB",
+      remarks: (formData.get("remarks") as string) || undefined,
+    };
+
+    const validated = UpdateSubcontractAgreementSchema.parse(rawData);
+
+    const advanceSum =
+      validated.advancePaymentSum && validated.advancePaymentSum > 0
+        ? validated.advancePaymentSum
+        : (validated.contractSum * validated.advancePaymentPercent) / 100;
+
+    const updated = await prisma.subcontractAgreement.update({
+      where: { id: validated.id },
+      data: {
+        title: validated.title,
+        tradeCategory: validated.tradeCategory,
+        scopeOfWork: validated.scopeOfWork,
+        locationChainage: validated.locationChainage || null,
+        agreementDate: new Date(validated.agreementDate),
+        commencedDate: validated.commencedDate ? new Date(validated.commencedDate) : null,
+        completionDeadline: new Date(validated.completionDeadline),
+        contractSum: validated.contractSum,
+        advancePaymentPercent: validated.advancePaymentPercent,
+        advancePaymentSum: advanceSum,
+        advanceGuaranteeRef: validated.advanceGuaranteeRef || null,
+        retentionPercent: validated.retentionPercent,
+        defectsLiabilityMonths: validated.defectsLiabilityMonths,
+        performanceBondPercent: validated.performanceBondPercent,
+        liquidatedDamagesPerDay: validated.liquidatedDamagesPerDay,
+        disputeResolutionMode: validated.disputeResolutionMode,
+        remarks: validated.remarks || null,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE",
+        entity: "SubcontractAgreement",
+        entityId: validated.id,
+        changes: {
+          agreementNo: updated.agreementNo,
+          title: updated.title,
+          contractSum: Number(updated.contractSum),
+        },
+      },
+    });
+
+    safeRevalidate("/contracts/subcontracts");
+    if (updated.projectId) {
+      safeRevalidate(`/projects/${updated.projectId}/subcontractors`);
+    }
+    return { success: true, updated };
+  } catch (error: any) {
+    console.error("Failed to update subcontract agreement:", error);
+    return { success: false, error: error.message || "Failed to update subcontract agreement" };
   }
 }
 

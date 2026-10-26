@@ -29,7 +29,7 @@ export async function createSubcontractorVariationOrder(formData: FormData) {
     }
 
     const session = await getServerSession(authOptions);
-    const userEmail = session?.user?.email || "qs@tntconstruction.et";
+    const userEmail = session?.user?.email || "qs@agaconstruction.et";
 
     const subContractorId = formData.get("subContractorId") as string;
     const projectId = formData.get("projectId") as string;
@@ -84,7 +84,7 @@ export async function createSubcontractorVariationOrder(formData: FormData) {
       data: {
         voNumber,
         formCode: "FORM OF-059",
-        docRef: "OF/TNT/CON/059",
+        docRef: "OF/AGA/CON/059",
         issueNo: "02 • 2026",
         subContractorId,
         projectId,
@@ -223,7 +223,7 @@ export async function updateVariationStatus(id: string, status: string, reviewer
     }
 
     const session = await getServerSession(authOptions);
-    const userEmail = session?.user?.email || "admin@tnt.et";
+    const userEmail = session?.user?.email || "admin@agaconstruction.et";
 
     const existing = await prisma.subcontractorVariationOrder.findUnique({
       where: { id },
@@ -275,7 +275,7 @@ export async function deleteVariationOrder(id: string) {
     }
 
     const session = await getServerSession(authOptions);
-    const userEmail = session?.user?.email || "admin@tnt.et";
+    const userEmail = session?.user?.email || "admin@agaconstruction.et";
 
     const vo = await prisma.subcontractorVariationOrder.delete({
       where: { id },
