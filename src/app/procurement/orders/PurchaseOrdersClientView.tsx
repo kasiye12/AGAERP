@@ -504,7 +504,7 @@ export function PurchaseOrdersClientView({
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-blue-200">
-                Official ISO Document Engine • OF/TNT/PRO/003
+                Official ISO Document Engine • OF/AGA/PRC/003
               </span>
               <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                 Commercial Code Art. 2270
@@ -814,7 +814,7 @@ export function PurchaseOrdersClientView({
                             <Link
                               href={`/procurement/orders/reports/purchase-order?id=${po.id}`}
                               className="px-2 py-1 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 rounded text-[11px] font-semibold border border-blue-300 dark:border-blue-800 transition flex items-center gap-1"
-                              title="Print Official ISO Purchase Order Voucher (OF/TNT/PRO/003)"
+                              title="Print Official ISO Purchase Order Voucher (OF/AGA/PRC/003)"
                             >
                               Print OF-003 🖨️
                             </Link>
@@ -949,7 +949,7 @@ export function PurchaseOrdersClientView({
                       <Link
                         href={`/procurement/orders/reports/purchase-order?id=${po.id}`}
                         className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline flex items-center gap-1 bg-blue-50 dark:bg-blue-950/50 px-2 py-1 rounded border border-blue-200 dark:border-blue-800"
-                        title="Print Official ISO Local Purchase Order (OF/TNT/PRO/003)"
+                        title="Print Official ISO Local Purchase Order (OF/AGA/PRC/003)"
                       >
                         <Printer className="w-3.5 h-3.5" />
                         OF-003

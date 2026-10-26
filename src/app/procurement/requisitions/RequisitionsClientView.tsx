@@ -149,7 +149,7 @@ export function RequisitionsClientView({
           <Link
             href="/procurement/requisitions/reports/requisition-slip"
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition-colors shadow-sm"
-            title="Official Purchase Requisition Voucher Suite Engine (OF/TNT/PRO/001)"
+            title="Official Purchase Requisition Voucher Suite Engine (OF/AGA/PRC/001)"
           >
             <span>🖨️</span>
             <span>Official PR Voucher (OF-001)</span>
@@ -203,7 +203,7 @@ export function RequisitionsClientView({
             </span>
           </div>
           <h2 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
-            የዕቃ ግዥ መጠየቂያ ሰነድ • Purchase Requisition Voucher (OF/TNT/PRO/001)
+            የዕቃ ግዥ መጠየቂያ ሰነድ • Purchase Requisition Voucher (OF/AGA/PRC/001)
           </h2>
           <p className="text-xs text-blue-200/80 max-w-2xl">
             Compliant 3-column ISO bounded corporate document engine with itemized lines, estimated prices, 15% VAT calculation, warehouse stock exhaustion certificate, and 4-tier signature matrix.
@@ -335,7 +335,7 @@ export function RequisitionsClientView({
                         <Link
                           href={`/procurement/requisitions/reports/requisition-slip?id=${pr.id}`}
                           className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 px-2 py-1 rounded-lg hover:bg-slate-800 text-xs font-semibold transition-colors"
-                          title="Print Official Document OF/TNT/PRO/001"
+                          title="Print Official Document OF/AGA/PRC/001"
                         >
                           OF-001 🖨️
                         </Link>

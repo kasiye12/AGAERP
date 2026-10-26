@@ -164,7 +164,7 @@ export function QuotationsClientView({
           <Link
             href="/procurement/quotations/reports/quotation-analysis"
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition-colors shadow-sm"
-            title="Official Quotation Analysis Sheet Engine (OF/TNT/PRO/002)"
+            title="Official Quotation Analysis Sheet Engine (OF/AGA/PRC/002)"
           >
             <span>🖨️</span>
             <span>Official QAS Report (OF-002)</span>
@@ -218,7 +218,7 @@ export function QuotationsClientView({
             </span>
           </div>
           <h2 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
-            የዋጋ ማወዳደሪያ ሠንጠረዥ • Quotation Analysis Sheet (OF/TNT/PRO/002)
+            የዋጋ ማወዳደሪያ ሠንጠረዥ • Quotation Analysis Sheet (OF/AGA/PRC/002)
           </h2>
           <p className="text-xs text-purple-200/80 max-w-2xl">
             Compliant 3-column ISO bounded corporate analysis engine featuring multi-vendor comparative pricing, 40/40/20 multi-criteria scoring, statutory Ethiopian tax computation, and 4-tier procurement evaluation committee award minutes.
@@ -270,7 +270,7 @@ export function QuotationsClientView({
                     <Link
                       href={`/procurement/quotations/reports/quotation-analysis?prId=${prId}`}
                       className="px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
-                      title="Print Official Document OF/TNT/PRO/002 for this Tender"
+                      title="Print Official Document OF/AGA/PRC/002 for this Tender"
                     >
                       <span>🖨️</span> Print QAS (OF-002)
                     </Link>

@@ -304,7 +304,7 @@ export function ProcurementClientView({
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    link.setAttribute("download", `TNT_STRATEGIC_PROCUREMENT_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_STRATEGIC_PROCUREMENT_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -924,7 +924,7 @@ export function ProcurementClientView({
               <span>Three-Way Matching Internal Control Protocol</span>
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-              In accordance with <strong>Commercial Code of Ethiopia Art. 2270</strong> and TNT Internal Audit Policy, 
+              In accordance with <strong>Commercial Code of Ethiopia Art. 2270</strong> and Corporate Internal Audit Policy, 
               no invoice is cleared for payment without verified three-way reconciliation: 
               <strong> 1. Approved Purchase Order (LPO)</strong> verified against <strong> 2. Supplier Delivery Note / Waybill</strong> and 
               <strong> 3. Store Goods Receiving Note (GRN / Model 19)</strong>. Any quantity or price variance exceeding 0.0% requires formal commercial amendment.
@@ -1053,7 +1053,7 @@ export function ProcurementClientView({
               </span>
               <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
                 Suppliers are continuously cross-referenced against the Federal Ethics and Anti-Corruption Commission (FEACC) 
-                and PPPA Blacklist. Debarred suppliers are systematically blocked from participating in any TNT subcontract or purchase order.
+                and PPPA Blacklist. Debarred suppliers are systematically blocked from participating in any official subcontract or purchase order.
               </p>
             </div>
           </div>

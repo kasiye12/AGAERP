@@ -292,7 +292,7 @@ export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
             <div className="mt-6 pt-2 border-t border-slate-200 flex justify-between items-center text-[9px] text-slate-500 font-mono">
               <div className="flex items-center gap-1.5">
                 <CompanyLogo size={14} />
-                <span>TNT-ERP / PROC-P2P / MODEL-PO-01</span>
+                <span>Powered by AGA ERP • Specialized Construction ERP (OF/AGA/PRC/003)</span>
               </div>
               <div>Authorized Purchase Order Contract</div>
               <div>Copy 1: Supplier | Copy 2: Store (Model 19) | Copy 3: Accounts Payable</div>

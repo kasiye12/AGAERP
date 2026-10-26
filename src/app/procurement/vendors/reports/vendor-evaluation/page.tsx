@@ -128,7 +128,7 @@ export default async function VendorEvaluationReportPage({
           <div className="w-full sm:w-56 flex flex-col justify-between text-xs divide-y divide-black/60 shrink-0">
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Document №:</span>
-              <span className="font-mono font-extrabold text-sm text-black">OF/TNT/PRO/004</span>
+              <span className="font-mono font-extrabold text-sm text-black">OF/AGA/PRC/004</span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
               <div>
@@ -627,12 +627,12 @@ export default async function VendorEvaluationReportPage({
                 <div className="pt-4 border-t-2 border-black flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600 gap-2 print:text-black">
                   <div className="flex items-center gap-2">
                     <CompanyLogo size={24} className="inline-block" />
-                    <span className="font-bold text-black">TNT CONSTRUCTION &amp; TRADING PLC</span>
+                    <span className="font-bold text-black">Powered by AGA ERP • Specialized Construction ERP</span>
                     <span>• Quality Management System (QMS)</span>
                   </div>
                   <div className="text-right">
                     <span>
-                      Form Ref: OF/TNT/PRO/004 • ISO 9001:2015 Clause 8.4 • PPPA Directive No. 433/2021
+                      Form Ref: OF/AGA/PRC/004 • ISO 9001:2015 Clause 8.4 • PPPA Directive No. 433/2021
                     </span>
                     <div className="text-[9px] text-slate-500">
                       Distribution: Original: Procurement Records | Copy 1: QMS | Copy 2: Internal Audit | Copy 3: Finance

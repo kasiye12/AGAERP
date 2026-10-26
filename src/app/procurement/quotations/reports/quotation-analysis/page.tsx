@@ -128,7 +128,7 @@ export default async function QuotationAnalysisReportPage({
           <div className="w-full sm:w-56 flex flex-col justify-between text-xs divide-y divide-black/60 shrink-0">
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Document №:</span>
-              <span className="font-mono font-extrabold text-sm text-black">OF/TNT/PRO/002</span>
+              <span className="font-mono font-extrabold text-sm text-black">OF/AGA/PRC/002</span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
               <div>
@@ -557,10 +557,10 @@ export default async function QuotationAnalysisReportPage({
         <div className="border-t-2 border-black pt-3 text-[10px] text-slate-600 flex flex-col sm:flex-row justify-between items-center gap-2">
           <div className="flex items-center gap-2">
             <CompanyLogo size={18} className="rounded-full shadow-xs" />
-            <span>TNT Construction &amp; Trading • Enterprise Procurement Management Information System (PMIS)</span>
+            <span>Powered by AGA ERP • Specialized Construction ERP</span>
           </div>
           <div className="font-mono">
-            Form Ref: OF/TNT/PRO/002 • ISO 9001:2015 Clause 8.4 • PPPA Directive No. 433/2021
+            Form Ref: OF/AGA/PRC/002 • ISO 9001:2015 Clause 8.4 • PPPA Directive No. 433/2021
           </div>
         </div>
       </div>

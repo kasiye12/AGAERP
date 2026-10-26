@@ -1187,7 +1187,7 @@ export function VendorScorecardModal({ vendor }: { vendor: VendorModalData }) {
               <Link
                 href={`/procurement/vendors/reports/vendor-evaluation?id=${vendor.id}`}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900 transition"
-                title="Print Official ISO 9001:2015 Approved Vendor Evaluation Voucher (OF/TNT/PRO/004)"
+                title="Print Official ISO 9001:2015 Approved Vendor Evaluation Voucher (OF/AGA/PRC/004)"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Print Official OF-004 Voucher 🖨️
