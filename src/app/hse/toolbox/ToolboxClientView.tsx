@@ -30,6 +30,8 @@ import {
   Truck,
   ThumbsUp,
   XCircle,
+  Edit,
+  Trash2,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -38,6 +40,9 @@ import {
   NewHazardObservationModal,
   NewPpeAuditModal,
   OfficialToolboxPrintModal,
+  EditToolboxTalkModal,
+  DeleteToolboxTalkButton,
+  DeleteHazardCardButton,
 } from "./ToolboxModals";
 import { updateHazardCardStatus } from "./actions";
 
@@ -66,6 +71,7 @@ export function ToolboxClientView({
   const [showHocModal, setShowHocModal] = useState(false);
   const [showPpeModal, setShowPpeModal] = useState(false);
   const [selectedPrintTbt, setSelectedPrintTbt] = useState<any | null>(null);
+  const [editingTbt, setEditingTbt] = useState<any | null>(null);
 
   // Status mutation loading
   const [updatingHocId, setUpdatingHocId] = useState<string | null>(null);
@@ -519,12 +525,23 @@ export function ToolboxClientView({
                           {tbt.leaderName}
                         </td>
                         <td className="p-3 text-center">
-                          <button
-                            onClick={() => setSelectedPrintTbt(tbt)}
-                            className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shadow-sm transition-colors"
-                          >
-                            <Printer className="w-3 h-3" /> Form OF-071
-                          </button>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              onClick={() => setSelectedPrintTbt(tbt)}
+                              className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shadow-sm transition-colors"
+                              title="Print Model OF-071 TBT Sheet"
+                            >
+                              <Printer className="w-3 h-3" /> Form OF-071
+                            </button>
+                            <button
+                              onClick={() => setEditingTbt(tbt)}
+                              className="p-1.5 text-slate-500 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50 rounded-lg transition-colors border border-slate-200 dark:border-slate-700"
+                              title="Edit Toolbox Talk Record"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <DeleteToolboxTalkButton id={tbt.id} tbtNumber={tbt.tbtNumber} />
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -687,21 +704,24 @@ export function ToolboxClientView({
                             </span>
                           </td>
                           <td className="p-3 text-center">
-                            {!isClosed && (
-                              <button
-                                onClick={() =>
-                                  handleUpdateHoc(
-                                    hoc.id,
-                                    isAction ? "VERIFIED_CLOSED" : "ACTION_TAKEN",
-                                    isAction && hoc.stopWorkIssued
-                                  )
-                                }
-                                disabled={updatingHocId === hoc.id}
-                                className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-[10px] font-bold transition-colors"
-                              >
-                                {isAction ? "✓ Verify & Close" : "Mark Action Taken"}
-                              </button>
-                            )}
+                            <div className="flex items-center justify-center gap-1.5">
+                              {!isClosed && (
+                                <button
+                                  onClick={() =>
+                                    handleUpdateHoc(
+                                      hoc.id,
+                                      isAction ? "VERIFIED_CLOSED" : "ACTION_TAKEN",
+                                      isAction && hoc.stopWorkIssued
+                                    )
+                                  }
+                                  disabled={updatingHocId === hoc.id}
+                                  className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-[10px] font-bold transition-colors"
+                                >
+                                  {isAction ? "✓ Verify & Close" : "Mark Action Taken"}
+                                </button>
+                              )}
+                              <DeleteHazardCardButton id={hoc.id} cardReference={hoc.cardReference} />
+                            </div>
                           </td>
                         </tr>
                       );
@@ -893,6 +913,14 @@ export function ToolboxClientView({
         onClose={() => setSelectedPrintTbt(null)}
         tbt={selectedPrintTbt}
       />
+
+      {editingTbt && (
+        <EditToolboxTalkModal
+          isOpen={!!editingTbt}
+          onClose={() => setEditingTbt(null)}
+          tbt={editingTbt}
+        />
+      )}
     </div>
   );
 }

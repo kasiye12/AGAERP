@@ -38,6 +38,9 @@ import {
   LodgeClaimModal,
   AdjudicateClaimModal,
   AddFacilityModal,
+  ViewMedicalClaimModal,
+  DeleteClaimButton,
+  DeleteFacilityButton,
 } from "./HealthModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -605,13 +608,20 @@ export function HealthClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap text-right">
-                          <AdjudicateClaimModal
-                            claimId={claim.id}
-                            claimNumber={claim.claimNumber}
-                            employeeName={claim.employeeName}
-                            claimedAmount={claim.amountClaimed}
-                            currentStatus={claim.status}
-                          />
+                          <div className="flex items-center justify-end gap-1.5">
+                            <ViewMedicalClaimModal claim={claim} />
+                            <AdjudicateClaimModal
+                              claimId={claim.id}
+                              claimNumber={claim.claimNumber}
+                              employeeName={claim.employeeName}
+                              claimedAmount={claim.amountClaimed}
+                              currentStatus={claim.status}
+                            />
+                            <DeleteClaimButton
+                              claimId={claim.id}
+                              claimNumber={claim.claimNumber}
+                            />
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -693,13 +703,20 @@ export function HealthClientView({
                     <span>
                       Incident: {formatDeterministicDate(claim.incidentDate)}
                     </span>
-                    <AdjudicateClaimModal
-                      claimId={claim.id}
-                      claimNumber={claim.claimNumber}
-                      employeeName={claim.employeeName}
-                      claimedAmount={claim.amountClaimed}
-                      currentStatus={claim.status}
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <ViewMedicalClaimModal claim={claim} />
+                      <AdjudicateClaimModal
+                        claimId={claim.id}
+                        claimNumber={claim.claimNumber}
+                        employeeName={claim.employeeName}
+                        claimedAmount={claim.amountClaimed}
+                        currentStatus={claim.status}
+                      />
+                      <DeleteClaimButton
+                        claimId={claim.id}
+                        claimNumber={claim.claimNumber}
+                      />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -752,10 +769,16 @@ export function HealthClientView({
                   <span className="text-gray-500">
                     Claims Handled: <strong>{facility.claimsCount}</strong>
                   </span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Accredited
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Accredited
+                    </span>
+                    <DeleteFacilityButton
+                      facilityId={facility.id}
+                      name={facility.name}
+                    />
+                  </div>
                 </div>
               </div>
             ))}

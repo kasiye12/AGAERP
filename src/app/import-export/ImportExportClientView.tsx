@@ -38,6 +38,10 @@ import {
   NewShipmentModal,
   UpdateShipmentModal,
   UpdateLCModal,
+  ViewLCModal,
+  DeleteLCButton,
+  ViewShipmentModal,
+  DeleteShipmentButton,
 } from "./ImportExportModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -647,7 +651,11 @@ export function ImportExportClientView({
                             </span>
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap text-right">
-                            <UpdateLCModal lcId={lc.id} lcNumber={lc.lcNumber} currentStatus={lc.status} />
+                            <div className="flex items-center justify-end gap-1.5">
+                              <ViewLCModal lc={lc} />
+                              <UpdateLCModal lcId={lc.id} lcNumber={lc.lcNumber} currentStatus={lc.status} />
+                              <DeleteLCButton lcId={lc.id} lcNumber={lc.lcNumber} />
+                            </div>
                           </td>
                         </tr>
                       );
@@ -722,8 +730,10 @@ export function ImportExportClientView({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end">
+                  <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                    <ViewLCModal lc={lc} />
                     <UpdateLCModal lcId={lc.id} lcNumber={lc.lcNumber} currentStatus={lc.status} />
+                    <DeleteLCButton lcId={lc.id} lcNumber={lc.lcNumber} />
                   </div>
                 </div>
               ))}
@@ -813,7 +823,11 @@ export function ImportExportClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap text-right">
-                          <UpdateShipmentModal shipmentId={shipment.id} trackingNumber={shipment.trackingNumber} currentStatus={shipment.status} currentEta={shipment.eta} />
+                          <div className="flex items-center justify-end gap-1.5">
+                            <ViewShipmentModal shipment={shipment} />
+                            <UpdateShipmentModal shipmentId={shipment.id} trackingNumber={shipment.trackingNumber} currentStatus={shipment.status} currentEta={shipment.eta} />
+                            <DeleteShipmentButton shipmentId={shipment.id} trackingNumber={shipment.trackingNumber} />
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -887,8 +901,10 @@ export function ImportExportClientView({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end">
+                  <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                    <ViewShipmentModal shipment={shipment} />
                     <UpdateShipmentModal shipmentId={shipment.id} trackingNumber={shipment.trackingNumber} currentStatus={shipment.status} currentEta={shipment.eta} />
+                    <DeleteShipmentButton shipmentId={shipment.id} trackingNumber={shipment.trackingNumber} />
                   </div>
                 </div>
               ))}

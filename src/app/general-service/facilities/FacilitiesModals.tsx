@@ -1,14 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import {
   logUtilityBill,
   payUtilityBill,
+  updateUtilityBill,
+  deleteUtilityBill,
   registerServiceStaff,
   assignShift,
   completeShift,
+  deleteShiftAssignment,
+  deleteServiceStaff,
   createFacilityRequest,
+  updateFacilityRequest,
   updateFacilityRequestStatus,
+  deleteFacilityRequest,
 } from "./actions";
 import {
   Plus,
@@ -23,7 +29,14 @@ import {
   Calendar,
   Check,
   Building,
+  Edit,
+  Trash2,
+  Eye,
+  Printer,
+  FileText,
 } from "lucide-react";
+import { IsoDocumentHeader } from "@/components/common/IsoDocumentHeader";
+import { IsoDocumentFooter } from "@/components/common/IsoDocumentFooter";
 
 export function LogUtilityBillModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -758,5 +771,802 @@ export function UpdateTicketStatusButton({
         Resolve
       </button>
     </div>
+  );
+}
+
+export function ViewUtilityBillModal({
+  bill,
+}: {
+  bill: {
+    id: string;
+    utilityType: string;
+    billingPeriod: string;
+    amount: number;
+    dueDate: string;
+    isPaid: boolean;
+    createdAt: string;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+        title="View Utility Voucher"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-2xl w-full p-6 text-gray-900 dark:text-white max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800 mb-4 print:hidden">
+              <span className="font-mono text-xs font-bold text-amber-500">
+                OF/AGA/FAC/002 • UTILITY VOUCHER
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 text-xs font-semibold hover:bg-gray-200 dark:hover:bg-slate-700"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print
+                </button>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 font-bold px-2 py-1"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <IsoDocumentHeader
+              documentNo="OF/AGA/FAC/002"
+              titleEnglish="MUNICIPAL & CORPORATE UTILITY EXPENSE VOUCHER"
+              titleAmharic="የማዘጋጃ ቤትና የድርጅት መገልገያ ክፍያ ቫውቸር"
+              department="General Services & Facilities Dept."
+              issueNo="01"
+              pageNo="Page 1 of 1"
+            />
+
+            <div className="mt-5 space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-700">
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block text-[11px]">Utility Category:</span>
+                  <span className="font-bold text-sm text-gray-900 dark:text-white">{bill.utilityType.replace(/_/g, " ")}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block text-[11px]">Billing Period:</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">{bill.billingPeriod}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block text-[11px]">Settlement Amount:</span>
+                  <span className="font-mono font-bold text-base text-emerald-600 dark:text-emerald-400">
+                    {Number(bill.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block text-[11px]">Due Date:</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">
+                    {new Date(bill.dueDate).toLocaleDateString()}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block text-[11px]">Settlement Status:</span>
+                  <span className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[10px] mt-1 ${
+                    bill.isPaid
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
+                      : "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300"
+                  }`}>
+                    {bill.isPaid ? "PAID & SETTLED" : "UNPAID / OUTSTANDING"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block text-[11px]">System Record ID:</span>
+                  <span className="font-mono text-[10px] text-gray-600 dark:text-gray-400">{bill.id}</span>
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px]">
+                <strong>Statutory Accounting Note:</strong> All utility invoices from Ethiopian Electric Utility (EEU), AAWSA, and Ethio Telecom must be supported by official municipal VAT receipts before month-end financial closure.
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <IsoDocumentFooter formRef="OF/AGA/FAC/002" />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditUtilityBillModal({
+  bill,
+}: {
+  bill: {
+    id: string;
+    utilityType: string;
+    billingPeriod: string;
+    amount: number;
+    dueDate: string;
+    isPaid: boolean;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.append("billId", bill.id);
+    const res = await updateUtilityBill(formData);
+
+    setLoading(false);
+    if (res.success) {
+      setIsOpen(false);
+    } else {
+      setError(res.message || "Failed to update utility bill");
+    }
+  }
+
+  const defaultDueDate = bill.dueDate ? bill.dueDate.slice(0, 10) : "";
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+        title="Edit Utility Bill"
+      >
+        <Edit className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-lg w-full p-6 text-gray-900 dark:text-white">
+            <div className="flex justify-between items-center pb-4 border-b border-gray-100 dark:border-slate-800 mb-5">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 dark:border-amber-800">
+                  <Zap className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold">Edit Utility Invoice</h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Modify billing details or settlement flag</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {error && (
+              <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-xl text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                  Utility Category *
+                </label>
+                <select
+                  name="utilityType"
+                  defaultValue={bill.utilityType}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                >
+                  <option value="ELECTRICITY">Electricity (Ethiopian Electric Utility - EEU)</option>
+                  <option value="WATER">Water Supply (Addis Ababa Water & Sewerage - AAWSA)</option>
+                  <option value="INTERNET">Broadband Internet (Ethio Telecom Fiber)</option>
+                  <option value="TELEPHONE">Telecom & Landlines (Ethio Telecom)</option>
+                  <option value="WASTE">Waste Management / Municipal Sanitation</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                    Billing Period *
+                  </label>
+                  <input
+                    type="text"
+                    name="billingPeriod"
+                    defaultValue={bill.billingPeriod}
+                    required
+                    placeholder="e.g. Meskerem 2017"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                    Amount (ETB) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="amount"
+                    defaultValue={bill.amount}
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                  Due Date *
+                </label>
+                <input
+                  type="date"
+                  name="dueDate"
+                  defaultValue={defaultDueDate}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <input
+                  type="checkbox"
+                  id="isPaidCheckbox"
+                  name="isPaid"
+                  value="true"
+                  defaultChecked={bill.isPaid}
+                  className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-gray-300 dark:border-slate-700"
+                />
+                <label htmlFor="isPaidCheckbox" className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  Mark as settled / paid
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-md transition disabled:opacity-50"
+                >
+                  {loading ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteUtilityBillButton({
+  billId,
+  utilityType,
+}: {
+  billId: string;
+  utilityType: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    startTransition(async () => {
+      await deleteUtilityBill(billId);
+      setIsOpen(false);
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-500 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+        title="Delete Utility Bill"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-sm w-full p-6 text-gray-900 dark:text-white">
+            <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
+              <AlertCircle className="w-6 h-6" />
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">Confirm Removal</h3>
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
+              Are you sure you want to permanently remove this <strong>{utilityType}</strong> bill record? This action will be audited.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow transition disabled:opacity-50"
+              >
+                {isPending ? "Removing..." : "Delete Bill"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ViewFacilityRequestModal({
+  request,
+}: {
+  request: {
+    id: string;
+    title: string;
+    description: string;
+    category: string;
+    status: string;
+    createdAt: string;
+    requestor: {
+      id: string;
+      firstName: string;
+      lastName: string;
+    } | null;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+        title="View Work Order"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-2xl w-full p-6 text-gray-900 dark:text-white max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800 mb-4 print:hidden">
+              <span className="font-mono text-xs font-bold text-amber-500">
+                OF/AGA/FAC/001 • WORK ORDER
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 text-xs font-semibold hover:bg-gray-200 dark:hover:bg-slate-700"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print
+                </button>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 font-bold px-2 py-1"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <IsoDocumentHeader
+              documentNo="OF/AGA/FAC/001"
+              titleEnglish="FACILITY MAINTENANCE WORK ORDER"
+              titleAmharic="የፋሲሊቲ ጥገና እና አገልግሎት መጠየቂያ ቅጽ"
+              department="General Services & Facilities Dept."
+              issueNo="01"
+              pageNo="Page 1 of 1"
+            />
+
+            <div className="mt-5 space-y-4 text-xs">
+              <div className="p-4 rounded-xl bg-gray-50 dark:bg-slate-800/50 border border-gray-200 dark:border-slate-700 space-y-3">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h4 className="font-bold text-base text-gray-900 dark:text-white">{request.title}</h4>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                      Logged on {new Date(request.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
+                    request.status === "RESOLVED"
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
+                      : request.status === "IN_PROGRESS"
+                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+                      : "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300"
+                  }`}>
+                    {request.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-gray-200 dark:border-slate-700">
+                  <div>
+                    <span className="text-gray-500 dark:text-gray-400 block text-[11px]">Trade Category:</span>
+                    <span className="font-semibold text-gray-800 dark:text-gray-200">{request.category.replace(/_/g, " ")}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500 dark:text-gray-400 block text-[11px]">Requestor / Custodian:</span>
+                    <span className="font-semibold text-gray-800 dark:text-gray-200">
+                      {request.requestor ? `${request.requestor.firstName} ${request.requestor.lastName}` : "System User"}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block text-[11px] mb-1">Scope of Maintenance / Description:</span>
+                  <p className="p-3 bg-white dark:bg-slate-900 rounded-lg border border-gray-200 dark:border-slate-800 text-gray-700 dark:text-gray-300 leading-relaxed">
+                    {request.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <IsoDocumentFooter formRef="OF/AGA/FAC/002" />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditFacilityRequestModal({
+  request,
+}: {
+  request: {
+    id: string;
+    title: string;
+    description: string;
+    category: string;
+    status: string;
+  };
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    formData.append("requestId", request.id);
+    const res = await updateFacilityRequest(formData);
+
+    setLoading(false);
+    if (res.success) {
+      setIsOpen(false);
+    } else {
+      setError(res.message || "Failed to update facility request");
+    }
+  }
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-500 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+        title="Edit Work Order"
+      >
+        <Edit className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-lg w-full p-6 text-gray-900 dark:text-white">
+            <div className="flex justify-between items-center pb-4 border-b border-gray-100 dark:border-slate-800 mb-5">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 border border-blue-200 dark:border-blue-800">
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold">Edit Work Order</h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Update ticket details and operational status</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {error && (
+              <div className="mb-4 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 rounded-xl text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                  Request Subject / Title *
+                </label>
+                <input
+                  type="text"
+                  name="title"
+                  defaultValue={request.title}
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                    Category *
+                  </label>
+                  <select
+                    name="category"
+                    defaultValue={request.category}
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  >
+                    <option value="OFFICE_MAINTENANCE">Office & Facilities Maintenance</option>
+                    <option value="IT_SUPPORT">IT Infrastructure & Networking</option>
+                    <option value="ELECTRICAL">HVAC & Electrical Repairs</option>
+                    <option value="PLUMBING">Sanitary & Water Works</option>
+                    <option value="SUPPLIES">Stationery & Consumables</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                    Status *
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={request.status}
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  >
+                    <option value="OPEN">Open (Pending Triage)</option>
+                    <option value="IN_PROGRESS">In Progress (Dispatched)</option>
+                    <option value="RESOLVED">Resolved (Closed)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-1.5">
+                  Detailed Description *
+                </label>
+                <textarea
+                  name="description"
+                  defaultValue={request.description}
+                  required
+                  rows={4}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md transition disabled:opacity-50"
+                >
+                  {loading ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteFacilityRequestButton({
+  requestId,
+  title,
+}: {
+  requestId: string;
+  title: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    startTransition(async () => {
+      await deleteFacilityRequest(requestId);
+      setIsOpen(false);
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-500 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+        title="Delete Work Order"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-sm w-full p-6 text-gray-900 dark:text-white">
+            <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
+              <AlertCircle className="w-6 h-6" />
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">Confirm Removal</h3>
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
+              Are you sure you want to delete work order <strong>"{title}"</strong>? This will remove the maintenance ticket permanently.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow transition disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Delete Ticket"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteStaffButton({
+  staffId,
+  staffCode,
+  name,
+}: {
+  staffId: string;
+  staffCode: string;
+  name: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    startTransition(async () => {
+      await deleteServiceStaff(staffId);
+      setIsOpen(false);
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1.5 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+        title="Remove Staff Member"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-sm w-full p-6 text-gray-900 dark:text-white">
+            <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
+              <AlertCircle className="w-6 h-6" />
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">Remove Staff Member</h3>
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
+              Are you sure you want to remove <strong>{name}</strong> ({staffCode}) from the service staff roster? Any linked shift history will also be removed.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow transition disabled:opacity-50"
+              >
+                {isPending ? "Removing..." : "Remove Staff"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeleteShiftButton({
+  shiftId,
+  staffName,
+}: {
+  shiftId: string;
+  staffName: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    startTransition(async () => {
+      await deleteShiftAssignment(shiftId);
+      setIsOpen(false);
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded transition"
+        title="Delete Shift"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xl max-w-sm w-full p-6 text-gray-900 dark:text-white">
+            <div className="flex items-center gap-3 mb-4 text-red-600 dark:text-red-400">
+              <AlertCircle className="w-6 h-6" />
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">Delete Shift</h3>
+            </div>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-6">
+              Delete shift assignment for <strong>{staffName}</strong>?
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={isPending}
+                className="px-4 py-2 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-xl shadow transition disabled:opacity-50"
+              >
+                {isPending ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

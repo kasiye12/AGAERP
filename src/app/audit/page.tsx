@@ -21,6 +21,9 @@ import {
   LogFindingModal,
   FindingStatusActions,
   PlanStatusButton,
+  ViewAuditPlanModal,
+  EditAuditPlanModal,
+  DeleteAuditPlanButton,
 } from "./AuditModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -271,7 +274,37 @@ export default async function AuditPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 self-end sm:self-center">
+                    <div className="flex items-center gap-1.5 self-end sm:self-center">
+                      <ViewAuditPlanModal
+                        plan={{
+                          id: plan.id,
+                          title: plan.title,
+                          targetDepartment: plan.targetDepartment,
+                          purpose: plan.purpose,
+                          scope: plan.scope,
+                          startDate: plan.startDate.toISOString(),
+                          endDate: plan.endDate.toISOString(),
+                          status: plan.status,
+                          findingsCount: totalPlanFindings,
+                          resolvedCount: totalPlanFindings - openPlanFindings,
+                        }}
+                      />
+                      <EditAuditPlanModal
+                        plan={{
+                          id: plan.id,
+                          title: plan.title,
+                          targetDepartment: plan.targetDepartment,
+                          purpose: plan.purpose,
+                          scope: plan.scope,
+                          startDate: plan.startDate.toISOString(),
+                          endDate: plan.endDate.toISOString(),
+                          status: plan.status,
+                        }}
+                      />
+                      <DeleteAuditPlanButton
+                        planId={plan.id}
+                        title={plan.title}
+                      />
                       <LogFindingModal
                         auditPlans={planOptions}
                         paymentCerts={paymentCertOptions}

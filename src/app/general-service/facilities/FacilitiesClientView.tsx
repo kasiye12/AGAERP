@@ -40,11 +40,19 @@ import {
 import {
   LogUtilityBillModal,
   PayBillButton,
+  ViewUtilityBillModal,
+  EditUtilityBillModal,
+  DeleteUtilityBillButton,
   RegisterStaffModal,
+  DeleteStaffButton,
   AssignShiftModal,
   CompleteShiftButton,
+  DeleteShiftButton,
   NewFacilityRequestModal,
   UpdateTicketStatusButton,
+  ViewFacilityRequestModal,
+  EditFacilityRequestModal,
+  DeleteFacilityRequestButton,
 } from "./FacilitiesModals";
 import { formatDeterministicDate, formatDeterministicTime } from "@/lib/dateUtils";
 
@@ -738,10 +746,18 @@ export function FacilitiesClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap text-right">
-                          <UpdateTicketStatusButton
-                            requestId={ticket.id}
-                            currentStatus={ticket.status}
-                          />
+                          <div className="flex items-center justify-end gap-1.5">
+                            <ViewFacilityRequestModal request={ticket} />
+                            <EditFacilityRequestModal request={ticket} />
+                            <UpdateTicketStatusButton
+                              requestId={ticket.id}
+                              currentStatus={ticket.status}
+                            />
+                            <DeleteFacilityRequestButton
+                              requestId={ticket.id}
+                              title={ticket.title}
+                            />
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -806,7 +822,15 @@ export function FacilitiesClientView({
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end">
+                  <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <ViewFacilityRequestModal request={ticket} />
+                      <EditFacilityRequestModal request={ticket} />
+                      <DeleteFacilityRequestButton
+                        requestId={ticket.id}
+                        title={ticket.title}
+                      />
+                    </div>
                     <UpdateTicketStatusButton
                       requestId={ticket.id}
                       currentStatus={ticket.status}
@@ -870,13 +894,21 @@ export function FacilitiesClientView({
                         </span>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-right">
-                        {!bill.isPaid ? (
-                          <PayBillButton billId={bill.id} amount={bill.amount} />
-                        ) : (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1 text-[11px]">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Settled
-                          </span>
-                        )}
+                        <div className="flex items-center justify-end gap-1.5">
+                          <ViewUtilityBillModal bill={bill} />
+                          <EditUtilityBillModal bill={bill} />
+                          {!bill.isPaid ? (
+                            <PayBillButton billId={bill.id} amount={bill.amount} />
+                          ) : (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1 text-[11px]">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Settled
+                            </span>
+                          )}
+                          <DeleteUtilityBillButton
+                            billId={bill.id}
+                            utilityType={bill.utilityType}
+                          />
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -941,6 +973,11 @@ export function FacilitiesClientView({
                   <span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> Active Staff
                   </span>
+                  <DeleteStaffButton
+                    staffId={staff.id}
+                    staffCode={staff.staffCode}
+                    name={`${staff.firstName} ${staff.lastName}`}
+                  />
                 </div>
               </div>
             ))}
@@ -1017,10 +1054,16 @@ export function FacilitiesClientView({
                         </span>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-right">
-                        <CompleteShiftButton
-                          shiftId={shift.id}
-                          currentStatus={shift.status}
-                        />
+                        <div className="flex items-center justify-end gap-1.5">
+                          <CompleteShiftButton
+                            shiftId={shift.id}
+                            currentStatus={shift.status}
+                          />
+                          <DeleteShiftButton
+                            shiftId={shift.id}
+                            staffName={shift.staffName}
+                          />
+                        </div>
                       </td>
                     </tr>
                   ))}

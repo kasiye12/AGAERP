@@ -24,6 +24,8 @@ import {
   Hammer,
   Truck,
   ThumbsUp,
+  Edit,
+  Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -32,6 +34,9 @@ import {
   createHazardObservationCard,
   recordDailyPpeAudit,
   updateHazardCardStatus,
+  updateToolboxTalkRecord,
+  deleteToolboxTalkRecord,
+  deleteHazardObservationCard,
 } from "./actions";
 
 export const TOPIC_CATEGORIES: Record<
@@ -1257,12 +1262,304 @@ export function OfficialToolboxPrintModal({
 
           <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[8px] text-slate-400">
             <span>
-              Form OF-071 is an official HSE controlled document of TNT Construction & Trading Enterprise.
+              Form OF-071 is an official HSE controlled document • Powered by AGA ERP Specialized Construction Platform.
             </span>
             <span>Printed on: {new Date().toLocaleString()}</span>
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+export function EditToolboxTalkModal({
+  isOpen,
+  onClose,
+  tbt,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  tbt: any;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !tbt) return null;
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    const res = await updateToolboxTalkRecord({
+      id: tbt.id,
+      siteLocation: formData.get("siteLocation") as string,
+      tradeCrew: formData.get("tradeCrew") as string,
+      topicCategory: formData.get("topicCategory") as string,
+      topicTitle: formData.get("topicTitle") as string,
+      keyHazardsIdentified: formData.get("keyHazardsIdentified") as string,
+      controlMeasuresAgreed: formData.get("controlMeasuresAgreed") as string,
+      attendeesCount: parseInt(formData.get("attendeesCount") as string, 10) || 0,
+      attendeeNames: (formData.get("attendeeNames") as string) || undefined,
+      leaderName: formData.get("leaderName") as string,
+      supervisorName: formData.get("supervisorName") as string,
+      verifiedBy: (formData.get("verifiedBy") as string) || undefined,
+    });
+
+    if (res.success) {
+      onClose();
+    } else {
+      setError(res.error || "Failed to update toolbox talk.");
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/60 rounded-xl text-amber-600 border border-amber-200 dark:border-amber-800">
+              <Edit className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Toolbox Safety Briefing
+              </h3>
+              <p className="text-xs text-slate-500 font-mono">
+                {tbt.tbtNumber} • Form OF-071
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-3 p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg text-xs text-red-700 dark:text-red-300">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Site Location / Station *
+              </label>
+              <input
+                type="text"
+                name="siteLocation"
+                required
+                defaultValue={tbt.siteLocation}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Trade Crew / Gang *
+              </label>
+              <input
+                type="text"
+                name="tradeCrew"
+                required
+                defaultValue={tbt.tradeCrew}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Topic Category *
+              </label>
+              <select
+                name="topicCategory"
+                required
+                defaultValue={tbt.topicCategory}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                {Object.entries(TOPIC_CATEGORIES).map(([catKey, catVal]) => (
+                  <option key={catKey} value={catKey}>
+                    {catVal.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Specific Briefing Topic *
+              </label>
+              <input
+                type="text"
+                name="topicTitle"
+                required
+                defaultValue={tbt.topicTitle}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Key Hazards Identified *
+            </label>
+            <textarea
+              name="keyHazardsIdentified"
+              required
+              rows={2}
+              defaultValue={tbt.keyHazardsIdentified}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Mandatory Controls & Precautions Agreed *
+            </label>
+            <textarea
+              name="controlMeasuresAgreed"
+              required
+              rows={2}
+              defaultValue={tbt.controlMeasuresAgreed}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Attendees Count *
+              </label>
+              <input
+                type="number"
+                name="attendeesCount"
+                required
+                min="1"
+                defaultValue={tbt.attendeesCount}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Safety Leader *
+              </label>
+              <input
+                type="text"
+                name="leaderName"
+                required
+                defaultValue={tbt.leaderName}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Trade Foreman *
+              </label>
+              <input
+                type="text"
+                name="supervisorName"
+                required
+                defaultValue={tbt.supervisorName}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Resident Engineer
+              </label>
+              <input
+                type="text"
+                name="verifiedBy"
+                defaultValue={tbt.verifiedBy || ""}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center gap-2 disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{loading ? "Saving..." : "Save Changes"}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export function DeleteToolboxTalkButton({
+  id,
+  tbtNumber,
+}: {
+  id: string;
+  tbtNumber: string;
+}) {
+  const [loading, setLoading] = useState(false);
+
+  const handleDelete = async () => {
+    if (confirm(`Are you sure you want to delete toolbox talk ${tbtNumber}?`)) {
+      setLoading(true);
+      await deleteToolboxTalkRecord(id);
+      setLoading(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleDelete}
+      disabled={loading}
+      className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition-colors"
+      title="Delete Toolbox Talk"
+    >
+      <Trash2 className="w-3.5 h-3.5" />
+    </button>
+  );
+}
+
+export function DeleteHazardCardButton({
+  id,
+  cardReference,
+}: {
+  id: string;
+  cardReference: string;
+}) {
+  const [loading, setLoading] = useState(false);
+
+  const handleDelete = async () => {
+    if (confirm(`Are you sure you want to delete hazard observation card ${cardReference}?`)) {
+      setLoading(true);
+      await deleteHazardObservationCard(id);
+      setLoading(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={handleDelete}
+      disabled={loading}
+      className="p-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded transition-colors"
+      title="Delete Hazard Card"
+    >
+      <Trash2 className="w-3 h-3" />
+    </button>
   );
 }

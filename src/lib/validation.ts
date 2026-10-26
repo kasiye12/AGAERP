@@ -2079,6 +2079,27 @@ export const RecordSafetyIncidentSchema = z.object({
   residentEngineerName: stringNonEmpty("Resident Engineer Name"),
 });
 
+export const UpdateSafetyIncidentSchema = z.object({
+  id: stringNonEmpty("Incident ID"),
+  exactLocation: stringNonEmpty("Exact Location"),
+  shiftType: z.preprocess((v) => (!v ? "DAY" : String(v)), z.string()).default("DAY"),
+  severity: stringNonEmpty("Severity"),
+  injuryNature: stringNonEmpty("Injury Nature"),
+  bodyPartAffected: stringNonEmpty("Body Part Affected"),
+  incidentDescription: stringNonEmpty("Incident Description"),
+  immediateCauses: stringNonEmpty("Immediate Causes"),
+  rootCauses: stringNonEmpty("Root Causes"),
+  correctiveActions: stringNonEmpty("Corrective Actions"),
+  preventativeMeasures: stringNonEmpty("Preventative Measures"),
+  treatingHospital: optionalString,
+  attendingPhysician: optionalString,
+  medicalCertificateNo: optionalString,
+  disabilityPercentage: z.preprocess((v) => (v === "" || v === null || v === undefined ? 0 : Number(v)), z.number().default(0)),
+  lostWorkDays: z.preprocess((v) => (v === "" || v === null || v === undefined ? 0 : Number(v)), z.number().int().default(0)),
+  safetyOfficerName: stringNonEmpty("Safety Officer Name"),
+  residentEngineerName: stringNonEmpty("Resident Engineer Name"),
+});
+
 export const UpdateIncidentInvestigationSchema = z.object({
   incidentId: stringNonEmpty("Incident ID"),
   investigationStatus: optionalString.default("IN_PROGRESS"),
@@ -2155,6 +2176,23 @@ export const CreateFacilityRequestSchema = z.object({
   facilityId: optionalString,
   priority: optionalString.default("MEDIUM"),
   requestedBy: optionalString,
+});
+
+export const UpdateUtilityBillSchema = z.object({
+  billId: stringNonEmpty("Bill ID"),
+  utilityType: stringNonEmpty("Utility Type"),
+  billingPeriod: stringNonEmpty("Billing Period"),
+  amount: positiveNumberCoerce("Bill Amount (ETB)"),
+  dueDate: validDateString("Due Date"),
+  isPaid: z.preprocess((v) => v === "true" || v === "on" || v === true, z.boolean().default(false)),
+});
+
+export const UpdateFacilityRequestSchema = z.object({
+  requestId: stringNonEmpty("Request ID"),
+  title: stringNonEmpty("Title"),
+  description: stringNonEmpty("Description"),
+  category: stringNonEmpty("Category"),
+  status: stringNonEmpty("Status"),
 });
 
 export const OpenLetterOfCreditSchema = z.object({

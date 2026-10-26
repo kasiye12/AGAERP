@@ -2,9 +2,15 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function createAuditPlan(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "AUDIT", "CREATE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to create audit plan." };
+    }
+
     const title = (formData.get("title") as string)?.trim();
     const purpose = (formData.get("purpose") as string)?.trim();
     const scope = (formData.get("scope") as string)?.trim();
@@ -55,8 +61,112 @@ export async function createAuditPlan(formData: FormData): Promise<{ success: bo
   }
 }
 
+export async function updateAuditPlan(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const authCheck = await requireModulePermission(undefined, "AUDIT", "UPDATE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to update audit plan." };
+    }
+
+    const planId = formData.get("planId") as string;
+    const title = (formData.get("title") as string)?.trim();
+    const purpose = (formData.get("purpose") as string)?.trim();
+    const scope = (formData.get("scope") as string)?.trim();
+    const targetDepartment = (formData.get("targetDepartment") as string)?.trim();
+    const startDateStr = formData.get("startDate") as string;
+    const endDateStr = formData.get("endDate") as string;
+    const status = (formData.get("status") as string) || "PLANNED";
+
+    if (!planId || !title || !purpose || !scope || !targetDepartment || !startDateStr || !endDateStr) {
+      return { success: false, message: "All audit plan fields are required." };
+    }
+
+    const startDate = new Date(startDateStr);
+    const endDate = new Date(endDateStr);
+
+    const plan = await prisma.auditPlan.update({
+      where: { id: planId },
+      data: {
+        title,
+        purpose,
+        scope,
+        targetDepartment,
+        startDate,
+        endDate,
+        status,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_AUDIT_PLAN",
+        entity: "AuditPlan",
+        entityId: plan.id,
+        changes: {
+          title,
+          targetDepartment,
+          purpose,
+          scope,
+          status,
+        },
+      },
+    });
+
+    revalidatePath("/audit");
+    return { success: true, message: `Audit Plan "${title}" updated successfully.` };
+  } catch (error: any) {
+    console.error("Error updating audit plan:", error);
+    return { success: false, message: error.message || "Failed to update audit plan." };
+  }
+}
+
+export async function deleteAuditPlan(planId: string): Promise<{ success: boolean; message?: string }> {
+  try {
+    const authCheck = await requireModulePermission(undefined, "AUDIT", "DELETE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to delete audit plan." };
+    }
+
+    if (!planId) {
+      return { success: false, message: "Audit Plan ID is required." };
+    }
+
+    // Cascade delete any findings under this plan
+    await prisma.auditFinding.deleteMany({
+      where: { auditPlanId: planId },
+    });
+
+    const plan = await prisma.auditPlan.delete({
+      where: { id: planId },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE_AUDIT_PLAN",
+        entity: "AuditPlan",
+        entityId: plan.id,
+        changes: {
+          title: plan.title,
+          targetDepartment: plan.targetDepartment,
+        },
+      },
+    });
+
+    revalidatePath("/audit");
+    return { success: true, message: `Audit Plan "${plan.title}" and its findings removed.` };
+  } catch (error: any) {
+    console.error("Error deleting audit plan:", error);
+    return { success: false, message: error.message || "Failed to delete audit plan." };
+  }
+}
+
 export async function createAuditFinding(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "AUDIT", "CREATE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to log audit finding." };
+    }
+
     const auditPlanId = (formData.get("auditPlanId") as string)?.trim();
     let findingCode = (formData.get("findingCode") as string)?.trim();
     const description = (formData.get("description") as string)?.trim();
@@ -114,6 +224,11 @@ export async function resolveAuditFinding(
   correctiveAction?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "AUDIT", "UPDATE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to resolve audit finding." };
+    }
+
     const existing = await prisma.auditFinding.findUnique({
       where: { id: findingId },
     });
@@ -153,6 +268,11 @@ export async function resolveAuditFinding(
 
 export async function reopenAuditFinding(findingId: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "AUDIT", "UPDATE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to reopen audit finding." };
+    }
+
     const updated = await prisma.auditFinding.update({
       where: { id: findingId },
       data: { isResolved: false },
@@ -183,6 +303,11 @@ export async function updateAuditPlanStatus(
   status: "PLANNED" | "IN_PROGRESS" | "COMPLETED"
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "AUDIT", "UPDATE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to update audit plan status." };
+    }
+
     const plan = await prisma.auditPlan.update({
       where: { id: planId },
       data: { status },
@@ -210,6 +335,11 @@ export async function updateAuditPlanStatus(
 
 export async function deleteAuditFinding(findingId: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "AUDIT", "DELETE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to delete audit finding." };
+    }
+
     const finding = await prisma.auditFinding.delete({
       where: { id: findingId },
     });

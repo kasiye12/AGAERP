@@ -30,6 +30,8 @@ import {
   InvestigationActionModal,
   MoLSANoticeButton,
   DeleteIncidentButton,
+  ViewSafetyIncidentModal,
+  EditSafetyIncidentModal,
   IncidentEmployeeOption,
   IncidentProjectOption,
 } from "./IncidentModals";
@@ -532,6 +534,11 @@ export default function SafetyClientView({
 
                           {/* Actions */}
                           <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                            <ViewSafetyIncidentModal
+                              incident={inc}
+                              onPrint={() => handleOpenCertificate(inc)}
+                            />
+                            <EditSafetyIncidentModal incident={inc} />
                             <button
                               onClick={() => handleOpenCertificate(inc)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-white bg-red-700 hover:bg-red-800 rounded-md transition-colors"

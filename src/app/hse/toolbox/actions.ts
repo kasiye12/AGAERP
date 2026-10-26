@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 
 export async function getNextTbtNumber(projectCode?: string) {
   try {
@@ -52,6 +53,11 @@ export async function createToolboxTalkRecord(formData: {
   safetyPledgeSigned?: boolean;
 }) {
   try {
+    const auth = await requireModulePermission(undefined, "HSE", "CREATE", "HSE_TOOLBOX_SAFETY");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
     const project = await prisma.project.findUnique({
       where: { id: formData.projectId },
     });
@@ -123,6 +129,11 @@ export async function createHazardObservationCard(formData: {
   reportedBy: string;
 }) {
   try {
+    const auth = await requireModulePermission(undefined, "HSE", "CREATE", "HSE_TOOLBOX_SAFETY");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
     const project = await prisma.project.findUnique({
       where: { id: formData.projectId },
     });
@@ -199,6 +210,11 @@ export async function recordDailyPpeAudit(formData: {
   remarks?: string;
 }) {
   try {
+    const auth = await requireModulePermission(undefined, "HSE", "CREATE", "HSE_TOOLBOX_SAFETY");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
     const project = await prisma.project.findUnique({
       where: { id: formData.projectId },
     });
@@ -277,6 +293,11 @@ export async function updateHazardCardStatus(formData: {
   clearStopWork?: boolean;
 }) {
   try {
+    const auth = await requireModulePermission(undefined, "HSE", "UPDATE", "HSE_TOOLBOX_SAFETY");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
     const card = await prisma.hazardObservationCard.findUnique({
       where: { id: formData.cardId },
     });
@@ -324,5 +345,135 @@ export async function updateHazardCardStatus(formData: {
   } catch (error: any) {
     console.error("Error updating hazard observation card:", error);
     return { success: false, error: error.message || "Failed to update hazard card." };
+  }
+}
+
+export async function updateToolboxTalkRecord(formData: {
+  id: string;
+  siteLocation: string;
+  tradeCrew: string;
+  topicCategory: string;
+  topicTitle: string;
+  keyHazardsIdentified: string;
+  controlMeasuresAgreed: string;
+  attendeesCount: number;
+  attendeeNames?: string;
+  leaderName: string;
+  supervisorName: string;
+  verifiedBy?: string;
+  safetyPledgeSigned?: boolean;
+}) {
+  try {
+    const auth = await requireModulePermission(undefined, "HSE", "UPDATE", "HSE_TOOLBOX_SAFETY");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
+    const existing = await prisma.toolboxTalkRecord.findUnique({
+      where: { id: formData.id },
+    });
+    if (!existing) return { success: false, error: "Toolbox talk record not found." };
+
+    const updated = await prisma.toolboxTalkRecord.update({
+      where: { id: formData.id },
+      data: {
+        siteLocation: formData.siteLocation,
+        tradeCrew: formData.tradeCrew,
+        topicCategory: formData.topicCategory,
+        topicTitle: formData.topicTitle,
+        keyHazardsIdentified: formData.keyHazardsIdentified,
+        controlMeasuresAgreed: formData.controlMeasuresAgreed,
+        attendeesCount: formData.attendeesCount || 0,
+        attendeeNames: formData.attendeeNames || null,
+        leaderName: formData.leaderName,
+        supervisorName: formData.supervisorName,
+        verifiedBy: formData.verifiedBy || null,
+        safetyPledgeSigned: formData.safetyPledgeSigned !== false,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE",
+        entity: "ToolboxTalkRecord",
+        entityId: updated.id,
+        changes: {
+          tbtNumber: updated.tbtNumber,
+          topicTitle: updated.topicTitle,
+          attendeesCount: updated.attendeesCount,
+        },
+      },
+    });
+
+    revalidatePath("/hse/toolbox");
+    return { success: true, record: updated };
+  } catch (error: any) {
+    console.error("Error updating toolbox talk record:", error);
+    return { success: false, error: error.message || "Failed to update toolbox talk." };
+  }
+}
+
+export async function deleteToolboxTalkRecord(id: string) {
+  try {
+    const auth = await requireModulePermission(undefined, "HSE", "DELETE", "HSE_TOOLBOX_SAFETY");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
+    const existing = await prisma.toolboxTalkRecord.findUnique({
+      where: { id },
+    });
+    if (!existing) return { success: false, error: "Toolbox talk record not found." };
+
+    await prisma.toolboxTalkRecord.delete({ where: { id } });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "ToolboxTalkRecord",
+        entityId: id,
+        changes: {
+          tbtNumber: existing.tbtNumber,
+          topicTitle: existing.topicTitle,
+        },
+      },
+    });
+
+    revalidatePath("/hse/toolbox");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting toolbox talk record:", error);
+    return { success: false, error: error.message || "Failed to delete toolbox talk." };
+  }
+}
+
+export async function deleteHazardObservationCard(id: string) {
+  try {
+    const auth = await requireModulePermission(undefined, "HSE", "DELETE", "HSE_TOOLBOX_SAFETY");
+    if (!auth.allowed) {
+      return { success: false, error: auth.message };
+    }
+
+    const existing = await prisma.hazardObservationCard.findUnique({
+      where: { id },
+    });
+    if (!existing) return { success: false, error: "Hazard card not found." };
+
+    await prisma.hazardObservationCard.delete({ where: { id } });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "DELETE",
+        entity: "HazardObservationCard",
+        entityId: id,
+        changes: { cardReference: existing.cardReference },
+      },
+    });
+
+    revalidatePath("/hse/toolbox");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting hazard observation card:", error);
+    return { success: false, error: error.message || "Failed to delete hazard card." };
   }
 }

@@ -2,12 +2,17 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
 import {
   calculateStatutoryIncidentCompensation,
   generateIncidentNumber,
   INCIDENT_SEVERITY_LEVELS,
 } from "@/lib/statutorySafety";
-import { validateFormData, RecordSafetyIncidentSchema } from "@/lib/validation";
+import {
+  validateFormData,
+  RecordSafetyIncidentSchema,
+  UpdateSafetyIncidentSchema,
+} from "@/lib/validation";
 
 function safeRevalidate(path: string) {
   try {
@@ -21,6 +26,11 @@ export async function recordSafetyIncident(
   formData: FormData
 ): Promise<{ success: boolean; message?: string; incidentNo?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HSE", "CREATE", "HSE_MANAGE_INCIDENTS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const vResult = validateFormData(RecordSafetyIncidentSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -147,6 +157,11 @@ export async function updateInvestigationStatus(
   preventativeMeasures?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HSE", "UPDATE", "HSE_MANAGE_INCIDENTS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const existing = await prisma.safetyIncident.findUnique({
       where: { id },
       include: { employee: true },
@@ -199,6 +214,11 @@ export async function recordMoLSANotification(
   noticeDateStr?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HSE", "UPDATE", "HSE_MANAGE_INCIDENTS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const existing = await prisma.safetyIncident.findUnique({
       where: { id },
     });
@@ -249,6 +269,11 @@ export async function deleteSafetyIncident(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HSE", "DELETE", "HSE_MANAGE_INCIDENTS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const existing = await prisma.safetyIncident.findUnique({
       where: { id },
     });
@@ -287,5 +312,106 @@ export async function deleteSafetyIncident(
   } catch (error: any) {
     console.error("Error deleting safety incident:", error);
     return { success: false, message: error.message || "Failed to delete incident." };
+  }
+}
+
+export async function updateSafetyIncident(
+  formData: FormData
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HSE", "UPDATE", "HSE_MANAGE_INCIDENTS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
+    const vResult = validateFormData(UpdateSafetyIncidentSchema, formData);
+    if (!vResult.success) {
+      return { success: false, message: vResult.error };
+    }
+
+    const {
+      id,
+      exactLocation,
+      shiftType,
+      severity,
+      injuryNature,
+      bodyPartAffected,
+      incidentDescription,
+      immediateCauses,
+      rootCauses,
+      correctiveActions,
+      preventativeMeasures,
+      treatingHospital,
+      attendingPhysician,
+      medicalCertificateNo,
+      disabilityPercentage,
+      lostWorkDays,
+      safetyOfficerName,
+      residentEngineerName,
+    } = vResult.data;
+
+    const existing = await prisma.safetyIncident.findUnique({
+      where: { id },
+      include: { employee: true },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Safety incident not found." };
+    }
+
+    // Recalculate compensation if severity or disability changed
+    const comp = calculateStatutoryIncidentCompensation(
+      Number(existing.employee.basicSalary),
+      severity,
+      disabilityPercentage,
+      lostWorkDays
+    );
+
+    const updated = await prisma.safetyIncident.update({
+      where: { id },
+      data: {
+        exactLocation,
+        shiftType,
+        severity,
+        injuryNature,
+        bodyPartAffected,
+        incidentDescription,
+        immediateCauses,
+        rootCauses,
+        correctiveActions,
+        preventativeMeasures,
+        treatingHospital,
+        attendingPhysician,
+        medicalCertificateNo,
+        disabilityPercentage,
+        lostWorkDays,
+        safetyOfficerName,
+        residentEngineerName,
+        estimatedCompensation: comp.totalEstimatedLiability,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "UPDATE_SAFETY_INCIDENT",
+        entity: "SafetyIncident",
+        entityId: id,
+        changes: {
+          incidentNo: updated.incidentNo,
+          severity,
+          exactLocation,
+          disabilityPercentage,
+          lostWorkDays,
+        },
+      },
+    });
+
+    safeRevalidate("/hse/incidents");
+    safeRevalidate(`/hr/employee/${existing.employeeId}`);
+
+    return { success: true, message: `Safety incident ${updated.incidentNo} updated successfully.` };
+  } catch (error: any) {
+    console.error("Error updating safety incident:", error);
+    return { success: false, message: error.message || "Failed to update incident." };
   }
 }
