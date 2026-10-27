@@ -419,7 +419,7 @@ export default function FleetDispatchClientView({
           <Link
             href="/fleet/dispatch/reports/trip-ticket"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-semibold shadow-2xs transition-colors"
-            title="Print Official Vehicle Trip Ticket & Gate Pass (OF/TNT/LOG/005)"
+            title="Print Official Vehicle Trip Ticket & Gate Pass (OF/AGA/LOG/005)"
           >
             <Printer className="w-3.5 h-3.5 text-blue-600" />
             Trip Ticket (OF-005)

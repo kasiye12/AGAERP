@@ -755,7 +755,7 @@ export default function EquipmentDirectoryClient({
                 {/* EAMD Fleet Health & Downtime Telemetry Dossier (OF-030 / OF-074 / OF-018 / OF-022) */}
                 {(eq.activeBreakdown || eq.pmSchedule || eq.latestMaintenanceReq || eq.latestExternalOrder) && (
                   <div className="mt-3 space-y-2">
-                    {/* Active Breakdown Alert (OF/TNT/EAMD/030) */}
+                    {/* Active Breakdown Alert (OF/AGA/EAMD/030) */}
                     {eq.activeBreakdown && (
                       <div className="p-2.5 bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900 rounded-xl space-y-1">
                         <div className="flex items-center justify-between text-[11px]">

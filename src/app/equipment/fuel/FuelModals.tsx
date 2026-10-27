@@ -1484,7 +1484,7 @@ export function OfficialFuelVoucherPrintModal({
               <div className="col-span-3 text-[9px] divide-y divide-slate-800 flex flex-col justify-between">
                 <div className="p-1.5 flex justify-between">
                   <span className="text-slate-500 uppercase font-semibold">Doc No:</span>
-                  <span className="font-mono font-bold text-slate-900">OF/TNT/EQ/033</span>
+                  <span className="font-mono font-bold text-slate-900">OF/AGA/EQ/033</span>
                 </div>
                 <div className="p-1.5 flex justify-between">
                   <span className="text-slate-500 uppercase font-semibold">Issue No:</span>
@@ -1736,7 +1736,7 @@ export function OfficialFuelVoucherPrintModal({
           {/* Footer remarks */}
           <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[8px] text-slate-400">
             <span>
-              Form OF-033 is an official controlled document of TNT Construction & Trading Enterprise.
+              Form OF-033 is an official controlled document. Powered by AGA ERP • Specialized Construction ERP.
             </span>
             <span>Printed on: {new Date().toLocaleString()}</span>
           </div>

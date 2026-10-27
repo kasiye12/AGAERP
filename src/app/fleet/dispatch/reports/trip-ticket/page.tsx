@@ -36,7 +36,7 @@ export default async function OfficialTripTicketReportPage() {
           Back to Fleet Dispatch
         </Link>
         <div className="flex items-center gap-2">
-          <PrintButton label="Print OF/TNT/LOG/005 Trip Tickets" className="bg-blue-600 hover:bg-blue-700" />
+          <PrintButton label="Print OF/AGA/LOG/005 Trip Tickets" className="bg-blue-600 hover:bg-blue-700" />
         </div>
       </div>
 
@@ -76,7 +76,7 @@ export default async function OfficialTripTicketReportPage() {
           <div className="w-full sm:w-56 flex flex-col justify-between text-xs divide-y divide-black/60 shrink-0">
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Document №:</span>
-              <span className="font-mono font-extrabold text-sm text-black">OF/TNT/LOG/005</span>
+              <span className="font-mono font-extrabold text-sm text-black">OF/AGA/LOG/005</span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
               <div>
@@ -307,10 +307,10 @@ export default async function OfficialTripTicketReportPage() {
         <div className="border-t-2 border-black pt-2 text-[10px] text-slate-600 flex flex-wrap justify-between items-center print:text-black">
           <div className="flex items-center gap-2">
             <CompanyLogo size={18} className="rounded-full shadow-xs" />
-            <span>TNT Construction &amp; Trading • ISO 9001:2015 Certified Logistics System • Transport Division</span>
+            <span>Powered by AGA ERP • Specialized Construction ERP</span>
           </div>
           <div className="font-mono">
-            Form Ref: OF/TNT/LOG/005 (Rev. 01)
+            Form Ref: OF/AGA/LOG/005 (Rev. 01)
           </div>
         </div>
 

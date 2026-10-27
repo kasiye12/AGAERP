@@ -137,7 +137,7 @@ export default async function EquipmentPage() {
         }
       : null;
 
-    // EAMD Breakdown Linkage (OF/TNT/EAMD/030)
+    // EAMD Breakdown Linkage (OF/AGA/EAMD/030)
     const breakdown = eq.breakdownReports[0] || null;
     const activeBreakdown = breakdown
       ? {
@@ -150,7 +150,7 @@ export default async function EquipmentPage() {
         }
       : null;
 
-    // EAMD Preventive Maintenance Linkage (OF/EAMD/074)
+    // EAMD Preventive Maintenance Linkage (OF/AGA/EAMD/074)
     const plateKey = (eq.plateNumber || "").toUpperCase().trim();
     const codeKey = eq.equipmentCode.toUpperCase().trim();
     const pm = pmMap.get(plateKey) || pmMap.get(codeKey) || null;
@@ -168,7 +168,7 @@ export default async function EquipmentPage() {
         }
       : null;
 
-    // EAMD Maintenance Requisition Linkage (OF/TNT/EAMD/018)
+    // EAMD Maintenance Requisition Linkage (OF/AGA/EAMD/018)
     const req = eq.maintenanceReqs[0] || reqMap.get(plateKey) || reqMap.get(codeKey) || null;
     const latestMaintenanceReq = req
       ? {
@@ -180,7 +180,7 @@ export default async function EquipmentPage() {
         }
       : null;
 
-    // EAMD External Repair Order Linkage (OF/TNT/EAMD/022)
+    // EAMD External Repair Order Linkage (OF/AGA/EAMD/022)
     const ext = eq.externalOrders[0] || extMap.get(plateKey) || extMap.get(codeKey) || null;
     const latestExternalOrder = ext
       ? {

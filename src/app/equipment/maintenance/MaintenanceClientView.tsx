@@ -1657,7 +1657,7 @@ export default function MaintenanceClientView({
         </div>
       )}
 
-      {/* TAB: OF/TNT/EAMD/030 - EQUIPMENT BREAKDOWN REPORT */}
+      {/* TAB: OF/AGA/EAMD/030 - EQUIPMENT BREAKDOWN REPORT */}
       {activeTab === "breakdowns" && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
@@ -1665,11 +1665,11 @@ export default function MaintenanceClientView({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800 font-mono">
-                    Document №: OF/TNT/EAMD/030 &bull; Issue №: 1 &bull; Page 1 of 1
+                    Document №: OF/AGA/EAMD/030 &bull; Issue №: 1 &bull; Page 1 of 1
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
-                  ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች &bull; Maintenance Report (29/8/2018)
+                  Equipment &amp; Asset Management &bull; Maintenance Report
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                   Earth Moving Machine &amp; Plant, Dump Trucks, and Light Vehicles downtime tracking, breakdown diagnosis, and repair disposition.
@@ -1936,7 +1936,7 @@ export default function MaintenanceClientView({
         </div>
       )}
 
-      {/* TAB: OF/TNT/EAMD/074 - PREVENTIVE MAINTENANCE SCHEDULE */}
+      {/* TAB: OF/AGA/EAMD/074 - PREVENTIVE MAINTENANCE SCHEDULE */}
       {activeTab === "pm_schedule" && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
@@ -1944,7 +1944,7 @@ export default function MaintenanceClientView({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800 font-mono">
-                    Document №: OF/TNT/EAMD/074 &bull; Service Cycles A, B, C, D, A2, B2, C2, D2
+                    Document №: OF/AGA/EAMD/074 &bull; Service Cycles A, B, C, D, A2, B2, C2, D2
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
@@ -2050,7 +2050,7 @@ export default function MaintenanceClientView({
         </div>
       )}
 
-      {/* TAB: OF/TNT/EAMD/018 - MAINTENANCE REQUISITION */}
+      {/* TAB: OF/AGA/EAMD/018 - MAINTENANCE REQUISITION */}
       {activeTab === "requisitions" && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
@@ -2058,7 +2058,7 @@ export default function MaintenanceClientView({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 font-mono">
-                    Document №: OF/TNT/EAMD/018 &bull; Issue №: 1
+                    Document №: OF/AGA/EAMD/018 &bull; Issue №: 1
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
@@ -2141,7 +2141,7 @@ export default function MaintenanceClientView({
         </div>
       )}
 
-      {/* TAB: OF/TNT/EAMD/022 - EXTERNAL REPAIR ORDER */}
+      {/* TAB: OF/AGA/EAMD/022 - EXTERNAL REPAIR ORDER */}
       {activeTab === "external_orders" && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
@@ -2149,7 +2149,7 @@ export default function MaintenanceClientView({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-800 font-mono">
-                    Document №: OF/TNT/EAMD/022 &bull; Issue №: 1
+                    Document №: OF/AGA/EAMD/022 &bull; Issue №: 1
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
@@ -2232,7 +2232,7 @@ export default function MaintenanceClientView({
         </div>
       )}
 
-      {/* TAB: OF/TNT/EAMD/027 - CANNIBALIZATION REQUEST */}
+      {/* TAB: OF/AGA/EAMD/027 - CANNIBALIZATION REQUEST */}
       {activeTab === "cannibalization" && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
@@ -2240,7 +2240,7 @@ export default function MaintenanceClientView({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-mono">
-                    Document №: OF/TNT/EAMD/027 &bull; Form PQEQ
+                    Document №: OF/AGA/EAMD/027 &bull; Form PQEQ
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">
@@ -2329,7 +2329,7 @@ export default function MaintenanceClientView({
         </div>
       )}
 
-      {/* TAB: OF/TNT/EAMD/025 - WORKSHOP TOOLS CONTROL */}
+      {/* TAB: OF/AGA/EAMD/025 - WORKSHOP TOOLS CONTROL */}
       {activeTab === "tools" && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
@@ -2337,7 +2337,7 @@ export default function MaintenanceClientView({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 font-mono">
-                    Document №: OF/TNT/EAMD/025 &bull; Issue №: 1
+                    Document №: OF/AGA/EAMD/025 &bull; Issue №: 1
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white mt-1">

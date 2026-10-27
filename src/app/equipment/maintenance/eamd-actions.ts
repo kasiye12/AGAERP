@@ -17,7 +17,7 @@ import {
 } from "@/lib/validation";
 
 /**
- * OF/TNT/EAMD/030: Log Equipment Breakdown Report
+ * OF/AGA/EAMD/030: Log Equipment Breakdown Report
  */
 export async function logBreakdownReport(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -66,7 +66,7 @@ export async function logBreakdownReport(formData: FormData): Promise<{ success:
     const record = await prisma.$transaction(async (tx) => {
       const created = await tx.equipmentBreakdownReport.create({
         data: {
-          reportNo: "OF/TNT/EAMD/030",
+          reportNo: "OF/AGA/EAMD/030",
           category,
           equipmentType,
           plateNo: plateNo.trim(),
@@ -96,7 +96,7 @@ export async function logBreakdownReport(formData: FormData): Promise<{ success:
           entity: "EquipmentBreakdownReport",
           entityId: created.id,
           changes: {
-            reportNo: "OF/TNT/EAMD/030",
+            reportNo: "OF/AGA/EAMD/030",
             plateNo,
             equipmentType,
             category,
@@ -119,7 +119,7 @@ export async function logBreakdownReport(formData: FormData): Promise<{ success:
 }
 
 /**
- * OF/TNT/EAMD/030: Update Breakdown / Repair Status
+ * OF/AGA/EAMD/030: Update Breakdown / Repair Status
  */
 export async function resolveBreakdownStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -278,7 +278,7 @@ export async function logSparePartExpense(formData: FormData): Promise<{ success
 }
 
 /**
- * OF/TNT/EAMD/018: Create Maintenance Requisition Form
+ * OF/AGA/EAMD/018: Create Maintenance Requisition Form
  */
 export async function createMaintenanceRequisition(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -333,7 +333,7 @@ export async function createMaintenanceRequisition(formData: FormData): Promise<
 
     const req = await prisma.maintenanceRequisition.create({
       data: {
-        formDocNo: "OF/TNT/EAMD/018",
+        formDocNo: "OF/AGA/EAMD/018",
         issueNo: 1,
         workOrderNo,
         requisitionDate: new Date(),
@@ -380,7 +380,7 @@ export async function createMaintenanceRequisition(formData: FormData): Promise<
 }
 
 /**
- * OF/TNT/EAMD/022: Create External Repair Order
+ * OF/AGA/EAMD/022: Create External Repair Order
  */
 export async function createExternalRepairOrder(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -428,7 +428,7 @@ export async function createExternalRepairOrder(formData: FormData): Promise<{ s
 
     const order = await prisma.externalRepairOrder.create({
       data: {
-        formDocNo: "OF/TNT/EAMD/022",
+        formDocNo: "OF/AGA/EAMD/022",
         issueNo: 1,
         orderNo,
         orderDate: new Date(),
@@ -473,7 +473,7 @@ export async function createExternalRepairOrder(formData: FormData): Promise<{ s
 }
 
 /**
- * OF/TNT/EAMD/025: Workshop Tool Checkout
+ * OF/AGA/EAMD/025: Workshop Tool Checkout
  */
 export async function checkoutWorkshopTool(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -500,7 +500,7 @@ export async function checkoutWorkshopTool(formData: FormData): Promise<{ succes
 
     const tool = await prisma.workshopToolControl.create({
       data: {
-        formDocNo: "OF/TNT/EAMD/025",
+        formDocNo: "OF/AGA/EAMD/025",
         issueNo: 1,
         assignedWorkstation,
         toolType,
@@ -534,7 +534,7 @@ export async function checkoutWorkshopTool(formData: FormData): Promise<{ succes
 }
 
 /**
- * OF/TNT/EAMD/025: Return Workshop Tool
+ * OF/AGA/EAMD/025: Return Workshop Tool
  */
 export async function returnWorkshopTool(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -569,7 +569,7 @@ export async function returnWorkshopTool(formData: FormData): Promise<{ success:
 }
 
 /**
- * OF/TNT/EAMD/027: Create Cannibalization Request Form
+ * OF/AGA/EAMD/027: Create Cannibalization Request Form
  */
 export async function createCannibalizationRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -616,7 +616,7 @@ export async function createCannibalizationRequest(formData: FormData): Promise<
 
     const record = await prisma.cannibalizationRecord.create({
       data: {
-        formDocNo: "OF/TNT/EAMD/027",
+        formDocNo: "OF/AGA/EAMD/027",
         issueNo: 1,
         requestNo,
         requestDate,
@@ -665,7 +665,7 @@ export async function createCannibalizationRequest(formData: FormData): Promise<
 }
 
 /**
- * OF/TNT/EAMD/074: Create Preventive Maintenance Schedule Entry
+ * OF/AGA/EAMD/074: Create Preventive Maintenance Schedule Entry
  */
 export async function createPMScheduleEntry(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -714,7 +714,7 @@ export async function createPMScheduleEntry(formData: FormData): Promise<{ succe
 
     const entry = await prisma.preventiveMaintenanceSchedule.create({
       data: {
-        formDocNo: "OF/EAMD/074",
+        formDocNo: "OF/AGA/EAMD/074",
         issueNo: 1,
         scheduleCategory: scheduleCategory || "EARTH_MOVING_MACHINE",
         itemNo: count + 1,

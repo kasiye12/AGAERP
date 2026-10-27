@@ -36,7 +36,7 @@ export default async function OfficialOF030ReportPage() {
           Back to Equipment Maintenance
         </Link>
         <div className="flex items-center gap-2">
-          <PrintButton label="Print OF/TNT/EAMD/030 Report" className="bg-emerald-600 hover:bg-emerald-700" />
+          <PrintButton label="Print OF/AGA/EAMD/030 Report" className="bg-emerald-600 hover:bg-emerald-700" />
         </div>
       </div>
 
@@ -76,7 +76,7 @@ export default async function OfficialOF030ReportPage() {
           <div className="w-full sm:w-56 flex flex-col justify-between text-xs divide-y divide-black/60 shrink-0">
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Document №:</span>
-              <span className="font-mono font-extrabold text-sm text-black">OF/TNT/EAMD/030</span>
+              <span className="font-mono font-extrabold text-sm text-black">OF/AGA/EAMD/030</span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
               <div>
@@ -319,8 +319,11 @@ export default async function OfficialOF030ReportPage() {
 
         {/* Footer Audit Stamp */}
         <div className="mt-4 pt-2 border-t border-slate-300 flex justify-between items-center text-[10px] text-slate-500">
-          <span>Official TNT ERP System • EAMD Form 030 Generated Record</span>
-          <span className="font-mono">Document: OF/TNT/EAMD/030 • Rev: 01</span>
+          <div className="flex items-center gap-2">
+            <CompanyLogo size={16} className="rounded-full shadow-xs" />
+            <span>Powered by AGA ERP • Specialized Construction ERP</span>
+          </div>
+          <span className="font-mono">Document: OF/AGA/EAMD/030 • Rev: 01</span>
         </div>
       </div>
     </div>

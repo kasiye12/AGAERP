@@ -2309,7 +2309,7 @@ export const CreateSystemAlertSchema = z.object({
 // Domain Schemas: TNT EAMD Operational Maintenance Forms & Reports
 // -------------------------------------------------------------
 
-// Document OF/TNT/EAMD/030: Maintenance Report & Breakdown Tracking
+// Document OF/AGA/EAMD/030: Maintenance Report & Breakdown Tracking
 export const CreateBreakdownReportSchema = z.object({
   category: z.enum(["EARTH_MOVING", "DUMP_TRUCK", "LIGHT_VEHICLE"]),
   equipmentType: stringNonEmpty("Equipment Type"),
@@ -2347,7 +2347,7 @@ export const RecordSparePartExpenseSchema = z.object({
   equipmentId: optionalString,
 });
 
-// Document OF/TNT/EAMD/018: Maintenance Requisition Form (የጥገና መጠየቂያ ፎርም)
+// Document OF/AGA/EAMD/018: Maintenance Requisition Form (የጥገና መጠየቂያ ፎርም)
 export const CreateMaintenanceRequisitionSchema = z.object({
   workOrderNo: optionalString,
   recipient: optionalString,
@@ -2368,7 +2368,7 @@ export const CreateMaintenanceRequisitionSchema = z.object({
   status: z.enum(["REQUESTED", "VERIFIED", "IN_REPAIR", "COMPLETED", "CANCELLED"]).default("REQUESTED"),
 });
 
-// Document OF/TNT/EAMD/022: External Repair Order (የውጪ ጥገና ማዘዣ ፎርም)
+// Document OF/AGA/EAMD/022: External Repair Order (የውጪ ጥገና ማዘዣ ፎርም)
 export const CreateExternalRepairOrderSchema = z.object({
   orderNo: optionalString,
   recipient: optionalString,
@@ -2385,7 +2385,7 @@ export const CreateExternalRepairOrderSchema = z.object({
   estimatedCost: optionalNumberCoerce("Estimated Cost", 0),
 });
 
-// Document OF/TNT/EAMD/025: Tools Controlling Form (የመፍቻ መቆጣጠሪያ ፎርም)
+// Document OF/AGA/EAMD/025: Tools Controlling Form (የመፍቻ መቆጣጠሪያ ፎርም)
 export const WorkshopToolControlSchema = z.object({
   assignedWorkstation: stringNonEmpty("Assigned Workstation / Bay"),
   toolType: stringNonEmpty("Tool Type / Description"),
@@ -2402,7 +2402,7 @@ export const ReturnWorkshopToolSchema = z.object({
   status: z.enum(["RETURNED", "DAMAGED", "LOST"]).default("RETURNED"),
 });
 
-// Document OF/TNT/EAMD/027: Cannibalization Request Form
+// Document OF/AGA/EAMD/027: Cannibalization Request Form
 export const CreateCannibalizationRequestSchema = z.object({
   requestNo: optionalString,
   requestDate: optionalDateString("Request Date"),
@@ -2425,7 +2425,7 @@ export const CreateCannibalizationRequestSchema = z.object({
   authorizationComment: optionalString,
 });
 
-// Document OF/TNT/EAMD/074: Preventive Maintenance Schedule
+// Document OF/AGA/EAMD/074: Preventive Maintenance Schedule
 export const CreatePMScheduleEntrySchema = z.object({
   scheduleCategory: optionalString.default("EARTH_MOVING_MACHINE"),
   equipmentType: stringNonEmpty("Equipment Type"),

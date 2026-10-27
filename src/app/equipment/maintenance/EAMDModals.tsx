@@ -131,7 +131,7 @@ export function buildProductSelectOptions(
 }
 
 // -------------------------------------------------------------
-// 1. Log Breakdown Modal (OF/TNT/EAMD/030)
+// 1. Log Breakdown Modal (OF/AGA/EAMD/030)
 // -------------------------------------------------------------
 export function LogBreakdownButton({
   equipmentList = [],
@@ -218,7 +218,7 @@ export function LogBreakdownButton({
                     Log Equipment Breakdown
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    Document №: OF/TNT/EAMD/030 • Issue №: 1
+                    Document №: OF/AGA/EAMD/030 • Issue №: 1
                   </p>
                 </div>
               </div>
@@ -864,7 +864,7 @@ export function LogSparePartExpenseButton({
 }
 
 // -------------------------------------------------------------
-// 4. Create Maintenance Requisition Modal (OF/TNT/EAMD/018)
+// 4. Create Maintenance Requisition Modal (OF/AGA/EAMD/018)
 // -------------------------------------------------------------
 export function CreateMaintenanceRequisitionButton({
   equipmentList = [],
@@ -951,7 +951,7 @@ export function CreateMaintenanceRequisitionButton({
                     የጥገና መጠየቂያ ፎርም / Maintenance Requisition
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    Document №: OF/TNT/EAMD/018 • Issue №: 1
+                    Document №: OF/AGA/EAMD/018 • Issue №: 1
                   </p>
                 </div>
               </div>
@@ -1108,7 +1108,7 @@ export function CreateMaintenanceRequisitionButton({
 }
 
 // -------------------------------------------------------------
-// 5. Checkout Workshop Tool Modal (OF/TNT/EAMD/025)
+// 5. Checkout Workshop Tool Modal (OF/AGA/EAMD/025)
 // -------------------------------------------------------------
 export function CheckoutToolButton({
   materialList = [],
@@ -1174,7 +1174,7 @@ export function CheckoutToolButton({
                     የመፍቻ መቆጣጠሪያ ፎርም / Tool Checkout
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    Document №: OF/TNT/EAMD/025 • Issue №: 1
+                    Document №: OF/AGA/EAMD/025 • Issue №: 1
                   </p>
                 </div>
               </div>
@@ -1320,7 +1320,7 @@ export function ReturnToolButton({ toolId }: { toolId: string }) {
 }
 
 // -------------------------------------------------------------
-// 7. Create External Repair Order Modal (OF/TNT/EAMD/022)
+// 7. Create External Repair Order Modal (OF/AGA/EAMD/022)
 // -------------------------------------------------------------
 export function CreateExternalRepairOrderButton({
   equipmentList = [],
@@ -1394,7 +1394,7 @@ export function CreateExternalRepairOrderButton({
                     የውጪ ጥገና ማዘዣ ፎርም / External Repair Order
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    Document №: OF/TNT/EAMD/022 • Issue №: 1
+                    Document №: OF/AGA/EAMD/022 • Issue №: 1
                   </p>
                 </div>
               </div>
@@ -1525,7 +1525,7 @@ export function CreateExternalRepairOrderButton({
 }
 
 // -------------------------------------------------------------
-// 8. Create Cannibalization Request Modal (OF/TNT/EAMD/027)
+// 8. Create Cannibalization Request Modal (OF/AGA/EAMD/027)
 // -------------------------------------------------------------
 export function CreateCannibalizationRequestButton({
   equipmentList = [],
@@ -1629,7 +1629,7 @@ export function CreateCannibalizationRequestButton({
                     የዕቃ መለዋወጫ ማዘዋወሪያ / Cannibalization Request
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    Document №: OF/TNT/EAMD/027 • Issue №: 1
+                    Document №: OF/AGA/EAMD/027 • Issue №: 1
                   </p>
                 </div>
               </div>
@@ -1854,7 +1854,7 @@ export function CreateCannibalizationRequestButton({
 }
 
 // -------------------------------------------------------------
-// 9. Create Preventive Maintenance Schedule Modal (OF/TNT/EAMD/074)
+// 9. Create Preventive Maintenance Schedule Modal (OF/AGA/EAMD/074)
 // -------------------------------------------------------------
 export function CreatePMScheduleEntryButton({
   equipmentList = [],
@@ -1941,7 +1941,7 @@ export function CreatePMScheduleEntryButton({
                     Preventive Maintenance Schedule Entry
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    Document №: OF/TNT/EAMD/074 • 250h / 500h / 1000h Cycles
+                    Document №: OF/AGA/EAMD/074 • 250h / 500h / 1000h Cycles
                   </p>
                 </div>
               </div>

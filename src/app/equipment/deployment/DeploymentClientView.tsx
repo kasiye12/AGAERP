@@ -539,14 +539,14 @@ export default function DeploymentClientView({
           <Link
             href="/equipment/deployment/reports/dispatch-pass"
             className="px-3 py-2 text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl shadow-2xs transition flex items-center gap-1.5"
-            title="Print Official Dispatch Pass (OF/TNT/EQP/001)"
+            title="Print Official Dispatch Pass (OF/AGA/EQP/001)"
           >
             <Printer className="w-3.5 h-3.5 text-blue-600" /> Dispatch Pass (OF-001)
           </Link>
           <Link
             href="/equipment/deployment/reports/transfer-order"
             className="px-3 py-2 text-xs font-bold bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-950/40 dark:text-orange-300 border border-orange-200 dark:border-orange-800 rounded-xl shadow-2xs transition flex items-center gap-1.5"
-            title="Print Site-to-Site Transfer Order (OF/TNT/EQP/014)"
+            title="Print Site-to-Site Transfer Order (OF/AGA/EQP/014)"
           >
             <RefreshCw className="w-3.5 h-3.5 text-orange-600" /> Transfer Order (OF-014)
           </Link>

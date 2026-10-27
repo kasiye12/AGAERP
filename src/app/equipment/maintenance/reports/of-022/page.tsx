@@ -32,7 +32,7 @@ export default async function OfficialOF022ReportPage() {
           Back to Equipment Maintenance
         </Link>
         <div className="flex items-center gap-2">
-          <PrintButton label="Print OF/TNT/EAMD/022 Orders" className="bg-purple-600 hover:bg-purple-700" />
+          <PrintButton label="Print OF/AGA/EAMD/022 Orders" className="bg-purple-600 hover:bg-purple-700" />
         </div>
       </div>
 
@@ -72,7 +72,7 @@ export default async function OfficialOF022ReportPage() {
           <div className="w-full sm:w-56 flex flex-col justify-between text-xs divide-y divide-black/60 shrink-0">
             <div className="p-2">
               <span className="text-[10px] text-slate-600 font-bold uppercase block">Document №:</span>
-              <span className="font-mono font-extrabold text-sm text-black">OF/TNT/EAMD/022</span>
+              <span className="font-mono font-extrabold text-sm text-black">OF/AGA/EAMD/022</span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
               <div>
@@ -254,8 +254,11 @@ export default async function OfficialOF022ReportPage() {
 
         {/* Footer Audit Notice */}
         <div className="border-t border-black/40 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
-          <div>TNT CONSTRUCTION AND TRADING • Equipment &amp; Asset Management System</div>
-          <div>Form Ref: OF/TNT/EAMD/022 • Issue № 1 • Official Outsource Repair Authorization Voucher</div>
+          <div className="flex items-center gap-2">
+            <CompanyLogo size={16} className="rounded-full shadow-xs" />
+            <span>Powered by AGA ERP • Specialized Construction ERP</span>
+          </div>
+          <div>Form Ref: OF/AGA/EAMD/022 • Issue № 1 • Official Outsource Repair Authorization Voucher</div>
         </div>
 
       </div>
