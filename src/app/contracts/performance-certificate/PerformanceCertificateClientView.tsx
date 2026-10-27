@@ -159,7 +159,7 @@ export function PerformanceCertificateClientView({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_Performance_Certificates_FPC01_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `AGA_Performance_Certificates_FPC01_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -188,7 +188,7 @@ export function PerformanceCertificateClientView({
               </span>
               <div>
                 <span className="text-[11px] font-mono tracking-wider text-emerald-400 font-bold uppercase">
-                  FIDIC 1999 RED BOOK CLAUSE 11.9 • FORM MODEL FPC-01 (OF/TNT/CON/071)
+                  FIDIC 1999 RED BOOK CLAUSE 11.9 • FORM MODEL FPC-01 (OF/AGA/CON/071)
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                   Performance Certificates & Final Handover Engine

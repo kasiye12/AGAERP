@@ -104,12 +104,12 @@ export function OfficialSubcontractPrintModal({
 
         {/* Printable Official Sheet Document */}
         <div className="mt-4 print:mt-0 font-sans text-slate-900 dark:text-slate-100 print:text-black">
-          {/* 3-Column Standard TNT ISO Bounded Header */}
+          {/* 3-Column Standard ISO Bounded Header */}
           <div className="border-2 border-slate-900 dark:border-slate-700 print:border-black grid grid-cols-12 text-center items-center">
             <div className="col-span-3 p-3 flex flex-col items-center justify-center border-r-2 border-slate-900 dark:border-slate-700 print:border-black">
               <CompanyLogo size={64} />
               <span className="text-[10px] font-bold tracking-wider uppercase mt-1 text-slate-600 dark:text-slate-400 print:text-black">
-                TNT Construction
+                Main Contractor
               </span>
             </div>
 
@@ -373,8 +373,12 @@ export function OfficialSubcontractPrintModal({
                 securityHash={agreement.securityHash}
                 issueDate={agreement.agreementDate}
               />
-              <div className="text-[10px] text-slate-500 text-right font-mono">
-                Official Document Security Verification • /verify?ref={agreement.agreementNo}
+              <div className="text-[10px] text-slate-500 text-right font-mono space-y-1">
+                <div>Official Document Security Verification • /verify?ref={agreement.agreementNo}</div>
+                <div className="flex items-center justify-end gap-2 font-sans">
+                  <CompanyLogo size={14} className="rounded-full shadow-xs" />
+                  <span>Powered by AGA ERP • Specialized Construction ERP</span>
+                </div>
               </div>
             </div>
           </div>

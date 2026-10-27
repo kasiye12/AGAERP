@@ -149,7 +149,7 @@ export function ContraChargeClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Subcontractor_Contra_Charges_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Subcontractor_Contra_Charges_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -547,7 +547,7 @@ export function ContraChargeClientView({
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
                   <span>
-                    <strong>Plant Hire Hourly SMU:</strong> When TNT deploys heavy excavators, mobile cranes, or bowsers to support subcontractor trades, billable hours are audited against daily machine service meter units (SMU) and Form OF-033 fuel vouchers.
+                    <strong>Plant Hire Hourly SMU:</strong> When the Main Contractor deploys heavy excavators, mobile cranes, or bowsers to support subcontractor trades, billable hours are audited against daily machine service meter units (SMU) and Form OF-033 fuel vouchers.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -589,7 +589,7 @@ export function ContraChargeClientView({
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
                   <span>
-                    <strong>Dispute Resolution Escalation:</strong> Disputed debit notes undergo joint technical review between TNT Project Manager and Subcontractor Representative prior to final General Manager adjudication.
+                    <strong>Dispute Resolution Escalation:</strong> Disputed debit notes undergo joint technical review between Contractor Project Manager and Subcontractor Representative prior to final General Manager adjudication.
                   </span>
                 </li>
               </ul>

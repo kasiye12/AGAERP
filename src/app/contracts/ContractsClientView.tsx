@@ -307,7 +307,7 @@ export function ContractsClientView({
     const link = document.createElement("a");
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_COMMERCIAL_CONTRACTS_${today}.csv`);
+    link.setAttribute("download", `AGA_COMMERCIAL_CONTRACTS_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -334,7 +334,7 @@ export function ContractsClientView({
             </span>
           </div>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            TNT Construction & Trading • Prime Contracts, Variation Orders (FIDIC 13), Advance Payment Guarantees & Retention Reserves
+            AGA Construction ERP • Prime Contracts, Variation Orders (FIDIC 13), Advance Payment Guarantees & Retention Reserves
           </p>
         </div>
 

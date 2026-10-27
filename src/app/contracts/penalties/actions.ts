@@ -55,7 +55,7 @@ export async function issueDelayPenalty(formData: FormData) {
     const penalty = await prisma.subcontractorDelayPenalty.create({
       data: {
         penaltyRef,
-        formCode: "OF/TNT/CON/058",
+        formCode: "OF/AGA/CON/058",
         subContractorId,
         projectId,
         milestoneTitle,

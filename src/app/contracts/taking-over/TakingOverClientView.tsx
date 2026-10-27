@@ -290,7 +290,7 @@ export function TakingOverClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Taking_Over_Certificates_TOC01_${new Date().toISOString().split("T")[0]}.csv`
+      `AGA_Taking_Over_Certificates_TOC01_${new Date().toISOString().split("T")[0]}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -308,7 +308,7 @@ export function TakingOverClientView({
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950">
-                Form Model TOC-01 • OF/TNT/CON/070
+                Form Model TOC-01 • OF/AGA/CON/070
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/30 text-blue-200 border border-blue-400/30">
                 FIDIC 1999 Cl. 10 / ERA Specifications
@@ -946,9 +946,9 @@ export function TakingOverClientView({
               </div>
 
               <div className="p-3 bg-purple-50/60 rounded-xl border border-purple-200/60 space-y-1">
-                <div className="font-bold text-purple-950">6. Form Model TOC-01 (OF/TNT/CON/070) Compliance</div>
+                <div className="font-bold text-purple-950">6. Form Model TOC-01 (OF/AGA/CON/070) Compliance</div>
                 <p>
-                  Standard TNT operational form certifying statutory compliance under Ethiopian Construction Law and ISO 9001:2015 Quality Management standards.
+                  Standard AGA ERP operational form certifying statutory compliance under Ethiopian Construction Law and ISO 9001:2015 Quality Management standards.
                 </p>
               </div>
             </div>

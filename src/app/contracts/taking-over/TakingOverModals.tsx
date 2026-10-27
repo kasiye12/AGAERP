@@ -420,7 +420,7 @@ export function NewTakingOverModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Contractor Project Manager (TNT)
+                  Contractor Project Manager
                 </label>
                 <input
                   type="text"
@@ -626,7 +626,7 @@ export function NewTakingOverModal({
 }
 
 // -------------------------------------------------------------
-// 2. OFFICIAL PRINT MODAL (MODEL TOC-01 / OF/TNT/CON/070)
+// 2. OFFICIAL PRINT MODAL (MODEL TOC-01 / OF/AGA/CON/070)
 // -------------------------------------------------------------
 export function OfficialTakingOverPrintModal({
   isOpen,
@@ -712,7 +712,7 @@ export function OfficialTakingOverPrintModal({
               </div>
               <div>
                 <span className="font-bold text-slate-600">Project Code:</span>{" "}
-                <span className="font-mono text-slate-900">{certificate.project?.code || "PRJ-TNT"}</span>
+                <span className="font-mono text-slate-900">{certificate.project?.code || "PRJ-AGA"}</span>
               </div>
               <div>
                 <span className="font-bold text-slate-600">Contract Number:</span>{" "}
@@ -724,7 +724,7 @@ export function OfficialTakingOverPrintModal({
               </div>
               <div>
                 <span className="font-bold text-slate-600">Contractor:</span>{" "}
-                <span className="font-semibold text-slate-900">TNT Construction & Trading</span>
+                <span className="font-semibold text-slate-900">AGA Construction</span>
               </div>
             </div>
 
@@ -900,7 +900,7 @@ export function OfficialTakingOverPrintModal({
             <DocumentSecuritySeal
               documentRef={certificate.certificateNo}
               documentType="MODEL_TOC_01"
-              securityToken={`TNT-SEC-${certificate.certificateNo.replace(/[^A-Z0-9]/g, "")}`}
+              securityToken={`AGA-SEC-${certificate.certificateNo.replace(/[^A-Z0-9]/g, "")}`}
               securityHash={certificate.securityHash}
               issueDate={certificate.substantialCompletionDate}
             />
@@ -924,7 +924,7 @@ export function OfficialTakingOverPrintModal({
                   <div className="font-bold text-[10px] text-slate-900 leading-tight">
                     {certificate.contractorRepresentative}
                   </div>
-                  <div className="text-[9px] text-slate-500">TNT Construction & Trading</div>
+                  <div className="text-[9px] text-slate-500">AGA Construction</div>
                 </div>
               </div>
 
@@ -979,9 +979,10 @@ export function OfficialTakingOverPrintModal({
           </div>
 
           {/* Institutional Circular Seal Representation */}
-          <div className="pt-1 flex items-center justify-between text-[9px] text-slate-400 border-t border-slate-200">
-            <div>
-              Generated via TNT Enterprise ERP • Document ID: {certificate.id}
+          <div className="pt-2 flex items-center justify-between text-[9px] text-slate-500 border-t border-slate-200">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={14} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP • Document ID: {certificate.id}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -1554,7 +1555,7 @@ export function ViewTakingOverModal({
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-mono mt-0.5">
-                Ref: {certificate.certificateNo} • Doc Code: {certificate.docRef || "OF/TNT/CON/070"}
+                Ref: {certificate.certificateNo} • Doc Code: {certificate.docRef || "OF/AGA/CON/070"}
               </p>
             </div>
           </div>
@@ -1788,7 +1789,7 @@ export function ViewTakingOverModal({
               <DocumentSecuritySeal
                 documentRef={certificate.certificateNo}
                 documentType={certificate.formCode || "MODEL_TOC_01"}
-                securityToken={`TNT-SEC-${certificate.certificateNo.replace(/[^A-Z0-9]/g, "")}`}
+                securityToken={`AGA-SEC-${certificate.certificateNo.replace(/[^A-Z0-9]/g, "")}`}
                 securityHash={certificate.securityHash}
                 issueDate={certificate.substantialCompletionDate}
               />

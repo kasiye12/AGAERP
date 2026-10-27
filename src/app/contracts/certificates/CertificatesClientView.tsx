@@ -174,8 +174,8 @@ export function CertificatesClientView({
   // -----------------------------------------------------------
   function handleExportCsv() {
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "TNT CONSTRUCTION & TRADING - SUBCONTRACTOR INTERIM PAYMENT CERTIFICATES (FORM OF-060)\r\n";
-    csvContent += `Generated: ${new Date().toISOString()} | Ref: OF/TNT/CON/060\r\n\r\n`;
+    csvContent += "AGA ERP - SUBCONTRACTOR INTERIM PAYMENT CERTIFICATES (FORM OF-060)\r\n";
+    csvContent += `Generated: ${new Date().toISOString()} | Ref: OF/AGA/CON/060\r\n\r\n`;
     csvContent += "Certificate No,Subcontractor,Trade,Project,Description,Unit,Qty,Rate (ETB),Gross Amount (ETB),Advance Rec. (ETB),Retention (ETB),Contra/Fuel (ETB),WHT (ETB),Net Payable (ETB),Status,AP Voucher\r\n";
 
     certificates.forEach((c) => {
@@ -205,7 +205,7 @@ export function CertificatesClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Subcontractor_IPCs_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Subcontractor_IPCs_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -220,7 +220,7 @@ export function CertificatesClientView({
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
               <span className="px-3 py-1 bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 text-xs font-bold rounded-lg tracking-wider border border-blue-200 dark:border-blue-800">
-                FORM OF-060 • OF/TNT/CON/060
+                FORM OF-060 • OF/AGA/CON/060
               </span>
               <span className="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-md">
                 FIDIC Subcontract 2011 Cl. 14 / MoWUD

@@ -132,7 +132,7 @@ export function VariationClientView({
   // CSV Export
   function handleExportCsv() {
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += `"TNT CONSTRUCTION & TRADING - SUBCONTRACT VARIATION ORDERS REGISTER (FORM OF-059)"\n`;
+    csvContent += `"AGA ERP - SUBCONTRACT VARIATION ORDERS REGISTER (FORM OF-059)"\n`;
     csvContent += `"Generated: ${new Date().toISOString().split("T")[0]}","TIN: 0048192841","ISO 9001:2015 & FIDIC CL. 13"\n\n`;
 
     const headers = [
@@ -185,7 +185,7 @@ export function VariationClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `tnt_subcontract_variations_${new Date().toISOString().split("T")[0]}.csv`
+      `aga_subcontract_variations_${new Date().toISOString().split("T")[0]}.csv`
     );
     document.body.appendChild(link);
     link.click();

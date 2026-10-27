@@ -58,7 +58,7 @@ export async function issueContraCharge(formData: {
     const record = await prisma.subcontractorContraCharge.create({
       data: {
         chargeRef,
-        docRef: "OF/TNT/CON/056",
+        docRef: "OF/AGA/CON/056",
         subContractorId: formData.subContractorId,
         projectId: formData.projectId,
         chargeCategory: formData.chargeCategory,

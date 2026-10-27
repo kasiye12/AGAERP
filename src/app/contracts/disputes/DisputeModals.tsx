@@ -201,7 +201,7 @@ export function NewDisputeModal({
             </span>
             <div>
               <div className="text-[11px] font-mono tracking-wider text-amber-600 dark:text-amber-400 font-bold uppercase">
-                FORM MODEL DAB-01 • OF/TNT/CON/073 • FIDIC CLAUSE 20.4
+                FORM MODEL DAB-01 • OF/AGA/CON/073 • FIDIC CLAUSE 20.4
               </div>
               <h2 className="text-xl font-bold tracking-tight">
                 Dispute Adjudication Board (DAB) Referral & Hearing Intake
@@ -613,7 +613,7 @@ export function NewDisputeModal({
 }
 
 // -------------------------------------------------------------
-// 2. OFFICIAL PRINTABLE SHEET: MODEL DAB-01 (OF/TNT/CON/073)
+// 2. OFFICIAL PRINTABLE SHEET: MODEL DAB-01 (OF/AGA/CON/073)
 // -------------------------------------------------------------
 export function OfficialDisputePrintModal({
   isOpen,
@@ -872,12 +872,12 @@ export function OfficialDisputePrintModal({
               documentType="MODEL_DAB_01"
               issueDate={dispute.dabDecisionDate ? new Date(dispute.dabDecisionDate) : new Date(dispute.referralDate)}
               securityHash={dispute.securityHash || ""}
-              securityToken={`TNT-DAB-${dispute.disputeNo.slice(-4)}`}
+              securityToken={`AGA-DAB-${dispute.disputeNo.slice(-4)}`}
             />
 
             <div className="text-right text-[10px] text-slate-400">
               <div>Official ISO/FIDIC Document Register</div>
-              <div className="font-mono">OF/TNT/CON/073 • ETHIOPIA</div>
+              <div className="font-mono">OF/AGA/CON/073 • ETHIOPIA</div>
             </div>
           </div>
 
@@ -916,6 +916,15 @@ export function OfficialDisputePrintModal({
               </div>
               <div className="font-bold">{dispute.adjudicatorSignatory}</div>
             </div>
+          </div>
+
+          {/* Footer Audit Notice */}
+          <div className="border-t border-black/30 dark:border-white/20 pt-3 mt-4 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-500">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={14} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Form Ref: OF/AGA/CON/073 • Issue № 01 • Dispute Adjudication Board Decision Certificate</div>
           </div>
         </div>
       </div>

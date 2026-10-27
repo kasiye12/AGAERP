@@ -624,7 +624,7 @@ export function RegisterAdvanceGuaranteeModal({
   const [issueDate, setIssueDate] = useState("2026-10-01");
   const [expiryDate, setExpiryDate] = useState("2027-10-01");
   const [physicalCopyLocation, setPhysicalCopyLocation] = useState(
-    "HQ Central Finance Vault Safe #01 (Document #TNT-APG-XXXX)"
+    "HQ Central Finance Vault Safe #01 (Document #AGA-APG-XXXX)"
   );
   const [verifiedBy, setVerifiedBy] = useState("W/ro Aster Worku (Legal & Corporate Affairs)");
   const [notes, setNotes] = useState("");
@@ -929,7 +929,7 @@ export function OfficialAdvanceRecoveryPrintModal({
               </div>
             </div>
             <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5">
-              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/TNT/CON/055</div>
+              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/AGA/CON/055</div>
               <div className="text-xs font-mono font-black text-amber-900">{recovery.recoveryRef}</div>
               <div className="text-[10px] text-slate-500">
                 Date: {formatDeterministicDate(recovery.recoveryDate)}
@@ -1104,7 +1104,7 @@ export function OfficialAdvanceRecoveryPrintModal({
                 <path id="curveSealAdvTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealAdvTop" startOffset="50%" textAnchor="middle">
-                    ★ TNT CONSTRUCTION & TRADING ★
+                    ★ AGA CONSTRUCTION ★
                   </textPath>
                 </text>
                 <path id="curveSealAdvBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />
@@ -1126,7 +1126,7 @@ export function OfficialAdvanceRecoveryPrintModal({
               <div className="text-[10px] text-slate-500 space-y-0.5">
                 <div className="font-bold text-slate-700">Digital Commercial Seal</div>
                 <div>Hash: SHA-256 Audit Pass</div>
-                <div>Form: OF/TNT/CON/055</div>
+                <div>Form: OF/AGA/CON/055</div>
               </div>
             </div>
 
@@ -1149,6 +1149,15 @@ export function OfficialAdvanceRecoveryPrintModal({
                 <div className="text-[9px] text-emerald-600 uppercase font-bold">General Manager</div>
               </div>
             </div>
+          </div>
+
+          {/* Footer Audit Notice */}
+          <div className="border-t border-black/30 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={14} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Form Ref: OF/AGA/CON/055 • Issue № 01 • Subcontractor Advance Amortization Certificate</div>
           </div>
         </div>
       </div>

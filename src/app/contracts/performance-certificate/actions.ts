@@ -105,7 +105,7 @@ export async function createPerformanceCertificate(formData: FormData) {
       data: {
         certificateNo,
         formCode: "MODEL FPC-01",
-        docRef: "OF/TNT/CON/071",
+        docRef: "OF/AGA/CON/071",
         scopeOfWorks,
         takingOverCertNo: takingOverCertNo || null,
         takingOverDate,

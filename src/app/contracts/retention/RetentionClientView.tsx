@@ -142,7 +142,7 @@ export function RetentionClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Subcontractor_Retention_Ledger_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Subcontractor_Retention_Ledger_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();

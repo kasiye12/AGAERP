@@ -722,7 +722,7 @@ export function NewEscalationModal({
 }
 
 // -------------------------------------------------------------
-// 2. OFFICIAL PRINT MODAL (MODEL PA-01 / OF/TNT/CON/068)
+// 2. OFFICIAL PRINT MODAL (MODEL PA-01 / OF/AGA/CON/068)
 // -------------------------------------------------------------
 export function OfficialEscalationPrintModal({
   isOpen,
@@ -927,7 +927,7 @@ export function OfficialEscalationPrintModal({
             <DocumentSecuritySeal
               documentRef={certificate.certificateNo}
               documentType="MODEL_PA_01"
-              securityToken={`TNT-SEC-${certificate.certificateNo.replace(/[^A-Z0-9]/g, "")}`}
+              securityToken={`AGA-SEC-${certificate.certificateNo.replace(/[^A-Z0-9]/g, "")}`}
               securityHash={certificate.securityHash}
               issueDate={certificate.issueDate}
             />
@@ -946,7 +946,7 @@ export function OfficialEscalationPrintModal({
                 </div>
                 <div>
                   <div className="font-bold text-slate-900">{certificate.contractorQS}</div>
-                  <div className="text-[10px] text-slate-500">Lead Commercial QS • TNT</div>
+                  <div className="text-[10px] text-slate-500">Lead Commercial QS</div>
                 </div>
               </div>
 
@@ -972,6 +972,15 @@ export function OfficialEscalationPrintModal({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Footer Audit Notice */}
+          <div className="border-t border-black/30 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={14} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Form Ref: OF/AGA/CON/068 • Issue № 01 • Price Adjustment &amp; Escalation Certificate</div>
           </div>
         </div>
       </div>
@@ -1574,7 +1583,7 @@ export function ViewEscalationModal({
               <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
                 <div className="text-[10px] text-slate-400 uppercase">Contractor QS (Prepared)</div>
                 <div className="font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
-                  {certificate.contractorQS || "TNT Commercial QS"}
+                  {certificate.contractorQS || "Commercial QS"}
                 </div>
               </div>
               <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">

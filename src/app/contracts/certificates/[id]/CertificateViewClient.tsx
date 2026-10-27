@@ -253,7 +253,10 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
 
               <div className="text-right text-[11px] font-mono text-gray-800 space-y-0.5">
                 <div>
-                  <span className="font-semibold">Document No:</span> {docNumberFormatted}
+                  <span className="font-semibold">Doc No:</span> OF/AGA/CON/060
+                </div>
+                <div>
+                  <span className="font-semibold">Certificate No:</span> {docNumberFormatted}
                 </div>
                 <div className="flex items-center justify-end gap-3">
                   <span>
@@ -443,9 +446,13 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
               </table>
             </div>
 
-            {/* Corporate Motto Footer matching screenshot */}
-            <div className="pt-4 text-center text-xs text-blue-700 italic font-semibold tracking-wide">
-              Striving to Build The Future!
+            {/* Corporate Audit Footer */}
+            <div className="pt-4 border-t border-black/30 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
+              <div className="flex items-center gap-2">
+                <CompanyLogo size={16} className="rounded-full shadow-xs" />
+                <span>Powered by AGA ERP • Specialized Construction ERP</span>
+              </div>
+              <div>Form Ref: OF/AGA/CON/060 • Issue № 1 • Official Subcontract Payment Summary</div>
             </div>
           </div>
         </div>
@@ -482,9 +489,9 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             {/* Column 3: Document Reference & Page Breakdown */}
             <div className="w-48 sm:w-56 border-l-2 border-black flex flex-col justify-between text-xs shrink-0">
               <div className="p-2 border-b-2 border-black">
-                <div className="text-gray-700 text-[11px]">Document No:</div>
+                <div className="text-gray-700 text-[11px]">Document Ref / No:</div>
                 <div className="font-bold font-mono text-black text-xs">
-                  {docNumberFormatted}
+                  OF/AGA/CON/060 • {docNumberFormatted}
                 </div>
               </div>
               <div className="flex divide-x-2 divide-black h-full">
@@ -783,9 +790,13 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             </div>
           </div>
 
-          {/* Motto Footer */}
-          <div className="mt-8 text-center text-xs text-blue-700 italic font-semibold">
-            Striving for building the future !
+          {/* Footer Audit Notice */}
+          <div className="mt-8 pt-4 border-t border-black/30 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={16} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Form Ref: OF/AGA/CON/060 • Issue № 1 • Official Interim Payment Certificate</div>
           </div>
         </div>
       )}

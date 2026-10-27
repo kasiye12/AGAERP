@@ -165,7 +165,7 @@ export function InstructionsClientView({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `TNT_Site_Instructions_SI01_${new Date().toISOString().split("T")[0]}.csv`);
+    link.setAttribute("download", `AGA_Site_Instructions_SI01_${new Date().toISOString().split("T")[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -181,7 +181,7 @@ export function InstructionsClientView({
               FIDIC Clause 3.3 Engine
             </span>
             <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-              Form Model SI-01 • OF/TNT/CON/048
+              Form Model SI-01 • OF/AGA/CON/048
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-1.5 tracking-tight flex items-center gap-2">

@@ -186,7 +186,7 @@ export function NewFinalPaymentModal({
 
   // Discharge & Signatories
   const [dischargeSigned, setDischargeSigned] = useState(true);
-  const [dischargeRef, setDischargeRef] = useState("DIS-TNT-2026-001");
+  const [dischargeRef, setDischargeRef] = useState("DIS-AGA-2026-001");
   const [dischargeDate, setDischargeDate] = useState(
     new Date().toISOString().split("T")[0]
   );
@@ -365,7 +365,7 @@ export function NewFinalPaymentModal({
                 </span>
               </h2>
               <p className="text-xs text-slate-500 font-mono">
-                OF/TNT/CON/072 • Draft Final Statement &amp; Contract Liquidation
+                OF/AGA/CON/072 • Draft Final Statement &amp; Contract Liquidation
               </p>
             </div>
           </div>
@@ -898,7 +898,7 @@ export function OfficialFinalPaymentPrintModal({
 
             <div className="text-right space-y-0.5 text-xs font-mono">
               <div className="font-black text-slate-950 text-sm">FORM MODEL FPC-02</div>
-              <div className="text-slate-600 font-bold">DOC REF: OF/TNT/CON/072</div>
+              <div className="text-slate-600 font-bold">DOC REF: OF/AGA/CON/072</div>
               <div className="text-[10px] text-slate-500">FIDIC CLAUSE 14.11 &amp; 14.13</div>
               <div className="text-[10px] text-emerald-700 font-bold">FINAL PAYMENT CERTIFICATE</div>
             </div>
@@ -964,7 +964,7 @@ export function OfficialFinalPaymentPrintModal({
               </div>
               <div>
                 <span className="text-slate-500 font-semibold">Contractor:</span>{" "}
-                <span className="font-bold text-slate-900">TNT Construction &amp; Trading</span>
+                <span className="font-bold text-slate-900">AGA Construction</span>
               </div>
             </div>
             <div className="pt-2 border-t border-slate-200">
@@ -1140,7 +1140,7 @@ export function OfficialFinalPaymentPrintModal({
               <strong>{Number(certificate.finalBalanceDue).toLocaleString()} ETB</strong> specified in this Final Statement represents full, final, and absolute settlement of all moneys and claims due under or in connection with the Contract. This discharge takes full legal effect upon receipt of the final balance due under this Certificate and the return of the Performance Security."
             </p>
             <div className="flex items-center justify-between text-[10px] pt-1 text-amber-900 font-mono">
-              <span>Discharge Instrument Ref: <strong>{certificate.dischargeRef || "DIS-TNT-2026-001"}</strong></span>
+              <span>Discharge Instrument Ref: <strong>{certificate.dischargeRef || "DIS-AGA-2026-001"}</strong></span>
               <span>Executed Date: <strong>{formatDeterministicDate(certificate.dischargeDate || certificate.certificationDate)}</strong></span>
             </div>
           </div>
@@ -1199,6 +1199,10 @@ export function OfficialFinalPaymentPrintModal({
               <div>TAMPER-EVIDENT CRYPTOGRAPHIC SEAL • SHA-256 VALIDATED</div>
               <div>HASH: <span className="font-bold text-slate-700">{certificate.securityHash?.slice(0, 32) || "SEC-VALID"}...</span></div>
               <div>VERIFICATION PORTAL: <strong>/verify?ref={certificate.certificateNo}</strong></div>
+              <div className="flex items-center gap-2 pt-1 font-sans">
+                <CompanyLogo size={14} className="rounded-full shadow-xs" />
+                <span>Powered by AGA ERP • Specialized Construction ERP</span>
+              </div>
             </div>
 
             <DocumentSecuritySeal
@@ -1454,7 +1458,7 @@ export function ViewFinalPaymentModal({
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-mono mt-0.5">
-                Ref: {certificate.certificateNo} • Doc Code: {certificate.docRef || "OF/TNT/CON/072"} • FIDIC Cl. 14.13
+                Ref: {certificate.certificateNo} • Doc Code: {certificate.docRef || "OF/AGA/CON/072"} • FIDIC Cl. 14.13
               </p>
             </div>
           </div>
@@ -1644,7 +1648,7 @@ export function ViewFinalPaymentModal({
               <div>
                 <span className="text-slate-500 block">Discharge Reference:</span>
                 <span className="font-semibold font-mono text-slate-900 dark:text-white">
-                  {certificate.dischargeRef || "DOD/TNT/FINAL-RELEASE"}
+                  {certificate.dischargeRef || "DOD/AGA/FINAL-RELEASE"}
                 </span>
               </div>
             </div>

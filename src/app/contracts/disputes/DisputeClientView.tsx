@@ -183,7 +183,7 @@ export function DisputeClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Dispute_Adjudications_DAB01_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Dispute_Adjudications_DAB01_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -221,7 +221,7 @@ export function DisputeClientView({
               </span>
               <div>
                 <span className="text-[11px] font-mono tracking-wider text-amber-400 font-bold uppercase">
-                  FIDIC 1999 CLAUSES 20.2 – 20.8 • FORM MODEL DAB-01 (OF/TNT/CON/073)
+                  FIDIC 1999 CLAUSES 20.2 – 20.8 • FORM MODEL DAB-01 (OF/AGA/CON/073)
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                   Dispute Adjudication Board (DAB) & Arbitration Engine

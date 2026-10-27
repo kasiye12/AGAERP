@@ -199,7 +199,7 @@ export async function issueRetentionReleaseCertificate(formData: {
       const cert = await tx.retentionReleaseCertificate.create({
         data: {
           releaseCertNo,
-          docRef: "OF/TNT/CON/054",
+          docRef: "OF/AGA/CON/054",
           retentionAccountId: formData.retentionAccountId,
           releaseType: formData.releaseType,
           releaseDate: new Date(),

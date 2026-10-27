@@ -113,7 +113,7 @@ export async function createTakingOverCertificate(
       data: {
         certificateNo,
         formCode: "MODEL TOC-01",
-        docRef: "OF/TNT/CON/070",
+        docRef: "OF/AGA/CON/070",
         takingOverScope,
         scopeDescription,
         sectionChainage: sectionChainage || null,

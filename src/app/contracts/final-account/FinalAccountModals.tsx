@@ -91,7 +91,7 @@ export function NewFinalAccountModal({
 
   const [takingOverDate, setTakingOverDate] = useState("");
   const [defectLiabilityEndDate, setDefectLiabilityEndDate] = useState("");
-  const [dischargeDeedRef, setDischargeDeedRef] = useState("DCD/TNT/2026/0101");
+  const [dischargeDeedRef, setDischargeDeedRef] = useState("DCD/AGA/2026/0101");
   const [status, setStatus] = useState("APPROVED");
 
   const [loading, setLoading] = useState(false);
@@ -455,7 +455,7 @@ export function NewFinalAccountModal({
                 type="text"
                 value={dischargeDeedRef}
                 onChange={(e) => setDischargeDeedRef(e.target.value)}
-                placeholder="e.g. DCD/TNT/2026/0101"
+                placeholder="e.g. DCD/AGA/2026/0101"
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-mono"
               />
             </div>
@@ -623,7 +623,7 @@ export function OfficialFinalAccountPrintModal({
             {/* Col 3: Metadata Box */}
             <div className="w-44 sm:w-52 border-l-2 border-black p-2.5 flex flex-col justify-center text-[11px] space-y-1 shrink-0 font-medium bg-gray-50/50">
               <div><strong>Form No:</strong> FORM OF-061</div>
-              <div><strong>Doc. Ref:</strong> OF/TNT/CON/061</div>
+              <div><strong>Doc. Ref:</strong> OF/AGA/CON/061</div>
               <div><strong>FPC No:</strong> <span className="font-bold text-blue-700">{fpc.fpcNumber}</span></div>
               <div><strong>Issue No:</strong> 02 • 2026</div>
               <div><strong>Date:</strong> {formatDeterministicDate(fpc.settlementDate || new Date())}</div>
@@ -641,7 +641,7 @@ export function OfficialFinalAccountPrintModal({
               <div className="p-2.5">
                 <span className="text-gray-600 block text-[10px] uppercase font-bold">Project Site & Location:</span>
                 <span className="font-bold text-sm text-black">{fpc.project?.name}</span>
-                <span className="text-gray-600 block text-[11px] font-medium">Project Code: {fpc.project?.code || "TNT-PRJ"}</span>
+                <span className="text-gray-600 block text-[11px] font-medium">Project Code: {fpc.project?.code || "AGA-PRJ"}</span>
               </div>
             </div>
 
@@ -772,10 +772,10 @@ export function OfficialFinalAccountPrintModal({
               <span>Discharge & Full Settlement Deed (FIDIC Subcontract Clause 14.12 / FPPA Standard)</span>
             </div>
             <p className="text-gray-800 leading-relaxed text-justify">
-              The Subcontractor hereby confirms and covenants that the above Final Payment Certificate represents the final, complete, and conclusive settlement of all claims, sums, compensations, and accounts whatsoever arising out of or in connection with the Subcontract Agreement. Upon receipt of the Net Final Certified Sum, the Subcontractor irrevocably discharges the Main Contractor (TNT Construction & Trading) from all further obligations and liabilities. The Subcontractor warrants that all defects notified have been completed, as-built records submitted, and site cleared in compliance with the Taking-Over Certificate.
+              The Subcontractor hereby confirms and covenants that the above Final Payment Certificate represents the final, complete, and conclusive settlement of all claims, sums, compensations, and accounts whatsoever arising out of or in connection with the Subcontract Agreement. Upon receipt of the Net Final Certified Sum, the Subcontractor irrevocably discharges the Main Contractor from all further obligations and liabilities. The Subcontractor warrants that all defects notified have been completed, as-built records submitted, and site cleared in compliance with the Taking-Over Certificate.
             </p>
             <div className="flex items-center justify-between text-[10px] text-gray-600 font-mono pt-1 border-t border-gray-300">
-              <span>Discharge Deed Ref: <strong>{fpc.dischargeDeedRef || "DCD/TNT/2026/0042"}</strong></span>
+              <span>Discharge Deed Ref: <strong>{fpc.dischargeDeedRef || "DCD/AGA/2026/0042"}</strong></span>
               <span>Taking-Over: {fpc.takingOverDate ? formatDeterministicDate(fpc.takingOverDate) : "Completed"} • DLP End: {fpc.defectLiabilityEndDate ? formatDeterministicDate(fpc.defectLiabilityEndDate) : "Expired"}</span>
             </div>
           </div>
@@ -841,7 +841,7 @@ export function OfficialFinalAccountPrintModal({
                     <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="2.5" />
                     <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="3,2" />
                     <text x="50" y="24" textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="currentColor">
-                      ★ TNT CONSTRUCTION ★
+                      ★ AGA CONSTRUCTION ★
                     </text>
                     <text x="50" y="52" textAnchor="middle" fontSize="8" fontWeight="extrabold" fill="currentColor">
                       FIDIC CL. 14.13
@@ -862,6 +862,15 @@ export function OfficialFinalAccountPrintModal({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Footer Audit Notice */}
+          <div className="border-t border-black/40 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={16} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Form Ref: OF/AGA/CON/061 • Issue № 02 • Subcontractor Final Account &amp; FPC</div>
           </div>
         </div>
       </div>
@@ -1006,7 +1015,7 @@ export function ViewFinalAccountModal({
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-mono mt-0.5">
-                FPC Ref: {fpc.fpcNumber} • Doc: {fpc.docRef || "OF/TNT/CON/061"} • Issue: {fpc.issueNo || "02 • 2026"}
+                FPC Ref: {fpc.fpcNumber} • Doc: {fpc.docRef || "OF/AGA/CON/061"} • Issue: {fpc.issueNo || "02 • 2026"}
               </p>
             </div>
           </div>

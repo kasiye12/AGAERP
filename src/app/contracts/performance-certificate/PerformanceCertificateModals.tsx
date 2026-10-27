@@ -169,7 +169,7 @@ export function NewPerformanceCertificateModal({
 
   // Statements
   const [engineerStatement, setEngineerStatement] = useState(
-    "Pursuant to FIDIC Conditions of Contract for Construction (1999 Red Book) Clause 11.9, the Supervising Consultant hereby certifies that the Contractor, TNT Construction & Trading, has satisfactorily completed all construction, remedial works, and maintenance obligations under the Contract across the 365-day Defects Notification Period. The remaining 50% Retention Money is hereby approved for final disbursement, and the Performance Security is authorized for unconditional release."
+    "Pursuant to FIDIC Conditions of Contract for Construction (1999 Red Book) Clause 11.9, the Supervising Consultant hereby certifies that the Contractor has satisfactorily completed all construction, remedial works, and maintenance obligations under the Contract across the 365-day Defects Notification Period. The remaining 50% Retention Money is hereby approved for final disbursement, and the Performance Security is authorized for unconditional release."
   );
   const [remedialWorksSummary, setRemedialWorksSummary] = useState(
     "All cross-girder bearing seal replacements, expansion joint drainage flushing, and approach embankment stone pitching repairs identified during the DNP have been executed to standard and verified by the Engineer."
@@ -265,7 +265,7 @@ export function NewPerformanceCertificateModal({
             </div>
             <div>
               <span className="text-[11px] font-mono tracking-widest text-emerald-300 font-bold uppercase block">
-                FIDIC CLAUSE 11.9 • FORM MODEL FPC-01 (OF/TNT/CON/071)
+                FIDIC CLAUSE 11.9 • FORM MODEL FPC-01 (OF/AGA/CON/071)
               </span>
               <h2 className="text-xl font-bold">Issue Final Performance Certificate</h2>
               <p className="text-xs text-blue-100/70 mt-0.5">
@@ -586,7 +586,7 @@ export function NewPerformanceCertificateModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  1. Contractor Representative (TNT Construction)
+                  1. Contractor Representative (Main Contractor)
                 </label>
                 <input
                   type="text"
@@ -781,7 +781,7 @@ export function OfficialPerformanceCertificatePrintModal({
               </div>
               <div>
                 <span className="text-slate-500 block text-[10px] uppercase font-bold">Contractor:</span>
-                <span className="font-bold text-slate-900">TNT Construction & Trading</span>
+                <span className="font-bold text-slate-900">AGA Construction</span>
               </div>
             </div>
 
@@ -822,7 +822,7 @@ export function OfficialPerformanceCertificatePrintModal({
               Supervising Consultant Engineer's Official Certification (FIDIC Clause 11.9)
             </div>
             <p className="text-emerald-950 font-medium leading-relaxed italic">
-              "{certificate.engineerStatement || "Pursuant to FIDIC Conditions of Contract (1999 Red Book) Clause 11.9, the Supervising Consultant hereby certifies that the Contractor, TNT Construction & Trading, has satisfactorily completed all construction, remedial works, and maintenance obligations under the Contract across the 365-day Defects Notification Period to the Engineer's full satisfaction."}"
+              "{certificate.engineerStatement || "Pursuant to FIDIC Conditions of Contract (1999 Red Book) Clause 11.9, the Supervising Consultant hereby certifies that the Contractor has satisfactorily completed all construction, remedial works, and maintenance obligations under the Contract across the 365-day Defects Notification Period to the Engineer's full satisfaction."}"
             </p>
             {certificate.remedialWorksSummary && (
               <p className="text-emerald-900 text-[11px] pt-1 border-t border-emerald-200/80">
@@ -926,7 +926,7 @@ export function OfficialPerformanceCertificatePrintModal({
               <div className="border border-slate-300 rounded-lg p-2.5 space-y-1.5 flex flex-col justify-between">
                 <div>
                   <span className="font-bold text-slate-800 block uppercase">1. Contractor Representative</span>
-                  <span className="text-slate-500 text-[9px] block">TNT Construction & Trading</span>
+                  <span className="text-slate-500 text-[9px] block">AGA Construction</span>
                 </div>
                 <div className="h-10 border-b border-dashed border-slate-300 flex items-center justify-center italic text-slate-400 font-serif">
                   Signed & Sealed
@@ -990,6 +990,10 @@ export function OfficialPerformanceCertificatePrintModal({
               <div>TAMPER-EVIDENT CRYPTOGRAPHIC SEAL • SHA-256 VALIDATED</div>
               <div>HASH: <span className="font-bold text-slate-700">{certificate.securityHash?.slice(0, 32) || "SEC-VALID"}...</span></div>
               <div>VERIFICATION PORTAL: <strong>/verify?ref={certificate.certificateNo}</strong></div>
+              <div className="flex items-center gap-2 pt-1 font-sans">
+                <CompanyLogo size={14} className="rounded-full shadow-xs" />
+                <span>Powered by AGA ERP • Specialized Construction ERP</span>
+              </div>
             </div>
 
             <DocumentSecuritySeal
@@ -1098,7 +1102,7 @@ export function UpdatePerformanceStatusModal({
               rows={2}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
-              placeholder="e.g. Performance bond returned to TNT Commercial Director on..."
+              placeholder="e.g. Performance bond returned to Commercial Director on..."
               className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg text-gray-900 dark:text-white"
             />
           </div>
@@ -1238,7 +1242,7 @@ export function ViewPerformanceCertificateModal({
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-mono mt-0.5">
-                Ref: {certificate.certificateNo} • Doc Code: {certificate.docRef || "OF/TNT/CON/071"} • FIDIC Cl. 11.9
+                Ref: {certificate.certificateNo} • Doc Code: {certificate.docRef || "OF/AGA/CON/071"} • FIDIC Cl. 11.9
               </p>
             </div>
           </div>

@@ -115,8 +115,8 @@ export function FinalAccountClientView({
   // -----------------------------------------------------------
   function handleExportCsv() {
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "TNT CONSTRUCTION & TRADING - SUBCONTRACTOR FINAL ACCOUNTS & FPC (FORM OF-061)\r\n";
-    csvContent += `Generated: ${new Date().toISOString()} | Ref: OF/TNT/CON/061\r\n\r\n`;
+    csvContent += "AGA ERP - SUBCONTRACTOR FINAL ACCOUNTS & FPC (FORM OF-061)\r\n";
+    csvContent += `Generated: ${new Date().toISOString()} | Ref: OF/AGA/CON/061\r\n\r\n`;
     csvContent += "FPC Ref,Subcontractor,Trade,Project,Title,Original Sum (ETB),Approved VOs (ETB),Final Contract Value (ETB),Previous IPCs Paid (ETB),Retention Released (ETB),Contra-Charges (ETB),VAT 15% (ETB),WHT 2% (ETB),Net Final Payable (ETB),Status,Discharge Deed Ref\r\n";
 
     finalAccounts.forEach((f) => {
@@ -146,7 +146,7 @@ export function FinalAccountClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Subcontractor_Final_Accounts_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Subcontractor_Final_Accounts_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -161,7 +161,7 @@ export function FinalAccountClientView({
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
               <span className="px-3 py-1 bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-xs font-bold rounded-lg tracking-wider border border-emerald-200 dark:border-emerald-800">
-                FORM OF-061 • OF/TNT/CON/061
+                FORM OF-061 • OF/AGA/CON/061
               </span>
               <span className="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-medium rounded-md">
                 FIDIC Subcontract 2011 Cl. 14.11 / 14.13 • MoWUD
@@ -632,7 +632,7 @@ export function FinalAccountClientView({
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                   <span className="text-slate-500">Discharge Deed Ref:</span>
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    {f.dischargeDeedRef || "DCD/TNT/2026/0042"}
+                    {f.dischargeDeedRef || "DCD/AGA/2026/0042"}
                   </span>
                 </div>
               </div>

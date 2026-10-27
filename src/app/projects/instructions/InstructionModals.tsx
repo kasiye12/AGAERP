@@ -87,12 +87,12 @@ export function OfficialSiteInstructionPrintModal({
 
         {/* Printable Official Sheet Document */}
         <div className="mt-4 print:mt-0 font-sans text-slate-900 dark:text-slate-100 print:text-black">
-          {/* 3-Column Standard TNT ISO Bounded Header */}
+          {/* 3-Column Standard ISO Bounded Header */}
           <div className="border-2 border-slate-900 dark:border-slate-700 print:border-black grid grid-cols-12 text-center items-center">
             <div className="col-span-3 p-3 flex flex-col items-center justify-center border-r-2 border-slate-900 dark:border-slate-700 print:border-black">
               <CompanyLogo size={64} />
               <span className="text-[10px] font-bold tracking-wider uppercase mt-1 text-slate-600 dark:text-slate-400 print:text-black">
-                TNT Construction
+                Main Contractor
               </span>
             </div>
 
@@ -113,7 +113,7 @@ export function OfficialSiteInstructionPrintModal({
 
             <div className="col-span-3 p-3 text-left text-[11px] font-mono space-y-1">
               <div>
-                <span className="font-bold">Doc No:</span> {instruction.docRef || "OF/TNT/CON/048"}
+                <span className="font-bold">Doc No:</span> {instruction.docRef || "OF/AGA/CON/048"}
               </div>
               <div>
                 <span className="font-bold">Form Code:</span> {instruction.formCode || "MODEL SI-01"}
@@ -174,7 +174,7 @@ export function OfficialSiteInstructionPrintModal({
               <div className="p-2.5">
                 <span className="font-bold text-slate-500 uppercase text-[10px] block">Main Contractor:</span>
                 <span className="font-semibold text-slate-900 dark:text-white print:text-black">
-                  TNT Construction & Trading (GC-1)
+                  AGA Construction (GC-1)
                 </span>
               </div>
             </div>
@@ -339,7 +339,7 @@ export function OfficialSiteInstructionPrintModal({
                   <p className="font-semibold text-slate-900 dark:text-white print:text-black mt-1">
                     {instruction.contractorRepresentative}
                   </p>
-                  <p className="text-[10px] text-slate-500">TNT Site Project Manager</p>
+                  <p className="text-[10px] text-slate-500">Site Project Manager</p>
                 </div>
                 <div className="pt-2 border-t border-slate-300 dark:border-slate-700 print:border-black">
                   <span className="text-[10px] text-slate-400 block">Signature & Date:</span>
@@ -354,7 +354,7 @@ export function OfficialSiteInstructionPrintModal({
                 <div>
                   <span className="font-bold block uppercase text-[10px] text-slate-500">3. Technical / QA Verification</span>
                   <p className="font-semibold text-slate-900 dark:text-white print:text-black mt-1">
-                    {instruction.qaQcInspector || "TNT QA/QC Manager"}
+                    {instruction.qaQcInspector || "Lead QA/QC Manager"}
                   </p>
                   <p className="text-[10px] text-slate-500">Quality Compliance</p>
                 </div>
@@ -392,9 +392,15 @@ export function OfficialSiteInstructionPrintModal({
                 </span>
               </div>
             </div>
-            <div className="text-right font-mono">
-              <span>Universal Verification: </span>
-              <span className="font-bold text-blue-600 print:text-black">/verify?ref={instruction.instructionNo}</span>
+            <div className="text-right font-mono space-y-1">
+              <div>
+                <span>Universal Verification: </span>
+                <span className="font-bold text-blue-600 print:text-black">/verify?ref={instruction.instructionNo}</span>
+              </div>
+              <div className="flex items-center justify-end gap-2 font-sans text-slate-500">
+                <CompanyLogo size={14} className="rounded-full shadow-xs" />
+                <span>Powered by AGA ERP • Specialized Construction ERP</span>
+              </div>
             </div>
           </div>
         </div>
@@ -444,7 +450,7 @@ export function NewSiteInstructionModal({
                 Issue Engineer's Site Instruction (SI-01)
               </h2>
               <p className="text-xs text-slate-500">
-                FIDIC Clause 3.3 • Form Model SI-01 (OF/TNT/CON/048)
+                FIDIC Clause 3.3 • Form Model SI-01 (OF/AGA/CON/048)
               </p>
             </div>
           </div>
@@ -976,7 +982,7 @@ export function EditSiteInstructionModal({
                 Edit Site Instruction ({instruction.instructionNo})
               </h2>
               <p className="text-xs text-slate-500">
-                FIDIC Clause 3.3 • Form Model SI-01 (OF/TNT/CON/048)
+                FIDIC Clause 3.3 • Form Model SI-01 (OF/AGA/CON/048)
               </p>
             </div>
           </div>

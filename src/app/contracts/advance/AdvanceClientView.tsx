@@ -148,7 +148,7 @@ export function AdvanceClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Subcontractor_Advance_Amortization_Ledger_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Subcontractor_Advance_Amortization_Ledger_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -542,7 +542,7 @@ export function AdvanceClientView({
                         <div className="text-[10px] text-slate-500">
                           {formatDeterministicDate(rec.recoveryDate)}
                         </div>
-                        <div className="text-[9px] font-mono text-slate-400">OF/TNT/CON/055</div>
+                        <div className="text-[9px] font-mono text-slate-400">OF/AGA/CON/055</div>
                       </td>
                       <td className="p-3.5">
                         <div className="font-bold text-slate-900">{rec.advanceAccount?.subContractor?.name}</div>
@@ -792,13 +792,13 @@ export function AdvanceClientView({
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
                   <span>
-                    <strong>Proportional Bond Reductions:</strong> Under FIDIC Clause 14.2 second paragraph, the guarantee value is progressively reduced by the cumulative amount amortized, as officially certified by TNT Lead QS and Resident Engineer on Form OF-055.
+                    <strong>Proportional Bond Reductions:</strong> Under FIDIC Clause 14.2 second paragraph, the guarantee value is progressively reduced by the cumulative amount amortized, as officially certified by Lead QS and Resident Engineer on Form OF-055.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
                   <span>
-                    <strong>Commercial Bank Lien Releases:</strong> Issuing banks (CBE, Awash, Dashen) accept TNT's signed Form OF-055 certificate to release locked collateral and reduce bank guarantee commission fees for the subcontractor.
+                    <strong>Commercial Bank Lien Releases:</strong> Issuing banks (CBE, Awash, Dashen) accept the signed Form OF-055 certificate to release locked collateral and reduce bank guarantee commission fees for the subcontractor.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">

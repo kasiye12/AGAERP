@@ -184,7 +184,7 @@ export function FinalPaymentClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Final_Payment_Certificates_FPC02_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Final_Payment_Certificates_FPC02_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -219,7 +219,7 @@ export function FinalPaymentClientView({
               </span>
               <div>
                 <span className="text-[11px] font-mono tracking-wider text-emerald-400 font-bold uppercase">
-                  FIDIC 1999 CLAUSES 14.11, 14.12, 14.13 • FORM MODEL FPC-02 (OF/TNT/CON/072)
+                  FIDIC 1999 CLAUSES 14.11, 14.12, 14.13 • FORM MODEL FPC-02 (OF/AGA/CON/072)
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                   Draft Final Statement & Final Payment Certificate Engine
@@ -893,7 +893,7 @@ export function FinalPaymentClientView({
                   Ethiopian Public Procurement & Property Authority (PPA) / ERA Compliance Note:
                 </span>
                 <p>
-                  Form Model FPC-02 (`OF/TNT/CON/072`) is the mandatory closeout instrument for public civil works contracts in Ethiopia. All final payments require dual sign-off from the Supervising Consultant and the Employer Representative, backed by SHA-256 cryptographic security verification before financial disbursement in the General Ledger.
+                  Form Model FPC-02 (`OF/AGA/CON/072`) is the mandatory closeout instrument for public civil works contracts in Ethiopia. All final payments require dual sign-off from the Supervising Consultant and the Employer Representative, backed by SHA-256 cryptographic security verification before financial disbursement in the General Ledger.
                 </p>
               </div>
             </div>

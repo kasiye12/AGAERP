@@ -152,7 +152,7 @@ export async function recordAmortizationRecovery(formData: {
       const recovery = await tx.advanceAmortizationRecovery.create({
         data: {
           recoveryRef,
-          docRef: "OF/TNT/CON/055",
+          docRef: "OF/AGA/CON/055",
           advanceAccountId: formData.advanceAccountId,
           ipcReference: formData.ipcReference,
           ipcGrossCertified: formData.ipcGrossCertified,

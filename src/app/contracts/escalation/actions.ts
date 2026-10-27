@@ -149,7 +149,7 @@ export async function createPriceAdjustmentCertificate(formData: FormData) {
       data: {
         certificateNo,
         formCode: "MODEL PA-01",
-        docRef: "OF/TNT/CON/068",
+        docRef: "OF/AGA/CON/068",
         ipcRef,
         billingMonth,
         billingMonthEth: billingMonthEth || null,

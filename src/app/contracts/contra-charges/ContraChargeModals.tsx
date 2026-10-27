@@ -50,14 +50,14 @@ export const CONTRA_CATEGORY_META: Record<
     amharic: "የከባድ ማሽነሪ ኪራይ ማካካሻ",
     icon: Wrench,
     color: "bg-amber-50 text-amber-800 border-amber-200",
-    desc: "TNT plant, excavators, cranes, or dump trucks hired to subcontractor by hour/day.",
+    desc: "Plant, excavators, cranes, or dump trucks hired to subcontractor by hour/day.",
   },
   FUEL_DISPENSE: {
     label: "Fuel & Diesel Dispense (OF-033)",
     amharic: "የነዳጅ ወጪ ማካካሻ",
     icon: Fuel,
     color: "bg-purple-50 text-purple-800 border-purple-200",
-    desc: "Petroleum fuels dispensed from TNT tankers/bowsers for subcontractor fleet.",
+    desc: "Petroleum fuels dispensed from company tankers/bowsers for subcontractor fleet.",
   },
   DEFECT_RECTIFICATION: {
     label: "Remedial Works & Defect Rectification",
@@ -78,7 +78,7 @@ export const CONTRA_CATEGORY_META: Record<
     amharic: "የሰው ኃይል ድጋፍ ማካካሻ",
     icon: Building2,
     color: "bg-teal-50 text-teal-800 border-teal-200",
-    desc: "TNT site personnel, surveyors, or riggers deployed to assist subcontractor crew.",
+    desc: "Site personnel, surveyors, or riggers deployed to assist subcontractor crew.",
   },
   OTHER: {
     label: "General Commercial Debit",
@@ -741,7 +741,7 @@ export function OfficialContraChargePrintModal({
               </div>
             </div>
             <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5">
-              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/TNT/CON/056</div>
+              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/AGA/CON/056</div>
               <div className="text-xs font-mono font-black text-amber-900">{charge.chargeRef}</div>
               <div className="text-[10px] text-slate-500">
                 Date: {formatDeterministicDate(charge.chargeDate)}
@@ -897,7 +897,7 @@ export function OfficialContraChargePrintModal({
                 <path id="curveSealCcTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealCcTop" startOffset="50%" textAnchor="middle">
-                    ★ TNT CONSTRUCTION & TRADING ★
+                    ★ AGA CONSTRUCTION ★
                   </textPath>
                 </text>
                 <path id="curveSealCcBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />
@@ -919,7 +919,7 @@ export function OfficialContraChargePrintModal({
               <div className="text-[10px] text-slate-500 space-y-0.5">
                 <div className="font-bold text-slate-700">Digital Commercial Seal</div>
                 <div>Hash: SHA-256 Audit Pass</div>
-                <div>Form: OF/TNT/CON/056</div>
+                <div>Form: OF/AGA/CON/056</div>
               </div>
             </div>
 
@@ -946,6 +946,15 @@ export function OfficialContraChargePrintModal({
                 <div className="text-[9px] text-emerald-600 uppercase font-bold">Finance Director</div>
               </div>
             </div>
+          </div>
+
+          {/* Footer Audit Notice */}
+          <div className="border-t border-black/30 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={14} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Form Ref: OF/AGA/CON/056 • Issue № 01 • Subcontractor Contra-Charge Debit Note</div>
           </div>
         </div>
       </div>
@@ -985,7 +994,7 @@ export function ViewContraChargeModal({
                   {charge.chargeRef}
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/10 text-amber-100 border border-white/20">
-                  {charge.docRef || "OF/TNT/CON/056"}
+                  {charge.docRef || "OF/AGA/CON/056"}
                 </span>
               </div>
               <p className="text-xs text-slate-300">
@@ -1177,7 +1186,7 @@ export function ViewContraChargeModal({
               <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
                 <div className="text-[10px] text-slate-400 uppercase">Commercial QS (Issuer)</div>
                 <div className="font-bold text-slate-800 dark:text-slate-200 mt-1 truncate">
-                  {charge.issuedBy || "TNT Commercial QS"}
+                  {charge.issuedBy || "Commercial QS"}
                 </div>
               </div>
               <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
@@ -1199,7 +1208,7 @@ export function ViewContraChargeModal({
         {/* Footer */}
         <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="text-[11px] text-slate-500">
-            Official TNT Construction & Trading Record
+            Official AGA ERP Record
           </div>
           <div className="flex items-center gap-2">
             {onPrint && (

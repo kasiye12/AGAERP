@@ -159,7 +159,7 @@ export function PenaltyClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_ERP_Liquidated_Damages_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_ERP_Liquidated_Damages_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();

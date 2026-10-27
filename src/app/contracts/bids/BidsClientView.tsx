@@ -162,7 +162,7 @@ export function BidsClientView({
     const link = document.createElement("a");
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_TENDER_BIDS_${today}.csv`);
+    link.setAttribute("download", `AGA_TENDER_BIDS_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

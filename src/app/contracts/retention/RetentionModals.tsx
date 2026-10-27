@@ -944,7 +944,7 @@ export function OfficialRetentionReleasePrintModal({
               </div>
             </div>
             <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5">
-              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/TNT/CON/054</div>
+              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/AGA/CON/054</div>
               <div className="text-xs font-mono font-black text-amber-900">{certificate.releaseCertNo}</div>
               <div className="text-[10px] text-slate-500">
                 Date: {formatDeterministicDate(certificate.releaseDate)}
@@ -1092,7 +1092,7 @@ export function OfficialRetentionReleasePrintModal({
                 <path id="curveSealRetTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealRetTop" startOffset="50%" textAnchor="middle">
-                    ★ TNT CONSTRUCTION & TRADING ★
+                    ★ AGA CONSTRUCTION ★
                   </textPath>
                 </text>
                 <path id="curveSealRetBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />
@@ -1114,7 +1114,7 @@ export function OfficialRetentionReleasePrintModal({
               <div className="text-[10px] text-slate-500 space-y-0.5">
                 <div className="font-bold text-slate-700">Digital Commercial Seal</div>
                 <div>Hash: SHA-256 Audit Pass</div>
-                <div>Ref: OF/TNT/CON/054</div>
+                <div>Ref: OF/AGA/CON/054</div>
               </div>
             </div>
 
@@ -1137,6 +1137,15 @@ export function OfficialRetentionReleasePrintModal({
                 <div className="text-[9px] text-emerald-600 uppercase font-bold">General Manager</div>
               </div>
             </div>
+          </div>
+
+          {/* Footer Audit Notice */}
+          <div className="border-t border-black/30 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={14} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Form Ref: OF/AGA/CON/054 • Issue № 01 • Subcontractor Retention Release Voucher</div>
           </div>
         </div>
       </div>

@@ -117,7 +117,7 @@ export async function createFinalPaymentCertificate(formData: FormData) {
       data: {
         certificateNo,
         formCode: "MODEL FPC-02",
-        docRef: "OF/TNT/CON/072",
+        docRef: "OF/AGA/CON/072",
         statementRef: statementRef || null,
         submissionDate: new Date(submissionDate),
         certificationDate: new Date(certificationDate),

@@ -134,7 +134,7 @@ export async function createDisputeAdjudication(formData: FormData) {
       data: {
         disputeNo,
         formCode: "MODEL DAB-01",
-        docRef: "OF/TNT/CON/073",
+        docRef: "OF/AGA/CON/073",
         issueNo: "01 • 2026",
         title,
         disputeType,

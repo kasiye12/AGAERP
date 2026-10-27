@@ -844,7 +844,7 @@ export function OfficialDelayNoticePrintModal({
               </div>
               <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5 text-xs font-mono">
                 <div className="font-bold text-slate-900">FORM OF-058</div>
-                <div className="text-slate-600">DOC: OF/TNT/CON/058</div>
+                <div className="text-slate-600">DOC: OF/AGA/CON/058</div>
                 <div className="text-slate-600">ISSUE: 02 • 2026</div>
                 <div className="px-2 py-0.5 bg-rose-100 text-rose-800 rounded font-bold uppercase inline-block mt-1">
                   FIDIC SUBCONTRACT 2011 CL. 8.7
@@ -1010,7 +1010,7 @@ export function OfficialDelayNoticePrintModal({
                 />
                 <text className="text-[7.5px] font-black tracking-widest uppercase" fill="currentColor">
                   <textPath href="#ldStampPath" startOffset="3%">
-                    ★ TNT CONSTRUCTION &amp; TRADING ★ LIQUIDATED DAMAGES
+                    ★ AGA CONSTRUCTION ★ LIQUIDATED DAMAGES
                   </textPath>
                 </text>
                 <text x="70" y="65" textAnchor="middle" className="text-[7px] font-bold" fill="currentColor">
@@ -1058,6 +1058,15 @@ export function OfficialDelayNoticePrintModal({
               <div className="text-[10px] text-slate-500">Received &amp; Acknowledged</div>
             </div>
           </div>
+
+          {/* Footer Audit Notice */}
+          <div className="border-t border-black/30 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">
+            <div className="flex items-center gap-2">
+              <CompanyLogo size={14} className="rounded-full shadow-xs" />
+              <span>Powered by AGA ERP • Specialized Construction ERP</span>
+            </div>
+            <div>Form Ref: OF/AGA/CON/058 • Issue № 02 • Delay Penalty &amp; Liquidated Damages Certificate</div>
+          </div>
         </div>
       </div>
     </div>
@@ -1102,7 +1111,7 @@ export function ViewPenaltyModal({
                   {penalty.penaltyRef}
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/10 text-rose-100 border border-white/20">
-                  {penalty.formCode || "OF/TNT/CON/058"}
+                  {penalty.formCode || "OF/AGA/CON/058"}
                 </span>
               </div>
               <p className="text-xs text-slate-300">
@@ -1347,7 +1356,7 @@ export function ViewPenaltyModal({
         {/* Footer */}
         <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="text-[11px] text-slate-500">
-            Official TNT Delay Notice • FIDIC Cl. 8.7
+            Official AGA ERP Delay Notice • FIDIC Cl. 8.7
           </div>
           <div className="flex items-center gap-2">
             {onPrint && (
