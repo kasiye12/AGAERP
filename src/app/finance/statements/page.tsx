@@ -179,7 +179,7 @@ export default async function FinancialStatementsPage({
               <div className="flex items-center gap-2">
                 <Building2 className="w-8 h-8 text-blue-600 print:text-black" />
                 <span className="text-2xl font-black tracking-tight text-gray-900 dark:text-white print:text-black">
-                  TNT CONSTRUCTION & TRADING
+                  GENERAL CONTRACTOR ENTERPRISE
                 </span>
               </div>
               <p className="text-xs text-gray-600 dark:text-gray-400 print:text-gray-600 font-medium tracking-wide mt-1">
@@ -733,6 +733,11 @@ export default async function FinancialStatementsPage({
             <p className="font-bold text-gray-900 dark:text-white print:text-black mt-1.5">Managing Director</p>
             <p className="text-[10px] text-gray-500 dark:text-gray-400 print:text-gray-600">Board Authorization</p>
           </div>
+        </div>
+
+        {/* Platform Footer */}
+        <div className="pt-4 text-center text-[10px] text-gray-500">
+          Powered by AGA ERP • Specialized Construction ERP • Compliant with Accounting &amp; Auditing Board of Ethiopia (AABE)
         </div>
       </div>
     </div>

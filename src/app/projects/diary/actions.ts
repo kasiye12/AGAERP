@@ -24,10 +24,10 @@ export async function getNextDiarySequence(): Promise<string> {
   try {
     const count = await prisma.siteDailyDiary.count();
     const nextSeq = (count + 1).toString().padStart(4, "0");
-    return `OF-028/TNT/2026/${nextSeq}`;
+    return `OF-028/AGA/2026/${nextSeq}`;
   } catch {
     const rand = Math.floor(100 + Math.random() * 900);
-    return `OF-028/TNT/2026/${rand}`;
+    return `OF-028/AGA/2026/${rand}`;
   }
 }
 
@@ -99,7 +99,7 @@ export async function createSiteDailyDiary(payload: CreateSiteDiaryPayload) {
     const diary = await prisma.siteDailyDiary.create({
       data: {
         diaryNumber,
-        docRef: "OF/TNT/ENG/028",
+        docRef: "OF/AGA/ENG/028",
         logDate: new Date(payload.logDate || new Date()),
         projectId: payload.projectId,
         weather: payload.weather || "CLEAR_SUNNY",

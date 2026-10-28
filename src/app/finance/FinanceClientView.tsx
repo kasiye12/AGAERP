@@ -169,7 +169,7 @@ export function FinanceClientView({
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    link.setAttribute("download", `TNT_CHART_OF_ACCOUNTS_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_CHART_OF_ACCOUNTS_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -808,7 +808,7 @@ export function FinanceClientView({
               <span>30-Day Liquidity Buffer & Cash Flow Velocity</span>
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-              With <strong>24.25 Million ETB</strong> in liquid bank deposits and petty cash reserves, TNT Construction holds 
+              With <strong>24.25 Million ETB</strong> in liquid bank deposits and petty cash reserves, the enterprise holds 
               an operational liquidity runway of <strong>3.8 months</strong> against regular monthly payroll (approx. 2.1M ETB) and 
               essential municipal utilities. Cash conversion cycle is supported by prompt Interim Payment Certificate (IPC) collections 
               from federal procuring agencies (ERA, AACRA, IPDC).

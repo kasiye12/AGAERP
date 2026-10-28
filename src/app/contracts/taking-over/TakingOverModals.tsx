@@ -724,7 +724,7 @@ export function OfficialTakingOverPrintModal({
               </div>
               <div>
                 <span className="font-bold text-slate-600">Contractor:</span>{" "}
-                <span className="font-semibold text-slate-900">AGA Construction</span>
+                <span className="font-semibold text-slate-900">Main Contractor</span>
               </div>
             </div>
 
@@ -924,7 +924,7 @@ export function OfficialTakingOverPrintModal({
                   <div className="font-bold text-[10px] text-slate-900 leading-tight">
                     {certificate.contractorRepresentative}
                   </div>
-                  <div className="text-[9px] text-slate-500">AGA Construction</div>
+                  <div className="text-[9px] text-slate-500">Main Contractor</div>
                 </div>
               </div>
 

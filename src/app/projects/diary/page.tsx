@@ -4,7 +4,7 @@ import SiteDiaryClientView from "./SiteDiaryClientView";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Site Daily Diary & Works Log (Form OF-028) | TNT Construction & Trading",
+  title: "Site Daily Diary & Works Log (Form OF-028) | AGA Construction ERP",
   description:
     "Official ISO civil engineering site diary: daily weather conditions, trade workforce, heavy plant operating vs standby hours, material consumption, and consultant verification.",
 };

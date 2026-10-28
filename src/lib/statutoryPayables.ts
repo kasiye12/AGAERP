@@ -37,8 +37,8 @@ export const STATUTORY_WHT_NON_TIN_RATE = 30.0; // 30% Penalty if No Valid TIN (
 export const WHT_GOODS_THRESHOLD_ETB = 10000.0;
 export const WHT_SERVICES_THRESHOLD_ETB = 3000.0;
 
-export const WITHHOLDING_AGENT_NAME = "AGA Construction ERP";
-export const WITHHOLDING_AGENT_NAME_AM = "አጋ ኮንስትራክሽን";
+export const WITHHOLDING_AGENT_NAME = "General Contractor Enterprise";
+export const WITHHOLDING_AGENT_NAME_AM = "ጠቅላይ ኮንትራክተር";
 export const WITHHOLDING_AGENT_TIN = "0004589211";
 export const WITHHOLDING_AGENT_VAT = "2489110023";
 export const WITHHOLDING_AGENT_ADDRESS = "Bole Sub-City, Woreda 03, House No. 819/20, Addis Ababa, Ethiopia";

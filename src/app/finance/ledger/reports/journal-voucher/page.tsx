@@ -152,7 +152,7 @@ export default async function JournalVoucherReportPage({
             <div className="flex items-center gap-2">
               <span className="p-1.5 bg-blue-50 text-blue-700 rounded-md font-bold text-xs flex items-center gap-1">
                 <FileCheck className="w-3.5 h-3.5" />
-                OF/TNT/FIN/003
+                OF/AGA/FIN/003
               </span>
               <span className="text-xs font-semibold text-slate-800">
                 Official General Journal Voucher &amp; Adjustment Engine (Model JV-01)
@@ -265,15 +265,15 @@ export default async function JournalVoucherReportPage({
               >
                 {/* ISO 3-Column Bounded Header */}
                 <div className="border-2 border-black rounded-lg p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white">
-                  {/* Col 1: TNT Corporate Circular Emblem & Brand */}
+                  {/* Col 1: AGA Corporate Circular Emblem & Brand */}
                   <div className="flex items-center gap-3 w-full sm:w-auto">
                     <CompanyLogo size={64} className="border border-black rounded-full p-1" />
                     <div>
                       <div className="font-serif font-black text-xs text-slate-900 tracking-wider">
-                        ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
+                        ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
                       </div>
                       <div className="font-bold text-sm sm:text-base tracking-tight text-black uppercase font-mono">
-                        TNT CONSTRUCTION &amp; TRADING PLC
+                        GENERAL CONTRACTOR ENTERPRISE PLC
                       </div>
                       <div className="text-[9px] text-slate-600 font-mono">
                         GENERAL CONTRACTOR • GRADE 1 (GC-1)
@@ -304,7 +304,7 @@ export default async function JournalVoucherReportPage({
                         Document №:
                       </span>
                       <span className="font-mono font-extrabold text-sm text-black">
-                        OF/TNT/FIN/003
+                        OF/AGA/FIN/003
                       </span>
                     </div>
                     <div className="p-1.5 flex justify-between bg-slate-50">
@@ -381,7 +381,7 @@ export default async function JournalVoucherReportPage({
                     <div>
                       <span className="text-[10px] text-slate-500 block">Reporting Entity:</span>
                       <span className="font-semibold text-slate-900">
-                        TNT Construction &amp; Trading PLC (ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች)
+                        General Contractor Enterprise (ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ)
                       </span>
                     </div>
                     <div>
@@ -559,7 +559,7 @@ export default async function JournalVoucherReportPage({
                   {/* Circular Seal Stamp */}
                   <div className="col-span-3 flex flex-col items-center justify-center p-2">
                     <div className="w-24 h-24 rounded-full border-2 border-dashed border-blue-800 flex flex-col items-center justify-center text-center p-1 transform -rotate-3 text-blue-900 font-bold select-none">
-                      <span className="text-[7px] font-mono tracking-widest uppercase">★ TNT ENTERPRISE ★</span>
+                      <span className="text-[7px] font-mono tracking-widest uppercase">★ AGA ERP AUDIT ★</span>
                       <span className="text-[9px] font-serif font-black my-0.5 leading-tight">የሂሳብ ማስተካከያ ማረጋገጫ</span>
                       <span className="text-[7px] font-mono tracking-tighter">GENERAL LEDGER</span>
                       <span className="text-[7px] font-bold font-mono">POSTED &amp; VERIFIED</span>
@@ -633,6 +633,9 @@ export default async function JournalVoucherReportPage({
                   <span>[2] Duplicate (Blue): Internal Audit &amp; External Audit</span>
                   <span>[3] Triplicate (Yellow): Project Cost Center File</span>
                   <span>[4] Quadruplicate (Green): Book Copy</span>
+                </div>
+                <div className="pt-1 text-center text-[9px] text-slate-500">
+                  Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
                 </div>
               </div>
             );

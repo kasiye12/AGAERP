@@ -781,7 +781,7 @@ export function OfficialPerformanceCertificatePrintModal({
               </div>
               <div>
                 <span className="text-slate-500 block text-[10px] uppercase font-bold">Contractor:</span>
-                <span className="font-bold text-slate-900">AGA Construction</span>
+                <span className="font-bold text-slate-900">Main Contractor</span>
               </div>
             </div>
 
@@ -926,7 +926,7 @@ export function OfficialPerformanceCertificatePrintModal({
               <div className="border border-slate-300 rounded-lg p-2.5 space-y-1.5 flex flex-col justify-between">
                 <div>
                   <span className="font-bold text-slate-800 block uppercase">1. Contractor Representative</span>
-                  <span className="text-slate-500 text-[9px] block">AGA Construction</span>
+                  <span className="text-slate-500 text-[9px] block">Main Contractor</span>
                 </div>
                 <div className="h-10 border-b border-dashed border-slate-300 flex items-center justify-center italic text-slate-400 font-serif">
                   Signed & Sealed

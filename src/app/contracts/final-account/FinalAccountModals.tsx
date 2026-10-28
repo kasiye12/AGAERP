@@ -841,7 +841,7 @@ export function OfficialFinalAccountPrintModal({
                     <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="2.5" />
                     <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="3,2" />
                     <text x="50" y="24" textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="currentColor">
-                      ★ AGA CONSTRUCTION ★
+                      ★ GENERAL CONTRACTOR ★
                     </text>
                     <text x="50" y="52" textAnchor="middle" fontSize="8" fontWeight="extrabold" fill="currentColor">
                       FIDIC CL. 14.13

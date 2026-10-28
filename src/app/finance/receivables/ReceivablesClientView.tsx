@@ -160,8 +160,8 @@ export function ReceivablesClientView({
   // -----------------------------------------------------------
   function handleExportCsv() {
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "TNT CONSTRUCTION & TRADING - ACCOUNTS RECEIVABLE & CLIENT BILLING (MODEL CR-01)\r\n";
-    csvContent += `Generated: ${new Date().toISOString()} | Ref: OF/TNT/FIN/012\r\n\r\n`;
+    csvContent += "GENERAL CONTRACTOR ENTERPRISE - ACCOUNTS RECEIVABLE & CLIENT BILLING (MODEL CR-01)\r\n";
+    csvContent += `Generated: ${new Date().toISOString()} | Ref: OF/AGA/FIN/012\r\n\r\n`;
     csvContent += "Invoice No,Client / Employer,Contract,Project,Period,IPC Ref,Gross Valuation (ETB),Advance Rec. (ETB),Retention (ETB),VAT 15% (ETB),WHT 2% (ETB),Net Billed (ETB),Paid Amount (ETB),Balance Due (ETB),Status,Due Date\r\n";
 
     invoices.forEach((i) => {
@@ -191,7 +191,7 @@ export function ReceivablesClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Accounts_Receivable_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Accounts_Receivable_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -559,7 +559,7 @@ export function ReceivablesClientView({
                   Official Cash Receipt Vouchers Register (Model RV-01 / የገንዘብ መቀበያ ሰነድ)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Bank deposits, electronic RTGS transfers, and CPO receipts credited to TNT accounts and posted to General Ledger.
+                  Bank deposits, electronic RTGS transfers, and CPO receipts credited to company accounts and posted to General Ledger.
                 </p>
               </div>
             </div>
@@ -809,7 +809,7 @@ export function ReceivablesClientView({
               </li>
               <li className="flex items-start gap-2">
                 <span className="font-bold text-emerald-600">2.</span>
-                <span><strong>Corporate Tax Offset:</strong> The accumulated WHT credit slips are presented to MoREV at annual audit to reduce TNT&apos;s annual corporate profit tax liability.</span>
+                <span><strong>Corporate Tax Offset:</strong> The accumulated WHT credit slips are presented to MoREV at annual audit to reduce the company&apos;s annual corporate profit tax liability.</span>
               </li>
             </ul>
           </div>

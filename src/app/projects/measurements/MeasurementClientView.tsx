@@ -202,7 +202,7 @@ export function MeasurementClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Joint_Site_Measurements_TakeOff_${new Date().toISOString().split("T")[0]}.csv`
+      `AGA_Joint_Site_Measurements_TakeOff_${new Date().toISOString().split("T")[0]}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -253,7 +253,7 @@ export function MeasurementClientView({
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              FORM MODEL MS-01 • OF/TNT/CON/035
+              FORM MODEL MS-01 • OF/AGA/CON/035
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400">
               የጋራ ልኬት እና የስራ አፈፃፀም ማረጋገጫ ሰነድ

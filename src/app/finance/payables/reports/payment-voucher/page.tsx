@@ -133,7 +133,7 @@ export default async function PaymentVoucherReportPage({
           <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
             <CompanyLogo size={52} className="mb-1.5 shadow-xs" />
             <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight">
-              TNT CONSTRUCTION &amp; TRADING
+              GENERAL CONTRACTOR ENTERPRISE
             </div>
             <div className="text-[9px] text-slate-600 font-medium">
               Finance &amp; Accounts Directorate
@@ -143,10 +143,10 @@ export default async function PaymentVoucherReportPage({
           {/* Col 2: Bilingual Corporate Name & Form Title */}
           <div className="flex-1 p-3 text-center flex flex-col justify-center">
             <div className="text-lg sm:text-xl font-bold font-serif text-black leading-snug">
-              ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
+              ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
             </div>
             <div className="text-xs sm:text-sm font-bold text-black tracking-wide uppercase">
-              TNT CONSTRUCTION AND TRADING PLC
+              GENERAL CONTRACTOR ENTERPRISE PLC
             </div>
             <div className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-emerald-950 mt-1 border-t border-b border-black/30 py-0.5">
               OFFICIAL PAYMENT VOUCHER &amp; 3-WAY MATCH SETTLEMENT / የክፍያ ማዘዣ ማስረጃ ቅጽ
@@ -163,7 +163,7 @@ export default async function PaymentVoucherReportPage({
                 Document №:
               </span>
               <span className="font-mono font-extrabold text-sm text-black">
-                OF/TNT/FIN/001
+                OF/AGA/FIN/001
               </span>
             </div>
             <div className="p-2 flex justify-between bg-slate-50">
@@ -366,7 +366,7 @@ export default async function PaymentVoucherReportPage({
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">Destination Project / Site:</span>
                         <strong className="text-slate-900">
-                          {v.project ? `${v.project.name} (${v.project.code})` : "TNT Corporate Head Office / Operational Yard"}
+                          {v.project ? `${v.project.name} (${v.project.code})` : "Corporate Head Office / Operational Yard"}
                         </strong>
                       </div>
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
@@ -668,7 +668,7 @@ export default async function PaymentVoucherReportPage({
                   {/* Seal Stamp */}
                   <div className="col-span-3 flex flex-col items-center justify-center p-2">
                     <div className="w-24 h-24 rounded-full border-2 border-dashed border-emerald-800 flex flex-col items-center justify-center text-center p-1 transform -rotate-3 text-emerald-900 font-bold select-none">
-                      <span className="text-[7px] font-mono tracking-widest uppercase">★ TNT ENTERPRISE ★</span>
+                      <span className="text-[7px] font-mono tracking-widest uppercase">★ AGA ERP AUDIT ★</span>
                       <span className="text-[9px] font-serif font-black my-0.5 leading-tight">የፋይናንስ አስተዳደር</span>
                       <span className="text-[7px] font-mono tracking-tighter">ACCOUNTS PAYABLE</span>
                       <span className="text-[7px] font-bold font-mono">VERIFIED</span>
@@ -742,6 +742,9 @@ export default async function PaymentVoucherReportPage({
                   <span>[2] Duplicate (Pink): Payee / Supplier Record</span>
                   <span>[3] Triplicate (Yellow): Internal Audit &amp; MoREV</span>
                   <span>[4] Quadruplicate (Green): Book Copy</span>
+                </div>
+                <div className="pt-1 text-center text-[9px] text-slate-500">
+                  Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
                 </div>
               </div>
             );

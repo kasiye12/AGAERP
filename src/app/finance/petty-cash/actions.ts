@@ -9,7 +9,7 @@ export async function getNextPettyCashVoucherNumber(floatId: string) {
     const float = await prisma.siteImprestFloat.findUnique({
       where: { id: floatId },
     });
-    if (!float) return `PCV/TNT/2026/0001`;
+    if (!float) return `PCV/AGA/2026/0001`;
 
     const codePart = float.floatCode.replace("IMP-", "").replace(/-\d+$/, "");
     const count = await prisma.pettyCashVoucher.count({
@@ -19,7 +19,7 @@ export async function getNextPettyCashVoucherNumber(floatId: string) {
     return `PCV/${codePart}/2026/${nextSeq}`;
   } catch (error) {
     console.error("Error generating PCV number:", error);
-    return `PCV/TNT/2026/0001`;
+    return `PCV/AGA/2026/0001`;
   }
 }
 
@@ -64,7 +64,7 @@ export async function issuePettyCashVoucher(formData: {
       const voucher = await tx.pettyCashVoucher.create({
         data: {
           voucherNo,
-          docRef: "OF/TNT/FIN/042",
+          docRef: "OF/AGA/FIN/042",
           imprestFloatId: formData.imprestFloatId,
           voucherDate: new Date(),
           payeeName: formData.payeeName,
@@ -343,7 +343,7 @@ export async function requestImprestReplenishment(formData: {
       const rep = await tx.imprestReplenishment.create({
         data: {
           replenishmentNo,
-          docRef: "OF/TNT/FIN/043",
+          docRef: "OF/AGA/FIN/043",
           imprestFloatId: formData.imprestFloatId,
           requestDate: new Date(),
           amountRequested: totalAmount,

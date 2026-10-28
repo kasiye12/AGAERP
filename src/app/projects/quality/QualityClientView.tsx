@@ -215,7 +215,7 @@ export function QualityClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Site_Quality_Lab_Register_${new Date().toISOString().split("T")[0]}.csv`
+      `AGA_Site_Quality_Lab_Register_${new Date().toISOString().split("T")[0]}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -307,7 +307,7 @@ export function QualityClientView({
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              FORM MODEL QC-01 • OF/TNT/QC/071
+              FORM MODEL QC-01 • OF/AGA/QC/071
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400">
               የጥራት ቁጥጥር እና የላቦራቶሪ ፍተሻ ሰነድ

@@ -717,15 +717,15 @@ export function OfficialInvoicePrintModal({
             <div className="w-40 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
               <CompanyLogo size={64} />
               <span className="text-[10px] text-gray-700 font-bold uppercase tracking-wider mt-1">
-                TNT Construction
+                General Contractor
               </span>
             </div>
             <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
               <div className="text-blue-800 font-bold text-sm sm:text-base">
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ
               </div>
               <div className="text-black font-extrabold text-base sm:text-lg uppercase tracking-wide mt-0.5">
-                TNT CONSTRUCTION & TRADING
+                GENERAL CONTRACTOR ENTERPRISE
               </div>
               <div className="text-xs font-bold text-gray-800 mt-1 uppercase underline tracking-wider">
                 Client Billing Invoice & Interim Certificate Application (Model CR-01)
@@ -848,6 +848,11 @@ export function OfficialInvoicePrintModal({
               <span className="text-[10px] text-gray-500 border-t pt-1">Finance & Commercial Director</span>
             </div>
           </div>
+
+          {/* Statutory Verification & Platform Notice */}
+          <div className="pt-2 border-t border-slate-200 text-center text-[10px] text-slate-500">
+            Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+          </div>
         </div>
       </div>
     </div>
@@ -897,15 +902,15 @@ export function OfficialCashReceiptPrintModal({
             <div className="w-36 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
               <CompanyLogo size={56} />
               <span className="text-[10px] text-gray-700 font-bold uppercase tracking-wider mt-1">
-                TNT Construction
+                General Contractor
               </span>
             </div>
             <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
               <div className="text-blue-800 font-bold text-sm">
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ
               </div>
               <div className="text-black font-extrabold text-base uppercase tracking-wide mt-0.5">
-                TNT CONSTRUCTION & TRADING
+                GENERAL CONTRACTOR ENTERPRISE
               </div>
               <div className="text-xs font-bold text-gray-800 mt-1 uppercase underline tracking-wider">
                 Official Cash Receipt Voucher (Model RV-01)
@@ -971,6 +976,11 @@ export function OfficialCashReceiptPrintModal({
               <span className="font-serif italic text-xs">Approved</span>
               <span className="text-[10px] text-gray-500 border-t pt-1">Approval</span>
             </div>
+          </div>
+
+          {/* Statutory Verification & Platform Notice */}
+          <div className="pt-2 border-t border-slate-200 text-center text-[10px] text-slate-500">
+            Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
           </div>
         </div>
       </div>

@@ -252,7 +252,7 @@ export async function createBankReconciliation(formData: FormData) {
       data: {
         reconciliationNo,
         formCode: "MODEL BR-01",
-        docRef: "OF/TNT/FIN/015",
+        docRef: "OF/AGA/FIN/015",
         issueNo: "01 • 2026",
         bankAccountId,
         periodStart: new Date(periodStart),

@@ -497,7 +497,7 @@ export function NewPaymentVoucherModal({
                     options={[
                       {
                         value: "",
-                        label: "TNT Head Office / Yard (Addis Ababa Corporate HQ)",
+                        label: "Corporate Head Office / Yard (HQ)",
                         subLabel: "General Overhead & Operational Yard",
                         badge: "HQ",
                         badgeColor: "slate",
@@ -1322,7 +1322,7 @@ export function ThreeWayMatchVoucherModal({
                   options={purchaseOrders.map((po) => ({
                     value: po.id,
                     label: `${po.poNumber} — ${po.supplierName}`,
-                    subLabel: `Site: ${po.projectName || "TNT Project Site"} • Net: ${po.netPayable.toLocaleString()} ETB • ${
+                    subLabel: `Site: ${po.projectName || "Corporate Yard / Site"} • Net: ${po.netPayable.toLocaleString()} ETB • ${
                       po.inventoryTransactions.length > 0
                         ? `${po.inventoryTransactions.length} Model 19 GRNs Received`
                         : po.status

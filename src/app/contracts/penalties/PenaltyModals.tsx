@@ -1010,7 +1010,7 @@ export function OfficialDelayNoticePrintModal({
                 />
                 <text className="text-[7.5px] font-black tracking-widest uppercase" fill="currentColor">
                   <textPath href="#ldStampPath" startOffset="3%">
-                    ★ AGA CONSTRUCTION ★ LIQUIDATED DAMAGES
+                    ★ GENERAL CONTRACTOR ★ LIQUIDATED DAMAGES
                   </textPath>
                 </text>
                 <text x="70" y="65" textAnchor="middle" className="text-[7px] font-bold" fill="currentColor">

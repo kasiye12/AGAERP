@@ -449,7 +449,7 @@ export default function PayablesClientView({
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-emerald-200">
-                Official ISO Document Engine • OF/TNT/FIN/001
+                Official ISO Document Engine • OF/AGA/FIN/001
               </span>
               <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                 MoREV Art. 92 &amp; ISO 9001:2015
@@ -745,11 +745,11 @@ export default function PayablesClientView({
                                 />
                               )}
 
-                              {/* Direct ISO Report Print Link (OF/TNT/FIN/001) */}
+                              {/* Direct ISO Report Print Link (OF/AGA/FIN/001) */}
                               <Link
                                 href={`/finance/payables/reports/payment-voucher?id=${v.id}`}
                                 className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-emerald-900 dark:text-emerald-300 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 dark:hover:bg-emerald-900 rounded transition-colors shadow-xs border border-emerald-300 dark:border-emerald-800"
-                                title="Print Official ISO Certificate OF/TNT/FIN/001"
+                                title="Print Official ISO Certificate OF/AGA/FIN/001"
                               >
                                 <Printer className="w-3 h-3" />
                                 <span>OF-001</span>
@@ -771,7 +771,7 @@ export default function PayablesClientView({
                                   <Link
                                     href={`/finance/payables/reports/withholding-tax?q=${v.voucherNo}`}
                                     className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-blue-900 dark:text-blue-300 bg-blue-100 hover:bg-blue-200 dark:bg-blue-950 dark:hover:bg-blue-900 rounded transition-colors shadow-xs border border-blue-300 dark:border-blue-800"
-                                    title="Print Official Withholding Tax Certificate OF/TNT/FIN/002"
+                                    title="Print Official Withholding Tax Certificate OF/AGA/FIN/002"
                                   >
                                     <FileCheck className="w-3 h-3" />
                                     <span>OF-002</span>
@@ -1022,7 +1022,7 @@ export default function PayablesClientView({
       {/* TAB 2: WITHHOLDING TAX LEDGER (MODEL WHT-01) */}
       {activeTab === "withholding" && (
         <div className="space-y-4">
-          {/* Official ISO Document Suite Banner - OF/TNT/FIN/002 */}
+          {/* Official ISO Document Suite Banner - OF/AGA/FIN/002 */}
           <div className="bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-900 text-white p-4 rounded-2xl shadow-sm border border-blue-800/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-blue-600/30 border border-blue-400/40 rounded-xl text-blue-300 shrink-0">
@@ -1031,7 +1031,7 @@ export default function PayablesClientView({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-sm text-blue-200">
-                    Official ISO Withholding Tax Engine • OF/TNT/FIN/002
+                    Official ISO Withholding Tax Engine • OF/AGA/FIN/002
                   </span>
                   <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
                     MoREV Art. 92 &amp; Art. 95 Proclamation No. 979/2016
@@ -1059,7 +1059,7 @@ export default function PayablesClientView({
             <div>
               <h4 className="font-bold">Statutory Ministry of Revenues (MoREV) Withholding Tax Pool</h4>
               <p className="text-[11px] text-blue-800 dark:text-blue-300 mt-0.5">
-                Proclamation No. 979/2016 Art. 92: TNT is designated as a withholding agent. 2% deducted on goods (&ge; 10,000 ETB) and services (&ge; 3,000 ETB). Non-TIN payees deducted at 30%.
+                Proclamation No. 979/2016 Art. 92: The company is designated as a withholding agent. 2% deducted on goods (&ge; 10,000 ETB) and services (&ge; 3,000 ETB). Non-TIN payees deducted at 30%.
               </p>
             </div>
             <div className="text-left sm:text-right font-mono font-bold text-sm text-blue-900 dark:text-blue-100 shrink-0">
@@ -1175,7 +1175,7 @@ export default function PayablesClientView({
                             <Link
                               href={`/finance/payables/reports/withholding-tax?id=${r.id}`}
                               className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-blue-900 dark:text-blue-300 bg-blue-100 hover:bg-blue-200 dark:bg-blue-950 dark:hover:bg-blue-900 rounded transition-colors shadow-xs border border-blue-300 dark:border-blue-800"
-                              title="Print Official ISO Certificate OF/TNT/FIN/002"
+                              title="Print Official ISO Certificate OF/AGA/FIN/002"
                             >
                               <Printer className="w-3.5 h-3.5" />
                               <span>OF-002</span>
@@ -1250,7 +1250,7 @@ export default function PayablesClientView({
               Accounts Payable Working Capital Policy &amp; Cash Flow Management
             </h4>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              TNT Construction &amp; Trading aligns supplier disbursements with milestone interim payment certificates (IPC)
+              General Contractor aligns supplier disbursements with milestone interim payment certificates (IPC)
               certified by consulting engineers. Statutory withholding taxes (3% / 30%) are segregated upon voucher creation
               and liquidated via electronic bank transfer to the Ministry of Revenues on a monthly cycle.
             </p>

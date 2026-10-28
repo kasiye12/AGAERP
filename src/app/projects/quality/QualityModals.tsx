@@ -85,7 +85,7 @@ export function NewInspectionModal({
                 Register Quality & Material Lab Test (Model QC-01)
               </h3>
               <p className="text-xs text-slate-500">
-                Official RFI & Field Inspection Form OF/TNT/QC/071 • የጥራት ቁጥጥር ሰነድ
+                Official RFI & Field Inspection Form OF/AGA/QC/071 • የጥራት ቁጥጥር ሰነድ
               </p>
             </div>
           </div>
@@ -429,7 +429,7 @@ export function EditQualityInspectionModal({
                 Edit Quality & Material Lab Test: {inspection.inspectionNo}
               </h3>
               <p className="text-xs text-slate-500">
-                Official RFI & Field Inspection Form OF/TNT/QC/071 • የጥራት ቁጥጥር ሰነድ
+                Official RFI & Field Inspection Form OF/AGA/QC/071 • የጥራት ቁጥጥር ሰነድ
               </p>
             </div>
           </div>
@@ -905,7 +905,7 @@ export function OfficialQualityPrintModal({
               <CompanyLogo size={64} className="rounded object-contain" />
               <div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-950 uppercase">
-                  TNT CONSTRUCTION & TRADING
+                  GENERAL CONTRACTOR &amp; ENGINEERING
                 </h1>
                 <p className="text-xs font-medium text-slate-700">
                   Quality Assurance & Materials Testing Directorate • Central Laboratory
@@ -1080,10 +1080,15 @@ export function OfficialQualityPrintModal({
           <div className="mt-4">
             <DocumentSecuritySeal
               documentRef={inspection.inspectionNo}
-              documentType="FORM MODEL QC-01 (OF/TNT/QC/071)"
+              documentType="FORM MODEL QC-01 (OF/AGA/QC/071)"
               issueDate={inspection.date}
               securityHash={inspection.securityHash}
             />
+          </div>
+
+          {/* Statutory Verification & Platform Notice */}
+          <div className="pt-2 border-t border-slate-200 text-center text-[10px] text-slate-500">
+            Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
           </div>
         </div>
       </div>

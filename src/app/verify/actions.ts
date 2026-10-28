@@ -89,7 +89,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: "FORM MODEL MS-01 (OF/TNT/CON/035) - JOINT SITE MEASUREMENT SHEET",
+      documentType: "FORM MODEL MS-01 (OF/AGA/CON/035) - JOINT SITE MEASUREMENT SHEET",
       referenceNumber: measurementSheet.sheetNo,
       title: `${measurementSheet.structureElement} (${measurementSheet.boqItemRef})`,
       projectName: measurementSheet.project?.name,
@@ -135,7 +135,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: `FORM ${qualityInsp.formCode || "MODEL QC-01"} (${qualityInsp.docRef || "OF/TNT/QC/071"}) - QUALITY INSPECTION & LAB TESTING`,
+      documentType: `FORM ${qualityInsp.formCode || "MODEL QC-01"} (${qualityInsp.docRef || "OF/AGA/QC/071"}) - QUALITY INSPECTION & LAB TESTING`,
       referenceNumber: qualityInsp.inspectionNo || "QC-RECORD",
       title: `${qualityInsp.structureElement} • ${qualityInsp.inspectionType}`,
       projectName: qualityInsp.project?.name,
@@ -214,7 +214,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: "FORM OF-061 (OF/TNT/CON/061) - FINAL PAYMENT CERTIFICATE & DISCHARGE DEED",
+      documentType: "FORM OF-061 (OF/AGA/CON/061) - FINAL PAYMENT CERTIFICATE & DISCHARGE DEED",
       referenceNumber: finalAcc.fpcNumber,
       title: `Final Account Settlement - ${finalAcc.subContractor?.name}`,
       projectName: finalAcc.project?.name,
@@ -251,7 +251,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: "FORM MODEL CR-01 (OF/TNT/FIN/075) - CLIENT COMMERCIAL INVOICE",
+      documentType: "FORM MODEL CR-01 (OF/AGA/FIN/075) - CLIENT COMMERCIAL INVOICE",
       referenceNumber: invoice.invoiceNo,
       title: invoice.description || `Billing for ${invoice.clientName}`,
       projectName: invoice.project?.name,
@@ -285,7 +285,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: "FORM MODEL BG-01 (OF/TNT/CON/065) - BANK GUARANTEE & SECURITY BOND",
+      documentType: "FORM MODEL BG-01 (OF/AGA/CON/065) - BANK GUARANTEE & SECURITY BOND",
       referenceNumber: guarantee.guaranteeNo,
       title: `${guarantee.guaranteeType} (${guarantee.issuingBank})`,
       projectName: guarantee.contract?.title || "Contract Guarantee",
@@ -325,7 +325,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: "FORM MODEL PA-01 (OF/TNT/CON/068) - FIDIC CL. 13.8 PRICE ADJUSTMENT CERTIFICATE",
+      documentType: "FORM MODEL PA-01 (OF/AGA/CON/068) - FIDIC CL. 13.8 PRICE ADJUSTMENT CERTIFICATE",
       referenceNumber: priceAdj.certificateNo,
       title: `Price Escalation Factor Pn = ${Number(priceAdj.adjustmentFactorPn).toFixed(5)} (${priceAdj.billingMonth})`,
       projectName: priceAdj.project?.name || priceAdj.contract?.title,
@@ -370,7 +370,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: "FORM MODEL TOC-01 (OF/TNT/CON/070) - FIDIC CL. 10 TAKING-OVER CERTIFICATE",
+      documentType: "FORM MODEL TOC-01 (OF/AGA/CON/070) - FIDIC CL. 10 TAKING-OVER CERTIFICATE",
       referenceNumber: toc.certificateNo,
       title: `${toc.scopeDescription} (${toc.takingOverScope.replace(/_/g, " ")})`,
       projectName: toc.project?.name || toc.contract?.title,
@@ -414,7 +414,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: "FORM MODEL FPC-01 (OF/TNT/CON/071) - FIDIC CL. 11.9 PERFORMANCE CERTIFICATE",
+      documentType: "FORM MODEL FPC-01 (OF/AGA/CON/071) - FIDIC CL. 11.9 PERFORMANCE CERTIFICATE",
       referenceNumber: fpc.certificateNo,
       title: `${fpc.scopeOfWorks} (Defects Notification Period Certified)`,
       projectName: fpc.project?.name || fpc.contract?.title,
@@ -437,7 +437,7 @@ export async function verifyDocumentReference(
     };
   }
 
-  // 11. Search FinalPaymentCertificate (Model FPC-02 / FIDIC Cl. 14.11 & 14.13 / OF/TNT/CON/072)
+  // 11. Search FinalPaymentCertificate (Model FPC-02 / FIDIC Cl. 14.11 & 14.13 / OF/AGA/CON/072)
   const finalPayment = await prisma.finalPaymentCertificate.findFirst({
     where: {
       OR: [
@@ -462,7 +462,7 @@ export async function verifyDocumentReference(
 
     return {
       found: true,
-      documentType: "FORM MODEL FPC-02 (OF/TNT/CON/072) - FIDIC CL. 14.13 FINAL PAYMENT CERTIFICATE",
+      documentType: "FORM MODEL FPC-02 (OF/AGA/CON/072) - FIDIC CL. 14.13 FINAL PAYMENT CERTIFICATE",
       referenceNumber: finalPayment.certificateNo,
       title: `${finalPayment.contractScope} (Prime Contractor Final Statement Settlement)`,
       projectName: finalPayment.project?.name || finalPayment.contract?.title,
@@ -485,7 +485,7 @@ export async function verifyDocumentReference(
     };
   }
 
-  // 12. Search DisputeAdjudication (Model DAB-01 / FIDIC Cl. 20.2 - 20.8 / OF/TNT/CON/073)
+  // 12. Search DisputeAdjudication (Model DAB-01 / FIDIC Cl. 20.2 - 20.8 / OF/AGA/CON/073)
   const dispute = await prisma.disputeAdjudication.findFirst({
     where: {
       OR: [
@@ -513,7 +513,7 @@ export async function verifyDocumentReference(
     return {
       found: true,
       documentType:
-        "FORM MODEL DAB-01 (OF/TNT/CON/073) - FIDIC CL. 20.4 DISPUTE ADJUDICATION BOARD DECISION",
+        "FORM MODEL DAB-01 (OF/AGA/CON/073) - FIDIC CL. 20.4 DISPUTE ADJUDICATION BOARD DECISION",
       referenceNumber: dispute.disputeNo,
       title: `${dispute.title} (${dispute.disputeType.replace(/_/g, " ")})`,
       projectName: dispute.project?.name || dispute.contract?.title,
@@ -539,7 +539,7 @@ export async function verifyDocumentReference(
     };
   }
 
-  // 13. Search SiteInstruction (Form Model SI-01 / FIDIC Cl. 3.3 / OF/TNT/CON/048)
+  // 13. Search SiteInstruction (Form Model SI-01 / FIDIC Cl. 3.3 / OF/AGA/CON/048)
   const siteInstruction = await prisma.siteInstruction.findFirst({
     where: {
       OR: [
@@ -567,7 +567,7 @@ export async function verifyDocumentReference(
     return {
       found: true,
       documentType:
-        "FORM MODEL SI-01 (OF/TNT/CON/048) - FIDIC CL. 3.3 ENGINEER'S SITE INSTRUCTION",
+        "FORM MODEL SI-01 (OF/AGA/CON/048) - FIDIC CL. 3.3 ENGINEER'S SITE INSTRUCTION",
       referenceNumber: siteInstruction.instructionNo,
       title: `${siteInstruction.title} (${siteInstruction.instructionType.replace(/_/g, " ")})`,
       projectName: siteInstruction.project?.name || siteInstruction.contract?.title,
@@ -581,8 +581,8 @@ export async function verifyDocumentReference(
         `Issuing Engineer: ${siteInstruction.issuingEngineer}`,
         `Supervising Firm: ${siteInstruction.supervisingFirm}`,
         `Contractor PM: ${siteInstruction.contractorRepresentative}`,
-        `QA/QC Lead: ${siteInstruction.qaQcInspector || "TNT QA/QC Inspector"}`,
-        `Commercial QS: ${siteInstruction.commercialQsReviewer || "TNT Commercial QS"}`,
+        `QA/QC Lead: ${siteInstruction.qaQcInspector || "QA/QC Inspector"}`,
+        `Commercial QS: ${siteInstruction.commercialQsReviewer || "Commercial QS"}`,
       ],
       securityToken: sec.securityToken,
       sha256Hash: siteInstruction.securityHash || sec.sha256Hash,
@@ -591,7 +591,7 @@ export async function verifyDocumentReference(
     };
   }
 
-  // 14. Search SubcontractAgreement (Form Model SUB-01 / FIDIC Conditions of Subcontract 2011 / OF/TNT/CON/065)
+  // 14. Search SubcontractAgreement (Form Model SUB-01 / FIDIC Conditions of Subcontract 2011 / OF/AGA/CON/065)
   const subAgreement = await prisma.subcontractAgreement.findFirst({
     where: {
       OR: [
@@ -620,7 +620,7 @@ export async function verifyDocumentReference(
     return {
       found: true,
       documentType:
-        "FORM MODEL SUB-01 (OF/TNT/CON/065) - FIDIC CONDITIONS OF SUBCONTRACT (2011)",
+        "FORM MODEL SUB-01 (OF/AGA/CON/065) - FIDIC CONDITIONS OF SUBCONTRACT (2011)",
       referenceNumber: subAgreement.agreementNo,
       title: `${subAgreement.title} (${subAgreement.tradeCategory.replace(/_/g, " ")})`,
       projectName: subAgreement.project?.name,
@@ -631,8 +631,8 @@ export async function verifyDocumentReference(
       totalValuation: Number(subAgreement.contractSum),
       signatories: [
         `Subcontractor MD: ${subAgreement.subcontractorDirectorSign || subAgreement.subcontractor?.name}`,
-        `TNT Managing Director: ${subAgreement.managingDirectorSign}`,
-        `TNT Commercial Director: ${subAgreement.commercialDirectorSign}`,
+        `Managing Director: ${subAgreement.managingDirectorSign}`,
+        `Commercial Director: ${subAgreement.commercialDirectorSign}`,
         `Resident Engineer Witness: ${subAgreement.residentEngineerWitness}`,
       ],
       securityToken: sec.securityToken,
@@ -642,7 +642,7 @@ export async function verifyDocumentReference(
     };
   }
 
-  // 15. Search DisposalRecord (Form Model MD-01 / OF/TNT/MAT/035 / Condemnation & Disposal Board)
+  // 15. Search DisposalRecord (Form Model MD-01 / OF/AGA/MAT/035 / Condemnation & Disposal Board)
   const disposalRecord = await prisma.disposalRecord.findFirst({
     where: {
       OR: [
@@ -670,11 +670,11 @@ export async function verifyDocumentReference(
     return {
       found: true,
       documentType:
-        "FORM MODEL MD-01 (OF/TNT/MAT/035) - CONDEMNATION & DISPOSAL BOARD CERTIFICATE",
+        "FORM MODEL MD-01 (OF/AGA/MAT/035) - CONDEMNATION & DISPOSAL BOARD CERTIFICATE",
       referenceNumber: disposalRecord.disposalNo,
       title: `${disposalRecord.itemName} (${disposalRecord.itemCategory.replace(/_/g, " ")})`,
       projectName: disposalRecord.project?.name || disposalRecord.store?.name || "Central Stores & Depot",
-      projectCode: disposalRecord.project?.code || "TNT-SCM-DISP",
+      projectCode: disposalRecord.project?.code || "AGA-SCM-DISP",
       department: "Materials Supply Chain & Fixed Assets",
       issueDate: disposalRecord.disposalDate.toISOString(),
       status: disposalRecord.boardApprovalStatus,

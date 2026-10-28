@@ -1063,16 +1063,16 @@ export function OfficialToolboxPrintModal({
               <div className="col-span-3 p-3 flex flex-col items-center justify-center bg-slate-50 text-center">
                 <CompanyLogo className="w-14 h-14" />
                 <span className="text-[9px] font-black tracking-wider text-slate-800 mt-1 uppercase">
-                  TNT Construction
+                  General Contractor
                 </span>
                 <span className="text-[7.5px] text-slate-500 font-amharic">
-                  ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                  ጠቅላይ ኮንትራክተር
                 </span>
               </div>
 
               <div className="col-span-6 p-4 flex flex-col items-center justify-center text-center">
                 <h1 className="text-sm font-black uppercase tracking-wider text-slate-950">
-                  TNT CONSTRUCTION & TRADING ENTERPRISE
+                  GENERAL CONTRACTOR &amp; INFRASTRUCTURE ENTERPRISE
                 </h1>
                 <h2 className="text-xs font-bold text-slate-700 font-amharic">
                   የዕለት የደህንነት ውይይት መመዝገቢያ ቅጽ
@@ -1088,7 +1088,7 @@ export function OfficialToolboxPrintModal({
               <div className="col-span-3 text-[9px] divide-y divide-slate-800 flex flex-col justify-between">
                 <div className="p-1.5 flex justify-between">
                   <span className="text-slate-500 uppercase font-semibold">Doc No:</span>
-                  <span className="font-mono font-bold text-slate-900">OF/TNT/HSE/071</span>
+                  <span className="font-mono font-bold text-slate-900">OF/AGA/HSE/071</span>
                 </div>
                 <div className="p-1.5 flex justify-between">
                   <span className="text-slate-500 uppercase font-semibold">Issue No:</span>
@@ -1181,7 +1181,7 @@ export function OfficialToolboxPrintModal({
               </p>
               <div className="p-2 bg-slate-50 border border-slate-200 rounded italic text-slate-600">
                 &ldquo;We, the undersigned site workers and supervisors, solemnly commit to execute today&apos;s
-                work in strict compliance with TNT safety standards, report all unsafe acts/conditions immediately,
+                work in strict compliance with safety standards, report all unsafe acts/conditions immediately,
                 and exercise our statutory Stop-Work Authority whenever an imminent danger arises.&rdquo;
               </div>
             </div>
@@ -1206,7 +1206,7 @@ export function OfficialToolboxPrintModal({
                 <path id="curveSealHseTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealHseTop" startOffset="50%" textAnchor="middle">
-                    ★ TNT CONSTRUCTION & TRADING ★
+                    ★ GENERAL CONTRACTOR ★
                   </textPath>
                 </text>
                 <path id="curveSealHseBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />
@@ -1262,7 +1262,7 @@ export function OfficialToolboxPrintModal({
 
           <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[8px] text-slate-400">
             <span>
-              Form OF-071 is an official HSE controlled document • Powered by AGA ERP Specialized Construction Platform.
+              Form OF-071 is an official HSE controlled document • Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020.
             </span>
             <span>Printed on: {new Date().toLocaleString()}</span>
           </div>

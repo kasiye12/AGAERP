@@ -1039,7 +1039,7 @@ export function OfficialPettyCashPrintModal({
             <div>
               <h3 className="font-bold text-sm">Petty Cash Voucher (Form OF-042)</h3>
               <p className="text-xs text-slate-400">
-                Voucher Ref: {voucher.voucherNo} | Doc: OF/TNT/FIN/042
+                Voucher Ref: {voucher.voucherNo} | Doc: OF/AGA/FIN/042
               </p>
             </div>
           </div>
@@ -1065,10 +1065,10 @@ export function OfficialPettyCashPrintModal({
               <CompanyLogo size={60} />
               <div>
                 <h1 className="text-lg font-black tracking-tight text-slate-900 leading-none">
-                  TNT CONSTRUCTION & TRADING
+                  GENERAL CONTRACTOR ENTERPRISE
                 </h1>
                 <h2 className="text-sm font-bold text-slate-700 mt-0.5">
-                  ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ
+                  ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ
                 </h2>
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-1">
                   Finance, Accounts & Site Imprest Administration
@@ -1076,7 +1076,7 @@ export function OfficialPettyCashPrintModal({
               </div>
             </div>
             <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5">
-              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/TNT/FIN/042</div>
+              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/AGA/FIN/042</div>
               <div className="text-xs font-mono font-black text-amber-900">{voucher.voucherNo}</div>
               <div className="text-[10px] text-slate-500">
                 Date: {formatDeterministicDate(voucher.voucherDate)}
@@ -1184,7 +1184,7 @@ export function OfficialPettyCashPrintModal({
                 <path id="curveSealPCVTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealPCVTop" startOffset="50%" textAnchor="middle">
-                    ★ TNT CONSTRUCTION & TRADING ★
+                    ★ GENERAL CONTRACTOR ★
                   </textPath>
                 </text>
                 <path id="curveSealPCVBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />
@@ -1206,7 +1206,7 @@ export function OfficialPettyCashPrintModal({
               <div className="text-[10px] text-slate-500 space-y-0.5">
                 <div className="font-bold text-slate-700">Digital Financial Seal</div>
                 <div>Hash: SHA-256 Audit Pass</div>
-                <div>Ref: OF/TNT/FIN/042</div>
+                <div>Ref: OF/AGA/FIN/042</div>
               </div>
             </div>
 
@@ -1227,6 +1227,11 @@ export function OfficialPettyCashPrintModal({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Statutory Verification & Platform Notice */}
+          <div className="pt-2 border-t border-slate-200 text-center text-[10px] text-slate-500">
+            Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
           </div>
         </div>
       </div>

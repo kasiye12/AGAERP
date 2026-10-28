@@ -1104,7 +1104,7 @@ export function OfficialAdvanceRecoveryPrintModal({
                 <path id="curveSealAdvTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealAdvTop" startOffset="50%" textAnchor="middle">
-                    ★ AGA CONSTRUCTION ★
+                    ★ GENERAL CONTRACTOR ★
                   </textPath>
                 </text>
                 <path id="curveSealAdvBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />

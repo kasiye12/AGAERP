@@ -46,14 +46,14 @@ export function buildCostBreakdownPdfDoc({
   const margin = 28;
 
   // Company Information
-  const companyEn = companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING PLC";
-  const companyAm = companySetting?.companyNameAm || "ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ ኃ/የተ/የግ/ማ";
+  const companyEn = companySetting?.companyNameEn || "GENERAL CONTRACTOR ENTERPRISE";
+  const companyAm = companySetting?.companyNameAm || "ጠቅላይ ኮንትራክተር ኃ/የተ/የግ/ማ";
   const grade = companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)";
   const tin = companySetting?.tinNumber || "0048192841";
   const vat = companySetting?.vatNumber || "9812749102";
   const phone = companySetting?.phone || "+251 11-663-12-60 / +251 911-653-212";
-  const email = companySetting?.email || "info@tntconstruction.et";
-  const address = companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia";
+  const email = companySetting?.email || "info@contractor.et";
+  const address = companySetting?.address || "Addis Ababa, Ethiopia";
 
   // Header Box
   doc.setFillColor(248, 250, 252);
@@ -83,7 +83,7 @@ export function buildCostBreakdownPdfDoc({
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.setTextColor(30, 41, 59);
-  doc.text("DOCUMENT REF: OF/TNT/ENG/030", pageWidth - margin - 14, margin + 20, { align: "right" });
+  doc.text("DOCUMENT REF: OF/AGA/ENG/030", pageWidth - margin - 14, margin + 20, { align: "right" });
   doc.setFont("helvetica", "normal");
   doc.text("FORM MODEL: OF-030 • FIDIC / MoWUD Standard", pageWidth - margin - 14, margin + 32, { align: "right" });
   doc.text(`DATE: ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}`, pageWidth - margin - 14, margin + 44, { align: "right" });
@@ -490,7 +490,7 @@ export function buildCostBreakdownPdfDoc({
           styles: { halign: "right", fontStyle: "bold", fillColor: [15, 23, 42], textColor: [74, 222, 128] },
         },
         {
-          content: "TNT Rate Analysis Standard Matrix",
+          content: "Resource Rate Analysis Cost Matrix",
           colSpan: 18,
           styles: { halign: "center", fontStyle: "italic", fillColor: [15, 23, 42], textColor: [148, 163, 184] },
         },
@@ -597,7 +597,7 @@ export function buildCostBreakdownPdfDoc({
       doc.setFontSize(7.5);
       doc.setTextColor(148, 163, 184);
       doc.text(
-        "TNT Construction & Trading ERP CMS  •  FIDIC / MoWUD Standard Cost Breakdown Schedule  •  Confidential & Proprietary",
+        "Powered by AGA ERP • Specialized Construction ERP  •  FIDIC / MoWUD Standard Cost Breakdown Schedule  •  Confidential & Proprietary",
         margin,
         pageHeight - 20
       );

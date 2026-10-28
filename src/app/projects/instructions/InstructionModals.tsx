@@ -174,7 +174,7 @@ export function OfficialSiteInstructionPrintModal({
               <div className="p-2.5">
                 <span className="font-bold text-slate-500 uppercase text-[10px] block">Main Contractor:</span>
                 <span className="font-semibold text-slate-900 dark:text-white print:text-black">
-                  AGA Construction (GC-1)
+                  Main Contractor (GC-1)
                 </span>
               </div>
             </div>

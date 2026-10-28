@@ -78,7 +78,7 @@ export async function createQualityInspection(formData: FormData) {
             : inspectionType === "COMPACTION_TEST"
             ? "MODEL QC-02"
             : "MODEL QC-03",
-        docRef: "OF/TNT/QC/071",
+        docRef: "OF/AGA/QC/071",
         issueNo: "02 • 2026",
         projectId,
         inspectionType,

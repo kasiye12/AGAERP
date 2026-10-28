@@ -306,7 +306,7 @@ export function LedgerClientView({
         </div>
       </div>
 
-      {/* Official ISO Document Suite Banner (OF/TNT/FIN/003) */}
+      {/* Official ISO Document Suite Banner (OF/AGA/FIN/003) */}
       <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-xl p-4 sm:p-5 text-white shadow-md border border-blue-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3.5">
           <div className="p-3 bg-white/10 rounded-xl backdrop-blur-xs border border-white/20 text-blue-300 shrink-0">
@@ -315,7 +315,7 @@ export function LedgerClientView({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-500/30 text-blue-200 border border-blue-400/30">
-                OF/TNT/FIN/003
+                OF/AGA/FIN/003
               </span>
               <span className="text-xs text-blue-200 font-serif">
                 የሂሳብ ማስተካከያና ማስታወሻ ሰነድ • Model JV-01
@@ -705,7 +705,7 @@ export function LedgerClientView({
             <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-800 bg-gray-50/70 dark:bg-slate-950 flex justify-between items-center">
               <div>
                 <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  Journal Vouchers Register (OF/TNT/FIN/003 - Model JV-01)
+                  Journal Vouchers Register (OF/AGA/FIN/003 - Model JV-01)
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                   General Journal adjusting transactions, payroll entries, and 3-way match settlements
@@ -835,7 +835,7 @@ export function LedgerClientView({
           <span>Statutory Accounting Governance &amp; Regulatory Alignment</span>
         </div>
         <p className="text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-          TNT Construction &amp; Trading chart of accounts and general ledger adhere to the <strong>Accounting and Audit Board of Ethiopia (AABE) Proclamation No. 847/2014</strong>, 
+          AGA Construction ERP chart of accounts and general ledger adhere to the <strong>Accounting and Audit Board of Ethiopia (AABE) Proclamation No. 847/2014</strong>, 
           adopting <strong>IFRS 15</strong> (Revenue from Contracts with Customers for Construction Services) and <strong>IAS 1</strong> (Presentation of Financial Statements). 
           All journal vouchers maintain perpetual double-entry debit-credit equilibrium (&sum; Dr = &sum; Cr) and retain immutable audit timestamps.
         </p>

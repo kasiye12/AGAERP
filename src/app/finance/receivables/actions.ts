@@ -101,7 +101,7 @@ export async function createClientInvoice(formData: FormData) {
         data: {
           invoiceNo,
           formCode: "MODEL CR-01",
-          docRef: "OF/TNT/FIN/012",
+          docRef: "OF/AGA/FIN/012",
           issueNo: "02 • 2026",
           contractId,
           projectId,
@@ -216,7 +216,7 @@ export async function recordCashReceiptVoucher(formData: FormData) {
         data: {
           receiptNo,
           formCode: "MODEL RV-01",
-          docRef: "OF/TNT/FIN/014",
+          docRef: "OF/AGA/FIN/014",
           receiptDate: now,
           receiptDateEth: `${ethDateStr} ዓ.ም`,
           clientInvoiceId,

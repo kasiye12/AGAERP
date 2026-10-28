@@ -732,7 +732,7 @@ export function ViewJournalVoucherModal({
                 </span>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                OF/TNT/FIN/003 • Model JV-01 • Ethiopian AABE &amp; IFRS Compliant Journal Voucher
+                OF/AGA/FIN/003 • Model JV-01 • Ethiopian AABE &amp; IFRS Compliant Journal Voucher
               </p>
             </div>
           </div>

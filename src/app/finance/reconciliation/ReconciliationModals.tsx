@@ -366,7 +366,7 @@ export function NewReconciliationModal({
                 New Bank Reconciliation Statement (Model BR-01)
               </h3>
               <p className="text-xs text-slate-500">
-                Official Treasury Form OF/TNT/FIN/015 • የባንክ ማስታረቂያ ሰነድ
+                Official Treasury Form OF/AGA/FIN/015 • የባንክ ማስታረቂያ ሰነድ
               </p>
             </div>
           </div>
@@ -727,7 +727,7 @@ export function AddReconciliationItemModal({
               required
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
             >
-              <option value="OUTSTANDING_CHECK">OUTSTANDING CHECK / CPO (Issued by TNT, unpresented)</option>
+              <option value="OUTSTANDING_CHECK">OUTSTANDING CHECK / CPO (Issued by Company, unpresented)</option>
               <option value="DEPOSIT_IN_TRANSIT">DEPOSIT IN TRANSIT (CRV received, not yet in bank statement)</option>
               <option value="BANK_CHARGE">BANK CHARGE / SERVICE FEE (Bank debited, not in GL)</option>
               <option value="DIRECT_CREDIT">DIRECT BANK CREDIT / WIRE (Client wire/interest not in GL)</option>
@@ -911,7 +911,7 @@ export function OfficialReconciliationPrintModal({
               <CompanyLogo size={64} className="rounded object-contain" />
               <div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-950 uppercase">
-                  TNT CONSTRUCTION & TRADING
+                  GENERAL CONTRACTOR ENTERPRISE
                 </h1>
                 <p className="text-xs font-medium text-slate-700">
                   General Contractor • Building, Road & Infrastructure Works
@@ -1205,6 +1205,11 @@ export function OfficialReconciliationPrintModal({
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Statutory Verification & Platform Notice */}
+          <div className="pt-2 border-t border-slate-200 text-center text-[10px] text-slate-500">
+            Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
           </div>
         </div>
       </div>

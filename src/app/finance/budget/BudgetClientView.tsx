@@ -224,7 +224,7 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
-    link.setAttribute("download", `TNT_CORPORATE_BUDGETS_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_CORPORATE_BUDGETS_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

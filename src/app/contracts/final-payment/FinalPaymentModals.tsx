@@ -964,7 +964,7 @@ export function OfficialFinalPaymentPrintModal({
               </div>
               <div>
                 <span className="text-slate-500 font-semibold">Contractor:</span>{" "}
-                <span className="font-bold text-slate-900">AGA Construction</span>
+                <span className="font-bold text-slate-900">Main Contractor</span>
               </div>
             </div>
             <div className="pt-2 border-t border-slate-200">

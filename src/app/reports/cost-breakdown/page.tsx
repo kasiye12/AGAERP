@@ -12,7 +12,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "30-Column Budget & Cost Breakdown Report | TNT Construction ERP",
+  title: "30-Column Budget & Cost Breakdown Report | AGA Construction ERP",
   description:
     "Engineering Standard 30-Column BOQ Rate vs Labour, Material & Equipment Resource Breakdown with Profitability Analysis",
 };

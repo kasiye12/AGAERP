@@ -355,7 +355,7 @@ export function CostBreakdownDrawer({ item, onClose }: CostBreakdownDrawerProps)
           {/* DRAWER FOOTER */}
           <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center justify-between">
             <div className="text-xs text-slate-500">
-              TNT Construction & Trading • Engineering Cost Control
+              AGA Construction ERP • Engineering Cost Control
             </div>
             <button
               onClick={onClose}

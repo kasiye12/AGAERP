@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Enterprise Validation Engine for TNT Construction & Trading ERP
+ * Enterprise Validation Engine for AGA ERP / AGA Construction ERP
  * Compatible with modern TypeScript and Zod schema validation.
  */
 
@@ -2306,7 +2306,7 @@ export const CreateSystemAlertSchema = z.object({
 });
 
 // -------------------------------------------------------------
-// Domain Schemas: TNT EAMD Operational Maintenance Forms & Reports
+// Domain Schemas: AGA EAMD Operational Maintenance Forms & Reports
 // -------------------------------------------------------------
 
 // Document OF/AGA/EAMD/030: Maintenance Report & Breakdown Tracking
@@ -2444,7 +2444,7 @@ export const CreatePMScheduleEntrySchema = z.object({
   remarks: optionalString,
 });
 
-// Document OF/TNT/CON/035: Joint Site Measurement Sheet (Model MS-01)
+// Document OF/AGA/CON/035: Joint Site Measurement Sheet (Model MS-01)
 export const CreateSiteMeasurementSheetSchema = z.object({
   projectId: stringNonEmpty("Project"),
   subcontractorId: optionalString,
@@ -2462,11 +2462,11 @@ export const CreateSiteMeasurementSheetSchema = z.object({
   consultantEngineerName: optionalString,
   consultantFirm: optionalString,
   subcontractorRepresentative: optionalString,
-  projectManager: optionalString.default("TNT Project Manager"),
+  projectManager: optionalString.default("Project Manager"),
   remarks: optionalString,
 });
 
-// Document OF/TNT/CON/068: FIDIC Cl. 13.8 Price Adjustment Certificate (Model PA-01)
+// Document OF/AGA/CON/068: FIDIC Cl. 13.8 Price Adjustment Certificate (Model PA-01)
 export const CreatePriceAdjustmentSchema = z.object({
   contractId: stringNonEmpty("Contract"),
   projectId: optionalString,
@@ -2517,7 +2517,7 @@ export const CreatePriceIndexBulletinSchema = z.object({
   remarks: optionalString,
 });
 
-// Document OF/TNT/CON/070: Taking-Over Certificate & Substantial Completion Handover (Model TOC-01)
+// Document OF/AGA/CON/070: Taking-Over Certificate & Substantial Completion Handover (Model TOC-01)
 export const CreateTakingOverCertificateSchema = z.object({
   contractId: stringNonEmpty("Contract"),
   projectId: optionalString,
@@ -2549,7 +2549,7 @@ export const CreateSnagItemSchema = z.object({
   remarks: optionalString,
 });
 
-// Document OF/TNT/CON/071: Performance Certificate & Final Handover (Model FPC-01 / FIDIC Cl. 11.9)
+// Document OF/AGA/CON/071: Performance Certificate & Final Handover (Model FPC-01 / FIDIC Cl. 11.9)
 export const CreatePerformanceCertificateSchema = z.object({
   contractId: stringNonEmpty("Contract"),
   projectId: optionalString,
@@ -2579,7 +2579,7 @@ export const CreatePerformanceCertificateSchema = z.object({
   authorityRepresentative: optionalString.default("Eng. Mesfin Assefa (Regional Infrastructure Auditor)"),
 });
 
-// Document OF/TNT/CON/072: Final Payment Certificate & Draft Final Statement (Model FPC-02 / FIDIC Cl. 14.11 & 14.13)
+// Document OF/AGA/CON/072: Final Payment Certificate & Draft Final Statement (Model FPC-02 / FIDIC Cl. 14.11 & 14.13)
 export const CreateFinalPaymentCertificateSchema = z.object({
   contractId: stringNonEmpty("Contract"),
   projectId: optionalString,
@@ -2617,7 +2617,7 @@ export const CreateFinalPaymentCertificateSchema = z.object({
 
   dischargeSigned: z.preprocess((val) => val === "true" || val === true || val === "on", z.boolean()).default(true),
   dischargeDate: optionalDateString("Discharge Execution Date"),
-  dischargeRef: optionalString.default("DIS-TNT-2026-001"),
+  dischargeRef: optionalString.default("DIS-AGA-2026-001"),
 
   status: optionalString.default("ENGINEER_CERTIFIED"),
   engineerRemarks: optionalString,
@@ -2629,7 +2629,7 @@ export const CreateFinalPaymentCertificateSchema = z.object({
   auditorRepresentative: optionalString.default("Eng. Mesfin Assefa (Ministry of Infrastructure Auditor)"),
 });
 
-// Document OF/TNT/CON/073: Dispute Adjudication Board Referral & Decision (Model DAB-01 / FIDIC Cl. 20.2 - 20.8)
+// Document OF/AGA/CON/073: Dispute Adjudication Board Referral & Decision (Model DAB-01 / FIDIC Cl. 20.2 - 20.8)
 export const CreateDisputeAdjudicationSchema = z.object({
   contractId: stringNonEmpty("Contract"),
   projectId: optionalString,
@@ -2699,7 +2699,7 @@ export const CreateSiteInstructionSchema = z.object({
 
   instructionNo: optionalString,
   formCode: optionalString.default("MODEL SI-01"),
-  docRef: optionalString.default("OF/TNT/CON/048"),
+  docRef: optionalString.default("OF/AGA/CON/048"),
   issueNo: optionalString.default("01 • 2026"),
 
   title: stringNonEmpty("Instruction Subject / Title"),
@@ -2746,9 +2746,9 @@ export const CreateSiteInstructionSchema = z.object({
 
   issuingEngineer: optionalString.default("Eng. Fikru Haile (Resident Engineer / Consultant)"),
   supervisingFirm: optionalString.default("Associated Engineering Consultants (AEC)"),
-  contractorRepresentative: optionalString.default("Eng. Dawit Tadesse (TNT Project Manager)"),
-  qaQcInspector: optionalString.default("Eng. Yared Tesfaye (TNT Lead QA/QC Engineer)"),
-  commercialQsReviewer: optionalString.default("Ato Solomon Kebede (TNT Senior Commercial QS)"),
+  contractorRepresentative: optionalString.default("Eng. Dawit Tadesse (Project Manager)"),
+  qaQcInspector: optionalString.default("Eng. Yared Tesfaye (Lead QA/QC Engineer)"),
+  commercialQsReviewer: optionalString.default("Ato Solomon Kebede (Senior Commercial QS)"),
 
   acknowledgmentRemarks: optionalString,
   completionNotes: optionalString,
@@ -2804,7 +2804,7 @@ export const UpdateSiteInstructionSchema = z.object({
 });
 
 // -------------------------------------------------------------
-// Domain Schemas: Subcontract Agreements (Model SUB-01 / OF/TNT/CON/065)
+// Domain Schemas: Subcontract Agreements (Model SUB-01 / OF/AGA/CON/065)
 // Fulfills PA-SQA-001 through PA-SQA-006 & CA-CA-015
 // -------------------------------------------------------------
 
@@ -2837,7 +2837,7 @@ export const CreateSubcontractAgreementSchema = z.object({
   liquidatedDamagesPerDay: numberCoerce("Daily Delay Penalty (ETB)", 5000).default(5000),
   disputeResolutionMode: z.enum(["DAB_FIDIC_SUB", "ARBITRATION_EIC", "AMICABLE_SETTLEMENT"]).default("DAB_FIDIC_SUB"),
   managingDirectorSign: optionalString.default("Ato Tibebe Zerihun (Managing Director)"),
-  commercialDirectorSign: optionalString.default("Eng. Dawit Tadesse (TNT Commercial Director)"),
+  commercialDirectorSign: optionalString.default("Eng. Dawit Tadesse (Commercial Director)"),
   subcontractorDirectorSign: optionalString.default("Authorized Subcontractor Managing Director"),
   residentEngineerWitness: optionalString.default("Eng. Fikru Haile (Resident Engineer Witness)"),
   remarks: optionalString,
@@ -2912,7 +2912,7 @@ export const CreateSubcontractEvaluationSchema = z.object({
 });
 
 // -------------------------------------------------------------
-// Domain Schemas: Material & Asset Disposal (Model MD-01 / OF/TNT/MAT/035)
+// Domain Schemas: Material & Asset Disposal (Model MD-01 / OF/AGA/MAT/035)
 // Fulfills MM-MD-001 through MM-MD-012, EA-EDP-001 to EA-EDP-003, FA-AD-001 to FA-AD-004
 // -------------------------------------------------------------
 

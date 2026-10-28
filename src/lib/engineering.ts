@@ -307,10 +307,10 @@ export function calculateCostVariance(
 
 /**
  * 11. CANONICAL DOCUMENT NUMBERING
- * Standard format: OF/TNT/ECD/012 or OF/TNT/ECD/2026/012
+ * Standard format: OF/AGA/ECD/012 or OF/AGA/ECD/2026/012
  */
 export function formatEngineeringDocNumber(
-  prefix: string = "OF/TNT/ECD",
+  prefix: string = "OF/AGA/ECD",
   sequenceNumber: number = 1,
   year?: number
 ): string {

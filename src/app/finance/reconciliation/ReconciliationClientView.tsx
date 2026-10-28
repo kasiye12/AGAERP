@@ -205,7 +205,7 @@ export function ReconciliationClientView({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_Bank_Reconciliations_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `AGA_Bank_Reconciliations_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -230,7 +230,7 @@ export function ReconciliationClientView({
             <span>Bank Reconciliation & Multi-Account Treasury</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Form Model BR-01 (OF/TNT/FIN/015) • የባንክ ማስታረቂያ ሰነድ • Commercial bank liquidity audits & unpresented checks
+            Form Model BR-01 (OF/AGA/FIN/015) • የባንክ ማስታረቂያ ሰነድ • Commercial bank liquidity audits & unpresented checks
           </p>
         </div>
 

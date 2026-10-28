@@ -309,7 +309,7 @@ export function DocumentVerifyClient({
           <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 space-y-1">
             <div className="font-bold">Security Advisory:</div>
             <div>
-              If you hold a physical paper claiming to be issued by AGA Construction with this reference,
+              If you hold a physical paper claiming to be verified by AGA Construction ERP with this reference,
               please contact the Document Control & Quality Assurance Directorate to verify authenticity.
             </div>
           </div>
