@@ -189,7 +189,7 @@ export function BankGuaranteeModal({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `tnt_bank_guarantee_${guarantee.guaranteeNo}.csv`);
+    link.setAttribute("download", `aga_bank_guarantee_${guarantee.guaranteeNo}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -304,10 +304,10 @@ export function BankGuaranteeModal({
                   <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-extrabold text-sm tracking-tight block text-gray-900 dark:text-white">
-                      TNT CONSTRUCTION
+                      GENERAL CONTRACTOR
                     </span>
                     <span className="text-[10px] text-gray-500 dark:text-gray-400 block tracking-widest font-semibold">
-                      & TRADING
+                      & ENGINEERING
                     </span>
                   </div>
                 </div>
@@ -320,7 +320,7 @@ export function BankGuaranteeModal({
               {/* Center Column: Bilingual Amharic/English Title */}
               <div className="col-span-6 text-center px-2">
                 <h1 className="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white uppercase">
-                  ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                 </h1>
                 <h2 className="text-xs sm:text-sm font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wide mt-0.5">
                   የባንክ ዋስትና (ጋራንቲ) እና ሲፒኦ ክትትል ሰነድ
@@ -339,7 +339,7 @@ export function BankGuaranteeModal({
               <div className="col-span-3 text-right text-[10px] font-mono space-y-1 border-t sm:border-t-0 sm:border-l border-gray-300 dark:border-slate-700 pl-3 pt-3 sm:pt-0">
                 <div>
                   <span className="text-gray-500">Doc No: </span>
-                  <strong className="text-gray-900 dark:text-white">TNT/CAM/BG-01</strong>
+                  <strong className="text-gray-900 dark:text-white">OF/AGA/CON/065</strong>
                 </div>
                 <div>
                   <span className="text-gray-500">Guarantee Ref: </span>
@@ -607,7 +607,7 @@ export function BankGuaranteeModal({
               <span>Statutory Compliance & Irrevocable Undertaking:</span>
             </div>
             <p>
-              This demand guarantee is subject to the <strong>Uniform Rules for Demand Guarantees (URDG 758)</strong> of the International Chamber of Commerce (ICC), <strong>FIDIC Conditions of Contract (1999/2017 Edition)</strong> Clauses 4.2 & 14.2, and the <strong>Public Procurement and Property Authority (PPPA) Directive No. 433/2021 Article 160</strong>. TNT Construction & Trading undertakes that all amortization deductions are reconciled strictly against interim certificates certified by the Supervising Engineer.
+              This demand guarantee is subject to the <strong>Uniform Rules for Demand Guarantees (URDG 758)</strong> of the International Chamber of Commerce (ICC), <strong>FIDIC Conditions of Contract (1999/2017 Edition)</strong> Clauses 4.2 & 14.2, and the <strong>Public Procurement and Property Authority (PPPA) Directive No. 433/2021 Article 160</strong>. The Main Contractor undertakes that all amortization deductions are reconciled strictly against interim certificates certified by the Supervising Engineer.
             </p>
           </div>
 
@@ -683,7 +683,7 @@ export function BankGuaranteeModal({
                 {/* Circular digital stamp watermark */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-85">
                   <div className="w-20 h-20 rounded-full border-2 border-purple-700 dark:border-purple-400 flex flex-col items-center justify-center text-[6px] text-center font-bold font-mono text-purple-800 dark:text-purple-300 rotate-[-10deg] shadow-xs">
-                    <span className="text-[5px]">★ TNT CONSTRUCTION ★</span>
+                    <span className="text-[5px]">★ GENERAL CONTRACTOR ★</span>
                     <span className="text-[7px] font-black my-0.5">GUARANTEE</span>
                     <span className="text-[6px]">MONITORED</span>
                     <span className="text-[5px] mt-0.5">2016 ዓ.ም</span>
@@ -693,6 +693,16 @@ export function BankGuaranteeModal({
                 <div className="border-t border-dashed border-purple-300 dark:border-purple-700 pt-1 text-[9px] text-purple-700 dark:text-purple-300 font-semibold">
                   Official Seal & Signature
                 </div>
+              </div>
+            </div>
+
+            {/* Statutory Authentication & Verification Footer */}
+            <div className="pt-3 mt-3 border-t border-gray-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between text-[9px] text-gray-500 dark:text-slate-400 font-mono">
+              <div>
+                Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+              </div>
+              <div className="text-right">
+                Doc Ref: OF/AGA/CON/065 • Ref: {guarantee.guaranteeNo}
               </div>
             </div>
           </div>

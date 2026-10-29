@@ -413,7 +413,7 @@ export default function DeploymentClientView({
     const link = document.createElement("a");
     const today = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_EQUIPMENT_DEPLOYMENTS_${today}.csv`);
+    link.setAttribute("download", `AGA_EQUIPMENT_DEPLOYMENTS_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1638,7 +1638,7 @@ export default function DeploymentClientView({
             <div>
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                  Model ER-01 &bull; Model FR-01 &bull; SOP TNT-EQ-SMU-012
+                  Model ER-01 &bull; Model FR-01 &bull; SOP AGA-EQ-SMU-012
                 </span>
               </div>
               <h2 className="text-xl font-black text-gray-900 dark:text-white mt-1">
@@ -2012,7 +2012,7 @@ export default function DeploymentClientView({
               <div className="p-5 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700/80 space-y-3">
                 <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
                   <Gauge className="w-4 h-4" />
-                  <span>SOP TNT-EQ-SMU-012: Daily Service Card</span>
+                  <span>SOP AGA-EQ-SMU-012: Daily Service Card</span>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                   Every deployed machine operator must maintain a daily equipment logbook. Closing SMU readings must be countersigned daily by the Site Foreman and submitted weekly to the Plant &amp; Fleet Logistics Controller.
@@ -2023,7 +2023,7 @@ export default function DeploymentClientView({
                   <div className="font-semibold text-gray-700 dark:text-gray-300">&bull; Engine Oil &amp; Hydraulic Fluid Level Checks</div>
                 </div>
                 <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-                  Internal Quality SOP: TNT-EQ-SMU-012
+                  Internal Quality SOP: AGA-EQ-SMU-012
                 </div>
               </div>
             </div>

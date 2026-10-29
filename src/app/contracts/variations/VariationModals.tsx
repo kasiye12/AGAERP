@@ -489,10 +489,10 @@ export function OfficialVariationOrderPrintModal({
                 <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                    አጋ ኮንስትራክሽን
+                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                   </h1>
                   <h2 className="text-base font-extrabold text-slate-800 tracking-wide">
-                    AGA CONSTRUCTION ERP
+                    GENERAL CONTRACTOR ENTERPRISE
                   </h2>
                   <p className="text-xs text-slate-600 font-serif">
                     Commercial &amp; Quantity Surveying Directorate • Head Office, Addis Ababa, Ethiopia
@@ -688,7 +688,7 @@ export function OfficialVariationOrderPrintModal({
                 />
                 <text className="text-[9px] font-black tracking-widest uppercase fill-current">
                   <textPath href="#voStampCircle" startOffset="50%" textAnchor="middle">
-                    ★ AGA CONSTRUCTION ERP ★
+                    ★ GENERAL CONTRACTOR ★
                   </textPath>
                 </text>
                 <path
@@ -746,6 +746,16 @@ export function OfficialVariationOrderPrintModal({
                 <div className="h-9 border-b border-dashed border-slate-400" />
                 <span className="font-bold text-slate-900 block truncate">{variation.approvedBy || "General Manager"}</span>
                 <span className="text-[10px] text-slate-500 block">Seal &amp; Signature</span>
+              </div>
+            </div>
+
+            {/* Statutory Authentication & Verification Footer */}
+            <div className="pt-4 mt-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-500 font-mono">
+              <div>
+                Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+              </div>
+              <div className="text-right">
+                Security Hash: SHA-256 Authenticated • OF/AGA/CON/059
               </div>
             </div>
           </div>

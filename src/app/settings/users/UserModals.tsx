@@ -165,7 +165,7 @@ export function CreateUserModal({
               <input
                 type="email"
                 name="email"
-                placeholder="user@tntconstruction.com"
+                placeholder="user@enterprise.et"
                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
               />
             </div>
@@ -853,7 +853,7 @@ export function OfficialStaffAuthorizationCardModal({
                 <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                    አጋ ኮንስትራክሽን
+                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                   </h1>
                   <h2 className="text-base font-extrabold text-slate-800 tracking-wide">
                     AGA CONSTRUCTION ERP

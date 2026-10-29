@@ -421,7 +421,7 @@ export function EthiopianDateTimeWidget() {
                     <div>
                       <span className="font-bold">የኢትዮጵያ ሰዓት አቆጣጠር (12-Hour Sunrise Clock):</span>{" "}
                       የኢትዮጵያ ቀን የሚጀምረው ፀሐይ ስትወጣ (በፈረንጆች 6:00 AM = 12:00 ሰዓት ጠዋት) ነው። ከሰዓት በኋላ
-                      15:00 GC በኢትዮጵያ 9:00 ከሰዓት ይሆናል። TNT ERP ሁለቱንም ሰዓት አቆጣጠሮች በሙሉ ድጋፍ ያስተናግዳል።
+                      15:00 GC በኢትዮጵያ 9:00 ከሰዓት ይሆናል። AGA ERP ሁለቱንም ሰዓት አቆጣጠሮች በሙሉ ድጋፍ ያስተናግዳል።
                     </div>
                   </div>
                 </div>

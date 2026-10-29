@@ -130,18 +130,18 @@ export function SettingsClientView({
 
   const [formSettings, setFormSettings] = useState<CompanySettingsData>(
     initialSettings || {
-      companyNameEn: "TNT CONSTRUCTION & TRADING",
-      companyNameAm: "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+      companyNameEn: "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
+      companyNameAm: "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
       grade: "Grade 1 General Contractor (GC-1 / BC-1)",
       tinNumber: "0048192841",
       vatNumber: "9812749102",
       phone: "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69",
       fax: "0116-63-12-63",
       poBox: "190038",
-      email: "info@tntconstruction.et",
+      email: "info@contractor.et",
       address: "Bole Sub-City, Addis Ababa, Ethiopia",
-      mottoEn: "Striving for Building The Future",
-      mottoAm: "የጥራት ሥራ አመራረት የተከበረ",
+      mottoEn: "Building Excellence, Managing Growth.",
+      mottoAm: "የጥራት ሥራ አመራረትና ዕድገት",
       vatRate: 15.0,
       whtRate: 2.0,
       whtNonTinRate: 30.0,
@@ -194,7 +194,7 @@ export function SettingsClientView({
       const data = await res.json();
       if (data.success) {
         if (target === "logo") {
-          const newLogo = data.url || "/images/company/tnt-logo.png";
+          const newLogo = data.url || "/images/company/aga-logo.png";
           setFormSettings((prev) => ({
             ...prev,
             logoUrl: newLogo,
@@ -609,10 +609,10 @@ export function SettingsClientView({
                   </div>
                   <div>
                     <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                      {formSettings.companyNameEn || "AGA Construction ERP"}
+                      {formSettings.companyNameEn || "GENERAL CONTRACTOR ENTERPRISE"}
                     </h2>
                     <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-                      {formSettings.companyNameAm || "አጋ ኮንስትራክሽን"} • {formSettings.mottoAm || "A — Adey · G — Geezawit · A — Aser"}
+                      {formSettings.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ"} • {formSettings.mottoAm || "የጥራት ሥራ አመራረትና ዕድገት"}
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       {formSettings.grade || "Grade 1 General Contractor (GC-1 / BC-1)"} • {formSettings.mottoEn || "Building Excellence, Managing Growth."}
@@ -1083,7 +1083,7 @@ export function SettingsClientView({
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-gray-100 dark:border-slate-800">
                     <span className="text-gray-500 dark:text-gray-400">Database Schema</span>
-                    <span className="font-mono text-gray-900 dark:text-white">public (tnt_erp)</span>
+                    <span className="font-mono text-gray-900 dark:text-white">public (aga_erp)</span>
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-gray-100 dark:border-slate-800">
                     <span className="text-gray-500 dark:text-gray-400">App Router Runtime</span>
@@ -1342,7 +1342,7 @@ export function SettingsClientView({
                       </div>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
-                      <span className="truncate max-w-[280px]">Active URI: {formSettings.logoUrl || "/images/company/tnt-logo.png"}</span>
+                      <span className="truncate max-w-[280px]">Active URI: {formSettings.logoUrl || "/images/company/aga-logo.png"}</span>
                       <span className="text-emerald-600 font-semibold font-sans">Synced in DB</span>
                     </div>
                   </div>

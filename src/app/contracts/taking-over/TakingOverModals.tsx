@@ -673,10 +673,10 @@ export function OfficialTakingOverPrintModal({
               <CompanyLogo size={64} className="rounded-lg border border-slate-200 p-1" />
               <div>
                 <h1 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                  TNT CONSTRUCTION & TRADING
+                  GENERAL CONTRACTOR ENTERPRISE
                 </h1>
                 <h2 className="text-xs font-bold text-slate-700">
-                  ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
                 </h2>
                 <p className="text-[10px] text-slate-500 font-medium">
                   Engineering Commercial & Contract Administration Department • Addis Ababa, Ethiopia

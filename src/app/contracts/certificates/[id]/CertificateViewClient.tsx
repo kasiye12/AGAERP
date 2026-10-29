@@ -244,10 +244,10 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             <div className="flex items-start justify-between gap-4 border-b border-blue-900/40 pb-3">
               <div>
                 <div className="text-blue-800 font-bold text-sm tracking-wide">
-                  ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                 </div>
                 <div className="text-[#1a2b4c] font-bold text-xs uppercase tracking-wider mt-0.5">
-                  TNT CONSTRUCTION AND TRADING
+                  GENERAL CONTRACTOR & ENGINEERING
                 </div>
               </div>
 
@@ -293,7 +293,7 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-x-2">
                 <div className="sm:col-span-2 font-bold text-black">Contractor:</div>
                 <div className="sm:col-span-10 text-gray-900">
-                  TNT Construction and Trading
+                  General Contractor Enterprise
                 </div>
               </div>
 
@@ -469,17 +469,17 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             <div className="w-40 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
               <CompanyLogo size={64} />
               <span className="text-[11px] text-gray-700 font-medium mt-1">
-                TNT Construction
+                Main Contractor
               </span>
             </div>
 
             {/* Column 2: Central Amharic, English, and Document Title */}
             <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
               <div className="text-blue-600 font-bold text-sm sm:text-base tracking-wide">
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ
               </div>
               <div className="text-[#1a2b4c] font-bold text-base sm:text-lg mt-0.5">
-                TNT Construction and Trading
+                GENERAL CONTRACTOR & ENGINEERING
               </div>
               <div className="text-black font-extrabold text-lg sm:text-xl tracking-wider mt-1 uppercase">
                 PAYMENT CERTIFICATE

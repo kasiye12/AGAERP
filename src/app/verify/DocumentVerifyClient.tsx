@@ -78,13 +78,13 @@ export function DocumentVerifyClient({
       <div className="text-center space-y-2 py-4">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold shadow-2xs">
           <ShieldCheck className="w-4 h-4 text-blue-600" />
-          <span>TNT ENTERPRISE DOCUMENT VALIDATION ENGINE</span>
+          <span>AGA ERP ENTERPRISE DOCUMENT VALIDATION ENGINE</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
           Official Document Authenticity & Integrity Ledger
         </h1>
         <p className="text-xs text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
-          Scan the QR code or enter the Reference Number from any official TNT document, laboratory certificate,
+          Scan the QR code or enter the Reference Number from any official document, laboratory certificate,
           take-off measurement sheet, invoice, or voucher to verify its authenticity on the ERP ledger.
         </p>
       </div>
@@ -256,7 +256,7 @@ export function DocumentVerifyClient({
                 <Lock className="w-3.5 h-3.5" />
                 <span>SHA-256 Cryptographic Checksum</span>
               </span>
-              <span>Algorithm: SHA-256 / TNT-LEDGER-V1</span>
+              <span>Algorithm: SHA-256 / AGA-LEDGER-V1</span>
             </div>
             <div className="flex items-center justify-between gap-2 p-2 bg-slate-950 rounded-lg border border-slate-800 text-[11px] text-emerald-400 break-all">
               <span>{result.sha256Hash}</span>

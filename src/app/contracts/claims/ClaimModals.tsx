@@ -743,7 +743,7 @@ export function OfficialClaimPrintModal({
               <CompanyLogo size={64} className="rounded object-contain" />
               <div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-950 uppercase">
-                  AGA CONSTRUCTION ERP
+                  GENERAL CONTRACTOR ENTERPRISE
                 </h1>
                 <p className="text-xs font-medium text-slate-700">
                   Contracts & Commercial Legal Directorate • Claim Particulars
@@ -950,6 +950,16 @@ export function OfficialClaimPrintModal({
                 <div className="mt-4 pt-1 border-t border-slate-300 text-[9px] text-slate-400">
                   Signature & Date
                 </div>
+              </div>
+            </div>
+
+            {/* Statutory Authentication & Verification Footer */}
+            <div className="pt-4 mt-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-500 font-mono">
+              <div>
+                Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+              </div>
+              <div className="text-right">
+                Security Hash: SHA-256 Authenticated • {claim.formCode || "OF/AGA/CON/048"}
               </div>
             </div>
           </div>

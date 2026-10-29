@@ -582,7 +582,7 @@ export default function MaintenanceClientView({
     const link = document.createElement("a");
     const today = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_MAINTENANCE_JOBCARDS_${today}.csv`);
+    link.setAttribute("download", `AGA_MAINTENANCE_JOBCARDS_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -625,7 +625,7 @@ export default function MaintenanceClientView({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_DAILY_SPARE_PARTS_2016.csv`);
+    link.setAttribute("download", `AGA_DAILY_SPARE_PARTS_2026.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

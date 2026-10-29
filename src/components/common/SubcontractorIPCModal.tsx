@@ -136,7 +136,7 @@ export function SubcontractorIPCModal({
   const ethDate = formatEthiopianDate(ipc.issueDate);
   const gregDate = formatDeterministicDate(ipc.issueDate);
 
-  const docNo = ipc.documentNo || `TNT/CON/${ipc.certificateNo}`;
+  const docNo = ipc.documentNo || `OF/AGA/CON/${ipc.certificateNo}`;
   const issueNo = ipc.issueNo || "01/2016";
   const pageNo = ipc.pageNo || "1 of 1";
 
@@ -156,7 +156,7 @@ export function SubcontractorIPCModal({
 
   const handleExportCSV = () => {
     const csvContent = [
-      ["TNT CONSTRUCTION & TRADING - SUB-CONTRACT PAYMENT CERTIFICATE"],
+      ["GENERAL CONTRACTOR ENTERPRISE - SUB-CONTRACT PAYMENT CERTIFICATE"],
       ["Certificate No", ipc.certificateNo],
       ["Document No", docNo],
       ["Ethiopian Date", ethDate],
@@ -292,20 +292,20 @@ export function SubcontractorIPCModal({
               <div className="w-44 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
                 <CompanyLogo size={56} className="shadow-xs mb-1" />
                 <div className="text-[11px] font-black tracking-wider text-black mt-1 uppercase font-serif">
-                  TNT CONSTRUCTION
+                  GENERAL CONTRACTOR
                 </div>
                 <div className="text-[9px] font-bold text-gray-700 tracking-widest uppercase">
-                  &amp; TRADING
+                  &amp; ENGINEERING
                 </div>
               </div>
 
               {/* Column 2: Document Titles (Amharic & English) */}
               <div className="flex-1 p-2 flex flex-col items-center justify-center text-center border-r-2 border-black">
                 <div className="text-[12px] font-bold text-gray-800 uppercase tracking-wide">
-                  ቲ ኤን ቲ ኮንስትራክሽን ኤንድ ትሬዲንግ
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                 </div>
                 <div className="text-[10px] font-bold text-gray-600 uppercase tracking-wider">
-                  TNT CONSTRUCTION &amp; TRADING
+                  GENERAL CONTRACTOR &amp; ENGINEERING
                 </div>
                 <div className="text-[11px] font-bold text-black mt-1">
                   የጥራት ማኔጅመንት ስርዓት / Quality Management System
@@ -650,7 +650,7 @@ export function SubcontractorIPCModal({
                   {/* Circular Subcontract Seal Stamp */}
                   <div className="absolute -top-3 -right-3 w-20 h-20 rounded-full border-2 border-red-600/80 text-red-600 flex flex-col items-center justify-center p-1 pointer-events-none rotate-[-12deg] bg-white/40">
                     <span className="text-[6px] font-black uppercase tracking-tighter text-center leading-none">
-                      TNT CONSTRUCTION
+                      GENERAL CONTRACTOR
                     </span>
                     <span className="text-[8px] font-black my-0.5 border-y border-red-600/80 px-1 uppercase tracking-tight">
                       CERTIFIED
@@ -669,6 +669,16 @@ export function SubcontractorIPCModal({
               <span>
                 Retention: 5% FIDIC Clause 14.9 &bull; Withholding: 3% MoREV Procl. 979/2016
               </span>
+            </div>
+
+            {/* Statutory Authentication & Verification Footer */}
+            <div className="pt-2 mt-1 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[8px] text-slate-500 font-mono">
+              <div>
+                Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+              </div>
+              <div className="text-right">
+                Doc Ref: {docNo} • Authenticated
+              </div>
             </div>
 
           </div>

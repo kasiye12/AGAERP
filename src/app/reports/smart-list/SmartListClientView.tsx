@@ -2399,8 +2399,8 @@ export function SmartListClientView({
                 <input
                   type="text"
                   id="sched-recipients"
-                  placeholder="pmo@tnt-construction.et, finance@tnt-construction.et"
-                  defaultValue="pmo@tnt-construction.et"
+                  placeholder="pmo@contractor.et, finance@contractor.et"
+                  defaultValue="pmo@contractor.et"
                   className="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800"
                 />
               </div>
@@ -2431,7 +2431,7 @@ export function SmartListClientView({
                       document.getElementById(
                         "sched-recipients"
                       ) as HTMLInputElement
-                    )?.value.split(",") || ["pmo@tnt.et"];
+                    )?.value.split(",") || ["pmo@contractor.et"];
                   const format =
                     (document.getElementById("sched-format") as HTMLSelectElement)
                       ?.value || "PDF";

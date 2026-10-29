@@ -832,10 +832,10 @@ export function OfficialDelayNoticePrintModal({
                 <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                    ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                   </h1>
                   <h2 className="text-base font-extrabold text-slate-800 tracking-wide">
-                    TNT CONSTRUCTION &amp; TRADING S.C.
+                    GENERAL CONTRACTOR &amp; ENGINEERING
                   </h2>
                   <p className="text-xs text-slate-600 font-serif">
                     Contract Administration &amp; Quantity Surveying Directorate • Head Office, Addis Ababa, Ethiopia

@@ -607,10 +607,10 @@ export default async function ReportsPage({
             <CompanyLogo size={68} src={companySetting?.logoUrl || undefined} className="shrink-0" />
             <div>
               <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase font-serif">
-                {companySetting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች"}
+                {companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ"}
               </h1>
               <h2 className="text-base font-extrabold text-slate-900 tracking-wide">
-                {companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING"}
+                {companySetting?.companyNameEn || "GENERAL CONTRACTOR ENTERPRISE"}
               </h2>
               <p className="text-xs text-slate-600 font-medium">
                 {companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)"} • Head Office, Addis Ababa, Ethiopia

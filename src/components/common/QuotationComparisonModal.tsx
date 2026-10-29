@@ -98,10 +98,10 @@ export function QuotationComparisonModal({ data, onClose, onGeneratePO }: Quotat
             <div className="border-b-2 border-slate-800 pb-4 text-center">
               <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold text-slate-900">
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
               </div>
               <div className="text-xs font-bold uppercase text-slate-700">
-                TNT CONSTRUCTION & TRADING PLC
+                GENERAL CONTRACTOR & ENGINEERING ENTERPRISE PLC
               </div>
               <div className="inline-block mt-3 px-4 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-widest rounded">
                 SUPPLIER QUOTATION EVALUATION & AWARD MINUTES / የአቅራቢዎች ዋጋ ግምገማና ውሳኔ ሰነድ
@@ -254,7 +254,7 @@ export function QuotationComparisonModal({ data, onClose, onGeneratePO }: Quotat
 
             {/* Seal & Footer */}
             <div className="mt-6 pt-2 border-t border-slate-200 flex justify-between items-center text-[9px] text-slate-500 font-mono">
-              <div>TNT-ERP / PROC-P2P / MODEL-RFQ-01</div>
+              <div>OF/AGA/PROC/031 • Powered by AGA ERP</div>
               <div>Official 3-Way Supplier Comparison Register</div>
               <div>Distribution: Procurement, Finance, Internal Audit</div>
             </div>

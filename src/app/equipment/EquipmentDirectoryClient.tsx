@@ -743,7 +743,7 @@ export default function EquipmentDirectoryClient({
                     <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-xl flex items-center justify-between">
                       <div className="flex items-center gap-2 text-[11px] text-emerald-800 dark:text-emerald-200">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>Ready in TNT Central Yard</span>
+                        <span>Ready in Central Machinery Yard</span>
                       </div>
                       <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                         Standby

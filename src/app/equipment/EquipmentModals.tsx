@@ -88,7 +88,7 @@ export function AddEquipmentModal() {
                     Register Heavy Machinery Asset
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    TNT Plant, Heavy Equipment & Construction Fleet
+                    Enterprise Plant, Heavy Equipment & Construction Fleet
                   </p>
                 </div>
               </div>

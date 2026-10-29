@@ -272,7 +272,7 @@ export default function DigitalPadsClientView({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.setAttribute("href", url);
-      link.setAttribute("download", `TNT_Digital_Vouchers_Ledger_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute("download", `AGA_Digital_Vouchers_Ledger_${new Date().toISOString().slice(0, 10)}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -992,7 +992,7 @@ export default function DigitalPadsClientView({
                 <path id="guideTextTop" d="M 22 80 A 58 58 0 0 1 138 80" fill="none" />
                 <text fontSize="10" fontWeight="bold" fill="#2563eb" letterSpacing="1.2">
                   <textPath href="#guideTextTop" startOffset="50%" textAnchor="middle">
-                    ★ TNT CONSTRUCTION & TRADING ★
+                    ★ GENERAL CONTRACTOR ★
                   </textPath>
                 </text>
                 <path id="guideTextBottom" d="M 138 80 A 58 58 0 0 1 22 80" fill="none" />

@@ -671,7 +671,7 @@ export function OfficialDisputePrintModal({
                 FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA
               </div>
               <h1 className="text-base sm:text-lg font-black tracking-tight uppercase">
-                TNT CONSTRUCTION & TRADING
+                GENERAL CONTRACTOR & ENGINEERING ENTERPRISE
               </h1>
               <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 DISPUTE ADJUDICATION BOARD (DAB) DECISION CERTIFICATE

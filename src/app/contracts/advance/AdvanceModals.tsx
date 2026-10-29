@@ -918,10 +918,10 @@ export function OfficialAdvanceRecoveryPrintModal({
               <CompanyLogo size={64} />
               <div>
                 <h1 className="text-lg font-black tracking-tight text-slate-900 leading-none">
-                  TNT CONSTRUCTION & TRADING
+                  GENERAL CONTRACTOR ENTERPRISE
                 </h1>
                 <h2 className="text-sm font-bold text-slate-700 mt-0.5">
-                  ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
                 </h2>
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-1">
                   Contract Administration, Commercial & Engineering Directorate

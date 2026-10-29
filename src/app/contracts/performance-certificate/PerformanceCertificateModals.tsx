@@ -730,10 +730,10 @@ export function OfficialPerformanceCertificatePrintModal({
                 <CompanyLogo size={64} />
                 <div>
                   <h1 className="text-lg font-black tracking-tight text-slate-900 uppercase">
-                    TNT Construction & Trading
+                    GENERAL CONTRACTOR ENTERPRISE
                   </h1>
                   <h2 className="text-xs font-semibold text-slate-700">
-                    ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
                   </h2>
                   <p className="text-[10px] text-slate-500 font-mono mt-0.5">
                     ISO 9001:2015 Certified Contractor • Grade 1 General Contractor

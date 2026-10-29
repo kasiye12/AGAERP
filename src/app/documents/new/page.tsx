@@ -3,7 +3,7 @@ import { ArrowLeft, FileUp } from "lucide-react";
 import { createDocumentRecord } from "./actions";
 
 export default function NewDocumentPage() {
-  const defaultRef = `DOC-TNT-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
+  const defaultRef = `DOC-AGA-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
   const todayStr = new Date().toISOString().split("T")[0];
 
   return (

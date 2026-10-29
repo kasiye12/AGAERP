@@ -118,11 +118,11 @@ export async function resetCompanyLogo() {
     const updated = await prisma.companySetting.upsert({
       where: { id: "default" },
       update: {
-        logoUrl: "/images/company/tnt-logo.png",
+        logoUrl: "/images/company/aga-logo.png",
       },
       create: {
         id: "default",
-        logoUrl: "/images/company/tnt-logo.png",
+        logoUrl: "/images/company/aga-logo.png",
       },
     });
 
@@ -131,7 +131,7 @@ export async function resetCompanyLogo() {
         action: "RESET_COMPANY_LOGO",
         entity: "CompanySetting",
         entityId: "default",
-        changes: { logoUrl: "/images/company/tnt-logo.png" },
+        changes: { logoUrl: "/images/company/aga-logo.png" },
       },
     });
 

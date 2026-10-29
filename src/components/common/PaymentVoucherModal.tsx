@@ -186,10 +186,10 @@ export function PaymentVoucherModal({
                 <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                 <div className="text-left">
                   <div className="text-[11px] font-black tracking-tight text-slate-900 dark:text-white print:text-black uppercase">
-                    TNT CONSTRUCTION
+                    GENERAL CONTRACTOR
                   </div>
                   <div className="text-[9px] font-serif font-bold text-slate-700 dark:text-slate-300 print:text-black">
-                    &amp; TRADING
+                    &amp; ENGINEERING
                   </div>
                 </div>
               </div>
@@ -281,7 +281,7 @@ export function PaymentVoucherModal({
                 <div className="flex justify-between border-b border-dotted border-slate-200 dark:border-slate-800 pb-1">
                   <span className="text-slate-500">Project / Site:</span>
                   <strong className="text-slate-900 dark:text-white">
-                    {data.projectName || "TNT Corporate Head Office"} {data.projectCode ? `(${data.projectCode})` : ""}
+                    {data.projectName || "Corporate Head Office"} {data.projectCode ? `(${data.projectCode})` : ""}
                   </strong>
                 </div>
                 <div className="flex justify-between border-b border-dotted border-slate-200 dark:border-slate-800 pb-1">
@@ -550,8 +550,13 @@ export function PaymentVoucherModal({
           </div>
 
           {/* STATUTORY COMPLIANCE FOOTER */}
-          <div className="text-[9px] text-slate-400 font-serif text-center pt-2 border-t border-slate-200 dark:border-slate-800">
-            ይህ የክፍያ ማዘዣ ሰነድ በኢትዮጵያ ገቢዎች ሚኒስቴር አዋጅ ቁጥር 979/2016 እና የተጨማሪ እሴት ታክስ አዋጅ ቁጥር 285/2002 መሠረት የተዘጋጀ ህጋዊ ሰነድ ነው።
+          <div className="text-[9px] text-slate-400 font-serif text-center pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+            <div>
+              ይህ የክፍያ ማዘዣ ሰነድ በኢትዮጵያ ገቢዎች ሚኒስቴር አዋጅ ቁጥር 979/2016 እና የተጨማሪ እሴት ታክስ አዋጅ ቁጥር 285/2002 መሠረት የተዘጋጀ ህጋዊ ሰነድ ነው።
+            </div>
+            <div className="text-[8px] font-mono text-slate-500">
+              Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+            </div>
           </div>
 
         </div>

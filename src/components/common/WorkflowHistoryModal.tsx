@@ -345,7 +345,7 @@ export function WorkflowHistoryModal({
         <div className="p-4 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-950/40">
           <div className="text-[11px] text-gray-500 flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5 text-blue-600" />
-            <span>Audit Trail Inscribed in TNT Enterprise Governance Ledger</span>
+            <span>Audit Trail Inscribed in AGA ERP Enterprise Governance Ledger</span>
           </div>
           <button
             onClick={onClose}

@@ -380,7 +380,7 @@ export function CostBreakdownClientView({
         <table style="width: 100%; border: none; margin-bottom: 12px;">
           <tr>
             <td rowspan="4" style="width: 85px; text-align: center; vertical-align: middle; border: 1px solid #cbd5e1; background-color: #ffffff; padding: 8px;">
-              <img src="data:image/png;base64,${TNT_EXCEL_LOGO_BASE64}" width="70" height="70" alt="TNT Logo" style="display: block; margin: auto;" />
+              <img src="data:image/png;base64,${TNT_EXCEL_LOGO_BASE64}" width="70" height="70" alt="Company Logo" style="display: block; margin: auto;" />
             </td>
             <td colspan="28" style="border: none; padding-left: 14px;">
               <span style="font-size: 18pt; font-weight: bold; color: #1e3a8a; letter-spacing: 0.5px;">${companyEn}</span>
@@ -401,7 +401,7 @@ export function CostBreakdownClientView({
             <td colspan="28" style="border: none; padding-left: 14px; font-size: 9.5pt; color: #475569;">
               <strong>TIN No:</strong> <span style="font-family: monospace; font-weight: bold; color: #1e293b;">${tin}</span> | 
               <strong>VAT Reg No:</strong> <span style="font-family: monospace; font-weight: bold; color: #1e293b;">${vat}</span> | 
-              <strong>Website:</strong> www.tnt-constructions.com
+              <strong>Website:</strong> www.contractor.et
             </td>
           </tr>
           <tr><td colspan="29" style="height: 10px; border: none;"></td></tr>

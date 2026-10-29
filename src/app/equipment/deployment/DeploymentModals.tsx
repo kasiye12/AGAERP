@@ -207,7 +207,7 @@ export function DispatchModal({
                   name="rentalRate"
                   step="0.01"
                   min="0"
-                  placeholder="Leave empty for internal TNT company project"
+                  placeholder="Leave empty for internal company project"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono"
                 />
                 <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1">
@@ -611,7 +611,7 @@ export function LogRentalModal({
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Assigned TNT Operator / Driver (ኦፕሬተር)</label>
+                    <label className="block font-semibold mb-1">Assigned Enterprise Operator / Driver (ኦፕሬተር)</label>
                     <input
                       type="text"
                       name="operatorName"
@@ -1169,7 +1169,7 @@ export function LogDailyShiftModal({
               <input
                 type="text"
                 name="operatorId"
-                placeholder="e.g. TNT-OPR-042"
+                placeholder="e.g. OPR-042"
                 className="w-full p-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800"
               />
             </div>

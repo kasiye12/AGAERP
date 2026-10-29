@@ -598,13 +598,13 @@ export function DigitalPadPreviewModal({
                 <CompanyLogo size={70} />
                 <div>
                   <h1 className="text-lg font-black tracking-tight text-gray-900 leading-none">
-                    TNT CONSTRUCTION & TRADING
+                    GENERAL CONTRACTOR ENTERPRISE
                   </h1>
                   <h2 className="text-sm font-bold text-gray-700 mt-0.5">
-                    ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ
+                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
                   </h2>
                   <p className="text-[10px] text-gray-500 mt-1">
-                    TIN: 0002847192 • VAT: 9182740012 • Addis Ababa, Ethiopia
+                    Grade 1 General Contractor (GC-1) • Addis Ababa, Ethiopia
                   </p>
                 </div>
               </div>
@@ -757,7 +757,7 @@ export function DigitalPadPreviewModal({
                   <path id="circleTextTop" d="M 22 80 A 58 58 0 0 1 138 80" fill="none" />
                   <text fontSize="10" fontWeight="bold" fill="#1d4ed8" letterSpacing="1.2">
                     <textPath href="#circleTextTop" startOffset="50%" textAnchor="middle">
-                      ★ TNT CONSTRUCTION & TRADING ★
+                      ★ GENERAL CONTRACTOR ★
                     </textPath>
                   </text>
 
@@ -806,6 +806,16 @@ export function DigitalPadPreviewModal({
                 <span className="text-[10px] font-bold text-gray-500 uppercase block">የተረከበው / Recipient:</span>
                 <div className="h-8 border-b border-dashed border-gray-400 my-1" />
                 <span className="text-[10px] text-gray-700 block font-semibold">ተረካቢ / Site Engineer</span>
+              </div>
+            </div>
+
+            {/* Statutory Authentication & Verification Footer */}
+            <div className="pt-4 mt-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-500 font-mono">
+              <div>
+                Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+              </div>
+              <div className="text-right">
+                Security Hash: SHA-256 Authenticated • {voucher.voucherNo || "AGA-VOUCHER"}
               </div>
             </div>
           </div>

@@ -7,7 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { getUserDocumentPermissions } from "@/lib/permissions";
 
 export const metadata: Metadata = {
-  title: "Digital Pads & E-Voucher Studio | TNT Construction & Trading",
+  title: "Digital Pads & E-Voucher Studio | AGA ERP",
   description:
     "Paperless institutional stationery: Model 19 SIV, Model 20 SRV, Model 21 ISTV, Model 22 GRV, OF-033, and site vouchers with digital seals.",
 };

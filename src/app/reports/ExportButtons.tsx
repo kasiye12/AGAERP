@@ -29,7 +29,7 @@ export function ExportButtons({
     }
 
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += `"TNT CONSTRUCTION & TRADING - STATUTORY DATA EXTRACT"\n`;
+    csvContent += `"GENERAL CONTRACTOR ENTERPRISE - STATUTORY DATA EXTRACT"\n`;
     csvContent += `"Domain: ${domain.toUpperCase()}","Exported: ${new Date().toISOString().split("T")[0]}","TIN: 0048192841","ISO 9001:2015"\n\n`;
     let headers: string[] = [];
     let rows: string[][] = [];
@@ -379,7 +379,7 @@ export function ExportButtons({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `tnt_erp_${domain}_report_${timestamp}.csv`);
+    link.setAttribute("download", `aga_erp_${domain}_report_${timestamp}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

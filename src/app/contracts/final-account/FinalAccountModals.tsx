@@ -600,17 +600,17 @@ export function OfficialFinalAccountPrintModal({
             <div className="w-40 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
               <CompanyLogo size={64} />
               <span className="text-[10px] text-gray-700 font-bold uppercase tracking-wider mt-1">
-                TNT Construction
+                Main Contractor
               </span>
             </div>
 
             {/* Col 2: Central Title */}
             <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
               <div className="text-blue-800 font-bold text-sm sm:text-base">
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ
               </div>
               <div className="text-black font-extrabold text-base sm:text-lg uppercase tracking-wide mt-0.5">
-                TNT CONSTRUCTION & TRADING
+                GENERAL CONTRACTOR & ENGINEERING
               </div>
               <div className="text-xs font-bold text-gray-800 mt-1 uppercase underline tracking-wider">
                 Subcontractor Final Account Statement & Final Payment Certificate (FPC)

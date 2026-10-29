@@ -170,8 +170,8 @@ export function TakingOverCertificateModal({
 
   const docTrackingNo =
     activeDoc === "TOC-01"
-      ? `TNT/TOC/${docCode}/2016`
-      : `TNT/DLC/${docCode}/2016`;
+      ? `OF/AGA/CON/070/${docCode}/2026`
+      : `OF/AGA/CON/071/${docCode}/2026`;
 
   // Snag and quality statistics
   const totalSnags = data.snagStats?.total || 0;
@@ -207,7 +207,7 @@ export function TakingOverCertificateModal({
 
   const handleExportCSV = () => {
     const rows = [
-      ["TNT CONSTRUCTION & TRADING PLC - CERTIFICATE RECORD"],
+      ["GENERAL CONTRACTOR ENTERPRISE - CERTIFICATE RECORD"],
       ["Model", activeDoc === "TOC-01" ? "Model TOC-01 (Taking-Over Certificate)" : "Model TOC-02 (Final Acceptance Certificate)"],
       ["Certificate No", certNo],
       ["Document Ref", docTrackingNo],
@@ -216,7 +216,7 @@ export function TakingOverCertificateModal({
       ["Location", project.location || "Addis Ababa / Regional Site"],
       ["Employer / Client", contract?.clientName || "Public Works Authority"],
       ["Supervising Consultant", contract?.consultantName || "Associated Engineering Consultants (AEC)"],
-      ["Main Contractor", "TNT Construction & Trading PLC"],
+      ["Main Contractor", "General Contractor Enterprise (GC-1)"],
       ["Contract Ref", contract?.contractNo || "CON-2024-001"],
       ["Issue Date (Gregorian)", gregDate],
       ["Issue Date (Ethiopian)", ethDate],
@@ -242,7 +242,7 @@ export function TakingOverCertificateModal({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_${activeDoc}_${certNo.replace(/[^A-Za-z0-9_-]/g, "")}.csv`
+      `AGA_${activeDoc}_${certNo.replace(/[^A-Za-z0-9_-]/g, "")}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -377,10 +377,10 @@ export function TakingOverCertificateModal({
               <div className="w-44 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
                 <CompanyLogo size={56} className="shadow-xs mb-1" />
                 <div className="text-[11px] font-black tracking-wider text-black mt-1 uppercase font-serif">
-                  TNT CONSTRUCTION
+                  GENERAL CONTRACTOR
                 </div>
                 <div className="text-[9px] font-bold text-gray-700 tracking-widest uppercase">
-                  &amp; TRADING P.L.C.
+                  &amp; ENGINEERING
                 </div>
                 <div className="text-[7px] text-gray-500 font-mono mt-0.5">
                   TIN: 0048192841 &bull; VAT: 9812749102
@@ -494,7 +494,7 @@ export function TakingOverCertificateModal({
                       Main Contractor / ዋና ተቋራጭ:
                     </span>
                     <span className="font-bold text-gray-900">
-                      TNT Construction &amp; Trading P.L.C. (GC-1)
+                      General Contractor Enterprise (GC-1)
                     </span>
                   </div>
                 </div>
@@ -694,7 +694,7 @@ export function TakingOverCertificateModal({
                     <strong>Clause 10.1 of the FIDIC Conditions of Contract (Red Book)</strong> and{" "}
                     <strong>Article 162 of the Ethiopian Public Procurement and Property Administration Directive No. 433/2021</strong>,
                     the Supervising Consultant Resident Engineer and the Employer hereby certify that the Works
-                    executed by <strong>TNT Construction &amp; Trading P.L.C.</strong> have reached substantial completion
+                    executed by the <strong>Main Contractor</strong> have reached substantial completion
                     on <strong>{formatDeterministicDate(substantialDate)}</strong>. The Works have been inspected, tested,
                     and found to be in compliance with the approved Contract Drawings, Technical Specifications, and Ethiopian Building Codes (EBCS).
                   </p>
@@ -713,7 +713,7 @@ export function TakingOverCertificateModal({
                     <strong>4. Retention Release Tranche 1 Authorization:</strong> In accordance with{" "}
                     <strong>FIDIC Clause 14.9</strong>, the first half (50%) of the total retention money, amounting to{" "}
                     <strong>ETB {tranche1Amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>, is hereby certified
-                    for immediate disbursement to TNT Construction &amp; Trading P.L.C.
+                    for immediate disbursement to the Main Contractor.
                   </p>
                 </div>
               ) : (
@@ -864,7 +864,7 @@ export function TakingOverCertificateModal({
                     }`}
                   >
                     <span className="text-[6px] font-black uppercase tracking-tighter text-center leading-none">
-                      TNT CONSTRUCTION
+                      GENERAL CONTRACTOR
                     </span>
                     <span
                       className={`text-[7px] font-black my-0.5 border-y px-1 uppercase tracking-tight text-center ${

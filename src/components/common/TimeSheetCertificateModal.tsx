@@ -100,7 +100,7 @@ export function TimeSheetCertificateModal({
 
   const handleCopy = () => {
     navigator.clipboard.writeText(
-      `TNT Model TS-01 Timesheet: ${data.timesheetNo} - ${data.employeeName} (${data.employeeCode}) - Period: ${data.periodName} - OT: ${data.totalOtHours} hrs (${data.grossOtPay.toLocaleString()} ETB)`
+      `OF/AGA/HR/01 Timesheet: ${data.timesheetNo} - ${data.employeeName} (${data.employeeCode}) - Period: ${data.periodName} - OT: ${data.totalOtHours} hrs (${data.grossOtPay.toLocaleString()} ETB)`
     );
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -162,10 +162,10 @@ export function TimeSheetCertificateModal({
                   <CompanyLogo size={36} className="shadow-xs" />
                   <div>
                     <h3 className="text-xs font-black tracking-tight text-slate-900 leading-tight">
-                      TNT CONSTRUCTION &amp; TRADING
+                      GENERAL CONTRACTOR &amp; ENGINEERING
                     </h3>
                     <p className="text-[10px] font-semibold text-slate-600 font-serif">
-                      ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                     </p>
                   </div>
                 </div>
@@ -497,7 +497,7 @@ export function TimeSheetCertificateModal({
             <div className="flex justify-center my-3">
               <div className="relative w-36 h-36 rounded-full border-2 border-amber-900/80 p-1 flex items-center justify-center text-center shadow-xs">
                 <div className="w-full h-full rounded-full border border-dashed border-amber-800/60 flex flex-col items-center justify-center p-2 text-amber-900">
-                  <span className="text-[8px] font-black uppercase tracking-wider">★ TNT ENTERPRISE ★</span>
+                  <span className="text-[8px] font-black uppercase tracking-wider">★ GENERAL CONTRACTOR ★</span>
                   <span className="text-[9px] font-extrabold font-serif mt-0.5">የሥራ ሰዓትና ትርፍ ሰዓት</span>
                   <div className="my-0.5 py-0.5 px-2 bg-amber-900 text-white rounded text-[8px] font-black tracking-widest uppercase">
                     TIMESHEET VERIFIED
@@ -573,6 +573,15 @@ export function TimeSheetCertificateModal({
               </div>
             </div>
 
+            {/* Statutory Authentication & Verification Footer */}
+            <div className="pt-3 mt-2 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[9px] text-slate-500 font-mono">
+              <div>
+                Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+              </div>
+              <div className="text-right">
+                Doc Ref: {data.timesheetNo} • Labor Procl. 1156/2019
+              </div>
+            </div>
           </div>
         </div>
 

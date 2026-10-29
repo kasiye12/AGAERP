@@ -885,10 +885,10 @@ export function OfficialFinalPaymentPrintModal({
               <CompanyLogo size={64} className="shrink-0" />
               <div>
                 <h1 className="text-lg font-black tracking-tight text-slate-950 uppercase">
-                  TNT CONSTRUCTION &amp; TRADING
+                  GENERAL CONTRACTOR &amp; ENGINEERING
                 </h1>
                 <div className="text-[11px] font-bold text-slate-700">
-                  ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                 </div>
                 <div className="text-[9px] text-slate-500 uppercase tracking-widest font-mono">
                   Contracts Commercial &amp; Engineering Administration Directorate

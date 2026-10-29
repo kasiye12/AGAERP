@@ -746,7 +746,7 @@ export function ScheduledReportsClientView({
                 <input
                   type="text"
                   id="new-sched-recipients"
-                  defaultValue="pmo@tnt-construction.et, finance@tnt-construction.et"
+                  defaultValue="pmo@contractor.et, finance@contractor.et"
                   className="w-full mt-1 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800"
                 />
               </div>
@@ -783,7 +783,7 @@ export function ScheduledReportsClientView({
                       document.getElementById(
                         "new-sched-recipients"
                       ) as HTMLInputElement
-                    )?.value.split(",") || ["pmo@tnt.et"];
+                    )?.value.split(",") || ["pmo@contractor.et"];
 
                   const res = await createScheduledJob({
                     name,

@@ -31,9 +31,9 @@ export function generateDocumentSecurityHash(
       ? doc.issueDate.split("T")[0]
       : doc.issueDate.toISOString().split("T")[0];
 
-  const cleanRef = (doc.referenceNumber || "TNT-DOC").trim().toUpperCase();
+  const cleanRef = (doc.referenceNumber || "AGA-DOC").trim().toUpperCase();
   const rawPayload = [
-    "TNT_ENTERPRISE_VALIDATION_LEDGER_V1",
+    "AGA_ENTERPRISE_VALIDATION_LEDGER_V1",
     cleanRef,
     (doc.documentType || "OFFICIAL_DOC").trim().toUpperCase(),
     dateStr,
@@ -44,7 +44,7 @@ export function generateDocumentSecurityHash(
   const sha256Hash = crypto.createHash("sha256").update(rawPayload).digest("hex");
   const shortSegment = sha256Hash.substring(0, 12).toUpperCase();
   const chunked = shortSegment.match(/.{1,4}/g)?.join("-") || shortSegment;
-  const securityToken = `TNT-SEC-${chunked}`;
+  const securityToken = `AGA-SEC-${chunked}`;
   const verificationUrl = `/verify?ref=${encodeURIComponent(cleanRef)}&token=${encodeURIComponent(securityToken)}`;
 
   return {

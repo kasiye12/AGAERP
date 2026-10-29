@@ -24,7 +24,7 @@ async function getActor() {
  */
 export async function getNextPadSequence(padCode: string): Promise<string> {
   const pad = DIGITAL_PADS_CATALOG.find((p) => p.code === padCode);
-  const prefix = pad ? pad.codePrefix : `TNT/${padCode}/2026/`;
+  const prefix = pad ? pad.codePrefix : `OF/AGA/${padCode}/2026/`;
 
   try {
     // Count existing transactions with matching voucherType
