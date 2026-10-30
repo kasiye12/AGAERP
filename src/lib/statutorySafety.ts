@@ -2,7 +2,7 @@
  * Ethiopian Labour Proclamation No. 1156/2019 Part 7
  * Occupational Safety, Health and Working Environment Engine
  * (የሥራ ደህንነት፣ ጤንነትና የሥራ አካባቢ አዋጅ ቁጥር 1156/2011)
- * Modeled for TNT Construction & Trading Enterprise
+ * Modeled for Construction Enterprise Operations
  * 
  * Statutory References:
  * - Article 92: Obligations of an Employer (የአሠሪው ግዴታዎች)

@@ -95,7 +95,7 @@ export function HelpCenterClientView() {
             Enterprise Knowledge Base & Standard Operating Procedures
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-white">
-            TNT Construction & Trading Help Center
+            Enterprise Operational Help Center
           </h1>
           <p className="mt-2 text-sm text-slate-300 leading-relaxed">
             Operational SOPs, statutory construction compliance guides, and context-sensitive user documentation across all 17 ERP functional modules.
@@ -536,12 +536,12 @@ export function HelpCenterClientView() {
               Need Direct Technical Assistance?
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xl">
-              For system bugs, permission elevation, or active directory account unlocks, contact the TNT IT Directorate Helpdesk at Kirkos Sub-City Head Office.
+              For system bugs, permission elevation, or enterprise account unlocks, contact the Enterprise IT Directorate Helpdesk.
             </p>
             <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-slate-600 dark:text-slate-300 font-mono">
               <span className="flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 text-blue-600" />
-                support@tntconstruction.et
+                support@enterprise.et
               </span>
               <span>•</span>
               <span className="flex items-center gap-1.5">

@@ -21,7 +21,7 @@ export interface SecurityVerificationResult {
 
 /**
  * Deterministically generates an enterprise-grade SHA-256 cryptographic security hash
- * and verification token for any official TNT document, voucher, or engineering certificate.
+ * and verification token for any official enterprise document, voucher, or engineering certificate.
  */
 export function generateDocumentSecurityHash(
   doc: DocumentSecurityMetadata

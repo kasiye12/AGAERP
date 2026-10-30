@@ -101,7 +101,7 @@ export default async function AuditPage() {
             Technical Audit, Subcontract Verification & Internal Control (AS-AS)
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            TNT Construction & Trading • Internal Supervision Missions, Subcontract Payment Audits & OFAG Compliance
+            Enterprise Internal Supervision Missions, Subcontract Payment Audits & OFAG Compliance
           </p>
         </div>
 
@@ -494,7 +494,7 @@ export default async function AuditPage() {
               Subcontract Three-Way Verification
             </h4>
             <p>
-              Under PPPA guidelines and TNT internal policy, subcontract payment certificates (IPC-009 standard) require tri-party reconciliation:
+              Under PPPA guidelines and enterprise internal policy, subcontract payment certificates (IPC-009 standard) require tri-party reconciliation:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-gray-500">
               <li>Site Resident Engineer physical progress confirmation</li>

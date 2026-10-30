@@ -1,6 +1,6 @@
 /**
  * Ethiopian Statutory Accounts Payable, Withholding Tax (WHT) & Payment Voucher Engine
- * Modeled for TNT Construction & Trading Enterprise
+ * Modeled for Construction Enterprise Operations
  * 
  * Statutory References:
  * 1. Federal Democratic Republic of Ethiopia Income Tax Proclamation No. 979/2016

@@ -669,7 +669,7 @@ export function BankGuaranteeModal({
                 </div>
               </div>
 
-              {/* Signatory 4: TNT Seal */}
+              {/* Signatory 4: Contractor Seal */}
               <div className="p-3 bg-purple-50/40 dark:bg-purple-950/20 rounded-xl border border-purple-200 dark:border-purple-800 flex flex-col justify-between h-28 relative overflow-hidden">
                 <div>
                   <span className="text-[10px] text-purple-600 dark:text-purple-400 uppercase font-bold block">

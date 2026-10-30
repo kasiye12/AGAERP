@@ -25,9 +25,9 @@ export async function createToken(
 
     const scopes = scopesRaw.length > 0 ? scopesRaw : ["read:all"];
 
-    // Generate secure 48-character hex token with tnt_sec_ prefix
+    // Generate secure 48-character hex token with aga_sec_ prefix
     const rawToken = crypto.randomBytes(24).toString("hex");
-    const token = `tnt_sec_${rawToken}`;
+    const token = `aga_sec_${rawToken}`;
 
     const apiToken = await prisma.apiToken.create({
       data: {
@@ -224,7 +224,7 @@ export async function testWebhookDelivery(
     const payload = {
       event,
       timestamp: new Date().toISOString(),
-      source: "TNT Construction & Trading ERP Enterprise Gateway",
+      source: "AGA Construction ERP Enterprise Gateway",
       data:
         event === "inventory.low_stock"
           ? {
@@ -240,7 +240,7 @@ export async function testWebhookDelivery(
               certificateNo: "IPC-MOD-005",
               contractId: "CTR-2026-088",
               amountETB: 12500000.0,
-              contractor: "TNT Construction & Trading GC-1",
+              contractor: "General Contractor Enterprise (GC-1)",
             }
           : {
               projectCode: "PRJ-MOD-001",

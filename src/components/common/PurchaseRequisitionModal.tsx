@@ -86,10 +86,10 @@ export function PurchaseRequisitionModal({ pr, onClose }: PurchaseRequisitionMod
             <div className="border-b-2 border-slate-800 pb-4 text-center">
               <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold tracking-wide text-slate-900">
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
               </div>
               <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                TNT CONSTRUCTION & TRADING PLC
+                GENERAL CONTRACTOR & ENGINEERING ENTERPRISE PLC
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
                 Grade 1 General Contractor | Tel: +251 11-663-12-60 | Addis Ababa, Ethiopia
@@ -254,7 +254,7 @@ export function PurchaseRequisitionModal({ pr, onClose }: PurchaseRequisitionMod
 
             {/* Official Footer */}
             <div className="mt-6 pt-2 border-t border-slate-200 flex justify-between items-center text-[9px] text-slate-500 font-mono">
-              <div>TNT-ERP / PROC-P2P / MODEL-PR-01</div>
+              <div>OF/AGA/PROC/012 • Powered by AGA ERP</div>
               <div>FDRE Public Procurement Directive No. 433/2021 Compliant</div>
               <div>Original: Procurement | Copy: Store & Finance</div>
             </div>

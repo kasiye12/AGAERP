@@ -295,7 +295,7 @@ export function DeveloperApiClientView({
                   Provisioned API Bearer Credentials ({tokens.length})
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Pass your API key in the Authorization header as <code className="text-blue-600 dark:text-blue-400">Bearer tnt_sec_...</code>
+                  Pass your API key in the Authorization header as <code className="text-blue-600 dark:text-blue-400">Bearer aga_sec_...</code>
                 </p>
               </div>
               <NewApiTokenModal />
@@ -400,7 +400,7 @@ export function DeveloperApiClientView({
                   Registered Outbound Webhook Endpoints ({endpoints.length})
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  TNT ERP signs each outgoing webhook payload with an HMAC-SHA256 signature passed in the <code className="text-emerald-600 font-mono">X-TNT-Signature</code> header.
+                  AGA ERP signs each outgoing webhook payload with an HMAC-SHA256 signature passed in the <code className="text-emerald-600 font-mono">X-AGA-Signature</code> header.
                 </p>
               </div>
               <NewWebhookModal />
@@ -534,7 +534,7 @@ export function DeveloperApiClientView({
                     <button
                       onClick={() =>
                         copyToClipboard(
-                          'curl -X GET "https://erp.tnt.com/api/v1/hr/employees" -H "Authorization: Bearer tnt_sec_..."',
+                          'curl -X GET "https://erp.enterprise.et/api/v1/hr/employees" -H "Authorization: Bearer aga_sec_..."',
                           "curl-emp"
                         )
                       }
@@ -545,8 +545,8 @@ export function DeveloperApiClientView({
                     </button>
                   </div>
                   <pre className="text-cyan-400">
-{`curl -X GET "https://erp.tnt.com/api/v1/hr/employees" \\
-  -H "Authorization: Bearer tnt_sec_99a8b7c6d5e4f3a2b1c0d9e8" \\
+{`curl -X GET "https://erp.enterprise.et/api/v1/hr/employees" \\
+  -H "Authorization: Bearer aga_sec_99a8b7c6d5e4f3a2b1c0d9e8" \\
   -H "Accept: application/json"`}
                   </pre>
                 </div>
@@ -607,8 +607,8 @@ export function DeveloperApiClientView({
 
                 <div className="bg-slate-950 rounded-lg p-4 font-mono text-xs text-slate-200 overflow-x-auto">
                   <pre className="text-cyan-400">
-{`curl -X GET "https://erp.tnt.com/api/v1/materials?lowStock=true" \\
-  -H "Authorization: Bearer tnt_sec_..."`}
+{`curl -X GET "https://erp.enterprise.et/api/v1/materials?lowStock=true" \\
+  -H "Authorization: Bearer aga_sec_..."`}
                   </pre>
                 </div>
               </div>
@@ -643,7 +643,7 @@ export function DeveloperApiClientView({
                 <div className="p-3 bg-slate-950 rounded-lg font-mono text-xs text-slate-300 border border-slate-800">
                   <span className="text-slate-500"># Header Header Format</span>
                   <br />
-                  <span className="text-emerald-400">Authorization:</span> Bearer tnt_sec_...
+                  <span className="text-emerald-400">Authorization:</span> Bearer aga_sec_...
                 </div>
 
                 <div className="mt-6 pt-6 border-t border-slate-800 space-y-3">
@@ -690,7 +690,7 @@ export function DeveloperApiClientView({
                   Under INSA guidelines, API keys are generated using 192-bit cryptographic pseudorandom entropy (<code className="text-blue-600 font-mono">crypto.randomBytes(24)</code>). Only masked tokens are retained in memory.
                 </p>
                 <div className="text-[11px] font-mono bg-white dark:bg-slate-900 p-2.5 rounded border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
-                  Prefix: tnt_sec_ [48 hex characters]
+                  Prefix: aga_sec_ [48 hex characters]
                 </div>
               </div>
 
@@ -703,7 +703,7 @@ export function DeveloperApiClientView({
                   Outbound webhook events transmit an HMAC digest calculated over the serialized payload using the receiver's shared secret, eliminating replay attacks.
                 </p>
                 <div className="text-[11px] font-mono bg-white dark:bg-slate-900 p-2.5 rounded border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
-                  Header: X-TNT-Signature: sha256=&lt;hex-digest&gt;
+                  Header: X-AGA-Signature: sha256=&lt;hex-digest&gt;
                 </div>
               </div>
 

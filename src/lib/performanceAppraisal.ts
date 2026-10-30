@@ -1,6 +1,6 @@
 /**
  * Ethiopian Enterprise Performance Appraisal & Merit Rating Engine
- * Modeled for TNT Construction & Trading under Ethiopian Labour Proclamation No. 1156/2019
+ * Modeled for Construction Enterprise Operations under Ethiopian Labour Proclamation No. 1156/2019
  * 
  * Implements:
  * 1. 5-Dimension Core Competency Scoring Framework:

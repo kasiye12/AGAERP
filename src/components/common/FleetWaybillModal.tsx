@@ -152,7 +152,7 @@ export function FleetWaybillModal({
 
   const handleExportCSV = () => {
     const csvContent = [
-      ["TNT CONSTRUCTION & TRADING - FLEET DISPATCH & FUEL VOUCHER"],
+      ["GENERAL CONTRACTOR ENTERPRISE - FLEET DISPATCH & FUEL VOUCHER"],
       ["Waybill No", waybillNo],
       ["Fuel Voucher No", fuelVoucherNo],
       ["Gate Pass No", gatePassNo],
@@ -299,10 +299,10 @@ export function FleetWaybillModal({
               <div className="w-44 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
                 <CompanyLogo size={56} className="shadow-xs mb-1" />
                 <div className="text-[11px] font-black tracking-wider text-black mt-1 uppercase font-serif">
-                  TNT CONSTRUCTION
+                  GENERAL CONTRACTOR
                 </div>
                 <div className="text-[9px] font-bold text-gray-700 tracking-widest uppercase">
-                  &amp; TRADING
+                  &amp; ENGINEERING
                 </div>
                 <div className="text-[8px] text-gray-500 font-mono mt-0.5">
                   TIN: 0048192841 &bull; VAT: 9812749102
@@ -312,10 +312,10 @@ export function FleetWaybillModal({
               {/* Column 2: Document Titles (Amharic & English) */}
               <div className="flex-1 p-2 flex flex-col items-center justify-center text-center border-r-2 border-black">
                 <div className="text-[12px] font-bold text-gray-800 uppercase tracking-wide">
-                  ቲ ኤን ቲ ኮንስትራክሽን ኤንድ ትሬዲንግ
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                 </div>
                 <div className="text-[10px] font-bold text-gray-600 uppercase tracking-wider">
-                  TNT CONSTRUCTION &amp; TRADING
+                  GENERAL CONTRACTOR &amp; ENGINEERING
                 </div>
                 <div className="text-[11px] font-bold text-black mt-0.5">
                   የተሽከርካሪዎችና የትራንስፖርት ስምሪት መምሪያ / Fleet Logistics Department
@@ -346,7 +346,7 @@ export function FleetWaybillModal({
               <div className="w-40 sm:w-44 p-2 text-[10px] flex flex-col justify-center divide-y divide-black shrink-0">
                 <div className="py-0.5">
                   <span className="font-bold">Doc Series:</span>{" "}
-                  <span className="font-mono">{activeDoc === "waybill" ? "TNT-FLT-TR01" : "TNT-FLT-FL01"}</span>
+                  <span className="font-mono">{activeDoc === "waybill" ? "OF/AGA/FLT/01" : "OF/AGA/FLT/02"}</span>
                 </div>
                 <div className="py-0.5">
                   <span className="font-bold">Gate Pass Ref:</span>{" "}
@@ -746,7 +746,7 @@ export function FleetWaybillModal({
                   {/* Circular Dispatch Stamp */}
                   <div className="absolute -top-3 -right-3 w-20 h-20 rounded-full border-2 border-blue-700/80 text-blue-700 flex flex-col items-center justify-center p-1 pointer-events-none rotate-[-10deg] bg-white/40">
                     <span className="text-[6px] font-black uppercase tracking-tighter text-center leading-none">
-                      TNT FLEET LOGISTICS
+                      FLEET LOGISTICS COMMAND
                     </span>
                     <span className="text-[7px] font-black my-0.5 border-y border-blue-700/80 px-1 uppercase tracking-tight">
                       {activeDoc === "waybill" ? "GATE PASS" : "FUEL AUDITED"}
@@ -763,8 +763,18 @@ export function FleetWaybillModal({
                 Standard Commercial Freight Transport Waybill &bull; Road Transport Authority (RTA) Directive No. 43/2012
               </span>
               <span>
-                Federal Logistics Telemetry &bull; SOP TNT-FLT-014
+                Federal Logistics Telemetry &bull; SOP AGA-FLT-014
               </span>
+            </div>
+
+            {/* Statutory Authentication & Verification Footer */}
+            <div className="pt-2 mt-1 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[8px] text-slate-500 font-mono">
+              <div>
+                Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+              </div>
+              <div className="text-right">
+                Doc Ref: {gatePassNo} • Verified Gate Pass
+              </div>
             </div>
 
           </div>

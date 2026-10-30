@@ -478,7 +478,7 @@ export function PaymentVoucherModal({
             {/* Circular Seal Stamp */}
             <div className="col-span-3 flex flex-col items-center justify-center p-2">
               <div className="w-24 h-24 rounded-full border-2 border-dashed border-emerald-700 dark:border-emerald-500 flex flex-col items-center justify-center text-center p-1 transform -rotate-3 text-emerald-800 dark:text-emerald-400 font-bold select-none">
-                <span className="text-[7px] font-mono tracking-widest uppercase">★ TNT ENTERPRISE ★</span>
+                <span className="text-[7px] font-mono tracking-widest uppercase">★ GENERAL CONTRACTOR ★</span>
                 <span className="text-[9px] font-serif font-black my-0.5 leading-tight">የፋይናንስ አስተዳደር</span>
                 <span className="text-[7px] font-mono tracking-tighter">ACCOUNTS PAYABLE</span>
                 <span className="text-[7px] font-bold font-mono">VERIFIED</span>

@@ -368,7 +368,7 @@ export function FacilitiesClientView({
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute(
       "download",
-      `TNT_FACILITY_MANAGEMENT_${dateStr}.csv`
+      `AGA_FACILITY_MANAGEMENT_${dateStr}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -387,7 +387,7 @@ export function FacilitiesClientView({
             Facility Management, Utility Billing & Service Operations (GS-FM)
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            TNT Construction & Trading • Corporate Headquarters, Regional Plant Yards & Security Operations
+            Enterprise Operations • Corporate Headquarters, Regional Plant Yards & Security Operations
           </p>
         </div>
 

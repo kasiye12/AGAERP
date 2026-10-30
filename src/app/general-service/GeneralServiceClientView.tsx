@@ -274,7 +274,7 @@ export function GeneralServiceClientView({
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    link.setAttribute("download", `TNT_GENERAL_SERVICES_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_GENERAL_SERVICES_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -913,7 +913,7 @@ export function GeneralServiceClientView({
                   General Commercial Low Voltage (LV)
                 </h4>
                 <p className="leading-relaxed">
-                  Energy charge: <strong>2.89 ETB/kWh</strong> + Monthly Service Charge: <strong>112.50 ETB</strong>. Standard tariff applied to TNT Gotera HQ and administrative site offices.
+                  Energy charge: <strong>2.89 ETB/kWh</strong> + Monthly Service Charge: <strong>112.50 ETB</strong>. Standard tariff applied to Corporate HQ and administrative site offices.
                 </p>
               </div>
               <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-100 dark:border-slate-800">

@@ -350,7 +350,7 @@ export function NewShipmentModal({ lcs }: { lcs: LCOption[] }) {
                     <option value="PREPARATION">PREPARATION (Port Loading / Factory Dispatch)</option>
                     <option value="IN_TRANSIT">IN TRANSIT (High Seas Ocean Vessel)</option>
                     <option value="CUSTOMS">CUSTOMS (Djibouti / Mojo Dry Port Clearance)</option>
-                    <option value="DELIVERED">DELIVERED (Received at TNT Project Site / Depot)</option>
+                    <option value="DELIVERED">DELIVERED (Received at Project Site / Depot)</option>
                   </select>
                 </div>
               </div>
@@ -455,7 +455,7 @@ export function UpdateShipmentModal({
                   <option value="PREPARATION">PREPARATION (Port Loading / Factory Dispatch)</option>
                   <option value="IN_TRANSIT">IN TRANSIT (High Seas Ocean Vessel)</option>
                   <option value="CUSTOMS">CUSTOMS (Djibouti / Mojo Dry Port Clearance)</option>
-                  <option value="DELIVERED">DELIVERED (Received at TNT Project Site / Depot)</option>
+                  <option value="DELIVERED">DELIVERED (Received at Project Site / Depot)</option>
                 </select>
               </div>
 

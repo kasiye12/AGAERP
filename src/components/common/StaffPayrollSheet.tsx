@@ -370,7 +370,7 @@ export function StaffPayrollSheet({
       "Awash River Basin Bridge Construction Site",
       "Bole Road Expansion Corridor Project Site",
       "Kaliti Central Plant & Equipment Depot",
-      "TNT Head Office - Addis Ababa",
+      "Corporate Head Office - Addis Ababa",
     ];
   }, [availableLocations, baseRows]);
 
@@ -559,7 +559,7 @@ export function StaffPayrollSheet({
         : projectTitle;
 
     const metaLines = [
-      `"Company Name:","ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች (TNT CONSTRUCTION AND TRADING)",,,,,,"Page №:","Page 1 of 1",,"Issue №:","1"`,
+      `"Company Name:","ጠቅላይ ተቋራጭና ኢንጂነሪንግ (GENERAL CONTRACTOR AND ENGINEERING)",,,,,,"Page №:","Page 1 of 1",,"Issue №:","1"`,
       `"Title:","STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)"`,
       `"Project / Site:","${effectiveProject.replace(/"/g, '""')}${selectedLocationFilter !== "ALL" && selectedProjectFilter !== "ALL" ? " - " + selectedLocationFilter.replace(/"/g, '""') : ""}",,,,,"For the month of:","${periodInfo.ethiopianMonthAmharic} ${periodInfo.ethiopianYear} ዓ.ም (${periodInfo.ethiopianMonthEnglish} ${selectedYear} Salary Adjustment)"`,
       `"Classification:","${classificationTitle.replace(/"/g, '""')}",,,,,"Headcount:","${filteredRows.length} Staff (Filtered from ${baseRows.length})"`,
@@ -627,7 +627,7 @@ export function StaffPayrollSheet({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `TNT_STAFF_EMPLOYEE_PAYROLL_${selectedYear}_${selectedMonth}.csv`);
+    link.setAttribute("download", `AGA_STAFF_EMPLOYEE_PAYROLL_${selectedYear}_${selectedMonth}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -652,7 +652,7 @@ export function StaffPayrollSheet({
               STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Calibri Excel-styled report with authentic TNT construction deductions, progressive tax schedule, and 4-tier approval block.
+              Calibri Excel-styled report with authentic statutory deductions, progressive tax schedule, and 4-tier approval block.
             </p>
           </div>
 

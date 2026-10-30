@@ -103,17 +103,17 @@ export default async function PurchaseOrderDetailPage({
   );
 
   const letterheadSettings = {
-    companyNameEn: companySetting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
-    companyNameAm: companySetting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+    companyNameEn: companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
+    companyNameAm: companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
     grade: companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)",
     tinNumber: companySetting?.tinNumber || "0048192841",
     vatNumber: companySetting?.vatNumber || "9812749102",
     phone: companySetting?.phone || "+251 11-663-12-60 / +251 11-662-00-86",
     fax: companySetting?.fax || "0116-63-12-63",
     poBox: companySetting?.poBox || "190038",
-    email: companySetting?.email || "info@tntconstruction.et",
+    email: companySetting?.email || "info@contractor.et",
     address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
-    mottoEn: companySetting?.mottoEn || "Striving for Building The Future",
+    mottoEn: companySetting?.mottoEn || "Building Excellence, Managing Growth.",
     showIsoBadges: companySetting?.showIsoBadges ?? true,
     showAmharicHeader: companySetting?.showAmharicHeader ?? true,
     showFooterSwoosh: companySetting?.showFooterSwoosh ?? true,
@@ -121,9 +121,9 @@ export default async function PurchaseOrderDetailPage({
     watermarkText: companySetting?.watermarkText || "OFFICIAL",
     headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
     letterheadStyle: companySetting?.letterheadStyle || "GRAPHIC_BANNER",
-    headerImageUrl: companySetting?.headerImageUrl || "/images/company/tnt-header.png",
-    footerImageUrl: companySetting?.footerImageUrl || "/images/company/tnt-footer.png",
-    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/tnt-letterhead-full.png",
+    headerImageUrl: companySetting?.headerImageUrl || "/images/company/aga-header.png",
+    footerImageUrl: companySetting?.footerImageUrl || "/images/company/aga-footer.png",
+    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/aga-letterhead-full.png",
   };
 
   return (
@@ -695,7 +695,7 @@ export default async function PurchaseOrderDetailPage({
                 </div>
                 <div className="text-[10px] text-gray-400">
                   {hasTin
-                    ? "Remitted to Ministry of Revenues by TNT Construction under Model WHT-01 Receipt."
+                    ? "Remitted to Ministry of Revenues by the Main Contractor under Model WHT-01 Receipt."
                     : "Caution: 30% statutory penalty withheld due to unverified TIN."}
                 </div>
                 <div className="flex justify-between py-1 pt-2 border-t-2 border-blue-900 font-bold text-emerald-700 text-sm">

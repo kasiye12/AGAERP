@@ -323,7 +323,7 @@ export function RegisterStaffModal() {
                   onChange={(e) => setEmploymentType(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                 >
-                  <option value="IN_HOUSE">In-House (Direct TNT Payroll)</option>
+                  <option value="IN_HOUSE">In-House (Direct Company Payroll)</option>
                   <option value="OUTSOURCED">Outsourced (Subcontracted Agency)</option>
                 </select>
               </div>

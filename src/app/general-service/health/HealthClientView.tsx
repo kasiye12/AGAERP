@@ -256,7 +256,7 @@ export function HealthClientView({
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute(
       "download",
-      `TNT_OCCUPATIONAL_HEALTH_CLAIMS_${dateStr}.csv`
+      `AGA_OCCUPATIONAL_HEALTH_CLAIMS_${dateStr}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -275,7 +275,7 @@ export function HealthClientView({
             Occupational Health, Safety & Medical Subsidies (GS-SH)
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            TNT Construction & Trading • Labour Proclamation No. 1156/2019 Workplace Safety & Medical Subsidies
+            Enterprise Operations • Labour Proclamation No. 1156/2019 Workplace Safety & Medical Subsidies
           </p>
         </div>
 
@@ -812,7 +812,7 @@ export function HealthClientView({
                   Article 95: Employer's Safety Obligations
                 </h4>
                 <p>
-                  TNT Construction is legally mandated to provide safe working conditions, certified Personal Protective Equipment (hard hats, steel-toe boots, fall arrest harnesses), and conduct periodic safety inductions for heavy equipment operators.
+                  The Main Contractor is legally mandated to provide safe working conditions, certified Personal Protective Equipment (hard hats, steel-toe boots, fall arrest harnesses), and conduct periodic safety inductions for heavy equipment operators.
                 </p>
                 <p className="text-gray-500">
                   First aid stations equipped with trauma dressings must be manned on every active construction site exceeding 20 workers.
@@ -827,7 +827,7 @@ export function HealthClientView({
                   Any injury sustained by an employee while carrying out assigned duties or traveling on company-provided transport is classified as an Employment Injury.
                 </p>
                 <p className="text-gray-500">
-                  Full medical coverage (doctor fees, surgical procedures, prescription drugs, prosthetic appliances) must be settled by TNT without employee co-pay.
+                  Full medical coverage (doctor fees, surgical procedures, prescription drugs, prosthetic appliances) must be settled by the Employer without employee co-pay.
                 </p>
               </div>
 

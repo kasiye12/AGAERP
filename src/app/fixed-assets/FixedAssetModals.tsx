@@ -124,7 +124,7 @@ export function RegisterAssetModal() {
                     type="text"
                     name="assetCode"
                     required
-                    placeholder="e.g. TNT-EQ-008"
+                    placeholder="e.g. EQ-008"
                     className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white uppercase font-mono"
                   />
                 </div>
@@ -306,7 +306,7 @@ export function RegisterAssetModal() {
                     defaultValue="TNT"
                     className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
                   >
-                    <option value="TNT">TNT Owned</option>
+                    <option value="TNT">Company Owned</option>
                     <option value="LEASED">Capital Leased</option>
                     <option value="CONTRACT">Contract Specific</option>
                   </select>
@@ -1203,7 +1203,7 @@ export function EditFixedAssetModal({
                     defaultValue={asset.ownershipType || "TNT"}
                     className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
                   >
-                    <option value="TNT">TNT Owned</option>
+                    <option value="TNT">Company Owned</option>
                     <option value="LEASED">Capital Leased</option>
                     <option value="CONTRACT">Contract Specific</option>
                   </select>

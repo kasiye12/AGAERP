@@ -4,23 +4,23 @@ export async function GET() {
   const openApiSpec = {
     openapi: "3.0.3",
     info: {
-      title: "TNT Construction & Trading ERP Enterprise REST API",
+      title: "AGA Construction ERP Enterprise REST API",
       version: "1.0.0",
       description:
-        "High-performance REST API and Webhook infrastructure for TNT Construction & Trading. Provides secure, authenticated access to HR workforce directories, civil engineering projects, ESA-standard material inventories, and heavy equipment telemetry under FDRE Electronic Signature Proclamation No. 1072/2018.",
+        "High-performance REST API and Webhook infrastructure for Specialized Construction Enterprises. Provides secure, authenticated access to HR workforce directories, civil engineering projects, ESA-standard material inventories, and heavy equipment telemetry under FDRE Electronic Signature Proclamation No. 1072/2018.",
       contact: {
-        name: "TNT Construction & Trading IT & Systems Directorate",
-        email: "systems@tntconstruction.et",
-        url: "https://tntconstruction.et",
+        name: "Enterprise IT & Systems Directorate",
+        email: "systems@enterprise.et",
+        url: "https://enterprise.et",
       },
       license: {
-        name: "Proprietary & Confidential - TNT Construction & Trading",
+        name: "Specialized Construction ERP - Powered by AGA ERP",
       },
     },
     servers: [
       {
         url: "/api/v1",
-        description: "Primary TNT ERP Gateway",
+        description: "Primary AGA ERP Gateway",
       },
     ],
     security: [
@@ -206,9 +206,9 @@ export async function GET() {
         BearerAuth: {
           type: "http",
           scheme: "bearer",
-          bearerFormat: "API-Key (tnt_...)",
+          bearerFormat: "API-Key (aga_...)",
           description:
-            "Enter your 48-character API token with the `Bearer ` prefix. e.g. `Bearer tnt_sec_99a8b...`",
+            "Enter your 48-character API token with the `Bearer ` prefix. e.g. `Bearer aga_sec_99a8b...`",
         },
       },
       responses: {

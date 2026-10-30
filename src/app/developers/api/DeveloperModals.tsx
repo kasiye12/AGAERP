@@ -303,7 +303,7 @@ export function NewWebhookModal({ onCreated }: { onCreated?: () => void }) {
                   type="url"
                   name="url"
                   required
-                  placeholder="https://api.yourdomain.com/webhooks/tnt"
+                  placeholder="https://api.yourdomain.com/webhooks/aga"
                   className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
                 />
               </div>

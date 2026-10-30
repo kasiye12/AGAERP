@@ -144,7 +144,7 @@ export default function VendorsClientView({ vendors }: VendorsClientViewProps) {
     const link = document.createElement("a");
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute("href", url);
-    link.setAttribute("download", `TNT_ERP_Vendors_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_ERP_Vendors_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

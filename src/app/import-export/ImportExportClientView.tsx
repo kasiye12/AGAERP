@@ -288,7 +288,7 @@ export function ImportExportClientView({
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute(
       "download",
-      `TNT_IMPORT_EXPORT_LC_SHIPMENTS_${dateStr}.csv`
+      `AGA_IMPORT_EXPORT_LC_SHIPMENTS_${dateStr}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -307,7 +307,7 @@ export function ImportExportClientView({
             Foreign Procurement, Letters of Credit (LC) & Customs Hub (SCM-IE)
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            TNT Construction & Trading • NBE Directive FXD/83/2023 Foreign Exchange Allocation & Djibouti-Modjo Freight Corridor
+            Enterprise Operations • NBE Directive FXD/83/2023 Foreign Exchange Allocation & Djibouti-Modjo Freight Corridor
           </p>
         </div>
 
@@ -398,7 +398,7 @@ export function ImportExportClientView({
               {metrics.deliveredCount} Consignments
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Stocked at TNT central / project yards
+              Stocked at central / project yards
             </p>
           </div>
           <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 rounded-xl">
@@ -1012,7 +1012,7 @@ export function ImportExportClientView({
                   NBE Directive FXD/83/2023: Foreign Exchange Priority
                 </h4>
                 <p>
-                  Main contractor TNT Construction qualifies under Category 1 Infrastructure for foreign currency allocation for capital construction equipment (asphalt pavers, hydraulic cranes) and specialized inputs (prestressing steel, bitumen).
+                  The Main Contractor qualifies under Category 1 Infrastructure for foreign currency allocation for capital construction equipment (asphalt pavers, hydraulic cranes) and specialized inputs (prestressing steel, bitumen).
                 </p>
                 <p className="text-gray-500">
                   Letters of Credit must be backed by authenticated pro-forma invoices and approved import permits from the Ministry of Innovation and Technology.

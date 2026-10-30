@@ -2,7 +2,7 @@
  * Ethiopian Labour Proclamation No. 1156/2019
  * Annual Leave Planning, Staggered Departmental Roster & Vacation Scheduling Engine
  * (የዓመት የዕረፍት ፈቃድ መርሐ-ግብር እና እቅድ አዋጅ ቁጥር 1156/2011)
- * Modeled for TNT Construction & Trading Enterprise
+ * Modeled for Construction Enterprise Operations
  * 
  * Statutory References:
  * - Article 76: General Principle (ጠቅላላ መርህ)

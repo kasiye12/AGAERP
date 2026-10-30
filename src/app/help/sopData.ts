@@ -135,7 +135,7 @@ export const SOP_ARTICLES: SopArticle[] = [
         stepNumber: 2,
         title: "Deduct Consumed Site Materials (SIV/MDV)",
         description:
-          "Retrieve verified Store Issue Vouchers (SIV) for cement, rebar, or fuel supplied by TNT to the subcontractor to deduct as material advances.",
+          "Retrieve verified Store Issue Vouchers (SIV) for cement, rebar, or fuel supplied by the Main Contractor to the subcontractor to deduct as material advances.",
         actionLink: "/materials/inventory",
         actionLabel: "Check Material Deductions",
       },
@@ -328,9 +328,9 @@ export const FREQUENT_QUESTIONS: FaqItem[] = [
   {
     id: "faq-5",
     domain: "Developers & API",
-    question: "How do external applications authenticate with the TNT REST API?",
+    question: "How do external applications authenticate with the AGA ERP REST API?",
     answer:
-      "External systems (e.g. biometric timeclocks, bank host-to-host interfaces) authenticate by including a Bearer token in the HTTP Authorization header (e.g., 'Authorization: Bearer tnt_sec_...'). Tokens are managed under /developers/api.",
+      "External systems (e.g. biometric timeclocks, bank host-to-host interfaces) authenticate by including a Bearer token in the HTTP Authorization header (e.g., 'Authorization: Bearer aga_sec_...'). Tokens are managed under /developers/api.",
     reference: "Electronic Signature Proclamation No. 1072/2018",
   },
   {
@@ -338,7 +338,7 @@ export const FREQUENT_QUESTIONS: FaqItem[] = [
     domain: "Security & Audit",
     question: "Can audit log records be modified or deleted by system administrators?",
     answer:
-      "No. TNT ERP enforces an append-only audit architecture in PostgreSQL. AuditLog entries can only be created by system transactions and cannot be updated or purged, satisfying Commercial Code Art. 72 and INSA security compliance.",
+      "No. AGA ERP enforces an append-only audit architecture in PostgreSQL. AuditLog entries can only be created by system transactions and cannot be updated or purged, satisfying Commercial Code Art. 72 and INSA security compliance.",
     reference: "Commercial Code Art. 72 & INSA Security Directives",
   },
 ];

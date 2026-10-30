@@ -54,7 +54,7 @@ export function CompanyLogo({
         // ignore
       }
     }
-    return "/images/company/tnt-logo.png";
+    return "/images/company/aga-logo.png";
   });
 
   const [hasError, setHasError] = useState(false);
@@ -125,9 +125,9 @@ export function CompanyLogo({
       : "";
 
   function handleError() {
-    if (!fallbackAttempted && currentSrc !== "/images/company/tnt-logo.png") {
+    if (!fallbackAttempted && currentSrc !== "/images/company/aga-logo.png") {
       setFallbackAttempted(true);
-      setCurrentSrc("/images/company/tnt-logo.png");
+      setCurrentSrc("/images/company/aga-logo.png");
     } else {
       setHasError(true);
     }

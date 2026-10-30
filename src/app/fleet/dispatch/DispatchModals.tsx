@@ -768,7 +768,7 @@ export function ViewDispatchTripModal({ trip }: { trip: DispatchTripItem }) {
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
-                    Gate Voucher Ref: TR-{trip.id.slice(0, 8).toUpperCase()} • TNT Logistics Command
+                    Gate Voucher Ref: TR-{trip.id.slice(0, 8).toUpperCase()} • Fleet Logistics Command
                   </p>
                 </div>
               </div>

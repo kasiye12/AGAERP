@@ -1,6 +1,6 @@
 /**
  * Ethiopian Labour Proclamation No. 1156/2019 Statutory Overtime & Site Timekeeping Engine
- * Modeled for TNT Construction & Trading Enterprise Operations
+ * Modeled for Construction Enterprise Operations
  * 
  * Statutory References:
  * - Article 61: Maximum normal working hours (8 hours/day or 48 hours/week)

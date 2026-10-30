@@ -43,22 +43,22 @@ export interface CompanyLetterheadProps {
 }
 
 export function CompanyLetterhead({
-  referenceNo = "TNT/HR/_____/2018",
+  referenceNo = "OF/AGA/HR/_____/2026",
   dateStr,
   dateEt,
   children,
   settings = {},
   className = "",
 }: CompanyLetterheadProps) {
-  const companyNameEn = settings.companyNameEn || "TNT CONSTRUCTION & TRADING";
-  const companyNameAm = settings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች";
+  const companyNameEn = settings.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE";
+  const companyNameAm = settings.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ";
   const phone =
     settings.phone || "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69";
   const fax = settings.fax || "0116-63-12-63";
   const poBox = settings.poBox || "190038";
   const email =
-    settings.email || "info@tntconstruction.et";
-  const mottoEn = settings.mottoEn || "Striving for Building The Future";
+    settings.email || "info@contractor.et";
+  const mottoEn = settings.mottoEn || "Building Excellence, Managing Growth.";
   const showIsoBadges = settings.showIsoBadges !== false;
   const showAmharicHeader = settings.showAmharicHeader !== false;
   const showFooterSwoosh = settings.showFooterSwoosh !== false;

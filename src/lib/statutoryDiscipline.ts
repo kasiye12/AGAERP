@@ -1,6 +1,6 @@
 /**
  * Ethiopian Labour Proclamation No. 1156/2019 Statutory Disciplinary & Code of Conduct Engine
- * Modeled for TNT Construction & Trading Enterprise Operations
+ * Modeled for Construction Enterprise Operations
  * 
  * Statutory References:
  * - Article 27: Termination of Contract of Employment without Notice (ያለ ማስጠንቀቂያ የሥራ ውል ስለሚቋረጥበት ሁኔታ)

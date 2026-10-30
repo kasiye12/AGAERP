@@ -116,7 +116,7 @@ export function BudgetReportModal({
     const csvContent =
       "data:text/csv;charset=utf-8,\uFEFF" +
       [
-        ["TNT CONSTRUCTION & TRADING - CORPORATE BUDGET PERFORMANCE REPORT (MODEL BPR-01)"],
+        ["GENERAL CONTRACTOR ENTERPRISE - CORPORATE BUDGET PERFORMANCE REPORT (MODEL BPR-01)"],
         [`Report Date (GC): ${gregorianDateStr}`, `Report Date (EC): ${ethiopianDateStr}`],
         [`Total Approved Ceiling: ${totalCeiling.toFixed(2)} ETB`, `Total Utilized: ${totalUtilized.toFixed(2)} ETB`],
         [],
@@ -130,7 +130,7 @@ export function BudgetReportModal({
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = today.toISOString().split("T")[0].replace(/-/g, "");
-    link.setAttribute("download", `TNT_BUDGET_REPORT_BPR01_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_BUDGET_REPORT_BPR01_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -147,7 +147,7 @@ export function BudgetReportModal({
             </span>
             <div className="hidden sm:block">
               <span className="text-xs font-bold text-gray-900 dark:text-white block font-mono">
-                TNT/FIN/BPR-{fiscalYear}
+                OF/AGA/FIN/BPR-{fiscalYear}
               </span>
               <span className="text-[10px] text-gray-400">
                 Corporate Budget Performance &amp; Variance Report
@@ -207,10 +207,10 @@ export function BudgetReportModal({
               <div className="col-span-3 p-3 flex flex-col items-center justify-center border-r-2 border-slate-900 text-center">
                 <CompanyLogo size={48} className="mb-1 shadow-xs" />
                 <div className="font-black text-[11px] text-slate-900 tracking-wider">
-                  ቲ ኤን ቲ ኮንስትራክሽን
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                 </div>
                 <div className="text-[9px] font-bold text-slate-600 uppercase">
-                  TNT Construction &amp; Trading
+                  GENERAL CONTRACTOR &amp; ENGINEERING
                 </div>
                 <div className="text-[8px] font-mono text-slate-500 mt-0.5">
                   TIN: 0048192841 • VAT: 9812749102
@@ -234,7 +234,7 @@ export function BudgetReportModal({
               <div className="col-span-3 p-2 text-[10px] font-mono flex flex-col justify-center space-y-1">
                 <div>
                   <span className="font-bold text-slate-600">Doc No: </span>
-                  <span className="font-black text-blue-900">TNT/FIN/BPR-{fiscalYear}</span>
+                  <span className="font-black text-blue-900">OF/AGA/FIN/BPR-{fiscalYear}</span>
                 </div>
                 <div>
                   <span className="font-bold text-slate-600">EC Date: </span>
@@ -513,7 +513,7 @@ export function BudgetReportModal({
                   {/* Circular Official Seal Stamp */}
                   <div className="my-1 flex items-center justify-center">
                     <div className="w-20 h-20 rounded-full border-2 border-dashed border-blue-800 flex flex-col items-center justify-center text-center p-1 text-[8px] font-mono font-bold text-blue-900 leading-tight transform -rotate-12 bg-white/60">
-                      <span>* TNT CONSTRUCTION *</span>
+                      <span>★ GENERAL CONTRACTOR ★</span>
                       <span className="font-black text-[9px] text-blue-950">
                         BUDGET AUDITED
                       </span>
@@ -526,6 +526,16 @@ export function BudgetReportModal({
                     Corporate Financial Seal
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Statutory Authentication & Verification Footer */}
+            <div className="pt-3 mt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between text-[9px] text-slate-500 font-mono">
+              <div>
+                Powered by AGA ERP • Specialized Construction ERP • Compliant with FDRE Electronic Transactions Proclamation No. 1205/2020
+              </div>
+              <div className="text-right">
+                Doc Ref: OF/AGA/FIN/BPR-{fiscalYear} • AABE Compliant
               </div>
             </div>
           </div>

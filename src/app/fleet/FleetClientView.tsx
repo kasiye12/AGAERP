@@ -191,7 +191,7 @@ export default function FleetClientView({
     const link = document.createElement("a");
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute("href", url);
-    link.setAttribute("download", `TNT_ERP_Fleet_Telemetry_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_ERP_Fleet_Telemetry_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

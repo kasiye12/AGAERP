@@ -1,6 +1,6 @@
 /**
  * Ethiopian Labour Proclamation No. 1156/2019 Statutory Severance Pay & Clearance Engine
- * Modeled for TNT Construction & Trading Enterprise Operations
+ * Modeled for Construction Enterprise Operations
  * 
  * Statutory References:
  * - Article 39: General Grounds for Severance Pay (የሥራ ስንብት ክፍያ ስለሚከፈልበት ሁኔታ)

@@ -53,7 +53,7 @@ export default async function UnauthorizedPage({
           <CompanyLogo size={42} showRing />
           <div className="text-left">
             <div className="text-sm font-black tracking-wider text-white">
-              TNT CONSTRUCTION &amp; TRADING
+              GENERAL CONTRACTOR &amp; ENGINEERING
             </div>
             <div className="text-[10px] text-slate-400 font-mono tracking-widest uppercase">
               Security &amp; Segregation of Duties (SoD) Engine

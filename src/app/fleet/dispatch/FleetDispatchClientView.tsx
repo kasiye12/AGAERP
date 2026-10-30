@@ -355,7 +355,7 @@ export default function FleetDispatchClientView({
     const link = document.createElement("a");
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     link.setAttribute("href", url);
-    link.setAttribute("download", `TNT_FLEET_DISPATCH_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_FLEET_DISPATCH_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -408,7 +408,7 @@ export default function FleetDispatchClientView({
                 Fleet Dispatch & Trip Fuel Telemetry Hub
               </h1>
               <p className="mt-0.5 text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-                TNT Construction & Trading • Mission Gate Authorizations, Live Route Tracking & Fuel Telemetry Matrix
+                Enterprise Logistics Command • Mission Gate Authorizations, Live Route Tracking & Fuel Telemetry Matrix
               </p>
             </div>
           </div>
@@ -933,7 +933,7 @@ export default function FleetDispatchClientView({
           <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider mb-4 flex items-center gap-2">
               <Radio className="w-4 h-4 text-blue-600" />
-              Live Route Telemetry & Emergency Breakdown Protocols (SOP TNT-FLT-014)
+              Live Route Telemetry & Emergency Breakdown Protocols (SOP AGA-FLT-014)
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-gray-600 dark:text-gray-300">
               <div className="p-4 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50">
@@ -1318,7 +1318,7 @@ export default function FleetDispatchClientView({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                    TNT Fleet Fuel Standards & Benchmark Efficiency Matrix
+                    Fleet Fuel Standards & Benchmark Efficiency Matrix
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     Engineering Benchmarks for Commercial Heavy Haulage, Ready-Mix Transport & Utility Vehicles
@@ -1335,7 +1335,7 @@ export default function FleetDispatchClientView({
                 <thead className="bg-gray-50 dark:bg-slate-950 border-b border-gray-200 dark:border-slate-800 text-gray-600 dark:text-gray-400 uppercase font-semibold">
                   <tr>
                     <th className="py-3.5 px-5">Vehicle Category</th>
-                    <th className="py-3.5 px-5">TNT Fleet Models</th>
+                    <th className="py-3.5 px-5">Enterprise Fleet Models</th>
                     <th className="py-3.5 px-5 text-right">Standard Fuel Economy</th>
                     <th className="py-3.5 px-5 text-right">Standard L / 100 KM</th>
                     <th className="py-3.5 px-5">Audit Anomaly Alert Trigger</th>
@@ -1537,7 +1537,7 @@ export default function FleetDispatchClientView({
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-indigo-600" />
                   <h4 className="text-sm font-bold text-gray-900 dark:text-white">
-                    Pre-Trip Vehicle Circle Check SOP (TNT-SOP-FLT-008)
+                    Pre-Trip Vehicle Circle Check SOP (AGA-SOP-FLT-008)
                   </h4>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">

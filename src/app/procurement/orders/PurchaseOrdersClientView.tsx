@@ -347,7 +347,7 @@ export function PurchaseOrdersClientView({
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
-    link.setAttribute("download", `TNT_PURCHASE_ORDERS_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_PURCHASE_ORDERS_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1130,7 +1130,7 @@ export function PurchaseOrdersClientView({
                   Income Tax Proclamation No. 979/2016: 3% Withholding Tax
                 </h4>
                 <p>
-                  TNT Construction is legally mandated as a withholding agent to deduct 3% Withholding Tax (WHT) from the gross invoice amount for all supply transactions exceeding 10,000 ETB.
+                  The Main Contractor is legally mandated as a withholding agent to deduct 3% Withholding Tax (WHT) from the gross invoice amount for all supply transactions exceeding 10,000 ETB.
                 </p>
                 <p className="text-gray-500">
                   If the supplier fails to produce a valid TIN number and renewed trade license, a penalty rate of 30% WHT applies. Deductions must be remitted to MoREV within 30 days.

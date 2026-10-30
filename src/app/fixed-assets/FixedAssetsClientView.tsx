@@ -255,7 +255,7 @@ export default function FixedAssetsClientView({
     const link = document.createElement("a");
     const today = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_FIXED_ASSETS_REGISTER_${today}.csv`);
+    link.setAttribute("download", `AGA_FIXED_ASSETS_REGISTER_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -528,7 +528,7 @@ export default function FixedAssetsClientView({
               className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
             >
               <option value="ALL">All Ownership Types</option>
-              <option value="TNT">TNT Owned</option>
+              <option value="TNT">Company Owned</option>
               <option value="LEASED">Capital Leased</option>
               <option value="CONTRACT">Contract Specific</option>
             </select>
@@ -1027,7 +1027,7 @@ export default function FixedAssetsClientView({
                   Salvage Value Realization
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Upon reaching zero remaining useful life, assets are evaluated for secondary market disposal via sealed competitive auction in accordance with TNT Corporate Asset Disposal Policies.
+                  Upon reaching zero remaining useful life, assets are evaluated for secondary market disposal via sealed competitive auction in accordance with Corporate Asset Disposal Policies.
                 </p>
               </div>
 
