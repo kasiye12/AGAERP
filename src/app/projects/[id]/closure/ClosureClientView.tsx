@@ -979,7 +979,7 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                     Contractor Sign-Off:
                   </span>
                   <span className="font-semibold text-gray-800 dark:text-gray-200">
-                    {closure?.contractorSignOff || "Pending TNT Construction Sign-Off"}
+                    {closure?.contractorSignOff || "Pending Contractor Sign-Off"}
                   </span>
                 </div>
               </div>

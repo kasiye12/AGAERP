@@ -110,21 +110,21 @@ export function OfficialDisposalPrintModal({
 
         {/* Printable Official Sheet Document */}
         <div className="mt-4 print:mt-0 font-sans text-slate-900 dark:text-slate-100 print:text-black">
-          {/* 3-Column Standard TNT ISO Bounded Header */}
+          {/* 3-Column Standard Enterprise ISO Bounded Header */}
           <div className="border-2 border-slate-900 dark:border-slate-700 print:border-black grid grid-cols-12 text-center items-center">
             <div className="col-span-3 p-3 flex flex-col items-center justify-center border-r-2 border-slate-900 dark:border-slate-700 print:border-black">
               <CompanyLogo size={64} />
               <span className="text-[10px] font-bold tracking-wider uppercase mt-1 text-slate-600 dark:text-slate-400 print:text-black">
-                TNT Construction
+                GENERAL CONTRACTOR
               </span>
             </div>
 
             <div className="col-span-6 p-3 border-r-2 border-slate-900 dark:border-slate-700 print:border-black">
               <h1 className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white print:text-black">
-                TNT Construction & Trading
+                GENERAL CONTRACTOR &amp; ENGINEERING
               </h1>
               <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 print:text-black">
-                ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
               </h2>
               <div className="mt-1 py-0.5 px-2 bg-slate-100 dark:bg-slate-800 print:bg-slate-100 inline-block rounded font-mono font-black text-xs uppercase tracking-wider text-slate-900 dark:text-white print:text-black">
                 CONDEMNATION & DISPOSAL CERTIFICATE (MD-01) • የብልሽትና የተወገዱ እቃዎች ሰነድ
@@ -488,7 +488,7 @@ export function NewDisposalModal({
               <input
                 type="text"
                 name="serialOrPlateNo"
-                placeholder="e.g. PLATE-TNT-3104"
+                placeholder="e.g. PLATE-ET-3104"
                 className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
               />
             </div>

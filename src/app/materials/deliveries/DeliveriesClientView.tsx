@@ -1286,10 +1286,10 @@ export function DeliveriesClientView({
                     <CompanyLogo size="lg" />
                     <div>
                       <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 uppercase">
-                        TNT Construction & Trading
+                        GENERAL CONTRACTOR &amp; ENGINEERING
                       </h1>
                       <div className="text-xs font-bold text-slate-700">
-                        ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ • Central Materials Logistics
+                        ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ • Central Materials Logistics
                       </div>
                       <div className="text-[10px] text-slate-500 mt-0.5">
                         ISO 9001:2015 Quality Management System Certified • P.O. Box 190015, Addis Ababa, Ethiopia

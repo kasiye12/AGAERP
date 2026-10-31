@@ -490,7 +490,7 @@ export function ProjectDirectoryClient({
           <span>Statutory Project Management & Supervision Mandate</span>
         </div>
         <p className="text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-          TNT Construction & Trading executes all civil and infrastructural projects under the <strong>Ethiopian Ministry of Urban and Infrastructure (MoUI) Construction Industry Reform Proclamation</strong>, 
+          The Enterprise executes all civil and infrastructural projects under the <strong>Ethiopian Ministry of Urban and Infrastructure (MoUI) Construction Industry Reform Proclamation</strong>, 
           adhering to <strong>FIDIC Red Book (1999/2017) Conditions of Contract for Construction</strong> (Clause 4 General Obligations & Clause 8 Work Programme). 
           All phase schedules, critical path milestones, and subcontracting commitments are monitored with real-time audit trail provenance.
         </p>

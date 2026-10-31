@@ -723,7 +723,7 @@ export default function PerformanceClientView({
                   Ethiopian Construction Enterprise Competency Framework
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Standardized 100% Weight Distribution for TNT Construction & Trading
+                  Standardized 100% Weight Distribution for Construction Enterprise Operations
                 </p>
               </div>
             </div>

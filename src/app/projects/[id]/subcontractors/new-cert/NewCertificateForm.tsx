@@ -481,7 +481,7 @@ export default function NewCertificateForm({
         <div className="p-4 sm:p-5 border-b border-gray-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900/70">
           <div>
             <div className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">
-              ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች &bull; TNT CONSTRUCTION AND TRADING
+              ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ &bull; GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
             </div>
             <h2 className="text-base font-bold text-gray-900 dark:text-white uppercase tracking-wide flex items-center gap-2 mt-0.5">
               <span>SUBCONTRACT PAYMENT SUMMARY</span>

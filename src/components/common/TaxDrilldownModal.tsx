@@ -170,7 +170,7 @@ export function TaxDrilldownView({
                 : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             }`}
           >
-            Current Scale (TNT 2023 • 2,000 ETB Exemption)
+            Current Scale (Standard 2023 • 2,000 ETB Exemption)
           </button>
           <button
             type="button"
@@ -254,7 +254,7 @@ export function TaxDrilldownView({
           <thead className="bg-gray-100 dark:bg-slate-850">
             <tr>
               <th className="py-2 px-3 text-left font-semibold text-gray-700 dark:text-gray-300">
-                Income Bracket ({scale === "CURRENT_2023" ? "TNT Operational Scale" : "Proclamation No. 979/2016"})
+                Income Bracket ({scale === "CURRENT_2023" ? "Enterprise Operational Scale" : "Proclamation No. 979/2016"})
               </th>
               <th className="py-2 px-2 text-center font-semibold text-gray-700 dark:text-gray-300">
                 Rate

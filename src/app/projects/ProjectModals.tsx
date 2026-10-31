@@ -98,7 +98,7 @@ export function NewProjectModal({ managers }: { managers: ManagerSummary[] }) {
                     Register New Construction Project
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    TNT Construction & Trading Portfolio Master Record
+                    Enterprise Construction Portfolio Master Record
                   </p>
                 </div>
               </div>

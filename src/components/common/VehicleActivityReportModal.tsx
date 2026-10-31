@@ -211,7 +211,7 @@ export function VehicleActivityReportModal({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_VAR_01_REPORT_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `AGA_VAR_01_REPORT_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -263,10 +263,10 @@ export function VehicleActivityReportModal({
             <div className="col-span-3 p-3 flex flex-col items-center justify-center text-center">
               <CompanyLogo size={48} className="mb-1 shadow-xs" />
               <div className="font-extrabold text-xs tracking-tight text-gray-900 dark:text-white uppercase">
-                ቲኤንቲ ኮንስትራክሽንና ትሬዲንግ
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ
               </div>
               <div className="text-[9px] font-semibold text-gray-500 uppercase tracking-widest">
-                TNT CONSTRUCTION &amp; TRADING
+                GENERAL CONTRACTOR &amp; ENGINEERING
               </div>
               <div className="text-[8px] text-gray-400 font-mono mt-0.5">
                 TIN: 0048192841 &bull; VAT: 9812749102
@@ -560,7 +560,7 @@ export function VehicleActivityReportModal({
           {/* Circular Stamp Watermark */}
           <div className="absolute right-12 -top-3 w-28 h-28 rounded-full border-4 border-dashed border-blue-600/30 flex flex-col items-center justify-center text-center rotate-[-12deg] pointer-events-none print:opacity-40">
             <span className="text-[8px] font-black text-blue-700 uppercase tracking-widest leading-none">
-              ★ TNT FLEET ★
+              ★ GENERAL CONTRACTOR ★
             </span>
             <span className="text-[9px] font-black text-blue-800 uppercase tracking-tighter my-0.5">
               ACTIVITY &amp; RENT
@@ -610,7 +610,7 @@ export function VehicleActivityReportModal({
                 Commercial Finance Controller
               </span>
               <div className="border-b border-gray-400 dark:border-slate-600 my-1 font-serif italic text-gray-600 dark:text-gray-400 text-xs">
-                W/ro Bethlehem Haile
+                Authorized Controller
               </div>
               <span className="text-[8px] text-gray-400">Signature &amp; Date</span>
             </div>

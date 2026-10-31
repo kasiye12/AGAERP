@@ -21,7 +21,7 @@ function safeRevalidate(path: string) {
 
 /**
  * Ethiopian Federal Employment Income Tax (Schedule 'A')
- * Standard / Current TNT Construction & Trading Operational Scale:
+ * Standard / Current Construction Enterprise Operational Scale:
  * - 0 to 2,000 ETB: 0% (Deduction: 0)
  * - 2,001 to 4,000 ETB: 15% (Deduction: 300 ETB)
  * - 4,001 to 7,000 ETB: 20% (Deduction: 500 ETB)

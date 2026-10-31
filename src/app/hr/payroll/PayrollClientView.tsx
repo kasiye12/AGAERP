@@ -397,7 +397,7 @@ export default function PayrollClientView({
             <ShieldCheck className="w-5 h-5 text-blue-600" />
             <div>
               <span className="text-xs font-black uppercase tracking-wider text-gray-900 dark:text-white">
-                TNT Construction Batch Sign-off Workflow (የደመወዝ ማጽደቂያ ቅደም ተከተል)
+                Enterprise Batch Sign-off Workflow (የደመወዝ ማጽደቂያ ቅደም ተከተል)
               </span>
               <span className="text-[11px] text-gray-500 block">
                 Period {month}/{year} • {payrolls.length} Staff on Roll
@@ -1026,7 +1026,7 @@ export default function PayrollClientView({
         </div>
       )}
 
-      {/* TAB: Official TNT Staff Employee Payroll Form */}
+      {/* TAB: Official Staff Employee Payroll Form */}
       {activeTab === "sheet" && (
         <StaffPayrollSheet
           initialRows={sheetRows}

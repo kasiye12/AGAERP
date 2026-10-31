@@ -4,7 +4,7 @@ import PersonnelActionsClientView from "./PersonnelActionsClientView";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Personnel Lifecycle & Mobility Operations | TNT Construction & Trading",
+  title: "Personnel Lifecycle & Mobility Operations | AGA ERP",
   description:
     "Enterprise HR personnel operations: site transfers, absconding AWOL notices, resignation & exit settlements, promotions, passport safe custody, expense reimbursements, and airline ticketing.",
 };

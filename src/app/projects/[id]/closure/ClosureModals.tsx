@@ -944,7 +944,7 @@ export function FinalAcceptanceModal({
               <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-lg text-xs text-gray-600 dark:text-gray-400 space-y-1">
                 <p className="font-semibold text-gray-700 dark:text-gray-300">Statutory Effect of Final Acceptance:</p>
                 <p>1. Project status will be marked as officially <span className="font-bold text-green-600">COMPLETED</span>.</p>
-                <p>2. Performance Security / Guarantee Bank CPO returned to TNT Construction & Trading.</p>
+                <p>2. Performance Security / Guarantee Bank CPO returned to Main Contractor.</p>
                 <p>3. Site Demobilization status finalized to <span className="font-bold">COMPLETED</span>.</p>
               </div>
 

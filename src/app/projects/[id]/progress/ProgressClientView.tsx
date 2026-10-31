@@ -206,7 +206,7 @@ export default function ProgressClientView({
     const link = document.createElement("a");
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     link.setAttribute("href", url);
-    link.setAttribute("download", `TNT_PROGRESS_QAQC_${project.code}_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_PROGRESS_QAQC_${project.code}_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1028,7 +1028,7 @@ export default function ProgressClientView({
                 <div className="flex items-center gap-2">
                   <HardHat className="w-5 h-5 text-emerald-600" />
                   <h4 className="text-sm font-bold text-gray-900 dark:text-white">
-                    4. Daily Site Diary SOP (TNT-ENG-QA-003)
+                    4. Daily Site Diary SOP (AGA-ENG-QA-003)
                   </h4>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">

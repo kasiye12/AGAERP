@@ -82,10 +82,10 @@ export function GoodsReceivingNoteModal({ grn, onClose }: GoodsReceivingNoteModa
             <div className="border-b-2 border-slate-800 pb-4 text-center">
               <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold text-slate-900">
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
               </div>
               <div className="text-xs font-bold uppercase text-slate-700">
-                TNT CONSTRUCTION & TRADING PLC
+                GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE PLC
               </div>
               <div className="text-[11px] text-slate-500">
                 የዕቃ ግምጃ ቤትና የንብረት አስተዳደር ክፍል | Materials Management & Store Administration
@@ -251,7 +251,7 @@ export function GoodsReceivingNoteModal({ grn, onClose }: GoodsReceivingNoteModa
             <div className="mt-6 pt-2 border-t border-slate-200 flex justify-between items-center text-[9px] text-slate-500 font-mono">
               <div className="flex items-center gap-1.5">
                 <CompanyLogo size={14} />
-                <span>TNT-ERP / PROC-P2P / MODEL-19-GRN</span>
+                <span>AGA-ERP / PROC-P2P / MODEL-19-GRN</span>
               </div>
               <div>Standard Model 19 Receiving Certificate</div>
               <div>Original: Accounts Payable | Copy 1: Store File | Copy 2: Supplier</div>

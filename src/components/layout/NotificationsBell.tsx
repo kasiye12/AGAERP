@@ -33,7 +33,7 @@ export function NotificationsBell() {
   // Load dismissed items from localStorage
   useEffect(() => {
     try {
-      const stored = localStorage.getItem("tnt_dismissed_notifications");
+      const stored = localStorage.getItem("aga_dismissed_notifications") || localStorage.getItem("tnt_dismissed_notifications");
       if (stored) {
         setDismissedIds(JSON.parse(stored));
       }
@@ -90,7 +90,7 @@ export function NotificationsBell() {
     const updated = [...dismissedIds, id];
     setDismissedIds(updated);
     try {
-      localStorage.setItem("tnt_dismissed_notifications", JSON.stringify(updated));
+      localStorage.setItem("aga_dismissed_notifications", JSON.stringify(updated));
     } catch (err) {}
     if (id.startsWith("sys-")) {
       dismissSystemAlert(id).catch(() => {});
@@ -101,7 +101,7 @@ export function NotificationsBell() {
     const allIds = notifications.map((n) => n.id);
     setDismissedIds(allIds);
     try {
-      localStorage.setItem("tnt_dismissed_notifications", JSON.stringify(allIds));
+      localStorage.setItem("aga_dismissed_notifications", JSON.stringify(allIds));
     } catch (err) {}
     clearAllSystemAlerts().catch(() => {});
   };

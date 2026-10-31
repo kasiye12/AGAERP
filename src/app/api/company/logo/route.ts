@@ -19,17 +19,17 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      logoUrl: setting?.logoUrl || "/images/company/tnt-logo.png",
-      companyNameEn: setting?.companyNameEn || "TNT CONSTRUCTION & TRADING",
-      companyNameAm: setting?.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+      logoUrl: setting?.logoUrl || "/images/company/aga-logo.png",
+      companyNameEn: setting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
+      companyNameAm: setting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
       updatedAt: setting?.updatedAt || new Date().toISOString(),
     });
   } catch (error: any) {
     return NextResponse.json({
       success: true,
-      logoUrl: "/images/company/tnt-logo.png",
-      companyNameEn: "TNT CONSTRUCTION & TRADING",
-      companyNameAm: "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+      logoUrl: "/images/company/aga-logo.png",
+      companyNameEn: "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
+      companyNameAm: "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
     });
   }
 }
@@ -37,7 +37,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    const userEmail = session?.user?.email || "admin@agaconstruction.et";
+    const userEmail = session?.user?.email || "admin@enterprise.et";
 
     const body = await req.json().catch(() => ({}));
     const { logoUrl, reset } = body;

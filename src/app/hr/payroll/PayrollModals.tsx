@@ -893,7 +893,7 @@ export function ViewPayrollRecordModal({
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
-                    TNT Construction & Trading • Period: {MONTH_NAMES[month]} {year}
+                    Enterprise Payroll Master • Period: {MONTH_NAMES[month]} {year}
                   </p>
                 </div>
               </div>

@@ -668,7 +668,7 @@ export function StaffPayrollSheet({
                     : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
-                TNT Ambo Project Sample ({sampleRows.length})
+                Ambo Project Sample ({sampleRows.length})
               </button>
               <button
                 type="button"
@@ -924,7 +924,7 @@ export function StaffPayrollSheet({
             <ShieldCheck className="w-5 h-5 text-blue-600" />
             <div>
               <h3 className="text-xs font-black uppercase tracking-wider text-gray-900 dark:text-white">
-                TNT Construction Batch Sign-off Workflow (የደመወዝ ማጽደቂያ ቅደም ተከተል)
+                Enterprise Batch Sign-off Workflow (የደመወዝ ማጽደቂያ ቅደም ተከተል)
               </h3>
               <p className="text-[11px] text-gray-500">
                 Official 4-tier organizational signatory approval & CBE electronic disbursement release
@@ -1180,7 +1180,7 @@ export function StaffPayrollSheet({
             <div className="flex items-center gap-2">
               <Scale className="w-4 h-4 text-blue-600" />
               <h3 className="text-xs font-black uppercase tracking-wider text-gray-900 dark:text-white">
-                TNT Construction & Trading — Current Tax Rate & Deduction Schedule
+                Enterprise Statutory Tax Rate & Deduction Schedule
               </h3>
             </div>
             <span className="text-[11px] text-gray-500 font-mono">
@@ -1374,10 +1374,10 @@ export function StaffPayrollSheet({
                 Company Name:
               </div>
               <div className="text-base font-bold tracking-wide" style={{ fontFamily: "Nyala, Calibri, sans-serif" }}>
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
               </div>
               <div className="text-sm font-extrabold tracking-wider">
-                TNT CONSTRUCTION AND TRADING
+                GENERAL CONTRACTOR AND ENGINEERING ENTERPRISE
               </div>
             </div>
 

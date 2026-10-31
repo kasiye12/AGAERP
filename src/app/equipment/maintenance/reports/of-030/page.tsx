@@ -49,7 +49,7 @@ export default async function OfficialOF030ReportPage() {
           <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
             <CompanyLogo size={52} className="mb-1.5 shadow-xs" />
             <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight">
-              TNT CONSTRUCTION &amp; TRADING
+              GENERAL CONTRACTOR
             </div>
             <div className="text-[9px] text-slate-600 font-medium">
               EAMD Division
@@ -59,10 +59,10 @@ export default async function OfficialOF030ReportPage() {
           {/* Bilingual Corporate Header */}
           <div className="flex-1 p-3 text-center flex flex-col justify-center">
             <div className="text-lg sm:text-xl font-bold font-serif text-black leading-snug">
-              ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+              ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
             </div>
             <div className="text-sm sm:text-base font-bold text-black tracking-wide uppercase">
-              TNT CONSTRUCTION AND TRADING
+              GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
             </div>
             <div className="text-base sm:text-lg font-extrabold uppercase tracking-wider text-blue-950 mt-1 border-t border-b border-black/30 py-0.5">
               Maintenance Report • የጥገና ሪፖርት
@@ -309,7 +309,7 @@ export default async function OfficialOF030ReportPage() {
             <div>
               <div className="font-extrabold uppercase text-[10px] text-slate-600">APPROVED BY (ያፀደቀው):</div>
               <div className="font-bold text-black mt-1">EAMD Department Manager</div>
-              <div className="text-[10px] text-slate-500">TNT Construction &amp; Trading</div>
+              <div className="text-[10px] text-slate-500">Plant &amp; Fleet Operations</div>
             </div>
             <div className="border-t border-black/40 pt-1 flex justify-between items-end">
               <span className="text-[10px] text-slate-500">Sign / Date: _________________</span>

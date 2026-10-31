@@ -174,7 +174,7 @@ export function HRClientView({
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    link.setAttribute("download", `TNT_WORKFORCE_REGISTER_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_WORKFORCE_REGISTER_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -803,7 +803,7 @@ export function HRClientView({
                 3. Private Organization Employees' Pension (POEPA) Proclamation No. 1268/2022
               </span>
               <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                Mandatory pension contribution: <strong>7%</strong> deducted from employee basic salary + <strong>11%</strong> contributed by TNT Construction, 
+                Mandatory pension contribution: <strong>7%</strong> deducted from employee basic salary + <strong>11%</strong> contributed by the Employer, 
                 totaling <strong>18%</strong> monthly remittance to the Private Organizations Employees' Social Security Agency (POEPA).
               </p>
             </div>

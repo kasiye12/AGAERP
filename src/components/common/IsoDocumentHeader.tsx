@@ -31,8 +31,8 @@ export function IsoDocumentHeader({
   subTitle,
   logoSize = 52,
   className = "",
-  companyNameEn = "TNT CONSTRUCTION & TRADING",
-  companyNameAm = "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች",
+  companyNameEn = "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
+  companyNameAm = "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
   mottoEn = "Striving for Building The Future",
   mottoAm = "የጥራት ሥራ አመራረት የተከበረ",
 }: IsoDocumentHeaderProps) {

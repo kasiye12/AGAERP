@@ -117,7 +117,7 @@ export async function createSiteMeasurementSheet(formData: FormData) {
         consultantEngineerName,
         consultantFirm,
         subcontractorRepresentative,
-        projectManager: projectManager || "TNT Project Manager",
+        projectManager: projectManager || "Resident Project Manager",
         remarks,
         securityHash: sec.sha256Hash,
         items: {

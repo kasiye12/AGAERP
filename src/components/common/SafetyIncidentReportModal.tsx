@@ -176,10 +176,10 @@ export function SafetyIncidentReportModal({
                   <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-black text-slate-900 text-xs tracking-tight block leading-none">
-                      TNT CONSTRUCTION
+                      GENERAL CONTRACTOR
                     </span>
                     <span className="text-[9px] font-semibold text-slate-600 block leading-tight font-serif">
-                      ቲኤንቲ ኮንስትራክሽንና ትሬዲንግ
+                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                     </span>
                   </div>
                 </div>
@@ -431,7 +431,7 @@ export function SafetyIncidentReportModal({
               <div className="col-span-3 flex justify-center py-1">
                 <div className="w-24 h-24 rounded-full border-2 border-red-800 border-dashed flex flex-col items-center justify-center p-1 text-center relative rotate-[-4deg] shadow-xs">
                   <div className="text-[7px] font-bold text-red-800 tracking-tighter uppercase font-mono">
-                    ★ TNT CONSTRUCTION ★
+                    ★ GENERAL CONTRACTOR ★
                   </div>
                   <div className="text-[9px] font-black text-red-900 my-0.5 font-serif uppercase">
                     የሥራ ደህንነት

@@ -1205,7 +1205,7 @@ export function ProjectsClientView({
                 Critical Path Programme Monitoring (FIDIC Red Book Clause 8.3 & ERA Chapter 1100)
               </h4>
               <p className="text-amber-700 dark:text-amber-300/90 mt-0.5 leading-relaxed">
-                Critical path tasks possess zero total float. Any delay on these activities directly translates to day-for-day slippage in the project Taking-Over Certificate (TOC) date, exposing TNT Construction & Trading to liquidated damages under FIDIC Clause 8.7 unless covered by a formal Extension of Time (EOT) claim under Clause 8.4.
+                Critical path tasks possess zero total float. Any delay on these activities directly translates to day-for-day slippage in the project Taking-Over Certificate (TOC) date, exposing the Main Contractor to liquidated damages under FIDIC Clause 8.7 unless covered by a formal Extension of Time (EOT) claim under Clause 8.4.
               </p>
             </div>
           </div>
@@ -1560,7 +1560,7 @@ export function ProjectsClientView({
                 <li className="flex items-start gap-1.5">
                   <span className="text-blue-600 font-bold">•</span>
                   <span>
-                    <strong>Statutory Registration:</strong> TNT Construction & Trading operates as an accredited Grade 1 General Contractor (GC-1) licensed to undertake complex highway, bridge, and high-rise structural contracts nationwide without financial ceiling restrictions.
+                    <strong>Statutory Registration:</strong> Operating as an accredited Grade 1 General Contractor (GC-1) licensed to undertake complex highway, bridge, and high-rise structural contracts nationwide without financial ceiling restrictions.
                   </span>
                 </li>
                 <li className="flex items-start gap-1.5">
@@ -1678,7 +1678,7 @@ export function ProjectsClientView({
           <span>Statutory Project Management & Supervision Mandate</span>
         </div>
         <p className="text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-          TNT Construction & Trading executes all civil and infrastructural projects under the{" "}
+          The Enterprise executes all civil and infrastructural projects under the{" "}
           <strong>Ethiopian Ministry of Urban and Infrastructure (MoUI) Construction Industry Reform Proclamation</strong>,
           adhering to{" "}
           <strong>FIDIC Red Book (1999/2017) Conditions of Contract for Construction</strong>{" "}

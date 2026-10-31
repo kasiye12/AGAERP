@@ -412,14 +412,14 @@ export function NewEmployeeClientView({
                 </span>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                TNT Construction &amp; Trading Enterprise Personnel Master, Grade Scale &amp; MoREV / POEPA Credentials
+                Enterprise Personnel Master, Grade Scale &amp; MoREV / POEPA Credentials
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-col items-end text-xs text-gray-400 font-mono">
-          <span>Doc: TNT/HR/F-001</span>
+          <span>Doc: OF/AGA/HR/F-001</span>
           <span>Issue No: 03</span>
           <span className="text-emerald-600 font-bold">Confidential HR Master</span>
         </div>
@@ -585,7 +585,7 @@ export function NewEmployeeClientView({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="almaz.t@tntconstruction.et"
+                  placeholder="almaz.t@enterprise.et"
                   className="w-full pl-9 pr-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -801,7 +801,7 @@ export function NewEmployeeClientView({
                   ደመወዝና የደረጃ ስኬል ማመጣጠኛ (Salary Scale Benchmark &amp; Compa-Ratio Engine)
                 </h3>
                 <p className="text-[11px] text-gray-500">
-                  SAP/Workday-standard compensation governance aligned with official TNT Construction pay bands.
+                  SAP/Workday-standard compensation governance aligned with official enterprise pay bands.
                 </p>
               </div>
             </div>

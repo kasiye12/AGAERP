@@ -98,10 +98,10 @@ export function OfficialSiteInstructionPrintModal({
 
             <div className="col-span-6 p-3 border-r-2 border-slate-900 dark:border-slate-700 print:border-black">
               <h1 className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white print:text-black">
-                TNT Construction & Trading
+                GENERAL CONTRACTOR &amp; ENGINEERING
               </h1>
               <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 print:text-black">
-                ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
               </h2>
               <div className="mt-1 py-0.5 px-2 bg-slate-100 dark:bg-slate-800 print:bg-slate-100 inline-block rounded font-mono font-black text-xs uppercase tracking-wider text-slate-900 dark:text-white print:text-black">
                 ENGINEER'S SITE INSTRUCTION (SI) • የሳይት ትዕዛዝ ቅፅ

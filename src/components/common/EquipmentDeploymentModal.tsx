@@ -133,7 +133,7 @@ export function EquipmentDeploymentModal({
 
   const handleExportCsv = () => {
     const csvRows = [
-      ["TNT CONSTRUCTION & TRADING - HEAVY EQUIPMENT DEPLOYMENT WORK ORDER"],
+      ["GENERAL CONTRACTOR & ENGINEERING ENTERPRISE - HEAVY EQUIPMENT DEPLOYMENT WORK ORDER"],
       ["Work Order No", orderNo],
       ["Deployment Date (GC)", gregorianDateStr],
       ["Deployment Date (EC)", ethiopianDateStr],
@@ -160,7 +160,7 @@ export function EquipmentDeploymentModal({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_DEPLOYMENT_${orderNo}.csv`);
+    link.setAttribute("download", `AGA_DEPLOYMENT_${orderNo}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -245,15 +245,15 @@ export function EquipmentDeploymentModal({
             <div>
               {/* TOP HEADER BLOCK - 3 COLUMN BOUNDED ISO DESIGN */}
               <div className="border-2 border-slate-900 p-3 mb-2 flex flex-col md:flex-row items-center justify-between gap-3 text-center md:text-left">
-                {/* Left: Authentic TNT Logo */}
+                {/* Left: Authentic Company Logo */}
                 <div className="flex items-center gap-3">
                   <CompanyLogo size={56} className="shrink-0 shadow-xs" />
                   <div>
                     <h1 className="font-black text-base sm:text-lg text-slate-900 leading-tight">
-                      ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
                     </h1>
                     <h2 className="font-extrabold text-xs sm:text-sm text-slate-800 tracking-wide">
-                      TNT CONSTRUCTION &amp; TRADING
+                      GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
                     </h2>
                     <p className="text-[10px] text-slate-600 font-medium">
                       Heavy Plant, Equipment &amp; Machinery Logistics Directorate
@@ -279,7 +279,7 @@ export function EquipmentDeploymentModal({
                 <div className="border border-slate-800 text-[10px] divide-y divide-slate-800 text-left min-w-[170px] bg-slate-50 shrink-0">
                   <div className="px-2 py-0.5 flex justify-between">
                     <span className="text-slate-500 font-medium">FORM REF:</span>
-                    <span className="font-mono font-bold text-slate-900">TNT/EQ/ED-01</span>
+                    <span className="font-mono font-bold text-slate-900">OF/AGA/EQ/ED-01</span>
                   </div>
                   <div className="px-2 py-0.5 flex justify-between">
                     <span className="text-slate-500 font-medium">STANDARD:</span>
@@ -647,7 +647,7 @@ export function EquipmentDeploymentModal({
                         />
                         <text className="text-[8.5px] font-black tracking-widest uppercase">
                           <textPath href="#stamp-plant-top" startOffset="50%" textAnchor="middle">
-                            TNT CONSTR. &amp; TRADING
+                            GENERAL CONTRACTOR
                           </textPath>
                         </text>
                         <path

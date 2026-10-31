@@ -196,7 +196,7 @@ export function StoreVoucherModal({
   const amountInWordsEn = hasUnitPrices && grandTotal > 0 ? formatAmountInWordsEn(grandTotal) : null;
   const amountInWordsAm = hasUnitPrices && grandTotal > 0 ? formatAmountInWordsAm(grandTotal) : null;
 
-  // Signatories with authentic defaults matching TNT ISO standards
+  // Signatories with authentic defaults matching enterprise ISO standards
   const signPrepared = voucher.preparedBy || {
     name: "Yohannes Bekele",
     title: "Chief Storekeeper (ዋና የዕቃ ግምጃ ቤት ኃላፊ)",
@@ -239,7 +239,7 @@ export function StoreVoucherModal({
   // CSV Export for current voucher
   const handleExportCsv = () => {
     const csvRows = [
-      ["TNT CONSTRUCTION & TRADING - OFFICIAL STORE VOUCHER"],
+      ["GENERAL CONTRACTOR & ENGINEERING ENTERPRISE - OFFICIAL STORE VOUCHER"],
       ["Voucher Type", `${modelConfig.titleEn} (${modelConfig.modelAm})`],
       ["Voucher No", voucher.voucherNo],
       ["Date (GC)", gregorianDateStr],
@@ -275,7 +275,7 @@ export function StoreVoucherModal({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_VOUCHER_${voucher.voucherNo}.csv`);
+    link.setAttribute("download", `AGA_STORE_VOUCHER_${voucher.voucherNo}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -360,7 +360,7 @@ export function StoreVoucherModal({
           {/* Subtle Watermark */}
           <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-[0.03] select-none">
             <span className="text-8xl font-black rotate-[-35deg] tracking-widest text-gray-900 uppercase">
-              TNT STORE
+              STORE CONTROL
             </span>
           </div>
 
@@ -373,10 +373,10 @@ export function StoreVoucherModal({
                   <CompanyLogo size={56} className="shadow-xs shrink-0" />
                   <div>
                     <h1 className="font-black text-base sm:text-lg text-slate-900 leading-tight">
-                      ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
                     </h1>
                     <h2 className="font-extrabold text-xs sm:text-sm text-slate-800 tracking-wide">
-                      TNT CONSTRUCTION & TRADING
+                      GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
                     </h2>
                     <p className="text-[10px] text-slate-600 font-medium">
                       General Contractor Category 1 (GC-1 / BC-1)
@@ -403,7 +403,7 @@ export function StoreVoucherModal({
                   <div className="px-2 py-0.5 flex justify-between">
                     <span className="text-slate-500 font-medium">DOC REF:</span>
                     <span className="font-mono font-bold text-slate-900">
-                      TNT/WH/MOD-{modelConfig.modelNo}
+                      OF/AGA/MAT/MOD-{modelConfig.modelNo}
                     </span>
                   </div>
                   <div className="px-2 py-0.5 flex justify-between">
@@ -958,7 +958,7 @@ export function StoreVoucherModal({
                         />
                         <text className="text-[8.5px] font-black tracking-widest uppercase">
                           <textPath href="#stamp-circle-text-top" startOffset="50%" textAnchor="middle">
-                            TNT CONSTR. & TRADING
+                            GENERAL CONTRACTOR
                           </textPath>
                         </text>
                         <path

@@ -360,7 +360,7 @@ export function InventoryClientView({
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    link.setAttribute("download", `TNT_INVENTORY_STOCK_VALUATION_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_INVENTORY_STOCK_VALUATION_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1899,7 +1899,7 @@ export function InventoryClientView({
                   1. PPPA Directive No. 43/2010 Store Registers
                 </span>
                 <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                  TNT Construction complies with the <strong>Public Property Administration and Store Directive</strong>. 
+                  The Enterprise complies with the <strong>Public Property Administration and Store Directive</strong>. 
                   Every physical movement requires mandatory standard vouchers: <strong>Model 19 (GRN)</strong> for supplier delivery verification against PO, 
                   <strong>Model 20 (SIV)</strong> for site disbursements signed by Resident Engineers, 
                   <strong>Model 21 (ISTV)</strong> for haulage between depots, and <strong>Model 22 (SRV)</strong> for site surplus returns.

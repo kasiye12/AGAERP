@@ -46,7 +46,7 @@ export default async function NewProjectPage() {
           </h1>
         </div>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          Create master civil or infrastructural work package under TNT Construction & Trading.
+          Create master civil or infrastructural work package under the Enterprise project portfolio.
         </p>
       </div>
 

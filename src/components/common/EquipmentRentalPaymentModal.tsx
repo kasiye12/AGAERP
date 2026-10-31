@@ -125,7 +125,7 @@ export function EquipmentRentalPaymentModal({
 
   const agreementNo =
     data.agreementNo ||
-    `TNT-ERA-${deployDateObj.getFullYear()}-${(data.equipment.equipmentCode || "EQ").replace(/^[^-]+-/, "") || "042"}`;
+    `AGA-ERA-${deployDateObj.getFullYear()}-${(data.equipment.equipmentCode || "EQ").replace(/^[^-]+-/, "") || "042"}`;
 
   const certNo =
     data.certificateNo ||
@@ -348,10 +348,10 @@ export function EquipmentRentalPaymentModal({
               <div className="col-span-3 p-3 flex flex-col items-center justify-center border-r-2 border-slate-900 text-center">
                 <CompanyLogo size={48} className="mb-1 shadow-xs" />
                 <div className="font-black text-[11px] text-slate-900 tracking-wider">
-                  ቲ ኤን ቲ ኮንስትራክሽን
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                 </div>
                 <div className="text-[9px] font-bold text-slate-600 uppercase">
-                  TNT Construction &amp; Trading
+                  GENERAL CONTRACTOR &amp; ENGINEERING
                 </div>
                 <div className="text-[8px] font-mono text-slate-500 mt-0.5">
                   TIN: 0048192841 • VAT: 9812749102
@@ -699,7 +699,7 @@ export function EquipmentRentalPaymentModal({
                 {/* Signatory 4 with Official Stamp */}
                 <div className="border-2 border-blue-900 p-2.5 bg-blue-50/40 rounded-xs space-y-1 relative overflow-hidden">
                   <div className="text-[9px] font-bold text-blue-900 uppercase">
-                    TNT Plant Manager / GM:
+                    Plant Manager / Authorized Signatory:
                   </div>
                   <div className="font-black text-slate-900">{signApproved.name}</div>
                   <div className="text-[10px] text-slate-600 truncate">{signApproved.title}</div>
@@ -707,7 +707,7 @@ export function EquipmentRentalPaymentModal({
                   {/* Circular Official Seal Stamp */}
                   <div className="my-1 flex items-center justify-center">
                     <div className="w-20 h-20 rounded-full border-2 border-dashed border-blue-800 flex flex-col items-center justify-center text-center p-1 text-[8px] font-mono font-bold text-blue-900 leading-tight transform -rotate-12 bg-white/60">
-                      <span>* TNT CONSTRUCTION *</span>
+                      <span>* GENERAL CONTRACTOR *</span>
                       <span className="font-black text-[9px] text-blue-950">
                         {docType === "AGREEMENT" ? "AGREEMENT SEAL" : "CERTIFIED"}
                       </span>

@@ -12,7 +12,7 @@ const execAsync = promisify(exec);
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    const userEmail = session?.user?.email || "admin@tnt.et";
+    const userEmail = session?.user?.email || "admin@enterprise.et";
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
     const timestamp = Date.now();
     const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-    const filename = `tnt-${target}-${timestamp}.${ext}`;
+    const filename = `aga-${target}-${timestamp}.${ext}`;
     const filePath = path.join(uploadDir, filename);
 
     await writeFile(filePath, buffer);
@@ -41,8 +41,8 @@ export async function POST(req: NextRequest) {
       await mkdir(standaloneDir, { recursive: true });
       await writeFile(path.join(standaloneDir, filename), buffer);
       if (target === "logo") {
-        await writeFile(path.join(uploadDir, "tnt-logo.png"), buffer);
-        await writeFile(path.join(standaloneDir, "tnt-logo.png"), buffer);
+        await writeFile(path.join(uploadDir, "aga-logo.png"), buffer);
+        await writeFile(path.join(standaloneDir, "aga-logo.png"), buffer);
       }
     } catch {
       // Standalone folder mirror fallback
@@ -66,8 +66,8 @@ export async function POST(req: NextRequest) {
 
       // Auto-extract header and footer crops using python PIL if image is a full letterhead
       try {
-        const headerCropName = `tnt-header-extracted-${timestamp}.png`;
-        const footerCropName = `tnt-footer-extracted-${timestamp}.png`;
+        const headerCropName = `aga-header-extracted-${timestamp}.png`;
+        const footerCropName = `aga-footer-extracted-${timestamp}.png`;
         const headerPath = path.join(uploadDir, headerCropName);
         const footerPath = path.join(uploadDir, footerCropName);
 

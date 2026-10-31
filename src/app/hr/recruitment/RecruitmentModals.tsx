@@ -599,7 +599,7 @@ export function NewApplicantModal({
                 <input
                   type="text"
                   name="resumeUrl"
-                  placeholder="https://tnt-documents.local/resumes/candidate.pdf"
+                  placeholder="https://documents.local/resumes/candidate.pdf"
                   className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
@@ -817,7 +817,7 @@ export function OnboardApplicantModal({
                   Staff Onboarding & Contract Conversion Wizard
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  Onboard <strong className="text-emerald-700 dark:text-emerald-300">{applicant.firstName} {applicant.lastName}</strong> into TNT Construction active personnel master.
+                  Onboard <strong className="text-emerald-700 dark:text-emerald-300">{applicant.firstName} {applicant.lastName}</strong> into active Enterprise personnel master.
                 </p>
               </div>
               <button

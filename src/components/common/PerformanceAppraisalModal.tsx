@@ -106,7 +106,7 @@ export function PerformanceAppraisalModal({
 
   const handleCopy = () => {
     navigator.clipboard.writeText(
-      `TNT Model PR-01 Appraisal: ${data.appraisalNo} - ${data.employeeName} (${data.employeeCode}) - Score: ${data.score}/5.0 (${ratingBracket.labelEn})`
+      `AGA Model PR-01 Appraisal: ${data.appraisalNo} - ${data.employeeName} (${data.employeeCode}) - Score: ${data.score}/5.0 (${ratingBracket.labelEn})`
     );
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -168,10 +168,10 @@ export function PerformanceAppraisalModal({
                   <CompanyLogo size={40} className="shrink-0 shadow-xs" />
                   <div>
                     <h3 className="text-xs font-black tracking-tight text-slate-900 leading-tight">
-                      TNT CONSTRUCTION & TRADING
+                      GENERAL CONTRACTOR
                     </h3>
                     <p className="text-[10px] font-semibold text-slate-600 font-serif">
-                      ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                     </p>
                   </div>
                 </div>
@@ -465,7 +465,7 @@ export function PerformanceAppraisalModal({
             <div className="flex justify-center my-3">
               <div className="relative w-36 h-36 rounded-full border-2 border-purple-900/80 p-1 flex items-center justify-center text-center shadow-xs">
                 <div className="w-full h-full rounded-full border border-dashed border-purple-800/60 flex flex-col items-center justify-center p-2 text-purple-900">
-                  <span className="text-[8px] font-black uppercase tracking-wider">★ TNT ENTERPRISE ★</span>
+                  <span className="text-[8px] font-black uppercase tracking-wider">★ GENERAL CONTRACTOR ★</span>
                   <span className="text-[9px] font-extrabold font-serif mt-0.5">የሥራ አፈጻጸም ምዘና</span>
                   <div className="my-0.5 py-0.5 px-2 bg-purple-900 text-white rounded text-[8px] font-black tracking-widest uppercase">
                     APPRAISAL VERIFIED

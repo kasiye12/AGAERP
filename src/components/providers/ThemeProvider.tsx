@@ -31,7 +31,7 @@ export function ThemeProvider({
 
   useEffect(() => {
     setMounted(true);
-    const stored = localStorage.getItem("tnt-erp-theme") as Theme | null;
+    const stored = (localStorage.getItem("aga-erp-theme") || localStorage.getItem("tnt-erp-theme")) as Theme | null;
     if (stored) {
       setTheme(stored);
     } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
@@ -45,7 +45,7 @@ export function ThemeProvider({
     const root = window.document.documentElement;
     root.classList.remove("light", "dark");
     root.classList.add(theme);
-    localStorage.setItem("tnt-erp-theme", theme);
+    localStorage.setItem("aga-erp-theme", theme);
   }, [theme, mounted]);
 
   const value = {

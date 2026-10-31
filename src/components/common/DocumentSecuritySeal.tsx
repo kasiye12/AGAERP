@@ -35,8 +35,8 @@ export function DocumentSecuritySeal({
   const displayToken =
     securityToken ||
     (securityHash
-      ? `TNT-SEC-${securityHash.substring(0, 12).toUpperCase().match(/.{1,4}/g)?.join("-")}`
-      : `TNT-SEC-${documentRef.replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`);
+      ? `AGA-SEC-${securityHash.substring(0, 12).toUpperCase().match(/.{1,4}/g)?.join("-")}`
+      : `AGA-SEC-${documentRef.replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`);
 
   const displayHash =
     securityHash ||
@@ -185,7 +185,7 @@ export function DocumentSecurityBadge({
 }) {
   const token =
     securityToken ||
-    `TNT-SEC-${documentRef.replace(/[^A-Za-z0-9]/g, "").slice(-6).toUpperCase()}`;
+    `AGA-SEC-${documentRef.replace(/[^A-Za-z0-9]/g, "").slice(-6).toUpperCase()}`;
 
   if (compact) {
     return (

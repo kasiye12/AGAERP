@@ -246,7 +246,7 @@ export function OfficialLettersClientView({
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTmplId);
   const [customRefNo, setCustomRefNo] = useState<string>(
-    `TNT/HR/2018/${Math.floor(1000 + Math.random() * 9000)}`
+    `OF/AGA/HR/2018/${Math.floor(1000 + Math.random() * 9000)}`
   );
   const [dateEt, setDateEt] = useState<string>("ነሐሴ 1 ቀን 2018 ዓ.ም");
 
@@ -540,7 +540,7 @@ export function OfficialLettersClientView({
               <div>
                 <span className="text-xs text-gray-500 dark:text-gray-400">Company Letterhead</span>
                 <p className="text-sm font-bold text-gray-900 dark:text-white mt-1 truncate">
-                  {settings.companyNameEn || "TNT Construction"}
+                  {settings.companyNameEn || "General Contractor Enterprise"}
                 </p>
                 <span className="text-[11px] text-amber-600 font-medium">ISO 9001:2015 / IQNet</span>
               </div>
@@ -885,7 +885,7 @@ export function OfficialLettersClientView({
               <span className="font-semibold text-gray-700 dark:text-gray-300">
                 Live Letterhead Preview (ትክክለኛ የደብዳቤው ገጽታ)
               </span>
-              <span>Exact TNT Construction &amp; Trading Letterhead</span>
+              <span>Official Enterprise Letterhead</span>
             </div>
 
             <CompanyLetterhead

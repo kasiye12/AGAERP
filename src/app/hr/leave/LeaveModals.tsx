@@ -916,7 +916,7 @@ export function ViewLeaveRequestModal({
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
-                    Cert No: {leave.certificateNo} • TNT Construction & Trading
+                    Cert No: {leave.certificateNo} • Enterprise HRM Directorate
                   </p>
                 </div>
               </div>

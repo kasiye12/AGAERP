@@ -152,7 +152,7 @@ export default async function EquipmentPaymentCertificateDetailPage({
         <div className="border-2 border-black flex mb-4">
           {/* Column 1: Vector Logo & Company Name */}
           <div className="w-40 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
-            {/* TNT Construction Crane and Bridge Logo */}
+            {/* Corporate Crane and Bridge Logo */}
             <svg
               className="w-16 h-16"
               viewBox="0 0 100 100"
@@ -198,10 +198,10 @@ export default async function EquipmentPaymentCertificateDetailPage({
           {/* Column 2: Bilingual Amharic & English Titles */}
           <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
             <div className="text-blue-600 font-bold text-sm sm:text-base tracking-wide">
-              ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች
+              ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
             </div>
             <div className="text-[#1a2b4c] font-bold text-base sm:text-lg mt-0.5">
-              TNT Construction and Trading
+              GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
             </div>
             <div className="text-black font-extrabold text-base sm:text-lg tracking-wider mt-1 uppercase">
               EQUIPMENT PAYMENT CERTIFICATE
@@ -282,7 +282,7 @@ export default async function EquipmentPaymentCertificateDetailPage({
             <div className="font-bold text-black uppercase tracking-wider text-[11px] border-b border-black/40 pb-1 mb-1.5 flex items-center justify-between">
               <span>Project Site &amp; Hirer (ተከራይ / ፕሮጀክት)</span>
               <span className="text-[10px] font-mono text-slate-600">
-                TNT Head Office &amp; Fleet Pool
+                Corporate Head Office &amp; Fleet Pool
               </span>
             </div>
             <div className="grid grid-cols-3 gap-1">
@@ -756,7 +756,7 @@ export default async function EquipmentPaymentCertificateDetailPage({
                   {cert.approvedByName || "Plant & Equipment Director / General Manager"}
                 </div>
                 <div className="text-[10px] text-gray-600">
-                  TNT Construction and Trading Executive Board
+                  Corporate Executive Directorate
                 </div>
                 <div className="text-[10px] text-gray-500 font-mono mt-0.5">
                   Date: {formatDeterministicDate(cert.certificateDate)}

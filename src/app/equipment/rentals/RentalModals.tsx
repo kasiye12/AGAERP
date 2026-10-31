@@ -565,7 +565,7 @@ export function NewRentalAgreementModal({
                   onChange={(e) => setFuelMode(e.target.value as any)}
                   className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
                 >
-                  <option value="DRY_LEASE">DRY LEASE (Fuel supplied by TNT / Hirer)</option>
+                  <option value="DRY_LEASE">DRY LEASE (Fuel supplied by Contractor / Hirer)</option>
                   <option value="WET_LEASE">WET LEASE (Fuel supplied by Lessor / Included)</option>
                 </select>
               </div>
@@ -826,7 +826,7 @@ export function IssuePaymentCertificateModal({
   const [fuelLitersSupplied, setFuelLitersSupplied] = useState<number | "">(350);
   const [fuelDeductions, setFuelDeductions] = useState<number | "">(42000); // 350 L * 120 ETB
   const [otherDeductions, setOtherDeductions] = useState<number | "">(0);
-  const [deductionRemarks, setDeductionRemarks] = useState("Site diesel supplied by TNT Awash depot");
+  const [deductionRemarks, setDeductionRemarks] = useState("Site diesel supplied by central depot");
 
   // Signatories
   const [timekeeperName, setTimekeeperName] = useState("Ato Yonas Bekele (Plant Timekeeper)");
@@ -1504,7 +1504,7 @@ export function PrintablePaymentCertificateModal({
           <div className="border-b-2 border-slate-900 pb-4 flex items-start justify-between">
             <div>
               <h1 className="text-lg font-black tracking-tight text-slate-950 uppercase">
-                TNT Construction & Trading
+                GENERAL CONTRACTOR &amp; ENGINEERING
               </h1>
               <p className="text-xs font-semibold text-slate-700">
                 የማሽነሪ ኪራይ ክፍያ ማረጋገጫ ሰነድ • MODEL EPC-01

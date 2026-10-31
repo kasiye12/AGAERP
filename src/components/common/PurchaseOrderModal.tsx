@@ -91,10 +91,10 @@ export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
             <div className="border-b-2 border-slate-800 pb-4 text-center">
               <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold text-slate-900">
-                ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች ኃ/የተ/የግ/ማ
+                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
               </div>
               <div className="text-xs font-bold uppercase text-slate-700">
-                TNT CONSTRUCTION & TRADING PLC
+                GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE PLC
               </div>
               <div className="text-[11px] text-slate-500">
                 TIN: 0048192841 | VAT No: 9812749102 | Tel: +251 11-663-12-60 | Addis Ababa
@@ -282,7 +282,7 @@ export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
               <div>
                 <div className="font-bold text-slate-800">Authorized By (አጽዳቂ)</div>
                 <div className="h-12 border-b border-dashed border-slate-400 mt-2 flex items-center justify-center font-bold text-slate-900">
-                  Eng. Tesfaye Wolde
+                  Authorized Signatory
                 </div>
                 <div className="text-slate-500 mt-1">General Manager</div>
               </div>

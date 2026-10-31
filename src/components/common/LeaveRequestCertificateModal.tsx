@@ -124,7 +124,7 @@ export function LeaveRequestCertificateModal({
 
   const handleCopy = () => {
     navigator.clipboard.writeText(
-      `TNT Model LR-01 Certificate: ${data.certificateNo} - ${data.employeeName} (${data.employeeCode}) - ${data.leaveType} (${data.durationDays} Days)`
+      `AGA Model LR-01 Certificate: ${data.certificateNo} - ${data.employeeName} (${data.employeeCode}) - ${data.leaveType} (${data.durationDays} Days)`
     );
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -186,10 +186,10 @@ export function LeaveRequestCertificateModal({
                   <CompanyLogo size={40} className="shrink-0 shadow-xs" />
                   <div>
                     <h3 className="text-xs font-black tracking-tight text-slate-900 leading-tight">
-                      TNT CONSTRUCTION & TRADING
+                      GENERAL CONTRACTOR
                     </h3>
                     <p className="text-[10px] font-semibold text-slate-600 font-serif">
-                      ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
                     </p>
                   </div>
                 </div>
@@ -498,7 +498,7 @@ export function LeaveRequestCertificateModal({
             <div className="flex justify-center my-3">
               <div className="relative w-36 h-36 rounded-full border-2 border-blue-900/80 p-1 flex items-center justify-center text-center shadow-xs">
                 <div className="w-full h-full rounded-full border border-dashed border-blue-800/60 flex flex-col items-center justify-center p-2 text-blue-900">
-                  <span className="text-[8px] font-black uppercase tracking-wider">★ TNT CONSTRUCTION ★</span>
+                  <span className="text-[8px] font-black uppercase tracking-wider">★ GENERAL CONTRACTOR ★</span>
                   <span className="text-[9px] font-extrabold font-serif mt-0.5">የሰው ኃብት አስተዳደር</span>
                   <div className="my-0.5 py-0.5 px-2 bg-blue-900 text-white rounded text-[8px] font-black tracking-widest uppercase">
                     {data.status === "APPROVED" ? "APPROVED" : "REVIEWED"}

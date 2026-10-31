@@ -167,8 +167,8 @@ export function TransferEmployeeModal({
                 {projects.map((p) => (
                   <option key={p.id} value={p.name}>{p.name}</option>
                 ))}
-                <option value="TNT Kality Central Depot">TNT Kality Central Depot</option>
-                <option value="TNT Head Office - Addis Ababa">TNT Head Office - Addis Ababa</option>
+                <option value="Central Equipment Depot">Central Equipment Depot</option>
+                <option value="Corporate Head Office">Corporate Head Office</option>
               </select>
             </div>
             <div>
@@ -2276,10 +2276,10 @@ export function OfficialPersonnelSlipModal({
               <CompanyLogo size={64} />
               <div>
                 <h1 className="text-lg font-black tracking-tight text-slate-900 leading-none">
-                  TNT CONSTRUCTION & TRADING
+                  GENERAL CONTRACTOR &amp; ENGINEERING
                 </h1>
                 <h2 className="text-sm font-bold text-slate-700 mt-0.5">
-                  ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
                 </h2>
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-1">
                   Human Resources Administration Department
@@ -2287,7 +2287,7 @@ export function OfficialPersonnelSlipModal({
               </div>
             </div>
             <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5">
-              <div className="text-[11px] font-bold text-slate-700">DOC NO: TNT/HR/PAF-001</div>
+              <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/AGA/HR/PAF-001</div>
               <div className="text-xs font-mono font-black text-blue-900">{action.actionNumber}</div>
               <div className="text-[10px] text-slate-500">Date: {formatDeterministicDate(action.effectiveDate)}</div>
             </div>
@@ -2374,7 +2374,7 @@ export function OfficialPersonnelSlipModal({
                 <path id="curveSealHRTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealHRTop" startOffset="50%" textAnchor="middle">
-                    ★ TNT CONSTRUCTION & TRADING ★
+                    ★ GENERAL CONTRACTOR ★
                   </textPath>
                 </text>
                 <path id="curveSealHRBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />

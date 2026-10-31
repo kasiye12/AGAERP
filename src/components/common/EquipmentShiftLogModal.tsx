@@ -180,7 +180,7 @@ export function EquipmentShiftLogModal({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `tnt_equipment_${docMode.toLowerCase()}_${log.equipmentCode}_${log.logDate.slice(0, 10)}.csv`
+      `aga_equipment_${docMode.toLowerCase()}_${log.equipmentCode}_${log.logDate.slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -314,10 +314,10 @@ export function EquipmentShiftLogModal({
                   <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-extrabold text-sm tracking-tight block text-gray-900 dark:text-white">
-                      TNT CONSTRUCTION
+                      GENERAL CONTRACTOR
                     </span>
                     <span className="text-[10px] text-gray-500 dark:text-gray-400 block tracking-widest font-semibold">
-                      & TRADING
+                      & ENGINEERING
                     </span>
                   </div>
                 </div>
@@ -330,7 +330,7 @@ export function EquipmentShiftLogModal({
               {/* Center Column: Bilingual Amharic/English Title */}
               <div className="col-span-6 text-center px-2">
                 <h1 className="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white uppercase">
-                  ቲ ኤን ቲ ኮንስትራክሽን እና ትሬዲንግ
+                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
                 </h1>
                 <h2 className="text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wide mt-0.5">
                   {docMode === "ER_01"
@@ -354,7 +354,7 @@ export function EquipmentShiftLogModal({
                 <div>
                   <span className="text-gray-500">Doc No: </span>
                   <strong className="text-gray-900 dark:text-white">
-                    {docMode === "ER_01" ? "TNT/EQ/ER-01" : "TNT/EQ/FR-01"}
+                    {docMode === "ER_01" ? "OF/AGA/EQ/ER-01" : "OF/AGA/EQ/FR-01"}
                   </strong>
                 </div>
                 <div>
@@ -596,7 +596,7 @@ export function EquipmentShiftLogModal({
                   <div>
                     <span className="text-gray-400 text-[10px] block">Dispenser / Bowser Ref:</span>
                     <span className="font-semibold text-gray-900 dark:text-white">
-                      {log.dispenserRef || "Mobile Fuel Bowser Truck #TNT-FB-02"}
+                      {log.dispenserRef || "Mobile Fuel Bowser Truck #FB-02"}
                     </span>
                   </div>
                 </div>
@@ -669,14 +669,14 @@ export function EquipmentShiftLogModal({
                     Resident Site Engineer
                   </span>
                   <span className="text-[11px] font-bold text-gray-900 dark:text-white mt-0.5 block">
-                    {log.approvedBy || "Eng. Sisay Bekele"}
+                    {log.approvedBy || "Resident Project Engineer"}
                   </span>
                 </div>
 
                 {/* Circular digital stamp watermark */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-85">
                   <div className="w-20 h-20 rounded-full border-2 border-amber-700 dark:border-amber-400 flex flex-col items-center justify-center text-[6px] text-center font-bold font-mono text-amber-800 dark:text-amber-300 rotate-[-10deg] shadow-xs">
-                    <span className="text-[5px]">★ TNT MACHINERY ★</span>
+                    <span className="text-[5px]">★ GENERAL CONTRACTOR ★</span>
                     <span className="text-[7px] font-black my-0.5">
                       {docMode === "ER_01" ? "SHIFT VERIFIED" : "FUEL AUDITED"}
                     </span>

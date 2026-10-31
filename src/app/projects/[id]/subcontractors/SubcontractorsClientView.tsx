@@ -1524,7 +1524,7 @@ export default function SubcontractorsClientView({
                   </h4>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Under Ethiopian Public Procurement regulations, the main contractor TNT Construction & Trading may subcontract specialized trades up to a cumulative maximum of 30% of the total contract price. Subcontracting of core works or entire project delivery is strictly prohibited.
+                  Under Ethiopian Public Procurement regulations, the Main Contractor may subcontract specialized trades up to a cumulative maximum of 30% of the total contract price. Subcontracting of core works or entire project delivery is strictly prohibited.
                 </p>
                 <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 text-xs font-mono space-y-1">
                   <div className="flex justify-between">
