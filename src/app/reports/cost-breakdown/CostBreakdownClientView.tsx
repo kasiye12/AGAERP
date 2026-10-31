@@ -37,7 +37,7 @@ import {
   Download,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
-import { TNT_EXCEL_LOGO_BASE64 } from "./excelLogo";
+import { AGA_EXCEL_LOGO_BASE64 } from "./excelLogo";
 import {
   CategoryGroup,
   CostBreakdownLineItem,
@@ -380,7 +380,7 @@ export function CostBreakdownClientView({
         <table style="width: 100%; border: none; margin-bottom: 12px;">
           <tr>
             <td rowspan="4" style="width: 85px; text-align: center; vertical-align: middle; border: 1px solid #cbd5e1; background-color: #ffffff; padding: 8px;">
-              <img src="data:image/png;base64,${TNT_EXCEL_LOGO_BASE64}" width="70" height="70" alt="Company Logo" style="display: block; margin: auto;" />
+              <img src="data:image/png;base64,${AGA_EXCEL_LOGO_BASE64}" width="70" height="70" alt="Company Logo" style="display: block; margin: auto;" />
             </td>
             <td colspan="28" style="border: none; padding-left: 14px;">
               <span style="font-size: 18pt; font-weight: bold; color: #1e3a8a; letter-spacing: 0.5px;">${companyEn}</span>

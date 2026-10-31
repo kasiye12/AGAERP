@@ -339,7 +339,7 @@ export function PhasesClientView({ project }: PhasesClientViewProps) {
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute(
       "download",
-      `TNT_PROJECT_WBS_${project.code}_${dateStr}.csv`
+      `AGA_PROJECT_WBS_${project.code}_${dateStr}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -1143,7 +1143,7 @@ export function PhasesClientView({ project }: PhasesClientViewProps) {
                   </span>
                 </div>
                 <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Main contractor TNT submits a detailed time-scaled work programme within 28 days after receiving the Notice to Commence. The programme must demonstrate the order in which the Contractor intends to carry out the Works, including the anticipated timing of each stage, plant deployment, and labor curves.
+                  The Main Contractor submits a detailed time-scaled work programme within 28 days after receiving the Notice to Commence. The programme must demonstrate the order in which the Contractor intends to carry out the Works, including the anticipated timing of each stage, plant deployment, and labor curves.
                 </p>
               </div>
 
@@ -1157,7 +1157,7 @@ export function PhasesClientView({ project }: PhasesClientViewProps) {
                   </span>
                 </div>
                 <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Only delays affecting the Critical Path (activities with zero total float) entitle TNT to an Extension of Time (EOT) under Clause 8.4. Delays to non-critical operations absorb existing float without impacting the contractual Time for Completion.
+                  Only delays affecting the Critical Path (activities with zero total float) entitle the Contractor to an Extension of Time (EOT) under Clause 8.4. Delays to non-critical operations absorb existing float without impacting the contractual Time for Completion.
                 </p>
               </div>
 
@@ -1185,7 +1185,7 @@ export function PhasesClientView({ project }: PhasesClientViewProps) {
                   </span>
                 </div>
                 <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Whenever actual progress falls behind the approved programme by more than 14 calendar days, the Resident Engineer directs TNT to submit a revised programme showing the modifications to expedite progress and finish within Time for Completion.
+                  Whenever actual progress falls behind the approved programme by more than 14 calendar days, the Resident Engineer directs the Contractor to submit a revised programme showing the modifications to expedite progress and finish within Time for Completion.
                 </p>
               </div>
             </div>

@@ -157,7 +157,7 @@ export function OrganizationClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `TNT_Salary_Grade_Scales_OM02_${new Date().toISOString().slice(0, 10)}.csv`
+      `AGA_Salary_Grade_Scales_OM02_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();

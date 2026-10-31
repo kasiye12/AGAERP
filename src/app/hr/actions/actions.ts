@@ -61,7 +61,7 @@ export async function createEmployeeTransfer(payload: CreateTransferPayload) {
 
     if (!employee) throw new Error("Employee not found");
 
-    const fromProject = payload.fromProjectName || employee.project?.name || "TNT Head Office";
+    const fromProject = payload.fromProjectName || employee.project?.name || "Head Office";
     const fromLoc = payload.fromLocation || employee.location || "Addis Ababa";
 
     const action = await prisma.$transaction(async (tx) => {

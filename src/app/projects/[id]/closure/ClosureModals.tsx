@@ -198,7 +198,7 @@ export function InitiateClosureModal({
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                  TNT Project Manager / Contractor Rep
+                  Contractor Project Manager / Rep
                 </label>
                 <input
                   type="text"
@@ -597,7 +597,7 @@ export function AddSnagModal({
                   <input
                     type="text"
                     name="responsibleParty"
-                    placeholder="e.g. Alsam Steel, TNT Site Crew 1"
+                    placeholder="e.g. Alsam Steel, Main Site Crew 1"
                     className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-amber-500"
                   />
                 </div>

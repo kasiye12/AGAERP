@@ -809,7 +809,7 @@ export function RecruitmentClientView({
                     Article 14 — Equal Employment Opportunity & Non-Discrimination
                   </h4>
                   <p>
-                    Strictly prohibits discrimination in hiring, remuneration, or work assignment on the grounds of nationality, sex, religion, political opinion, race, or ethnic origin. TNT maintains transparent merit-based scoring matrices.
+                    Strictly prohibits discrimination in hiring, remuneration, or work assignment on the grounds of nationality, sex, religion, political opinion, race, or ethnic origin. The Enterprise maintains transparent merit-based scoring matrices.
                   </p>
                 </div>
 

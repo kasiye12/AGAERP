@@ -317,7 +317,7 @@ export function ProjectsClientView({
     const link = document.createElement("a");
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `TNT_PROJECT_PORTFOLIO_${today}.csv`);
+    link.setAttribute("download", `AGA_PROJECT_PORTFOLIO_${today}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

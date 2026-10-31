@@ -874,7 +874,7 @@ export default function PersonnelActionsClientView({
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
                     <div>
                       <span className="text-slate-400 block text-[10px] uppercase font-bold">From Origin</span>
-                      <span className="font-bold text-slate-800">{trf.fromProjectName || "TNT Depot"}</span>
+                      <span className="font-bold text-slate-800">{trf.fromProjectName || "Central Depot"}</span>
                       <span className="text-slate-500 text-[11px] block">{trf.fromLocation || "Head Office"}</span>
                     </div>
                     <div className="p-2 bg-white rounded-full border border-slate-300 text-blue-600">

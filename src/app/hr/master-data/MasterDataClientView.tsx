@@ -244,7 +244,7 @@ export function MasterDataClientView({
   const handleExportCSV = () => {
     let headers: string[] = [];
     let rows: (string | number)[][] = [];
-    let filename = `TNT_MASTER_${activeTab.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.csv`;
+    let filename = `AGA_MASTER_${activeTab.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.csv`;
 
     if (activeTab === "departments") {
       headers = ["Code", "Department Name", "Amharic Name", "Division", "Head of Dept", "Cost Center"];

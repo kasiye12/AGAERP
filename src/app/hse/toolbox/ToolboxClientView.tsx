@@ -189,7 +189,7 @@ export function ToolboxClientView({
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `tnt_toolbox_talks_log_${new Date().toISOString().split("T")[0]}.csv`
+      `aga_toolbox_talks_log_${new Date().toISOString().split("T")[0]}.csv`
     );
     document.body.appendChild(link);
     link.click();

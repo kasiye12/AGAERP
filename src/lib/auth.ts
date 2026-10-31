@@ -150,5 +150,5 @@ export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
   },
-  secret: process.env.NEXTAUTH_SECRET || "fallback-secret-key-tnt-erp-2026",
+  secret: process.env.NEXTAUTH_SECRET || "fallback-secret-key-aga-erp-2026",
 };

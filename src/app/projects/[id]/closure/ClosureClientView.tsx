@@ -335,7 +335,7 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "");
     link.setAttribute(
       "download",
-      `TNT_PROJECT_CLOSURE_${project.code}_${dateStr}.csv`
+      `AGA_PROJECT_CLOSURE_${project.code}_${dateStr}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -1249,7 +1249,7 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                           {snag.location}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap font-medium text-gray-800 dark:text-gray-200">
-                          {snag.responsibleParty || "TNT Site Crew"}
+                          {snag.responsibleParty || "Site Crew"}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px]">
                           {snag.dueDate
@@ -1339,7 +1339,7 @@ export function ClosureClientView({ project }: ClosureClientViewProps) {
                       </p>
                       <p>
                         <strong>Crew:</strong>{" "}
-                        {snag.responsibleParty || "TNT Site Crew"}
+                        {snag.responsibleParty || "Site Crew"}
                       </p>
                       {snag.dueDate && (
                         <p>

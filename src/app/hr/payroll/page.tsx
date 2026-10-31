@@ -94,7 +94,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
       netPay,
       status: pr.status,
       employmentType: pr.employee.employmentType || "PERMANENT",
-      location: pr.employee.location || "TNT Head Office - Addis Ababa",
+      location: pr.employee.location || "Head Office - Addis Ababa",
       projectId: pr.employee.projectId,
       projectName: pr.employee.project?.name || null,
     };

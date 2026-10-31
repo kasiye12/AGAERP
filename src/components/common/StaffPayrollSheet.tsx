@@ -68,8 +68,8 @@ export interface StaffPayrollSheetProps {
   initialLocation?: string;
 }
 
-// Authentic TNT Sample Data from uploaded document & Project sites (Ambo University Teaching & Referral Hospital Project, Corridor Dev, Awash Bridge)
-const TNT_AMBO_SAMPLE_ROWS: SheetPayrollRow[] = [
+// Authentic Enterprise Sample Data from uploaded document & Project sites (Ambo University Teaching & Referral Hospital Project, Corridor Dev, Awash Bridge)
+const ENTERPRISE_AMBO_SAMPLE_ROWS: SheetPayrollRow[] = [
   // 1. PERMANENT EMPLOYEES (ቋሚ ሠራተኞች)
   {
     no: 1,
@@ -271,10 +271,10 @@ export function StaffPayrollSheet({
   initialProject = "ALL",
   initialLocation = "ALL",
 }: StaffPayrollSheetProps) {
-  const [dataSource, setDataSource] = useState<"tnt_sample" | "live_data">(
-    initialRows && initialRows.length > 0 ? "live_data" : "tnt_sample"
+  const [dataSource, setDataSource] = useState<"enterprise_sample" | "live_data">(
+    initialRows && initialRows.length > 0 ? "live_data" : "enterprise_sample"
   );
-  const [sampleRows, setSampleRows] = useState<SheetPayrollRow[]>(TNT_AMBO_SAMPLE_ROWS);
+  const [sampleRows, setSampleRows] = useState<SheetPayrollRow[]>(ENTERPRISE_AMBO_SAMPLE_ROWS);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [projectTitle, setProjectTitle] = useState(projectName);
@@ -336,7 +336,7 @@ export function StaffPayrollSheet({
   });
 
   const baseRows = useMemo(() => {
-    if (dataSource === "tnt_sample" || !initialRows || initialRows.length === 0) {
+    if (dataSource === "enterprise_sample" || !initialRows || initialRows.length === 0) {
       return sampleRows;
     }
     return initialRows;
@@ -538,7 +538,7 @@ export function StaffPayrollSheet({
   };
 
   const handleResetSample = () => {
-    setSampleRows(TNT_AMBO_SAMPLE_ROWS);
+    setSampleRows(ENTERPRISE_AMBO_SAMPLE_ROWS);
   };
 
   const handleExportCSV = () => {
@@ -661,9 +661,9 @@ export function StaffPayrollSheet({
             <div className="inline-flex rounded-xl p-1 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-xs">
               <button
                 type="button"
-                onClick={() => setDataSource("tnt_sample")}
+                onClick={() => setDataSource("enterprise_sample")}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                  dataSource === "tnt_sample"
+                  dataSource === "enterprise_sample"
                     ? "bg-blue-600 text-white shadow-xs"
                     : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 }`}
@@ -684,7 +684,7 @@ export function StaffPayrollSheet({
             </div>
 
             {/* Reset Sample Button */}
-            {dataSource === "tnt_sample" && sampleRows.length !== TNT_AMBO_SAMPLE_ROWS.length && (
+            {dataSource === "enterprise_sample" && sampleRows.length !== ENTERPRISE_AMBO_SAMPLE_ROWS.length && (
               <button
                 type="button"
                 onClick={handleResetSample}
@@ -1287,7 +1287,7 @@ export function StaffPayrollSheet({
       {/* OFFICIAL EXCEL-STYLED STAFF EMPLOYEE PAYROLL FORM (PRINTABLE)             */}
       {/* ========================================================================= */}
       <div
-        id="tnt-official-payroll-form"
+        id="aga-official-payroll-form"
         className="bg-white text-black p-4 border border-black shadow-sm print:border-none print:shadow-none print:p-0"
         style={{
           fontFamily: 'Calibri, "Segoe UI", Arial, sans-serif',
@@ -1310,7 +1310,7 @@ export function StaffPayrollSheet({
             .no-print {
               display: none !important;
             }
-            #tnt-official-payroll-form {
+            #aga-official-payroll-form {
               border: none !important;
               box-shadow: none !important;
               padding: 0 !important;
@@ -1360,7 +1360,7 @@ export function StaffPayrollSheet({
           }
         ` }} />
 
-        {/* Authentic TNT Master Header Box */}
+        {/* Authentic Enterprise Master Header Box */}
         <div className="border border-black mb-1">
           <div className="grid grid-cols-12 border-b border-black">
             {/* Logo Section */}
@@ -1500,7 +1500,7 @@ export function StaffPayrollSheet({
                           </span>
                         </div>
                       </div>
-                      {dataSource === "tnt_sample" && row.no > 3 && (
+                      {dataSource === "enterprise_sample" && row.no > 3 && (
                         <button
                           type="button"
                           onClick={() => handleDeleteRow(row.no)}

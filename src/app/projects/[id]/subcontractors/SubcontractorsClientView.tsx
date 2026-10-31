@@ -382,7 +382,7 @@ export default function SubcontractorsClientView({
     const link = document.createElement("a");
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     link.setAttribute("href", url);
-    link.setAttribute("download", `TNT_SUBCONTRACTORS_${project.code}_${dateStr}.csv`);
+    link.setAttribute("download", `AGA_SUBCONTRACTORS_${project.code}_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1547,7 +1547,7 @@ export default function SubcontractorsClientView({
                   </h4>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Primary contractor TNT is designated as a withholding agent. For payments exceeding 10,000 ETB for trade services and supplies, a mandatory 3% withholding tax must be deducted and remitted monthly to the Ministry of Revenues.
+                  The Main Contractor is designated as a withholding agent. For payments exceeding 10,000 ETB for trade services and supplies, a mandatory 3% withholding tax must be deducted and remitted monthly to the Ministry of Revenues.
                 </p>
                 <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 text-xs font-mono space-y-1">
                   <div className="flex justify-between">
@@ -1593,7 +1593,7 @@ export default function SubcontractorsClientView({
                   </h4>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  TNT exercises primary contractor liability for subcontractor workforce welfare, requiring all trade partners to enforce PPE safety standards, verify minimum wage compliance, and provide site injury insurance coverage.
+                  The Main Contractor exercises primary contractor liability for subcontractor workforce welfare, requiring all trade partners to enforce PPE safety standards, verify minimum wage compliance, and provide site injury insurance coverage.
                 </p>
                 <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 text-xs font-mono space-y-1">
                   <div className="flex justify-between">
