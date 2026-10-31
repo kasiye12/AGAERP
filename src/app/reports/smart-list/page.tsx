@@ -455,15 +455,33 @@ export default async function SmartListReportsPage() {
     };
   });
 
-  // Exact KPIs from the Axolon ERP Screenshot
+  // Real-time enterprise entity counts from PostgreSQL
+  const [
+    dbProjectsCount,
+    dbPOsCount,
+    dbInventoryCount,
+    dbEmployeesCount,
+    dbAccountsCount,
+    dbEquipmentCount,
+    dbSubcontractorsCount,
+  ] = await Promise.all([
+    prisma.project.count(),
+    prisma.purchaseOrder.count(),
+    prisma.materialItem.count(),
+    prisma.employee.count(),
+    prisma.account.count(),
+    prisma.equipment.count(),
+    prisma.subContractor.count(),
+  ]);
+
   const kpiCounts = {
-    projects: initialProjects.length >= 24 ? initialProjects.length : 24,
-    pos: 156,
-    inventory: 3482,
-    employees: 238,
-    accounts: initialAccounts.length,
-    equipment: initialEquipment.length,
-    subcontractors: initialSubcontractors.length,
+    projects: dbProjectsCount,
+    pos: dbPOsCount,
+    inventory: dbInventoryCount,
+    employees: dbEmployeesCount,
+    accounts: dbAccountsCount,
+    equipment: dbEquipmentCount,
+    subcontractors: dbSubcontractorsCount,
   };
 
   return (

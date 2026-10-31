@@ -76,7 +76,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Alerts & Monitoring', href: '/notifications', icon: Bell, amharic: 'ማሳሰቢያዎች' },
       { name: 'Business Intelligence', href: '/analytics', icon: LineChart, amharic: 'የስራ አፈፃፀም ትንተና' },
       { name: 'Enterprise Reports', href: '/reports', icon: FileText, amharic: 'አጠቃላይ ሪፖርቶች' },
-      { name: 'Smart List Reports', href: '/reports/smart-list', icon: LayoutGrid, amharic: 'ዘመናዊ የሪፖርት ዝርዝር', badge: 'Axolon' },
+      { name: 'Smart List Reports', href: '/reports/smart-list', icon: LayoutGrid, amharic: 'ዘመናዊ የሪፖርት ዝርዝር', badge: 'Smart' },
       { name: 'Scheduled Reports', href: '/reports/scheduled', icon: Calendar, amharic: 'የታቀዱ ሪፖርቶች', badge: 'Cron' },
       { name: '30-Col Cost Breakdown', href: '/reports/cost-breakdown', icon: Calculator, amharic: 'የዋጋና ወጪ ትንተና ሪፖርት', badge: '30-Col' },
       { name: 'Help & User Guide', href: '/help', icon: HelpCircle, amharic: 'የአጠቃቀም መመሪያ' },

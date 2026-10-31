@@ -158,7 +158,7 @@ interface AnalyticsClientViewProps {
 }
 
 type TabType = "evm" | "variance" | "cpm" | "statutory";
-type PeriodType = "all" | "fy2425" | "q3" | "q4" | "30d";
+type PeriodType = "all" | "fy2019" | "fy2018" | "30d";
 
 export default function AnalyticsClientView({
   projects,
@@ -171,11 +171,40 @@ export default function AnalyticsClientView({
   const [selectedProjectId, setSelectedProjectId] = useState<string>("ALL");
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>("all");
 
-  // Filter projects by selection
+  // Filter projects by selection and period
   const filteredProjects = useMemo(() => {
-    if (selectedProjectId === "ALL") return projects;
-    return projects.filter((p) => p.id === selectedProjectId);
-  }, [projects, selectedProjectId]);
+    let result = projects;
+    if (selectedProjectId !== "ALL") {
+      result = result.filter((p) => p.id === selectedProjectId);
+    }
+    if (selectedPeriod === "30d") {
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      result = result.filter((p) => {
+        const hasRecentReport = p.progressReports.some(
+          (pr) => new Date(pr.reportDate) >= thirtyDaysAgo
+        );
+        const hasRecentStart = p.startDate && new Date(p.startDate) >= thirtyDaysAgo;
+        return hasRecentReport || hasRecentStart || p.status === "ACTIVE";
+      });
+    } else if (selectedPeriod === "fy2019") {
+      // EFY 2018/2019 (2025/2026 GC)
+      const fyStart = new Date("2025-07-08T00:00:00Z");
+      result = result.filter((p) => {
+        if (!p.startDate) return true;
+        return !p.endDate || new Date(p.endDate) >= fyStart;
+      });
+    } else if (selectedPeriod === "fy2018") {
+      // EFY 2017/2018 (2024/2025 GC)
+      const fyStart = new Date("2024-07-08T00:00:00Z");
+      const fyEnd = new Date("2025-07-07T23:59:59Z");
+      result = result.filter((p) => {
+        if (!p.startDate) return true;
+        const start = new Date(p.startDate);
+        return start <= fyEnd && (!p.endDate || new Date(p.endDate) >= fyStart);
+      });
+    }
+    return result;
+  }, [projects, selectedProjectId, selectedPeriod]);
 
   // Aggregate financial metrics based on filtered projects
   const metrics = useMemo(() => {
@@ -189,6 +218,7 @@ export default function AnalyticsClientView({
     let totalBAC = 0; // Budget at Completion
     let weightedEarnedValueSum = 0;
     let plannedValueSum = 0;
+    const now = Date.now();
 
     filteredProjects.forEach((p) => {
       // Contract value
@@ -237,7 +267,6 @@ export default function AnalyticsClientView({
       if (p.startDate && p.endDate) {
         const start = new Date(p.startDate).getTime();
         const end = new Date(p.endDate).getTime();
-        const now = new Date("2024-09-20").getTime(); // baseline date
         if (now <= start) plannedPercent = 0;
         else if (now >= end) plannedPercent = 100;
         else plannedPercent = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
@@ -334,7 +363,7 @@ export default function AnalyticsClientView({
           const isDelayed =
             (t.status === "TODO" || t.status === "IN_PROGRESS") &&
             t.endDate &&
-            new Date(t.endDate) < new Date("2024-09-20") &&
+            new Date(t.endDate).getTime() < Date.now() &&
             t.progress < 100;
 
           tasks.push({
@@ -399,7 +428,18 @@ export default function AnalyticsClientView({
       const ev = budget * (progress / 100);
       const cv = ev - spent;
       const cpi = spent > 0 ? (ev / spent).toFixed(2) : "1.00";
-      const spi = "0.95"; // normalized baseline
+      
+      let plannedPercent = 50;
+      if (p.startDate && p.endDate) {
+        const start = new Date(p.startDate).getTime();
+        const end = new Date(p.endDate).getTime();
+        const now = Date.now();
+        if (now <= start) plannedPercent = 0;
+        else if (now >= end) plannedPercent = 100;
+        else plannedPercent = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
+      }
+      const pv = budget * (plannedPercent / 100);
+      const spi = pv > 0 ? (ev / pv).toFixed(2) : (progress > 0 ? "1.00" : "0.95");
 
       return [
         `"${p.code}"`,
@@ -488,10 +528,9 @@ export default function AnalyticsClientView({
               className="bg-transparent text-gray-800 dark:text-gray-200 font-semibold focus:outline-hidden cursor-pointer"
             >
               <option value="all">Full Project Lifetime</option>
-              <option value="fy2425">Fiscal Year 2024/25</option>
-              <option value="q3">Q3 2024 (Jul - Sep)</option>
-              <option value="q4">Q4 2024 (Oct - Dec)</option>
-              <option value="30d">Trailing 30 Days</option>
+              <option value="fy2019">EFY 2018/2019 (2025/2026 GC)</option>
+              <option value="fy2018">EFY 2017/2018 (2024/2025 GC)</option>
+              <option value="30d">Trailing 30 Days Active</option>
             </select>
           </div>
 
@@ -929,7 +968,18 @@ export default function AnalyticsClientView({
                     const ev = bac * (progress / 100);
                     const cv = ev - spent;
                     const cpi = spent > 0 ? ev / spent : 1.0;
-                    const spi = 0.96; // normalized baseline
+                    
+                    let plannedPercent = 50;
+                    if (p.startDate && p.endDate) {
+                      const start = new Date(p.startDate).getTime();
+                      const end = new Date(p.endDate).getTime();
+                      const now = Date.now();
+                      if (now <= start) plannedPercent = 0;
+                      else if (now >= end) plannedPercent = 100;
+                      else plannedPercent = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
+                    }
+                    const pv = bac * (plannedPercent / 100);
+                    const spi = pv > 0 ? ev / pv : (progress > 0 ? 1.0 : 0.95);
 
                     return (
                       <tr key={p.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800/50 transition-colors">
@@ -960,7 +1010,7 @@ export default function AnalyticsClientView({
                           </span>
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <span className="px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400">
+                          <span className={`px-2 py-0.5 rounded font-mono font-bold text-[11px] ${spi >= 1.0 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400" : "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400"}`}>
                             {spi.toFixed(2)}
                           </span>
                         </td>

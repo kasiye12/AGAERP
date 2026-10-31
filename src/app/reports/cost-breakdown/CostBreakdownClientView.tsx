@@ -714,7 +714,7 @@ export function CostBreakdownClientView({
             <LayoutGrid className="w-3.5 h-3.5 text-blue-600" />
             <span>Smart List Reports</span>
             <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-              Axolon
+              Smart
             </span>
           </Link>
           <Link
@@ -966,7 +966,7 @@ export function CostBreakdownClientView({
           </div>
 
           <div className="text-[11px] text-slate-400 font-mono hidden md:block">
-            Axolon ERP Smart Multi-Tier Matrix
+            AGA ERP Smart Multi-Tier Matrix
           </div>
         </div>
 

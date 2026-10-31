@@ -64,7 +64,7 @@ export async function createScheduledJob(data: {
       ? (session.user as any).username || session.user.name
       : "PMO Administrator";
 
-    const jobId = `SCH-AXL-${Date.now().toString().slice(-6)}`;
+    const jobId = `SCH-AGA-${Date.now().toString().slice(-6)}`;
     const now = new Date();
 
     // Calculate next run date

@@ -45,10 +45,10 @@ export default async function ScheduledReportsPage() {
     })
     .filter(Boolean) as ScheduledJobDef[];
 
-  // Canonical standard jobs matching enterprise Axolon ERP
+  // Canonical standard jobs for enterprise AGA Construction ERP
   const standardJobs: ScheduledJobDef[] = [
     {
-      id: "SCH-AXL-001",
+      id: "SCH-AGA-001",
       name: "Weekly PMO Project Progress & WBS Milestone Path",
       reportType: "Monthly Project Summary",
       frequency: "WEEKLY",
@@ -64,7 +64,7 @@ export default async function ScheduledReportsPage() {
       createdAt: "2026-03-01T08:00:00.000Z",
     },
     {
-      id: "SCH-AXL-002",
+      id: "SCH-AGA-002",
       name: "Daily Equipment Fleet SMU & Fuel Intake Log",
       reportType: "Heavy Equipment Fleet Daily Shift Log (OF-018)",
       frequency: "DAILY",
@@ -80,7 +80,7 @@ export default async function ScheduledReportsPage() {
       createdAt: "2026-03-05T08:00:00.000Z",
     },
     {
-      id: "SCH-AXL-003",
+      id: "SCH-AGA-003",
       name: "Monthly Statutory ERCA Payroll & Pension Tax Reconciliation",
       reportType: "Statutory Payroll Withholding & Pension ERCA Filing",
       frequency: "MONTHLY",
@@ -96,7 +96,7 @@ export default async function ScheduledReportsPage() {
       createdAt: "2026-02-01T08:00:00.000Z",
     },
     {
-      id: "SCH-AXL-004",
+      id: "SCH-AGA-004",
       name: "Bi-Weekly Procurement PO Fulfillment & GRN Aging",
       reportType: "Purchase Order Summary",
       frequency: "WEEKLY",
@@ -112,7 +112,7 @@ export default async function ScheduledReportsPage() {
       createdAt: "2026-03-10T08:00:00.000Z",
     },
     {
-      id: "SCH-AXL-005",
+      id: "SCH-AGA-005",
       name: "FIDIC Interim Payment Certificate & Subcontractor Retention Review",
       reportType: "Subcontractor Contra-Charges & Retention Ledger",
       frequency: "MONTHLY",
@@ -136,7 +136,7 @@ export default async function ScheduledReportsPage() {
   const initialHistory: ScheduleRunLog[] = [
     {
       id: "RUN-982144",
-      scheduleId: "SCH-AXL-001",
+      scheduleId: "SCH-AGA-001",
       runAt: new Date(Date.now() - 86400000 * 2).toISOString(),
       triggerType: "CRON_SCHEDULED",
       status: "SUCCESS",
@@ -148,7 +148,7 @@ export default async function ScheduledReportsPage() {
     },
     {
       id: "RUN-982143",
-      scheduleId: "SCH-AXL-002",
+      scheduleId: "SCH-AGA-002",
       runAt: new Date(Date.now() - 86400000).toISOString(),
       triggerType: "CRON_SCHEDULED",
       status: "SUCCESS",
@@ -160,7 +160,7 @@ export default async function ScheduledReportsPage() {
     },
     {
       id: "RUN-982142",
-      scheduleId: "SCH-AXL-003",
+      scheduleId: "SCH-AGA-003",
       runAt: new Date(Date.now() - 86400000 * 12).toISOString(),
       triggerType: "CRON_SCHEDULED",
       status: "SUCCESS",
@@ -172,7 +172,7 @@ export default async function ScheduledReportsPage() {
     },
     {
       id: "RUN-982141",
-      scheduleId: "SCH-AXL-004",
+      scheduleId: "SCH-AGA-004",
       runAt: new Date(Date.now() - 86400000 * 4).toISOString(),
       triggerType: "CRON_SCHEDULED",
       status: "SUCCESS",

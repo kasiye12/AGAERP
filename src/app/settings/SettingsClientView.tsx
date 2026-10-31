@@ -583,7 +583,7 @@ export function SettingsClientView({
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                  <strong>AGA</strong> is the specialized Construction ERP software engine (similar to Axolon ERP or ERPNext). Built to support multiple construction companies, AGA ERP enables the System Administrator to independently configure each tenant company&apos;s name, logo, ISO headers, footers, and official document formats.
+                  <strong>AGA</strong> is the specialized Construction ERP enterprise software suite. Built to support multiple construction enterprises, AGA ERP enables the System Administrator to independently configure each tenant company&apos;s name, logo, ISO headers, footers, and official document formats.
                 </p>
                 <p className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold mt-1">
                   A — Adey · G — Geezawit · A — Aser • Building Excellence, Managing Growth.

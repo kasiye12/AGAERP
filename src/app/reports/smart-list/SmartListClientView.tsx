@@ -663,7 +663,7 @@ export function SmartListClientView({
               Total Projects
             </div>
             <div className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {kpiCounts?.projects || 24}
+              {kpiCounts?.projects ?? initialProjects.length}
             </div>
             <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
               <span>↑ 12%</span>
@@ -682,7 +682,7 @@ export function SmartListClientView({
               Total Purchase Orders
             </div>
             <div className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {kpiCounts?.pos || 156}
+              {kpiCounts?.pos ?? initialPOs.length}
             </div>
             <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
               <span>↑ 8%</span>
@@ -701,7 +701,7 @@ export function SmartListClientView({
               Total Inventory Items
             </div>
             <div className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {(kpiCounts?.inventory || 3482).toLocaleString()}
+              {(kpiCounts?.inventory ?? initialInventory.length).toLocaleString()}
             </div>
             <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
               <span>↑ 5%</span>
@@ -720,7 +720,7 @@ export function SmartListClientView({
               Total Employees
             </div>
             <div className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              {kpiCounts?.employees || 238}
+              {kpiCounts?.employees ?? initialEmployees.length}
             </div>
             <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
               <span>↑ 4%</span>
@@ -1837,7 +1837,7 @@ export function SmartListClientView({
                 <Layers className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Axolon Advanced Multi-Dimensional Marts
+                AGA Advanced Multi-Dimensional Marts
               </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
                 Subcontractor retention accounts, heavy equipment fleet fuel utilization, ASTM site quality logs, and FIDIC dispute claims.
@@ -2554,7 +2554,7 @@ export function SmartListClientView({
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
                 <Layers className="w-4 h-4 text-purple-600" />
-                <span>Standard Axolon ERP Report Templates</span>
+                <span>Standard AGA ERP Report Templates</span>
               </div>
               <button
                 onClick={() => setTemplatesModalOpen(false)}
@@ -2567,27 +2567,27 @@ export function SmartListClientView({
             <div className="space-y-2 text-xs max-h-80 overflow-y-auto">
               {[
                 {
-                  code: "TMP-AXL-01",
+                  code: "TMP-AGA-01",
                   name: "Executive FIDIC Project Portfolio Review",
                   scope: "Projects, Contracts, Milestones, Claims",
                 },
                 {
-                  code: "TMP-AXL-02",
+                  code: "TMP-AGA-02",
                   name: "Procurement P2P Fulfillment Audit",
                   scope: "Requisitions, RFQs, PO Lines, GRN Receipts",
                 },
                 {
-                  code: "TMP-AXL-03",
+                  code: "TMP-AGA-03",
                   name: "Central Warehouse Stock Aging & Bin Card Balance",
                   scope: "SKUs, Safety Stocks, Minimum Reorder, Valuation",
                 },
                 {
-                  code: "TMP-AXL-04",
+                  code: "TMP-AGA-04",
                   name: "Statutory Payroll Withholding & Pension ERCA Filing",
                   scope: "Base Salary, Overtime, Tax, 7% & 11% Pension",
                 },
                 {
-                  code: "TMP-AXL-05",
+                  code: "TMP-AGA-05",
                   name: "Subcontractor Contra-Charges & Retention Ledger",
                   scope: "Subcontracts, Advance Recovery, IPC Deductions",
                 },
