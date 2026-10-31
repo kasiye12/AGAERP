@@ -73,7 +73,7 @@ export function ProjectCostVsBudgetChart({
             fontSize={11}
             tickLine={false}
             axisLine={false}
-            tickFormatter={(val) => `$${val}M`}
+            tickFormatter={(val) => `${val}M ETB`}
           />
           <Tooltip
             contentStyle={{
@@ -84,7 +84,7 @@ export function ProjectCostVsBudgetChart({
               fontSize: "12px",
             }}
             formatter={(value: any, name: any) => [
-              `$${Number(value).toFixed(2)}M`,
+              `${Number(value).toFixed(2)}M ETB`,
               name === "actualCost" ? "Actual Cost" : "Budget",
             ]}
           />

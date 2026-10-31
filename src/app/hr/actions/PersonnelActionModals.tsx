@@ -1632,7 +1632,7 @@ export function AirlineTicketRequestModal({
                 required
                 value={destinationCity}
                 onChange={(e) => setDestinationCity(e.target.value)}
-                placeholder="e.g. Hawassa, Dire Dawa, Dubai"
+                placeholder="e.g. Hawassa, Dire Dawa, Bahir Dar"
                 className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-sky-500"
               />
             </div>

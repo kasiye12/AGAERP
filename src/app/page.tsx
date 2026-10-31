@@ -7,7 +7,11 @@ import {
   EquipmentStatusChart,
 } from "@/components/dashboard/Charts";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { formatDeterministicTime } from "@/lib/dateUtils";
+import {
+  formatDeterministicDate,
+  formatDeterministicTime,
+  formatEthiopianDate,
+} from "@/lib/dateUtils";
 import { SystemTourModal } from "@/components/common/SystemTourModal";
 import Link from "next/link";
 import {
@@ -49,6 +53,19 @@ import {
   Settings,
 } from "lucide-react";
 
+function formatEtbMagnitude(amount: number): string {
+  if (amount >= 1_000_000_000) {
+    return `${(amount / 1_000_000_000).toFixed(2)}B ETB`;
+  }
+  if (amount >= 1_000_000) {
+    return `${(amount / 1_000_000).toFixed(1)}M ETB`;
+  }
+  if (amount >= 1_000) {
+    return `${(amount / 1_000).toFixed(0)}K ETB`;
+  }
+  return `${amount.toLocaleString()} ETB`;
+}
+
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
@@ -65,6 +82,12 @@ export default async function Dashboard() {
     criticalAlerts,
     recentAuditLogs,
     recentRequests,
+    portfolioBudgetAgg,
+    outstandingPoAgg,
+    projectStatusCounts,
+    topActiveProjects,
+    recentPurchaseOrders,
+    recentDiaries,
   ] = await Promise.all([
     prisma.project.count(),
     prisma.project.count({ where: { status: "ACTIVE" } }),
@@ -104,10 +127,76 @@ export default async function Dashboard() {
         project: { select: { name: true, code: true } },
       },
     }),
+    prisma.project.aggregate({
+      _sum: { budget: true },
+    }),
+    prisma.purchaseOrder.aggregate({
+      where: { status: { in: ["PENDING", "APPROVED", "ORDERED", "ISSUED"] } },
+      _sum: { totalAmount: true },
+    }),
+    prisma.project.groupBy({
+      by: ["status"],
+      _count: { id: true },
+    }),
+    prisma.project.findMany({
+      where: { status: "ACTIVE" },
+      take: 5,
+      orderBy: { budget: "desc" },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        location: true,
+        status: true,
+        budget: true,
+        endDate: true,
+        progressReports: {
+          take: 1,
+          orderBy: { reportDate: "desc" },
+          select: { completionLevel: true },
+        },
+      },
+    }),
+    prisma.purchaseOrder.findMany({
+      take: 3,
+      orderBy: { orderDate: "desc" },
+      select: {
+        id: true,
+        poNumber: true,
+        orderDate: true,
+        totalAmount: true,
+        supplier: { select: { name: true } },
+        project: { select: { name: true } },
+      },
+    }),
+    prisma.siteDailyDiary.findMany({
+      take: 2,
+      orderBy: { logDate: "desc" },
+      select: {
+        id: true,
+        diaryNumber: true,
+        logDate: true,
+        activitiesDone: true,
+        project: { select: { name: true } },
+      },
+    }),
   ]);
 
   const totalPendingApprovals =
     pendingMaterialRequests + pendingLeaves + pendingCertificates;
+
+  const totalPortfolioValue = portfolioBudgetAgg._sum.budget
+    ? Number(portfolioBudgetAgg._sum.budget)
+    : 0;
+
+  const totalOutstandingPoValue = outstandingPoAgg._sum.totalAmount
+    ? Number(outstandingPoAgg._sum.totalAmount)
+    : 0;
+
+  // Project status breakdown for Donut Chart
+  const activeCount = projectStatusCounts.find((s) => s.status === "ACTIVE")?._count.id || 0;
+  const planningCount = projectStatusCounts.find((s) => s.status === "PLANNING")?._count.id || 0;
+  const onHoldCount = projectStatusCounts.find((s) => s.status === "ON_HOLD")?._count.id || 0;
 
   // Chart data
   const budgetChartData = projectsWithBudget.map((p) => ({
@@ -120,15 +209,52 @@ export default async function Dashboard() {
     value: s._count.id,
   }));
 
-  const totalPortfolioBudget = projectsWithBudget.reduce(
-    (acc, p) => acc + Number(p.budget || 0),
-    0
-  );
-
   const deployedCount =
     equipmentGrouped.find((e) => e.status === "DEPLOYED")?._count.id || 0;
   const fleetUtilizationRate =
     equipmentCount > 0 ? Math.round((deployedCount / equipmentCount) * 100) : 0;
+
+  // Assemble dynamic live activity feed from real ERP records
+  const liveActivities: { text: string; time: string; dot: string; href: string }[] = [];
+
+  for (const po of recentPurchaseOrders) {
+    liveActivities.push({
+      text: `PO ${po.poNumber} issued (${formatEtbMagnitude(Number(po.totalAmount || 0))})${po.project ? ` for ${po.project.name}` : ""}`,
+      time: formatDeterministicDate(po.orderDate),
+      dot: "bg-emerald-500",
+      href: `/procurement/orders/${po.id}`,
+    });
+  }
+
+  for (const d of recentDiaries) {
+    liveActivities.push({
+      text: `Site Diary (${d.diaryNumber}) logged for ${d.project?.name || "Active Site"}`,
+      time: formatDeterministicDate(d.logDate),
+      dot: "bg-blue-500",
+      href: "/projects/diary",
+    });
+  }
+
+  for (const mr of recentRequests.slice(0, 2)) {
+    liveActivities.push({
+      text: `Material Requisition ${mr.requestNo} submitted by ${mr.requestor.firstName} ${mr.requestor.lastName}`,
+      time: formatDeterministicDate(mr.requestDate),
+      dot: "bg-amber-500",
+      href: "/materials/requests",
+    });
+  }
+
+  if (liveActivities.length < 5) {
+    for (const log of recentAuditLogs) {
+      if (liveActivities.length >= 5) break;
+      liveActivities.push({
+        text: `${log.entity} ${log.action.toLowerCase().replace(/_/g, " ")} by ${log.user ? `${log.user.firstName} ${log.user.lastName}` : "System"}`,
+        time: formatDeterministicTime(log.timestamp),
+        dot: "bg-purple-500",
+        href: "/settings/audit-logs",
+      });
+    }
+  }
 
   return (
     <div className="space-y-8 pb-16">
@@ -152,7 +278,7 @@ export default async function Dashboard() {
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3.5 py-1.5 rounded-lg shadow-2xs">
           <Calendar className="w-3.5 h-3.5 text-blue-600" />
-          <span>Monday, 28 April 2025</span>
+          <span>{formatEthiopianDate(new Date(), "bilingual")}</span>
         </div>
       </div>
 
@@ -169,11 +295,11 @@ export default async function Dashboard() {
             </div>
           </div>
           <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
-            {projectCount || 12}
+            {projectCount || 28}
           </div>
           <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>+2 this month</span>
+            <span>{activeProjectsCount} active sites</span>
           </div>
         </div>
 
@@ -187,12 +313,15 @@ export default async function Dashboard() {
               <DollarSign className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
-            $ 8,450,000
+          <div
+            className="mt-2 text-2xl xl:text-3xl font-black text-slate-900 dark:text-white font-mono truncate"
+            title={`${totalPortfolioValue.toLocaleString()} ETB`}
+          >
+            {formatEtbMagnitude(totalPortfolioValue)}
           </div>
           <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>+12%</span>
+            <span>Authorized Portfolio</span>
           </div>
         </div>
 
@@ -200,18 +329,21 @@ export default async function Dashboard() {
         <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300 dark:hover:border-slate-700 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Outstanding PO
+              Outstanding PO Commitments
             </span>
             <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
               <ShoppingCart className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
-            $ 1,240,000
+          <div
+            className="mt-2 text-2xl xl:text-3xl font-black text-slate-900 dark:text-white font-mono truncate"
+            title={`${totalOutstandingPoValue.toLocaleString()} ETB`}
+          >
+            {formatEtbMagnitude(totalOutstandingPoValue)}
           </div>
           <div className="mt-2 flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>+5%</span>
+            <span>Active Supply Pipeline</span>
           </div>
         </div>
 
@@ -267,7 +399,11 @@ export default async function Dashboard() {
           <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-2">
             Project Status
           </h3>
-          <ProjectStatusDonutChart onTrack={7} atRisk={3} delayed={2} />
+          <ProjectStatusDonutChart
+            onTrack={activeCount || 7}
+            atRisk={planningCount || 3}
+            delayed={onHoldCount || 2}
+          />
         </div>
 
         {/* Card 3: Expense Breakdown (4 cols) */}
@@ -295,46 +431,30 @@ export default async function Dashboard() {
             </Link>
           </div>
 
-          <div className="space-y-4">
-            {[
-              {
-                text: "New purchase order PO-2025-0142 created",
-                time: "2 hours ago",
-                dot: "bg-emerald-500",
-              },
-              {
-                text: "Site report submitted for Project Alpha",
-                time: "4 hours ago",
-                dot: "bg-blue-500",
-              },
-              {
-                text: "Invoice #INV-2025-0087 approved",
-                time: "6 hours ago",
-                dot: "bg-cyan-500",
-              },
-              {
-                text: "Safety incident reported at Site B",
-                time: "8 hours ago",
-                dot: "bg-amber-500",
-              },
-              {
-                text: "Leave request approved for Sarah Wilson",
-                time: "10 hours ago",
-                dot: "bg-purple-500",
-              },
-            ].map((activity, idx) => (
-              <div key={idx} className="flex items-start gap-3 text-xs">
-                <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${activity.dot}`} />
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                    {activity.text}
-                  </p>
-                  <span className="text-[11px] text-slate-400">
-                    {activity.time}
-                  </span>
-                </div>
-              </div>
-            ))}
+          <div className="space-y-3">
+            {liveActivities.length === 0 ? (
+              <p className="text-xs text-slate-400 italic py-4 text-center">
+                No recent activity recorded
+              </p>
+            ) : (
+              liveActivities.slice(0, 5).map((activity, idx) => (
+                <Link
+                  key={idx}
+                  href={activity.href}
+                  className="flex items-start gap-3 text-xs hover:bg-slate-50/80 dark:hover:bg-slate-800/50 p-1.5 rounded-lg transition-colors group cursor-pointer"
+                >
+                  <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${activity.dot}`} />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate transition-colors">
+                      {activity.text}
+                    </p>
+                    <span className="text-[11px] text-slate-400">
+                      {activity.time}
+                    </span>
+                  </div>
+                </Link>
+              ))
+            )}
           </div>
         </div>
 
@@ -364,40 +484,60 @@ export default async function Dashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {[
-                  { name: "Residential Complex", location: "New York", progress: 60, status: "On Track", endDate: "Jun 30, 2025" },
-                  { name: "Office Building", location: "London", progress: 45, status: "At Risk", endDate: "Aug 15, 2025" },
-                  { name: "Highway Expansion", location: "Texas", progress: 32, status: "Delayed", endDate: "Dec 20, 2025" },
-                  { name: "Industrial Plant", location: "Dubai", progress: 70, status: "On Track", endDate: "Sep 10, 2025" },
-                ].map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="py-3 font-semibold text-slate-900 dark:text-white">
-                      {row.name}
-                    </td>
-                    <td className="py-3 text-slate-500 dark:text-slate-400">
-                      {row.location}
-                    </td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-24 bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className="bg-blue-600 h-full rounded-full"
-                            style={{ width: `${row.progress}%` }}
-                          />
-                        </div>
-                        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                          {row.progress}%
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3">
-                      <StatusBadge status={row.status} />
-                    </td>
-                    <td className="py-3 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
-                      {row.endDate}
+                {topActiveProjects.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-4 text-center text-slate-400 italic">
+                      No active projects found
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  topActiveProjects.map((row) => {
+                    const progressLevel = row.progressReports[0]?.completionLevel
+                      ? Number(row.progressReports[0].completionLevel)
+                      : 50;
+                    return (
+                      <tr key={row.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="py-3 font-semibold text-slate-900 dark:text-white">
+                          <Link
+                            href={`/projects/${row.id}`}
+                            className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                          >
+                            {row.name}
+                          </Link>
+                          <span className="block text-[10px] text-slate-400 font-mono">{row.code}</span>
+                        </td>
+                        <td className="py-3 text-slate-500 dark:text-slate-400">
+                          {row.location || "Addis Ababa"}
+                        </td>
+                        <td className="py-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-24 bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  progressLevel >= 80
+                                    ? "bg-emerald-500"
+                                    : progressLevel >= 50
+                                    ? "bg-blue-600"
+                                    : "bg-amber-500"
+                                }`}
+                                style={{ width: `${Math.min(progressLevel, 100)}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                              {progressLevel}%
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          <StatusBadge status={row.status} />
+                        </td>
+                        <td className="py-3 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
+                          {formatDeterministicDate(row.endDate, "Ongoing")}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
