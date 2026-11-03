@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   UpdateFuelDispenseLogSchema,
   UpdateFuelBowserSchema,
@@ -96,6 +97,13 @@ export async function issueFuelDispenseLog(formData: {
     });
     if (!bowser) {
       return { success: false, error: "Fuel Bowser / Tank not found." };
+    }
+
+    if (bowser.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", bowser.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     const calculatedQty =
@@ -265,6 +273,13 @@ export async function recordFuelIntake(formData: {
       return { success: false, error: "Fuel Bowser / Storage Depot not found." };
     }
 
+    if (bowser.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", bowser.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     if (formData.quantityLiters <= 0) {
       return { success: false, error: "Intake quantity must be greater than zero." };
     }
@@ -354,6 +369,13 @@ export async function recordDipstickReconciliation(formData: {
     });
     if (!bowser) {
       return { success: false, error: "Fuel Bowser / Storage Depot not found." };
+    }
+
+    if (bowser.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", bowser.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     const ledgerExpected = Number(bowser.currentFuelBalance);
@@ -450,6 +472,13 @@ export async function registerFuelBowser(formData: {
     });
     if (!project) {
       return { success: false, error: "Project not found." };
+    }
+
+    if (formData.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", formData.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     const bowserCode = await getNextBowserCode(project.code);
