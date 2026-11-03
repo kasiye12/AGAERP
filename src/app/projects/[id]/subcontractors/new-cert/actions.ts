@@ -3,6 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
 /**
@@ -124,6 +127,15 @@ export async function createCertificate(
   projectId: string,
   formData: FormData
 ): Promise<void> {
+  const session = await getServerSession(authOptions);
+  const actorId = (session?.user as any)?.id;
+  if (actorId && projectId) {
+    const access = await requireProjectTaskAccess(actorId, projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      throw new Error(access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project.");
+    }
+  }
+
   const subContractorId = (formData.get("subContractorId") as string)?.trim();
   const certificateNo = (formData.get("certificateNo") as string)?.trim();
   let description = (formData.get("description") as string)?.trim();

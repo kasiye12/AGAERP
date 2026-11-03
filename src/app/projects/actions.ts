@@ -91,6 +91,51 @@ export async function createProject(
       // Continue if categories already exist
     }
 
+    if (project.managerId) {
+      try {
+        await prisma.projectAssignment.upsert({
+          where: {
+            userId_projectId: {
+              userId: project.managerId,
+              projectId: project.id,
+            },
+          },
+          update: {
+            isPrimary: true,
+            isActive: true,
+            projectRole: "Project Manager",
+            canMaterialRequests: true,
+            canMaterialTransfers: true,
+            canPurchaseRequests: true,
+            canEquipmentRequests: true,
+            canQualityReports: true,
+            canSiteDiary: true,
+            canMeasurements: true,
+            canSubcontractors: true,
+            canViewFinancials: true,
+          },
+          create: {
+            userId: project.managerId,
+            projectId: project.id,
+            projectRole: "Project Manager",
+            isPrimary: true,
+            isActive: true,
+            canMaterialRequests: true,
+            canMaterialTransfers: true,
+            canPurchaseRequests: true,
+            canEquipmentRequests: true,
+            canQualityReports: true,
+            canSiteDiary: true,
+            canMeasurements: true,
+            canSubcontractors: true,
+            canViewFinancials: true,
+          },
+        });
+      } catch (err) {
+        console.warn("Could not auto-create primary ProjectAssignment for manager:", err);
+      }
+    }
+
     await prisma.auditLog.create({
       data: {
         action: "CREATE_PROJECT",
@@ -167,6 +212,51 @@ export async function updateProject(
         managerId: managerId || null,
       },
     });
+
+    if (updated.managerId) {
+      try {
+        await prisma.projectAssignment.upsert({
+          where: {
+            userId_projectId: {
+              userId: updated.managerId,
+              projectId: updated.id,
+            },
+          },
+          update: {
+            isPrimary: true,
+            isActive: true,
+            projectRole: "Project Manager",
+            canMaterialRequests: true,
+            canMaterialTransfers: true,
+            canPurchaseRequests: true,
+            canEquipmentRequests: true,
+            canQualityReports: true,
+            canSiteDiary: true,
+            canMeasurements: true,
+            canSubcontractors: true,
+            canViewFinancials: true,
+          },
+          create: {
+            userId: updated.managerId,
+            projectId: updated.id,
+            projectRole: "Project Manager",
+            isPrimary: true,
+            isActive: true,
+            canMaterialRequests: true,
+            canMaterialTransfers: true,
+            canPurchaseRequests: true,
+            canEquipmentRequests: true,
+            canQualityReports: true,
+            canSiteDiary: true,
+            canMeasurements: true,
+            canSubcontractors: true,
+            canViewFinancials: true,
+          },
+        });
+      } catch (err) {
+        console.warn("Could not sync ProjectAssignment for updated project manager:", err);
+      }
+    }
 
     await prisma.auditLog.create({
       data: {

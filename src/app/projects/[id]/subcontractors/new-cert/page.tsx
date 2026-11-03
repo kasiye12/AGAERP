@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 import { ArrowLeft, FileCheck } from "lucide-react";
 import NewCertificateForm, {
   SubcontractorOption,
@@ -17,6 +20,15 @@ export default async function NewCertificatePage({
 }) {
   const { id: projectId } = await params;
   const { subContractorId } = await searchParams;
+
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  if (userId) {
+    const access = await checkUserProjectAccess(userId, projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      redirect(`/unauthorized?from=/projects/${projectId}/subcontractors/new-cert&module=SUBCONTRACTORS`);
+    }
+  }
 
   const [project, boqItemsRaw, priorCerts] = await Promise.all([
     prisma.project.findUnique({

@@ -2,6 +2,9 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   RegisterSubContractorSchema,
@@ -37,6 +40,15 @@ export async function registerSubContractor(formData: FormData): Promise<{ succe
     } = vResult.data;
 
     const agreementDate = agreementDateStr ? new Date(agreementDateStr) : new Date();
+
+    const session = await getServerSession(authOptions);
+    const actorId = (session?.user as any)?.id;
+    if (actorId && projectId) {
+      const access = await requireProjectTaskAccess(actorId, projectId, "SUBCONTRACTORS");
+      if (!access.allowed) {
+        return { success: false, message: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+      }
+    }
 
     const subContractor = await prisma.subContractor.create({
       data: {
@@ -115,6 +127,15 @@ export async function updateSubContractorAgreement(formData: FormData): Promise<
       contactPhone,
     } = vResult.data;
 
+    const session = await getServerSession(authOptions);
+    const actorId = (session?.user as any)?.id;
+    if (actorId && projectId) {
+      const access = await requireProjectTaskAccess(actorId, projectId, "SUBCONTRACTORS");
+      if (!access.allowed) {
+        return { success: false, message: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+      }
+    }
+
     const updated = await prisma.subContractor.update({
       where: { id: subContractorId },
       data: {
@@ -171,6 +192,15 @@ export async function rateSubContractorPerformance(formData: FormData): Promise<
       return { success: false, message: "Subcontractor ID is required." };
     }
 
+    const session = await getServerSession(authOptions);
+    const actorId = (session?.user as any)?.id;
+    if (actorId && projectId) {
+      const access = await requireProjectTaskAccess(actorId, projectId, "SUBCONTRACTORS");
+      if (!access.allowed) {
+        return { success: false, message: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+      }
+    }
+
     const performanceRating = performanceRatingStr ? parseInt(performanceRatingStr, 10) : 4;
 
     const updated = await prisma.subContractor.update({
@@ -213,6 +243,15 @@ export async function toggleSubContractorStatus(
   newStatus: "ACTIVE" | "COMPLETED" | "TERMINATED"
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const session = await getServerSession(authOptions);
+    const actorId = (session?.user as any)?.id;
+    if (actorId && projectId) {
+      const access = await requireProjectTaskAccess(actorId, projectId, "SUBCONTRACTORS");
+      if (!access.allowed) {
+        return { success: false, message: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+      }
+    }
+
     const updated = await prisma.subContractor.update({
       where: { id: subContractorId },
       data: { status: newStatus },
@@ -243,6 +282,15 @@ export async function deleteSubContractor(
   projectId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const session = await getServerSession(authOptions);
+    const actorId = (session?.user as any)?.id;
+    if (actorId && projectId) {
+      const access = await requireProjectTaskAccess(actorId, projectId, "SUBCONTRACTORS");
+      if (!access.allowed) {
+        return { success: false, message: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+      }
+    }
+
     const existing = await prisma.subContractor.findUnique({
       where: { id: subContractorId },
       include: { paymentCertificates: true },

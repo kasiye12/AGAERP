@@ -209,6 +209,20 @@ export async function updateSiteInstruction(formData: FormData) {
       return { success: false, error: "Site instruction not found." };
     }
 
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId) {
+      const accessCheck = await checkUserProjectAccess(actorId, existing.projectId);
+      if (!accessCheck.allowed) {
+        return { success: false, error: accessCheck.message || "Access Restricted: You are not assigned to this project." };
+      }
+      if (parsed.projectId !== existing.projectId) {
+        const targetAccess = await checkUserProjectAccess(actorId, parsed.projectId);
+        if (!targetAccess.allowed) {
+          return { success: false, error: targetAccess.message || "Access Restricted: You are not assigned to target project." };
+        }
+      }
+    }
+
     const updated = await prisma.siteInstruction.update({
       where: { id: parsed.id },
       data: {
@@ -288,6 +302,21 @@ export async function updateSiteInstructionStatus(
 
     const session = await getServerSession(authOptions);
 
+    const existing = await prisma.siteInstruction.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      return { success: false, error: "Site instruction not found." };
+    }
+
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId && existing.projectId) {
+      const accessCheck = await checkUserProjectAccess(actorId, existing.projectId);
+      if (!accessCheck.allowed) {
+        return { success: false, error: accessCheck.message || "Access Restricted: You are not assigned to this project." };
+      }
+    }
+
     const updateData: any = {
       status,
     };
@@ -348,6 +377,14 @@ export async function deleteSiteInstruction(id: string) {
 
     if (!instruction) {
       return { success: false, error: "Site instruction not found." };
+    }
+
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId && instruction.projectId) {
+      const accessCheck = await checkUserProjectAccess(actorId, instruction.projectId);
+      if (!accessCheck.allowed) {
+        return { success: false, error: accessCheck.message || "Access Restricted: You are not assigned to this project." };
+      }
     }
 
     await prisma.siteInstruction.delete({
