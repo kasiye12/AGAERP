@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { ArrowLeft, ArrowRightLeft, Package, Truck, Building, MapPin, CheckCircle2, ShieldCheck } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -9,13 +12,30 @@ import { CompanyLogo } from "@/components/common/CompanyLogo";
 export const dynamic = "force-dynamic";
 
 export default async function Model21STVReportPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "MATERIAL_TRANSFERS")
+    : null;
+
   const [transactions, allStores] = await Promise.all([
     prisma.inventoryTransaction.findMany({
-      where: { voucherType: "ISTV" },
+      where: {
+        voucherType: "ISTV",
+        ...(accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: { in: accessibleProjectIds } },
+                { projectId: null },
+              ],
+            }
+          : {}),
+      },
       orderBy: { date: "desc" },
       include: {
         material: true,
         store: true,
+        project: true,
         issuedBy: true,
       },
       take: 100,

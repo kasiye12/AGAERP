@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { ChevronRight, ArrowLeft } from "lucide-react";
 import { DeliveriesClientView } from "./DeliveriesClientView";
 import { getDeliveryStats } from "./actions";
@@ -7,18 +10,38 @@ import { getDeliveryStats } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function DailyDeliveriesPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "MATERIAL_REQUESTS")
+    : null;
+
+  let accessibleNames: string[] | null = null;
+  if (accessibleProjectIds !== null) {
+    const accessibleProjects = await prisma.project.findMany({
+      where: { id: { in: accessibleProjectIds } },
+      select: { name: true, code: true },
+    });
+    accessibleNames = accessibleProjects.flatMap((p) => [p.name, p.code]);
+  }
+
+  const deliveryWhere = accessibleNames !== null ? { projectName: { in: accessibleNames } } : undefined;
+
   const [stats, initialDeliveries, distinctCategories, distinctProjects] = await Promise.all([
     getDeliveryStats(),
     prisma.dailyDeliveryLog.findMany({
+      where: deliveryWhere,
       take: 500, // Load initial set for responsive client-side searching
       orderBy: [{ deliveryDate: "desc" }, { createdAt: "desc" }],
     }),
     prisma.dailyDeliveryLog.groupBy({
+      where: deliveryWhere,
       by: ["category"],
       _count: { id: true },
       orderBy: { _count: { id: "desc" } },
     }),
     prisma.dailyDeliveryLog.groupBy({
+      where: deliveryWhere,
       by: ["projectName"],
       _count: { id: true },
       orderBy: { _count: { id: "desc" } },

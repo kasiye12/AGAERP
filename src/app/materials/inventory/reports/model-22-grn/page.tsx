@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { ArrowLeft, ClipboardCheck, Package, Building, MapPin, CheckCircle2, ShieldCheck, AlertCircle } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -9,8 +12,24 @@ import { CompanyLogo } from "@/components/common/CompanyLogo";
 export const dynamic = "force-dynamic";
 
 export default async function Model22GRNReportPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "PURCHASE_REQUESTS")
+    : null;
+
   const transactions = await prisma.inventoryTransaction.findMany({
-    where: { voucherType: "GRN" },
+    where: {
+      voucherType: "GRN",
+      ...(accessibleProjectIds !== null
+        ? {
+            OR: [
+              { projectId: { in: accessibleProjectIds } },
+              { purchaseOrder: { projectId: { in: accessibleProjectIds } } },
+            ],
+          }
+        : {}),
+    },
     orderBy: { date: "desc" },
     include: {
       material: true,

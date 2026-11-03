@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import {
   ArrowLeft,
   ShoppingCart,
@@ -32,7 +36,19 @@ export default async function PurchaseOrderReportPage({
   const params = (await searchParams) || {};
   const orderId = params?.id;
 
-  const whereClause = orderId ? { id: orderId } : {};
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "PURCHASE_REQUESTS")
+    : null;
+
+  const whereClause: any = {};
+  if (orderId) {
+    whereClause.id = orderId;
+  }
+  if (accessibleProjectIds !== null) {
+    whereClause.projectId = { in: accessibleProjectIds };
+  }
 
   const purchaseOrders = await prisma.purchaseOrder.findMany({
     where: whereClause,
@@ -61,6 +77,16 @@ export default async function PurchaseOrderReportPage({
     },
     take: orderId ? 1 : 50,
   });
+
+  if (orderId && purchaseOrders.length === 0) {
+    const exists = await prisma.purchaseOrder.findUnique({
+      where: { id: orderId },
+      select: { id: true, projectId: true },
+    });
+    if (exists && exists.projectId && accessibleProjectIds !== null && !accessibleProjectIds.includes(exists.projectId)) {
+      redirect("/unauthorized");
+    }
+  }
 
   const totalOrders = purchaseOrders.length;
   const totalLinesCount = purchaseOrders.reduce((sum, po) => sum + po.lines.length, 0);

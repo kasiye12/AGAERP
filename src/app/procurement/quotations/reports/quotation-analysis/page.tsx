@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import {
   ArrowLeft,
   Scale,
@@ -29,9 +33,19 @@ export default async function QuotationAnalysisReportPage({
   const params = await searchParams;
   const prIdFilter = params.prId || params.id;
 
-  const whereClause = prIdFilter
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "PURCHASE_REQUESTS")
+    : null;
+
+  const whereClause: any = prIdFilter
     ? { id: prIdFilter }
     : { quotations: { some: {} } };
+
+  if (accessibleProjectIds !== null) {
+    whereClause.projectId = { in: accessibleProjectIds };
+  }
 
   const requisitions = await prisma.purchaseRequisition.findMany({
     where: whereClause,
@@ -61,6 +75,16 @@ export default async function QuotationAnalysisReportPage({
     },
     take: prIdFilter ? 1 : 25,
   });
+
+  if (prIdFilter && requisitions.length === 0) {
+    const exists = await prisma.purchaseRequisition.findUnique({
+      where: { id: prIdFilter },
+      select: { id: true, projectId: true },
+    });
+    if (exists && exists.projectId && accessibleProjectIds !== null && !accessibleProjectIds.includes(exists.projectId)) {
+      redirect("/unauthorized");
+    }
+  }
 
   const totalTenders = requisitions.length;
   const totalQuotationsCount = requisitions.reduce((sum, r) => sum + r.quotations.length, 0);

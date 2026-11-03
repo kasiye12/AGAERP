@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import {
   ArrowLeft,
   FileSpreadsheet,
@@ -29,7 +33,19 @@ export default async function PurchaseRequisitionSlipReportPage({
   const params = await searchParams;
   const requisitionId = params.id;
 
-  const whereClause = requisitionId ? { id: requisitionId } : {};
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "PURCHASE_REQUESTS")
+    : null;
+
+  const whereClause: any = {};
+  if (requisitionId) {
+    whereClause.id = requisitionId;
+  }
+  if (accessibleProjectIds !== null) {
+    whereClause.projectId = { in: accessibleProjectIds };
+  }
 
   const requisitions = await prisma.purchaseRequisition.findMany({
     where: whereClause,
@@ -56,6 +72,16 @@ export default async function PurchaseRequisitionSlipReportPage({
     },
     take: requisitionId ? 1 : 50,
   });
+
+  if (requisitionId && requisitions.length === 0) {
+    const exists = await prisma.purchaseRequisition.findUnique({
+      where: { id: requisitionId },
+      select: { id: true, projectId: true },
+    });
+    if (exists && exists.projectId && accessibleProjectIds !== null && !accessibleProjectIds.includes(exists.projectId)) {
+      redirect("/unauthorized");
+    }
+  }
 
   const totalPRs = requisitions.length;
   const totalItemsCount = requisitions.reduce((sum, pr) => sum + pr.items.length, 0);

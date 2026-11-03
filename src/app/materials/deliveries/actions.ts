@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import { validateFormData, UpdateDeliveryLogSchema } from "@/lib/validation";
 
 export interface DeliveryFilterOptions {
@@ -163,6 +164,24 @@ export async function createDailyDelivery(input: CreateDeliveryInput) {
 
     if (!input.itemDescription || !input.quantity) {
       return { success: false, error: "Item description and quantity are required." };
+    }
+
+    if (input.projectName) {
+      const proj = await prisma.project.findFirst({
+        where: {
+          OR: [
+            { name: { equals: input.projectName, mode: "insensitive" } },
+            { code: { equals: input.projectName, mode: "insensitive" } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (proj) {
+        const taskAccess = await requireProjectTaskAccess(auth.userId || "", proj.id, "MATERIAL_REQUESTS");
+        if (!taskAccess.allowed) {
+          return { success: false, error: taskAccess.message };
+        }
+      }
     }
 
     const created = await prisma.dailyDeliveryLog.create({

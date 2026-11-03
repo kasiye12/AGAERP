@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { ArrowLeft, Package, Download, Building, MapPin, CheckCircle2, ShieldCheck, Layers } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -9,8 +12,17 @@ import { CompanyLogo } from "@/components/common/CompanyLogo";
 export const dynamic = "force-dynamic";
 
 export default async function Model19SIVReportPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "MATERIAL_REQUESTS")
+    : null;
+
   const transactions = await prisma.inventoryTransaction.findMany({
-    where: { voucherType: "SIV" },
+    where: {
+      voucherType: "SIV",
+      ...(accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : {}),
+    },
     orderBy: { date: "desc" },
     include: {
       material: true,

@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import {
   ArrowLeft,
   Package,
@@ -27,7 +31,19 @@ export default async function RequisitionSlipReportPage({ searchParams }: Requis
   const params = await searchParams;
   const requestId = params.id;
 
-  const whereClause = requestId ? { id: requestId } : {};
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "MATERIAL_REQUESTS")
+    : null;
+
+  const whereClause: any = {};
+  if (requestId) {
+    whereClause.id = requestId;
+  }
+  if (accessibleProjectIds !== null) {
+    whereClause.projectId = { in: accessibleProjectIds };
+  }
 
   const requests = await prisma.materialRequest.findMany({
     where: whereClause,
@@ -48,6 +64,16 @@ export default async function RequisitionSlipReportPage({ searchParams }: Requis
     },
     take: requestId ? 1 : 50,
   });
+
+  if (requestId && requests.length === 0) {
+    const exists = await prisma.materialRequest.findUnique({
+      where: { id: requestId },
+      select: { id: true, projectId: true },
+    });
+    if (exists && exists.projectId && accessibleProjectIds !== null && !accessibleProjectIds.includes(exists.projectId)) {
+      redirect("/unauthorized");
+    }
+  }
 
   const totalRequisitions = requests.length;
   const totalItemsCount = requests.reduce((sum, r) => sum + r.items.length, 0);
