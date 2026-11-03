@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -48,6 +49,13 @@ export async function createSubcontractorVariationOrder(formData: FormData) {
 
     if (!subContractorId || !projectId || !title || !description) {
       return { success: false, message: "Missing required variation order details." };
+    }
+
+    if (projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || (session?.user as any)?.id || "", projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const sub = await prisma.subContractor.findUnique({
@@ -164,6 +172,13 @@ export async function updateSubcontractorVariationOrder(id: string, formData: Fo
       return { success: false, message: "Variation order record not found." };
     }
 
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     let rawAmount = quantity * unitRate;
     if (variationType === "OMISSION") {
       rawAmount = -Math.abs(rawAmount);
@@ -233,6 +248,13 @@ export async function updateVariationStatus(id: string, status: string, reviewer
       return { success: false, message: "Variation order record not found." };
     }
 
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     const updatePayload: Record<string, any> = { status };
     if (status === "APPROVED") {
       updatePayload.reviewedBy = "Resident Engineer";
@@ -276,6 +298,17 @@ export async function deleteVariationOrder(id: string) {
 
     const session = await getServerSession(authOptions);
     const userEmail = session?.user?.email || "admin@agaconstruction.et";
+
+    const existing = await prisma.subcontractorVariationOrder.findUnique({
+      where: { id },
+      select: { projectId: true },
+    });
+    if (existing?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || (session?.user as any)?.id || "", existing.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
 
     const vo = await prisma.subcontractorVariationOrder.delete({
       where: { id },

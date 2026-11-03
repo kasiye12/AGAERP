@@ -4,6 +4,7 @@ import { DisputeClientView } from "./DisputeClientView";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,22 @@ export default async function DisputesPage() {
     redirect("/login");
   }
 
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
   const [disputes, contracts] = await Promise.all([
     prisma.disputeAdjudication.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: null },
+                { projectId: { in: accessibleProjectIds } },
+              ],
+            }
+          : undefined,
       include: {
         contract: {
           select: {
@@ -41,6 +56,15 @@ export default async function DisputesPage() {
       },
     }),
     prisma.contract.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: null },
+                { projectId: { in: accessibleProjectIds } },
+              ],
+            }
+          : undefined,
       include: {
         project: {
           select: {

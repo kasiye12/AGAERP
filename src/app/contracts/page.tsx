@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import {
   ContractsClientView,
   ContractItemData,
@@ -8,8 +11,23 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function ContractsPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
   const [contractsRaw, projectsRaw] = await Promise.all([
     prisma.contract.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: null },
+                { projectId: { in: accessibleProjectIds } },
+              ],
+            }
+          : undefined,
       include: {
         project: {
           select: { id: true, code: true, name: true, location: true },
@@ -24,6 +42,10 @@ export default async function ContractsPage() {
       orderBy: { signingDate: "desc" },
     }),
     prisma.project.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? { id: { in: accessibleProjectIds } }
+          : undefined,
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
     }),

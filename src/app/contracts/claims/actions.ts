@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function getNextClaimNumber(): Promise<string> {
   const currentYear = new Date().getFullYear();
@@ -13,9 +14,20 @@ export async function getNextClaimNumber(): Promise<string> {
 
 export async function createContractClaim(formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
     const contractId = formData.get("contractId") as string;
     const projectId = formData.get("projectId") as string;
+
+    if (projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
     const claimTitle = (formData.get("claimTitle") as string)?.trim();
     const clauseReference = (formData.get("clauseReference") as string)?.trim() || "FIDIC Red Book 1999 Cl. 20.1 & 8.4";
     const claimCategory = formData.get("claimCategory") as string;
@@ -79,8 +91,22 @@ export async function createContractClaim(formData: FormData) {
 
 export async function addClaimCostItem(formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
     const claimId = formData.get("claimId") as string;
+
+    const claim = await prisma.contractClaim.findUnique({
+      where: { id: claimId },
+      select: { projectId: true },
+    });
+    if (claim?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", claim.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
     const costCategory = formData.get("costCategory") as string;
     const description = (formData.get("description") as string)?.trim();
     const quantity = parseFloat(formData.get("quantity") as string) || 1;
@@ -131,7 +157,21 @@ export async function addClaimCostItem(formData: FormData) {
 
 export async function updateContractClaim(claimId: string, formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
+    const claim = await prisma.contractClaim.findUnique({
+      where: { id: claimId },
+      select: { projectId: true },
+    });
+    if (claim?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", claim.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
     const claimTitle = (formData.get("claimTitle") as string)?.trim();
     const clauseReference = (formData.get("clauseReference") as string)?.trim();
     const claimCategory = formData.get("claimCategory") as string;
@@ -182,8 +222,22 @@ export async function updateContractClaim(claimId: string, formData: FormData) {
 
 export async function recordEngineerDetermination(formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
     const claimId = formData.get("claimId") as string;
+
+    const claim = await prisma.contractClaim.findUnique({
+      where: { id: claimId },
+      select: { projectId: true },
+    });
+    if (claim?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", claim.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
     const eotDaysApproved = parseInt(formData.get("eotDaysApproved") as string, 10) || 0;
     const financialAmountApproved = parseFloat(formData.get("financialAmountApproved") as string) || 0;
     const engineerDeterminationRef = (formData.get("engineerDeterminationRef") as string)?.trim();
@@ -215,7 +269,22 @@ export async function recordEngineerDetermination(formData: FormData) {
 
 export async function updateClaimStatus(claimId: string, status: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
+    const claim = await prisma.contractClaim.findUnique({
+      where: { id: claimId },
+      select: { projectId: true },
+    });
+    if (claim?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", claim.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     await prisma.contractClaim.update({
       where: { id: claimId },
       data: { status },

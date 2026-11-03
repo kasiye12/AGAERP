@@ -10,6 +10,7 @@ import {
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 /**
  * Generate sequential Dispute Reference Number: DAB-YYYY-DISP-XXXX
@@ -52,7 +53,10 @@ export async function createDisputeAdjudication(formData: FormData) {
       };
     }
 
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const vResult = validateFormData(CreateDisputeAdjudicationSchema, formData);
     if (!vResult.success) {
@@ -102,6 +106,13 @@ export async function createDisputeAdjudication(formData: FormData) {
       employerRepresentative,
       adjudicatorSignatory,
     } = vResult.data;
+
+    if (projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || (session.user as any)?.id || "", projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
 
     // Automatic calculation of statutory deadlines
     const refDateObj = new Date(referralDate);
@@ -252,7 +263,10 @@ export async function updateDisputeStatus(id: string, formData: FormData) {
       return { success: false, error: "Unauthorized" };
     }
 
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const dispute = await prisma.disputeAdjudication.findUnique({
       where: { id },
@@ -260,6 +274,13 @@ export async function updateDisputeStatus(id: string, formData: FormData) {
 
     if (!dispute) {
       return { success: false, error: "Dispute record not found." };
+    }
+
+    if (dispute.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || (session.user as any)?.id || "", dispute.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     const status = formData.get("status") as string;
@@ -375,7 +396,10 @@ export async function deleteDisputeAdjudication(id: string) {
       return { success: false, error: "Unauthorized" };
     }
 
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const dispute = await prisma.disputeAdjudication.findUnique({
       where: { id },
@@ -383,6 +407,13 @@ export async function deleteDisputeAdjudication(id: string) {
 
     if (!dispute) {
       return { success: false, error: "Dispute record not found." };
+    }
+
+    if (dispute.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || (session.user as any)?.id || "", dispute.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     await prisma.disputeAdjudication.delete({

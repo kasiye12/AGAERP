@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   CreateContractSchema,
@@ -54,6 +55,13 @@ export async function createContract(formData: FormData): Promise<{ success: boo
       const year = new Date().getFullYear();
       const count = await prisma.contract.count();
       contractNo = `CON-${year}-${String(count + 1).padStart(3, "0")}`;
+    }
+
+    if (projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const contract = await prisma.contract.create({
@@ -150,6 +158,14 @@ export async function updateContract(formData: FormData): Promise<{ success: boo
 
     if (!existing) {
       return { success: false, message: "Contract not found." };
+    }
+
+    const targetProjId = projectId || existing.projectId;
+    if (targetProjId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", targetProjId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const contractValue = rawContractValue != null ? rawContractValue : Number(existing.contractValue);
@@ -253,6 +269,13 @@ export async function recordVariationOrder(formData: FormData): Promise<{ succes
       return { success: false, message: "Associated contract not found." };
     }
 
+    if (contract.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", contract.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     let voNumber = rawVoNumber;
     if (!voNumber) {
       const voCount = contract.variationOrders.length;
@@ -343,6 +366,17 @@ export async function toggleContractStatus(
       return { success: false, message: "Valid contract ID and status are required." };
     }
 
+    const existing = await prisma.contract.findUnique({
+      where: { id: contractId },
+      select: { projectId: true },
+    });
+    if (existing?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     const contract = await prisma.contract.update({
       where: { id: contractId },
       data: { status: newStatus },
@@ -383,6 +417,17 @@ export async function deleteVariationOrder(
 
     if (!voId || !contractId) {
       return { success: false, message: "Variation Order ID and Contract ID are required." };
+    }
+
+    const contractCheck = await prisma.contract.findUnique({
+      where: { id: contractId },
+      select: { projectId: true },
+    });
+    if (contractCheck?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", contractCheck.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const vo = await prisma.variationOrder.delete({
@@ -461,6 +506,13 @@ export async function deleteContract(
 
     if (!contract) {
       return { success: false, message: "Contract record not found." };
+    }
+
+    if (contract.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", contract.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     if (
