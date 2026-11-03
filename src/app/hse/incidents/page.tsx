@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import SafetyClientView, { SerializedSafetyIncident } from "./SafetyClientView";
 import { IncidentEmployeeOption, IncidentProjectOption } from "./IncidentModals";
 import { generateIncidentNumber } from "@/lib/statutorySafety";
@@ -6,8 +9,23 @@ import { generateIncidentNumber } from "@/lib/statutorySafety";
 export const dynamic = "force-dynamic";
 
 export default async function SafetyIncidentsPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "SITE_DIARY")
+    : null;
+
   const [incidents, employees, projects] = await Promise.all([
     prisma.safetyIncident.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: null },
+                { projectId: { in: accessibleProjectIds } },
+              ],
+            }
+          : undefined,
       include: {
         employee: true,
         project: true,
@@ -15,10 +33,24 @@ export default async function SafetyIncidentsPage() {
       orderBy: { incidentDate: "desc" },
     }),
     prisma.employee.findMany({
-      where: { status: { in: ["ACTIVE", "ON_LEAVE"] } },
+      where: {
+        status: { in: ["ACTIVE", "ON_LEAVE"] },
+        ...(accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: null },
+                { projectId: { in: accessibleProjectIds } },
+              ],
+            }
+          : {}),
+      },
       orderBy: { employeeCode: "asc" },
     }),
     prisma.project.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? { id: { in: accessibleProjectIds } }
+          : undefined,
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
     }),

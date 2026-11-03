@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function getNextTbtNumber(projectCode?: string) {
   try {
@@ -62,6 +63,13 @@ export async function createToolboxTalkRecord(formData: {
       where: { id: formData.projectId },
     });
     if (!project) return { success: false, error: "Project not found." };
+
+    if (formData.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", formData.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
 
     const tbtNumber = await getNextTbtNumber(project.code);
 
@@ -138,6 +146,13 @@ export async function createHazardObservationCard(formData: {
       where: { id: formData.projectId },
     });
     if (!project) return { success: false, error: "Project not found." };
+
+    if (formData.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", formData.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
 
     const cardReference = await getNextHocReference();
     const isStopWork =
@@ -219,6 +234,13 @@ export async function recordDailyPpeAudit(formData: {
       where: { id: formData.projectId },
     });
     if (!project) return { success: false, error: "Project not found." };
+
+    if (formData.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", formData.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
 
     const auditCode = await getNextPpeAuditCode();
     const totalWorkers = formData.totalWorkersInspected || 1;
@@ -303,6 +325,13 @@ export async function updateHazardCardStatus(formData: {
     });
     if (!card) return { success: false, error: "Hazard observation card not found." };
 
+    if (card.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", card.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const updateData: any = {
       status: formData.status,
     };
@@ -374,6 +403,13 @@ export async function updateToolboxTalkRecord(formData: {
     });
     if (!existing) return { success: false, error: "Toolbox talk record not found." };
 
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", existing.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const updated = await prisma.toolboxTalkRecord.update({
       where: { id: formData.id },
       data: {
@@ -425,6 +461,13 @@ export async function deleteToolboxTalkRecord(id: string) {
     });
     if (!existing) return { success: false, error: "Toolbox talk record not found." };
 
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", existing.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     await prisma.toolboxTalkRecord.delete({ where: { id } });
 
     await prisma.auditLog.create({
@@ -458,6 +501,13 @@ export async function deleteHazardObservationCard(id: string) {
       where: { id },
     });
     if (!existing) return { success: false, error: "Hazard card not found." };
+
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", existing.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
 
     await prisma.hazardObservationCard.delete({ where: { id } });
 

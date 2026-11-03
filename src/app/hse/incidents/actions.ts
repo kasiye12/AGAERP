@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   calculateStatutoryIncidentCompensation,
   generateIncidentNumber,
@@ -64,6 +65,13 @@ export async function recordSafetyIncident(
     const incidentDate = new Date(incidentDateStr);
     if (isNaN(incidentDate.getTime())) {
       return { success: false, message: "Invalid incident date format." };
+    }
+
+    if (projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const employee = await prisma.employee.findUnique({
@@ -171,6 +179,13 @@ export async function updateInvestigationStatus(
       return { success: false, message: "Safety incident not found." };
     }
 
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", existing.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     const dataToUpdate: any = { status };
     if (correctiveActions) dataToUpdate.correctiveActions = correctiveActions;
     if (preventativeMeasures) dataToUpdate.preventativeMeasures = preventativeMeasures;
@@ -227,6 +242,13 @@ export async function recordMoLSANotification(
       return { success: false, message: "Incident record not found." };
     }
 
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", existing.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     const noticeDate = noticeDateStr ? new Date(noticeDateStr) : new Date();
 
     await prisma.safetyIncident.update({
@@ -280,6 +302,13 @@ export async function deleteSafetyIncident(
 
     if (!existing) {
       return { success: false, message: "Incident not found." };
+    }
+
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", existing.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     if (existing.status === "CLOSED_CERTIFIED") {
@@ -357,6 +386,13 @@ export async function updateSafetyIncident(
 
     if (!existing) {
       return { success: false, message: "Safety incident not found." };
+    }
+
+    if (existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", existing.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     // Recalculate compensation if severity or disability changed
