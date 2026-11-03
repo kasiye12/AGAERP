@@ -7,6 +7,7 @@ import crypto from "crypto";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 export async function getNextSiteInstructionNumber(): Promise<string> {
   const currentYear = new Date().getFullYear();
@@ -73,6 +74,17 @@ export async function createSiteInstruction(formData: FormData) {
       acknowledgmentRemarks: (formData.get("acknowledgmentRemarks") as string) || undefined,
       completionNotes: (formData.get("completionNotes") as string) || undefined,
     };
+
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId && rawData.projectId) {
+      const accessCheck = await checkUserProjectAccess(actorId, rawData.projectId);
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          error: accessCheck.message || "Access Restricted: You are not assigned to this project.",
+        };
+      }
+    }
 
     const parsed = CreateSiteInstructionSchema.parse(rawData);
     const instructionNo = await getNextSiteInstructionNumber();

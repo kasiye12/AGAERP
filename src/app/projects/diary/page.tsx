@@ -1,5 +1,8 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import SiteDiaryClientView from "./SiteDiaryClientView";
 import { Metadata } from "next";
 
@@ -22,8 +25,25 @@ export default async function SiteDiaryPage({ searchParams }: SiteDiaryPageProps
   const resolvedParams = searchParams ? await searchParams : {};
   const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
 
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const diaryWhere =
+    accessibleProjectIds !== null
+      ? { projectId: { in: accessibleProjectIds } }
+      : {};
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
   const [diaries, projects] = await Promise.all([
     prisma.siteDailyDiary.findMany({
+      where: diaryWhere,
       orderBy: { logDate: "desc" },
       take: 200,
       include: {
@@ -38,6 +58,7 @@ export default async function SiteDiaryPage({ searchParams }: SiteDiaryPageProps
       },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       orderBy: { name: "asc" },
       select: {
         id: true,

@@ -1,5 +1,8 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { calculateCostVariance } from "@/lib/engineering";
 import { ActualCostVarianceClientView } from "./ActualCostVarianceClientView";
 
@@ -14,20 +17,39 @@ interface VariancePageProps {
 export default async function ActualCostVariancePage({ searchParams }: VariancePageProps) {
   const params = await searchParams;
 
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
   // 1. Fetch projects
   const projects = await prisma.project.findMany({
+    where: projectWhere,
     select: { id: true, name: true, code: true },
     orderBy: { name: "asc" },
   });
 
-  // Default project selection: either from URL or first project with items, or first project
+  // Default project selection: either from URL or first accessible project with items, or first project
   let selectedProjectId = params.projectId;
+  if (selectedProjectId && accessibleProjectIds !== null && !accessibleProjectIds.includes(selectedProjectId)) {
+    selectedProjectId = undefined; // Deny access to unauthorized project
+  }
+
   if (!selectedProjectId && projects.length > 0) {
     const projectWithItems = await prisma.project.findFirst({
-      where: { boqItems: { some: {} } },
+      where: {
+        id: accessibleProjectIds !== null ? { in: accessibleProjectIds } : undefined,
+        boqItems: { some: {} },
+      },
       select: { id: true },
     });
-    selectedProjectId = projectWithItems?.id || projects[0].id;
+    selectedProjectId = projectWithItems?.id || projects[0]?.id;
   }
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || null;

@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import {
   ProjectsClientView,
   ProjectCardData,
@@ -13,11 +16,29 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function ProjectsPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
   const [projectsRaw, managersRaw] = await Promise.all([
     prisma.project.findMany({
+      where: projectWhere,
       include: {
         manager: {
           select: { id: true, firstName: true, lastName: true, email: true },
+        },
+        userAssignments: {
+          where: { isActive: true },
+          include: {
+            user: { select: { id: true, firstName: true, lastName: true } },
+          },
         },
         phases: {
           include: {
@@ -303,6 +324,7 @@ export default async function ProjectsPage() {
       boqBudgetCost,
       boqProfitLoss,
       boqMarginPercent,
+      assignedTeamCount: p.userAssignments?.length || 0,
     };
   });
 

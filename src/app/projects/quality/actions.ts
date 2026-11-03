@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   CreateQualityInspectionSchema,
@@ -53,6 +54,23 @@ export async function createQualityInspection(formData: FormData) {
       ncrNumber,
       remarks,
     } = vResult.data;
+
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId && projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        actorId,
+        projectId,
+        "QUALITY_REPORTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          error:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to log QA/QC inspections for this project.",
+        };
+      }
+    }
 
     const inspectionNo = await getNextInspectionNumber();
     const inspectionDate = dateStr ? new Date(dateStr) : new Date();

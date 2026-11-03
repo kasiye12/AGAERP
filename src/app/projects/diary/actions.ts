@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 async function getActor() {
   try {
@@ -84,6 +85,23 @@ export async function createSiteDailyDiary(payload: CreateSiteDiaryPayload) {
     }
 
     const actor = await getActor();
+
+    if (actor.userId && payload.projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        actor.userId,
+        payload.projectId,
+        "SITE_DIARY"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          error:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to maintain Site Daily Diaries for this project.",
+        };
+      }
+    }
+
     const diaryNumber = payload.diaryNumber || (await getNextDiarySequence());
 
     const totalManpower =
@@ -180,6 +198,22 @@ export async function updateSiteDailyDiary(payload: CreateSiteDiaryPayload & { i
     const existing = await prisma.siteDailyDiary.findUnique({ where: { id: payload.id } });
     if (!existing) {
       return { success: false, error: "Site daily diary not found." };
+    }
+
+    if (actor.userId && payload.projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        actor.userId,
+        payload.projectId,
+        "SITE_DIARY"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          error:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to maintain Site Daily Diaries for this project.",
+        };
+      }
     }
 
     const totalManpower =

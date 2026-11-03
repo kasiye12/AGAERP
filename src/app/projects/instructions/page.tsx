@@ -3,6 +3,7 @@ import { InstructionsClientView } from "./InstructionsClientView";
 import { ProjectOption } from "./InstructionModals";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +26,24 @@ export default async function SiteInstructionsPage({
   const resolvedParams = searchParams ? await searchParams : {};
   const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
 
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const instructionWhere =
+    accessibleProjectIds !== null
+      ? { projectId: { in: accessibleProjectIds } }
+      : {};
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
   const [instructionsRaw, projectsRaw] = await Promise.all([
     prisma.siteInstruction.findMany({
+      where: instructionWhere,
       include: {
         project: {
           select: {
@@ -46,6 +63,7 @@ export default async function SiteInstructionsPage({
       orderBy: { issuanceDate: "desc" },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: {
         id: true,
         code: true,

@@ -1,5 +1,8 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { calculateCostVariance } from "@/lib/engineering";
 import { ActualCostsClientView } from "./ActualCostsClientView";
 
@@ -19,14 +22,38 @@ export default async function ActualCostsPage({ searchParams }: ActualCostsPageP
   const params = await searchParams;
   const filterProjectId = params.projectId || undefined;
 
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
+  let costProjectFilter = filterProjectId ? { projectId: filterProjectId } : undefined;
+  if (accessibleProjectIds !== null) {
+    if (filterProjectId) {
+      if (!accessibleProjectIds.includes(filterProjectId)) {
+        costProjectFilter = { projectId: "__NONE__" }; // Blocked from viewing unauthorized project
+      }
+    } else {
+      costProjectFilter = { projectId: { in: accessibleProjectIds } } as any;
+    }
+  }
+
   // 1. Fetch projects
   const projects = await prisma.project.findMany({
+    where: projectWhere,
     select: { id: true, name: true, code: true },
     orderBy: { name: "asc" },
   });
 
   // 2. Fetch BOQ items for modal and reference
   const boqItems = await prisma.boqItem.findMany({
+    where: accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : undefined,
     select: {
       id: true,
       itemNumber: true,
@@ -38,7 +65,7 @@ export default async function ActualCostsPage({ searchParams }: ActualCostsPageP
 
   // 3. Fetch all actual costs
   const rawCosts = await prisma.actualCost.findMany({
-    where: filterProjectId ? { projectId: filterProjectId } : undefined,
+    where: costProjectFilter,
     include: {
       project: { select: { id: true, name: true, code: true } },
       boqItem: { select: { id: true, itemNumber: true, description: true } },
@@ -48,7 +75,7 @@ export default async function ActualCostsPage({ searchParams }: ActualCostsPageP
 
   // 4. Calculate total budget from BOQ items
   const boqBudgetItems = await prisma.boqItem.findMany({
-    where: filterProjectId ? { projectId: filterProjectId } : undefined,
+    where: costProjectFilter,
     select: {
       id: true,
       quantity: true,

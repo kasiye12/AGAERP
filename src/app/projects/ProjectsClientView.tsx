@@ -126,6 +126,7 @@ export interface ProjectCardData {
   boqBudgetCost: number;
   boqProfitLoss: number;
   boqMarginPercent: number;
+  assignedTeamCount?: number;
 }
 
 interface ProjectsClientViewProps {
@@ -748,6 +749,14 @@ export function ProjectsClientView({
                             managers={managers}
                             size="sm"
                           />
+                          {Boolean(p.assignedTeamCount && p.assignedTeamCount > 1) && (
+                            <span
+                              title={`${p.assignedTeamCount} total personnel assigned to project`}
+                              className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-900 shrink-0"
+                            >
+                              +{p.assignedTeamCount! - 1}
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400 col-span-2">
                           <Building2 className="w-3.5 h-3.5 text-gray-400 shrink-0" />
@@ -1020,13 +1029,23 @@ export function ProjectsClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          <AssignProjectUserModal
-                            projectId={p.id}
-                            projectCode={p.code}
-                            projectName={p.name}
-                            currentManagerId={p.managerId}
-                            managers={managers}
-                          />
+                          <div className="flex items-center gap-1.5">
+                            <AssignProjectUserModal
+                              projectId={p.id}
+                              projectCode={p.code}
+                              projectName={p.name}
+                              currentManagerId={p.managerId}
+                              managers={managers}
+                            />
+                            {Boolean(p.assignedTeamCount && p.assignedTeamCount > 1) && (
+                              <span
+                                title={`${p.assignedTeamCount} total personnel assigned to project`}
+                                className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-900 shrink-0"
+                              >
+                                +{p.assignedTeamCount! - 1}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2">

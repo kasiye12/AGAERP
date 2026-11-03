@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { QualityClientView } from "./QualityClientView";
 import { ProjectOption } from "./QualityModals";
 
@@ -16,8 +19,26 @@ export default async function QualityInspectionsPage({
 }: QualityInspectionsPageProps) {
   const resolvedParams = searchParams ? await searchParams : {};
   const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
+
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const inspectionWhere =
+    accessibleProjectIds !== null
+      ? { projectId: { in: accessibleProjectIds } }
+      : {};
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
   const [inspectionsRaw, projectsRaw] = await Promise.all([
     prisma.qualityInspection.findMany({
+      where: inspectionWhere,
       include: {
         project: {
           select: {
@@ -30,6 +51,7 @@ export default async function QualityInspectionsPage({
       orderBy: { date: "desc" },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: {
         id: true,
         code: true,
