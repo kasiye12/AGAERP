@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
-import { isUserUniversalAdmin } from "@/lib/projectAccess";
+import { isUserUniversalAdmin, requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   ReceiveGoodsNoteSchema,
@@ -296,6 +296,13 @@ export async function issueStoreVoucher(formData: FormData): Promise<{
       remarks,
     } = vResult.data;
 
+    if (projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", projectId, "MATERIAL_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     const existing = await prisma.inventory.findUnique({
       where: {
         materialId_storeId: {
@@ -543,6 +550,13 @@ export async function returnMaterialVoucher(formData: FormData): Promise<{
       quantity,
       remarks,
     } = vResult.data;
+
+    if (projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", projectId, "MATERIAL_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
 
     const voucherNo = `SRV-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
 

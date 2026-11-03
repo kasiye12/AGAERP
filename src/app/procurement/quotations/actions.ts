@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   validateInput,
@@ -34,6 +35,19 @@ export async function createQuotation(formData: FormData): Promise<{ success: bo
     } = vResult.data;
 
     let quotationNo = vResult.data.quotationNo;
+
+    if (prId) {
+      const pr = await prisma.purchaseRequisition.findUnique({
+        where: { id: prId },
+        select: { projectId: true },
+      });
+      if (pr?.projectId) {
+        const taskAccess = await requireProjectTaskAccess(auth.userId || "", pr.projectId, "PURCHASE_REQUESTS");
+        if (!taskAccess.allowed) {
+          return { success: false, message: taskAccess.message };
+        }
+      }
+    }
 
     let items: Array<{
       materialId: string;

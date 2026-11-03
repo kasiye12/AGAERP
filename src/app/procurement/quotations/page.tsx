@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { QuotationsClientView } from "./QuotationsClientView";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +13,19 @@ interface PageProps {
 export default async function QuotationsPage({ searchParams }: PageProps) {
   const { prId } = await searchParams;
 
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "PURCHASE_REQUESTS")
+    : null;
+
   const [quotations, prs, suppliers, taxConfigs] = await Promise.all([
     prisma.quotation.findMany({
+      where: accessibleProjectIds !== null
+        ? {
+            purchaseRequisition: { projectId: { in: accessibleProjectIds } },
+          }
+        : undefined,
       orderBy: { quotationDate: "desc" },
       include: {
         supplier: true,
@@ -25,6 +39,7 @@ export default async function QuotationsPage({ searchParams }: PageProps) {
       },
     }),
     prisma.purchaseRequisition.findMany({
+      where: accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : undefined,
       orderBy: { requisitionDate: "desc" },
       include: {
         project: true,

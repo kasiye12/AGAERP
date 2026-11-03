@@ -1,9 +1,18 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { InventoryClientView, MaterialItemData, StoreData, ProjectData, TransactionData } from "./InventoryClientView";
 
 export const dynamic = "force-dynamic";
 
 export default async function InventoryDashboardPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "MATERIAL_REQUESTS")
+    : null;
+
   const [rawMaterials, rawStores, rawProjects, rawTransactions, rawPurchaseOrders] = await Promise.all([
     prisma.materialItem.findMany({
       orderBy: { code: "asc" },
@@ -19,10 +28,14 @@ export default async function InventoryDashboardPage() {
       orderBy: { name: "asc" },
     }),
     prisma.project.findMany({
+      where: accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined,
       select: { id: true, code: true, name: true },
       orderBy: { name: "asc" },
     }),
     prisma.inventoryTransaction.findMany({
+      where: accessibleProjectIds !== null
+        ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+        : undefined,
       orderBy: { date: "desc" },
       take: 50,
       include: {
@@ -38,7 +51,12 @@ export default async function InventoryDashboardPage() {
       },
     }),
     prisma.purchaseOrder.findMany({
-      where: { status: { in: ["APPROVED", "PARTIALLY_RECEIVED"] } },
+      where: {
+        status: { in: ["APPROVED", "PARTIALLY_RECEIVED"] },
+        ...(accessibleProjectIds !== null
+          ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+          : {}),
+      },
       include: {
         supplier: true,
         project: true,

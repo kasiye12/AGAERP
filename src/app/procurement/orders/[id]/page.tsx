@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -81,6 +84,15 @@ export default async function PurchaseOrderDetailPage({
 
   if (!po) {
     notFound();
+  }
+
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  if (userId && po.projectId) {
+    const access = await checkUserProjectAccess(userId, po.projectId, "PURCHASE_REQUESTS");
+    if (!access.allowed) {
+      redirect(`/unauthorized?from=/procurement/orders/${id}&module=PROCUREMENT`);
+    }
   }
 
   const subtotal = Number(po.subtotal) || po.lines.reduce((acc, line) => acc + Number(line.totalPrice), 0);

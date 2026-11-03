@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   CreatePurchaseOrderSchema,
@@ -36,6 +37,13 @@ export async function createPurchaseOrder(formData: FormData): Promise<{ success
     } = validation.data;
 
     let poNumber = rawPoNumber;
+
+    if (projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", projectId, "PURCHASE_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
 
     let items: Array<{ materialId: string; quantity: number; unitPrice: number }>;
     try {
@@ -238,6 +246,14 @@ export async function updatePurchaseOrder(formData: FormData): Promise<{ success
 
     if (!existingPO) {
       return { success: false, message: "Purchase Order not found." };
+    }
+
+    const targetProjectId = projectId || existingPO.projectId;
+    if (targetProjectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId || "", targetProjectId, "PURCHASE_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const hasReceivedItems = existingPO.lines.some((l) => Number(l.receivedQuantity) > 0);

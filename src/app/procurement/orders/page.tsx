@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { PurchaseOrdersClientView } from "./PurchaseOrdersClientView";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +13,17 @@ interface PageProps {
 export default async function PurchaseOrdersPage({ searchParams }: PageProps) {
   const { quotationId } = await searchParams;
 
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "PURCHASE_REQUESTS")
+    : null;
+
   const [purchaseOrders, suppliers, projects, materials, winningQuotations, taxConfigs] = await Promise.all([
     prisma.purchaseOrder.findMany({
+      where: accessibleProjectIds !== null
+        ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+        : undefined,
       include: {
         supplier: true,
         project: true,
@@ -33,6 +45,7 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps) {
       select: { id: true, name: true, supplierCode: true, tinNumber: true },
     }),
     prisma.project.findMany({
+      where: accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined,
       orderBy: { name: "asc" },
       select: { id: true, name: true, code: true },
     }),
@@ -41,7 +54,14 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps) {
       select: { id: true, name: true, code: true, uom: true, category: true, unitCost: true },
     }),
     prisma.quotation.findMany({
-      where: { isWinningBid: true },
+      where: {
+        isWinningBid: true,
+        ...(accessibleProjectIds !== null
+          ? {
+              purchaseRequisition: { projectId: { in: accessibleProjectIds } },
+            }
+          : {}),
+      },
       include: {
         supplier: true,
         purchaseRequisition: { include: { project: true } },
