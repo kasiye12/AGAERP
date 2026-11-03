@@ -2,8 +2,11 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 /**
  * Generate sequential Payment Voucher Number: PV-YYYY-XXXX
@@ -69,6 +72,24 @@ export async function createSubcontractorIpc(formData: FormData) {
 
     if (!subContractor) {
       return { success: false, message: "Subcontractor not found." };
+    }
+
+    const session = await getServerSession(authOptions);
+    const userId = (session?.user as any)?.id;
+    if (userId && subContractor.projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        userId,
+        subContractor.projectId,
+        "SUBCONTRACTORS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          message:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized for Subcontractor Supervision on this project.",
+        };
+      }
     }
 
     if (!certificateNo) {

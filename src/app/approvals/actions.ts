@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 async function getApprovalActor() {
   try {
@@ -53,6 +54,16 @@ export async function approveItem(
 
     if (type === "PAYMENT") {
       entityName = "PaymentCertificate";
+      const existingCert = await prisma.paymentCertificate.findUnique({
+        where: { id },
+        include: { subContractor: true },
+      });
+      if (existingCert?.subContractor?.projectId && actor.id) {
+        const check = await checkUserProjectAccess(actor.id, existingCert.subContractor.projectId);
+        if (!check.allowed) {
+          return { success: false, message: check.message || "Unauthorized: You are not assigned to this project." };
+        }
+      }
       const cert = await prisma.paymentCertificate.update({
         where: { id },
         data: { status: "APPROVED" },
@@ -82,6 +93,13 @@ export async function approveItem(
       details.amountApproved = amount;
     } else if (type === "MATERIAL") {
       entityName = "MaterialRequest";
+      const existingReq = await prisma.materialRequest.findUnique({ where: { id } });
+      if (existingReq?.projectId && actor.id) {
+        const check = await checkUserProjectAccess(actor.id, existingReq.projectId);
+        if (!check.allowed) {
+          return { success: false, message: check.message || "Unauthorized: You are not assigned to this project." };
+        }
+      }
       const req = await prisma.materialRequest.update({
         where: { id },
         data: { status: "APPROVED" },
@@ -109,6 +127,13 @@ export async function approveItem(
       details.days = days;
     } else if (type === "PO") {
       entityName = "PurchaseOrder";
+      const existingPo = await prisma.purchaseOrder.findUnique({ where: { id } });
+      if (existingPo?.projectId && actor.id) {
+        const check = await checkUserProjectAccess(actor.id, existingPo.projectId);
+        if (!check.allowed) {
+          return { success: false, message: check.message || "Unauthorized: You are not assigned to this project." };
+        }
+      }
       const po = await prisma.purchaseOrder.update({
         where: { id },
         data: { status: "APPROVED" },
@@ -192,6 +217,16 @@ export async function rejectItem(
 
     if (type === "PAYMENT") {
       entityName = "PaymentCertificate";
+      const existingCert = await prisma.paymentCertificate.findUnique({
+        where: { id },
+        include: { subContractor: true },
+      });
+      if (existingCert?.subContractor?.projectId && actor.id) {
+        const check = await checkUserProjectAccess(actor.id, existingCert.subContractor.projectId);
+        if (!check.allowed) {
+          return { success: false, message: check.message || "Unauthorized: You are not assigned to this project." };
+        }
+      }
       const cert = await prisma.paymentCertificate.update({
         where: { id },
         data: { status: "REJECTED" },
@@ -208,6 +243,13 @@ export async function rejectItem(
       details.claimNumber = claim.claimNumber;
     } else if (type === "MATERIAL") {
       entityName = "MaterialRequest";
+      const existingReq = await prisma.materialRequest.findUnique({ where: { id } });
+      if (existingReq?.projectId && actor.id) {
+        const check = await checkUserProjectAccess(actor.id, existingReq.projectId);
+        if (!check.allowed) {
+          return { success: false, message: check.message || "Unauthorized: You are not assigned to this project." };
+        }
+      }
       const req = await prisma.materialRequest.update({
         where: { id },
         data: { status: "REJECTED" },
@@ -224,6 +266,13 @@ export async function rejectItem(
       title = `${leave.employee.firstName} ${leave.employee.lastName} Leave`;
     } else if (type === "PO") {
       entityName = "PurchaseOrder";
+      const existingPo = await prisma.purchaseOrder.findUnique({ where: { id } });
+      if (existingPo?.projectId && actor.id) {
+        const check = await checkUserProjectAccess(actor.id, existingPo.projectId);
+        if (!check.allowed) {
+          return { success: false, message: check.message || "Unauthorized: You are not assigned to this project." };
+        }
+      }
       const po = await prisma.purchaseOrder.update({
         where: { id },
         data: { status: "CANCELLED" },

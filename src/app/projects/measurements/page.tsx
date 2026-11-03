@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { MeasurementClientView } from "./MeasurementClientView";
 import { ProjectOption, SubcontractorOption } from "./MeasurementModals";
 
@@ -16,8 +19,31 @@ export default async function SiteMeasurementsPage({
 }: SiteMeasurementsPageProps) {
   const resolvedParams = searchParams ? await searchParams : {};
   const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
+
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const sheetWhere =
+    accessibleProjectIds !== null
+      ? { projectId: { in: accessibleProjectIds } }
+      : {};
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
+  const subWhere =
+    accessibleProjectIds !== null
+      ? { projectId: { in: accessibleProjectIds } }
+      : {};
+
   const [sheetsRaw, projectsRaw, subContractorsRaw] = await Promise.all([
     prisma.siteMeasurementSheet.findMany({
+      where: sheetWhere,
       include: {
         project: {
           select: {
@@ -40,6 +66,7 @@ export default async function SiteMeasurementsPage({
       orderBy: { date: "desc" },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: {
         id: true,
         code: true,
@@ -48,6 +75,7 @@ export default async function SiteMeasurementsPage({
       orderBy: { code: "asc" },
     }),
     prisma.subContractor.findMany({
+      where: subWhere,
       select: {
         id: true,
         name: true,

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import { validateFormData, CreateSiteMeasurementSheetSchema } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
 
@@ -46,6 +47,23 @@ export async function createSiteMeasurementSheet(formData: FormData) {
       projectManager,
       remarks,
     } = vResult.data;
+
+    const userId = (session.user as any).id;
+    if (userId && projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        userId,
+        projectId,
+        "MEASUREMENTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          error:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to conduct Joint Measurements for this project.",
+        };
+      }
+    }
 
     // Parse items JSON if provided
     const itemsJson = formData.get("itemsJson") as string;

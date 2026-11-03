@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import Link from "next/link";
 import {
   CheckCircle,
@@ -45,6 +48,33 @@ export default async function ApprovalsPage({
     JOB_CARD: "equipment-maintenance",
   };
 
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const certWhere =
+    accessibleProjectIds !== null
+      ? { status: "PENDING", subContractor: { projectId: { in: accessibleProjectIds } } }
+      : { status: "PENDING" };
+
+  const materialWhere =
+    accessibleProjectIds !== null
+      ? {
+          status: { in: ["PENDING_PM", "PENDING_FINANCE"] },
+          projectId: { in: accessibleProjectIds },
+        }
+      : { status: { in: ["PENDING_PM", "PENDING_FINANCE"] } };
+
+  const poWhere =
+    accessibleProjectIds !== null
+      ? {
+          status: { in: ["DRAFT", "RFQ", "PENDING"] },
+          projectId: { in: accessibleProjectIds },
+        }
+      : { status: { in: ["DRAFT", "RFQ", "PENDING"] } };
+
   // Fetch all pending counts, active workflow definition, and recent audit decisions in parallel
   const [
     certCount,
@@ -56,13 +86,13 @@ export default async function ApprovalsPage({
     activeWorkflow,
     recentApprovalActions,
   ] = await Promise.all([
-    prisma.paymentCertificate.count({ where: { status: "PENDING" } }),
+    prisma.paymentCertificate.count({ where: certWhere }),
     prisma.medicalClaim.count({ where: { status: "SUBMITTED" } }),
     prisma.materialRequest.count({
-      where: { status: { in: ["PENDING_PM", "PENDING_FINANCE"] } },
+      where: materialWhere,
     }),
     prisma.purchaseOrder.count({
-      where: { status: { in: ["DRAFT", "RFQ", "PENDING"] } },
+      where: poWhere,
     }),
     prisma.leaveRequest.count({ where: { status: "PENDING" } }),
     prisma.jobCard.count({ where: { status: "OPEN" } }),
@@ -89,7 +119,7 @@ export default async function ApprovalsPage({
   if (type === "PAYMENT") {
     currentCount = certCount;
     data = await prisma.paymentCertificate.findMany({
-      where: { status: "PENDING" },
+      where: certWhere,
       include: {
         subContractor: {
           include: { project: true },
@@ -107,7 +137,7 @@ export default async function ApprovalsPage({
   } else if (type === "MATERIAL") {
     currentCount = materialCount;
     data = await prisma.materialRequest.findMany({
-      where: { status: { in: ["PENDING_PM", "PENDING_FINANCE"] } },
+      where: materialWhere,
       include: {
         project: true,
         requestor: true,
@@ -118,7 +148,7 @@ export default async function ApprovalsPage({
   } else if (type === "PO") {
     currentCount = poCount;
     data = await prisma.purchaseOrder.findMany({
-      where: { status: { in: ["DRAFT", "RFQ", "PENDING"] } },
+      where: poWhere,
       include: { supplier: true, project: true },
       orderBy: { orderDate: "desc" },
     });
