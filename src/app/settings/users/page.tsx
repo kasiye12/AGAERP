@@ -60,6 +60,31 @@ export default async function UsersSettingsPage() {
         name: true,
         status: true,
         managerId: true,
+        location: true,
+        manager: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            username: true,
+            jobTitle: true,
+          },
+        },
+        userAssignments: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                username: true,
+                firstName: true,
+                lastName: true,
+                jobTitle: true,
+                department: true,
+              },
+            },
+          },
+          orderBy: [{ isPrimary: "desc" }, { assignedAt: "asc" }],
+        },
       },
       orderBy: { code: "asc" },
     }),

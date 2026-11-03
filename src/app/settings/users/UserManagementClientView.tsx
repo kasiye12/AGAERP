@@ -42,6 +42,7 @@ import {
   AssignUserProjectsModal,
   ERP_DEPARTMENTS,
 } from "./UserModals";
+import { ProjectAssignmentMatrixView } from "./ProjectAssignmentMatrixView";
 import { toggleERPUserStatus, deleteERPUser } from "./actions";
 
 export function UserManagementClientView({
@@ -56,7 +57,7 @@ export function UserManagementClientView({
   allProjects?: any[];
 }) {
   const [activeTab, setActiveTab] = useState<
-    "all" | "departments" | "financial" | "audit"
+    "all" | "matrix" | "departments" | "financial" | "audit"
   >("all");
 
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
@@ -337,6 +338,17 @@ export function UserManagementClientView({
               Master Directory ({users.length})
             </button>
             <button
+              onClick={() => setActiveTab("matrix")}
+              className={`px-4 py-2 text-xs font-bold rounded-xl transition-all shrink-0 flex items-center gap-1.5 ${
+                activeTab === "matrix"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>Project Assignment Matrix ({allProjects.length} Sites)</span>
+            </button>
+            <button
               onClick={() => setActiveTab("departments")}
               className={`px-4 py-2 text-xs font-bold rounded-xl transition-all shrink-0 ${
                 activeTab === "departments"
@@ -394,76 +406,78 @@ export function UserManagementClientView({
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name, username, email, staff ID..."
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
-            />
-          </div>
+        {/* Filters (Shown for Master Directory) */}
+        {activeTab === "all" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search by name, username, email, staff ID..."
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
+              />
+            </div>
 
-          <div>
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
-            >
-              <option value="ALL">All Roles ({roles.length})</option>
-              {roles.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div>
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
+              >
+                <option value="ALL">All Roles ({roles.length})</option>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div>
-            <select
-              value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
-            >
-              <option value="ALL">All Departments</option>
-              {ERP_DEPARTMENTS.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div>
+              <select
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
+              >
+                <option value="ALL">All Departments</option>
+                {ERP_DEPARTMENTS.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div>
-            <select
-              value={projectFilter}
-              onChange={(e) => setProjectFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
-            >
-              <option value="ALL">All Projects ({allProjects.length})</option>
-              {allProjects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.code} - {p.name.length > 20 ? p.name.slice(0, 20) + "..." : p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+            <div>
+              <select
+                value={projectFilter}
+                onChange={(e) => setProjectFilter(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
+              >
+                <option value="ALL">All Projects ({allProjects.length})</option>
+                {allProjects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} - {p.name.length > 20 ? p.name.slice(0, 20) + "..." : p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
-            >
-              <option value="ALL">All Account Status</option>
-              <option value="ACTIVE">Active Accounts Only</option>
-              <option value="INACTIVE">Suspended / Inactive Only</option>
-            </select>
+            <div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
+              >
+                <option value="ALL">All Account Status</option>
+                <option value="ACTIVE">Active Accounts Only</option>
+                <option value="INACTIVE">Suspended / Inactive Only</option>
+              </select>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ========================================================
@@ -840,7 +854,19 @@ export function UserManagementClientView({
         </div>
       )}
 
-      {/* TAB 2: DEPARTMENTAL BREAKDOWN */}
+      {/* TAB 2: PROJECT ASSIGNMENT MATRIX */}
+      {activeTab === "matrix" && (
+        <ProjectAssignmentMatrixView
+          users={users}
+          allProjects={allProjects}
+          onAssignUser={(u) => {
+            setAssignUser(u);
+            setIsAssignProjectsOpen(true);
+          }}
+        />
+      )}
+
+      {/* TAB 3: DEPARTMENTAL BREAKDOWN */}
       {activeTab === "departments" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
