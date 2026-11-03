@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 import ProgressClientView, {
   SerializedProject,
   SerializedProgressReport,
@@ -15,6 +18,15 @@ export default async function ProgressPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  if (userId) {
+    const access = await checkUserProjectAccess(userId, id);
+    if (!access.allowed) {
+      redirect(`/unauthorized?from=/projects/${id}/progress&module=PROJECTS`);
+    }
+  }
 
   const project = await prisma.project.findUnique({
     where: { id },

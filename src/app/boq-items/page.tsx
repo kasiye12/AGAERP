@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import BoqItemsClientView, { BoqItemRow } from "./BoqItemsClientView";
 import {
   calculateLaborAmount,
@@ -10,8 +13,13 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function BoqItemsPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId ? await getUserAccessibleProjectIds(userId) : null;
+
   const [boqItemsRaw, projects, costCategories] = await Promise.all([
     prisma.boqItem.findMany({
+      where: accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : undefined,
       include: {
         project: { select: { id: true, name: true, code: true } },
         costCategory: { select: { id: true, code: true, name: true } },
@@ -40,10 +48,14 @@ export default async function BoqItemsPage() {
       orderBy: [{ displayOrder: "asc" }, { itemNumber: "asc" }],
     }),
     prisma.project.findMany({
+      where: accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined,
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
     }),
     prisma.costCategory.findMany({
+      where: accessibleProjectIds !== null
+        ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+        : undefined,
       select: {
         id: true,
         code: true,

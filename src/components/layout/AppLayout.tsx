@@ -58,6 +58,7 @@ import {
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 import { GlobalSearch } from './GlobalSearch';
+import { ProjectScopeSwitcher } from './ProjectScopeSwitcher';
 import { ThemeToggle } from '../providers/ThemeToggle';
 import { useTheme } from '../providers/ThemeProvider';
 import { NotificationsBell } from './NotificationsBell';
@@ -548,7 +549,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <GlobalSearch />
             </div>
 
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <ProjectScopeSwitcher />
               <EthiopianDateTimeWidget />
               <NetworkStatusBadge />
               <SystemTourModal />

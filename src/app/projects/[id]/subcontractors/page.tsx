@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 import SubcontractorsClientView, {
   SerializedProjectDetail,
   SerializedSubcontractor,
@@ -14,6 +17,15 @@ export default async function SubContractorsPage({
   params: Promise<{ id: string }>;
 }) {
   const resolvedParams = await params;
+
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  if (userId) {
+    const access = await checkUserProjectAccess(userId, resolvedParams.id, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      redirect(`/unauthorized?from=/projects/${resolvedParams.id}/subcontractors&module=SUBCONTRACTORS`);
+    }
+  }
 
   const project = await prisma.project.findUnique({
     where: { id: resolvedParams.id },
