@@ -37,6 +37,7 @@ import {
   DeleteProjectButton,
   AssignProjectUserModal,
   ProjectTeamRosterModal,
+  PrintStaffDelegationModal,
 } from "../ProjectModals";
 import { PROJECT_ROLES, TASK_PERMISSION_DEFS } from "@/lib/projectAccess";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -65,7 +66,7 @@ export default async function ProjectDetailsPage({
     }
   }
 
-  const [project, managers] = await Promise.all([
+  const [project, managers, companySetting] = await Promise.all([
     prisma.project.findUnique({
       where: { id: resolvedParams.id },
       include: {
@@ -144,6 +145,9 @@ export default async function ProjectDetailsPage({
         role: { select: { name: true } },
       },
       orderBy: { firstName: "asc" },
+    }),
+    prisma.companySetting.findUnique({
+      where: { id: "default" },
     }),
   ]);
 
@@ -395,6 +399,13 @@ export default async function ProjectDetailsPage({
                     jobTitle: m.jobTitle,
                     roleName: m.role?.name,
                   }))}
+                />
+              </div>
+              <span>•</span>
+              <div className="flex items-center gap-1.5">
+                <PrintStaffDelegationModal
+                  project={project as any}
+                  companySetting={companySetting}
                 />
               </div>
               <span>•</span>
@@ -1165,20 +1176,26 @@ export default async function ProjectDetailsPage({
                   {project.userAssignments.length} Staff
                 </span>
               </div>
-              <ProjectTeamRosterModal
-                projectId={project.id}
-                projectCode={project.code}
-                projectName={project.name}
-                assignments={project.userAssignments as any}
-                allUsers={managers.map((m: any) => ({
-                  id: m.id,
-                  firstName: m.firstName,
-                  lastName: m.lastName,
-                  email: m.email,
-                  jobTitle: m.jobTitle,
-                  roleName: m.role?.name,
-                }))}
-              />
+              <div className="flex items-center gap-2">
+                <PrintStaffDelegationModal
+                  project={project as any}
+                  companySetting={companySetting}
+                />
+                <ProjectTeamRosterModal
+                  projectId={project.id}
+                  projectCode={project.code}
+                  projectName={project.name}
+                  assignments={project.userAssignments as any}
+                  allUsers={managers.map((m: any) => ({
+                    id: m.id,
+                    firstName: m.firstName,
+                    lastName: m.lastName,
+                    email: m.email,
+                    jobTitle: m.jobTitle,
+                    roleName: m.role?.name,
+                  }))}
+                />
+              </div>
             </div>
 
             <div className="mt-4 space-y-3">

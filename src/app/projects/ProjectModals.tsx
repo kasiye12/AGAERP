@@ -35,6 +35,7 @@ import {
   Users,
   Check,
   ShieldCheck,
+  Printer,
 } from "lucide-react";
 
 interface ManagerSummary {
@@ -1576,6 +1577,280 @@ export function ProjectTeamRosterModal({
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function PrintStaffDelegationModal({
+  project,
+  companySetting,
+}: {
+  project: {
+    id: string;
+    code: string;
+    name: string;
+    location: string | null;
+    status: string;
+    startDate?: string | Date | null;
+    endDate?: string | Date | null;
+    userAssignments: Array<{
+      id: string;
+      projectRole: string;
+      isPrimary: boolean;
+      canMaterialRequests: boolean;
+      canMaterialTransfers: boolean;
+      canPurchaseRequests: boolean;
+      canEquipmentRequests: boolean;
+      canQualityReports: boolean;
+      canSiteDiary: boolean;
+      canMeasurements: boolean;
+      canSubcontractors: boolean;
+      canViewFinancials: boolean;
+      user: {
+        id: string;
+        username: string;
+        firstName: string;
+        lastName: string;
+        jobTitle?: string | null;
+        phoneNumber?: string | null;
+        email?: string | null;
+        role?: { name: string } | null;
+      };
+    }>;
+  };
+  companySetting?: any;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const primaryLead = project.userAssignments?.find((a) => a.isPrimary);
+
+  const companyNameEn = companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE";
+  const companyNameAm = companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ";
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs transition-all"
+        title="Print Official Form PR-001: Site Staff Delegation & Operational Clearances Schedule"
+      >
+        <Printer className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+        <span>Form PR-001</span>
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh] overflow-hidden">
+            {/* Modal Actions Bar (Hidden during print) */}
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60 print:hidden">
+              <div className="flex items-center gap-2">
+                <Printer className="w-4 h-4 text-indigo-600" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Form PR-001: Site Staff Delegation &amp; Operational Clearances Schedule
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md transition-colors"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Document</span>
+                </button>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Document Body */}
+            <div className="flex-1 overflow-y-auto p-6 sm:p-10 space-y-6 text-slate-900 dark:text-slate-100 print:p-0 print:m-0 print:overflow-visible">
+              {/* Header Block */}
+              <div className="border-b-2 border-slate-900 dark:border-white pb-4 flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-slate-950 text-amber-400 font-black flex items-center justify-center text-lg border border-amber-400/40 shrink-0">
+                    AGA
+                  </div>
+                  <div>
+                    <h2 className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white">
+                      {companyNameEn}
+                    </h2>
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                      {companyNameAm}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+                        GRADE 1 GENERAL CONTRACTOR (GC-1)
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        ISO 9001:2015 Clause 5.3 Quality System
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-right text-[11px] font-mono border-l pl-4 border-slate-300 dark:border-slate-700 space-y-0.5 shrink-0">
+                  <div className="font-bold text-slate-900 dark:text-white">FORM PR-001</div>
+                  <div>Doc Ref: AGA/PR-001/{new Date().getFullYear()}</div>
+                  <div>Issue: 01 / Rev. 02</div>
+                  <div>Date: {new Date().toLocaleDateString("en-GB")}</div>
+                </div>
+              </div>
+
+              {/* Title Banner */}
+              <div className="text-center py-2 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700">
+                <h1 className="text-sm font-black uppercase tracking-wide text-slate-900 dark:text-white">
+                  SITE STAFF DELEGATION &amp; OPERATIONAL AUTHORITY MATRIX
+                </h1>
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  የፕሮጀክት ሳይት ሰራተኞች የሥራ ድርሻና የውክልና ስምሪት ማረጋገጫ ሰነድ
+                </p>
+              </div>
+
+              {/* Project Metadata Details */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-xs">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Project Code &amp; Name</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    [{project.code}] {project.name}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Site Location</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {project.location || "Site Unspecified"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Designated Site Lead</span>
+                  <span className="font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                    <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                    {primaryLead ? `${primaryLead.user.firstName} ${primaryLead.user.lastName}` : "Not Designated"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Staffing Strength</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                    {project.userAssignments?.length || 0} Authorized Personnel
+                  </span>
+                </div>
+              </div>
+
+              {/* Staff Schedule Table */}
+              <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="p-2.5 w-8 text-center border-r border-slate-200 dark:border-slate-700">#</th>
+                      <th className="p-2.5 border-r border-slate-200 dark:border-slate-700">Authorized Personnel</th>
+                      <th className="p-2.5 border-r border-slate-200 dark:border-slate-700">Assigned Project Role</th>
+                      <th className="p-2.5 border-r border-slate-200 dark:border-slate-700 text-center">Status</th>
+                      <th className="p-2 text-center border-r border-slate-200 dark:border-slate-700 font-mono text-[10px]" title="Material Requests">MR</th>
+                      <th className="p-2 text-center border-r border-slate-200 dark:border-slate-700 font-mono text-[10px]" title="Material Transfers (Model 21)">STV</th>
+                      <th className="p-2 text-center border-r border-slate-200 dark:border-slate-700 font-mono text-[10px]" title="Purchase Requisitions">PR</th>
+                      <th className="p-2 text-center border-r border-slate-200 dark:border-slate-700 font-mono text-[10px]" title="Equipment Deployment">EQ</th>
+                      <th className="p-2 text-center border-r border-slate-200 dark:border-slate-700 font-mono text-[10px]" title="ASTM Quality & Lab">QC</th>
+                      <th className="p-2 text-center border-r border-slate-200 dark:border-slate-700 font-mono text-[10px]" title="Site Daily Diary (OF-028)">OF-28</th>
+                      <th className="p-2 text-center border-r border-slate-200 dark:border-slate-700 font-mono text-[10px]" title="Joint Measurements (MS-01)">MS-01</th>
+                      <th className="p-2 text-center border-r border-slate-200 dark:border-slate-700 font-mono text-[10px]" title="Subcontractor Supervision">SC</th>
+                      <th className="p-2 text-center font-mono text-[10px]" title="Financials & Cost Variance">FIN</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-[11px]">
+                    {(project.userAssignments || []).map((a, idx) => {
+                      const roleDef = PROJECT_ROLES.find((r) => r.value === a.projectRole);
+                      const roleName = roleDef?.label || a.projectRole.replace(/_/g, " ");
+
+                      return (
+                        <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                          <td className="p-2 text-center font-mono text-slate-400 border-r border-slate-200 dark:border-slate-800">
+                            {idx + 1}
+                          </td>
+                          <td className="p-2 border-r border-slate-200 dark:border-slate-800">
+                            <div className="font-bold text-slate-900 dark:text-white">
+                              {a.user.firstName} {a.user.lastName}
+                            </div>
+                            <div className="text-[10px] text-slate-500">
+                              {a.user.jobTitle || a.user.role?.name || "Staff"} • {a.user.phoneNumber || a.user.email || `@${a.user.username}`}
+                            </div>
+                          </td>
+                          <td className="p-2 font-semibold text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-800">
+                            {roleName}
+                          </td>
+                          <td className="p-2 text-center border-r border-slate-200 dark:border-slate-800">
+                            {a.isPrimary ? (
+                              <span className="font-bold text-amber-700 dark:text-amber-400 text-[10px]">
+                                ★ Primary Lead
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 text-[10px]">Site Team</span>
+                            )}
+                          </td>
+                          <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-bold">{a.canMaterialRequests ? "✓" : "-"}</td>
+                          <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-bold">{a.canMaterialTransfers ? "✓" : "-"}</td>
+                          <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-bold">{a.canPurchaseRequests ? "✓" : "-"}</td>
+                          <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-bold">{a.canEquipmentRequests ? "✓" : "-"}</td>
+                          <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-bold">{a.canQualityReports ? "✓" : "-"}</td>
+                          <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-bold">{a.canSiteDiary ? "✓" : "-"}</td>
+                          <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-bold">{a.canMeasurements ? "✓" : "-"}</td>
+                          <td className="p-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-bold">{a.canSubcontractors ? "✓" : "-"}</td>
+                          <td className="p-1.5 text-center font-bold">{a.canViewFinancials ? "✓" : "-"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Operational Clearance Legend */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-[10px] space-y-1">
+                <span className="font-bold text-slate-700 dark:text-slate-300">Task Clearance Code Definition:</span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-0.5 text-slate-500">
+                  <div><strong>MR</strong>: Material Requisitions &amp; SIV Execution</div>
+                  <div><strong>STV</strong>: Inter-Store Material Transfers (Model 21)</div>
+                  <div><strong>PR</strong>: Purchase Requisitions &amp; Procurement Orders</div>
+                  <div><strong>EQ</strong>: Heavy Machinery Deployment &amp; Transfers</div>
+                  <div><strong>QC</strong>: ASTM Lab Compressive Cube &amp; QA Tests</div>
+                  <div><strong>OF-28</strong>: Site Daily Diary (Manpower, Weather, Plant)</div>
+                  <div><strong>MS-01</strong>: Joint Site Measurements &amp; Take-Off</div>
+                  <div><strong>SC</strong>: Subcontractor Supervision &amp; IPC Review</div>
+                  <div><strong>FIN</strong>: Project Financials, Actual Cost &amp; EVM</div>
+                </div>
+              </div>
+
+              {/* Formal Statutory Endorsement & Seals Matrix */}
+              <div className="pt-6 border-t-2 border-slate-900 dark:border-white grid grid-cols-3 gap-6 text-center text-xs">
+                <div className="space-y-1">
+                  <div className="text-[10px] uppercase font-bold text-slate-400">Prepared By</div>
+                  <div className="font-bold text-slate-900 dark:text-white">Site Office Engineer / Coordinator</div>
+                  <div className="h-12 border-b border-dashed border-slate-400 mx-auto w-3/4" />
+                  <div className="text-[10px] text-slate-400 pt-1">Signature &amp; Date</div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-[10px] uppercase font-bold text-slate-400">Verified By</div>
+                  <div className="font-bold text-slate-900 dark:text-white">Project Manager / Resident Lead</div>
+                  <div className="h-12 border-b border-dashed border-slate-400 mx-auto w-3/4" />
+                  <div className="text-[10px] text-slate-400 pt-1">Signature &amp; Date</div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="text-[10px] uppercase font-bold text-slate-400">Approved By</div>
+                  <div className="font-bold text-slate-900 dark:text-white">Operations Director / Managing Director</div>
+                  <div className="h-12 border-b border-dashed border-slate-400 mx-auto w-3/4 relative flex items-center justify-center">
+                    <span className="text-[8px] font-mono text-slate-400 uppercase tracking-widest border border-slate-300 rounded px-1.5 py-0.5">
+                      ★ GENERAL CONTRACTOR ★
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 pt-1">Corporate Seal &amp; Date</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
