@@ -6,6 +6,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 /**
  * Generate sequential Final Payment Certificate Number: FPC/YYYY/XXXX
@@ -59,10 +60,20 @@ export async function createSubcontractorFinalAccount(formData: FormData) {
     if (!session?.user) {
       return { success: false, message: "Unauthorized: Active session required." };
     }
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message || "Permission Denied: Unauthorized to create subcontractor final accounts." };
+    }
 
     const subContractorId = (formData.get("subContractorId") as string)?.trim();
     const projectId = (formData.get("projectId") as string)?.trim();
+    const actorId = (session?.user as any)?.id || perm.userId || "";
+    if (actorId && projectId) {
+      const access = await requireProjectTaskAccess(actorId, projectId, "SUBCONTRACTORS");
+      if (!access.allowed) {
+        return { success: false, message: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+      }
+    }
     const title = (formData.get("title") as string)?.trim();
     const scopeSummary = (formData.get("scopeSummary") as string)?.trim();
 
@@ -267,7 +278,10 @@ export async function updateFinalAccountStatus(id: string, newStatus: string) {
     if (!session?.user) {
       return { success: false, message: "Unauthorized: Active session required." };
     }
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message || "Permission Denied: Unauthorized to update final account status." };
+    }
 
     const fpc = await prisma.subcontractorFinalAccount.findUnique({
       where: { id },
@@ -276,6 +290,14 @@ export async function updateFinalAccountStatus(id: string, newStatus: string) {
 
     if (!fpc) {
       return { success: false, message: "Final Account record not found." };
+    }
+
+    const actorId = (session?.user as any)?.id || perm.userId || "";
+    if (actorId && fpc.projectId) {
+      const access = await requireProjectTaskAccess(actorId, fpc.projectId, "SUBCONTRACTORS");
+      if (!access.allowed) {
+        return { success: false, message: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+      }
     }
 
     await prisma.$transaction(async (tx) => {
@@ -358,7 +380,10 @@ export async function deleteFinalAccount(id: string) {
     if (!session?.user) {
       return { success: false, message: "Unauthorized: Active session required." };
     }
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message || "Permission Denied: Unauthorized to delete final account." };
+    }
 
     const fpc = await prisma.subcontractorFinalAccount.findUnique({
       where: { id },
@@ -366,6 +391,14 @@ export async function deleteFinalAccount(id: string) {
 
     if (!fpc) {
       return { success: false, message: "Final Account record not found." };
+    }
+
+    const actorId = (session?.user as any)?.id || perm.userId || "";
+    if (actorId && fpc.projectId) {
+      const access = await requireProjectTaskAccess(actorId, fpc.projectId, "SUBCONTRACTORS");
+      if (!access.allowed) {
+        return { success: false, message: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+      }
     }
 
     if (fpc.status === "PAID") {

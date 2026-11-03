@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function getNextContraChargeNumber() {
   try {
@@ -31,7 +32,14 @@ export async function issueContraCharge(formData: {
   remarks?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to issue contra-charges." };
+    }
+    const access = await requireProjectTaskAccess(perm.userId || "", formData.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const sub = await prisma.subContractor.findUnique({
       where: { id: formData.subContractorId },
@@ -108,13 +116,21 @@ export async function agreeContraCharge(formData: {
   remarks?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to agree contra-charge." };
+    }
 
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: formData.chargeId },
       include: { subContractor: true },
     });
     if (!existing) return { success: false, error: "Contra-charge not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const updated = await prisma.subcontractorContraCharge.update({
       where: { id: formData.chargeId },
@@ -155,13 +171,21 @@ export async function deductFromIPC(formData: {
   remarks?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to agree contra-charge." };
+    }
 
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: formData.chargeId },
       include: { subContractor: true },
     });
     if (!existing) return { success: false, error: "Contra-charge not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const updated = await prisma.subcontractorContraCharge.update({
       where: { id: formData.chargeId },
@@ -200,12 +224,20 @@ export async function disputeContraCharge(formData: {
   disputeNotes: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to dispute contra-charge." };
+    }
 
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: formData.chargeId },
     });
     if (!existing) return { success: false, error: "Contra-charge not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const updated = await prisma.subcontractorContraCharge.update({
       where: { id: formData.chargeId },
@@ -240,12 +272,20 @@ export async function cancelContraCharge(formData: {
   reason: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to cancel contra-charge." };
+    }
 
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: formData.chargeId },
     });
     if (!existing) return { success: false, error: "Contra-charge not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const updated = await prisma.subcontractorContraCharge.update({
       where: { id: formData.chargeId },
@@ -277,13 +317,21 @@ export async function cancelContraCharge(formData: {
 
 export async function deleteContraCharge(chargeId: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete contra-charge." };
+    }
 
     const existing = await prisma.subcontractorContraCharge.findUnique({
       where: { id: chargeId },
       include: { subContractor: true },
     });
     if (!existing) return { success: false, error: "Contra-charge not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     if (existing.status === "DEDUCTED_FROM_IPC") {
       return {

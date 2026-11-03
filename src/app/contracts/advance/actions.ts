@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function getNextRecoveryNumber() {
   try {
@@ -50,7 +51,15 @@ export async function createAdvanceAccount(formData: {
   notes?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to create advance accounts." };
+    }
+    const access = await requireProjectTaskAccess(perm.userId || "", formData.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
+
     const sub = await prisma.subContractor.findUnique({
       where: { id: formData.subContractorId },
     });
@@ -122,7 +131,10 @@ export async function recordAmortizationRecovery(formData: {
   remarks?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to record advance amortization." };
+    }
     const account = await prisma.subcontractorAdvanceAccount.findUnique({
       where: { id: formData.advanceAccountId },
       include: {
@@ -133,6 +145,11 @@ export async function recordAmortizationRecovery(formData: {
     });
 
     if (!account) return { success: false, error: "Advance account not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", account.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const currentUnamortized = Number(account.unamortizedBalance);
     if (currentUnamortized <= 0) {
@@ -250,12 +267,20 @@ export async function registerAdvanceGuarantee(formData: {
   notes?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to register advance guarantees." };
+    }
     const account = await prisma.subcontractorAdvanceAccount.findUnique({
       where: { id: formData.advanceAccountId },
       include: { subContractor: true },
     });
     if (!account) return { success: false, error: "Advance account not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", account.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const bg = await prisma.$transaction(async (tx) => {
       const guarantee = await tx.advanceBankGuarantee.create({
@@ -309,12 +334,20 @@ export async function issueGuaranteeReductionCertificate(formData: {
   notes?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to issue reduction certificates." };
+    }
     const guarantee = await prisma.advanceBankGuarantee.findUnique({
       where: { id: formData.guaranteeId },
       include: { advanceAccount: { include: { subContractor: true } } },
     });
     if (!guarantee) return { success: false, error: "Advance guarantee not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", guarantee.advanceAccount.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const currentAmount = Number(guarantee.currentGuaranteeAmount);
     if (formData.reductionAmount > currentAmount) {
@@ -366,7 +399,10 @@ export async function issueGuaranteeReductionCertificate(formData: {
 
 export async function deleteAdvanceAccount(id: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete advance account." };
+    }
     const account = await prisma.subcontractorAdvanceAccount.findUnique({
       where: { id },
       include: {
@@ -377,6 +413,11 @@ export async function deleteAdvanceAccount(id: string) {
 
     if (!account) {
       return { success: false, error: "Advance account not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", account.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     if (Number(account.cumulativeAmortized) > 0 || account.recoveries.length > 0 || account.bankGuarantees.length > 0) {
@@ -411,7 +452,10 @@ export async function deleteAdvanceAccount(id: string) {
 
 export async function deleteAmortizationRecovery(id: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete amortization recovery." };
+    }
     const rec = await prisma.advanceAmortizationRecovery.findUnique({
       where: { id },
       include: {
@@ -423,6 +467,11 @@ export async function deleteAmortizationRecovery(id: string) {
 
     if (!rec) {
       return { success: false, error: "Amortization recovery record not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", rec.advanceAccount.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     const recAmount = Number(rec.recoveryAmount);
@@ -492,13 +541,22 @@ export async function deleteAmortizationRecovery(id: string) {
 
 export async function deleteAdvanceGuarantee(id: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete advance guarantee." };
+    }
     const bg = await prisma.advanceBankGuarantee.findUnique({
       where: { id },
+      include: { advanceAccount: true },
     });
 
     if (!bg) {
       return { success: false, error: "Advance bank guarantee not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", bg.advanceAccount.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     await prisma.advanceBankGuarantee.delete({

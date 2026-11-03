@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function getNextReleaseCertificateNumber() {
   try {
@@ -33,7 +34,15 @@ export async function createRetentionAccount(formData: {
   dlpDurationMonths?: number;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to create retention accounts." };
+    }
+    const access = await requireProjectTaskAccess(perm.userId || "", formData.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
+
     const sub = await prisma.subContractor.findUnique({
       where: { id: formData.subContractorId },
     });
@@ -87,12 +96,20 @@ export async function recordRetentionWithholding(formData: {
   ipcRef?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to record retention withholding." };
+    }
     const account = await prisma.subcontractorRetentionAccount.findUnique({
       where: { id: formData.accountId },
       include: { subContractor: true },
     });
     if (!account) return { success: false, error: "Retention account not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", account.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       const acc = await tx.subcontractorRetentionAccount.update({
@@ -140,7 +157,10 @@ export async function issueRetentionReleaseCertificate(formData: {
   remarks?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to issue retention release certificate." };
+    }
     const account = await prisma.subcontractorRetentionAccount.findUnique({
       where: { id: formData.retentionAccountId },
       include: { subContractor: true, project: true },
@@ -148,6 +168,11 @@ export async function issueRetentionReleaseCertificate(formData: {
 
     if (!account) {
       return { success: false, error: "Retention account not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", account.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     const currentBal = Number(account.currentBalance);
@@ -279,12 +304,20 @@ export async function registerBankGuarantee(formData: {
   notes?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to register bank guarantee." };
+    }
     const account = await prisma.subcontractorRetentionAccount.findUnique({
       where: { id: formData.retentionAccountId },
       include: { subContractor: true },
     });
     if (!account) return { success: false, error: "Retention account not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", account.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
 
     const bg = await prisma.$transaction(async (tx) => {
       const guarantee = await tx.retentionBankGuarantee.create({
@@ -343,7 +376,20 @@ export async function transitionDLPStatus(formData: {
   dlpEndDate?: Date;
 }) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to update DLP status." };
+    }
+    const account = await prisma.subcontractorRetentionAccount.findUnique({
+      where: { id: formData.accountId },
+    });
+    if (!account) return { success: false, error: "Retention account not found." };
+
+    const access = await requireProjectTaskAccess(perm.userId || "", account.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
+
     const updated = await prisma.subcontractorRetentionAccount.update({
       where: { id: formData.accountId },
       data: {
@@ -375,7 +421,10 @@ export async function transitionDLPStatus(formData: {
 
 export async function deleteRetentionAccount(id: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete retention account." };
+    }
     const account = await prisma.subcontractorRetentionAccount.findUnique({
       where: { id },
       include: {
@@ -386,6 +435,11 @@ export async function deleteRetentionAccount(id: string) {
 
     if (!account) {
       return { success: false, error: "Retention account not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", account.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     if (Number(account.totalWithheld) > 0 || account.releases.length > 0 || account.bankGuarantees.length > 0) {
@@ -420,7 +474,10 @@ export async function deleteRetentionAccount(id: string) {
 
 export async function deleteRetentionReleaseCertificate(id: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete release certificate." };
+    }
     const cert = await prisma.retentionReleaseCertificate.findUnique({
       where: { id },
       include: { retentionAccount: true },
@@ -428,6 +485,11 @@ export async function deleteRetentionReleaseCertificate(id: string) {
 
     if (!cert) {
       return { success: false, error: "Release certificate not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", cert.retentionAccount.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     await prisma.$transaction(async (tx) => {
@@ -475,13 +537,22 @@ export async function deleteRetentionReleaseCertificate(id: string) {
 
 export async function deleteRetentionBankGuarantee(id: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete bank guarantee." };
+    }
     const bg = await prisma.retentionBankGuarantee.findUnique({
       where: { id },
+      include: { retentionAccount: true },
     });
 
     if (!bg) {
       return { success: false, error: "Bank guarantee not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", bg.retentionAccount.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     await prisma.$transaction(async (tx) => {

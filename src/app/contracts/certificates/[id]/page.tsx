@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   CertificateViewClient,
@@ -37,6 +40,15 @@ export default async function CertificateDetailPage({
 
   if (!cert) {
     notFound();
+  }
+
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  if (userId && cert.subContractor?.projectId) {
+    const access = await checkUserProjectAccess(userId, cert.subContractor.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      redirect(`/unauthorized?from=/contracts/certificates/${id}&module=SUBCONTRACTORS`);
+    }
   }
 
   const isIpc006 =
