@@ -33,7 +33,9 @@ import {
   ProjectStatusButton,
   DeleteProjectButton,
   AssignProjectUserModal,
+  ProjectTeamRosterModal,
 } from "../ProjectModals";
+import { PROJECT_ROLES, TASK_PERMISSION_DEFS } from "@/lib/projectAccess";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   calculateLaborAmount,
@@ -56,6 +58,24 @@ export default async function ProjectDetailsPage({
       include: {
         manager: {
           select: { id: true, firstName: true, lastName: true },
+        },
+        userAssignments: {
+          where: { isActive: true },
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                username: true,
+                email: true,
+                phoneNumber: true,
+                jobTitle: true,
+                role: { select: { name: true } },
+              },
+            },
+          },
+          orderBy: [{ isPrimary: "desc" }, { assignedAt: "asc" }],
         },
         phases: {
           orderBy: { wbsCode: "asc" },
@@ -338,6 +358,23 @@ export default async function ProjectDetailsPage({
                   projectName={project.name}
                   currentManagerId={project.managerId}
                   managers={managers.map((m: any) => ({
+                    id: m.id,
+                    firstName: m.firstName,
+                    lastName: m.lastName,
+                    email: m.email,
+                    jobTitle: m.jobTitle,
+                    roleName: m.role?.name,
+                  }))}
+                />
+              </div>
+              <span>•</span>
+              <div className="flex items-center gap-1.5">
+                <ProjectTeamRosterModal
+                  projectId={project.id}
+                  projectCode={project.code}
+                  projectName={project.name}
+                  assignments={project.userAssignments as any}
+                  allUsers={managers.map((m: any) => ({
                     id: m.id,
                     firstName: m.firstName,
                     lastName: m.lastName,
@@ -1103,6 +1140,94 @@ export default async function ProjectDetailsPage({
 
         {/* Right 1 Col: Quality & Field Inspection Activity */}
         <div className="space-y-6">
+          {/* Assigned Project Team & Task Authorization Roster */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs p-6">
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Users className="w-5 h-5 text-blue-600" />
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                  Assigned Project Team
+                </h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                  {project.userAssignments.length} Staff
+                </span>
+              </div>
+              <ProjectTeamRosterModal
+                projectId={project.id}
+                projectCode={project.code}
+                projectName={project.name}
+                assignments={project.userAssignments as any}
+                allUsers={managers.map((m: any) => ({
+                  id: m.id,
+                  firstName: m.firstName,
+                  lastName: m.lastName,
+                  email: m.email,
+                  jobTitle: m.jobTitle,
+                  roleName: m.role?.name,
+                }))}
+              />
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {project.userAssignments.map((assignment) => {
+                const roleDef = PROJECT_ROLES.find((r) => r.value === assignment.projectRole);
+                const roleName = roleDef?.label || assignment.projectRole.replace(/_/g, " ");
+
+                return (
+                  <div
+                    key={assignment.id}
+                    className="p-3 bg-gray-50 dark:bg-slate-850 rounded-xl border border-gray-100 dark:border-slate-800 text-xs space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-[11px] shrink-0">
+                          {assignment.user.firstName.charAt(0)}
+                          {assignment.user.lastName.charAt(0)}
+                        </div>
+                        <div>
+                          <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                            <span>{assignment.user.firstName} {assignment.user.lastName}</span>
+                            {assignment.isPrimary && (
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                Primary Lead
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
+                            {roleName}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Task Clearance Badges */}
+                    <div className="flex flex-wrap gap-1 pt-1.5 border-t border-gray-200/50 dark:border-slate-800">
+                      {TASK_PERMISSION_DEFS.map((t) => {
+                        const hasAccess = Boolean(assignment[t.field]);
+                        if (!hasAccess) return null;
+                        return (
+                          <span
+                            key={t.key}
+                            className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/40"
+                            title={t.description}
+                          >
+                            {t.label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {project.userAssignments.length === 0 && (
+                <div className="p-6 text-center text-gray-400 text-xs">
+                  No personnel assigned to this project yet. Use &quot;Manage Team &amp; Task Roles&quot; to assign staff.
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* Recent Site Reports */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs p-6">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">

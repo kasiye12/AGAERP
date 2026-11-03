@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { RequisitionsClientView } from "./RequisitionsClientView";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +13,30 @@ interface PageProps {
 export default async function PurchaseRequisitionsPage({ searchParams }: PageProps) {
   const { mrId } = await searchParams;
 
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const prWhere =
+    accessibleProjectIds !== null
+      ? {
+          OR: [
+            { projectId: { in: accessibleProjectIds } },
+            { requestedById: userId },
+          ],
+        }
+      : {};
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
   const [prs, materials, projects, approvedMRs] = await Promise.all([
     prisma.purchaseRequisition.findMany({
+      where: prWhere,
       orderBy: { requisitionDate: "desc" },
       include: {
         items: {
@@ -34,6 +59,7 @@ export default async function PurchaseRequisitionsPage({ searchParams }: PagePro
       },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       orderBy: { name: "asc" },
       select: {
         id: true,

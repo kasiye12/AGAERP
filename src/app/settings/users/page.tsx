@@ -20,6 +20,20 @@ export default async function UsersSettingsPage() {
             status: true,
           },
         },
+        projectAssignments: {
+          include: {
+            project: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                status: true,
+                location: true,
+              },
+            },
+          },
+          orderBy: [{ isPrimary: "desc" }, { assignedAt: "asc" }],
+        },
       },
       orderBy: { createdAt: "asc" },
     }),

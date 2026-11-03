@@ -66,6 +66,7 @@ export function UserManagementClientView({
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [projectFilter, setProjectFilter] = useState("ALL");
 
   // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -83,6 +84,13 @@ export function UserManagementClientView({
   // Filtered users
   const filteredUsers = users.filter((u) => {
     const query = searchQuery.toLowerCase();
+    const userAssignments = u.projectAssignments || [];
+    const userManaged = u.projectsManaged || [];
+    const assignedProjectNames = [
+      ...userAssignments.map((a: any) => `${a.project?.code || ""} ${a.project?.name || ""}`),
+      ...userManaged.map((p: any) => `${p.code} ${p.name}`),
+    ].join(" ").toLowerCase();
+
     const matchesSearch =
       u.username.toLowerCase().includes(query) ||
       u.firstName.toLowerCase().includes(query) ||
@@ -90,7 +98,8 @@ export function UserManagementClientView({
       (u.email && u.email.toLowerCase().includes(query)) ||
       (u.jobTitle && u.jobTitle.toLowerCase().includes(query)) ||
       (u.staffId && u.staffId.toLowerCase().includes(query)) ||
-      (u.department && u.department.toLowerCase().includes(query));
+      (u.department && u.department.toLowerCase().includes(query)) ||
+      assignedProjectNames.includes(query);
 
     const matchesRole = roleFilter === "ALL" || u.roleId === roleFilter;
     const matchesDept =
@@ -100,7 +109,17 @@ export function UserManagementClientView({
       (statusFilter === "ACTIVE" && u.isActive) ||
       (statusFilter === "INACTIVE" && !u.isActive);
 
-    return matchesSearch && matchesRole && matchesDept && matchesStatus;
+    const allUserProjectIds = Array.from(
+      new Set([
+        ...userAssignments.map((a: any) => a.projectId || a.project?.id),
+        ...userManaged.map((p: any) => p.id),
+      ].filter(Boolean))
+    );
+
+    const matchesProject =
+      projectFilter === "ALL" || allUserProjectIds.includes(projectFilter);
+
+    return matchesSearch && matchesRole && matchesDept && matchesStatus && matchesProject;
   });
 
   // KPI Computations
@@ -376,7 +395,7 @@ export function UserManagementClientView({
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
             <input
@@ -413,6 +432,21 @@ export function UserManagementClientView({
               {ERP_DEPARTMENTS.map((dept) => (
                 <option key={dept} value={dept}>
                   {dept}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <select
+              value={projectFilter}
+              onChange={(e) => setProjectFilter(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden"
+            >
+              <option value="ALL">All Projects ({allProjects.length})</option>
+              {allProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.code} - {p.name.length > 20 ? p.name.slice(0, 20) + "..." : p.name}
                 </option>
               ))}
             </select>
@@ -559,28 +593,57 @@ export function UserManagementClientView({
 
                         {/* Assigned Projects */}
                         <td className="py-3.5 px-4">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAssignUser(u);
-                              setIsAssignProjectsOpen(true);
-                            }}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
-                              u.projectsManaged && u.projectsManaged.length > 0
-                                ? "bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-blue-100"
-                                : "bg-slate-50 dark:bg-slate-800/40 text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:bg-slate-100"
-                            }`}
-                            title="Click to view or edit projects assigned to this user"
-                          >
-                            <Briefcase className="w-3.5 h-3.5" />
-                            <span>
-                              {u.projectsManaged && u.projectsManaged.length > 0
-                                ? `${u.projectsManaged.length} Project${
-                                    u.projectsManaged.length > 1 ? "s" : ""
-                                  }`
-                                : "+ Assign"}
-                            </span>
-                          </button>
+                          {(() => {
+                            const assignments = u.projectAssignments || [];
+                            const managed = u.projectsManaged || [];
+                            const totalCount =
+                              assignments.length > 0 ? assignments.length : managed.length;
+
+                            return (
+                              <div className="space-y-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAssignUser(u);
+                                    setIsAssignProjectsOpen(true);
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-all shadow-2xs ${
+                                    totalCount > 0
+                                      ? "bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100"
+                                      : "bg-slate-50 dark:bg-slate-800/40 text-slate-500 border-dashed border-slate-300 dark:border-slate-700 hover:bg-slate-100"
+                                  }`}
+                                  title="Click to view or configure project assignments & task clearances"
+                                >
+                                  <Briefcase className="w-3.5 h-3.5" />
+                                  <span>
+                                    {totalCount > 0
+                                      ? `${totalCount} Project${totalCount > 1 ? "s" : ""}`
+                                      : "+ Assign"}
+                                  </span>
+                                </button>
+
+                                {assignments.length > 0 && (
+                                  <div className="flex flex-wrap gap-1 max-w-[220px]">
+                                    {assignments.slice(0, 3).map((a: any) => (
+                                      <span
+                                        key={a.id || a.projectId}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                                        title={`${a.project?.name || "Project"} (${a.projectRole})`}
+                                      >
+                                        <span>{a.project?.code || "PRJ"}</span>
+                                        {a.isPrimary && <span className="text-amber-500 font-bold">★</span>}
+                                      </span>
+                                    ))}
+                                    {assignments.length > 3 && (
+                                      <span className="text-[10px] text-slate-400 font-semibold self-center">
+                                        +{assignments.length - 3}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Actions */}
@@ -712,6 +775,25 @@ export function UserManagementClientView({
                             ? `ETB ${u.approvalLimit.toLocaleString()}`
                             : "Unlimited"}
                         </span>
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-slate-400">Assigned Sites:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAssignUser(u);
+                            setIsAssignProjectsOpen(true);
+                          }}
+                          className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Briefcase className="w-3 h-3" />
+                          <span>
+                            {(u.projectAssignments?.length || u.projectsManaged?.length || 0)} Project
+                            {(u.projectAssignments?.length || u.projectsManaged?.length || 0) !== 1
+                              ? "s"
+                              : ""}
+                          </span>
+                        </button>
                       </div>
                     </div>
                   </div>

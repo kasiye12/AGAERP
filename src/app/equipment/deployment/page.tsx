@@ -1,12 +1,37 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import DeploymentClientView, { SerializedDeployment } from "./DeploymentClientView";
 import { EquipmentShiftLogData } from "@/components/common/EquipmentShiftLogModal";
 
 export const dynamic = "force-dynamic";
 
 export default async function EquipmentDeploymentPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const projectFilter =
+    accessibleProjectIds !== null
+      ? { id: { in: accessibleProjectIds } }
+      : {};
+
+  const deploymentFilter =
+    accessibleProjectIds !== null
+      ? { projectId: { in: accessibleProjectIds } }
+      : {};
+
+  const shiftLogFilter =
+    accessibleProjectIds !== null
+      ? { projectId: { in: accessibleProjectIds } }
+      : {};
+
   const [deployments, availableEquipment, allEquipmentCount, projects, shiftLogs] = await Promise.all([
     prisma.equipmentDeployment.findMany({
+      where: deploymentFilter,
       orderBy: { deployDate: "desc" },
       include: {
         equipment: {
@@ -28,10 +53,12 @@ export default async function EquipmentDeploymentPage() {
     }),
     prisma.equipment.count(),
     prisma.project.findMany({
+      where: projectFilter,
       orderBy: { name: "asc" },
       select: { id: true, name: true, code: true, location: true },
     }),
     prisma.equipmentShiftLog.findMany({
+      where: shiftLogFilter,
       orderBy: { logDate: "desc" },
       include: {
         equipment: true,

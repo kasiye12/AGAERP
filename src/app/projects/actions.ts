@@ -360,6 +360,59 @@ export async function assignProjectUser(
       data: { managerId: userId },
     });
 
+    // Synchronize ProjectAssignment record
+    if (userId) {
+      await prisma.projectAssignment.updateMany({
+        where: { projectId, isPrimary: true },
+        data: { isPrimary: false },
+      });
+
+      await prisma.projectAssignment.upsert({
+        where: {
+          userId_projectId: {
+            userId,
+            projectId,
+          },
+        },
+        create: {
+          userId,
+          projectId,
+          projectRole: "PROJECT_MANAGER",
+          isPrimary: true,
+          isActive: true,
+          canMaterialRequests: true,
+          canMaterialTransfers: true,
+          canPurchaseRequests: true,
+          canEquipmentRequests: true,
+          canQualityReports: true,
+          canSiteDiary: true,
+          canMeasurements: true,
+          canSubcontractors: true,
+          canViewFinancials: true,
+          assignedBy: actorUsername,
+        },
+        update: {
+          projectRole: "PROJECT_MANAGER",
+          isPrimary: true,
+          isActive: true,
+          canMaterialRequests: true,
+          canMaterialTransfers: true,
+          canPurchaseRequests: true,
+          canEquipmentRequests: true,
+          canQualityReports: true,
+          canSiteDiary: true,
+          canMeasurements: true,
+          canSubcontractors: true,
+          canViewFinancials: true,
+        },
+      });
+    } else {
+      await prisma.projectAssignment.updateMany({
+        where: { projectId, isPrimary: true },
+        data: { isPrimary: false },
+      });
+    }
+
     await prisma.auditLog.create({
       data: {
         userId: actorId,
@@ -396,6 +449,183 @@ export async function assignProjectUser(
       success: false,
       message: error.message || "Failed to assign project user.",
     };
+  }
+}
+
+export async function assignProjectTeamMember(
+  projectId: string,
+  userId: string,
+  config: {
+    projectRole: string;
+    isPrimary?: boolean;
+    canMaterialRequests?: boolean;
+    canMaterialTransfers?: boolean;
+    canPurchaseRequests?: boolean;
+    canEquipmentRequests?: boolean;
+    canQualityReports?: boolean;
+    canSiteDiary?: boolean;
+    canMeasurements?: boolean;
+    canSubcontractors?: boolean;
+    canViewFinancials?: boolean;
+  }
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    if (!projectId || !userId) {
+      return { success: false, message: "Project ID and User ID are required." };
+    }
+
+    let actorUsername = "System";
+    let actorId: string | null = null;
+    try {
+      const session = await getServerSession(authOptions);
+      if (session?.user) {
+        actorId = (session.user as any).id;
+        actorUsername = (session.user as any).username || session.user.name;
+        const permCheck = await requireProjectPermission(actorId, "PMO_ASSIGN_PROJECT");
+        if (!permCheck.allowed) {
+          return { success: false, message: permCheck.message || "Permission Denied." };
+        }
+      }
+    } catch {}
+
+    const [project, user] = await Promise.all([
+      prisma.project.findUnique({ where: { id: projectId } }),
+      prisma.user.findUnique({ where: { id: userId } }),
+    ]);
+
+    if (!project || !user) {
+      return { success: false, message: "Project or User not found." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (config.isPrimary) {
+        await tx.projectAssignment.updateMany({
+          where: { projectId, isPrimary: true },
+          data: { isPrimary: false },
+        });
+        await tx.project.update({
+          where: { id: projectId },
+          data: { managerId: userId },
+        });
+      }
+
+      await tx.projectAssignment.upsert({
+        where: {
+          userId_projectId: {
+            userId,
+            projectId,
+          },
+        },
+        create: {
+          userId,
+          projectId,
+          projectRole: config.projectRole || "PROJECT_COORDINATOR",
+          isPrimary: Boolean(config.isPrimary),
+          isActive: true,
+          canMaterialRequests: Boolean(config.canMaterialRequests),
+          canMaterialTransfers: Boolean(config.canMaterialTransfers),
+          canPurchaseRequests: Boolean(config.canPurchaseRequests),
+          canEquipmentRequests: Boolean(config.canEquipmentRequests),
+          canQualityReports: Boolean(config.canQualityReports),
+          canSiteDiary: Boolean(config.canSiteDiary),
+          canMeasurements: Boolean(config.canMeasurements),
+          canSubcontractors: Boolean(config.canSubcontractors),
+          canViewFinancials: Boolean(config.canViewFinancials),
+          assignedBy: actorUsername,
+        },
+        update: {
+          projectRole: config.projectRole || "PROJECT_COORDINATOR",
+          isPrimary: Boolean(config.isPrimary),
+          isActive: true,
+          canMaterialRequests: Boolean(config.canMaterialRequests),
+          canMaterialTransfers: Boolean(config.canMaterialTransfers),
+          canPurchaseRequests: Boolean(config.canPurchaseRequests),
+          canEquipmentRequests: Boolean(config.canEquipmentRequests),
+          canQualityReports: Boolean(config.canQualityReports),
+          canSiteDiary: Boolean(config.canSiteDiary),
+          canMeasurements: Boolean(config.canMeasurements),
+          canSubcontractors: Boolean(config.canSubcontractors),
+          canViewFinancials: Boolean(config.canViewFinancials),
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: actorId,
+          action: "ASSIGN_PROJECT_TEAM_MEMBER",
+          entity: "ProjectAssignment",
+          entityId: `${userId}:${projectId}`,
+          changes: {
+            projectCode: project.code,
+            userName: `${user.firstName} ${user.lastName}`,
+            role: config.projectRole,
+            isPrimary: config.isPrimary,
+            assignedBy: actorUsername,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/projects");
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/settings/users");
+    return { success: true, message: `${user.firstName} ${user.lastName} successfully assigned to ${project.name}.` };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to assign team member." };
+  }
+}
+
+export async function removeProjectTeamMember(
+  projectId: string,
+  userId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    if (!projectId || !userId) {
+      return { success: false, message: "Project ID and User ID are required." };
+    }
+
+    const assignment = await prisma.projectAssignment.findUnique({
+      where: {
+        userId_projectId: { userId, projectId },
+      },
+      include: { project: true, user: true },
+    });
+
+    if (!assignment) {
+      return { success: false, message: "Assignment record not found." };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.projectAssignment.delete({
+        where: { id: assignment.id },
+      });
+
+      if (assignment.isPrimary) {
+        await tx.project.update({
+          where: { id: projectId },
+          data: { managerId: null },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          action: "REMOVE_PROJECT_TEAM_MEMBER",
+          entity: "ProjectAssignment",
+          entityId: assignment.id,
+          changes: {
+            projectCode: assignment.project.code,
+            userName: `${assignment.user.firstName} ${assignment.user.lastName}`,
+          },
+        },
+      });
+    });
+
+    revalidatePath("/projects");
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/settings/users");
+    return { success: true, message: "Assignment successfully removed." };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to remove assignment." };
   }
 }
 

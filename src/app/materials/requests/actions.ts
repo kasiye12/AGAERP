@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   SubmitMaterialRequestSchema,
@@ -43,6 +44,23 @@ export async function submitMultiItemRequest(formData: FormData): Promise<{ succ
       purposeDescription,
       items,
     } = validation.data;
+
+    // Enforce project-specific task permission check
+    if (projectId && projectId !== "NONE") {
+      const accessCheck = await requireProjectTaskAccess(
+        requestorId,
+        projectId,
+        "MATERIAL_REQUESTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          message:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to create Material Requests for this project.",
+        };
+      }
+    }
 
     const prefix = requestType === "MR_EQ" ? "MREQ" : "REQ";
     const requestNo = `${prefix}-${Date.now().toString().slice(-6)}`;

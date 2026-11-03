@@ -9,7 +9,10 @@ import {
   updateProjectStatus,
   deleteProject,
   assignProjectUser,
+  assignProjectTeamMember,
+  removeProjectTeamMember,
 } from "./actions";
+import { PROJECT_ROLES, TASK_PERMISSION_DEFS } from "@/lib/projectAccess";
 import {
   Plus,
   Briefcase,
@@ -28,6 +31,10 @@ import {
   PauseCircle,
   UserCheck,
   Search,
+  Star,
+  Users,
+  Check,
+  ShieldCheck,
 } from "lucide-react";
 
 interface ManagerSummary {
@@ -1036,6 +1043,539 @@ export function AssignProjectUserModal({
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export interface ProjectTeamAssignmentItem {
+  id: string;
+  userId: string;
+  projectRole: string;
+  isPrimary: boolean;
+  canMaterialRequests: boolean;
+  canMaterialTransfers: boolean;
+  canPurchaseRequests: boolean;
+  canEquipmentRequests: boolean;
+  canQualityReports: boolean;
+  canSiteDiary: boolean;
+  canMeasurements: boolean;
+  canSubcontractors: boolean;
+  canViewFinancials: boolean;
+  user: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    username?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    jobTitle?: string | null;
+    role?: { name: string } | null;
+  };
+}
+
+export function ProjectTeamRosterModal({
+  projectId,
+  projectCode,
+  projectName,
+  assignments,
+  allUsers,
+}: {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  assignments: ProjectTeamAssignmentItem[];
+  allUsers: Array<{
+    id: string;
+    firstName: string;
+    lastName: string;
+    email?: string | null;
+    jobTitle?: string | null;
+    roleName?: string | null;
+  }>;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"roster" | "assign">("roster");
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const router = useRouter();
+
+  // Form state for adding/editing a team member
+  const [selectedUserId, setSelectedUserId] = useState<string>("");
+  const [selectedRole, setSelectedRole] = useState<string>("OFFICE_ENGINEER");
+  const [isPrimary, setIsPrimary] = useState<boolean>(false);
+  const [tasks, setTasks] = useState({
+    canMaterialRequests: true,
+    canMaterialTransfers: false,
+    canPurchaseRequests: true,
+    canEquipmentRequests: false,
+    canQualityReports: false,
+    canSiteDiary: false,
+    canMeasurements: false,
+    canSubcontractors: false,
+    canViewFinancials: false,
+  });
+
+  const handleApplyPreset = (preset: "coordinator" | "engineer" | "storekeeper" | "procurement" | "full") => {
+    switch (preset) {
+      case "coordinator":
+        setSelectedRole("OFFICE_ENGINEER");
+        setTasks({
+          canMaterialRequests: true,
+          canMaterialTransfers: true,
+          canPurchaseRequests: true,
+          canEquipmentRequests: true,
+          canQualityReports: true,
+          canSiteDiary: true,
+          canMeasurements: true,
+          canSubcontractors: true,
+          canViewFinancials: true,
+        });
+        break;
+      case "engineer":
+        setSelectedRole("SITE_ENGINEER");
+        setTasks({
+          canMaterialRequests: true,
+          canMaterialTransfers: false,
+          canPurchaseRequests: false,
+          canEquipmentRequests: true,
+          canQualityReports: true,
+          canSiteDiary: true,
+          canMeasurements: true,
+          canSubcontractors: true,
+          canViewFinancials: false,
+        });
+        break;
+      case "storekeeper":
+        setSelectedRole("STOREKEEPER");
+        setTasks({
+          canMaterialRequests: true,
+          canMaterialTransfers: true,
+          canPurchaseRequests: false,
+          canEquipmentRequests: false,
+          canQualityReports: false,
+          canSiteDiary: false,
+          canMeasurements: false,
+          canSubcontractors: false,
+          canViewFinancials: false,
+        });
+        break;
+      case "procurement":
+        setSelectedRole("PROCUREMENT_OFFICER");
+        setTasks({
+          canMaterialRequests: false,
+          canMaterialTransfers: false,
+          canPurchaseRequests: true,
+          canEquipmentRequests: false,
+          canQualityReports: false,
+          canSiteDiary: false,
+          canMeasurements: false,
+          canSubcontractors: false,
+          canViewFinancials: true,
+        });
+        break;
+      case "full":
+        setSelectedRole("PROJECT_MANAGER");
+        setTasks({
+          canMaterialRequests: true,
+          canMaterialTransfers: true,
+          canPurchaseRequests: true,
+          canEquipmentRequests: true,
+          canQualityReports: true,
+          canSiteDiary: true,
+          canMeasurements: true,
+          canSubcontractors: true,
+          canViewFinancials: true,
+        });
+        break;
+    }
+  };
+
+  const handleSaveMember = () => {
+    if (!selectedUserId) {
+      setError("Please select a staff member to assign.");
+      return;
+    }
+    setError(null);
+    setSuccessMsg(null);
+
+    startTransition(async () => {
+      const res = await assignProjectTeamMember(projectId, selectedUserId, {
+        projectRole: selectedRole,
+        isPrimary,
+        ...tasks,
+      });
+
+      if (res.success) {
+        setSuccessMsg(res.message || "Team member assignment saved successfully.");
+        setSelectedUserId("");
+        setActiveTab("roster");
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to assign team member.");
+      }
+    });
+  };
+
+  const handleRemoveMember = (userId: string, name: string) => {
+    if (!confirm(`Are you sure you want to remove ${name} from ${projectCode}?`)) return;
+    setError(null);
+    setSuccessMsg(null);
+
+    startTransition(async () => {
+      const res = await removeProjectTeamMember(projectId, userId);
+      if (res.success) {
+        setSuccessMsg(res.message || "Team member assignment removed.");
+        router.refresh();
+      } else {
+        setError(res.message || "Failed to remove assignment.");
+      }
+    });
+  };
+
+  const roleLabel = (val: string) => {
+    return PROJECT_ROLES.find((r) => r.value === val)?.label || val.replace(/_/g, " ");
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setIsOpen(true);
+          setError(null);
+          setSuccessMsg(null);
+        }}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-all cursor-pointer shadow-2xs"
+      >
+        <Users className="w-3.5 h-3.5" />
+        <span>Manage Team &amp; Task Roles</span>
+        <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-blue-200 dark:bg-blue-900 text-blue-900 dark:text-blue-100 font-mono">
+          {assignments.length}
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            {/* Header */}
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-850">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-600 text-white shadow-xs">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Project Personnel &amp; Operational Roles
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {projectCode} — {projectName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex border-b border-slate-200 dark:border-slate-800 px-5 pt-3 gap-4 bg-slate-50/30 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setActiveTab("roster")}
+                className={`pb-2.5 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
+                  activeTab === "roster"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Assigned Staff Roster ({assignments.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("assign")}
+                className={`pb-2.5 text-xs font-bold transition-all border-b-2 flex items-center gap-2 ${
+                  activeTab === "assign"
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Assign Staff Member &amp; Permissions</span>
+              </button>
+            </div>
+
+            {/* Alerts */}
+            {error && (
+              <div className="mx-5 mt-4 p-3 bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+            {successMsg && (
+              <div className="mx-5 mt-4 p-3 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            {/* Modal Body */}
+            <div className="p-5 overflow-y-auto flex-1 space-y-4">
+              {activeTab === "roster" ? (
+                <div className="space-y-3">
+                  {assignments.length === 0 ? (
+                    <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 text-xs">
+                      No staff members assigned to this project yet. Click &quot;Assign Staff Member&quot; to assign Head Office coordinators or site engineers.
+                    </div>
+                  ) : (
+                    assignments.map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 space-y-3"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                              {item.user.firstName.charAt(0)}
+                              {item.user.lastName.charAt(0)}
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <span>{item.user.firstName} {item.user.lastName}</span>
+                                {item.isPrimary && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                    <Star className="w-2.5 h-2.5 fill-current" /> Primary Lead
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                                <span className="font-medium text-blue-600 dark:text-blue-400">
+                                  {roleLabel(item.projectRole)}
+                                </span>
+                                {item.user.email && (
+                                  <>
+                                    <span>•</span>
+                                    <span>{item.user.email}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMember(item.userId, `${item.user.firstName} ${item.user.lastName}`)}
+                            disabled={isPending}
+                            className="self-end sm:self-center p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors text-xs flex items-center gap-1 font-semibold"
+                            title="Remove assignment from this project"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Remove</span>
+                          </button>
+                        </div>
+
+                        {/* Task badges */}
+                        <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/60 flex flex-wrap gap-1.5">
+                          {TASK_PERMISSION_DEFS.map((t) => {
+                            const hasTask = Boolean(item[t.field]);
+                            return (
+                              <span
+                                key={t.key}
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold flex items-center gap-1 ${
+                                  hasTask
+                                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50"
+                                    : "bg-slate-100 text-slate-400 border border-transparent dark:bg-slate-800 dark:text-slate-500 line-through opacity-60"
+                                }`}
+                              >
+                                {hasTask && <Check className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400" />}
+                                <span>{t.label}</span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : (
+                /* Assign New Member Form */
+                <div className="space-y-4">
+                  {/* Select User */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      Select Staff Member *
+                    </label>
+                    <select
+                      value={selectedUserId}
+                      onChange={(e) => setSelectedUserId(e.target.value)}
+                      className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">-- Choose Employee --</option>
+                      {allUsers.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.firstName} {u.lastName} ({u.jobTitle || u.roleName || "Staff"}) — {u.email}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Select Role */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Project Role / Duty
+                      </label>
+                      <select
+                        value={selectedRole}
+                        onChange={(e) => setSelectedRole(e.target.value)}
+                        className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                      >
+                        {PROJECT_ROLES.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex items-center pt-6">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={isPrimary}
+                          onChange={(e) => setIsPrimary(e.target.checked)}
+                          className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                        />
+                        <span>Designate as Primary Project Lead / PM</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Role Presets */}
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                      Quick Operational Responsibility Presets
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPreset("coordinator")}
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900"
+                      >
+                        Head Office Coordinator
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPreset("engineer")}
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-900"
+                      >
+                        Site Resident Engineer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPreset("storekeeper")}
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900"
+                      >
+                        Storekeeper &amp; Materials
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPreset("procurement")}
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900"
+                      >
+                        Procurement Officer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPreset("full")}
+                        className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-900"
+                      >
+                        Full Project Manager
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Task Permissions Grid */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                      Granular Operational Task Responsibilities
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                      {TASK_PERMISSION_DEFS.map((t) => {
+                        const checked = Boolean(tasks[t.field]);
+                        return (
+                          <label
+                            key={t.key}
+                            className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                              checked
+                                ? "bg-blue-50/60 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900/60"
+                                : "bg-slate-50/40 dark:bg-slate-800/30 border-slate-200 dark:border-slate-800"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setTasks((prev) => ({
+                                  ...prev,
+                                  [t.field]: e.target.checked,
+                                }))
+                              }
+                              className="mt-0.5 w-4 h-4 text-blue-600 rounded focus:ring-blue-500 shrink-0"
+                            />
+                            <div>
+                              <div className="font-bold text-slate-800 dark:text-slate-200">
+                                {t.label}
+                              </div>
+                              <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                                {t.description}
+                              </div>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("roster")}
+                      className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    >
+                      Back to Roster
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveMember}
+                      disabled={isPending}
+                      className="px-5 py-2 text-xs font-bold rounded-xl text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {isPending ? (
+                        <>
+                          <Clock className="w-3.5 h-3.5 animate-spin" />
+                          <span>Saving...</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Assign Staff Member</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

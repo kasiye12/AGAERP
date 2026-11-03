@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireProjectPermission } from "@/lib/permissions";
+import { ProjectAssignmentConfig } from "@/lib/projectAccess";
 import bcrypt from "bcryptjs";
 
 export async function createERPUser(formData: FormData) {
@@ -333,9 +334,63 @@ export async function deleteERPUser(userId: string) {
   }
 }
 
-export async function assignUserProjects(
+/**
+ * Retrieves the user's current project assignment configurations with granular task flags.
+ */
+export async function getUserProjectAssignmentConfigs(userId: string) {
+  try {
+    if (!userId) return { success: false, error: "User ID is required." };
+
+    const assignments = await prisma.projectAssignment.findMany({
+      where: { userId },
+      include: {
+        project: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            status: true,
+            location: true,
+          },
+        },
+      },
+      orderBy: [{ isPrimary: "desc" }, { assignedAt: "asc" }],
+    });
+
+    return {
+      success: true,
+      assignments: assignments.map((a) => ({
+        id: a.id,
+        projectId: a.projectId,
+        projectCode: a.project.code,
+        projectName: a.project.name,
+        projectStatus: a.project.status,
+        projectLocation: a.project.location,
+        projectRole: a.projectRole,
+        isPrimary: a.isPrimary,
+        canMaterialRequests: a.canMaterialRequests,
+        canMaterialTransfers: a.canMaterialTransfers,
+        canPurchaseRequests: a.canPurchaseRequests,
+        canEquipmentRequests: a.canEquipmentRequests,
+        canQualityReports: a.canQualityReports,
+        canSiteDiary: a.canSiteDiary,
+        canMeasurements: a.canMeasurements,
+        canSubcontractors: a.canSubcontractors,
+        canViewFinancials: a.canViewFinancials,
+      })),
+    };
+  } catch (error: any) {
+    console.error("getUserProjectAssignmentConfigs error:", error);
+    return { success: false, error: error.message || "Failed to load project assignments." };
+  }
+}
+
+/**
+ * Assigns one or multiple projects to a user with project-specific roles and task permissions.
+ */
+export async function assignUserProjectsWithPermissions(
   userId: string,
-  projectIds: string[]
+  assignments: ProjectAssignmentConfig[]
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
     if (!userId) {
@@ -370,56 +425,193 @@ export async function assignUserProjects(
       return { success: false, error: "User not found." };
     }
 
-    // Unassign projects currently managed by this user that are not in projectIds
-    await prisma.project.updateMany({
-      where: {
-        managerId: userId,
-        id: { notIn: projectIds },
-      },
-      data: {
-        managerId: null,
-      },
-    });
+    const targetProjectIds = assignments.map((a) => a.projectId);
 
-    // Assign projects in projectIds to this user
-    if (projectIds.length > 0) {
-      await prisma.project.updateMany({
+    // Run atomically in a transaction
+    await prisma.$transaction(async (tx) => {
+      // 1. Remove assignments that were unselected
+      await tx.projectAssignment.deleteMany({
         where: {
-          id: { in: projectIds },
-        },
-        data: {
-          managerId: userId,
+          userId,
+          projectId: { notIn: targetProjectIds },
         },
       });
+
+      // 2. Unassign managerId on projects previously managed by this user that are not in target
+      await tx.project.updateMany({
+        where: {
+          managerId: userId,
+          id: { notIn: targetProjectIds },
+        },
+        data: {
+          managerId: null,
+        },
+      });
+
+      // 3. Upsert each project assignment with its specific role and task permissions
+      for (const a of assignments) {
+        await tx.projectAssignment.upsert({
+          where: {
+            userId_projectId: {
+              userId,
+              projectId: a.projectId,
+            },
+          },
+          update: {
+            projectRole: a.projectRole || "PROJECT_COORDINATOR",
+            isPrimary: Boolean(a.isPrimary),
+            canMaterialRequests: a.canMaterialRequests !== false,
+            canMaterialTransfers: Boolean(a.canMaterialTransfers),
+            canPurchaseRequests: a.canPurchaseRequests !== false,
+            canEquipmentRequests: Boolean(a.canEquipmentRequests),
+            canQualityReports: Boolean(a.canQualityReports),
+            canSiteDiary: Boolean(a.canSiteDiary),
+            canMeasurements: Boolean(a.canMeasurements),
+            canSubcontractors: Boolean(a.canSubcontractors),
+            canViewFinancials: Boolean(a.canViewFinancials),
+            isActive: true,
+            assignedBy: actorUsername,
+          },
+          create: {
+            userId,
+            projectId: a.projectId,
+            projectRole: a.projectRole || "PROJECT_COORDINATOR",
+            isPrimary: Boolean(a.isPrimary),
+            canMaterialRequests: a.canMaterialRequests !== false,
+            canMaterialTransfers: Boolean(a.canMaterialTransfers),
+            canPurchaseRequests: a.canPurchaseRequests !== false,
+            canEquipmentRequests: Boolean(a.canEquipmentRequests),
+            canQualityReports: Boolean(a.canQualityReports),
+            canSiteDiary: Boolean(a.canSiteDiary),
+            canMeasurements: Boolean(a.canMeasurements),
+            canSubcontractors: Boolean(a.canSubcontractors),
+            canViewFinancials: Boolean(a.canViewFinancials),
+            isActive: true,
+            assignedBy: actorUsername,
+          },
+        });
+
+        // If assignment role is PROJECT_MANAGER and isPrimary, update project managerId
+        if (a.isPrimary && a.projectRole === "PROJECT_MANAGER") {
+          await tx.project.update({
+            where: { id: a.projectId },
+            data: { managerId: userId },
+          });
+        }
+      }
+
+      // Record detailed audit log
+      await tx.auditLog.create({
+        data: {
+          userId: actorId,
+          action: "ASSIGN_USER_PROJECTS",
+          entity: "User",
+          entityId: userId,
+          changes: {
+            assignedBy: actorUsername,
+            userName: `${user.firstName} ${user.lastName}`,
+            assignedCount: assignments.length,
+            assignments: assignments.map((a) => ({
+              projectId: a.projectId,
+              projectRole: a.projectRole,
+              isPrimary: a.isPrimary,
+              tasks: {
+                mr: a.canMaterialRequests,
+                mt: a.canMaterialTransfers,
+                pr: a.canPurchaseRequests,
+                eq: a.canEquipmentRequests,
+                qa: a.canQualityReports,
+                diary: a.canSiteDiary,
+                measurements: a.canMeasurements,
+                subcontracts: a.canSubcontractors,
+                financials: a.canViewFinancials,
+              },
+            })),
+          },
+        },
+      });
+    });
+
+    revalidatePath("/settings/users");
+    revalidatePath("/projects");
+    revalidatePath("/materials/requests");
+    revalidatePath("/procurement/requisitions");
+
+    return {
+      success: true,
+      message: `Successfully configured ${assignments.length} project assignment(s) with specific operational permissions for ${user.firstName} ${user.lastName}.`,
+    };
+  } catch (error: any) {
+    console.error("assignUserProjectsWithPermissions error:", error);
+    return {
+      success: false,
+      error: error.message || "Failed to update user project assignments.",
+    };
+  }
+}
+
+/**
+ * Removes a single project assignment from a user.
+ */
+export async function removeProjectAssignment(
+  userId: string,
+  projectId: string
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  try {
+    if (!userId || !projectId) {
+      return { success: false, error: "User ID and Project ID are required." };
     }
+
+    await prisma.projectAssignment.deleteMany({
+      where: { userId, projectId },
+    });
+
+    // Also clear managerId if this user was the manager
+    await prisma.project.updateMany({
+      where: { id: projectId, managerId: userId },
+      data: { managerId: null },
+    });
 
     await prisma.auditLog.create({
       data: {
-        userId: actorId,
-        action: "ASSIGN_USER_PROJECTS",
+        action: "REMOVE_PROJECT_ASSIGNMENT",
         entity: "User",
         entityId: userId,
-        changes: {
-          assignedBy: actorUsername,
-          userName: `${user.firstName} ${user.lastName}`,
-          assignedProjectIds: projectIds,
-        },
+        changes: { projectId },
       },
     });
 
     revalidatePath("/settings/users");
     revalidatePath("/projects");
-
-    return {
-      success: true,
-      message: `Assigned ${projectIds.length} project(s) to ${user.firstName} ${user.lastName}.`,
-    };
+    return { success: true, message: "Project assignment removed successfully." };
   } catch (error: any) {
-    console.error("assignUserProjects error:", error);
-    return {
-      success: false,
-      error: error.message || "Failed to update assigned projects.",
-    };
+    console.error("removeProjectAssignment error:", error);
+    return { success: false, error: error.message || "Failed to remove assignment." };
   }
+}
+
+/**
+ * Backward-compatible helper for assigning project IDs with default permissions.
+ */
+export async function assignUserProjects(
+  userId: string,
+  projectIds: string[]
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  const configs: ProjectAssignmentConfig[] = projectIds.map((projectId, idx) => ({
+    projectId,
+    projectRole: idx === 0 ? "PROJECT_COORDINATOR" : "OFFICE_ENGINEER",
+    isPrimary: idx === 0,
+    canMaterialRequests: true,
+    canMaterialTransfers: false,
+    canPurchaseRequests: true,
+    canEquipmentRequests: false,
+    canQualityReports: false,
+    canSiteDiary: true,
+    canMeasurements: true,
+    canSubcontractors: false,
+    canViewFinancials: true,
+  }));
+
+  return assignUserProjectsWithPermissions(userId, configs);
 }
 

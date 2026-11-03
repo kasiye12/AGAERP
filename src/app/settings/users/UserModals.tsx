@@ -20,13 +20,30 @@ import {
   UserCheck,
   FileText,
   BadgeCheck,
+  Package,
+  ArrowLeftRight,
+  ShoppingCart,
+  Truck,
+  Scale,
+  Users,
+  Check,
+  Plus,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  Sliders,
+  Star,
 } from "lucide-react";
 import {
   createERPUser,
   updateERPUser,
   resetERPUserPassword,
   assignUserProjects,
+  assignUserProjectsWithPermissions,
+  getUserProjectAssignmentConfigs,
 } from "./actions";
+import { PROJECT_ROLES, TASK_PERMISSION_DEFS, ProjectAssignmentConfig } from "@/lib/projectAccess";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 
 export const ERP_DEPARTMENTS = [
@@ -1100,8 +1117,28 @@ export function OfficialStaffAuthorizationCardModal({
 }
 
 // ========================================================
-// 6. ASSIGN USER PROJECTS MODAL
+// 6. ASSIGN USER PROJECTS MODAL (MULTI-PROJECT & TASK-BASED PERMISSIONS)
 // ========================================================
+interface AssignmentConfigItem {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  projectStatus: string;
+  projectLocation?: string;
+  projectRole: string;
+  isPrimary: boolean;
+  canMaterialRequests: boolean;
+  canMaterialTransfers: boolean;
+  canPurchaseRequests: boolean;
+  canEquipmentRequests: boolean;
+  canQualityReports: boolean;
+  canSiteDiary: boolean;
+  canMeasurements: boolean;
+  canSubcontractors: boolean;
+  canViewFinancials: boolean;
+  isExpanded: boolean;
+}
+
 export function AssignUserProjectsModal({
   isOpen,
   onClose,
@@ -1114,44 +1151,285 @@ export function AssignUserProjectsModal({
   allProjects: any[];
 }) {
   const router = useRouter();
-  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [assignments, setAssignments] = useState<AssignmentConfigItem[]>([]);
+  const [addSearchQuery, setAddSearchQuery] = useState("");
+  const [isAddingProject, setIsAddingProject] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Load existing assignments when modal opens
   useEffect(() => {
-    if (isOpen && user) {
-      setSelectedProjectIds(user.projectsManaged?.map((p: any) => p.id) || []);
-      setError(null);
-      setSearchQuery("");
+    if (!isOpen || !user) return;
+    setError(null);
+    setAddSearchQuery("");
+    setIsAddingProject(false);
+
+    let isMounted = true;
+    async function loadData() {
+      setFetching(true);
+      try {
+        const res = await getUserProjectAssignmentConfigs(user.id);
+        if (isMounted && res.success && res.assignments && res.assignments.length > 0) {
+          setAssignments(
+            res.assignments.map((a: any) => ({
+              projectId: a.projectId,
+              projectCode: a.projectCode,
+              projectName: a.projectName,
+              projectStatus: a.projectStatus,
+              projectLocation: a.projectLocation,
+              projectRole: a.projectRole || "PROJECT_COORDINATOR",
+              isPrimary: Boolean(a.isPrimary),
+              canMaterialRequests: a.canMaterialRequests !== false,
+              canMaterialTransfers: Boolean(a.canMaterialTransfers),
+              canPurchaseRequests: a.canPurchaseRequests !== false,
+              canEquipmentRequests: Boolean(a.canEquipmentRequests),
+              canQualityReports: Boolean(a.canQualityReports),
+              canSiteDiary: Boolean(a.canSiteDiary),
+              canMeasurements: Boolean(a.canMeasurements),
+              canSubcontractors: Boolean(a.canSubcontractors),
+              canViewFinancials: Boolean(a.canViewFinancials),
+              isExpanded: false,
+            }))
+          );
+        } else if (isMounted) {
+          // Fallback to user.projectAssignments or user.projectsManaged
+          const initial: AssignmentConfigItem[] = [];
+          if (user.projectAssignments && user.projectAssignments.length > 0) {
+            user.projectAssignments.forEach((pa: any) => {
+              initial.push({
+                projectId: pa.project?.id || pa.projectId,
+                projectCode: pa.project?.code || "PRJ",
+                projectName: pa.project?.name || "Project",
+                projectStatus: pa.project?.status || "ACTIVE",
+                projectLocation: pa.project?.location,
+                projectRole: pa.projectRole || "PROJECT_COORDINATOR",
+                isPrimary: Boolean(pa.isPrimary),
+                canMaterialRequests: pa.canMaterialRequests !== false,
+                canMaterialTransfers: Boolean(pa.canMaterialTransfers),
+                canPurchaseRequests: pa.canPurchaseRequests !== false,
+                canEquipmentRequests: Boolean(pa.canEquipmentRequests),
+                canQualityReports: Boolean(pa.canQualityReports),
+                canSiteDiary: Boolean(pa.canSiteDiary),
+                canMeasurements: Boolean(pa.canMeasurements),
+                canSubcontractors: Boolean(pa.canSubcontractors),
+                canViewFinancials: Boolean(pa.canViewFinancials),
+                isExpanded: false,
+              });
+            });
+          } else if (user.projectsManaged && user.projectsManaged.length > 0) {
+            user.projectsManaged.forEach((p: any, idx: number) => {
+              initial.push({
+                projectId: p.id,
+                projectCode: p.code,
+                projectName: p.name,
+                projectStatus: p.status,
+                projectLocation: p.location,
+                projectRole: idx === 0 ? "PROJECT_MANAGER" : "PROJECT_COORDINATOR",
+                isPrimary: idx === 0,
+                canMaterialRequests: true,
+                canMaterialTransfers: false,
+                canPurchaseRequests: true,
+                canEquipmentRequests: false,
+                canQualityReports: false,
+                canSiteDiary: true,
+                canMeasurements: true,
+                canSubcontractors: false,
+                canViewFinancials: true,
+                isExpanded: false,
+              });
+            });
+          }
+          setAssignments(initial);
+        }
+      } catch (err: any) {
+        console.error("Failed to load user project assignments:", err);
+      } finally {
+        if (isMounted) setFetching(false);
+      }
     }
+
+    loadData();
+    return () => {
+      isMounted = false;
+    };
   }, [isOpen, user]);
 
   if (!isOpen || !user) return null;
 
-  const filteredProjects = allProjects.filter((p) => {
-    const q = searchQuery.toLowerCase();
+  // Remaining projects available to assign
+  const assignedIds = new Set(assignments.map((a) => a.projectId));
+  const availableProjects = allProjects.filter((p) => {
+    if (assignedIds.has(p.id)) return false;
+    const q = addSearchQuery.toLowerCase();
     return (
       p.code.toLowerCase().includes(q) ||
       p.name.toLowerCase().includes(q) ||
-      (p.status && p.status.toLowerCase().includes(q))
+      (p.location && p.location.toLowerCase().includes(q))
     );
   });
 
-  const toggleProject = (projectId: string) => {
-    setSelectedProjectIds((prev) =>
-      prev.includes(projectId)
-        ? prev.filter((id) => id !== projectId)
-        : [...prev, projectId]
+  // Add project to user's portfolio
+  const handleAddProject = (project: any) => {
+    setAssignments((prev) => [
+      ...prev,
+      {
+        projectId: project.id,
+        projectCode: project.code,
+        projectName: project.name,
+        projectStatus: project.status,
+        projectLocation: project.location,
+        projectRole: prev.length === 0 ? "PROJECT_COORDINATOR" : "OFFICE_ENGINEER",
+        isPrimary: prev.length === 0,
+        canMaterialRequests: true,
+        canMaterialTransfers: false,
+        canPurchaseRequests: true,
+        canEquipmentRequests: false,
+        canQualityReports: false,
+        canSiteDiary: false,
+        canMeasurements: false,
+        canSubcontractors: false,
+        canViewFinancials: false,
+        isExpanded: true,
+      },
+    ]);
+    setIsAddingProject(false);
+    setAddSearchQuery("");
+  };
+
+  // Remove project from assignments
+  const handleRemoveProject = (projectId: string) => {
+    setAssignments((prev) => {
+      const next = prev.filter((a) => a.projectId !== projectId);
+      // If we removed the primary project, make the first remaining primary
+      if (next.length > 0 && !next.some((a) => a.isPrimary)) {
+        next[0].isPrimary = true;
+      }
+      return next;
+    });
+  };
+
+  // Toggle card expansion
+  const toggleExpand = (projectId: string) => {
+    setAssignments((prev) =>
+      prev.map((a) =>
+        a.projectId === projectId ? { ...a, isExpanded: !a.isExpanded } : a
+      )
     );
+  };
+
+  // Update specific property on an assignment
+  const updateAssignment = (projectId: string, patch: Partial<AssignmentConfigItem>) => {
+    setAssignments((prev) =>
+      prev.map((a) => {
+        if (a.projectId !== projectId) {
+          // If setting primary, ensure other assignments are not primary
+          if (patch.isPrimary) {
+            return { ...a, isPrimary: false };
+          }
+          return a;
+        }
+        return { ...a, ...patch };
+      })
+    );
+  };
+
+  // Apply quick role preset
+  const applyPreset = (
+    projectId: string,
+    preset: "COORDINATOR" | "SITE_ENG" | "STOREKEEPER" | "PROCUREMENT" | "MANAGER"
+  ) => {
+    if (preset === "COORDINATOR") {
+      updateAssignment(projectId, {
+        projectRole: "OFFICE_ENGINEER",
+        canMaterialRequests: true,
+        canMaterialTransfers: false,
+        canPurchaseRequests: true,
+        canEquipmentRequests: true,
+        canQualityReports: false,
+        canSiteDiary: true,
+        canMeasurements: true,
+        canSubcontractors: true,
+        canViewFinancials: true,
+      });
+    } else if (preset === "SITE_ENG") {
+      updateAssignment(projectId, {
+        projectRole: "SITE_ENGINEER",
+        canMaterialRequests: true,
+        canMaterialTransfers: false,
+        canPurchaseRequests: false,
+        canEquipmentRequests: true,
+        canQualityReports: true,
+        canSiteDiary: true,
+        canMeasurements: true,
+        canSubcontractors: true,
+        canViewFinancials: false,
+      });
+    } else if (preset === "STOREKEEPER") {
+      updateAssignment(projectId, {
+        projectRole: "STOREKEEPER",
+        canMaterialRequests: true,
+        canMaterialTransfers: true,
+        canPurchaseRequests: true,
+        canEquipmentRequests: false,
+        canQualityReports: false,
+        canSiteDiary: false,
+        canMeasurements: false,
+        canSubcontractors: false,
+        canViewFinancials: false,
+      });
+    } else if (preset === "PROCUREMENT") {
+      updateAssignment(projectId, {
+        projectRole: "PROCUREMENT_OFFICER",
+        canMaterialRequests: true,
+        canMaterialTransfers: false,
+        canPurchaseRequests: true,
+        canEquipmentRequests: false,
+        canQualityReports: false,
+        canSiteDiary: false,
+        canMeasurements: false,
+        canSubcontractors: false,
+        canViewFinancials: true,
+      });
+    } else if (preset === "MANAGER") {
+      updateAssignment(projectId, {
+        projectRole: "PROJECT_MANAGER",
+        canMaterialRequests: true,
+        canMaterialTransfers: true,
+        canPurchaseRequests: true,
+        canEquipmentRequests: true,
+        canQualityReports: true,
+        canSiteDiary: true,
+        canMeasurements: true,
+        canSubcontractors: true,
+        canViewFinancials: true,
+      });
+    }
   };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const res = await assignUserProjects(user.id, selectedProjectIds);
+
+    const configs: ProjectAssignmentConfig[] = assignments.map((a) => ({
+      projectId: a.projectId,
+      projectRole: a.projectRole,
+      isPrimary: a.isPrimary,
+      canMaterialRequests: a.canMaterialRequests,
+      canMaterialTransfers: a.canMaterialTransfers,
+      canPurchaseRequests: a.canPurchaseRequests,
+      canEquipmentRequests: a.canEquipmentRequests,
+      canQualityReports: a.canQualityReports,
+      canSiteDiary: a.canSiteDiary,
+      canMeasurements: a.canMeasurements,
+      canSubcontractors: a.canSubcontractors,
+      canViewFinancials: a.canViewFinancials,
+    }));
+
+    const res = await assignUserProjectsWithPermissions(user.id, configs);
     setLoading(false);
+
     if (!res.success) {
       setError(res.error || "Failed to update project assignments.");
     } else {
@@ -1161,18 +1439,23 @@ export function AssignUserProjectsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-3xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-white/10 rounded-xl backdrop-blur-xs">
+            <div className="p-2.5 bg-white/10 rounded-xl backdrop-blur-xs">
               <Briefcase className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Assigned Projects Portfolio</h2>
-              <p className="text-xs text-blue-100">
-                {user.firstName} {user.lastName} • @{user.username}
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold">User Project Assignments &amp; Operation Permissions</h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/20 text-white border border-white/30">
+                  Multi-Project Access
+                </span>
+              </div>
+              <p className="text-xs text-blue-100 mt-0.5">
+                {user.firstName} {user.lastName} • @{user.username} • {user.department || user.jobTitle || "Enterprise Staff"}
               </p>
             </div>
           </div>
@@ -1184,101 +1467,387 @@ export function AssignUserProjectsModal({
           </button>
         </div>
 
-        {/* Search & Info */}
-        <div className="p-6 border-b border-slate-100 dark:border-slate-800 space-y-3">
+        {/* Guidance Notice */}
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-xs space-y-2 shrink-0">
+          <div className="flex items-start gap-2.5 text-slate-700 dark:text-slate-300">
+            <Sliders className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              <strong>Enterprise Multi-Project Architecture:</strong> Assign one or multiple projects to this user (e.g. Head Office coordinators tracking Projects A, B, and C). Configure project-specific roles and task-based clearances (Material Requests, Transfers, Purchase Requests, Equipment) independently for each site.
+            </p>
+          </div>
+
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
-
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Select the construction projects managed or led by this user. Changes will update project leadership in the portfolio.
-          </p>
-
-          <input
-            type="text"
-            placeholder="Filter projects by code, name, or status..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
-          />
         </div>
 
-        {/* Form Body - Projects Checkboxes */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-2">
-          {filteredProjects.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">
-              No construction projects match your query.
+        {/* Modal Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          {fetching ? (
+            <div className="py-12 text-center text-xs text-slate-400">
+              Loading user project assignments...
             </div>
           ) : (
-            filteredProjects.map((p) => {
-              const isChecked = selectedProjectIds.includes(p.id);
-              const isManagedByOther =
-                p.managerId && p.managerId !== user.id;
+            <>
+              {/* Portfolio Header Row */}
+              <div className="flex items-center justify-between pb-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Assigned Portfolio ({assignments.length})
+                  </span>
+                  {assignments.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
+                      {assignments.length} Project{assignments.length > 1 ? "s" : ""} Selected
+                    </span>
+                  )}
+                </div>
 
-              return (
-                <div
-                  key={p.id}
-                  onClick={() => toggleProject(p.id)}
-                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                    isChecked
-                      ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800"
-                      : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0 pointer-events-none">
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      readOnly
-                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-900">
-                          {p.code}
-                        </span>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          {p.name}
-                        </span>
+                {!isAddingProject && (
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingProject(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 transition-colors shadow-2xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ Add Project to User</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Add Project Selector Dialog/Drawer */}
+              {isAddingProject && (
+                <div className="p-4 rounded-2xl border-2 border-dashed border-indigo-300 dark:border-indigo-800 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-3 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                      Select Project to Assign:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingProject(false)}
+                      className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      Close ✕
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder="Search by project code, name, or region..."
+                    value={addSearchQuery}
+                    onChange={(e) => setAddSearchQuery(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                    autoFocus
+                  />
+
+                  <div className="max-h-48 overflow-y-auto space-y-1.5 pt-1">
+                    {availableProjects.length === 0 ? (
+                      <div className="py-4 text-center text-xs text-slate-400 italic">
+                        No additional projects available to assign.
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-2">
-                        <span>Status: <strong className="text-slate-600 dark:text-slate-300">{p.status}</strong></span>
-                        {isManagedByOther && !isChecked && (
-                          <span className="text-amber-600 dark:text-amber-400">
-                            (Currently assigned to another manager)
+                    ) : (
+                      availableProjects.map((p) => (
+                        <div
+                          key={p.id}
+                          onClick={() => handleAddProject(p)}
+                          className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/40 cursor-pointer transition-colors"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-900 shrink-0">
+                              {p.code}
+                            </span>
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                              {p.name}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 shrink-0 ml-2">
+                            {p.location || "Ethiopia"} • {p.status}
                           </span>
-                        )}
-                      </div>
-                    </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
-              );
-            })
+              )}
+
+              {/* Assigned Projects List */}
+              {assignments.length === 0 ? (
+                <div className="py-12 text-center rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 p-6 space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 mx-auto flex items-center justify-center">
+                    <Briefcase className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    No Projects Assigned Yet
+                  </h3>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    This user does not currently have any assigned projects. Click below to assign one or multiple projects.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingProject(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-sm"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Assign First Project</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {assignments.map((a, index) => {
+                    const isExpanded = a.isExpanded;
+                    return (
+                      <div
+                        key={a.projectId}
+                        className={`rounded-2xl border transition-all ${
+                          a.isPrimary
+                            ? "border-indigo-300 dark:border-indigo-800 bg-white dark:bg-slate-900 shadow-sm"
+                            : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+                        }`}
+                      >
+                        {/* Card Header Bar */}
+                        <div className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                          <div
+                            onClick={() => toggleExpand(a.projectId)}
+                            className="flex items-center gap-3 min-w-0 cursor-pointer flex-1"
+                          >
+                            <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-md border border-indigo-200 dark:border-indigo-900 shrink-0">
+                              {a.projectCode}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {a.projectName}
+                                </span>
+                                {a.isPrimary && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 shrink-0">
+                                    <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                    <span>Primary Duty</span>
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                                <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                                  {PROJECT_ROLES.find((r) => r.value === a.projectRole)?.label || a.projectRole}
+                                </span>
+                                <span>•</span>
+                                <span>
+                                  {[
+                                    a.canMaterialRequests && "MR",
+                                    a.canMaterialTransfers && "MT",
+                                    a.canPurchaseRequests && "PR",
+                                    a.canEquipmentRequests && "EQ",
+                                    a.canSiteDiary && "Diary",
+                                    a.canMeasurements && "Take-Off",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ") || "View Access"}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Quick Controls */}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => toggleExpand(a.projectId)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                              title={isExpanded ? "Collapse permissions" : "Configure permissions"}
+                            >
+                              {isExpanded ? (
+                                <ChevronUp className="w-4 h-4" />
+                              ) : (
+                                <ChevronDown className="w-4 h-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveProject(a.projectId)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                              title="Unassign project"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Collapsible Details: Role & Task Permissions */}
+                        {isExpanded && (
+                          <div className="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-4 bg-slate-50/50 dark:bg-slate-950/30 rounded-b-2xl animate-in fade-in duration-100">
+                            {/* Role and Primary Flag */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-2">
+                              <div className="sm:col-span-2">
+                                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
+                                  Assigned Project Role &amp; Responsibility
+                                </label>
+                                <select
+                                  value={a.projectRole}
+                                  onChange={(e) =>
+                                    updateAssignment(a.projectId, {
+                                      projectRole: e.target.value,
+                                    })
+                                  }
+                                  className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                                >
+                                  {PROJECT_ROLES.map((r) => (
+                                    <option key={r.value} value={r.value}>
+                                      {r.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div>
+                                <label
+                                  onClick={() =>
+                                    updateAssignment(a.projectId, {
+                                      isPrimary: !a.isPrimary,
+                                    })
+                                  }
+                                  className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer text-xs font-semibold text-slate-800 dark:text-slate-200 select-none hover:bg-slate-50"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={a.isPrimary}
+                                    onChange={(e) =>
+                                      updateAssignment(a.projectId, {
+                                        isPrimary: e.target.checked,
+                                      })
+                                    }
+                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                  />
+                                  <span>Primary Project</span>
+                                </label>
+                              </div>
+                            </div>
+
+                            {/* Quick Presets Ribbon */}
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+                                Quick Operational Presets:
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => applyPreset(a.projectId, "COORDINATOR")}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50"
+                                >
+                                  Head Office Coordinator
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => applyPreset(a.projectId, "SITE_ENG")}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-50"
+                                >
+                                  Site Resident Engineer
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => applyPreset(a.projectId, "STOREKEEPER")}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50"
+                                >
+                                  Site Storekeeper
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => applyPreset(a.projectId, "PROCUREMENT")}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:bg-teal-50"
+                                >
+                                  Procurement Officer
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => applyPreset(a.projectId, "MANAGER")}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 hover:bg-purple-50"
+                                >
+                                  Full Project Manager
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Task-based Permissions Matrix */}
+                            <div className="space-y-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                                Operational Task Responsibilities &amp; Authorization:
+                              </span>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                {TASK_PERMISSION_DEFS.map((t) => {
+                                  const isChecked = Boolean(a[t.field]);
+                                  return (
+                                    <label
+                                      key={t.key}
+                                      onClick={() =>
+                                        updateAssignment(a.projectId, {
+                                          [t.field]: !isChecked,
+                                        } as any)
+                                      }
+                                      className={`p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all select-none ${
+                                        isChecked
+                                          ? "bg-white dark:bg-slate-900 border-indigo-300 dark:border-indigo-800 shadow-2xs"
+                                          : "bg-slate-50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-400 hover:bg-white"
+                                      }`}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={isChecked}
+                                        onChange={(e) =>
+                                          updateAssignment(a.projectId, {
+                                            [t.field]: e.target.checked,
+                                          } as any)
+                                        }
+                                        className="h-4 w-4 mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0"
+                                      />
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                            {t.label}
+                                          </span>
+                                        </div>
+                                        <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold block">
+                                          {t.amharicLabel}
+                                        </span>
+                                        <p className="text-[10px] text-slate-400 leading-tight line-clamp-1 mt-0.5">
+                                          {t.description}
+                                        </p>
+                                      </div>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
 
           {/* Sticky Actions */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500">
-              {selectedProjectIds.length} project(s) assigned
+              {assignments.length} project(s) assigned
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={loading}
-                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-5 py-2 text-xs font-bold rounded-xl text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-xs disabled:opacity-50"
+                className="px-5 py-2 text-xs font-bold rounded-xl text-white bg-indigo-600 hover:bg-indigo-700 transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
               >
-                {loading ? "Updating..." : "Save Assigned Projects"}
+                {loading ? "Saving Assignments..." : "Save Project Assignments & Permissions"}
               </button>
             </div>
           </div>

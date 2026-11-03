@@ -36,6 +36,7 @@ model User {
 
   // Relations to other modules
   projectsManaged    Project[]              @relation("ProjectManager")
+  projectAssignments ProjectAssignment[]
   requestsMade       MaterialRequest[]      @relation("Requestor")
   requestsApproved   MaterialRequest[]      @relation("Approver")
   uploadedDocuments  Document[]             @relation("DocumentUploader")
@@ -240,6 +241,44 @@ model Project {
   costCategories              CostCategory[]
   boqItems                    BoqItem[]
   actualCosts                 ActualCost[]
+  userAssignments             ProjectAssignment[]
+}
+
+model ProjectAssignment {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  // Project-specific role/designation
+  projectRole String @default("PROJECT_COORDINATOR")
+  // e.g. PROJECT_MANAGER, SITE_ENGINEER, OFFICE_ENGINEER, PROJECT_COORDINATOR, STOREKEEPER, PROCUREMENT_OFFICER, LOGISTICS_OFFICER, QUANTITY_SURVEYOR, SAFETY_OFFICER
+
+  // Task-based operational clearances & permissions
+  canMaterialRequests  Boolean @default(true)  // Material Requests (MR)
+  canMaterialTransfers Boolean @default(false) // Material Transfers (STV)
+  canPurchaseRequests  Boolean @default(true)  // Purchase Requests / Requisitions (PR)
+  canEquipmentRequests Boolean @default(false) // Equipment Requests & Deployment
+  canQualityReports    Boolean @default(false) // Quality & ASTM Lab Tests
+  canSiteDiary         Boolean @default(false) // Site Daily Diary
+  canMeasurements      Boolean @default(false) // Joint Measurements & Take-Off
+  canSubcontractors    Boolean @default(false) // Subcontractor supervision & IPCs
+  canViewFinancials    Boolean @default(false) // Project Budget, BOQ & Cost Breakdown
+
+  permissions Json? // Granular extensible permission tags
+
+  isPrimary  Boolean  @default(false) // Primary/lead assignment flag
+  isActive   Boolean  @default(true)
+  assignedAt DateTime @default(now())
+  assignedBy String?  // Admin actor who granted assignment
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, projectId])
+  @@index([userId])
+  @@index([projectId])
 }
 
 model ProjectPhase {

@@ -2,7 +2,10 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   DispatchEquipmentSchema,
@@ -28,6 +31,25 @@ export async function dispatchEquipmentToSite(formData: FormData): Promise<{ suc
     const { equipmentId, projectId, deployDate: deployDateStr, meterReading, rentalRate } = validation.data;
 
     const deployDate = new Date(deployDateStr);
+
+    // Enforce project-specific task permission check
+    const session = await getServerSession(authOptions);
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId && projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        actorId,
+        projectId,
+        "EQUIPMENT_REQUESTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          message:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to deploy equipment for this project.",
+        };
+      }
+    }
 
     // Check if equipment is currently in maintenance or deployed
     const equipment = await prisma.equipment.findUnique({ where: { id: equipmentId } });
@@ -106,6 +128,25 @@ export async function transferEquipmentSiteToSite(formData: FormData): Promise<{
 
     if (currentDep.projectId === targetProjectId) {
       return { success: false, message: "Target project cannot be the same as current project." };
+    }
+
+    // Enforce project-specific task permission check on destination site
+    const session = await getServerSession(authOptions);
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId && targetProjectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        actorId,
+        targetProjectId,
+        "EQUIPMENT_REQUESTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          message:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to deploy equipment to the destination project.",
+        };
+      }
     }
 
     const [updatedDep, newDep] = await prisma.$transaction([

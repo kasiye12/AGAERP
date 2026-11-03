@@ -2,13 +2,27 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { ArrowLeft, PackageCheck } from "lucide-react";
 import { MultiItemRequestForm } from "./MultiItemRequestForm";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewMaterialRequestPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "MATERIAL_REQUESTS")
+    : null;
+
+  const projectWhere =
+    accessibleProjectIds !== null
+      ? { status: "ACTIVE", id: { in: accessibleProjectIds } }
+      : { status: "ACTIVE" };
+
   const [projects, rawMaterials, equipmentList, vehicleList] = await Promise.all([
     prisma.project.findMany({
-      where: { status: "ACTIVE" },
+      where: projectWhere,
       orderBy: { name: "asc" },
       select: {
         id: true,

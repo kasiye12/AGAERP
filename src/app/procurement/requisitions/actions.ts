@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   validateInput,
@@ -64,6 +65,23 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
         return { success: false, message: "No registered user found to assign requestor." };
       }
       requestorId = defaultUser.id;
+    }
+
+    // Enforce project-specific task permission check
+    if (projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        requestorId,
+        projectId,
+        "PURCHASE_REQUESTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          message:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to create Purchase Requisitions for this project.",
+        };
+      }
     }
 
     const year = new Date().getFullYear();

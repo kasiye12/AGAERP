@@ -2,7 +2,10 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import { isUserUniversalAdmin } from "@/lib/projectAccess";
 import {
   validateFormData,
   ReceiveGoodsNoteSchema,
@@ -382,6 +385,27 @@ export async function transferStoreVoucher(formData: FormData): Promise<{
     const vResult = validateFormData(TransferStoreVoucherSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
+    }
+
+    const session = await getServerSession(authOptions);
+    const actorId = (session?.user as any)?.id || auth.userId;
+    if (actorId) {
+      const user = await prisma.user.findUnique({
+        where: { id: actorId },
+        include: {
+          role: true,
+          projectAssignments: {
+            where: { isActive: true, canMaterialTransfers: true },
+          },
+        },
+      });
+      if (user && !isUserUniversalAdmin(user) && user.projectAssignments.length === 0) {
+        return {
+          success: false,
+          message:
+            "Operation Restricted: You do not have 'Material Transfers' (Model 21 / STV) authorization on any of your assigned projects. Contact an administrator to configure your project responsibilities.",
+        };
+      }
     }
 
     const {
