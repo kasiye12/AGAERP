@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import {
   validateInput,
@@ -158,6 +159,13 @@ export async function createRentalAgreement(
     }
     const validated = validation.data;
 
+    if (validated.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", validated.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const agreementNo = await generateAgreementNo();
     const now = new Date();
     const ethDateStr = formatEthiopianDate(now, "short");
@@ -304,6 +312,13 @@ export async function issueEquipmentPaymentCertificate(
     }
     if (agreement.status === "TERMINATED" || agreement.status === "COMPLETED") {
       return { success: false, error: `Agreement is currently ${agreement.status}. Cannot issue certificates.` };
+    }
+
+    if (agreement.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", agreement.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     // 2. LOCKED CONTRACT HOURLY RATE FROM AGREEMENT (Tamper-Proof)
@@ -801,6 +816,13 @@ export async function deleteRentalAgreement(id: string) {
       return { success: false, message: "Rental agreement not found." };
     }
 
+    if (agreement.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", agreement.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     if (agreement._count.paymentCertificates > 0) {
       return {
         success: false,
@@ -846,6 +868,13 @@ export async function deleteEquipmentPaymentCertificate(id: string) {
     });
     if (!cert) {
       return { success: false, message: "Payment certificate not found." };
+    }
+
+    if (cert.agreement?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", cert.agreement.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     await prisma.$transaction(async (tx) => {

@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { ArrowLeft, Truck, MapPin, Gauge, ShieldCheck, CheckCircle2, Clock, Building } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -8,7 +11,14 @@ import { CompanyLogo } from "@/components/common/CompanyLogo";
 export const dynamic = "force-dynamic";
 
 export default async function OfficialDispatchPassReportPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "EQUIPMENT_REQUESTS")
+    : null;
+
   const deployments = await prisma.equipmentDeployment.findMany({
+    where: accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : undefined,
     orderBy: { deployDate: "desc" },
     include: {
       equipment: true,

@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import RentalAgreementsClientView from "./RentalAgreementsClientView";
 import {
   SerializedRentalAgreement,
@@ -10,8 +13,23 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function EquipmentRentalsPage() {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "EQUIPMENT_REQUESTS")
+    : null;
+
   const [agreements, certificates, projects, equipmentList] = await Promise.all([
     prisma.equipmentRentalAgreement.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: null },
+                { projectId: { in: accessibleProjectIds } },
+              ],
+            }
+          : undefined,
       orderBy: { createdAt: "desc" },
       include: {
         project: {
@@ -23,6 +41,17 @@ export default async function EquipmentRentalsPage() {
       },
     }),
     prisma.equipmentPaymentCertificate.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? {
+              agreement: {
+                OR: [
+                  { projectId: null },
+                  { projectId: { in: accessibleProjectIds } },
+                ],
+              },
+            }
+          : undefined,
       orderBy: { certificateDate: "desc" },
       include: {
         agreement: {
@@ -39,6 +68,10 @@ export default async function EquipmentRentalsPage() {
       },
     }),
     prisma.project.findMany({
+      where:
+        accessibleProjectIds !== null
+          ? { id: { in: accessibleProjectIds } }
+          : undefined,
       orderBy: { name: "asc" },
       select: { id: true, code: true, name: true, location: true },
     }),

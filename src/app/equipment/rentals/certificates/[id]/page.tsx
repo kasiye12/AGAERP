@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 import {
   ArrowLeft,
   CreditCard,
@@ -56,6 +59,15 @@ export default async function EquipmentPaymentCertificateDetailPage({
 
   if (!cert) {
     notFound();
+  }
+
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
+  if (userId && cert.agreement?.projectId) {
+    const hasAccess = await checkUserProjectAccess(userId, cert.agreement.projectId, "EQUIPMENT_REQUESTS");
+    if (!hasAccess) {
+      redirect("/unauthorized");
+    }
   }
 
   const agreement = cert.agreement;

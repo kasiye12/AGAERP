@@ -11,7 +11,7 @@ export default async function EquipmentDeploymentPage() {
   const session = await getServerSession(authOptions);
   const userId = (session?.user as any)?.id;
   const accessibleProjectIds = userId
-    ? await getUserAccessibleProjectIds(userId)
+    ? await getUserAccessibleProjectIds(userId, "EQUIPMENT_REQUESTS")
     : null;
 
   const projectFilter =

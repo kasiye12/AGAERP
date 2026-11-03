@@ -510,6 +510,13 @@ export async function logEquipmentDailyShift(formData: FormData): Promise<{ succ
       }
     }
 
+    if (resolvedProjectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", resolvedProjectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     const shiftLog = await prisma.equipmentShiftLog.create({
       data: {
         equipmentId,
@@ -626,6 +633,13 @@ export async function deleteEquipmentDailyShift(id: string): Promise<{ success: 
     });
     if (!shift) {
       return { success: false, message: "Shift log record not found." };
+    }
+
+    if (shift.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId || "", shift.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     await prisma.equipmentShiftLog.delete({ where: { id } });
