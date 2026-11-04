@@ -8,6 +8,7 @@ import {
   generateWithholdingReceiptNumber,
 } from "@/lib/statutoryPayables";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   CreatePaymentVoucherSchema,
@@ -70,6 +71,28 @@ export async function createPaymentVoucher(formData: FormData) {
       preparedBy,
       remarks,
     } = validation.data;
+
+    let resolvedProjectId: string | null | undefined = projectId;
+    if (!resolvedProjectId && purchaseOrderId) {
+      const po = await prisma.purchaseOrder.findUnique({
+        where: { id: purchaseOrderId },
+        select: { projectId: true },
+      });
+      resolvedProjectId = po?.projectId || null;
+    }
+    if (!resolvedProjectId && subContractorId) {
+      const sub = await prisma.subContractor.findUnique({
+        where: { id: subContractorId },
+        select: { projectId: true },
+      });
+      resolvedProjectId = sub?.projectId || null;
+    }
+    if (auth.userId && resolvedProjectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
 
     const voucherDate = voucherDateStr ? new Date(voucherDateStr) : new Date();
 
@@ -230,6 +253,13 @@ export async function auditPaymentVoucher(formData: FormData) {
       return { success: false, error: "Payment voucher not found." };
     }
 
+    if (auth.userId && voucher.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, voucher.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     await prisma.paymentVoucher.update({
       where: { id: voucherId },
       data: {
@@ -282,6 +312,13 @@ export async function approvePaymentVoucher(formData: FormData) {
       return { success: false, error: "Payment voucher not found." };
     }
 
+    if (auth.userId && voucher.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, voucher.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     await prisma.paymentVoucher.update({
       where: { id: voucherId },
       data: {
@@ -330,6 +367,13 @@ export async function disbursePaymentVoucher(formData: FormData) {
 
     if (!voucher) {
       return { success: false, error: "Payment voucher not found." };
+    }
+
+    if (auth.userId && voucher.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, voucher.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     const disbursedAt = new Date();
@@ -680,6 +724,13 @@ export async function deletePaymentVoucher(formData: FormData) {
       return { success: false, error: "Voucher not found." };
     }
 
+    if (auth.userId && voucher.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, voucher.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     if (voucher.status === "DISBURSED") {
       return {
         success: false,
@@ -757,6 +808,13 @@ export async function updatePaymentVoucher(formData: FormData): Promise<{
 
     if (!voucher) {
       return { success: false, error: "Payment voucher not found." };
+    }
+
+    if (auth.userId && voucher.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, voucher.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (voucher.status !== "DRAFT") {
@@ -932,6 +990,13 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
 
     if (!po) {
       return { success: false, message: "Purchase Order not found." };
+    }
+
+    if (auth.userId && po.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, po.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     // Determine delivered value from lines or override

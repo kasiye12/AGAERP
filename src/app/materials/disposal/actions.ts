@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { CreateDisposalRecordSchema, UpdateDisposalRecordSchema, validateFormData } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 function safeRevalidate(path: string) {
   try {
@@ -65,6 +66,14 @@ export async function createDisposalRecord(formData: FormData) {
     };
 
     const validated = CreateDisposalRecordSchema.parse(rawData);
+
+    if (auth.userId && validated.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, validated.projectId, "MATERIAL_TRANSFERS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const disposalNo = await getNextDisposalNumber();
 
     const netProfitLoss =
@@ -166,6 +175,13 @@ export async function updateDisposalStatus(
 
     if (!record) {
       return { success: false, error: "Disposal record not found" };
+    }
+
+    if (auth.userId && record.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, record.projectId, "MATERIAL_TRANSFERS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     const salePrice = realizedSalePrice !== undefined ? realizedSalePrice : Number(record.realizedSalePrice || 0);
@@ -294,6 +310,13 @@ export async function updateDisposalRecord(formData: FormData): Promise<{
       return { success: false, error: "Disposal record not found." };
     }
 
+    if (auth.userId && existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, existing.projectId, "MATERIAL_TRANSFERS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     if (existing.boardApprovalStatus === "EXECUTED_ARCHIVED") {
       return {
         success: false,
@@ -376,6 +399,13 @@ export async function deleteDisposalRecord(id: string) {
 
     if (!record) {
       return { success: false, error: "Disposal record not found" };
+    }
+
+    if (auth.userId && record.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, record.projectId, "MATERIAL_TRANSFERS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (record.boardApprovalStatus === "EXECUTED_ARCHIVED" || record.stockBalanceDeducted) {

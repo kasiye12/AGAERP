@@ -7,12 +7,39 @@ import {
   PayablePOOption,
   PayableEPCOption,
 } from "./PayableModals";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountsPayablePage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
+  const voucherWhere = accessibleProjectIds !== null ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] } : undefined;
+  const subWhere = accessibleProjectIds !== null ? { status: "ACTIVE" as const, projectId: { in: accessibleProjectIds } } : { status: "ACTIVE" as const };
+  const projectWhere = accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined;
+  const poWhere = accessibleProjectIds !== null
+    ? {
+        status: { in: ["APPROVED", "PARTIALLY_RECEIVED", "RECEIVED"] },
+        projectId: { in: accessibleProjectIds },
+      }
+    : {
+        status: { in: ["APPROVED", "PARTIALLY_RECEIVED", "RECEIVED"] },
+      };
+
   const [vouchers, suppliers, subcontractors, projects, purchaseOrders, unsettledEPCs] = await Promise.all([
     prisma.paymentVoucher.findMany({
+      where: voucherWhere,
       include: {
         project: true,
         supplier: true,
@@ -45,18 +72,17 @@ export default async function AccountsPayablePage() {
       orderBy: { name: "asc" },
     }),
     prisma.subContractor.findMany({
-      where: { status: "ACTIVE" },
+      where: subWhere,
       include: { project: true },
       orderBy: { name: "asc" },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
     }),
     prisma.purchaseOrder.findMany({
-      where: {
-        status: { in: ["APPROVED", "PARTIALLY_RECEIVED", "RECEIVED"] },
-      },
+      where: poWhere,
       include: {
         supplier: true,
         project: true,

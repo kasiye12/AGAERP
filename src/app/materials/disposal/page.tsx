@@ -2,6 +2,10 @@ import React from "react";
 import { prisma } from "@/lib/prisma";
 import { DisposalClientView } from "./DisposalClientView";
 import { Package, Trash2, Gavel } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const metadata = {
   title: "Material & Asset Disposal (MD-01) | AGA ERP",
@@ -9,7 +13,21 @@ export const metadata = {
 };
 
 export default async function MaterialDisposalPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "MATERIAL_TRANSFERS")
+    : null;
+
+  const recordWhere = accessibleProjectIds !== null ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] } : undefined;
+  const projectWhere = accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined;
+
   const records = await prisma.disposalRecord.findMany({
+    where: recordWhere,
     include: {
       store: { select: { id: true, name: true, location: true } },
       project: { select: { id: true, code: true, name: true } },
@@ -23,6 +41,7 @@ export default async function MaterialDisposalPage() {
   });
 
   const projects = await prisma.project.findMany({
+    where: projectWhere,
     select: { id: true, code: true, name: true },
     orderBy: { code: "asc" },
   });
