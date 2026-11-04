@@ -16,6 +16,7 @@ import {
   ToggleDepartmentClearanceSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 export async function initiateClearanceProcess(
   formData: FormData
@@ -51,6 +52,13 @@ export async function initiateClearanceProcess(
 
     if (!employee) {
       return { success: false, message: "Employee record not found." };
+    }
+
+    if (auth.userId && projectId && projectId !== "NONE") {
+      const access = await checkUserProjectAccess(auth.userId, projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
     }
 
     const terminationDate = new Date(terminationDateStr);
@@ -174,6 +182,13 @@ export async function updateClearanceRecord(
       return { success: false, message: "Clearance record not found." };
     }
 
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
+    }
+
     if (existing.status === "TERMINAL_PAY_DISBURSED") {
       return { success: false, message: "Cannot edit a clearance record after terminal benefits have been disbursed." };
     }
@@ -273,6 +288,13 @@ export async function toggleDepartmentClearance(
 
     if (!existing) {
       return { success: false, message: "Clearance record not found." };
+    }
+
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
     }
 
     const fieldMap: Record<
@@ -375,6 +397,13 @@ export async function disburseTerminalBenefit(
       return { success: false, message: "Clearance record not found." };
     }
 
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
+    }
+
     await prisma.clearanceRecord.update({
       where: { id: clearanceId.trim() },
       data: {
@@ -422,11 +451,18 @@ export async function deleteClearanceRecord(
 
     const existing = await prisma.clearanceRecord.findUnique({
       where: { id: id.trim() },
-      select: { id: true, clearanceNo: true, employeeId: true },
+      select: { id: true, clearanceNo: true, employeeId: true, projectId: true },
     });
 
     if (!existing) {
       return { success: false, message: "Record not found." };
+    }
+
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
     }
 
     await prisma.clearanceRecord.delete({

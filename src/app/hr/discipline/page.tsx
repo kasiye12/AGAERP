@@ -1,12 +1,34 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
 import { DisciplineClientView } from "./DisciplineClientView";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function DisciplinaryPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const recordWhere = accessibleProjectIds !== null
+    ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+    : undefined;
+  const projectWhere = accessibleProjectIds !== null
+    ? { id: { in: accessibleProjectIds } }
+    : undefined;
+
   const [records, employees, projects] = await Promise.all([
     prisma.disciplinaryRecord.findMany({
+      where: recordWhere,
       include: {
         employee: {
           select: {
@@ -46,6 +68,7 @@ export default async function DisciplinaryPage() {
       orderBy: { employeeCode: "asc" },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: {
         id: true,
         code: true,

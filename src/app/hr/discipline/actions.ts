@@ -10,6 +10,7 @@ import {
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { validateFormData, RecordDisciplinaryHearingSchema, UpdateDisciplinaryHearingSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 export async function recordDisciplinaryHearing(
   formData: FormData
@@ -52,6 +53,13 @@ export async function recordDisciplinaryHearing(
 
     if (!employee) {
       return { success: false, message: "Employee not found." };
+    }
+
+    if (auth.userId && projectId && projectId !== "NONE") {
+      const access = await checkUserProjectAccess(auth.userId, projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
     }
 
     const incidentDate = new Date(incidentDateStr);
@@ -176,6 +184,13 @@ export async function updateDisciplinaryRecord(
       return { success: false, message: "Disciplinary record not found." };
     }
 
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
+    }
+
     const incidentDate = new Date(incidentDateStr);
     const incidentDateEth = formatEthiopianDate(incidentDate);
     const hearingDate = hearingDateStr ? new Date(hearingDateStr) : existing.hearingDate;
@@ -261,6 +276,13 @@ export async function updateDisciplinaryStatus(
       return { success: false, message: "Disciplinary record not found." };
     }
 
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
+    }
+
     const previousStatus = existing.status;
 
     await prisma.disciplinaryRecord.update({
@@ -319,11 +341,18 @@ export async function deleteDisciplinaryRecord(
 
     const existing = await prisma.disciplinaryRecord.findUnique({
       where: { id: id.trim() },
-      select: { id: true, recordNo: true, employeeId: true, status: true },
+      select: { id: true, recordNo: true, employeeId: true, status: true, projectId: true },
     });
 
     if (!existing) {
       return { success: false, message: "Record not found." };
+    }
+
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
     }
 
     await prisma.disciplinaryRecord.delete({
