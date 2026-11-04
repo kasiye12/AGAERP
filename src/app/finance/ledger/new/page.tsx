@@ -2,16 +2,35 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { ArrowLeft, PlusCircle } from "lucide-react";
 import { NewJournalEntryForm } from "./NewJournalEntryForm";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewJournalEntryPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
+  const projectWhere: any = { status: "ACTIVE" };
+  if (accessibleProjectIds !== null) {
+    projectWhere.id = { in: accessibleProjectIds };
+  }
+
   const [accounts, projects] = await Promise.all([
     prisma.account.findMany({
       orderBy: { accountCode: "asc" },
     }),
     prisma.project.findMany({
-      where: { status: "ACTIVE" },
+      where: projectWhere,
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
     }),

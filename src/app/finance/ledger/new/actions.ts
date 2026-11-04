@@ -4,8 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { validateFormData, PostJournalEntrySchema } from "@/lib/validation";
+import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function postJournalEntry(formData: FormData): Promise<void> {
+  const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
+  if (!auth.allowed) {
+    throw new Error(auth.message || "Unauthorized to post journal entries.");
+  }
+
   const validation = validateFormData(PostJournalEntrySchema, formData);
   if (!validation.success) {
     throw new Error(validation.error);
@@ -19,6 +26,13 @@ export async function postJournalEntry(formData: FormData): Promise<void> {
     projectId,
     transactionDate: dateStr,
   } = validation.data;
+
+  if (auth.userId && projectId && projectId !== "NONE") {
+    const taskAccess = await requireProjectTaskAccess(auth.userId, projectId, "VIEW_FINANCIALS");
+    if (!taskAccess.allowed) {
+      throw new Error(taskAccess.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project.");
+    }
+  }
 
   const reference = rawRef || `JV-${Date.now().toString().slice(-5)}`;
   const transactionDate = dateStr ? new Date(dateStr) : new Date();

@@ -1,24 +1,46 @@
 import { prisma } from "@/lib/prisma";
 import { LedgerClientView } from "./LedgerClientView";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function LedgerPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
+  const projectWhere = accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined;
+  const txWhere = accessibleProjectIds !== null
+    ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+    : undefined;
+
   const [accounts, projects, recentTransactions] = await Promise.all([
     prisma.account.findMany({
       orderBy: { accountCode: "asc" },
       include: {
         transactions: {
+          where: txWhere,
           orderBy: { transactionDate: "desc" },
           take: 10,
         },
       },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
     }),
     prisma.transaction.findMany({
+      where: txWhere,
       orderBy: { transactionDate: "desc" },
       include: {
         account: true,

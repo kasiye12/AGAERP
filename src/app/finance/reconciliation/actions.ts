@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   CreateBankAccountSchema,
   UpdateBankAccountSchema,
@@ -57,6 +58,13 @@ export async function createBankAccount(formData: FormData) {
       projectId,
       status,
     } = validation.data;
+
+    if (auth.userId && projectId && projectId !== "NONE") {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
+    }
 
     const existing = await prisma.bankAccount.findUnique({
       where: { accountNumber },
@@ -128,6 +136,14 @@ export async function updateBankAccount(formData: FormData) {
       return { success: false, error: "Bank account not found.", message: "Bank account not found." };
     }
 
+    const targetProjId = (projectId && projectId !== "NONE" ? projectId : null) || existing.projectId;
+    if (auth.userId && targetProjId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, targetProjId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
+    }
+
     // Check account number uniqueness if changed
     if (accountNumber !== existing.accountNumber) {
       const duplicate = await prisma.bankAccount.findUnique({
@@ -173,6 +189,20 @@ export async function deleteBankAccount(id: string) {
     const auth = await requireModulePermission(undefined, "FINANCE", "DELETE", "FIN_MANAGE_BANK_ACCOUNTS");
     if (!auth.allowed) {
       return { success: false, error: auth.message, message: auth.message };
+    }
+
+    const existing = await prisma.bankAccount.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      return { success: false, error: "Bank account not found.", message: "Bank account not found." };
+    }
+
+    if (auth.userId && existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, existing.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     const count = await prisma.bankReconciliation.count({
@@ -238,6 +268,13 @@ export async function createBankReconciliation(formData: FormData) {
     });
     if (!bankAccount) {
       return { success: false, error: "Bank account not found.", message: "Bank account not found." };
+    }
+
+    if (auth.userId && bankAccount.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, bankAccount.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     const reconciliationNo = await getNextReconciliationNumber(bankAccount.bankName);
@@ -320,10 +357,17 @@ export async function updateBankReconciliation(formData: FormData) {
 
     const rec = await prisma.bankReconciliation.findUnique({
       where: { id },
-      include: { items: true },
+      include: { items: true, bankAccount: true },
     });
     if (!rec) {
       return { success: false, error: "Reconciliation statement not found.", message: "Reconciliation statement not found." };
+    }
+
+    if (auth.userId && rec.bankAccount?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, rec.bankAccount.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     const newStmtBal = (statementEndingBalance !== undefined && statementEndingBalance !== null) ? Number(statementEndingBalance) : Number(rec.statementEndingBalance);
@@ -383,9 +427,17 @@ export async function deleteBankReconciliation(id: string) {
 
     const rec = await prisma.bankReconciliation.findUnique({
       where: { id },
+      include: { bankAccount: true },
     });
     if (!rec) {
       return { success: false, error: "Reconciliation not found.", message: "Reconciliation not found." };
+    }
+
+    if (auth.userId && rec.bankAccount?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, rec.bankAccount.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     if (rec.status === "APPROVED" && auth.roleName !== "ROLE_SYS_ADMIN" && !auth.roleName?.toLowerCase().includes("administrator")) {
@@ -418,9 +470,17 @@ export async function approveBankReconciliation(id: string, approverName: string
 
     const rec = await prisma.bankReconciliation.findUnique({
       where: { id },
+      include: { bankAccount: true },
     });
     if (!rec) {
       return { success: false, error: "Reconciliation not found.", message: "Reconciliation not found." };
+    }
+
+    if (auth.userId && rec.bankAccount?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, rec.bankAccount.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     if (Math.abs(Number(rec.discrepancy)) > 0.01) {
@@ -525,9 +585,17 @@ export async function addReconciliationItem(formData: FormData) {
 
     const rec = await prisma.bankReconciliation.findUnique({
       where: { id: reconciliationId },
+      include: { bankAccount: true },
     });
     if (!rec) {
       return { success: false, error: "Reconciliation record not found.", message: "Reconciliation record not found." };
+    }
+
+    if (auth.userId && rec.bankAccount?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, rec.bankAccount.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     await prisma.bankReconciliationItem.create({
@@ -580,9 +648,17 @@ export async function updateReconciliationItem(formData: FormData) {
 
     const existing = await prisma.bankReconciliationItem.findUnique({
       where: { id },
+      include: { reconciliation: { include: { bankAccount: true } } },
     });
     if (!existing) {
       return { success: false, error: "Item not found.", message: "Item not found." };
+    }
+
+    if (auth.userId && existing.reconciliation?.bankAccount?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, existing.reconciliation.bankAccount.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     await prisma.bankReconciliationItem.update({
@@ -619,9 +695,17 @@ export async function deleteReconciliationItem(id: string) {
 
     const existing = await prisma.bankReconciliationItem.findUnique({
       where: { id },
+      include: { reconciliation: { include: { bankAccount: true } } },
     });
     if (!existing) {
       return { success: false, error: "Item not found.", message: "Item not found." };
+    }
+
+    if (auth.userId && existing.reconciliation?.bankAccount?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, existing.reconciliation.bankAccount.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     const recId = existing.reconciliationId;
@@ -649,9 +733,17 @@ export async function toggleItemCleared(itemId: string, isCleared: boolean) {
 
     const item = await prisma.bankReconciliationItem.findUnique({
       where: { id: itemId },
+      include: { reconciliation: { include: { bankAccount: true } } },
     });
     if (!item) {
       return { success: false, error: "Item not found.", message: "Item not found." };
+    }
+
+    if (auth.userId && item.reconciliation?.bankAccount?.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, item.reconciliation.bankAccount.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message, message: taskAccess.message };
+      }
     }
 
     await prisma.bankReconciliationItem.update({

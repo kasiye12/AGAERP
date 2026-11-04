@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   validateInput,
@@ -256,6 +257,13 @@ export async function postBalancedJournal(
     }
     const { reference, description, transactionDate, projectId, entries } = validation.data;
 
+    if (auth.userId && projectId && projectId !== "NONE") {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     const totalDebit = entries
       .filter((e) => e.type === "DEBIT")
       .reduce((sum, e) => sum + Number(e.amount), 0);
@@ -361,6 +369,17 @@ export async function deleteJournalVoucher(
       return { success: false, message: `No transactions found under voucher reference "${reference}".` };
     }
 
+    if (auth.userId) {
+      for (const entry of txRecords) {
+        if (entry.projectId) {
+          const taskAccess = await requireProjectTaskAccess(auth.userId, entry.projectId, "VIEW_FINANCIALS");
+          if (!taskAccess.allowed) {
+            return { success: false, message: taskAccess.message };
+          }
+        }
+      }
+    }
+
     await prisma.$transaction(async (tx) => {
       // Revert account balances
       for (const entry of txRecords) {
@@ -432,6 +451,13 @@ export async function deleteTransaction(
 
     if (!txRecord) {
       return { success: false, message: "Transaction record not found." };
+    }
+
+    if (auth.userId && txRecord.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, txRecord.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     await prisma.$transaction(async (tx) => {
