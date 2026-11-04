@@ -11,6 +11,7 @@ import {
   UpdateDispatchRequestSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function createDispatchRequest(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -32,6 +33,13 @@ export async function createDispatchRequest(formData: FormData): Promise<{ succe
       purpose,
       departureTime: departureTimeStr,
     } = validation.data;
+
+    if (auth.userId && projectId && projectId !== "NONE") {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
 
     const departureTime = departureTimeStr ? new Date(departureTimeStr) : new Date();
 
@@ -112,6 +120,14 @@ export async function updateDispatchRequest(formData: FormData): Promise<{ succe
 
     if (!existingTrip) {
       return { success: false, message: "Trip record not found." };
+    }
+
+    const targetProjId = (projectId && projectId !== "NONE" ? projectId : null) || existingTrip.projectId;
+    if (auth.userId && targetProjId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, targetProjId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const departureTime = departureTimeStr ? new Date(departureTimeStr) : existingTrip.departureTime;
@@ -228,6 +244,13 @@ export async function deleteDispatchRequest(tripId: string): Promise<{ success: 
       return { success: false, message: "Trip record not found." };
     }
 
+    if (auth.userId && trip.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, trip.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     // If trip was active (no arrival time), check if vehicle needs to be restored to AVAILABLE
     if (!trip.arrivalTime) {
       const otherActive = await prisma.tripLog.count({
@@ -300,6 +323,13 @@ export async function completeTrip(formData: FormData): Promise<{ success: boole
 
     if (!trip) {
       return { success: false, message: "Trip log record not found." };
+    }
+
+    if (auth.userId && trip.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, trip.projectId, "EQUIPMENT_REQUESTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     // 1. Update Trip Log

@@ -5,12 +5,30 @@ import FleetDispatchClientView, {
   SerializedDriver,
   SerializedProject,
 } from "./FleetDispatchClientView";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function FleetDispatchPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "EQUIPMENT_REQUESTS")
+    : null;
+
+  const tripWhere = accessibleProjectIds !== null ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] } : undefined;
+  const projectWhere = accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined;
+
   const [trips, vehicles, drivers, projects] = await Promise.all([
     prisma.tripLog.findMany({
+      where: tripWhere,
       include: {
         vehicle: true,
         driver: true,
@@ -25,6 +43,7 @@ export default async function FleetDispatchPage() {
       orderBy: { firstName: "asc" },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: {
         id: true,
         name: true,

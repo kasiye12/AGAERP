@@ -4,11 +4,30 @@ import { ArrowLeft, Truck, MapPin, Gauge, ShieldCheck, CheckCircle2, Fuel, UserC
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function OfficialTripTicketReportPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "EQUIPMENT_REQUESTS")
+    : null;
+
+  const tripWhere = accessibleProjectIds !== null
+    ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+    : undefined;
+
   const trips = await prisma.tripLog.findMany({
+    where: tripWhere,
     orderBy: { departureTime: "desc" },
     include: {
       vehicle: true,
