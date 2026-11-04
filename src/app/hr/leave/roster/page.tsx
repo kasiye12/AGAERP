@@ -1,12 +1,34 @@
 import { prisma } from "@/lib/prisma";
 import LeaveRosterClientView, { SerializedLeaveRoster } from "./LeaveRosterClientView";
 import { RosterEmployeeOption, RosterProjectOption } from "./LeaveRosterModals";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function AnnualLeaveRosterPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const rosterWhere = accessibleProjectIds !== null
+    ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+    : undefined;
+  const projectWhere = accessibleProjectIds !== null
+    ? { id: { in: accessibleProjectIds } }
+    : undefined;
+
   const [rosters, employees, projects] = await Promise.all([
     prisma.annualLeaveRoster.findMany({
+      where: rosterWhere,
       include: {
         employee: true,
         project: true,
@@ -21,6 +43,7 @@ export default async function AnnualLeaveRosterPage() {
       orderBy: { employeeCode: "asc" },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: { id: true, name: true, code: true },
       orderBy: { name: "asc" },
     }),

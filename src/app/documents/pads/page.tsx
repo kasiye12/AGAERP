@@ -5,6 +5,7 @@ import { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getUserDocumentPermissions } from "@/lib/permissions";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const metadata: Metadata = {
   title: "Digital Pads & E-Voucher Studio | AGA ERP",
@@ -16,13 +17,24 @@ export const dynamic = "force-dynamic";
 
 export default async function DigitalPadsPage() {
   const session = await getServerSession(authOptions);
-  const userPermissions = await getUserDocumentPermissions(
-    (session?.user as any)?.id
-  );
+  const userId = (session?.user as any)?.id;
+  const userPermissions = await getUserDocumentPermissions(userId);
+
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "MATERIAL_REQUESTS")
+    : null;
+
+  const txWhere = accessibleProjectIds !== null
+    ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+    : undefined;
+  const projectWhere = accessibleProjectIds !== null
+    ? { id: { in: accessibleProjectIds } }
+    : undefined;
 
   const [transactions, materials, stores, projects, dailyDeliveryCount] =
     await Promise.all([
       prisma.inventoryTransaction.findMany({
+        where: txWhere,
         take: 300,
         orderBy: { date: "desc" },
         include: {
@@ -76,6 +88,7 @@ export default async function DigitalPadsPage() {
         },
       }),
       prisma.project.findMany({
+        where: projectWhere,
         orderBy: { name: "asc" },
         select: {
           id: true,

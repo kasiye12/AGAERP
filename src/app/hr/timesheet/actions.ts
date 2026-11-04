@@ -9,6 +9,7 @@ import {
 } from "@/lib/statutoryOvertime";
 import { validateFormData, RecordMonthlyTimesheetSchema, UpdateTimesheetSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 function safeRevalidate(path: string) {
   try {
@@ -55,6 +56,13 @@ export async function recordMonthlyTimesheet(
     } = vResult.data;
 
     const periodName = inputPeriodName || `Month ${month} / ${year}`;
+
+    if (auth.userId && projectId && projectId !== "NONE") {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -213,6 +221,13 @@ export async function syncTimesheetToMonthlyPayroll(
       return { success: false, message: "Timesheet not found." };
     }
 
+    if (auth.userId && timesheet.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, timesheet.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     const { employeeId, month, year, grossOtPay } = timesheet;
     const basicSalary = Number(timesheet.employee.basicSalary);
     const otAmount = Number(grossOtPay);
@@ -359,6 +374,13 @@ export async function updateTimesheet(
       return { success: false, message: "Timesheet not found." };
     }
 
+    if (auth.userId && existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, existing.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     if (existing.syncedToPayroll) {
       const payroll = await prisma.payrollRecord.findUnique({
         where: {
@@ -463,6 +485,13 @@ export async function deleteTimesheet(
 
     if (!timesheet) {
       return { success: false, message: "Timesheet not found." };
+    }
+
+    if (auth.userId && timesheet.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, timesheet.projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     if (timesheet.syncedToPayroll) {

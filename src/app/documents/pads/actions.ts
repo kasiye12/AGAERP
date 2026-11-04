@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { DIGITAL_PADS_CATALOG } from "@/lib/digital-pads-catalog";
 import { requireDocumentPermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 async function getActor() {
   try {
@@ -98,6 +99,14 @@ export async function issueDigitalVoucher(
 
     const pad = DIGITAL_PADS_CATALOG.find((p) => p.code === padCode);
     const voucherType = pad?.voucherType || "SIV";
+
+    if (actor.userId && projectId && projectId !== "NONE") {
+      const task = voucherType === "STV" || voucherType === "ISTV" ? "MATERIAL_TRANSFERS" : "MATERIAL_REQUESTS";
+      const access = await requireProjectTaskAccess(actor.userId, projectId, task);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
+    }
 
     // Validate material items
     for (const it of items) {
@@ -277,6 +286,14 @@ export async function voidDigitalVoucher(
     const authCheck = await requireDocumentPermission(actor.userId, "PADS_VOID");
     if (!authCheck.allowed) {
       return { success: false, message: authCheck.message };
+    }
+
+    if (actor.userId && txRecord.projectId) {
+      const task = txRecord.voucherType === "STV" || txRecord.voucherType === "ISTV" ? "MATERIAL_TRANSFERS" : "MATERIAL_REQUESTS";
+      const access = await requireProjectTaskAccess(actor.userId, txRecord.projectId, task);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
     }
 
     // Reverse inventory impact

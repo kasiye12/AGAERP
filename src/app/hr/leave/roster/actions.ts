@@ -15,6 +15,7 @@ import {
   EndorseRosterSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 function safeRevalidate(path: string) {
   try {
@@ -53,6 +54,13 @@ export async function createLeaveRosterEntry(
 
     const scheduledStart = new Date(scheduledStartStr);
     const scheduledEnd = new Date(scheduledEndStr);
+
+    if (auth.userId && projectId && projectId !== "NONE") {
+      const access = await checkUserProjectAccess(auth.userId, projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
+    }
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
@@ -188,6 +196,13 @@ export async function postponeAnnualLeave(
       return { success: false, message: "Leave roster entry not found." };
     }
 
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
+    }
+
     if (existing.consecutivePostponementYears >= 2) {
       return {
         success: false,
@@ -272,6 +287,13 @@ export async function endorseRosterEntry(
       return { success: false, message: "Roster entry not found." };
     }
 
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
+    }
+
     const dataToUpdate: any = { status };
     if (status === "SUPERVISOR_ENDORSED") {
       dataToUpdate.supervisorName = endorserName;
@@ -329,6 +351,13 @@ export async function deleteRosterEntry(
 
     if (!existing) {
       return { success: false, message: "Roster entry not found." };
+    }
+
+    if (auth.userId && existing.projectId) {
+      const access = await checkUserProjectAccess(auth.userId, existing.projectId);
+      if (!access.allowed) {
+        return { success: false, message: access.message };
+      }
     }
 
     if (existing.status === "COMPLETED_TAKEN") {
