@@ -1,12 +1,32 @@
 import { prisma } from "@/lib/prisma";
 import { ReceivablesClientView } from "./ReceivablesClientView";
 import { ContractOption, ProjectOption } from "./ReceivableModals";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountsReceivablePage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
+  const invoiceWhere = accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : undefined;
+  const receiptWhere = accessibleProjectIds !== null ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] } : undefined;
+  const contractWhere = accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : undefined;
+  const projectWhere = accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined;
+
   const [invoicesRaw, receiptsRaw, contractsRaw, projectsRaw] = await Promise.all([
     prisma.clientInvoice.findMany({
+      where: invoiceWhere,
       include: {
         contract: {
           select: {
@@ -40,6 +60,7 @@ export default async function AccountsReceivablePage() {
       orderBy: { issueDate: "desc" },
     }),
     prisma.cashReceiptVoucher.findMany({
+      where: receiptWhere,
       include: {
         clientInvoice: {
           select: {
@@ -66,6 +87,7 @@ export default async function AccountsReceivablePage() {
       orderBy: { receiptDate: "desc" },
     }),
     prisma.contract.findMany({
+      where: contractWhere,
       select: {
         id: true,
         contractNo: true,
@@ -84,6 +106,7 @@ export default async function AccountsReceivablePage() {
       orderBy: { contractNo: "asc" },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: {
         id: true,
         code: true,

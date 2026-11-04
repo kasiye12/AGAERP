@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 /**
  * Generate sequential Client Invoice Number: INV/YYYY/XXXX
@@ -68,6 +69,13 @@ export async function createClientInvoice(formData: FormData) {
 
     if (!contractId || !projectId || !title || !description || !grossValuation) {
       return { success: false, message: "Missing required invoice fields." };
+    }
+
+    if (auth.userId && projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const contract = await prisma.contract.findUnique({
@@ -201,6 +209,21 @@ export async function recordCashReceiptVoucher(formData: FormData) {
 
     if (!receivedFrom || !description || amount <= 0) {
       return { success: false, message: "Valid payer, description, and collected amount are required." };
+    }
+
+    let resolvedProjectId = projectId;
+    if (!resolvedProjectId && clientInvoiceId) {
+      const inv = await prisma.clientInvoice.findUnique({
+        where: { id: clientInvoiceId },
+        select: { projectId: true },
+      });
+      resolvedProjectId = inv?.projectId || null;
+    }
+    if (auth.userId && resolvedProjectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const totalCreditSettled = Math.round((amount + clientWhtDeducted) * 100) / 100;
@@ -344,6 +367,13 @@ export async function updateInvoiceStatus(id: string, newStatus: string) {
       return { success: false, message: "Invoice not found." };
     }
 
+    if (auth.userId && inv.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, inv.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     await prisma.clientInvoice.update({
       where: { id },
       data: { status: newStatus },
@@ -384,6 +414,13 @@ export async function updateClientInvoice(id: string, formData: FormData) {
 
     if (!inv) {
       return { success: false, message: "Client invoice not found." };
+    }
+
+    if (auth.userId && inv.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, inv.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     if (inv.status === "PAID") {
@@ -486,6 +523,13 @@ export async function deleteClientInvoice(id: string) {
       return { success: false, message: "Invoice not found." };
     }
 
+    if (auth.userId && inv.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, inv.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
     if (inv.receipts && inv.receipts.length > 0) {
       return {
         success: false,
@@ -532,6 +576,14 @@ export async function deleteCashReceiptVoucher(id: string) {
 
     if (!crv) {
       return { success: false, message: "Receipt voucher not found." };
+    }
+
+    const targetProjId = crv.projectId || crv.clientInvoice?.projectId;
+    if (auth.userId && targetProjId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, targetProjId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     await prisma.$transaction(async (tx) => {

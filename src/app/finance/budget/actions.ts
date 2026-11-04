@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   CreateBudgetAllocationSchema,
@@ -14,7 +15,10 @@ import {
 
 export async function createBudgetAllocation(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    await requireModulePermission(undefined, "FINANCE", "CREATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
 
     const validation = validateFormData(CreateBudgetAllocationSchema, formData);
     if (!validation.success) {
@@ -30,6 +34,13 @@ export async function createBudgetAllocation(formData: FormData): Promise<{ succ
       budgetCode: rawBudgetCode,
       status,
     } = validation.data;
+
+    if (perm.userId && budgetType === "PROJECT" && projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
 
     const allocatedAmount = rawAllocated ?? totalAmount;
     let budgetCode = rawBudgetCode;
@@ -82,7 +93,10 @@ export async function createBudgetAllocation(formData: FormData): Promise<{ succ
 
 export async function recordBudgetExpenditure(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    await requireModulePermission(undefined, "FINANCE", "CREATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
 
     const validation = validateFormData(RecordBudgetExpenditureSchema, formData);
     if (!validation.success) {
@@ -97,6 +111,13 @@ export async function recordBudgetExpenditure(formData: FormData): Promise<{ suc
 
     if (!currentBudget) {
       return { success: false, message: "Budget envelope not found." };
+    }
+
+    if (perm.userId && currentBudget.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, currentBudget.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const newUtilized = Number(currentBudget.utilizedAmount) + expenseAmount;
@@ -137,7 +158,10 @@ export async function recordBudgetExpenditure(formData: FormData): Promise<{ suc
 
 export async function reviseBudgetAllocation(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
 
     const validation = validateFormData(ReviseBudgetAllocationSchema, formData);
     if (!validation.success) {
@@ -153,6 +177,13 @@ export async function reviseBudgetAllocation(formData: FormData): Promise<{ succ
 
     if (!current) {
       return { success: false, message: "Budget envelope not found." };
+    }
+
+    if (perm.userId && current.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, current.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const updated = await prisma.budget.update({
@@ -191,7 +222,10 @@ export async function reviseBudgetAllocation(formData: FormData): Promise<{ succ
 
 export async function transferBudgetFunds(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    await requireModulePermission(undefined, "FINANCE", "APPROVE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "APPROVE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
 
     const validation = validateFormData(TransferBudgetFundsSchema, formData);
     if (!validation.success) {
@@ -211,6 +245,19 @@ export async function transferBudgetFunds(formData: FormData): Promise<{ success
 
     if (!sourceBudget || !targetBudget) {
       return { success: false, message: "One or both budget records were not found." };
+    }
+
+    if (perm.userId && sourceBudget.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, sourceBudget.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+    if (perm.userId && targetBudget.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, targetBudget.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const availableHeadroom = Number(sourceBudget.allocatedAmount) - Number(sourceBudget.utilizedAmount);
@@ -264,7 +311,10 @@ export async function transferBudgetFunds(formData: FormData): Promise<{ success
 
 export async function updateBudgetAllocation(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
-    await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
 
     const validation = validateFormData(UpdateBudgetAllocationSchema, formData);
     if (!validation.success) {
@@ -291,6 +341,14 @@ export async function updateBudgetAllocation(formData: FormData): Promise<{ succ
 
     if (!current) {
       return { success: false, message: "Budget envelope not found." };
+    }
+
+    const targetProjId = (budgetType === "PROJECT" ? projectId : null) || current.projectId;
+    if (perm.userId && targetProjId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, targetProjId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const utilized = Number(current.utilizedAmount);
@@ -343,7 +401,10 @@ export async function updateBudgetAllocation(formData: FormData): Promise<{ succ
 
 export async function deleteBudgetAllocation(budgetId: string): Promise<{ success: boolean; message?: string }> {
   try {
-    await requireModulePermission(undefined, "FINANCE", "DELETE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
 
     const budget = await prisma.budget.findUnique({
       where: { id: budgetId },
@@ -352,6 +413,13 @@ export async function deleteBudgetAllocation(budgetId: string): Promise<{ succes
 
     if (!budget) {
       return { success: false, message: "Budget record not found." };
+    }
+
+    if (perm.userId && budget.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, budget.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const utilized = Number(budget.utilizedAmount);

@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function getNextPettyCashVoucherNumber(floatId: string) {
   try {
@@ -35,7 +36,10 @@ export async function issuePettyCashVoucher(formData: {
   approvedBy?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "CREATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const float = await prisma.siteImprestFloat.findUnique({
       where: { id: formData.imprestFloatId },
@@ -43,6 +47,13 @@ export async function issuePettyCashVoucher(formData: {
 
     if (!float) {
       return { success: false, error: "Site Imprest Float account not found." };
+    }
+
+    if (perm.userId && float.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, float.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (float.status !== "ACTIVE") {
@@ -132,7 +143,10 @@ export async function updatePettyCashVoucher(
   }
 ) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const existingVoucher = await prisma.pettyCashVoucher.findUnique({
       where: { id: voucherId },
@@ -144,6 +158,13 @@ export async function updatePettyCashVoucher(
 
     if (!existingVoucher) {
       return { success: false, error: "Petty Cash Voucher not found." };
+    }
+
+    if (perm.userId && existingVoucher.imprestFloat.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, existingVoucher.imprestFloat.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (existingVoucher.replenishment && existingVoucher.replenishment.status === "DISBURSED") {
@@ -231,7 +252,10 @@ export async function updatePettyCashVoucher(
 
 export async function deletePettyCashVoucher(voucherId: string) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "DELETE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const voucher = await prisma.pettyCashVoucher.findUnique({
       where: { id: voucherId },
@@ -243,6 +267,13 @@ export async function deletePettyCashVoucher(voucherId: string) {
 
     if (!voucher) {
       return { success: false, error: "Petty Cash Voucher not found." };
+    }
+
+    if (perm.userId && voucher.imprestFloat.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, voucher.imprestFloat.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (voucher.replenishment && voucher.replenishment.status === "DISBURSED") {
@@ -308,7 +339,10 @@ export async function requestImprestReplenishment(formData: {
   remarks?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "CREATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const float = await prisma.siteImprestFloat.findUnique({
       where: { id: formData.imprestFloatId },
@@ -316,6 +350,13 @@ export async function requestImprestReplenishment(formData: {
 
     if (!float) {
       return { success: false, error: "Site Imprest Float not found." };
+    }
+
+    if (perm.userId && float.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, float.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (formData.voucherIds.length === 0) {
@@ -397,7 +438,10 @@ export async function approveAndDisburseReplenishment(formData: {
   generatePV?: boolean;
 }) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "APPROVE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "APPROVE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const replenishment = await prisma.imprestReplenishment.findUnique({
       where: { id: formData.replenishmentId },
@@ -406,6 +450,13 @@ export async function approveAndDisburseReplenishment(formData: {
 
     if (!replenishment) {
       return { success: false, error: "Replenishment record not found." };
+    }
+
+    if (perm.userId && replenishment.imprestFloat.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, replenishment.imprestFloat.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (replenishment.status === "DISBURSED") {
@@ -505,15 +556,25 @@ export async function approveAndDisburseReplenishment(formData: {
 
 export async function deleteImprestReplenishment(replenishmentId: string) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "DELETE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const replenishment = await prisma.imprestReplenishment.findUnique({
       where: { id: replenishmentId },
-      include: { vouchers: true },
+      include: { vouchers: true, imprestFloat: true },
     });
 
     if (!replenishment) {
       return { success: false, error: "Replenishment record not found." };
+    }
+
+    if (perm.userId && replenishment.imprestFloat.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, replenishment.imprestFloat.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (replenishment.status === "DISBURSED") {
@@ -569,7 +630,10 @@ export async function reconcileCashCount(formData: {
   remarks?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const float = await prisma.siteImprestFloat.findUnique({
       where: { id: formData.floatId },
@@ -577,6 +641,13 @@ export async function reconcileCashCount(formData: {
 
     if (!float) {
       return { success: false, error: "Site Imprest Float not found." };
+    }
+
+    if (perm.userId && float.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, float.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     const currentBal = Number(float.currentCashBalance);
@@ -628,7 +699,17 @@ export async function createSiteImprestFloat(formData: {
   bankAccountRef?: string;
 }) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "CREATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
+    if (perm.userId && formData.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, formData.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
 
     const existing = await prisma.siteImprestFloat.findUnique({
       where: { floatCode: formData.floatCode },
@@ -687,7 +768,10 @@ export async function updateSiteImprestFloat(
   }
 ) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "UPDATE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const existing = await prisma.siteImprestFloat.findUnique({
       where: { id: floatId },
@@ -695,6 +779,13 @@ export async function updateSiteImprestFloat(
 
     if (!existing) {
       return { success: false, error: "Site Imprest Float not found." };
+    }
+
+    if (perm.userId && existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, existing.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     const updated = await prisma.siteImprestFloat.update({
@@ -731,7 +822,10 @@ export async function updateSiteImprestFloat(
 
 export async function deleteSiteImprestFloat(floatId: string) {
   try {
-    await requireModulePermission(undefined, "FINANCE", "DELETE");
+    const perm = await requireModulePermission(undefined, "FINANCE", "DELETE");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
 
     const float = await prisma.siteImprestFloat.findUnique({
       where: { id: floatId },
@@ -743,6 +837,13 @@ export async function deleteSiteImprestFloat(floatId: string) {
 
     if (!float) {
       return { success: false, error: "Site Imprest Float not found." };
+    }
+
+    if (perm.userId && float.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, float.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
     }
 
     if (float.vouchers.length > 0) {
