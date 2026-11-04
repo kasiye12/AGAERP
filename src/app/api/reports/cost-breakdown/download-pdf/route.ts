@@ -11,11 +11,28 @@ import {
   calculateEquipmentAmount,
   calculateProfitLoss,
 } from "@/lib/engineering";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess, getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const userId = (session.user as any)?.id;
+    const accessibleProjectIds = userId
+      ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+      : null;
+
+    if (accessibleProjectIds !== null && accessibleProjectIds.length === 0) {
+      return NextResponse.json({ error: "Access Denied: You lack VIEW_FINANCIALS clearance for any project." }, { status: 403 });
+    }
+
     const searchParams = req.nextUrl.searchParams;
     const requestedProject = searchParams.get("projectId") || searchParams.get("project") || "";
     const selectedCategory = searchParams.get("category") || "All categories";
@@ -86,11 +103,21 @@ export async function GET(req: NextRequest) {
       }
 
       if (targetProject) {
+        if (userId) {
+          const access = await checkUserProjectAccess(userId, targetProject.id, "VIEW_FINANCIALS");
+          if (!access.allowed) {
+            return NextResponse.json({ error: access.message || "Access Restricted" }, { status: 403 });
+          }
+        }
         projectName = targetProject.name;
         projectCode = targetProject.code;
       }
 
-      const boqWhere = targetProject ? { projectId: targetProject.id } : undefined;
+      const boqWhere = targetProject
+        ? { projectId: targetProject.id }
+        : accessibleProjectIds !== null
+        ? { projectId: { in: accessibleProjectIds } }
+        : undefined;
 
       const [boqItemsRaw, projectCostCategories] = await Promise.all([
         prisma.boqItem.findMany({

@@ -8,6 +8,10 @@ import {
   calculateEquipmentAmount,
   calculateProfitLoss,
 } from "@/lib/engineering";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -28,13 +32,30 @@ interface CostBreakdownPageProps {
 export default async function CostBreakdownPage({
   searchParams,
 }: CostBreakdownPageProps) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
+  if (accessibleProjectIds !== null && accessibleProjectIds.length === 0) {
+    redirect("/unauthorized");
+  }
+
   const resolvedParams = searchParams ? await searchParams : {};
   const requestedParam = resolvedParams.projectId || resolvedParams.project;
   const isDemo = resolvedParams.demo === "true";
 
-  // 1. Fetch all projects with BOQ items count
+  const projectWhere = accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : undefined;
+
+  // 1. Fetch accessible projects with BOQ items count
   const [projects, companySetting] = await Promise.all([
     prisma.project.findMany({
+      where: projectWhere,
       select: {
         id: true,
         name: true,
@@ -86,8 +107,13 @@ export default async function CostBreakdownPage({
   }
 
   // 4. Query real database BOQ items
-  // If specific project selected, strictly load that project; if 'all', load all projects
-  const boqWhere = targetProject ? { projectId: targetProject.id } : undefined;
+  // If specific project selected, strictly load that project; if 'all', load accessible projects
+  let boqWhere: any = undefined;
+  if (targetProject) {
+    boqWhere = { projectId: targetProject.id };
+  } else if (accessibleProjectIds !== null) {
+    boqWhere = { projectId: { in: accessibleProjectIds } };
+  }
 
   const [boqItemsRaw, projectCostCategories] = await Promise.all([
     prisma.boqItem.findMany({
