@@ -11,6 +11,7 @@ import {
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 /**
  * Generate sequential Taking-Over Certificate Number: TOC-YYYY-XXXX
@@ -78,6 +79,22 @@ export async function createTakingOverCertificate(
       employerRepresentative,
       authorityRepresentative,
     } = vResult.data;
+
+    const actorId = (session?.user as any)?.id;
+    let resolvedProjectId: string | null | undefined = projectId;
+    if (!resolvedProjectId && contractId) {
+      const parentContract = await prisma.contract.findUnique({
+        where: { id: contractId },
+        select: { projectId: true },
+      });
+      resolvedProjectId = parentContract?.projectId || null;
+    }
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
 
     const substantialCompletionDate = new Date(completionDateStr);
 
@@ -191,9 +208,19 @@ export async function updateTakingOverStatus(
 
     const cert = await prisma.takingOverCertificate.findUnique({
       where: { id },
+      include: { contract: { select: { projectId: true } } },
     });
     if (!cert) {
       return { success: false, error: "Taking-Over Certificate not found." };
+    }
+
+    const actorId = (session.user as any)?.id;
+    const resolvedProjectId = cert.projectId || cert.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     // Recompute security hash
@@ -266,6 +293,23 @@ export async function addSnagItem(formData: FormData) {
       remarks,
     } = vResult.data;
 
+    const cert = await prisma.takingOverCertificate.findUnique({
+      where: { id: takingOverCertificateId },
+      include: { contract: { select: { projectId: true } } },
+    });
+    if (!cert) {
+      return { success: false, error: "Taking-Over Certificate not found." };
+    }
+
+    const actorId = (session?.user as any)?.id;
+    const resolvedProjectId = cert.projectId || cert.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
+
     const snag = await prisma.snagListItem.create({
       data: {
         takingOverCertificateId,
@@ -304,9 +348,19 @@ export async function resolveSnagItem(
 
     const existing = await prisma.snagListItem.findUnique({
       where: { id: snagId },
+      include: { takingOverCertificate: { include: { contract: { select: { projectId: true } } } } },
     });
     if (!existing) {
       return { success: false, error: "Snag list item not found." };
+    }
+
+    const actorId = (session?.user as any)?.id;
+    const resolvedProjectId = existing.takingOverCertificate?.projectId || existing.takingOverCertificate?.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     const isVerified = status === "VERIFIED_BY_ENGINEER";
@@ -342,9 +396,19 @@ export async function deleteSnagItem(snagId: string) {
 
     const existing = await prisma.snagListItem.findUnique({
       where: { id: snagId },
+      include: { takingOverCertificate: { include: { contract: { select: { projectId: true } } } } },
     });
     if (!existing) {
       return { success: false, error: "Snag list item not found." };
+    }
+
+    const actorId = (session?.user as any)?.id;
+    const resolvedProjectId = existing.takingOverCertificate?.projectId || existing.takingOverCertificate?.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     await prisma.snagListItem.delete({
@@ -372,9 +436,19 @@ export async function deleteTakingOverCertificate(id: string) {
 
     const cert = await prisma.takingOverCertificate.findUnique({
       where: { id },
+      include: { contract: { select: { projectId: true } } },
     });
     if (!cert) {
       return { success: false, error: "Taking-Over Certificate not found." };
+    }
+
+    const actorId = (session.user as any)?.id;
+    const resolvedProjectId = cert.projectId || cert.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     if (cert.status === "FINAL_HANDOVER_COMPLETE") {

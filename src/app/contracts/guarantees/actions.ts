@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   CreateBankGuaranteeSchema,
@@ -42,6 +43,17 @@ export async function createBankGuarantee(formData: FormData) {
     const issueDate = issueDateStr ? new Date(issueDateStr) : new Date();
     const effectiveDate = effectiveDateStr ? new Date(effectiveDateStr) : issueDate;
     const expiryDate = new Date(expiryDateStr);
+
+    const contract = await prisma.contract.findUnique({
+      where: { id: contractId },
+    });
+    if (!contract) return { success: false, error: "Contract not found." };
+    if (contract.projectId) {
+      const access = await requireProjectTaskAccess(perm.userId || "", contract.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
 
     const existing = await prisma.bankGuarantee.findUnique({
       where: { guaranteeNo },
@@ -114,10 +126,18 @@ export async function amortizeBankGuarantee(formData: FormData) {
 
     const current = await prisma.bankGuarantee.findUnique({
       where: { id },
+      include: { contract: true },
     });
 
     if (!current) {
       return { success: false, error: "Bank Guarantee record not found." };
+    }
+
+    if (current.contract?.projectId) {
+      const access = await requireProjectTaskAccess(perm.userId || "", current.contract.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     const currentAmortized = Number(current.amortizedAmount);
@@ -186,10 +206,18 @@ export async function extendBankGuarantee(formData: FormData) {
 
     const current = await prisma.bankGuarantee.findUnique({
       where: { id },
+      include: { contract: true },
     });
 
     if (!current) {
       return { success: false, error: "Bank Guarantee record not found." };
+    }
+
+    if (current.contract?.projectId) {
+      const access = await requireProjectTaskAccess(perm.userId || "", current.contract.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     const newExpiryDate = new Date(newExpiryDateStr);
@@ -246,10 +274,18 @@ export async function releaseBankGuarantee(id: string, dischargeReason?: string)
 
     const current = await prisma.bankGuarantee.findUnique({
       where: { id },
+      include: { contract: true },
     });
 
     if (!current) {
       return { success: false, error: "Bank Guarantee record not found." };
+    }
+
+    if (current.contract?.projectId) {
+      const access = await requireProjectTaskAccess(perm.userId || "", current.contract.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     const existingRemarks = current.remarks ? current.remarks + " | " : "";
@@ -298,10 +334,18 @@ export async function deleteBankGuarantee(id: string) {
 
     const current = await prisma.bankGuarantee.findUnique({
       where: { id },
+      include: { contract: true },
     });
 
     if (!current) {
       return { success: false, error: "Bank Guarantee record not found." };
+    }
+
+    if (current.contract?.projectId) {
+      const access = await requireProjectTaskAccess(perm.userId || "", current.contract.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     await prisma.bankGuarantee.delete({

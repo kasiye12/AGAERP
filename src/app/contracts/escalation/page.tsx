@@ -4,6 +4,7 @@ import { EscalationClientView } from "./EscalationClientView";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { isUserUniversalAdmin, getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,28 @@ export default async function EscalationPage() {
     redirect("/login");
   }
 
+  const userId = (session.user as any)?.id;
+  const isUniversal = isUserUniversalAdmin(session.user);
+  const accessibleProjectIds = await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS");
+
+  const certWhereClause = isUniversal
+    ? {}
+    : {
+        OR: [
+          { projectId: { in: accessibleProjectIds } },
+          { contract: { projectId: { in: accessibleProjectIds } } },
+        ],
+      };
+
+  const contractWhereClause = isUniversal
+    ? {}
+    : {
+        projectId: { in: accessibleProjectIds },
+      };
+
   const [certificates, bulletins, contracts] = await Promise.all([
     prisma.priceAdjustmentCertificate.findMany({
+      where: certWhereClause,
       include: {
         contract: true,
         project: true,
@@ -29,6 +50,7 @@ export default async function EscalationPage() {
       },
     }),
     prisma.contract.findMany({
+      where: contractWhereClause,
       include: {
         project: true,
       },

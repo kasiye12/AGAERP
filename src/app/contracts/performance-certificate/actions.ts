@@ -10,6 +10,7 @@ import {
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 /**
  * Generate sequential Performance Certificate Number: FPC-YYYY-XXXX
@@ -83,6 +84,22 @@ export async function createPerformanceCertificate(formData: FormData) {
       employerRepresentative,
       authorityRepresentative,
     } = vResult.data;
+
+    const actorId = (session?.user as any)?.id;
+    let resolvedProjectId: string | null | undefined = projectId;
+    if (!resolvedProjectId && contractId) {
+      const parentContract = await prisma.contract.findUnique({
+        where: { id: contractId },
+        select: { projectId: true },
+      });
+      resolvedProjectId = parentContract?.projectId || null;
+    }
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
 
     const performanceCertDate = new Date(performanceCertDateStr);
     const dnpExpiryDate = new Date(dnpExpiryDateStr);
@@ -202,10 +219,20 @@ export async function updatePerformanceCertificateStatus(
 
     const existing = await prisma.performanceCertificate.findUnique({
       where: { id },
+      include: { contract: { select: { projectId: true } } },
     });
 
     if (!existing) {
       return { success: false, error: "Performance Certificate not found." };
+    }
+
+    const actorId = (session?.user as any)?.id;
+    const resolvedProjectId = existing.projectId || existing.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     // Recalculate security hash with updated timestamp
@@ -266,10 +293,20 @@ export async function deletePerformanceCertificate(id: string) {
 
     const cert = await prisma.performanceCertificate.findUnique({
       where: { id },
+      include: { contract: { select: { projectId: true } } },
     });
 
     if (!cert) {
       return { success: false, error: "Performance Certificate not found." };
+    }
+
+    const actorId = (session?.user as any)?.id;
+    const resolvedProjectId = cert.projectId || cert.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     // Protection rule: cannot delete finalized or securities-returned certificates

@@ -4,6 +4,7 @@ import { PerformanceCertificateClientView } from "./PerformanceCertificateClient
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { isUserUniversalAdmin, getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,28 @@ export default async function PerformanceCertificatePage() {
     redirect("/login");
   }
 
+  const userId = (session.user as any)?.id;
+  const isUniversal = isUserUniversalAdmin(session.user);
+  const accessibleProjectIds = await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS");
+
+  const certWhereClause = isUniversal
+    ? {}
+    : {
+        OR: [
+          { projectId: { in: accessibleProjectIds } },
+          { contract: { projectId: { in: accessibleProjectIds } } },
+        ],
+      };
+
+  const contractWhereClause = isUniversal
+    ? {}
+    : {
+        projectId: { in: accessibleProjectIds },
+      };
+
   const [certificates, contracts] = await Promise.all([
     prisma.performanceCertificate.findMany({
+      where: certWhereClause,
       include: {
         contract: {
           select: {
@@ -42,6 +63,7 @@ export default async function PerformanceCertificatePage() {
       },
     }),
     prisma.contract.findMany({
+      where: contractWhereClause,
       include: {
         project: {
           select: {

@@ -1,12 +1,37 @@
 import { prisma } from "@/lib/prisma";
 import { GuaranteesClientView, ContractOption } from "./GuaranteesClientView";
 import { BankGuaranteeData } from "@/components/common/BankGuaranteeModal";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default async function BankGuaranteesPage() {
+  const session = await getServerSession(authOptions);
+  if (!session) {
+    redirect("/login");
+  }
+
+  const userId = (session?.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
+  const guaranteeWhere =
+    accessibleProjectIds !== null
+      ? { contract: { projectId: { in: accessibleProjectIds } } }
+      : {};
+
+  const contractWhere =
+    accessibleProjectIds !== null
+      ? { projectId: { in: accessibleProjectIds } }
+      : {};
+
   const [guaranteesRaw, contractsRaw] = await Promise.all([
     prisma.bankGuarantee.findMany({
+      where: guaranteeWhere,
       include: {
         contract: {
           include: {
@@ -24,6 +49,7 @@ export default async function BankGuaranteesPage() {
       orderBy: { expiryDate: "asc" },
     }),
     prisma.contract.findMany({
+      where: contractWhere,
       select: {
         id: true,
         contractNo: true,

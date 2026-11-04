@@ -11,6 +11,7 @@ import {
 } from "@/lib/validation";
 import { generateDocumentSecurityHash } from "@/lib/documentSecurity";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 /**
  * Generate sequential Certificate Number: PA-YYYY-XXXX
@@ -91,6 +92,22 @@ export async function createPriceAdjustmentCertificate(formData: FormData) {
       residentEngineer,
       employerRep,
     } = vResult.data;
+
+    const actorId = (session?.user as any)?.id;
+    let resolvedProjectId: string | null | undefined = projectId;
+    if (!resolvedProjectId && contractId) {
+      const parentContract = await prisma.contract.findUnique({
+        where: { id: contractId },
+        select: { projectId: true },
+      });
+      resolvedProjectId = parentContract?.projectId || null;
+    }
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
 
     // Verify weights sum to approximately 1.0 (with slight tolerance for rounding)
     const weightSum =
@@ -235,9 +252,19 @@ export async function updateEscalationStatus(
 
     const cert = await prisma.priceAdjustmentCertificate.findUnique({
       where: { id },
+      include: { contract: { select: { projectId: true } } },
     });
     if (!cert) {
       return { success: false, error: "Price adjustment record not found." };
+    }
+
+    const actorId = (session?.user as any)?.id;
+    const resolvedProjectId = cert.projectId || cert.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     // Recompute hash on endorsement
@@ -297,9 +324,19 @@ export async function deletePriceAdjustmentCertificate(id: string) {
 
     const cert = await prisma.priceAdjustmentCertificate.findUnique({
       where: { id },
+      include: { contract: { select: { projectId: true } } },
     });
     if (!cert) {
       return { success: false, error: "Price adjustment certificate not found." };
+    }
+
+    const actorId = (session?.user as any)?.id;
+    const resolvedProjectId = cert.projectId || cert.contract?.projectId;
+    if (actorId && resolvedProjectId) {
+      const access = await requireProjectTaskAccess(actorId, resolvedProjectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     if (cert.status === "PAID") {

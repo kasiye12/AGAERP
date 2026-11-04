@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export async function getNextPenaltyNumber() {
   const year = new Date().getFullYear();
@@ -14,10 +15,18 @@ export async function getNextPenaltyNumber() {
 
 export async function issueDelayPenalty(formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to issue delay penalties." };
+    }
 
     const subContractorId = formData.get("subContractorId") as string;
     const projectId = formData.get("projectId") as string;
+
+    const access = await requireProjectTaskAccess(perm.userId || "", projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
+    }
     const milestoneTitle = (formData.get("milestoneTitle") as string)?.trim();
     const milestoneCode = (formData.get("milestoneCode") as string)?.trim() || null;
     const scheduledDateStr = formData.get("scheduledDate") as string;
@@ -104,7 +113,10 @@ export async function issueDelayPenalty(formData: FormData) {
 
 export async function grantExtensionOfTime(formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to grant Extension of Time." };
+    }
 
     const penaltyId = formData.get("penaltyId") as string;
     const additionalEotDays = parseInt(formData.get("additionalEotDays") as string, 10) || 0;
@@ -119,6 +131,11 @@ export async function grantExtensionOfTime(formData: FormData) {
     });
     if (!existing) {
       return { success: false, error: "Delay penalty record not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     const newEotDays = existing.extensionOfTimeDays + additionalEotDays;
@@ -174,7 +191,10 @@ export async function grantExtensionOfTime(formData: FormData) {
 
 export async function deductPenaltyFromIPC(formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to deduct penalty from IPC." };
+    }
 
     const penaltyId = formData.get("penaltyId") as string;
     const deductedIpcRef = (formData.get("deductedIpcRef") as string)?.trim();
@@ -189,6 +209,11 @@ export async function deductPenaltyFromIPC(formData: FormData) {
     });
     if (!existing) {
       return { success: false, error: "Delay penalty record not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     const updated = await prisma.subcontractorDelayPenalty.update({
@@ -223,7 +248,10 @@ export async function deductPenaltyFromIPC(formData: FormData) {
 
 export async function waiveDelayPenalty(formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to waive delay penalty." };
+    }
 
     const penaltyId = formData.get("penaltyId") as string;
     const waivedReason = (formData.get("waivedReason") as string)?.trim();
@@ -237,6 +265,11 @@ export async function waiveDelayPenalty(formData: FormData) {
     });
     if (!existing) {
       return { success: false, error: "Delay penalty record not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     const updated = await prisma.subcontractorDelayPenalty.update({
@@ -271,7 +304,10 @@ export async function waiveDelayPenalty(formData: FormData) {
 
 export async function disputeDelayPenalty(formData: FormData) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to dispute delay penalty." };
+    }
 
     const penaltyId = formData.get("penaltyId") as string;
     const disputeNotes = (formData.get("disputeNotes") as string)?.trim();
@@ -285,6 +321,11 @@ export async function disputeDelayPenalty(formData: FormData) {
     });
     if (!existing) {
       return { success: false, error: "Delay penalty record not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     const updated = await prisma.subcontractorDelayPenalty.update({
@@ -317,13 +358,21 @@ export async function disputeDelayPenalty(formData: FormData) {
 
 export async function cancelDelayPenalty(penaltyId: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "UPDATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to cancel delay penalty." };
+    }
 
     const existing = await prisma.subcontractorDelayPenalty.findUnique({
       where: { id: penaltyId },
     });
     if (!existing) {
       return { success: false, error: "Delay penalty record not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     const updated = await prisma.subcontractorDelayPenalty.update({
@@ -352,7 +401,10 @@ export async function cancelDelayPenalty(penaltyId: string) {
 
 export async function deleteDelayPenalty(penaltyId: string) {
   try {
-    await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "DELETE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message || "Permission Denied: Unauthorized to delete delay penalty." };
+    }
 
     const existing = await prisma.subcontractorDelayPenalty.findUnique({
       where: { id: penaltyId },
@@ -360,6 +412,11 @@ export async function deleteDelayPenalty(penaltyId: string) {
     });
     if (!existing) {
       return { success: false, error: "Delay penalty record not found." };
+    }
+
+    const access = await requireProjectTaskAccess(perm.userId || "", existing.projectId, "SUBCONTRACTORS");
+    if (!access.allowed) {
+      return { success: false, error: access.message || "Access Restricted: You lack SUBCONTRACTORS clearance for this project." };
     }
 
     if (existing.status === "DEDUCTED_FROM_IPC") {
