@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -50,6 +53,19 @@ export default async function BoqItemDetailPage({
 
   if (!boqItem) {
     notFound();
+  }
+
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  if (userId && boqItem.projectId) {
+    const access = await checkUserProjectAccess(userId, boqItem.projectId, "VIEW_FINANCIALS");
+    if (!access.allowed) {
+      redirect("/unauthorized");
+    }
   }
 
   const quantity = Number(boqItem.quantity);

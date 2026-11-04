@@ -2,6 +2,9 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export interface LaborResourceInput {
   tradeName: string;
@@ -44,6 +47,18 @@ export interface SaveBoqItemInput {
 
 export async function saveBoqItem(data: SaveBoqItemInput) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required." };
+    }
+    const actorId = (session.user as any)?.id;
+    if (actorId && data.projectId) {
+      const access = await requireProjectTaskAccess(actorId, data.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
+
     const qty = Math.max(0, Number(data.quantity) || 0);
     const rate = Math.max(0, Number(data.unitRate) || 0);
     const revenueAmount = Math.round(qty * rate * 100) / 100;
@@ -226,6 +241,25 @@ export async function saveBoqItem(data: SaveBoqItemInput) {
 
 export async function deleteBoqItem(id: string) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required." };
+    }
+    const existing = await prisma.boqItem.findUnique({
+      where: { id },
+      select: { projectId: true },
+    });
+    if (!existing) {
+      return { success: false, error: "BOQ item not found." };
+    }
+    const actorId = (session.user as any)?.id;
+    if (actorId && existing.projectId) {
+      const access = await requireProjectTaskAccess(actorId, existing.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
+
     await prisma.boqItem.delete({ where: { id } });
     revalidatePath("/boq-items");
     revalidatePath("/reports/cost-breakdown");
@@ -246,6 +280,18 @@ export interface CreateCostCategoryInput {
 
 export async function createCostCategory(data: CreateCostCategoryInput) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required." };
+    }
+    const actorId = (session.user as any)?.id;
+    if (actorId && data.projectId) {
+      const access = await requireProjectTaskAccess(actorId, data.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
+
     const code = data.code.trim().toUpperCase();
     const name = data.name.trim();
 
@@ -288,6 +334,22 @@ export async function createCostCategory(data: CreateCostCategoryInput) {
 
 export async function deleteCostCategory(id: string) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required." };
+    }
+    const existingCat = await prisma.costCategory.findUnique({ where: { id } });
+    if (!existingCat) {
+      return { success: false, error: "Cost category not found." };
+    }
+    const actorId = (session.user as any)?.id;
+    if (actorId && existingCat.projectId) {
+      const access = await requireProjectTaskAccess(actorId, existingCat.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
+
     const itemsCount = await prisma.boqItem.count({
       where: { costCategoryId: id },
     });

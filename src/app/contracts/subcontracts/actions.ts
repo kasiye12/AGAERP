@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   CreateSubcontractAgreementSchema,
   UpdateSubcontractAgreementSchema,
@@ -63,6 +64,14 @@ export async function createSubcontractAgreement(formData: FormData) {
     };
 
     const validated = CreateSubcontractAgreementSchema.parse(rawData);
+
+    if (perm.userId && validated.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, validated.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const agreementNo = validated.agreementNo || (await getNextSubcontractNumber());
 
     const advanceSum =
@@ -141,6 +150,20 @@ export async function updateSubcontractStatus(id: string, status: string, remark
       return { success: false, error: perm.message };
     }
 
+    const existing = await prisma.subcontractAgreement.findUnique({
+      where: { id },
+      select: { projectId: true },
+    });
+    if (!existing) {
+      return { success: false, error: "Subcontract agreement not found." };
+    }
+    if (perm.userId && existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, existing.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const updated = await prisma.subcontractAgreement.update({
       where: { id },
       data: {
@@ -195,6 +218,20 @@ export async function updateSubcontractAgreement(formData: FormData) {
     };
 
     const validated = UpdateSubcontractAgreementSchema.parse(rawData);
+
+    const existing = await prisma.subcontractAgreement.findUnique({
+      where: { id: validated.id },
+      select: { projectId: true },
+    });
+    if (!existing) {
+      return { success: false, error: "Subcontract agreement not found." };
+    }
+    if (perm.userId && existing.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, existing.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
 
     const advanceSum =
       validated.advancePaymentSum && validated.advancePaymentSum > 0
@@ -263,6 +300,13 @@ export async function deleteSubcontractAgreement(id: string) {
       return { success: false, error: "Subcontract agreement not found" };
     }
 
+    if (perm.userId && record.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, record.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     await prisma.subcontractAgreement.delete({
       where: { id },
     });
@@ -303,6 +347,20 @@ export async function addSubcontractRateItem(formData: FormData) {
     };
 
     const validated = CreateSubcontractRateScheduleSchema.parse(rawData);
+    const agreement = await prisma.subcontractAgreement.findUnique({
+      where: { id: validated.agreementId },
+      select: { projectId: true },
+    });
+    if (!agreement) {
+      return { success: false, error: "Subcontract agreement not found" };
+    }
+    if (perm.userId && agreement.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, agreement.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const totalAmount = validated.unitRate * validated.estimatedQuantity;
 
     const rateItem = await prisma.subcontractRateSchedule.create({
@@ -350,6 +408,20 @@ export async function addSubcontractTakeOff(formData: FormData) {
     };
 
     const validated = CreateSubcontractTakeOffSchema.parse(rawData);
+    const agreement = await prisma.subcontractAgreement.findUnique({
+      where: { id: validated.agreementId },
+      select: { projectId: true },
+    });
+    if (!agreement) {
+      return { success: false, error: "Subcontract agreement not found" };
+    }
+    if (perm.userId && agreement.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, agreement.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const quantity = validated.length * validated.width * validated.height;
 
     const takeOff = await prisma.subcontractTakeOff.create({
@@ -400,6 +472,20 @@ export async function addSubcontractEvaluation(formData: FormData) {
     };
 
     const validated = CreateSubcontractEvaluationSchema.parse(rawData);
+    const agreement = await prisma.subcontractAgreement.findUnique({
+      where: { id: validated.agreementId },
+      select: { projectId: true },
+    });
+    if (!agreement) {
+      return { success: false, error: "Subcontract agreement not found" };
+    }
+    if (perm.userId && agreement.projectId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, agreement.projectId, "SUBCONTRACTORS");
+      if (!taskAccess.allowed) {
+        return { success: false, error: taskAccess.message };
+      }
+    }
+
     const overallScore =
       (validated.outputRating +
         validated.qualityRating +

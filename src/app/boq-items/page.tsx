@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function BoqItemsPage() {
   const session = await getServerSession(authOptions);
   const userId = (session?.user as any)?.id;
-  const accessibleProjectIds = userId ? await getUserAccessibleProjectIds(userId) : null;
+  const accessibleProjectIds = userId ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS") : null;
 
   const [boqItemsRaw, projects, costCategories] = await Promise.all([
     prisma.boqItem.findMany({

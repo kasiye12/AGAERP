@@ -2,6 +2,12 @@ import React from "react";
 import { prisma } from "@/lib/prisma";
 import { SubcontractClientView } from "./SubcontractClientView";
 import { Briefcase, FileCheck, ShieldCheck } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { isUserUniversalAdmin, getUserAccessibleProjectIds } from "@/lib/projectAccess";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Subcontract Agreements (SUB-01) | AGA ERP",
@@ -9,27 +15,43 @@ export const metadata = {
 };
 
 export default async function SubcontractsPage() {
-  const agreements = await prisma.subcontractAgreement.findMany({
-    include: {
-      project: { select: { id: true, code: true, name: true } },
-      subcontractor: { select: { id: true, name: true, trade: true, tinNumber: true, vatNumber: true } },
-      contract: { select: { id: true, contractNo: true, title: true } },
-      rateSchedules: true,
-      takeOffSheets: true,
-      evaluations: true,
-    },
-    orderBy: { agreementDate: "desc" },
-  });
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
 
-  const projects = await prisma.project.findMany({
-    select: { id: true, code: true, name: true },
-    orderBy: { code: "asc" },
-  });
+  const userId = (session.user as any)?.id;
+  const isUniversal = isUserUniversalAdmin(session.user);
+  const accessibleProjectIds = await getUserAccessibleProjectIds(userId, "SUBCONTRACTORS");
 
-  const subcontractors = await prisma.subContractor.findMany({
-    select: { id: true, name: true, trade: true, tinNumber: true },
-    orderBy: { name: "asc" },
-  });
+  const agreementsWhere = accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : {};
+  const projectsWhere = accessibleProjectIds !== null ? { id: { in: accessibleProjectIds } } : {};
+  const subcontractorsWhere = accessibleProjectIds !== null ? { projectId: { in: accessibleProjectIds } } : {};
+
+  const [agreements, projects, subcontractors] = await Promise.all([
+    prisma.subcontractAgreement.findMany({
+      where: agreementsWhere,
+      include: {
+        project: { select: { id: true, code: true, name: true } },
+        subcontractor: { select: { id: true, name: true, trade: true, tinNumber: true, vatNumber: true } },
+        contract: { select: { id: true, contractNo: true, title: true } },
+        rateSchedules: true,
+        takeOffSheets: true,
+        evaluations: true,
+      },
+      orderBy: { agreementDate: "desc" },
+    }),
+    prisma.project.findMany({
+      where: projectsWhere,
+      select: { id: true, code: true, name: true },
+      orderBy: { code: "asc" },
+    }),
+    prisma.subContractor.findMany({
+      where: subcontractorsWhere,
+      select: { id: true, name: true, trade: true, tinNumber: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   return (
     <div className="space-y-6">

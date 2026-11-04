@@ -2,6 +2,9 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 
 export interface ActualCostInput {
   id?: string;
@@ -17,6 +20,18 @@ export interface ActualCostInput {
 
 export async function saveActualCost(data: ActualCostInput) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required." };
+    }
+    const actorId = (session.user as any)?.id;
+    if (actorId && data.projectId) {
+      const access = await requireProjectTaskAccess(actorId, data.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
+    }
+
     if (!data.projectId) {
       return { success: false, error: "Project is required" };
     }
@@ -76,6 +91,11 @@ export async function saveActualCost(data: ActualCostInput) {
 
 export async function deleteActualCost(id: string) {
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return { success: false, error: "Unauthorized: Active session required." };
+    }
+
     const existing = await prisma.actualCost.findUnique({
       where: { id },
       select: { projectId: true, boqItemId: true },
@@ -83,6 +103,14 @@ export async function deleteActualCost(id: string) {
 
     if (!existing) {
       return { success: false, error: "Cost record not found" };
+    }
+
+    const actorId = (session.user as any)?.id;
+    if (actorId && existing.projectId) {
+      const access = await requireProjectTaskAccess(actorId, existing.projectId, "VIEW_FINANCIALS");
+      if (!access.allowed) {
+        return { success: false, error: access.message || "Access Restricted: You lack VIEW_FINANCIALS clearance for this project." };
+      }
     }
 
     await prisma.actualCost.delete({
