@@ -40,6 +40,7 @@ import {
   ContractOption,
   ProjectOption,
 } from "./ReceivableModals";
+import { Directive1142Modal } from "./Directive1142Modal";
 
 export function ReceivablesClientView({
   invoices,
@@ -63,6 +64,7 @@ export function ReceivablesClientView({
   const [isNewInvoiceOpen, setIsNewInvoiceOpen] = useState(false);
   const [isRecordReceiptOpen, setIsRecordReceiptOpen] = useState(false);
   const [printInvoiceTarget, setPrintInvoiceTarget] = useState<any | null>(null);
+  const [fiscalInvoiceTarget, setFiscalInvoiceTarget] = useState<any | null>(null);
   const [printReceiptTarget, setPrintReceiptTarget] = useState<any | null>(null);
   const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<any | null>(null);
   const [editInvoiceTarget, setEditInvoiceTarget] = useState<any | null>(null);
@@ -512,6 +514,13 @@ export function ReceivablesClientView({
                           <td className="px-4 py-3.5 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <button
+                                onClick={() => setFiscalInvoiceTarget(inv)}
+                                className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition-colors cursor-pointer"
+                                title="Print MoREV Directive 1142 Fiscal Electronic Invoice (ETR)"
+                              >
+                                <ShieldCheck className="w-4 h-4" />
+                              </button>
+                              <button
                                 onClick={() => setPrintInvoiceTarget(inv)}
                                 className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
                                 title="Print Official Model CR-01 Invoice"
@@ -835,6 +844,12 @@ export function ReceivablesClientView({
         isOpen={!!printInvoiceTarget}
         onClose={() => setPrintInvoiceTarget(null)}
         invoice={printInvoiceTarget}
+      />
+
+      <Directive1142Modal
+        isOpen={!!fiscalInvoiceTarget}
+        onClose={() => setFiscalInvoiceTarget(null)}
+        invoice={fiscalInvoiceTarget}
       />
 
       <OfficialCashReceiptPrintModal

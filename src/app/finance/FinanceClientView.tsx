@@ -271,6 +271,12 @@ export function FinanceClientView({
             <Lock className="w-3.5 h-3.5" /> Fiscal &amp; Stock Closing (Admin) &rarr;
           </Link>
           <Link
+            href="/finance/declarations"
+            className="px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 font-bold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200 transition flex items-center gap-1 shadow-2xs"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" /> MoREV Tax &amp; ETR (Dir. 1142) &rarr;
+          </Link>
+          <Link
             href="/finance/ledger"
             className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition flex items-center gap-1"
           >
