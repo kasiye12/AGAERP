@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
 import { isUserUniversalAdmin, requireProjectTaskAccess } from "@/lib/projectAccess";
+import { validateStoreNotFrozen } from "@/lib/closingManager";
 import {
   validateFormData,
   ReceiveGoodsNoteSchema,
@@ -40,6 +41,11 @@ export async function receiveGoodsNote(formData: FormData): Promise<{
       remarks,
       supplierInvoice,
     } = vResult.data;
+
+    const storeCheck = await validateStoreNotFrozen(storeId, auth.userId);
+    if (!storeCheck.allowed) {
+      return { success: false, message: storeCheck.message };
+    }
 
     const voucherNo = `GRN-${new Date().getFullYear()}-${Date.now().toString().slice(-5)}`;
 
@@ -149,6 +155,11 @@ export async function receiveGoodsFromPurchaseOrder(formData: FormData): Promise
       remarks,
       itemsJson,
     } = vResult.data;
+
+    const storeCheck = await validateStoreNotFrozen(storeId, auth.userId);
+    if (!storeCheck.allowed) {
+      return { success: false, message: storeCheck.message };
+    }
 
     let items: Array<{
       poLineId: string;
@@ -296,6 +307,11 @@ export async function issueStoreVoucher(formData: FormData): Promise<{
       remarks,
     } = vResult.data;
 
+    const storeCheck = await validateStoreNotFrozen(storeId, auth.userId);
+    if (!storeCheck.allowed) {
+      return { success: false, message: storeCheck.message };
+    }
+
     if (projectId) {
       const taskAccess = await requireProjectTaskAccess(auth.userId || "", projectId, "MATERIAL_REQUESTS");
       if (!taskAccess.allowed) {
@@ -422,6 +438,15 @@ export async function transferStoreVoucher(formData: FormData): Promise<{
       quantity,
       remarks,
     } = vResult.data;
+
+    const sourceCheck = await validateStoreNotFrozen(sourceStoreId, auth.userId);
+    if (!sourceCheck.allowed) {
+      return { success: false, message: sourceCheck.message };
+    }
+    const destCheck = await validateStoreNotFrozen(destinationStoreId, auth.userId);
+    if (!destCheck.allowed) {
+      return { success: false, message: destCheck.message };
+    }
 
     const sourceInv = await prisma.inventory.findUnique({
       where: {
@@ -551,6 +576,11 @@ export async function returnMaterialVoucher(formData: FormData): Promise<{
       remarks,
     } = vResult.data;
 
+    const storeCheck = await validateStoreNotFrozen(storeId, auth.userId);
+    if (!storeCheck.allowed) {
+      return { success: false, message: storeCheck.message };
+    }
+
     if (projectId) {
       const taskAccess = await requireProjectTaskAccess(auth.userId || "", projectId, "MATERIAL_REQUESTS");
       if (!taskAccess.allowed) {
@@ -655,6 +685,11 @@ export async function reconcileStockBalance(formData: FormData): Promise<{
       auditedBy,
       remarks,
     } = vResult.data;
+
+    const storeCheck = await validateStoreNotFrozen(storeId, auth.userId);
+    if (!storeCheck.allowed) {
+      return { success: false, message: storeCheck.message };
+    }
 
     const material = await prisma.materialItem.findUnique({
       where: { id: materialId },

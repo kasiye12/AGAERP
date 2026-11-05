@@ -32,6 +32,7 @@ import {
   Eye,
   Edit3,
   Trash2,
+  Lock,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -262,6 +263,12 @@ export function FinanceClientView({
             className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-blue-700 dark:text-blue-300 hover:text-blue-800 dark:hover:text-blue-200 transition flex items-center gap-1"
           >
             <PieChart className="w-3.5 h-3.5" /> Financial Statements (P&L / BS / CF) &rarr;
+          </Link>
+          <Link
+            href="/finance/closing"
+            className="px-2.5 py-1 rounded-md bg-purple-50 dark:bg-purple-950/40 border border-purple-300 dark:border-purple-700 font-bold text-purple-700 dark:text-purple-300 hover:text-purple-800 dark:hover:text-purple-200 transition flex items-center gap-1 shadow-2xs"
+          >
+            <Lock className="w-3.5 h-3.5" /> Fiscal &amp; Stock Closing (Admin) &rarr;
           </Link>
           <Link
             href="/finance/ledger"

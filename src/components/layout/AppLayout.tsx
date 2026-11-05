@@ -55,6 +55,7 @@ import {
   Sun,
   Moon,
   LayoutGrid,
+  Lock,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 import { GlobalSearch } from './GlobalSearch';
@@ -170,6 +171,7 @@ const navigationGroups: NavGroupDef[] = [
     items: [
       { name: 'General Ledger & Trial Balance', href: '/finance/ledger', icon: Wallet, amharic: 'ዋና የሂሳብ መዝገብ' },
       { name: 'Financial Statements (P&L/BS)', href: '/finance/statements', icon: Scale, badge: 'IFRS', amharic: 'የፋይናንስ ሪፖርቶች' },
+      { name: 'Fiscal & Inventory Closing', href: '/finance/closing', icon: Lock, badge: 'Admin', amharic: 'የሒሳብና ክምችት ዝግት' },
       { name: 'Accounts Receivable (CR-01)', href: '/finance/receivables', icon: TrendingUp, amharic: 'የሚሰበሰቡ ሂሳቦች' },
       { name: 'Accounts Payable (PV-01)', href: '/finance/payables', icon: Receipt, amharic: 'የሚከፈሉ ሂሳቦች' },
       { name: 'Bank Reconciliation (BR-01)', href: '/finance/reconciliation', icon: Landmark, amharic: 'የባንክ ሂሳብ ማስታረቂያ' },

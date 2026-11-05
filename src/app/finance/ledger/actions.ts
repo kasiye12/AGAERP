@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
 import { requireProjectTaskAccess } from "@/lib/projectAccess";
+import { validateTransactionDatePeriod } from "@/lib/closingManager";
 import {
   validateFormData,
   validateInput,
@@ -273,6 +274,11 @@ export async function postBalancedJournal(
       .reduce((sum, e) => sum + Number(e.amount), 0);
 
     const txDate = transactionDate ? new Date(transactionDate) : new Date();
+
+    const periodCheck = await validateTransactionDatePeriod(txDate, auth.userId);
+    if (!periodCheck.allowed) {
+      return { success: false, message: periodCheck.message };
+    }
 
     // Execute in transactional block
     await prisma.$transaction(async (tx) => {

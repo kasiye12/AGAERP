@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { validateFormData, PostJournalEntrySchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 import { requireProjectTaskAccess } from "@/lib/projectAccess";
+import { validateTransactionDatePeriod } from "@/lib/closingManager";
 
 export async function postJournalEntry(formData: FormData): Promise<void> {
   const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
@@ -36,6 +37,11 @@ export async function postJournalEntry(formData: FormData): Promise<void> {
 
   const reference = rawRef || `JV-${Date.now().toString().slice(-5)}`;
   const transactionDate = dateStr ? new Date(dateStr) : new Date();
+
+  const periodCheck = await validateTransactionDatePeriod(transactionDate, auth.userId);
+  if (!periodCheck.allowed) {
+    throw new Error(periodCheck.message);
+  }
 
   const account = await prisma.account.findUnique({
     where: { id: accountId }

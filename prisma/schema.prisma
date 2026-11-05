@@ -44,6 +44,11 @@ model User {
   issuedTransactions InventoryTransaction[] @relation("IssuedBy")
   prRequests         PurchaseRequisition[]  @relation("PRRequestor")
   prApprovals        PurchaseRequisition[]  @relation("PRApprover")
+  closedFiscalPeriods   FiscalPeriod[]        @relation("PeriodClosedBy")
+  reopenedFiscalPeriods FiscalPeriod[]        @relation("PeriodReopenedBy")
+  frozenStores          StoreInventoryClose[] @relation("StoreFrozenBy")
+  closedStores          StoreInventoryClose[] @relation("StoreClosedBy")
+  reopenedStores        StoreInventoryClose[] @relation("StoreReopenedBy")
 }
 
 model Role {
@@ -340,9 +345,15 @@ model Store {
   name     String  @unique
   location String?
 
-  inventory Inventory[]
+  isFrozenForCount Boolean   @default(false)
+  frozenAt         DateTime?
+  frozenBy         String?
+  freezeReason     String?
+
+  inventory             Inventory[]
   inventoryTransactions InventoryTransaction[]
   disposalRecords       DisposalRecord[]
+  closingRecords        StoreInventoryClose[]
 }
 
 model MaterialRequest {
@@ -1009,6 +1020,73 @@ model Transaction {
 
   projectId String?
   project   Project? @relation(fields: [projectId], references: [id])
+}
+
+model FiscalPeriod {
+  id           String    @id @default(uuid())
+  fiscalYear   String    // e.g. "2017 E.C. (2024/25 G.C.)"
+  periodNumber Int       // 1 to 13 (1=Meskerem / 1=Hamle, 13=Pagume)
+  periodNameEn String    // "Meskerem", "Tikimt", ..., "Pagume"
+  periodNameAm String    // "መስከረም", "ጥቅምት", ..., "ጳጉሜን"
+  startDate    DateTime
+  endDate      DateTime
+  status       String    @default("OPEN") // "OPEN", "SOFT_CLOSED", "HARD_LOCKED"
+  isPagume     Boolean   @default(false)
+
+  closedAt     DateTime?
+  closedById   String?
+  closedBy     User?     @relation("PeriodClosedBy", fields: [closedById], references: [id])
+
+  reopenedAt   DateTime?
+  reopenedById String?
+  reopenedBy   User?     @relation("PeriodReopenedBy", fields: [reopenedById], references: [id])
+  reopenReason String?
+  notes        String?
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([fiscalYear, periodNumber])
+  @@index([status])
+  @@index([fiscalYear])
+}
+
+model StoreInventoryClose {
+  id                 String    @id @default(uuid())
+  storeId            String
+  store              Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  fiscalYear         String    // e.g. "2017 E.C."
+  periodName         String    // e.g. "Sene 2017 / Pagume"
+  status             String    @default("OPEN") // "OPEN", "FROZEN_FOR_COUNT", "CLOSED", "RECONCILED"
+
+  frozenAt           DateTime?
+  frozenById         String?
+  frozenBy           User?     @relation("StoreFrozenBy", fields: [frozenById], references: [id])
+
+  closedAt           DateTime?
+  closedById         String?
+  closedBy           User?     @relation("StoreClosedBy", fields: [closedById], references: [id])
+
+  reopenedAt         DateTime?
+  reopenedById       String?
+  reopenedBy         User?     @relation("StoreReopenedBy", fields: [reopenedById], references: [id])
+  reopenReason       String?
+
+  bookValueEtb       Decimal?  @db.Decimal(15, 2)
+  countedValueEtb    Decimal?  @db.Decimal(15, 2)
+  discrepancyEtb     Decimal?  @db.Decimal(15, 2)
+  overageItemsCount  Int       @default(0)
+  shortageItemsCount Int       @default(0)
+
+  committeeChair     String?   // Storekeeper / Head of Store
+  internalAuditor    String?   // Finance Auditor
+  siteEngineer       String?   // Materials Engineer
+
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([storeId, status])
 }
 
 // ==========================================

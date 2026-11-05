@@ -40,6 +40,7 @@ import {
   Eye,
   Fuel,
   ClipboardCheck,
+  Lock,
 } from "lucide-react";
 import {
   ReceiveGoodsModal,
@@ -1307,9 +1308,17 @@ export function InventoryClientView({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Statutory Warehouse Audit Standard</span>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-300">
+                <div className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span>Statutory Warehouse Audit Standard</span>
+                </div>
+                <Link
+                  href="/finance/closing"
+                  className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition flex items-center gap-1.5 font-bold"
+                >
+                  <Lock className="w-3.5 h-3.5" /> Stock Count &amp; Freeze (Admin) &rarr;
+                </Link>
               </div>
             </div>
 
