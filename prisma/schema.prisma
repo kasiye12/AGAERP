@@ -49,6 +49,11 @@ model User {
   frozenStores          StoreInventoryClose[] @relation("StoreFrozenBy")
   closedStores          StoreInventoryClose[] @relation("StoreClosedBy")
   reopenedStores        StoreInventoryClose[] @relation("StoreReopenedBy")
+
+  // ICT Module Relations
+  ictTicketsRequested        IctTicket[]           @relation("IctTicketRequester")
+  ictTicketsAssigned         IctTicket[]           @relation("IctTicketAssignee")
+  ictMaintenanceJobsAssigned IctMaintenanceJob[]   @relation("IctTechnician")
 }
 
 model Role {
@@ -247,6 +252,13 @@ model Project {
   boqItems                    BoqItem[]
   actualCosts                 ActualCost[]
   userAssignments             ProjectAssignment[]
+
+  // ICT Module Relations
+  ictTickets                  IctTicket[]
+  ictAssets                   IctAsset[]
+  ictMaintenanceJobs          IctMaintenanceJob[]
+  ictStockIssues              IctStockIssue[]
+  ictInstallations            IctInstallation[]
 }
 
 model ProjectAssignment {
@@ -833,6 +845,9 @@ model Employee {
   annualLeaveRosters  AnnualLeaveRoster[]
   personnelActions    PersonnelAction[]
   passportRecords     PassportRecord[]
+
+  // ICT Module Relations
+  ictAssets           IctAsset[]
   reimbursements      ReimbursementRequest[]
   airlineTickets      AirlineTicket[]
 }
@@ -1539,6 +1554,9 @@ model Supplier {
   evaluations         VendorEvaluation[]
   paymentVouchers     PaymentVoucher[]
   quotations          Quotation[]
+
+  // ICT Module Relations
+  ictAssets           IctAsset[]
 }
 
 model VendorEvaluation {
@@ -5039,6 +5057,264 @@ model ActualCost {
 
   @@index([projectId])
   @@index([boqItemId])
+}
+
+// ==========================================
+// MODULE 34: ICT SUPPORT, HELPDESK & IT ASSET MAINTENANCE MANAGEMENT MODULE
+// ==========================================
+
+model IctTicket {
+  id               String    @id @default(uuid())
+  ticketNumber     String    @unique // e.g. "ICT-TKT-2024-0001"
+  title            String
+  description      String
+  category         String    @default("HARDWARE") // HARDWARE, SOFTWARE, NETWORK, CCTV_SECURITY, EMAIL_ACCOUNT, ERP_SUPPORT, PRINTER_SCANNER, SERVER_DATABASE, OTHER
+  priority         String    @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
+  status           String    @default("NEW") // NEW, ASSIGNED, IN_PROGRESS, PENDING, RESOLVED, CLOSED, REJECTED
+
+  requesterId      String?
+  requester        User?     @relation("IctTicketRequester", fields: [requesterId], references: [id])
+  requesterName    String?
+  requesterEmail   String?
+  requesterPhone   String?
+  department       String?
+  location         String?   // Head Office, Site Camp, Branch Office
+
+  projectId        String?
+  project          Project?  @relation(fields: [projectId], references: [id])
+
+  assignedToId     String?
+  assignedTo       User?     @relation("IctTicketAssignee", fields: [assignedToId], references: [id])
+  assignedToName   String?
+  assignedAt       DateTime?
+
+  firstResponseAt  DateTime?
+  resolvedAt       DateTime?
+  closedAt         DateTime?
+
+  assetId          String?
+  asset            IctAsset? @relation(fields: [assetId], references: [id])
+
+  diagnosis        String?   // Reported root cause & troubleshooting details
+  resolutionNotes  String?   // Actions taken & solution summary
+  userConfirmation Boolean   @default(false)
+  feedbackRating   Int?      // 1 to 5 rating
+  attachmentUrl    String?
+  ethiopianDate    String?
+
+  maintenanceJobs  IctMaintenanceJob[]
+  stockIssues      IctStockIssue[]
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+  @@index([priority])
+  @@index([category])
+  @@index([projectId])
+  @@index([assignedToId])
+}
+
+model IctAsset {
+  id                 String    @id @default(uuid())
+  assetCode          String    @unique // e.g. "ICT-AST-2024-0001"
+  name               String
+  category           String    // DESKTOP, LAPTOP, SERVER, PRINTER, PHOTOCOPIER, SCANNER, CCTV_CAMERA, NVR_DVR, NETWORK_SWITCH, ROUTER, ACCESS_POINT, NETWORK_RACK, UPS, PROJECTOR, BIOMETRIC, OTHER
+  brand              String?
+  model              String?
+  serialNumber       String?
+  ipAddress          String?
+  macAddress         String?
+  specs              String?   // CPU, RAM, Storage, OS, Ports
+
+  purchaseDate       DateTime?
+  purchaseCost       Decimal?  @db.Decimal(15, 2)
+  supplierId         String?
+  supplier           Supplier? @relation(fields: [supplierId], references: [id])
+  supplierName       String?
+  warrantyExpiry     DateTime?
+
+  condition          String    @default("GOOD") // NEW, GOOD, FAIR, DAMAGED, UNDER_MAINTENANCE, BEYOND_REPAIR
+  status             String    @default("ACTIVE") // ACTIVE, IN_USE, IN_STORE, UNDER_MAINTENANCE, DISPOSED, WRITTEN_OFF
+  currentLocation    String?   // e.g. "Head Office - 3rd Floor", "Bole Site Camp"
+  department         String?
+
+  projectId          String?
+  project            Project?  @relation(fields: [projectId], references: [id])
+
+  assignedEmployeeId String?
+  assignedEmployee   Employee? @relation(fields: [assignedEmployeeId], references: [id])
+
+  attachmentUrl      String?
+  notes              String?
+
+  tickets            IctTicket[]
+  maintenanceJobs    IctMaintenanceJob[]
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([category])
+  @@index([condition])
+  @@index([status])
+  @@index([projectId])
+  @@index([assignedEmployeeId])
+}
+
+model IctMaintenanceJob {
+  id                     String    @id @default(uuid())
+  jobNumber              String    @unique // e.g. "ICT-MNT-2024-0001"
+  type                   String    @default("CORRECTIVE") // PREVENTIVE, CORRECTIVE, EMERGENCY, PERIODIC_INSPECTION
+  frequency              String?   // DAILY, WEEKLY, MONTHLY, QUARTERLY, YEARLY, AD_HOC
+  title                  String
+  description            String?
+  status                 String    @default("SCHEDULED") // SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, OVERDUE
+  priority               String    @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
+
+  assetId                String?
+  asset                  IctAsset? @relation(fields: [assetId], references: [id])
+
+  ticketId               String?
+  ticket                 IctTicket? @relation(fields: [ticketId], references: [id])
+
+  projectId              String?
+  project                Project?  @relation(fields: [projectId], references: [id])
+
+  assignedTechnicianId   String?
+  assignedTechnician     User?     @relation("IctTechnician", fields: [assignedTechnicianId], references: [id])
+  assignedTechnicianName String?
+
+  scheduledDate          DateTime?
+  startDate              DateTime?
+  completedDate          DateTime?
+
+  downtimeHours          Decimal?  @default(0) @db.Decimal(10, 2)
+  laborCost              Decimal?  @default(0) @db.Decimal(15, 2)
+  partsCost              Decimal?  @default(0) @db.Decimal(15, 2)
+  totalCost              Decimal?  @default(0) @db.Decimal(15, 2)
+
+  findings               String?   // Identified faults or condition findings
+  actionsTaken           String?   // Maintenance procedures executed
+  reportUrl              String?
+  ethiopianDate          String?
+
+  stockIssues            IctStockIssue[]
+
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([type])
+  @@index([status])
+  @@index([assetId])
+  @@index([projectId])
+}
+
+model IctInventoryItem {
+  id             String    @id @default(uuid())
+  itemCode       String    @unique // e.g. "ICT-MAT-2024-0001"
+  name           String
+  category       String    // CONSUMABLE, HARDWARE_SPARE, NETWORK_MATERIAL, CCTV_SECURITY, ACCESSORY
+  subCategory    String?   // PRINTER_TONER, RAM_MEMORY, CAT6_CABLE, etc.
+  unit           String    @default("PCS") // PCS, ROLL, BOX, PACK, METER, SET
+  quantityOnHand Decimal   @default(0) @db.Decimal(12, 2)
+  minStockLevel  Decimal   @default(5) @db.Decimal(12, 2)
+  unitCost       Decimal   @default(0) @db.Decimal(15, 2)
+  storeLocation  String?   // e.g. "Main ICT Store - Head Office", "Site Store - Bole"
+  description    String?
+  compatibleWith String?   // e.g. "HP LaserJet Enterprise M506, Canon IR-2206"
+
+  stockReceipts  IctStockReceipt[]
+  stockIssues    IctStockIssue[]
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([category])
+  @@index([subCategory])
+}
+
+model IctStockReceipt {
+  id            String          @id @default(uuid())
+  grnNumber     String          @unique // e.g. "ICT-GRN-2024-0001"
+  itemId        String
+  item          IctInventoryItem @relation(fields: [itemId], references: [id])
+  quantity      Decimal         @db.Decimal(12, 2)
+  unitCost      Decimal         @db.Decimal(15, 2)
+  totalCost     Decimal         @db.Decimal(15, 2)
+  supplierName  String?
+  invoiceNumber String?
+  receivedDate  DateTime        @default(now())
+  ethiopianDate String?
+  receivedBy    String?
+  remarks       String?
+
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([itemId])
+}
+
+model IctStockIssue {
+  id               String             @id @default(uuid())
+  sivNumber        String             @unique // e.g. "ICT-SIV-2024-0001" (Store Issue Voucher)
+  itemId           String
+  item             IctInventoryItem   @relation(fields: [itemId], references: [id])
+  quantity         Decimal            @db.Decimal(12, 2)
+  unitCost         Decimal            @default(0) @db.Decimal(15, 2)
+  totalCost        Decimal            @default(0) @db.Decimal(15, 2)
+
+  issuedTo         String?            // Technician name or Employee name
+  department       String?
+
+  projectId        String?
+  project          Project?           @relation(fields: [projectId], references: [id])
+
+  ticketId         String?
+  ticket           IctTicket?         @relation(fields: [ticketId], references: [id])
+
+  maintenanceJobId String?
+  maintenanceJob   IctMaintenanceJob? @relation(fields: [maintenanceJobId], references: [id])
+
+  purpose          String?
+  issuedDate       DateTime           @default(now())
+  ethiopianDate    String?
+  issuedBy         String?
+
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([itemId])
+  @@index([projectId])
+  @@index([ticketId])
+  @@index([maintenanceJobId])
+}
+
+model IctInstallation {
+  id                 String    @id @default(uuid())
+  installationNumber String    @unique // e.g. "ICT-INS-2024-0001"
+  title              String
+  type               String    // CCTV_SYSTEM, NETWORK_CABLING, WIFI_SETUP, SERVER_RACK, BIOMETRIC_ATTENDANCE, SITE_CAMP_SETUP, OTHER
+
+  projectId          String?
+  project            Project?  @relation(fields: [projectId], references: [id])
+  location           String?
+  leadTechnician     String?
+  status             String    @default("PLANNED") // PLANNED, IN_PROGRESS, COMPLETED, ON_HOLD
+
+  scheduledDate      DateTime?
+  completionDate     DateTime?
+  materialsSummary   String?
+  scopeOfWork        String?
+  commissioningNotes String?
+  signOffBy          String?
+  ethiopianDate      String?
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([type])
+  @@index([status])
+  @@index([projectId])
 }
 
 

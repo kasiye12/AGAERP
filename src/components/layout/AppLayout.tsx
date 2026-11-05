@@ -56,6 +56,10 @@ import {
   Moon,
   LayoutGrid,
   Lock,
+  Headphones,
+  Laptop,
+  Wifi,
+  Monitor,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 import { GlobalSearch } from './GlobalSearch';
@@ -209,6 +213,17 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Health Claims (OSH)', href: '/general-service/health', icon: ShieldAlert, amharic: 'የህክምና ወጪ ማካካሻ' },
       { name: 'Safety Incidents (SAF-01)', href: '/hse/incidents', icon: ShieldAlert, amharic: 'የአደጋ መዝገብ' },
       { name: 'Toolbox Talks & Audits', href: '/hse/toolbox', icon: HardHat, badge: 'OF-071', amharic: 'የደህንነት ውይይቶች' },
+    ]
+  },
+  {
+    title: 'ICT & IT Support',
+    icon: Headphones,
+    items: [
+      { name: 'ICT Helpdesk & Support', href: '/ict', icon: Headphones, badge: 'Helpdesk', amharic: 'የአይሲቲ ድጋፍና ሄልፕዴስክ' },
+      { name: 'ICT Asset Register', href: '/ict?tab=assets', icon: Laptop, amharic: 'የአይቲ ዕቃዎች መዝገብ' },
+      { name: 'Maintenance & Repairs', href: '/ict?tab=maintenance', icon: Wrench, amharic: 'የአይቲ ጥገናና ቁጥጥር' },
+      { name: 'ICT Store & Parts', href: '/ict?tab=inventory', icon: Package, amharic: 'የአይሲቲ መለዋወጫ ዕቃዎች' },
+      { name: 'Site Infrastructure & CCTV', href: '/ict?tab=installations', icon: Wifi, amharic: 'የኔትወርክና ካሜራ ዝርጋታ' },
     ]
   },
   {

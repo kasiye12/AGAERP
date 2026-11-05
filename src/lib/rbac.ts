@@ -82,6 +82,12 @@ export const ENTERPRISE_MODULES_MAP: Record<
     shortCode: "DOC",
     color: "emerald",
   },
+  ICT: {
+    name: "ICT Support & Helpdesk",
+    nameAmharic: "የአይሲቲ ድጋፍ እና አይቲ ንብረቶች",
+    shortCode: "ICT",
+    color: "sky",
+  },
   SYSTEM: {
     name: "System Administration & Security",
     nameAmharic: "የሲስተም አስተዳደር እና ደህንነት",
@@ -107,6 +113,7 @@ const CANONICAL_ROLE_MODULE_MAPPING: Record<string, string[]> = {
     "AUDIT",
     "HSE",
     "DOCUMENTS",
+    "ICT",
     "SYSTEM",
   ],
   ROLE_FIN_DIR: [
@@ -510,6 +517,16 @@ export function canUserAccessRoute(
       requiredModule: "AUDIT",
       moduleName: "System Audit Logs",
       reason: "Requires Audit Inspection privileges.",
+    };
+  }
+
+  if (req === "ICT") {
+    const ok = userModules.has("ICT") || userModules.has("SYSTEM");
+    return {
+      allowed: ok,
+      requiredModule: "ICT",
+      moduleName: ENTERPRISE_MODULES_MAP.ICT.name,
+      reason: "Requires ICT Support & Helpdesk clearance.",
     };
   }
 
