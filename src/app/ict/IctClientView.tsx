@@ -95,6 +95,7 @@ export function IctClientView({
 
   const [inventorySearch, setInventorySearch] = useState("");
   const [inventoryCategoryFilter, setInventoryCategoryFilter] = useState("ALL");
+  const [inventoryViewMode, setInventoryViewMode] = useState<"CATALOG" | "RECEIPTS" | "ISSUES">("CATALOG");
 
   // Modal States
   const [isNewTicketOpen, setIsNewTicketOpen] = useState(false);
@@ -938,33 +939,44 @@ export function IctClientView({
          ========================================================================= */}
       {activeTab === "inventory" && (
         <div className="space-y-4">
-          {/* Action and Filter Bar */}
+          {/* Sub-view switcher & Action Bar */}
           <div className="flex flex-col sm:flex-row gap-3 p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl items-center justify-between">
-            <div className="flex-1 w-full relative">
-              <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-              <input
-                type="text"
-                value={inventorySearch}
-                onChange={(e) => setInventorySearch(e.target.value)}
-                placeholder="Search material code, description, compatible printer/PC..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-              />
+            <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto">
+              <button
+                onClick={() => setInventoryViewMode("CATALOG")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  inventoryViewMode === "CATALOG"
+                    ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                Stock Catalog & Balances ({inventoryItems.length})
+              </button>
+
+              <button
+                onClick={() => setInventoryViewMode("RECEIPTS")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  inventoryViewMode === "RECEIPTS"
+                    ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                GRN Goods Receipts ({stockReceipts.length})
+              </button>
+
+              <button
+                onClick={() => setInventoryViewMode("ISSUES")}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                  inventoryViewMode === "ISSUES"
+                    ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                SIV Material Issuances ({stockIssues.length})
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <select
-                value={inventoryCategoryFilter}
-                onChange={(e) => setInventoryCategoryFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
-              >
-                <option value="ALL">All Material Categories</option>
-                {ICT_INVENTORY_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-
               <button
                 onClick={() => setIsReceiveStockOpen(true)}
                 className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1"
@@ -983,83 +995,242 @@ export function IctClientView({
             </div>
           </div>
 
-          {/* Stock Catalog Table */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-600 dark:text-slate-400">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">Item Code</th>
-                    <th className="px-4 py-3">Material Description</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3 text-right">On-Hand Stock</th>
-                    <th className="px-4 py-3 text-right">Min Reorder Level</th>
-                    <th className="px-4 py-3 text-right">Unit Cost (ETB)</th>
-                    <th className="px-4 py-3 text-right">Total Valuation</th>
-                    <th className="px-4 py-3">Store Location</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredInventoryItems.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
-                        No ICT stock items found.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredInventoryItems.map((item) => {
-                      const qty = Number(item.quantityOnHand || 0);
-                      const minLvl = Number(item.minStockLevel || 0);
-                      const isLow = qty <= minLvl;
-                      const val = qty * Number(item.unitCost || 0);
+          {/* Sub-view 1: Catalog */}
+          {inventoryViewMode === "CATALOG" && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3 p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl items-center justify-between">
+                <div className="flex-1 w-full relative">
+                  <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={inventorySearch}
+                    onChange={(e) => setInventorySearch(e.target.value)}
+                    placeholder="Search material code, description, compatible printer/PC..."
+                    className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
 
-                      return (
-                        <tr
-                          key={item.id}
-                          className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors ${
-                            isLow ? "bg-red-50/40 dark:bg-red-950/20" : ""
-                          }`}
-                        >
-                          <td className="px-4 py-3 font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                            {item.itemCode}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                              {item.name}
-                              {isLow && (
-                                <span className="px-1.5 py-0.2 bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300 rounded text-[9px] font-bold">
-                                  LOW STOCK
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500 line-clamp-1">{item.compatibleWith}</div>
-                          </td>
-                          <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-300">
-                            {item.category}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 dark:text-white">
-                            {qty} {item.unit}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono text-slate-500">
-                            {minLvl} {item.unit}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono">
-                            {Number(item.unitCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
-                            {val.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="px-4 py-3 text-[11px] text-slate-600 dark:text-slate-400">
-                            {item.storeLocation || "Main Store"}
+                <select
+                  value={inventoryCategoryFilter}
+                  onChange={(e) => setInventoryCategoryFilter(e.target.value)}
+                  className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                >
+                  <option value="ALL">All Material Categories</option>
+                  {ICT_INVENTORY_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Stock Catalog Table */}
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-600 dark:text-slate-400">
+                    <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-4 py-3">Item Code</th>
+                        <th className="px-4 py-3">Material Description</th>
+                        <th className="px-4 py-3">Category</th>
+                        <th className="px-4 py-3 text-right">On-Hand Stock</th>
+                        <th className="px-4 py-3 text-right">Min Reorder Level</th>
+                        <th className="px-4 py-3 text-right">Unit Cost (ETB)</th>
+                        <th className="px-4 py-3 text-right">Total Valuation</th>
+                        <th className="px-4 py-3">Store Location</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {filteredInventoryItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                            No ICT stock items found.
                           </td>
                         </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+                      ) : (
+                        filteredInventoryItems.map((item) => {
+                          const qty = Number(item.quantityOnHand || 0);
+                          const minLvl = Number(item.minStockLevel || 0);
+                          const isLow = qty <= minLvl;
+                          const val = qty * Number(item.unitCost || 0);
+
+                          return (
+                            <tr
+                              key={item.id}
+                              className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors ${
+                                isLow ? "bg-red-50/40 dark:bg-red-950/20" : ""
+                              }`}
+                            >
+                              <td className="px-4 py-3 font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                                {item.itemCode}
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                  {item.name}
+                                  {isLow && (
+                                    <span className="px-1.5 py-0.2 bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300 rounded text-[9px] font-bold">
+                                      LOW STOCK
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-slate-500 line-clamp-1">{item.compatibleWith}</div>
+                              </td>
+                              <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-300">
+                                {item.category}
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                                {qty} {item.unit}
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono text-slate-500">
+                                {minLvl} {item.unit}
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono">
+                                {Number(item.unitCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
+                                {val.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              </td>
+                              <td className="px-4 py-3 text-[11px] text-slate-600 dark:text-slate-400">
+                                {item.storeLocation || "Main Store"}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* Sub-view 2: GRN Receipts */}
+          {inventoryViewMode === "RECEIPTS" && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-slate-600 dark:text-slate-400">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">GRN Number</th>
+                      <th className="px-4 py-3">Received Item</th>
+                      <th className="px-4 py-3 text-right">Quantity</th>
+                      <th className="px-4 py-3 text-right">Unit Cost</th>
+                      <th className="px-4 py-3 text-right">Total Cost (ETB)</th>
+                      <th className="px-4 py-3">Supplier & Invoice</th>
+                      <th className="px-4 py-3">Received Date</th>
+                      <th className="px-4 py-3">Storekeeper</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {stockReceipts.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                          No Goods Receiving Notes (GRN) on record.
+                        </td>
+                      </tr>
+                    ) : (
+                      stockReceipts.map((grn) => (
+                        <tr key={grn.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="px-4 py-3 font-mono font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                            {grn.grnNumber}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                            {grn.item?.name || "Catalog Material"}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                            {Number(grn.quantity)} {grn.item?.unit || "PCS"}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono">
+                            {Number(grn.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
+                            {Number(grn.totalCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-slate-800 dark:text-slate-200">{grn.supplierName || "-"}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">Inv: {grn.invoiceNumber || "-"}</div>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px]">
+                            {grn.ethiopianDate || new Date(grn.receivedDate).toLocaleDateString()}
+                          </td>
+                          <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                            {grn.receivedBy || "Storekeeper"}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Sub-view 3: SIV Material Issuance */}
+          {inventoryViewMode === "ISSUES" && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-slate-600 dark:text-slate-400">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">SIV Number</th>
+                      <th className="px-4 py-3">Issued Material</th>
+                      <th className="px-4 py-3 text-right">Quantity</th>
+                      <th className="px-4 py-3 text-right">Total Cost (ETB)</th>
+                      <th className="px-4 py-3">Issued To</th>
+                      <th className="px-4 py-3">Department / Site</th>
+                      <th className="px-4 py-3">Purpose / Linked Job</th>
+                      <th className="px-4 py-3">Issue Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {stockIssues.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                          No Store Issue Vouchers (SIV) recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      stockIssues.map((siv) => (
+                        <tr key={siv.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="px-4 py-3 font-mono font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                            {siv.sivNumber}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
+                            {siv.item?.name || "Catalog Material"}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                            {Number(siv.quantity)} {siv.item?.unit || "PCS"}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
+                            {Number(siv.totalCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">
+                            {siv.issuedTo}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-slate-800 dark:text-slate-200">{siv.department || "-"}</div>
+                            {siv.project && <div className="text-[10px] text-indigo-500 font-mono">[{siv.project.code}]</div>}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
+                            <div>{siv.purpose || "Usage"}</div>
+                            {siv.maintenanceJob && (
+                              <div className="text-[10px] text-amber-600 font-mono">Job: {siv.maintenanceJob.jobNumber}</div>
+                            )}
+                            {siv.ticket && (
+                              <div className="text-[10px] text-sky-600 font-mono">Tkt: {siv.ticket.ticketNumber}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px]">
+                            {siv.ethiopianDate || new Date(siv.issuedDate).toLocaleDateString()}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1245,6 +1416,86 @@ export function IctClientView({
                   View & Print
                 </button>
               </div>
+
+              {/* Report 5 */}
+              <div className="p-4 border border-slate-200 dark:border-slate-800 rounded-xl hover:border-sky-500 transition-colors bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between">
+                <div>
+                  <ArrowRightLeft className="w-6 h-6 text-blue-500 mb-2" />
+                  <h4 className="font-semibold text-slate-900 dark:text-white text-sm">Material Consumption & SIV Log</h4>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Complete store issue audit by department, project site, technician, and purpose.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setPrintReportType("CONSUMPTION");
+                    setIsPrintReportOpen(true);
+                  }}
+                  className="mt-4 w-full py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+                >
+                  View & Print
+                </button>
+              </div>
+
+              {/* Report 6 */}
+              <div className="p-4 border border-slate-200 dark:border-slate-800 rounded-xl hover:border-sky-500 transition-colors bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between">
+                <div>
+                  <Cpu className="w-6 h-6 text-purple-500 mb-2" />
+                  <h4 className="font-semibold text-slate-900 dark:text-white text-sm">Technician Performance Summary</h4>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Tickets resolved, maintenance work orders completed, and labor value delivered.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setPrintReportType("TECHNICIAN");
+                    setIsPrintReportOpen(true);
+                  }}
+                  className="mt-4 w-full py-1.5 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
+                >
+                  View & Print
+                </button>
+              </div>
+
+              {/* Report 7 */}
+              <div className="p-4 border border-slate-200 dark:border-slate-800 rounded-xl hover:border-sky-500 transition-colors bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between">
+                <div>
+                  <AlertTriangle className="w-6 h-6 text-rose-500 mb-2" />
+                  <h4 className="font-semibold text-slate-900 dark:text-white text-sm">Equipment Downtime & Reliability</h4>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Systemic downtime hours logged, repair expense totals, and asset reliability tiers.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setPrintReportType("DOWNTIME");
+                    setIsPrintReportOpen(true);
+                  }}
+                  className="mt-4 w-full py-1.5 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg"
+                >
+                  View & Print
+                </button>
+              </div>
+
+              {/* Report 8 */}
+              <div className="p-4 border border-slate-200 dark:border-slate-800 rounded-xl hover:border-sky-500 transition-colors bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between">
+                <div>
+                  <Wifi className="w-6 h-6 text-teal-500 mb-2" />
+                  <h4 className="font-semibold text-slate-900 dark:text-white text-sm">Site Infrastructure Status</h4>
+                  <p className="text-xs text-slate-500 mt-1">
+                    CCTV surveillance, structured cabling, and site Wi-Fi commissioning handover logs.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setPrintReportType("INSTALLATIONS");
+                    setIsPrintReportOpen(true);
+                  }}
+                  className="mt-4 w-full py-1.5 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white rounded-lg"
+                >
+                  View & Print
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1331,6 +1582,7 @@ export function IctClientView({
         maintenanceJobs={maintenanceJobs}
         inventoryItems={inventoryItems}
         installations={installations}
+        stockIssues={stockIssues}
       />
     </div>
   );

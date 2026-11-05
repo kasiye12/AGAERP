@@ -1813,6 +1813,7 @@ export function PrintIctReportModal({
   maintenanceJobs = [],
   inventoryItems = [],
   installations = [],
+  stockIssues = [],
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -1824,10 +1825,31 @@ export function PrintIctReportModal({
   maintenanceJobs?: any[];
   inventoryItems?: any[];
   installations?: any[];
+  stockIssues?: any[];
 }) {
   if (!isOpen) return null;
 
   const todayGc = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+
+  // Technician performance aggregation
+  const technicianMap: { [key: string]: { name: string; jobsCount: number; ticketsCount: number; totalCost: number; totalDowntime: number } } = {};
+  maintenanceJobs.forEach((j) => {
+    const tech = j.assignedTechnicianName || "Unassigned";
+    if (!technicianMap[tech]) {
+      technicianMap[tech] = { name: tech, jobsCount: 0, ticketsCount: 0, totalCost: 0, totalDowntime: 0 };
+    }
+    technicianMap[tech].jobsCount++;
+    technicianMap[tech].totalCost += Number(j.totalCost || 0);
+    technicianMap[tech].totalDowntime += Number(j.downtimeHours || 0);
+  });
+  tickets.forEach((t) => {
+    const tech = t.assignedToName || "Unassigned";
+    if (!technicianMap[tech]) {
+      technicianMap[tech] = { name: tech, jobsCount: 0, ticketsCount: 0, totalCost: 0, totalDowntime: 0 };
+    }
+    technicianMap[tech].ticketsCount++;
+  });
+  const technicianStats = Object.values(technicianMap);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
@@ -1867,11 +1889,14 @@ export function PrintIctReportModal({
               <span>ADDIS ABABA, ETHIOPIA</span>
             </div>
             <div className="mt-3 inline-block px-4 py-1 bg-slate-100 border border-slate-300 font-bold uppercase tracking-wider text-xs">
-              {reportType === "ASSETS" && "OFFICIAL ICT ASSET REGISTER & VALUATION SUMMARY"}
-              {reportType === "HELPDESK" && "ICT HELPDESK TICKETS & SERVICE LEVEL AGREEMENT (SLA) REPORT"}
-              {reportType === "MAINTENANCE" && "PREVENTIVE & CORRECTIVE IT MAINTENANCE LOG"}
-              {reportType === "INVENTORY" && "ICT MATERIALS, CONSUMABLES & SPARE PARTS STOCK STATUS"}
-              {reportType === "INSTALLATIONS" && "PROJECT SITE ICT INFRASTRUCTURE & SURVEILLANCE REPORT"}
+              {reportType === "ASSETS" && "1. OFFICIAL ICT ASSET REGISTER & VALUATION SUMMARY"}
+              {reportType === "HELPDESK" && "2. ICT HELPDESK TICKETS & SERVICE LEVEL AGREEMENT (SLA) REPORT"}
+              {reportType === "MAINTENANCE" && "3. PREVENTIVE & CORRECTIVE IT MAINTENANCE LOG"}
+              {reportType === "INVENTORY" && "4. ICT MATERIALS, CONSUMABLES & SPARE PARTS STOCK STATUS"}
+              {reportType === "CONSUMPTION" && "5. MATERIAL CONSUMPTION & SIV REPLACEMENT AUDIT REPORT"}
+              {reportType === "TECHNICIAN" && "6. TECHNICIAN PERFORMANCE & TASK COMPLETION REPORT"}
+              {reportType === "DOWNTIME" && "7. EQUIPMENT DOWNTIME & RELIABILITY AUDIT REPORT"}
+              {reportType === "INSTALLATIONS" && "8. PROJECT SITE ICT INFRASTRUCTURE & SURVEILLANCE REPORT"}
             </div>
             <div className="flex justify-between text-[10px] text-slate-500 mt-2 px-2">
               <span>Doc No: AGA-ICT-REP-01</span>
@@ -1880,7 +1905,7 @@ export function PrintIctReportModal({
             </div>
           </div>
 
-          {/* Report Body based on reportType */}
+          {/* Report 1: Assets */}
           {reportType === "ASSETS" && (
             <div className="space-y-4">
               <table className="w-full border-collapse border border-slate-300 text-[11px]">
@@ -1914,6 +1939,7 @@ export function PrintIctReportModal({
             </div>
           )}
 
+          {/* Report 2: Helpdesk */}
           {reportType === "HELPDESK" && (
             <div className="space-y-4">
               <table className="w-full border-collapse border border-slate-300 text-[11px]">
@@ -1946,6 +1972,7 @@ export function PrintIctReportModal({
             </div>
           )}
 
+          {/* Report 3: Maintenance */}
           {reportType === "MAINTENANCE" && (
             <div className="space-y-4">
               <table className="w-full border-collapse border border-slate-300 text-[11px]">
@@ -1980,6 +2007,7 @@ export function PrintIctReportModal({
             </div>
           )}
 
+          {/* Report 4: Inventory */}
           {reportType === "INVENTORY" && (
             <div className="space-y-4">
               <table className="w-full border-collapse border border-slate-300 text-[11px]">
@@ -2023,6 +2051,167 @@ export function PrintIctReportModal({
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Report 5: Consumption (SIV Issues) */}
+          {reportType === "CONSUMPTION" && (
+            <div className="space-y-4">
+              <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                <thead>
+                  <tr className="bg-slate-100 border-b border-slate-300 text-left font-semibold">
+                    <th className="border border-slate-300 p-1.5">SIV Number</th>
+                    <th className="border border-slate-300 p-1.5">Material Description</th>
+                    <th className="border border-slate-300 p-1.5 text-right">Issued Qty</th>
+                    <th className="border border-slate-300 p-1.5 text-right">Unit Cost</th>
+                    <th className="border border-slate-300 p-1.5 text-right">Total Cost (ETB)</th>
+                    <th className="border border-slate-300 p-1.5">Issued To / Dept</th>
+                    <th className="border border-slate-300 p-1.5">Purpose</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stockIssues.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-4 text-center text-slate-400">
+                        No material issue vouchers recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    stockIssues.map((siv) => (
+                      <tr key={siv.id} className="border-b border-slate-200">
+                        <td className="border border-slate-300 p-1.5 font-mono font-medium">{siv.sivNumber}</td>
+                        <td className="border border-slate-300 p-1.5 font-semibold">
+                          {siv.item?.name || "ICT Material"}
+                        </td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono">
+                          {Number(siv.quantity)} {siv.item?.unit || "PCS"}
+                        </td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono">
+                          {Number(siv.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono font-bold">
+                          {Number(siv.totalCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="border border-slate-300 p-1.5">
+                          <div>{siv.issuedTo}</div>
+                          <div className="text-[10px] text-slate-500">{siv.department || "-"}</div>
+                        </td>
+                        <td className="border border-slate-300 p-1.5 text-slate-600">{siv.purpose || "-"}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Report 6: Technician Performance */}
+          {reportType === "TECHNICIAN" && (
+            <div className="space-y-4">
+              <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                <thead>
+                  <tr className="bg-slate-100 border-b border-slate-300 text-left font-semibold">
+                    <th className="border border-slate-300 p-1.5">Technician / Administrator</th>
+                    <th className="border border-slate-300 p-1.5 text-center">Assigned Tickets</th>
+                    <th className="border border-slate-300 p-1.5 text-center">Maintenance Jobs</th>
+                    <th className="border border-slate-300 p-1.5 text-right">Downtime Handled (h)</th>
+                    <th className="border border-slate-300 p-1.5 text-right">Work Done Value (ETB)</th>
+                    <th className="border border-slate-300 p-1.5 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {technicianStats.map((t, idx) => (
+                    <tr key={idx} className="border-b border-slate-200">
+                      <td className="border border-slate-300 p-1.5 font-semibold">{t.name}</td>
+                      <td className="border border-slate-300 p-1.5 text-center font-mono font-bold">{t.ticketsCount}</td>
+                      <td className="border border-slate-300 p-1.5 text-center font-mono font-bold">{t.jobsCount}</td>
+                      <td className="border border-slate-300 p-1.5 text-right font-mono">{t.totalDowntime.toFixed(1)}</td>
+                      <td className="border border-slate-300 p-1.5 text-right font-mono font-semibold">
+                        {t.totalCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="border border-slate-300 p-1.5 text-center">
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 font-semibold">
+                          Active
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Report 7: Equipment Downtime */}
+          {reportType === "DOWNTIME" && (
+            <div className="space-y-4">
+              <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                <thead>
+                  <tr className="bg-slate-100 border-b border-slate-300 text-left font-semibold">
+                    <th className="border border-slate-300 p-1.5">Asset Code</th>
+                    <th className="border border-slate-300 p-1.5">Equipment Name</th>
+                    <th className="border border-slate-300 p-1.5">Category</th>
+                    <th className="border border-slate-300 p-1.5">Location</th>
+                    <th className="border border-slate-300 p-1.5">Current Condition</th>
+                    <th className="border border-slate-300 p-1.5 text-right">Logged Downtime</th>
+                    <th className="border border-slate-300 p-1.5 text-center">Reliability Tier</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {assets.map((a) => {
+                    const jobsForAsset = maintenanceJobs.filter((j) => j.assetId === a.id);
+                    const dt = jobsForAsset.reduce((s, j) => s + Number(j.downtimeHours || 0), 0);
+                    const tier = dt === 0 ? "Tier 1 (100% Up)" : dt < 5 ? "Tier 2 (98% Up)" : "Tier 3 (Under Watch)";
+                    return (
+                      <tr key={a.id} className="border-b border-slate-200">
+                        <td className="border border-slate-300 p-1.5 font-mono font-medium">{a.assetCode}</td>
+                        <td className="border border-slate-300 p-1.5 font-semibold">{a.name}</td>
+                        <td className="border border-slate-300 p-1.5">{a.category}</td>
+                        <td className="border border-slate-300 p-1.5">{a.currentLocation || "Head Office"}</td>
+                        <td className="border border-slate-300 p-1.5 font-medium">{a.condition}</td>
+                        <td className="border border-slate-300 p-1.5 text-right font-mono font-bold">{dt.toFixed(1)} hrs</td>
+                        <td className="border border-slate-300 p-1.5 text-center font-medium">{tier}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Report 8: Site Infrastructure & Installations */}
+          {reportType === "INSTALLATIONS" && (
+            <div className="space-y-4">
+              <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                <thead>
+                  <tr className="bg-slate-100 border-b border-slate-300 text-left font-semibold">
+                    <th className="border border-slate-300 p-1.5">Work Order #</th>
+                    <th className="border border-slate-300 p-1.5">Project / Site Camp</th>
+                    <th className="border border-slate-300 p-1.5">Infrastructure Scope</th>
+                    <th className="border border-slate-300 p-1.5">Lead Technician</th>
+                    <th className="border border-slate-300 p-1.5">Status</th>
+                    <th className="border border-slate-300 p-1.5">Handover Sign-off</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {installations.map((ins) => (
+                    <tr key={ins.id} className="border-b border-slate-200">
+                      <td className="border border-slate-300 p-1.5 font-mono font-medium">{ins.installationNumber}</td>
+                      <td className="border border-slate-300 p-1.5 font-semibold">
+                        <div>{ins.title}</div>
+                        <div className="text-[10px] text-slate-500">{ins.location || "Site Camp"}</div>
+                      </td>
+                      <td className="border border-slate-300 p-1.5 text-slate-600">
+                        {ins.materialsSummary || ins.type}
+                      </td>
+                      <td className="border border-slate-300 p-1.5">{ins.leadTechnician || "ICT Team"}</td>
+                      <td className="border border-slate-300 p-1.5 font-medium">{ins.status}</td>
+                      <td className="border border-slate-300 p-1.5 font-semibold text-emerald-700">
+                        {ins.signOffBy || "Pending Commissioning"}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

@@ -32,6 +32,8 @@ export default async function IctManagementPage({
     projectsRaw,
     employeesRaw,
     companySettingRaw,
+    stockReceiptsRaw,
+    stockIssuesRaw,
   ] = await Promise.all([
     prisma.ictTicket.findMany({
       include: {
@@ -72,6 +74,23 @@ export default async function IctManagementPage({
       orderBy: { firstName: "asc" },
     }),
     prisma.companySetting.findFirst(),
+    prisma.ictStockReceipt.findMany({
+      include: {
+        item: { select: { id: true, itemCode: true, name: true, unit: true } },
+      },
+      orderBy: { receivedDate: "desc" },
+      take: 100,
+    }),
+    prisma.ictStockIssue.findMany({
+      include: {
+        item: { select: { id: true, itemCode: true, name: true, unit: true } },
+        project: { select: { id: true, code: true, name: true } },
+        ticket: { select: { id: true, ticketNumber: true, title: true } },
+        maintenanceJob: { select: { id: true, jobNumber: true, title: true } },
+      },
+      orderBy: { issuedDate: "desc" },
+      take: 100,
+    }),
   ]);
 
   // Clean serialization for client component boundary
@@ -134,6 +153,26 @@ export default async function IctManagementPage({
     updatedAt: ins.updatedAt.toISOString(),
   }));
 
+  const stockReceipts = stockReceiptsRaw.map((r) => ({
+    ...r,
+    quantity: Number(r.quantity),
+    unitCost: Number(r.unitCost),
+    totalCost: Number(r.totalCost),
+    receivedDate: r.receivedDate.toISOString(),
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  }));
+
+  const stockIssues = stockIssuesRaw.map((i) => ({
+    ...i,
+    quantity: Number(i.quantity),
+    unitCost: Number(i.unitCost),
+    totalCost: Number(i.totalCost),
+    issuedDate: i.issuedDate.toISOString(),
+    createdAt: i.createdAt.toISOString(),
+    updatedAt: i.updatedAt.toISOString(),
+  }));
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-8">
       <div className="max-w-7xl mx-auto">
@@ -147,6 +186,8 @@ export default async function IctManagementPage({
           installations={installations}
           projects={projectsRaw}
           employees={employeesRaw}
+          stockReceipts={stockReceipts}
+          stockIssues={stockIssues}
         />
       </div>
     </div>
