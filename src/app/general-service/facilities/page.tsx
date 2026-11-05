@@ -1,7 +1,17 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { FacilitiesClientView } from "./FacilitiesClientView";
 
+export const dynamic = "force-dynamic";
+
 export default async function FacilitiesPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
   const [facilityReqs, utilityBills, shifts, staffList, users] = await Promise.all([
     prisma.facilityRequest.findMany({
       include: { requestor: true },

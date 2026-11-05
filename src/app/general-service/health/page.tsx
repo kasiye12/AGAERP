@@ -1,9 +1,17 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { HealthClientView } from "./HealthClientView";
 
 export const dynamic = "force-dynamic";
 
 export default async function HealthAndSafetyPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
   const [facilities, claims, employees] = await Promise.all([
     prisma.healthFacility.findMany({
       include: {
