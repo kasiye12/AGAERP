@@ -188,6 +188,24 @@ export async function updateQualityInspection(formData: FormData) {
       return { success: false, error: "Quality inspection not found." };
     }
 
+    const actorId = (session?.user as any)?.id || perm.userId;
+    const targetProjectId = projectId || existing.projectId;
+    if (actorId && targetProjectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        actorId,
+        targetProjectId,
+        "QUALITY_REPORTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          error:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to update QA/QC inspections for this project.",
+        };
+      }
+    }
+
     const inspectionDate = dateStr ? new Date(dateStr) : existing.date;
     const sec = generateDocumentSecurityHash({
       referenceNumber: existing.inspectionNo || "QC-UPDATED",
@@ -274,6 +292,23 @@ export async function resolveNonConformance(formData: FormData) {
       return { success: false, error: "Inspection record not found." };
     }
 
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId && inspection.projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        actorId,
+        inspection.projectId,
+        "QUALITY_REPORTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          error:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to resolve NCRs for this project.",
+        };
+      }
+    }
+
     // Recompute security hash upon rectification
     const sec = generateDocumentSecurityHash({
       referenceNumber: inspection.inspectionNo || "QC-UNKNOWN",
@@ -327,7 +362,29 @@ export async function deleteQualityInspection(id: string) {
 
     const session = await getServerSession(authOptions);
 
-    const record = await prisma.qualityInspection.delete({
+    const record = await prisma.qualityInspection.findUnique({ where: { id } });
+    if (!record) {
+      return { success: false, error: "Quality inspection not found." };
+    }
+
+    const actorId = (session?.user as any)?.id || perm.userId;
+    if (actorId && record.projectId) {
+      const accessCheck = await requireProjectTaskAccess(
+        actorId,
+        record.projectId,
+        "QUALITY_REPORTS"
+      );
+      if (!accessCheck.allowed) {
+        return {
+          success: false,
+          error:
+            accessCheck.message ||
+            "Access Restricted: You are not authorized to delete QA/QC inspections for this project.",
+        };
+      }
+    }
+
+    await prisma.qualityInspection.delete({
       where: { id },
     });
 

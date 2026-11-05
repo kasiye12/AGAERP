@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
+import { requireProjectTaskAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   CreateProgressReportSchema,
@@ -24,6 +25,12 @@ export async function createProgressReport(formData: FormData): Promise<{ succes
     }
 
     const { projectId, reportType, reportDate: reportDateStr, completionLevel, activitiesDone } = vResult.data;
+    if (perm.userId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
     const reportDate = reportDateStr ? new Date(reportDateStr) : new Date();
 
     const report = await prisma.progressReport.create({
@@ -72,6 +79,12 @@ export async function updateProgressReport(formData: FormData): Promise<{ succes
     }
 
     const { id, projectId, reportType, reportDate: reportDateStr, completionLevel, activitiesDone } = vResult.data;
+    if (perm.userId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
     const reportDate = reportDateStr ? new Date(reportDateStr) : new Date();
 
     const updated = await prisma.progressReport.update({
@@ -110,6 +123,13 @@ export async function deleteProgressReport(id: string, projectId: string): Promi
     const perm = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PRJ_TRACK_PROGRESS");
     if (!perm.allowed) {
       return { success: false, message: perm.message };
+    }
+
+    if (perm.userId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, projectId, "SITE_DIARY");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     const report = await prisma.progressReport.findUnique({ where: { id } });
@@ -152,6 +172,12 @@ export async function createQualityInspection(formData: FormData): Promise<{ suc
     }
 
     const { projectId, inspectionType, date: dateStr, inspector, result, remarks } = vResult.data;
+    if (perm.userId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, projectId, "QUALITY_REPORTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
     const date = dateStr ? new Date(dateStr) : new Date();
 
     const inspection = await prisma.qualityInspection.create({
@@ -192,6 +218,13 @@ export async function deleteQualityInspection(id: string, projectId: string): Pr
     const perm = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PRJ_QUALITY_CONTROL");
     if (!perm.allowed) {
       return { success: false, message: perm.message };
+    }
+
+    if (perm.userId) {
+      const taskAccess = await requireProjectTaskAccess(perm.userId, projectId, "QUALITY_REPORTS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
     }
 
     await prisma.qualityInspection.delete({ where: { id } });

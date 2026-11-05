@@ -2,6 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 import {
   validateFormData,
   InitiateProjectClosureSchema,
@@ -10,6 +12,11 @@ import {
 
 export async function initiateProjectClosure(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(InitiateProjectClosureSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -24,6 +31,13 @@ export async function initiateProjectClosure(formData: FormData): Promise<{ succ
       contractorSignOff,
       snagRemarks,
     } = vResult.data;
+
+    if (perm.userId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
+    }
 
     const project = await prisma.project.findUnique({
       where: { id: projectId },
@@ -91,6 +105,11 @@ export async function initiateProjectClosure(formData: FormData): Promise<{ succ
 
 export async function issueSubstantialCompletion(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const vResult = validateFormData(IssueSubstantialCompletionSchema, formData);
     if (!vResult.success) {
       return { success: false, message: vResult.error };
@@ -105,6 +124,13 @@ export async function issueSubstantialCompletion(formData: FormData): Promise<{ 
       clientSignOff,
       releaseFirstRetention,
     } = vResult.data;
+
+    if (perm.userId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
+    }
 
     const substantialDate = new Date(substantialDateStr);
 
@@ -163,6 +189,11 @@ export async function issueSubstantialCompletion(formData: FormData): Promise<{ 
 
 export async function addSnagItem(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "CREATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const closureId = (formData.get("closureId") as string)?.trim();
     const projectId = (formData.get("projectId") as string)?.trim();
     const description = (formData.get("description") as string)?.trim();
@@ -175,6 +206,13 @@ export async function addSnagItem(formData: FormData): Promise<{ success: boolea
 
     if (!closureId || !description || !location) {
       return { success: false, message: "Description and specific location are mandatory." };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
     }
 
     const count = await prisma.snagItem.count({
@@ -228,6 +266,11 @@ export async function updateSnagItemStatus(
   engineerNotes?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const existing = await prisma.snagItem.findUnique({
       where: { id: snagId },
       include: { closure: true },
@@ -235,6 +278,14 @@ export async function updateSnagItemStatus(
 
     if (!existing) {
       return { success: false, message: "Snag item not found." };
+    }
+
+    const targetProject = projectId || existing.closure.projectId;
+    if (perm.userId && targetProject) {
+      const projAccess = await checkUserProjectAccess(perm.userId, targetProject);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
     }
 
     const isResolved = newStatus === "RECTIFIED" || newStatus === "VERIFIED";
@@ -262,7 +313,6 @@ export async function updateSnagItemStatus(
       },
     });
 
-    const targetProject = projectId || existing.closure.projectId;
     revalidatePath(`/projects/${targetProject}/closure`);
     return { success: true, message: `Snag #${updated.itemNo} updated to ${newStatus}.` };
   } catch (error: any) {
@@ -273,6 +323,18 @@ export async function updateSnagItemStatus(
 
 export async function deleteSnagItem(snagId: string, projectId: string): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
+    }
+
     const snag = await prisma.snagItem.delete({
       where: { id: snagId },
     });
@@ -303,6 +365,18 @@ export async function releaseRetentionHalf(
   projectId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
+    }
+
     const closure = await prisma.projectClosure.findUnique({
       where: { id: closureId },
       include: { snagItems: true, project: true },
@@ -356,6 +430,11 @@ export async function releaseRetentionHalf(
 
 export async function updateDemobilizationStatus(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const closureId = (formData.get("closureId") as string)?.trim();
     const projectId = (formData.get("projectId") as string)?.trim();
     const demobilizationStatus = (formData.get("demobilizationStatus") as string) || "PENDING";
@@ -364,6 +443,13 @@ export async function updateDemobilizationStatus(formData: FormData): Promise<{ 
 
     if (!closureId) {
       return { success: false, message: "Closure ID is required." };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
     }
 
     await prisma.projectClosure.update({
@@ -399,6 +485,11 @@ export async function updateDemobilizationStatus(formData: FormData): Promise<{ 
 
 export async function issueFinalAcceptance(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const closureId = (formData.get("closureId") as string)?.trim();
     const projectId = (formData.get("projectId") as string)?.trim();
     const finalAcceptanceDateStr = formData.get("finalAcceptanceDate") as string;
@@ -408,6 +499,13 @@ export async function issueFinalAcceptance(formData: FormData): Promise<{ succes
 
     if (!closureId || !projectId || !finalAcceptanceDateStr) {
       return { success: false, message: "Final acceptance date is required." };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
     }
 
     const closure = await prisma.projectClosure.findUnique({

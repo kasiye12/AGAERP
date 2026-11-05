@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import {
   ArrowLeft,
   Building2,
@@ -23,11 +27,26 @@ export default async function FinancialStatementsPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
   const { tab = "pnl" } = await searchParams;
 
-  const accounts = await prisma.account.findMany({
-    orderBy: { accountCode: "asc" },
-  });
+  const [accounts, companySetting] = await Promise.all([
+    prisma.account.findMany({
+      orderBy: { accountCode: "asc" },
+    }),
+    prisma.companySetting.findUnique({
+      where: { id: "default" },
+    }),
+  ]);
 
   // Categorize accounts
   const assetAccounts = accounts.filter((a) => a.type === "ASSET");
@@ -178,15 +197,22 @@ export default async function FinancialStatementsPage({
             <div>
               <div className="flex items-center gap-2">
                 <Building2 className="w-8 h-8 text-blue-600 print:text-black" />
-                <span className="text-2xl font-black tracking-tight text-gray-900 dark:text-white print:text-black">
-                  GENERAL CONTRACTOR ENTERPRISE
-                </span>
+                <div>
+                  <span className="text-xl sm:text-2xl font-black tracking-tight text-gray-900 dark:text-white print:text-black block">
+                    {companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"}
+                  </span>
+                  {companySetting?.companyNameAm && (
+                    <span className="text-xs font-bold text-gray-600 dark:text-gray-300 print:text-black block">
+                      {companySetting.companyNameAm}
+                    </span>
+                  )}
+                </div>
               </div>
               <p className="text-xs text-gray-600 dark:text-gray-400 print:text-gray-600 font-medium tracking-wide mt-1">
                 CORPORATE FINANCIAL REPORTING & STATUTORY AUDIT DIVISION
               </p>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 print:text-gray-600 mt-0.5">
-                Head Office: Kirkos Subcity, Addis Ababa, Ethiopia | Tax Identification No. (TIN): 0048192841
+                Head Office: {companySetting?.address || "Addis Ababa, Ethiopia"} | TIN: {companySetting?.tinNumber || "0048192841"} | VAT: {companySetting?.vatNumber || "9812749102"}
               </p>
             </div>
             <div className="text-left sm:text-right text-xs text-gray-600 dark:text-gray-400 print:text-gray-600">
@@ -194,7 +220,10 @@ export default async function FinancialStatementsPage({
                 CURRENCY: ETHIOPIAN BIRR (ETB)
               </span>
               <p className="text-[11px] text-gray-500 print:text-gray-600 mt-1">
-                Reporting Standard: AABE / IFRS Compliant | Fiscal Period: YTD {new Date().getFullYear()}
+                Reporting Standard: AABE / IFRS Compliant
+              </p>
+              <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 print:text-black">
+                Fiscal Period: {new Date().getFullYear() - 8}/{new Date().getFullYear() - 7} ዓ.ም (FY {new Date().getFullYear()}/{new Date().getFullYear() + 1} GC) • Meskerem - Pagume (13 Months)
               </p>
             </div>
           </div>

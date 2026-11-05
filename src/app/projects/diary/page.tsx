@@ -2,6 +2,7 @@ import React from "react";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import SiteDiaryClientView from "./SiteDiaryClientView";
 import { Metadata } from "next";
@@ -22,13 +23,17 @@ interface SiteDiaryPageProps {
 }
 
 export default async function SiteDiaryPage({ searchParams }: SiteDiaryPageProps) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
   const resolvedParams = searchParams ? await searchParams : {};
   const requestedProjectId = resolvedParams.projectId || resolvedParams.project;
 
-  const session = await getServerSession(authOptions);
-  const userId = (session?.user as any)?.id;
+  const userId = (session.user as any)?.id;
   const accessibleProjectIds = userId
-    ? await getUserAccessibleProjectIds(userId)
+    ? await getUserAccessibleProjectIds(userId, "SITE_DIARY")
     : null;
 
   const diaryWhere =

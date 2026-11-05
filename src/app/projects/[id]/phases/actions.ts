@@ -2,9 +2,16 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 export async function createPhase(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "CREATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const projectId = (formData.get("projectId") as string)?.trim();
     const name = (formData.get("name") as string)?.trim();
     const wbsCode = (formData.get("wbsCode") as string)?.trim() || null;
@@ -16,6 +23,13 @@ export async function createPhase(formData: FormData): Promise<{ success: boolea
 
     if (!projectId || !name) {
       return { success: false, message: "Project ID and phase title are required." };
+    }
+
+    if (perm.userId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
     }
 
     const startDate = startDateStr ? new Date(startDateStr) : null;
@@ -63,6 +77,11 @@ export async function createPhase(formData: FormData): Promise<{ success: boolea
 
 export async function updatePhase(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const phaseId = (formData.get("phaseId") as string)?.trim();
     const projectId = (formData.get("projectId") as string)?.trim();
     const name = (formData.get("name") as string)?.trim();
@@ -75,6 +94,13 @@ export async function updatePhase(formData: FormData): Promise<{ success: boolea
 
     if (!phaseId || !name) {
       return { success: false, message: "Phase ID and title are required." };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
     }
 
     const startDate = startDateStr ? new Date(startDateStr) : null;
@@ -125,6 +151,18 @@ export async function deletePhase(
   projectId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
+    }
+
     const existing = await prisma.projectPhase.findUnique({
       where: { id: phaseId },
       include: { tasks: true },
@@ -166,6 +204,11 @@ export async function deletePhase(
 
 export async function createTask(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "CREATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
     const phaseId = (formData.get("phaseId") as string)?.trim();
     const projectId = (formData.get("projectId") as string)?.trim();
     const name = (formData.get("name") as string)?.trim();
@@ -177,6 +220,13 @@ export async function createTask(formData: FormData): Promise<{ success: boolean
 
     if (!phaseId || !name) {
       return { success: false, message: "Phase ID and task name are required." };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
     }
 
     const startDate = startDateStr ? new Date(startDateStr) : null;
@@ -228,6 +278,18 @@ export async function quickUpdateTask(
   progress: number
 ): Promise<{ success: boolean }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "UPDATE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false };
+      }
+    }
+
     await prisma.task.update({
       where: { id: taskId },
       data: {
@@ -249,6 +311,18 @@ export async function deleteTask(
   projectId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const perm = await requireModulePermission(undefined, "PROJECTS", "DELETE", "PRJ_MANAGE_PROJECTS");
+    if (!perm.allowed) {
+      return { success: false, message: perm.message };
+    }
+
+    if (perm.userId && projectId) {
+      const projAccess = await checkUserProjectAccess(perm.userId, projectId);
+      if (!projAccess.allowed) {
+        return { success: false, message: projAccess.message };
+      }
+    }
+
     const existing = await prisma.task.findUnique({
       where: { id: taskId },
     });

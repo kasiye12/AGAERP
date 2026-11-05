@@ -310,6 +310,13 @@ export async function deleteSiteDailyDiary(id: string) {
       return { success: false, error: "Site daily diary not found." };
     }
 
+    if (actor.userId && existing.projectId) {
+      const accessCheck = await requireProjectTaskAccess(actor.userId, existing.projectId, "SITE_DIARY");
+      if (!accessCheck.allowed) {
+        return { success: false, error: accessCheck.message || "Unauthorized: No clearance to delete diaries for this project." };
+      }
+    }
+
     await prisma.siteDailyDiary.delete({ where: { id } });
 
     await prisma.auditLog.create({
@@ -342,6 +349,19 @@ export async function verifyConsultantSiteDiary(diaryId: string, comments: strin
     }
 
     const actor = await getActor();
+
+    const existing = await prisma.siteDailyDiary.findUnique({ where: { id: diaryId } });
+    if (!existing) {
+      return { success: false, error: "Site daily diary not found." };
+    }
+
+    if (actor.userId && existing.projectId) {
+      const accessCheck = await requireProjectTaskAccess(actor.userId, existing.projectId, "SITE_DIARY");
+      if (!accessCheck.allowed) {
+        return { success: false, error: accessCheck.message || "Unauthorized: No clearance to verify diaries for this project." };
+      }
+    }
+
     await prisma.siteDailyDiary.update({
       where: { id: diaryId },
       data: {
