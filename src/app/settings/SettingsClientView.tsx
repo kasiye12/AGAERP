@@ -37,10 +37,15 @@ import {
   Upload,
   Image as ImageIcon,
   RotateCcw,
+  Crop,
+  Palette,
+  Eye,
+  CheckCheck,
 } from "lucide-react";
 import DiagnosticButton from "./DiagnosticButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { CompanyLogo, dispatchCompanyLogoUpdate } from "@/components/common/CompanyLogo";
+import { PhotoCropperModal } from "@/components/common/PhotoCropperModal";
 import { updateCompanySettings } from "./actions";
 import {
   ETHIOPIAN_MONTHS,
@@ -171,6 +176,109 @@ export function SettingsClientView({
   const [saveSuccessMsg, setSaveSuccessMsg] = useState("");
   const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // Photo Cropper Studio State
+  const [cropperConfig, setCropperConfig] = useState<{
+    isOpen: boolean;
+    imageSrc: string;
+    target: "logo" | "header" | "footer" | "full";
+    title?: string;
+  }>({
+    isOpen: false,
+    imageSrc: "",
+    target: "logo",
+  });
+  const [previewDocType, setPreviewDocType] = useState<"letter" | "ipc" | "siv" | "payslip">("letter");
+
+  const handleInitiateUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: "header" | "footer" | "full" | "logo"
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setCropperConfig({
+      isOpen: true,
+      imageSrc: url,
+      target,
+      title:
+        target === "logo"
+          ? "Crop Company Logo & Seal (1:1 / Circle Mask)"
+          : target === "header"
+          ? "Crop Official Header Banner (6:1 / 8:1 / 4:1)"
+          : target === "footer"
+          ? "Crop Fluid Footer Wave Ribbon (8:1 / 10:1)"
+          : "Crop Complete Letterhead Stationery (A4 / Free)",
+    });
+    e.target.value = "";
+  };
+
+  const handleOpenCropperForExisting = (target: "header" | "footer" | "full" | "logo") => {
+    let src = "";
+    if (target === "logo") src = formSettings.logoUrl || "/images/company/aga-logo.png";
+    else if (target === "header") src = formSettings.headerImageUrl || "/images/company/aga-header.png";
+    else if (target === "footer") src = formSettings.footerImageUrl || "/images/company/aga-footer.png";
+    else src = formSettings.fullLetterheadUrl || "/images/company/aga-letterhead-full.png";
+
+    setCropperConfig({
+      isOpen: true,
+      imageSrc: src,
+      target,
+      title:
+        target === "logo"
+          ? "Re-Crop Active Company Logo & Seal"
+          : target === "header"
+          ? "Re-Crop Active Header Banner"
+          : target === "footer"
+          ? "Re-Crop Active Footer Ribbon"
+          : "Re-Crop Letterhead Stationery",
+    });
+  };
+
+  const handleApplyCroppedAsset = async (blob: Blob, dataUrl: string) => {
+    const target = cropperConfig.target;
+    setUploadingTarget(target);
+    setUploadError(null);
+
+    const formData = new FormData();
+    formData.append("file", blob, `aga-${target}-cropped-${Date.now()}.png`);
+    formData.append("target", target);
+
+    try {
+      const res = await fetch("/api/upload/letterhead", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (target === "logo") {
+          const newLogo = data.url || dataUrl || "/images/company/aga-logo.png";
+          setFormSettings((prev) => ({
+            ...prev,
+            logoUrl: newLogo,
+          }));
+          dispatchCompanyLogoUpdate(newLogo);
+          setSaveSuccessMsg("Company Logo cropped & updated dynamically across all prints, reports, and headers!");
+        } else {
+          setFormSettings((prev) => ({
+            ...prev,
+            letterheadStyle: data.settings?.letterheadStyle || (target === "full" ? "FULL_STATIONERY" : "GRAPHIC_BANNER"),
+            headerImageUrl: data.settings?.headerImageUrl || (target === "header" ? data.url : prev.headerImageUrl),
+            footerImageUrl: data.settings?.footerImageUrl || (target === "footer" ? data.url : prev.footerImageUrl),
+            fullLetterheadUrl: data.settings?.fullLetterheadUrl || (target === "full" ? data.url : prev.fullLetterheadUrl),
+          }));
+          setSaveSuccessMsg(`Letterhead ${target} cropped & saved successfully!`);
+        }
+        setTimeout(() => setSaveSuccessMsg(""), 5000);
+      } else {
+        setUploadError(data.message || "Failed to upload cropped image.");
+      }
+    } catch (err: any) {
+      setUploadError(err?.message || "Upload network error");
+    } finally {
+      setUploadingTarget(null);
+    }
+  };
 
   const handleUploadAsset = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -1359,28 +1467,52 @@ export function SettingsClientView({
                       </p>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                      <label className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md transition-all active:scale-98">
-                        <Upload className="w-4 h-4" />
-                        <span>{uploadingTarget === "logo" ? "Uploading..." : "Change Company Logo"}</span>
+                    {/* Aspect Ratio & Format Recommendations */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300">
+                        1:1 Square (500×500)
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300">
+                        Circle Mask
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300">
+                        Transparent PNG / SVG
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <label className="flex-1 inline-flex items-center justify-center gap-2 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md transition-all active:scale-98">
+                        <Crop className="w-4 h-4" />
+                        <span>{uploadingTarget === "logo" ? "Processing..." : "Upload & Crop Logo"}</span>
                         <input
                           type="file"
                           accept="image/*"
                           className="hidden"
-                          onChange={(e) => handleUploadAsset(e, "logo")}
+                          onChange={(e) => handleInitiateUpload(e, "logo")}
                           disabled={uploadingTarget !== null}
                         />
                       </label>
 
                       <button
                         type="button"
+                        onClick={() => handleOpenCropperForExisting("logo")}
+                        disabled={uploadingTarget !== null}
+                        className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
+                        title="Re-crop and adjust active logo in photo cropper"
+                      >
+                        <Crop className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>Re-Crop</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={handleResetLogo}
                         disabled={uploadingTarget !== null}
-                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 text-xs font-bold rounded-xl shadow-xs transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
                         title="Reset to official corporate logo"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Reset Default</span>
+                        <span>Reset</span>
                       </button>
                     </div>
                   </div>
@@ -1441,17 +1573,32 @@ export function SettingsClientView({
                       </p>
                     </div>
 
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold rounded cursor-pointer border border-blue-200 dark:border-blue-800 transition shadow-xs">
-                      <Upload className="w-3 h-3" />
-                      <span>{uploadingTarget === "header" ? "Uploading..." : "Upload Header Image"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleUploadAsset(e, "header")}
+                    <div className="flex items-center justify-between text-[9px] text-slate-500 pt-1">
+                      <span className="font-semibold text-blue-600 dark:text-blue-400">6:1 / 8:1 Ultra-Wide (1200×200)</span>
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>{uploadingTarget === "header" ? "Cropping..." : "Upload & Crop"}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleInitiateUpload(e, "header")}
+                          disabled={uploadingTarget !== null}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCropperForExisting("header")}
                         disabled={uploadingTarget !== null}
-                      />
-                    </label>
+                        className="inline-flex items-center justify-center px-2 py-1.5 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold rounded-lg border border-blue-200 dark:border-blue-800 transition shadow-xs cursor-pointer"
+                        title="Re-Crop Current Active Header"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* 2. Footer Banner */}
@@ -1477,17 +1624,32 @@ export function SettingsClientView({
                       </p>
                     </div>
 
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold rounded cursor-pointer border border-blue-200 dark:border-blue-800 transition shadow-xs">
-                      <Upload className="w-3 h-3" />
-                      <span>{uploadingTarget === "footer" ? "Uploading..." : "Upload Footer Image"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleUploadAsset(e, "footer")}
+                    <div className="flex items-center justify-between text-[9px] text-slate-500 pt-1">
+                      <span className="font-semibold text-blue-600 dark:text-blue-400">8:1 / 10:1 Ribbon (1600×200)</span>
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>{uploadingTarget === "footer" ? "Cropping..." : "Upload & Crop"}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleInitiateUpload(e, "footer")}
+                          disabled={uploadingTarget !== null}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCropperForExisting("footer")}
                         disabled={uploadingTarget !== null}
-                      />
-                    </label>
+                        className="inline-flex items-center justify-center px-2 py-1.5 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold rounded-lg border border-blue-200 dark:border-blue-800 transition shadow-xs cursor-pointer"
+                        title="Re-Crop Current Active Footer Ribbon"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* 3. Full Letterhead Stationery */}
@@ -1513,17 +1675,32 @@ export function SettingsClientView({
                       </p>
                     </div>
 
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold rounded cursor-pointer border border-indigo-200 dark:border-indigo-800 transition shadow-xs">
-                      <Upload className="w-3 h-3" />
-                      <span>{uploadingTarget === "full" ? "Extracting..." : "Upload Full Template"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleUploadAsset(e, "full")}
+                    <div className="flex items-center justify-between text-[9px] text-slate-500 pt-1">
+                      <span className="font-semibold text-indigo-600 dark:text-indigo-400">A4 Portrait (1:1.414)</span>
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>{uploadingTarget === "full" ? "Extracting..." : "Upload & Crop"}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleInitiateUpload(e, "full")}
+                          disabled={uploadingTarget !== null}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCropperForExisting("full")}
                         disabled={uploadingTarget !== null}
-                      />
-                    </label>
+                        className="inline-flex items-center justify-center px-2 py-1.5 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold rounded-lg border border-indigo-200 dark:border-indigo-800 transition shadow-xs cursor-pointer"
+                        title="Re-Crop Full Stationery"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1957,6 +2134,59 @@ export function SettingsClientView({
                       <option value="#059669">Emerald Green (#059669)</option>
                       <option value="#0f172a">Dark Slate (#0f172a)</option>
                     </select>
+
+                    {/* Color Quick Presets */}
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className="text-[10px] text-gray-500 font-semibold flex items-center gap-1">
+                        <Palette className="w-3 h-3 text-blue-500" />
+                        Presets:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFormSettings({ ...formSettings, headerAccentColor: "#f59e0b" })}
+                        className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${
+                          formSettings.headerAccentColor === "#f59e0b" ? "border-slate-900 dark:border-white scale-125 shadow-xs" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: "#f59e0b" }}
+                        title="AGA Amber Gold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormSettings({ ...formSettings, headerAccentColor: "#2563eb" })}
+                        className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${
+                          formSettings.headerAccentColor === "#2563eb" ? "border-slate-900 dark:border-white scale-125 shadow-xs" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: "#2563eb" }}
+                        title="AGA Royal Blue"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormSettings({ ...formSettings, headerAccentColor: "#dc2626" })}
+                        className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${
+                          formSettings.headerAccentColor === "#dc2626" ? "border-slate-900 dark:border-white scale-125 shadow-xs" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: "#dc2626" }}
+                        title="Crimson Red"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormSettings({ ...formSettings, headerAccentColor: "#059669" })}
+                        className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${
+                          formSettings.headerAccentColor === "#059669" ? "border-slate-900 dark:border-white scale-125 shadow-xs" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: "#059669" }}
+                        title="Emerald Highway"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormSettings({ ...formSettings, headerAccentColor: "#0f172a" })}
+                        className={`w-5 h-5 rounded-full border-2 transition-transform cursor-pointer ${
+                          formSettings.headerAccentColor === "#0f172a" ? "border-slate-900 dark:border-white scale-125 shadow-xs" : "border-transparent"
+                        }`}
+                        style={{ backgroundColor: "#0f172a" }}
+                        title="Dark Slate"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -1984,7 +2214,7 @@ export function SettingsClientView({
                 <button
                   type="submit"
                   disabled={isSavingSettings}
-                  className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-md flex items-center gap-2 disabled:opacity-50 text-xs"
+                  className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-md flex items-center gap-2 disabled:opacity-50 text-xs cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   {isSavingSettings ? "Saving Settings..." : "Save Corporate Settings & Print Template"}
@@ -1995,11 +2225,58 @@ export function SettingsClientView({
 
           {/* Right Column: Real-Time Dynamic Live Letterhead Preview (6 cols) */}
           <div className="lg:col-span-6 flex flex-col items-center">
-            <div className="w-full flex justify-between items-center mb-2 px-2 text-xs text-gray-500">
-              <span className="font-semibold text-gray-700 dark:text-gray-300">
-                Live Letterhead Preview (ቅጽበታዊ ማሳያ)
-              </span>
-              <span>Updates dynamically as you configure settings</span>
+            {/* Multi-Document Type Switcher */}
+            <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800 dark:text-gray-200">
+                <Eye className="w-4 h-4 text-blue-600" />
+                <span>Live Document Preview:</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewDocType("letter")}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer ${
+                    previewDocType === "letter"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  Official Letter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDocType("ipc")}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer ${
+                    previewDocType === "ipc"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  IPC Certificate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDocType("siv")}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer ${
+                    previewDocType === "siv"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  Model-19 SIV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDocType("payslip")}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer ${
+                    previewDocType === "payslip"
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  Salary Payslip
+                </button>
+              </div>
             </div>
 
             <CompanyLetterhead
@@ -2008,53 +2285,332 @@ export function SettingsClientView({
               settings={formSettings}
               className="transform origin-top scale-[0.80] sm:scale-90 transition-all shadow-xl"
             >
-              {/* Sample Preview Content */}
-              <div className="mb-6 space-y-1">
-                <p className="font-bold text-base text-gray-900 border-b-2 border-blue-900 inline-block pb-0.5">
-                  አቶ ተሾመ አበበ
-                </p>
-                <p className="font-bold text-gray-800 underline">አዲስ አበባ</p>
-              </div>
+              {/* Document 1: Official Letter */}
+              {previewDocType === "letter" && (
+                <>
+                  <div className="mb-6 space-y-1">
+                    <p className="font-bold text-base text-gray-900 border-b-2 border-blue-900 inline-block pb-0.5">
+                      አቶ ተሾመ አበበ
+                    </p>
+                    <p className="font-bold text-gray-800 underline">አዲስ አበባ</p>
+                  </div>
 
-              <div className="text-center my-6">
-                <span className="font-bold text-base text-gray-900 underline decoration-2 inline-block">
-                  ጉዳዩ: የኮንትራት የስራ ቅጥር ማራዘምን ይመለከታል ::
-                </span>
-              </div>
+                  <div className="text-center my-6">
+                    <span className="font-bold text-base text-gray-900 underline decoration-2 inline-block">
+                      ጉዳዩ: የኮንትራት የስራ ቅጥር ማራዘምን ይመለከታል ::
+                    </span>
+                  </div>
 
-              <div className="space-y-4 text-justify leading-relaxed text-sm font-serif">
-                <p>
-                  እርስዎ በድርጅታችን ውስጥ በሰው ኃይል አስተዳደርና ልማት መምሪያ ስር በጣቢያ ሹፌት ኃላፊ የስራ መደብ ከግንቦት 01 ቀን 2012 ዓ.ም ጀምሮ ለ1(አንድ) ዓመት ኮንትራት ቅጥር በዋናው መ/ቤት የተቀጠሩ መሆኑ ይታወቃል : :
-                </p>
-                <p>
-                  በዚህ መሰረት የስራ ውልዎ ለ1(አንድ) ዓመት የስራ ቀናት እንዲራዘም የተወሰነ ስለሆነ ከነሐሴ 1 ቀን 2018 እስከ ነሐሴ 30 ቀን 2019 ዓ.ም ጀምሮ የተራዘመ መሆኑን እየገለጽን የስራ ውልዎ የሚያበቃው ጳጉሜ 1 ቀን 2019 ዓ.ም መሆኑን አሳስባለሁ : :
-                </p>
-              </div>
+                  <div className="space-y-4 text-justify leading-relaxed text-sm font-serif">
+                    <p>
+                      እርስዎ በድርጅታችን ውስጥ በሰው ኃይል አስተዳደርና ልማት መምሪያ ስር በጣቢያ ሹፌት ኃላፊ የስራ መደብ ከግንቦት 01 ቀን 2012 ዓ.ም ጀምሮ ለ1(አንድ) ዓመት ኮንትራት ቅጥር በዋናው መ/ቤት የተቀጠሩ መሆኑ ይታወቃል : :
+                    </p>
+                    <p>
+                      በዚህ መሰረት የስራ ውልዎ ለ1(አንድ) ዓመት የስራ ቀናት እንዲራዘም የተወሰነ ስለሆነ ከነሐሴ 1 ቀን 2018 እስከ ነሐሴ 30 ቀን 2019 ዓ.ም ጀምሮ የተራዘመ መሆኑን እየገለጽን የስራ ውልዎ የሚያበቃው ጳጉሜ 1 ቀን 2019 ዓ.ም መሆኑን አሳስባለሁ : :
+                    </p>
+                  </div>
 
-              <div className="mt-8 text-right font-serif">
-                <p className="mb-8">ከሰላምታ ጋር</p>
-                <div className="inline-block text-center border-t border-gray-400 pt-2 min-w-[200px]">
-                  <p className="font-bold text-gray-900">
-                    {formSettings.hrSignatoryName || "አቶ አበበ ከበደ"}
-                  </p>
-                  <p className="text-xs text-gray-700">
-                    {formSettings.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ"}
-                  </p>
-                  <p className="text-[10px] text-gray-500">
-                    {formSettings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች"}
-                  </p>
+                  <div className="mt-8 text-right font-serif">
+                    <p className="mb-8">ከሰላምታ ጋር</p>
+                    <div className="inline-block text-center border-t border-gray-400 pt-2 min-w-[200px]">
+                      <p className="font-bold text-gray-900">
+                        {formSettings.hrSignatoryName || "አቶ አበበ ከበደ"}
+                      </p>
+                      <p className="text-xs text-gray-700">
+                        {formSettings.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ"}
+                      </p>
+                      <p className="text-[10px] text-gray-500">
+                        {formSettings.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-8 pt-4 border-t border-gray-200 text-xs font-serif text-gray-800">
+                    <p className="font-bold mb-1">እንዲያውቁት / ግልባጭ፡</p>
+                    <ul className="space-y-0.5 pl-4 list-disc text-[11px] text-gray-700">
+                      <li>ለዋናው ሥራ አስኪያጅ</li>
+                      <li>ለፋይናንስ መምሪያ</li>
+                      <li>ለግል ማህደራቸው</li>
+                      <li>ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ</li>
+                    </ul>
+                  </div>
+                </>
+              )}
+
+              {/* Document 2: Interim Payment Certificate (IPC) */}
+              {previewDocType === "ipc" && (
+                <div className="space-y-4 text-xs font-sans">
+                  <div className="text-center pb-2 border-b-2 border-slate-900">
+                    <h2 className="text-base font-black uppercase tracking-wider text-slate-900">
+                      Interim Payment Certificate (IPC #04)
+                    </h2>
+                    <p className="text-xs font-semibold text-slate-600">
+                      የክፍያ ማረጋገጫ ሰርተፊኬት • Engineering &amp; Construction Division
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-[11px]">
+                    <div>
+                      <p><strong>Project:</strong> Modjo-Hawassa Highway Project (Lot 3)</p>
+                      <p><strong>Contractor:</strong> {formSettings.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"}</p>
+                      <p><strong>Subcontractor:</strong> Berhan Structural Works PLC</p>
+                    </div>
+                    <div>
+                      <p><strong>Certificate No:</strong> IPC-2018-004</p>
+                      <p><strong>Valuation Period:</strong> መስከረም 1 - ጥቅምት 30, 2018 ዓ.ም</p>
+                      <p><strong>TIN / VAT:</strong> {formSettings.tinNumber || "0012345678"} / {formSettings.vatNumber || "123456789"}</p>
+                    </div>
+                  </div>
+
+                  <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                    <thead>
+                      <tr className="bg-slate-800 text-white">
+                        <th className="p-1.5 text-left border border-slate-400">Description / ዝርዝር</th>
+                        <th className="p-1.5 text-right border border-slate-400">Amount (ETB)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="p-1.5 border border-slate-200">1. Original Contract Value / ጠቅላላ የውል ዋጋ</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">18,500,000.00</td>
+                      </tr>
+                      <tr>
+                        <td className="p-1.5 border border-slate-200">2. Cumulative Work Done to Date / እስከዛሬ የተከናወነ</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">8,570,000.00</td>
+                      </tr>
+                      <tr>
+                        <td className="p-1.5 border border-slate-200">3. Less: Previous Certified / በቀደመው የተረጋገጠ</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">(6,420,000.00)</td>
+                      </tr>
+                      <tr className="bg-blue-50 font-bold">
+                        <td className="p-1.5 border border-slate-200 text-blue-900">4. This Period Gross Value / የዚህ ዙር ጠቅላላ</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200 text-blue-900">2,150,000.00</td>
+                      </tr>
+                      <tr>
+                        <td className="p-1.5 border border-slate-200 text-rose-700">5. Less: Retention (5%) / የመያዣ ገንዘብ ቅናሽ</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200 text-rose-700">(107,500.00)</td>
+                      </tr>
+                      <tr>
+                        <td className="p-1.5 border border-slate-200 text-rose-700">6. Less: Withholding Tax (2%) / የገቢ ግብር ቅናሽ</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200 text-rose-700">(40,850.00)</td>
+                      </tr>
+                      <tr>
+                        <td className="p-1.5 border border-slate-200 text-emerald-700">7. Add: Value Added Tax (VAT 15%) / የተጨማሪ እሴት ታክስ</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200 text-emerald-700">+306,375.00</td>
+                      </tr>
+                      <tr className="bg-emerald-100/80 font-black text-xs text-emerald-950">
+                        <td className="p-2 border border-slate-400">NET AMOUNT CERTIFIED FOR PAYMENT / የሚከፈል የተጣራ</td>
+                        <td className="p-2 text-right font-mono border border-slate-400">2,308,025.00 ETB</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-300 text-center text-[10px]">
+                    <div>
+                      <div className="h-10 border-b border-dashed border-slate-400 mb-1"></div>
+                      <p className="font-bold">Resident Engineer</p>
+                      <p className="text-slate-500">Checked &amp; Certified</p>
+                    </div>
+                    <div>
+                      <div className="h-10 border-b border-dashed border-slate-400 mb-1"></div>
+                      <p className="font-bold">Project Manager</p>
+                      <p className="text-slate-500">Verified &amp; Recommended</p>
+                    </div>
+                    <div>
+                      <div className="h-10 border-b border-dashed border-slate-400 mb-1"></div>
+                      <p className="font-bold">{formSettings.defaultSignatoryName || "General Manager"}</p>
+                      <p className="text-slate-500">Executive Approval</p>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="mt-8 pt-4 border-t border-gray-200 text-xs font-serif text-gray-800">
-                <p className="font-bold mb-1">እንዲያውቁት / ግልባጭ፡</p>
-                <ul className="space-y-0.5 pl-4 list-disc text-[11px] text-gray-700">
-                  <li>ለዋናው ሥራ አስኪያጅ</li>
-                  <li>ለፋይናንስ መምሪያ</li>
-                  <li>ለግል ማህደራቸው</li>
-                  <li>ቲኤንቲ</li>
-                </ul>
-              </div>
+              {/* Document 3: Store Issue Voucher (SIV - Model-19) */}
+              {previewDocType === "siv" && (
+                <div className="space-y-4 text-xs font-sans">
+                  <div className="text-center pb-2 border-b-2 border-slate-900">
+                    <h2 className="text-base font-black uppercase tracking-wider text-slate-900">
+                      Store Issue Voucher (SIV / ሞዴል 19)
+                    </h2>
+                    <p className="text-xs font-semibold text-slate-600">
+                      የእቃ ወጪ ማዘዣና ደረሰኝ • Warehouse Inventory Control
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-[11px]">
+                    <div>
+                      <p><strong>Issuing Store:</strong> Akaki Central Warehouse</p>
+                      <p><strong>Department / Project:</strong> G+12 Headquarters Project</p>
+                      <p><strong>Receiver Name:</strong> Eng. Yonas Tadesse</p>
+                    </div>
+                    <div>
+                      <p><strong>SIV Voucher No:</strong> SIV-2018-0412</p>
+                      <p><strong>Issue Date (E.C.):</strong> ጥቅምት 12 ቀን 2018 ዓ.ም</p>
+                      <p><strong>Purpose:</strong> Column &amp; Beam Rebar Reinforcement</p>
+                    </div>
+                  </div>
+
+                  <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                    <thead>
+                      <tr className="bg-slate-800 text-white">
+                        <th className="p-1.5 text-center border border-slate-400 w-10">No.</th>
+                        <th className="p-1.5 text-left border border-slate-400">Material Description</th>
+                        <th className="p-1.5 text-center border border-slate-400 w-16">Unit</th>
+                        <th className="p-1.5 text-right border border-slate-400 w-20">Qty Issued</th>
+                        <th className="p-1.5 text-right border border-slate-400 w-24">Unit Rate</th>
+                        <th className="p-1.5 text-right border border-slate-400 w-28">Total Cost</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="p-1.5 text-center border border-slate-200">1</td>
+                        <td className="p-1.5 border border-slate-200 font-medium">Deformed Rebar Φ20mm (Grade 60)</td>
+                        <td className="p-1.5 text-center border border-slate-200">Pcs</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">400</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">1,850.00</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">740,000.00</td>
+                      </tr>
+                      <tr>
+                        <td className="p-1.5 text-center border border-slate-200">2</td>
+                        <td className="p-1.5 border border-slate-200 font-medium">Portland Pozzolana Cement (PPC 42.5N)</td>
+                        <td className="p-1.5 text-center border border-slate-200">Bag</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">250</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">820.00</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">205,000.00</td>
+                      </tr>
+                      <tr>
+                        <td className="p-1.5 text-center border border-slate-200">3</td>
+                        <td className="p-1.5 border border-slate-200 font-medium">Hydraulic Oil ISO VG-68</td>
+                        <td className="p-1.5 text-center border border-slate-200">Drum</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">4</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">38,500.00</td>
+                        <td className="p-1.5 text-right font-mono border border-slate-200">154,000.00</td>
+                      </tr>
+                      <tr className="bg-slate-100 font-bold text-slate-900">
+                        <td colSpan={5} className="p-2 text-right border border-slate-300">TOTAL ISSUE VALUE (ETB):</td>
+                        <td className="p-2 text-right font-mono border border-slate-300 text-blue-700">1,099,000.00</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-300 text-center text-[10px]">
+                    <div>
+                      <div className="h-8 border-b border-dashed border-slate-400 mb-1"></div>
+                      <p className="font-bold">Storekeeper (የእቃ ግምጃ ቤት ኃላፊ)</p>
+                    </div>
+                    <div>
+                      <div className="h-8 border-b border-dashed border-slate-400 mb-1"></div>
+                      <p className="font-bold">Authorized By (የፈቀደው ኃላፊ)</p>
+                    </div>
+                    <div>
+                      <div className="h-8 border-b border-dashed border-slate-400 mb-1"></div>
+                      <p className="font-bold">Received By (የተረካቢ ፊርማ)</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Document 4: Salary Payslip */}
+              {previewDocType === "payslip" && (
+                <div className="space-y-4 text-xs font-sans">
+                  <div className="text-center pb-2 border-b-2 border-slate-900">
+                    <h2 className="text-base font-black uppercase tracking-wider text-slate-900">
+                      Confidential Salary Slip (የደመወዝ ወረቀት)
+                    </h2>
+                    <p className="text-xs font-semibold text-slate-600">
+                      Period: ጥቅምት 2018 ዓ.ም (Tikimt 2018 E.C.) • Proclamation No. 1156/2019
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-[11px]">
+                    <div>
+                      <p><strong>Employee:</strong> Dawit Hailu (ENG-1049)</p>
+                      <p><strong>Designation:</strong> Senior Structural Engineer</p>
+                      <p><strong>Department:</strong> Engineering &amp; Design</p>
+                    </div>
+                    <div>
+                      <p><strong>Bank:</strong> Commercial Bank of Ethiopia (CBE)</p>
+                      <p><strong>Account No:</strong> 1000293847291</p>
+                      <p><strong>TIN / Pension No:</strong> 0049281729 / POEPA-88219</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {/* Gross Earnings */}
+                    <div className="border border-slate-300 rounded-lg overflow-hidden">
+                      <div className="bg-slate-800 text-white p-1.5 font-bold text-center">EARNINGS / ገቢዎች</div>
+                      <table className="w-full text-[11px]">
+                        <tbody>
+                          <tr className="border-b border-slate-100">
+                            <td className="p-1.5">Basic Salary (መሰረታዊ ደመወዝ)</td>
+                            <td className="p-1.5 text-right font-mono">48,000.00</td>
+                          </tr>
+                          <tr className="border-b border-slate-100">
+                            <td className="p-1.5">Transport Allowance (የመጓጓዣ አበል)</td>
+                            <td className="p-1.5 text-right font-mono">4,000.00</td>
+                          </tr>
+                          <tr className="border-b border-slate-100">
+                            <td className="p-1.5">Site Hardship Allowance (የሳይት አበል)</td>
+                            <td className="p-1.5 text-right font-mono">8,000.00</td>
+                          </tr>
+                          <tr className="bg-blue-50 font-bold text-blue-900">
+                            <td className="p-1.5">GROSS EARNINGS:</td>
+                            <td className="p-1.5 text-right font-mono">60,000.00</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Deductions */}
+                    <div className="border border-slate-300 rounded-lg overflow-hidden">
+                      <div className="bg-slate-800 text-white p-1.5 font-bold text-center">STATUTORY DEDUCTIONS / ተቀናሾች</div>
+                      <table className="w-full text-[11px]">
+                        <tbody>
+                          <tr className="border-b border-slate-100">
+                            <td className="p-1.5">Income Tax (የገቢ ግብር - Procl. 979)</td>
+                            <td className="p-1.5 text-right font-mono text-rose-700">13,425.00</td>
+                          </tr>
+                          <tr className="border-b border-slate-100">
+                            <td className="p-1.5">Employee Pension 7% (የጡረታ መዋጮ)</td>
+                            <td className="p-1.5 text-right font-mono text-rose-700">3,360.00</td>
+                          </tr>
+                          <tr className="border-b border-slate-100">
+                            <td className="p-1.5">Employee Loan Deduction (የብድር ክፍያ)</td>
+                            <td className="p-1.5 text-right font-mono text-rose-700">4,500.00</td>
+                          </tr>
+                          <tr className="bg-rose-50 font-bold text-rose-900">
+                            <td className="p-1.5">TOTAL DEDUCTIONS:</td>
+                            <td className="p-1.5 text-right font-mono">21,285.00</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-emerald-100 border border-emerald-300 rounded-xl flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-black text-emerald-950 uppercase tracking-wider block">
+                        NET PAYABLE SALARY / የተጣራ ተከፋይ ደመወዝ
+                      </span>
+                      <span className="text-[10px] text-emerald-800 font-medium">Direct Bank Transfer Advice Dispatched</span>
+                    </div>
+                    <div className="text-lg font-black font-mono text-emerald-900">
+                      38,715.00 ETB
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-300 text-center text-[10px]">
+                    <div>
+                      <div className="h-8 border-b border-dashed border-slate-400 mb-1"></div>
+                      <p className="font-bold">{formSettings.hrSignatoryName || "HR Director"} (HR Approval)</p>
+                    </div>
+                    <div>
+                      <div className="h-8 border-b border-dashed border-slate-400 mb-1"></div>
+                      <p className="font-bold">{formSettings.defaultSignatoryName || "Finance Director"} (Finance Certification)</p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </CompanyLetterhead>
           </div>
         </div>
@@ -2319,6 +2875,18 @@ export function SettingsClientView({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Enterprise Interactive Photo Cropper Modal */}
+      {cropperConfig.isOpen && (
+        <PhotoCropperModal
+          isOpen={cropperConfig.isOpen}
+          imageSrc={cropperConfig.imageSrc}
+          target={cropperConfig.target}
+          title={cropperConfig.title}
+          onClose={() => setCropperConfig((prev) => ({ ...prev, isOpen: false }))}
+          onCropComplete={handleApplyCroppedAsset}
+        />
       )}
     </div>
   );
