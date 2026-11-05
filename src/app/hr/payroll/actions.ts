@@ -10,6 +10,7 @@ import {
   BatchUpdatePayrollStatusSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 function safeRevalidate(path: string) {
   try {
@@ -185,6 +186,22 @@ export async function updatePayrollRecord(
 
     if (!validation.success) {
       return { success: false, message: validation.error };
+    }
+
+    const existingRecord = await prisma.payrollRecord.findUnique({
+      where: { id },
+      include: { employee: true },
+    });
+
+    if (!existingRecord) {
+      return { success: false, message: "Payroll record not found." };
+    }
+
+    if (existingRecord.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, existingRecord.employee.projectId, "VIEW_FINANCIALS");
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to manage payroll for this project." };
+      }
     }
 
     const { basicSalary, allowances } = validation.data;
@@ -468,6 +485,13 @@ export async function deletePayrollRecord(id: string): Promise<{ success: boolea
 
     if (!record) {
       return { success: false, message: "Payroll record not found." };
+    }
+
+    if (record.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, record.employee.projectId, "VIEW_FINANCIALS");
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to delete payroll records for this project." };
+      }
     }
 
     if (record.status === "PAID") {

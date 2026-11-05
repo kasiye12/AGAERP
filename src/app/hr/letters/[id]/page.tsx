@@ -1,15 +1,24 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Printer, Building2, Calendar, FileText } from "lucide-react";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { PrintButton } from "@/components/common/PrintButton";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 export default async function OfficialLetterDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
   const { id } = await params;
 
   const [letter, companySetting] = await Promise.all([
@@ -24,6 +33,13 @@ export default async function OfficialLetterDetailPage({
 
   if (!letter) {
     notFound();
+  }
+
+  if (letter.employee?.projectId && userId) {
+    const hasAccess = await checkUserProjectAccess(userId, letter.employee.projectId);
+    if (!hasAccess) {
+      redirect("/unauthorized");
+    }
   }
 
   let ccs: string[] = [];

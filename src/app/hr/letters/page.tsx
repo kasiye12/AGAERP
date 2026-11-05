@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { OfficialLettersClientView } from "./OfficialLettersClientView";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +18,34 @@ export default async function OfficialLettersPage({
     dept?: string;
   }>;
 }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const letterWhere = accessibleProjectIds !== null
+    ? {
+        OR: [
+          { employeeId: null },
+          { employee: { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] } },
+        ],
+      }
+    : undefined;
+
+  const employeeWhere = accessibleProjectIds !== null
+    ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+    : undefined;
+
   const { employeeId, template, name, position, dept } = await searchParams;
 
   const [letters, employees, companySetting] = await Promise.all([
     prisma.officialLetter.findMany({
+      where: letterWhere,
       include: {
         employee: true,
       },
@@ -26,6 +54,7 @@ export default async function OfficialLettersPage({
       },
     }),
     prisma.employee.findMany({
+      where: employeeWhere,
       orderBy: {
         firstName: "asc",
       },

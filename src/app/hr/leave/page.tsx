@@ -4,17 +4,43 @@ import {
   calculateAnnualLeaveEntitlement,
   generateLeaveCertificateNumber,
 } from "@/lib/statutoryLeave";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function LeaveManagementPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const leaveWhere = accessibleProjectIds !== null
+    ? { employee: { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] } }
+    : undefined;
+
+  const employeeWhere = {
+    status: { in: ["ACTIVE", "ON_LEAVE"] },
+    ...(accessibleProjectIds !== null
+      ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+      : {}),
+  };
+
   const [leaves, employees] = await Promise.all([
     prisma.leaveRequest.findMany({
+      where: leaveWhere,
       include: { employee: true },
       orderBy: { appliedAt: "desc" },
     }),
     prisma.employee.findMany({
-      where: { status: { in: ["ACTIVE", "ON_LEAVE"] } },
+      where: employeeWhere,
       include: {
         leaveRequests: {
           where: { status: "APPROVED" },

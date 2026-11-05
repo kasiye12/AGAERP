@@ -8,6 +8,7 @@ import {
   UpdateOfficialLetterSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 export async function createOfficialLetter(formData: {
   referenceNo: string;
@@ -34,6 +35,19 @@ export async function createOfficialLetter(formData: {
       return { success: false, error: validation.error };
     }
     const data = validation.data;
+
+    if (data.employeeId && auth.userId) {
+      const emp = await prisma.employee.findUnique({
+        where: { id: data.employeeId },
+        select: { projectId: true },
+      });
+      if (emp?.projectId) {
+        const hasAccess = await checkUserProjectAccess(auth.userId, emp.projectId);
+        if (!hasAccess) {
+          return { success: false, error: "Unauthorized: You do not have clearance to draft letters for employees on this project." };
+        }
+      }
+    }
 
     const letter = await prisma.officialLetter.create({
       data: {
@@ -116,6 +130,22 @@ export async function updateOfficialLetter(
     }
     const data = validation.data;
 
+    const existing = await prisma.officialLetter.findUnique({
+      where: { id: id.trim() },
+      include: { employee: true },
+    });
+
+    if (!existing) {
+      return { success: false, error: "Letter not found." };
+    }
+
+    if (existing.employee?.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, existing.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, error: "Unauthorized: You do not have clearance to update letters for this project." };
+      }
+    }
+
     const updated = await prisma.officialLetter.update({
       where: { id: id.trim() },
       data: {
@@ -176,6 +206,22 @@ export async function deleteOfficialLetter(id: string) {
 
     if (!id || typeof id !== "string" || !id.trim()) {
       return { success: false, error: "Valid letter ID is required." };
+    }
+
+    const existing = await prisma.officialLetter.findUnique({
+      where: { id: id.trim() },
+      include: { employee: true },
+    });
+
+    if (!existing) {
+      return { success: false, error: "Letter not found." };
+    }
+
+    if (existing.employee?.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, existing.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, error: "Unauthorized: You do not have clearance to delete letters for this project." };
+      }
     }
 
     const letter = await prisma.officialLetter.delete({

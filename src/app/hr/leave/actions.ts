@@ -20,6 +20,7 @@ import {
   UpdateLeaveRequestSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 function safeRevalidate(path: string) {
   try {
@@ -67,6 +68,13 @@ export async function submitLeaveRequest(
 
     if (!employee) {
       return { success: false, message: "Selected employee does not exist." };
+    }
+
+    if (employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to request leave for employees on this project." };
+      }
     }
 
     // Compute prior sick days in last 12 months for sick leave tier calculation
@@ -216,6 +224,13 @@ export async function reviewLeaveRequest(
       return { success: false, message: "Leave request not found." };
     }
 
+    if (leave.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, leave.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to review leave for this project." };
+      }
+    }
+
     await prisma.leaveRequest.update({
       where: { id },
       data: {
@@ -278,6 +293,11 @@ export async function suspendAnnualLeaveForInpatientSickness(
   justificationNotes?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "HRM_APPROVE_LEAVE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+
     const validation = validateInput(SuspendAnnualLeaveSchema, {
       leaveId,
       hospitalizationStartDateStr,
@@ -297,6 +317,13 @@ export async function suspendAnnualLeaveForInpatientSickness(
 
     if (!leave) {
       return { success: false, message: "Leave request not found." };
+    }
+
+    if (leave.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, leave.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to review leave for this project." };
+      }
     }
 
     if (leave.leaveType !== "ANNUAL") {
@@ -502,6 +529,13 @@ export async function updateLeaveRequest(
       return { success: false, message: "Leave request not found." };
     }
 
+    if (existing.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, existing.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to modify leave for this project." };
+      }
+    }
+
     if (existing.status === "APPROVED") {
       return {
         success: false,
@@ -633,6 +667,13 @@ export async function deleteLeaveRequest(
 
     if (!leave) {
       return { success: false, message: "Leave request not found." };
+    }
+
+    if (leave.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, leave.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to review leave for this project." };
+      }
     }
 
     if (leave.status === "APPROVED") {

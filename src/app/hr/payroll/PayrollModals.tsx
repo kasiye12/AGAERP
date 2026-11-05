@@ -45,6 +45,7 @@ const MONTH_NAMES = [
   "October",
   "November",
   "December",
+  "Pagume (13th Month / ጳጉሜን)",
 ];
 
 export function GeneratePayrollModal({

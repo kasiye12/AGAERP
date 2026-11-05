@@ -1,11 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Wallet, Calculator, Building2 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { TaxDrilldownView } from "@/components/common/TaxDrilldownModal";
 import { formatBilingualPayrollPeriod } from "@/lib/ethiopianCalendar";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 const MONTH_NAMES = [
   "",
@@ -21,6 +24,7 @@ const MONTH_NAMES = [
   "October",
   "November",
   "December",
+  "Pagume (13th Month / ጳጉሜን)",
 ];
 
 export default async function PayslipDetailPage({
@@ -28,6 +32,12 @@ export default async function PayslipDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
   const { id } = await params;
 
   const [record, companySetting] = await Promise.all([
@@ -45,6 +55,13 @@ export default async function PayslipDetailPage({
   }
 
   const emp = record.employee;
+
+  if (emp.projectId && userId) {
+    const hasAccess = await checkUserProjectAccess(userId, emp.projectId, "VIEW_FINANCIALS");
+    if (!hasAccess) {
+      redirect("/unauthorized");
+    }
+  }
   const basic = Number(record.basicSalary);
   const allowances = Number(record.allowances);
   const grossEarnings = basic + allowances;

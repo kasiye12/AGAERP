@@ -87,6 +87,7 @@ const MONTH_NAMES = [
   "October",
   "November",
   "December",
+  "Pagume (13th Month / ጳጉሜን)",
 ];
 
 export default function PayrollClientView({
@@ -267,31 +268,128 @@ export default function PayrollClientView({
     return groups;
   }, [payrolls]);
 
-  // Income Tax Brackets Analysis
+  // Income Tax Brackets Analysis - Current Ethiopian Standard Schedule
   const taxBracketsAnalysis = useMemo(() => {
     const brackets = [
-      { label: "0 - 600 ETB (0%)", count: 0, tax: 0 },
-      { label: "601 - 1,650 ETB (10%)", count: 0, tax: 0 },
-      { label: "1,651 - 3,200 ETB (15%)", count: 0, tax: 0 },
-      { label: "3,201 - 5,250 ETB (20%)", count: 0, tax: 0 },
-      { label: "5,251 - 7,800 ETB (25%)", count: 0, tax: 0 },
-      { label: "7,801 - 10,900 ETB (30%)", count: 0, tax: 0 },
-      { label: "Over 10,900 ETB (35%)", count: 0, tax: 0 },
+      { label: "0 - 2,000 ETB (0% Tax-Exempt)", count: 0 },
+      { label: "2,001 - 4,000 ETB (15% - 300 ETB)", count: 0 },
+      { label: "4,001 - 7,000 ETB (20% - 500 ETB)", count: 0 },
+      { label: "7,001 - 10,000 ETB (25% - 850 ETB)", count: 0 },
+      { label: "10,001 - 14,000 ETB (30% - 1,350 ETB)", count: 0 },
+      { label: "Over 14,000 ETB (35% - 2,050 ETB)", count: 0 },
     ];
 
     payrolls.forEach((p) => {
       const taxable = p.basicSalary + Math.max(0, p.allowances - 2200);
-      if (taxable <= 600) brackets[0].count++;
-      else if (taxable <= 1650) brackets[1].count++;
-      else if (taxable <= 3200) brackets[2].count++;
-      else if (taxable <= 5250) brackets[3].count++;
-      else if (taxable <= 7800) brackets[4].count++;
-      else if (taxable <= 10900) brackets[5].count++;
-      else brackets[6].count++;
+      if (taxable <= 2000) brackets[0].count++;
+      else if (taxable <= 4000) brackets[1].count++;
+      else if (taxable <= 7000) brackets[2].count++;
+      else if (taxable <= 10000) brackets[3].count++;
+      else if (taxable <= 14000) brackets[4].count++;
+      else brackets[5].count++;
     });
 
     return brackets;
   }, [payrolls]);
+
+  const downloadCsv = (filename: string, csvContent: string) => {
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportBankAdvice = () => {
+    const headers = ["Beneficiary Staff", "Account Number", "TIN Number", "Department", "Project", "Bank", "Net Transfer (ETB)"];
+    const rows = payrolls.map((p) => {
+      let bank = "Commercial Bank of Ethiopia (CBE)";
+      if (p.bankAccount?.startsWith("AWASH")) bank = "Awash Bank S.C.";
+      else if (p.bankAccount?.startsWith("DASHEN")) bank = "Dashen Bank S.C.";
+      else if (p.bankAccount?.startsWith("TELE")) bank = "Ethio Telecom Telebirr";
+      return [
+        `"${p.employeeName.replace(/"/g, '""')}"`,
+        `"${p.bankAccount || "1000-PENDING-AC"}"`,
+        `"${p.tinNumber || "N/A"}"`,
+        `"${p.department}"`,
+        `"${p.projectName || p.location || "Head Office"}"`,
+        `"${bank}"`,
+        p.netPay.toFixed(2),
+      ].join(",");
+    });
+    const csv = [headers.join(","), ...rows].join("\n");
+    downloadCsv(`AGA_BANK_SALARY_ADVICE_${year}_${month}.csv`, csv);
+  };
+
+  const handleExportMoREV = () => {
+    const headers = [
+      "Line No",
+      "Employee Code",
+      "Employee Full Name",
+      "TIN Number",
+      "Department",
+      "Project",
+      "Basic Salary (ETB)",
+      "Taxable Allowances (ETB)",
+      "Taxable Gross (ETB)",
+      "Income Tax Deducted (ETB)",
+    ];
+    const rows = payrolls.map((p, idx) => {
+      const taxableAllowance = Math.max(0, p.allowances - 2200);
+      const taxableGross = p.basicSalary + taxableAllowance;
+      return [
+        idx + 1,
+        `"${p.employeeCode}"`,
+        `"${p.employeeName.replace(/"/g, '""')}"`,
+        `"${p.tinNumber || "N/A"}"`,
+        `"${p.department}"`,
+        `"${p.projectName || p.location || "Head Office"}"`,
+        p.basicSalary.toFixed(2),
+        taxableAllowance.toFixed(2),
+        taxableGross.toFixed(2),
+        p.taxAmount.toFixed(2),
+      ].join(",");
+    });
+    const csv = [headers.join(","), ...rows].join("\n");
+    downloadCsv(`AGA_MoREV_TAX_SCHEDULE_A_${year}_${month}.csv`, csv);
+  };
+
+  const handleExportPOEPA = () => {
+    const headers = [
+      "Line No",
+      "Employee Code",
+      "Employee Full Name",
+      "Pension ID",
+      "TIN Number",
+      "Department",
+      "Project",
+      "Pensionable Basic Salary (ETB)",
+      "Employee Contribution 7% (ETB)",
+      "Employer Contribution 11% (ETB)",
+      "Total Remittance 18% (ETB)",
+    ];
+    const rows = payrolls.map((p, idx) => {
+      return [
+        idx + 1,
+        `"${p.employeeCode}"`,
+        `"${p.employeeName.replace(/"/g, '""')}"`,
+        `"${p.pensionId || "N/A"}"`,
+        `"${p.tinNumber || "N/A"}"`,
+        `"${p.department}"`,
+        `"${p.projectName || p.location || "Head Office"}"`,
+        p.basicSalary.toFixed(2),
+        p.employeePension.toFixed(2),
+        p.employerPension.toFixed(2),
+        p.totalPension.toFixed(2),
+      ].join(",");
+    });
+    const csv = [headers.join(","), ...rows].join("\n");
+    downloadCsv(`AGA_POEPA_PENSION_DECLARATION_${year}_${month}.csv`, csv);
+  };
 
   const handlePeriodChange = (newMonth: number, newYear: number) => {
     router.push(`/hr/payroll?month=${newMonth}&year=${newYear}`);
@@ -1054,11 +1152,21 @@ export default function PayrollClientView({
                 Formatted for automated batch bulk upload to Commercial Bank of Ethiopia (CBE Birr/EFT) and Private Commercial Banks.
               </p>
             </div>
-            <div className="text-right">
-              <span className="text-xs text-gray-400 block">Total Net Bank Obligation</span>
-              <span className="text-lg font-black font-mono text-emerald-600">
-                {totals.totalNet.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-              </span>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleExportBankAdvice}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                title="Download CSV for Commercial Bank of Ethiopia and local commercial bank bulk salary payments"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export CBE / Bank Advice (CSV)
+              </button>
+              <div className="text-right">
+                <span className="text-xs text-gray-400 block">Total Net Bank Obligation</span>
+                <span className="text-lg font-black font-mono text-emerald-600">
+                  {totals.totalNet.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                </span>
+              </div>
             </div>
           </div>
 
@@ -1126,7 +1234,7 @@ export default function PayrollClientView({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* MoREV Schedule 'A' Return */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-rose-600" />
                 <div>
@@ -1138,9 +1246,19 @@ export default function PayrollClientView({
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-mono font-bold text-rose-600">
-                {totals.totalTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleExportMoREV}
+                  className="flex items-center gap-1.5 px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  title="Export Schedule A Tax Declaration CSV for MoREV e-Tax"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export Schedule A (CSV)
+                </button>
+                <span className="text-xs font-mono font-bold text-rose-600">
+                  {totals.totalTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                </span>
+              </div>
             </div>
 
             <div className="space-y-2 text-xs">
@@ -1169,7 +1287,7 @@ export default function PayrollClientView({
 
           {/* POEPA Pension Fund Return */}
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-amber-600" />
                 <div>
@@ -1181,9 +1299,19 @@ export default function PayrollClientView({
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-mono font-bold text-amber-600">
-                {totals.totalPension18.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleExportPOEPA}
+                  className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  title="Export POEPA 18% Pension Declaration Schedule CSV"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export POEPA (CSV)
+                </button>
+                <span className="text-xs font-mono font-bold text-amber-600">
+                  {totals.totalPension18.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                </span>
+              </div>
             </div>
 
             <div className="space-y-3 text-xs">

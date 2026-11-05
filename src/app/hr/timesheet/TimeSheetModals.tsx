@@ -262,8 +262,10 @@ export function RecordTimeSheetModal({
                       onChange={(e) => setMonth(parseInt(e.target.value, 10))}
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500"
                     >
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                        <option key={m} value={m}>Month {m}</option>
+                      {Array.from({ length: 13 }, (_, i) => i + 1).map((m) => (
+                        <option key={m} value={m}>
+                          Month {m} {m === 13 ? "(Pagume / ጳጉሜን)" : ""}
+                        </option>
                       ))}
                     </select>
                   </div>

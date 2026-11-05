@@ -1041,7 +1041,10 @@ export const UpdateDriverStatusSchema = z.object({
 // -------------------------------------------------------------
 
 export const GenerateMonthlyPayrollSchema = z.object({
-  month: numberCoerce("Payroll Month (1-12)", 1).refine((m) => m >= 1 && m <= 12, "Month must be between 1 and 12."),
+  month: numberCoerce("Payroll Month (1-13)", 1).refine(
+    (m) => m >= 1 && m <= 13,
+    "Month must be between 1 and 13 (Meskerem to Pagume / Jan to Dec & 13th-Month)."
+  ),
   year: numberCoerce("Payroll Year", 2000),
 });
 
@@ -1324,7 +1327,7 @@ export const UpdatePayrollStatusSchema = z.object({
 });
 
 export const BatchUpdatePayrollStatusSchema = z.object({
-  month: z.coerce.number().int().min(1).max(12),
+  month: z.coerce.number().int().min(1).max(13),
   year: z.coerce.number().int().min(1900).max(2100),
   status: z.enum(["DRAFT", "CHECKED", "VERIFIED", "APPROVED", "PAID"]),
   postGeneralLedger: z.coerce.boolean().optional().default(false),
@@ -1430,7 +1433,7 @@ export const EndorseRosterSchema = z.object({
 export const RecordMonthlyTimesheetSchema = z.object({
   employeeId: stringNonEmpty("Employee"),
   projectId: optionalString,
-  month: z.coerce.number().int().min(1).max(12).default(new Date().getMonth() + 1),
+  month: z.coerce.number().int().min(1).max(13).default(new Date().getMonth() + 1),
   year: z.coerce.number().int().min(1900).max(2100).default(new Date().getFullYear()),
   periodName: optionalString,
   scheduledDays: numberCoerce("Scheduled Days", 26).default(26),

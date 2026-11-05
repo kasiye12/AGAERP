@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import PayrollClientView, { SerializedPayrollRecord } from "./PayrollClientView";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +15,16 @@ interface PayrollPageProps {
 }
 
 export default async function PayrollPage(props: PayrollPageProps) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId, "VIEW_FINANCIALS")
+    : null;
+
   const searchParams = await props.searchParams;
   const currentMonth = searchParams?.month
     ? parseInt(searchParams.month)
@@ -19,12 +33,28 @@ export default async function PayrollPage(props: PayrollPageProps) {
     ? parseInt(searchParams.year)
     : new Date().getFullYear();
 
+  const payrollWhere = {
+    month: currentMonth,
+    year: currentYear,
+    ...(accessibleProjectIds !== null
+      ? {
+          employee: {
+            OR: [
+              { projectId: null },
+              { projectId: { in: accessibleProjectIds } },
+            ],
+          },
+        }
+      : {}),
+  };
+
+  const projectWhere = accessibleProjectIds !== null
+    ? { id: { in: accessibleProjectIds } }
+    : undefined;
+
   const [payrolls, employees, projects, workLocations] = await Promise.all([
     prisma.payrollRecord.findMany({
-      where: {
-        month: currentMonth,
-        year: currentYear,
-      },
+      where: payrollWhere,
       include: {
         employee: {
           include: {
@@ -37,10 +67,21 @@ export default async function PayrollPage(props: PayrollPageProps) {
       },
     }),
     prisma.employee.findMany({
-      where: { status: "ACTIVE" },
+      where: {
+        status: "ACTIVE",
+        ...(accessibleProjectIds !== null
+          ? {
+              OR: [
+                { projectId: null },
+                { projectId: { in: accessibleProjectIds } },
+              ],
+            }
+          : {}),
+      },
       select: { department: true, location: true, employmentType: true },
     }),
     prisma.project.findMany({
+      where: projectWhere,
       select: { id: true, code: true, name: true, location: true },
       orderBy: { code: "asc" },
     }),

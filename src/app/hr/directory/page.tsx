@@ -1,11 +1,30 @@
 import { prisma } from "@/lib/prisma";
 import EmployeeDirectoryClient, { SerializedEmployee } from "./EmployeeDirectoryClient";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
 export default async function EmployeeDirectoryPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const userId = (session.user as any)?.id;
+  const accessibleProjectIds = userId
+    ? await getUserAccessibleProjectIds(userId)
+    : null;
+
+  const employeeWhere = accessibleProjectIds !== null
+    ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
+    : undefined;
+
   const [employees, distinctDepartments, distinctDivisions] = await Promise.all([
     prisma.employee.findMany({
+      where: employeeWhere,
       orderBy: { employeeCode: "asc" },
       include: {
         _count: {

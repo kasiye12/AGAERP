@@ -387,6 +387,21 @@ export function parseEthiopianDate(input: string): EthiopianDate | null {
  * "ግንቦት 2015 ዓ.ም (MAY, 2023)"
  */
 export function formatBilingualPayrollPeriod(gregorianMonth: number, gregorianYear: number): BilingualPeriod {
+  // Support Ethiopian 13th month (Pagume / 13th-month bonus salary)
+  if (gregorianMonth === 13) {
+    const monthInfo = ETHIOPIAN_MONTHS[12]; // ጳጉሜን / Pagume
+    const pagumeDate = new Date(Date.UTC(gregorianYear, 8, 8, 12, 0, 0)); // September 8th
+    const et = gregorianToEthiopian(pagumeDate);
+    const ethYear = et.month === 13 ? et.year : et.year - 1;
+
+    return {
+      ethiopianMonthAmharic: monthInfo.nameAm,
+      ethiopianMonthEnglish: monthInfo.nameEn,
+      ethiopianYear: ethYear,
+      fullBilingual: `${monthInfo.nameAm} (13ኛው ወር) ${ethYear} ዓ.ም / PAGUME (13TH MONTH) ${gregorianYear}`,
+    };
+  }
+
   // Use mid-month date (15th) to get the dominant Ethiopian month for that payroll cycle
   const midMonthDate = new Date(Date.UTC(gregorianYear, gregorianMonth - 1, 15, 12, 0, 0));
   const et = gregorianToEthiopian(midMonthDate);

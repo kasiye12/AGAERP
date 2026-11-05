@@ -884,7 +884,8 @@ export function StaffPayrollSheet({
               >
                 {[
                   "January", "February", "March", "April", "May", "June",
-                  "July", "August", "September", "October", "November", "December"
+                  "July", "August", "September", "October", "November", "December",
+                  "Pagume (13th Month / ጳጉሜን)"
                 ].map((name, idx) => (
                   <option key={idx + 1} value={idx + 1}>
                     {idx + 1} - {name}

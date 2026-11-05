@@ -9,6 +9,7 @@ import {
 } from "@/lib/performanceAppraisal";
 import { validateFormData, CreatePerformanceAppraisalSchema, UpdatePerformanceAppraisalSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 function safeRevalidate(path: string) {
   try {
@@ -59,6 +60,13 @@ export async function createPerformanceAppraisal(
 
     if (!employee) {
       return { success: false, message: "Employee not found." };
+    }
+
+    if (employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to evaluate employees on this project." };
+      }
     }
 
     // Weighted Score Calculation
@@ -184,6 +192,13 @@ export async function updatePerformanceAppraisal(
       return { success: false, message: "Appraisal not found." };
     }
 
+    if (existing.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, existing.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to update appraisals for this project." };
+      }
+    }
+
     // Weighted Score Calculation
     const scoring = calculateWeightedAppraisalScore({
       qualityScore,
@@ -279,6 +294,13 @@ export async function submitEmployeeComments(
       return { success: false, message: "Appraisal not found." };
     }
 
+    if (review.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, review.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to delete appraisals for this project." };
+      }
+    }
+
     await prisma.performanceReview.update({
       where: { id: id.trim() },
       data: {
@@ -329,6 +351,13 @@ export async function deletePerformanceAppraisal(
 
     if (!review) {
       return { success: false, message: "Appraisal not found." };
+    }
+
+    if (review.employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, review.employee.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to delete appraisals for this project." };
+      }
     }
 
     await prisma.performanceReview.delete({

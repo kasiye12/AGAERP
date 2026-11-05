@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { validateFormData, CreateEmployeeSchema, UpdateEmployeeSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { checkUserProjectAccess } from "@/lib/projectAccess";
 
 function safeRevalidate(path: string) {
   try {
@@ -125,6 +126,22 @@ export async function updateEmployee(
     }
     const data = vResult.data;
 
+    const existingEmp = await prisma.employee.findUnique({
+      where: { id: id.trim() },
+      select: { projectId: true },
+    });
+
+    if (!existingEmp) {
+      return { success: false, message: "Employee not found." };
+    }
+
+    if (existingEmp.projectId && authCheck.userId) {
+      const hasAccess = await checkUserProjectAccess(authCheck.userId, existingEmp.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to modify employees on this project." };
+      }
+    }
+
     const basicSalary = Number(data.basicSalary) || 0;
     const hireDate = data.hireDate ? new Date(String(data.hireDate)) : undefined;
     const dateOfBirth = data.dateOfBirth ? new Date(String(data.dateOfBirth)) : undefined;
@@ -194,17 +211,36 @@ export async function toggleEmployeeStatus(
   newStatus: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
+
     if (!id || typeof id !== "string" || !id.trim() || !newStatus || typeof newStatus !== "string") {
       return { success: false, message: "Valid employee ID and new status are required." };
     }
 
     const emp = await prisma.employee.findUnique({
       where: { id: id.trim() },
-      select: { employeeCode: true, firstName: true, lastName: true, status: true },
+      select: { employeeCode: true, firstName: true, lastName: true, status: true, projectId: true },
     });
 
     if (!emp) {
       return { success: false, message: "Employee not found." };
+    }
+
+    if (emp.projectId && authCheck.userId) {
+      const hasAccess = await checkUserProjectAccess(authCheck.userId, emp.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to delete employees on this project." };
+      }
+    }
+
+    if (emp.projectId && authCheck.userId) {
+      const hasAccess = await checkUserProjectAccess(authCheck.userId, emp.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to modify status for this employee." };
+      }
     }
 
     await prisma.employee.update({
@@ -243,6 +279,11 @@ export async function recordEmployeeTransfer(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
+
     const newDepartment = (formData.get("newDepartment") as string)?.trim();
     const newPosition = (formData.get("newPosition") as string)?.trim();
     const notes = (formData.get("notes") as string)?.trim();
@@ -253,11 +294,25 @@ export async function recordEmployeeTransfer(
 
     const emp = await prisma.employee.findUnique({
       where: { id },
-      select: { employeeCode: true, firstName: true, lastName: true, department: true, position: true, transferCount: true },
+      select: { employeeCode: true, firstName: true, lastName: true, department: true, position: true, transferCount: true, projectId: true },
     });
 
     if (!emp) {
       return { success: false, message: "Employee not found." };
+    }
+
+    if (emp.projectId && authCheck.userId) {
+      const hasAccess = await checkUserProjectAccess(authCheck.userId, emp.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to delete employees on this project." };
+      }
+    }
+
+    if (emp.projectId && authCheck.userId) {
+      const hasAccess = await checkUserProjectAccess(authCheck.userId, emp.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to transfer employees from this project." };
+      }
     }
 
     await prisma.employee.update({
@@ -304,6 +359,11 @@ export async function recordDisciplinaryAction(
   formData: FormData
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const authCheck = await requireModulePermission(undefined, "HR", "UPDATE", "HRM_MANAGE_PERSONNEL");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message };
+    }
+
     const sanctionType = (formData.get("sanctionType") as string)?.trim();
     const incidentDetails = (formData.get("incidentDetails") as string)?.trim();
 
@@ -313,11 +373,18 @@ export async function recordDisciplinaryAction(
 
     const emp = await prisma.employee.findUnique({
       where: { id },
-      select: { employeeCode: true, firstName: true, lastName: true, disciplinaryCount: true },
+      select: { employeeCode: true, firstName: true, lastName: true, disciplinaryCount: true, projectId: true },
     });
 
     if (!emp) {
       return { success: false, message: "Employee not found." };
+    }
+
+    if (emp.projectId && authCheck.userId) {
+      const hasAccess = await checkUserProjectAccess(authCheck.userId, emp.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to record disciplinary actions on this project." };
+      }
     }
 
     await prisma.employee.update({
@@ -385,6 +452,13 @@ export async function deleteEmployee(
 
     if (!emp) {
       return { success: false, message: "Employee not found." };
+    }
+
+    if (emp.projectId && authCheck.userId) {
+      const hasAccess = await checkUserProjectAccess(authCheck.userId, emp.projectId);
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized: You do not have clearance to delete employees on this project." };
+      }
     }
 
     const linkedCount =
