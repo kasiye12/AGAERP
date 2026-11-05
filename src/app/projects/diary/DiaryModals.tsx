@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import {
   createSiteDailyDiary,
   updateSiteDailyDiary,
@@ -645,7 +646,7 @@ export function OfficialSiteDiaryPrintModal({
             <CompanyLogo size={36} />
             <div>
               <h3 className="font-bold text-sm">Site Daily Diary / Works Log (Form OF-028)</h3>
-              <p className="text-xs text-slate-400">Ref: {diary.diaryNumber} | Date: {formatDeterministicDate(diary.logDate)}</p>
+              <p className="text-xs text-slate-400">Ref: {diary.diaryNumber} | Date: {formatEthiopianDate(diary.logDate, "bilingual")}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -683,7 +684,7 @@ export function OfficialSiteDiaryPrintModal({
             <div className="text-right border-l-2 border-slate-300 pl-4 space-y-0.5">
               <div className="text-[11px] font-bold text-slate-700">DOC NO: OF/AGA/ENG/028</div>
               <div className="text-xs font-mono font-black text-amber-900">{diary.diaryNumber}</div>
-              <div className="text-[10px] text-slate-500">Date: {formatDeterministicDate(diary.logDate)}</div>
+              <div className="text-[10px] text-slate-500 font-semibold">Date: {formatEthiopianDate(diary.logDate, "bilingual")}</div>
               <div className="text-[10px] text-slate-500">Shift: {diary.shiftType}</div>
             </div>
           </div>

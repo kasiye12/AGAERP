@@ -31,6 +31,7 @@ import {
   Eye,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import {
   NewSiteDiaryModal,
   OfficialSiteDiaryPrintModal,
@@ -401,7 +402,9 @@ export default function SiteDiaryClientView({
                           <div className="text-[11px] text-slate-500">{diary.project.location || "Ethiopia"}</div>
                         </td>
                         <td className="py-3 px-4">
-                          <div className="font-bold text-slate-900">{formatDeterministicDate(diary.logDate)}</div>
+                          <div className="font-bold text-slate-900 dark:text-white">
+                            {formatEthiopianDate(diary.logDate, "bilingual")}
+                          </div>
                           <div className="text-[11px] text-slate-500">{diary.shiftType} ({diary.workingHours}h)</div>
                         </td>
                         <td className="py-3 px-4">

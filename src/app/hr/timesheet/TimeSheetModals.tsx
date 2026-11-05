@@ -29,6 +29,12 @@ import {
 } from "@/lib/statutoryOvertime";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
 import {
+  ETHIOPIAN_PAYROLL_MONTHS,
+  ETHIOPIAN_PAYROLL_YEARS,
+  getEthiopianPayrollMonthName,
+  gregorianToEthiopian,
+} from "@/lib/ethiopianCalendar";
+import {
   recordMonthlyTimesheet,
   updateTimesheet,
   syncTimesheetToMonthlyPayroll,
@@ -57,9 +63,12 @@ export function RecordTimeSheetModal({
   const [isOpen, setIsOpen] = useState(false);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(employees[0]?.id || "");
   const [selectedProjectId, setSelectedProjectId] = useState(projects[0]?.id || "");
-  const [month, setMonth] = useState<number>(8); // August
-  const [year, setYear] = useState<number>(2024);
-  const [periodName, setPeriodName] = useState("August 2024 / ነሐሴ 2016");
+  const ethNow = useMemo(() => gregorianToEthiopian(new Date()), []);
+  const [month, setMonth] = useState<number>(ethNow.month);
+  const [year, setYear] = useState<number>(ethNow.year);
+  const [periodName, setPeriodName] = useState(
+    `${getEthiopianPayrollMonthName(ethNow.month)} ${ethNow.year} ዓ.ም`
+  );
 
   // Attendance
   const [scheduledDays, setScheduledDays] = useState<number>(26);
@@ -255,30 +264,43 @@ export function RecordTimeSheetModal({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      Payroll Month
+                      Payroll Month (ወር)
                     </label>
                     <select
                       value={month}
-                      onChange={(e) => setMonth(parseInt(e.target.value, 10))}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500"
+                      onChange={(e) => {
+                        const newM = parseInt(e.target.value, 10);
+                        setMonth(newM);
+                        setPeriodName(`${getEthiopianPayrollMonthName(newM)} ${year} ዓ.ም`);
+                      }}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 cursor-pointer text-xs font-semibold"
                     >
-                      {Array.from({ length: 13 }, (_, i) => i + 1).map((m) => (
-                        <option key={m} value={m}>
-                          Month {m} {m === 13 ? "(Pagume / ጳጉሜን)" : ""}
+                      {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      Year
+                      Year (ዓ.ም)
                     </label>
-                    <input
-                      type="number"
+                    <select
                       value={year}
-                      onChange={(e) => setYear(parseInt(e.target.value, 10))}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500"
-                    />
+                      onChange={(e) => {
+                        const newY = parseInt(e.target.value, 10);
+                        setYear(newY);
+                        setPeriodName(`${getEthiopianPayrollMonthName(month)} ${newY} ዓ.ም`);
+                      }}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 cursor-pointer text-xs font-semibold"
+                    >
+                      {ETHIOPIAN_PAYROLL_YEARS.map((y) => (
+                        <option key={y.year} value={y.year}>
+                          {y.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">

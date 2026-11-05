@@ -36,6 +36,7 @@ import {
   TimeSheetCertificateModal,
   TimeSheetCertificateData,
 } from "@/components/common/TimeSheetCertificateModal";
+import { ETHIOPIAN_PAYROLL_MONTHS } from "@/lib/ethiopianCalendar";
 import {
   STATUTORY_OVERTIME_TIERS,
   calculateStatutoryOvertime,
@@ -378,11 +379,13 @@ export default function TimeSheetClientView({
               <select
                 value={monthFilter}
                 onChange={(e) => setMonthFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500"
+                className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-amber-500 cursor-pointer text-xs font-semibold"
               >
-                <option value="ALL">All Months</option>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={String(m)}>Month {m}</option>
+                <option value="ALL">All Ethiopian Months (ሁሉም ወራት)</option>
+                {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
+                  <option key={m.id} value={String(m.id)}>
+                    {m.label}
+                  </option>
                 ))}
               </select>
 
