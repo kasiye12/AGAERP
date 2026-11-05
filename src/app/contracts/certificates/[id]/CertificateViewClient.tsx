@@ -17,6 +17,7 @@ import {
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { WorkflowApprovalAction } from "@/components/common/WorkflowApprovalAction";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
 export interface CertificateItemView {
   id: string;
@@ -46,6 +47,7 @@ export interface CertificateViewData {
   amount: number;
   status: string;
   grossAmount: number | null;
+  certDate?: string;
   advanceDeduction: number;
   retentionDeduction: number;
   materialFuelDeduction: number;
@@ -772,21 +774,27 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
               <div className="font-bold text-black mb-1">Prepared By</div>
               <div className="text-[11px] text-gray-700 mb-6">Site Quantity Surveyor</div>
               <div className="border-b border-black w-4/5 mx-auto"></div>
-              <div className="text-[11px] text-gray-700 mt-1">Date: 18/07/2026</div>
+              <div className="text-[11px] text-gray-700 mt-1 font-semibold">
+                Date: {formatEthiopianDate(data.certDate || new Date(), "bilingual")}
+              </div>
             </div>
 
             <div>
               <div className="font-bold text-black mb-1">Approved By</div>
               <div className="text-[11px] text-gray-700 mb-6">Resident Project Engineer</div>
               <div className="border-b border-black w-4/5 mx-auto"></div>
-              <div className="text-[11px] text-gray-700 mt-1">Date: 18/07/2026</div>
+              <div className="text-[11px] text-gray-700 mt-1 font-semibold">
+                Date: {formatEthiopianDate(data.certDate || new Date(), "bilingual")}
+              </div>
             </div>
 
             <div>
               <div className="font-bold text-black mb-1">Certified By</div>
               <div className="text-[11px] text-gray-700 mb-6">Project General Manager</div>
               <div className="border-b border-black w-4/5 mx-auto"></div>
-              <div className="text-[11px] text-gray-700 mt-1">Date: 18/07/2026</div>
+              <div className="text-[11px] text-gray-700 mt-1 font-semibold">
+                Date: {formatEthiopianDate(data.certDate || new Date(), "bilingual")}
+              </div>
             </div>
           </div>
 

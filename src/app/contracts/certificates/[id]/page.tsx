@@ -243,6 +243,7 @@ export default async function CertificateDetailPage({
     amount: Number(cert.amount),
     status: cert.status,
     grossAmount: cert.grossAmount ? Number(cert.grossAmount) : null,
+    certDate: cert.createdAt.toISOString(),
     advanceDeduction: Number(cert.advanceDeduction || 0),
     retentionDeduction: Number(cert.retentionDeduction || 0),
     materialFuelDeduction: Number(cert.materialFuelDeduction || 0),
