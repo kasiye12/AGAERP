@@ -162,6 +162,30 @@ export async function approveItem(
       });
       title = fac.title;
       details.title = fac.title;
+    } else if (type === "LOAN") {
+      entityName = "EmployeeLoan";
+      const loan = await prisma.employeeLoan.findUnique({
+        where: { id },
+        include: { employee: true },
+      });
+      if (!loan) {
+        return { success: false, message: "Employee loan record not found." };
+      }
+      const updatedStatus = loan.status === "PENDING" ? "REVIEWED" : "APPROVED";
+      await prisma.employeeLoan.update({
+        where: { id },
+        data: {
+          status: updatedStatus,
+          ...(updatedStatus === "REVIEWED"
+            ? { reviewedBy: actor.name, reviewedAt: new Date() }
+            : { approvedBy: actor.name, approvedAt: new Date() }),
+        },
+      });
+      title = loan.loanNo;
+      amount = Number(loan.principalAmount);
+      details.loanNo = loan.loanNo;
+      details.employee = loan.employee?.nameAmharic || `${loan.employee?.firstName} ${loan.employee?.lastName}`;
+      details.status = updatedStatus;
     }
 
     // 1. Audit Log
@@ -286,6 +310,17 @@ export async function rejectItem(
         data: { status: "RESOLVED" },
       });
       title = fac.title;
+    } else if (type === "LOAN") {
+      entityName = "EmployeeLoan";
+      const loan = await prisma.employeeLoan.update({
+        where: { id },
+        data: {
+          status: "REJECTED",
+          rejectionReason: reason || "Declined during executive DoA review",
+        },
+      });
+      title = loan.loanNo;
+      details.loanNo = loan.loanNo;
     }
 
     await prisma.auditLog.create({
@@ -551,6 +586,16 @@ export async function batchApproveCategory(
         data: { status: "APPROVED" },
       });
       count = res.count;
+    } else if (type === "LOAN") {
+      const res = await prisma.employeeLoan.updateMany({
+        where: { status: { in: ["PENDING", "REVIEWED"] } },
+        data: {
+          status: "APPROVED",
+          approvedBy: actor.name,
+          approvedAt: new Date(),
+        },
+      });
+      count = res.count;
     }
 
     await prisma.auditLog.create({
@@ -576,6 +621,7 @@ export async function batchApproveCategory(
     revalidatePath("/procurement/orders");
     revalidatePath("/general-service/health");
     revalidatePath("/materials/requests");
+    revalidatePath("/hr/loans");
     return { success: true, count };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to execute batch approval." };
@@ -604,6 +650,9 @@ function normalizeEntityTypeInfo(type: string) {
   }
   if (upper.includes("CLAIM") || upper.includes("MEDICAL")) {
     return { modelName: "MedicalClaim", shortCode: "CLAIM", wfCode: "WF_CLAIM" };
+  }
+  if (upper.includes("LOAN") || upper.includes("ADVANCE")) {
+    return { modelName: "EmployeeLoan", shortCode: "LOAN", wfCode: "WF_EMPLOYEE_LOAN" };
   }
   return { modelName: type, shortCode: type, wfCode: `WF_${type.toUpperCase()}` };
 }

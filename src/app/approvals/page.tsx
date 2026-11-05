@@ -46,6 +46,7 @@ export default async function ApprovalsPage({
     PO: "purchase-order",
     LEAVE: "staff-leave",
     JOB_CARD: "equipment-maintenance",
+    LOAN: "WF_EMPLOYEE_LOAN",
   };
 
   const session = await getServerSession(authOptions);
@@ -75,6 +76,17 @@ export default async function ApprovalsPage({
         }
       : { status: { in: ["DRAFT", "RFQ", "PENDING"] } };
 
+  const loanWhere =
+    accessibleProjectIds !== null
+      ? {
+          status: { in: ["PENDING" as any, "REVIEWED" as any] },
+          OR: [
+            { projectId: { in: accessibleProjectIds } },
+            { projectId: null },
+          ],
+        }
+      : { status: { in: ["PENDING" as any, "REVIEWED" as any] } };
+
   // Fetch all pending counts, active workflow definition, and recent audit decisions in parallel
   const [
     certCount,
@@ -83,6 +95,7 @@ export default async function ApprovalsPage({
     poCount,
     leaveCount,
     jobCount,
+    loanCount,
     activeWorkflow,
     recentApprovalActions,
   ] = await Promise.all([
@@ -96,6 +109,7 @@ export default async function ApprovalsPage({
     }),
     prisma.leaveRequest.count({ where: { status: "PENDING" } }),
     prisma.jobCard.count({ where: { status: "OPEN" } }),
+    prisma.employeeLoan.count({ where: loanWhere }),
     prisma.approvalWorkflowDefinition.findUnique({
       where: { code: workflowCodeMap[type] || "subcontractor-ipc" },
       include: {
@@ -111,7 +125,7 @@ export default async function ApprovalsPage({
   ]);
 
   const totalPending =
-    certCount + claimCount + materialCount + poCount + leaveCount + jobCount;
+    certCount + claimCount + materialCount + poCount + leaveCount + jobCount + loanCount;
 
   let data: any[] = [];
   let currentCount = 0;
@@ -165,6 +179,16 @@ export default async function ApprovalsPage({
       where: { status: "OPEN" },
       include: { equipment: true, vehicle: true },
       orderBy: { issueDate: "desc" },
+    });
+  } else if (type === "LOAN") {
+    currentCount = loanCount;
+    data = await prisma.employeeLoan.findMany({
+      where: loanWhere,
+      include: {
+        employee: true,
+        project: true,
+      },
+      orderBy: { requestedAt: "desc" },
     });
   }
 
@@ -231,7 +255,7 @@ export default async function ApprovalsPage({
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
             <span>Awaiting Authorization</span>
-            <span className="text-indigo-600 dark:text-indigo-400 font-bold">6 Workflows</span>
+            <span className="text-indigo-600 dark:text-indigo-400 font-bold">7 Workflows</span>
           </div>
         </div>
 
@@ -427,6 +451,23 @@ export default async function ApprovalsPage({
               </span>
             )}
           </Link>
+
+          <Link
+            href="?type=LOAN"
+            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
+              type === "LOAN"
+                ? "border-emerald-600 text-emerald-600 dark:text-emerald-400"
+                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+            }`}
+          >
+            <DollarSign className="w-4 h-4" />
+            Employee Loans & Advances
+            {loanCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
+                {loanCount}
+              </span>
+            )}
+          </Link>
         </div>
 
         {/* Content Table */}
@@ -506,6 +547,14 @@ export default async function ApprovalsPage({
                     date = formatDeterministicDate(item.openedDate);
                     details = item.description;
                     amountDisplay = "Maintenance Order";
+                  } else if (type === "LOAN") {
+                    ref = item.loanNo;
+                    entity = item.employee?.nameAmharic || `${item.employee?.firstName} ${item.employee?.lastName} (${item.employee?.employeeCode})`;
+                    proj = item.project?.name || item.employee?.department || "Corporate";
+                    date = formatDeterministicDate(item.requestedAt);
+                    details = `${item.loanType.replace("_", " ")} • ${item.purpose} • ${item.status === "PENDING" ? "Awaiting HR Review" : "Awaiting Management Approval"}`;
+                    amountNum = Number(item.principalAmount);
+                    amountDisplay = `${Number(item.principalAmount).toLocaleString()} ETB`;
                   }
 
                   const doaInfo = getRequiredDoaLevel(amountNum);
