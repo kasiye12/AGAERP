@@ -29,24 +29,12 @@ import {
   Landmark,
   Coins,
 } from "lucide-react";
+import {
+  ETHIOPIAN_PAYROLL_MONTHS,
+  ETHIOPIAN_PAYROLL_YEARS,
+  getEthiopianPayrollMonthName,
+} from "@/lib/ethiopianCalendar";
 import Link from "next/link";
-
-const MONTH_NAMES = [
-  "",
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-  "Pagume (13th Month / ጳጉሜን)",
-];
 
 export function GeneratePayrollModal({
   currentMonth,
@@ -123,16 +111,16 @@ export function GeneratePayrollModal({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                    Payroll Month *
+                    Payroll Month (የደመወዝ ወር) *
                   </label>
                   <select
                     value={month}
                     onChange={(e) => setMonth(parseInt(e.target.value))}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold cursor-pointer"
                   >
-                    {MONTH_NAMES.slice(1).map((m, idx) => (
-                      <option key={idx + 1} value={idx + 1}>
-                        {m} (Month {idx + 1})
+                    {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
                       </option>
                     ))}
                   </select>
@@ -140,16 +128,16 @@ export function GeneratePayrollModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                    Payroll Year *
+                    Payroll Year (የደመወዝ ዓመት) *
                   </label>
                   <select
                     value={year}
                     onChange={(e) => setYear(parseInt(e.target.value))}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold cursor-pointer"
                   >
-                    {[2024, 2025, 2026, 2027, 2028].map((y) => (
-                      <option key={y} value={y}>
-                        {y}
+                    {ETHIOPIAN_PAYROLL_YEARS.map((y) => (
+                      <option key={y.year} value={y.year}>
+                        {y.label}
                       </option>
                     ))}
                   </select>
@@ -894,7 +882,7 @@ export function ViewPayrollRecordModal({
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400 font-mono mt-0.5">
-                    Enterprise Payroll Master • Period: {MONTH_NAMES[month]} {year}
+                    Enterprise Payroll Master • Period: {getEthiopianPayrollMonthName(month)} {year} ዓ.ም
                   </p>
                 </div>
               </div>

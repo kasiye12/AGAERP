@@ -5,27 +5,10 @@ import { ArrowLeft, Wallet, Calculator, Building2 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { TaxDrilldownView } from "@/components/common/TaxDrilldownModal";
-import { formatBilingualPayrollPeriod } from "@/lib/ethiopianCalendar";
+import { formatBilingualPayrollPeriod, getEthiopianPayrollMonthName } from "@/lib/ethiopianCalendar";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
-
-const MONTH_NAMES = [
-  "",
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-  "Pagume (13th Month / ጳጉሜን)",
-];
 
 export default async function PayslipDetailPage({
   params,
@@ -73,7 +56,7 @@ export default async function PayslipDetailPage({
   // 11% Employer Pension (Statutory contribution)
   const employerPension11 = basic * 0.11;
 
-  const monthName = MONTH_NAMES[record.month] || `Month ${record.month}`;
+  const monthName = getEthiopianPayrollMonthName(record.month);
   const periodInfo = formatBilingualPayrollPeriod(record.month, record.year);
 
   const letterheadSettings = {

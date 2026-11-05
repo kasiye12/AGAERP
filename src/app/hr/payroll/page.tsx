@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +27,14 @@ export default async function PayrollPage(props: PayrollPageProps) {
     : null;
 
   const searchParams = await props.searchParams;
+  const ethNow = gregorianToEthiopian(new Date());
+
   const currentMonth = searchParams?.month
     ? parseInt(searchParams.month)
-    : new Date().getMonth() + 1;
+    : ethNow.month;
   const currentYear = searchParams?.year
     ? parseInt(searchParams.year)
-    : new Date().getFullYear();
+    : ethNow.year;
 
   const payrollWhere = {
     month: currentMonth,

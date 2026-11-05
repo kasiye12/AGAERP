@@ -38,6 +38,11 @@ import {
 import { updatePayrollStatus, PayrollBatchStatus } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { StaffPayrollSheet, SheetPayrollRow } from "@/components/common/StaffPayrollSheet";
+import {
+  ETHIOPIAN_PAYROLL_MONTHS,
+  ETHIOPIAN_PAYROLL_YEARS,
+  getEthiopianPayrollMonthName,
+} from "@/lib/ethiopianCalendar";
 
 export interface SerializedPayrollRecord {
   id: string;
@@ -73,22 +78,6 @@ interface PayrollClientViewProps {
   locations?: string[];
 }
 
-const MONTH_NAMES = [
-  "",
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-  "Pagume (13th Month / ጳጉሜን)",
-];
 
 export default function PayrollClientView({
   month,
@@ -404,8 +393,8 @@ export default function PayrollClientView({
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
               Proclamation No. 979/2016 & No. 1268/2022
             </span>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              Period: {MONTH_NAMES[month]} {year}
+            <span className="text-xs text-gray-500 dark:text-gray-400 font-semibold">
+              Period: {getEthiopianPayrollMonthName(month)} {year} ዓ.ም
             </span>
           </div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white">
@@ -418,16 +407,17 @@ export default function PayrollClientView({
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Period Quick Selectors */}
+          {/* Period Quick Selectors (Ethiopian Calendar) */}
           <div className="flex items-center gap-1.5 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700">
             <select
               value={month}
               onChange={(e) => handlePeriodChange(parseInt(e.target.value), year)}
               className="bg-transparent text-xs font-bold text-gray-900 dark:text-white px-2 py-1 focus:outline-none cursor-pointer"
+              title="Select Ethiopian Payroll Month"
             >
-              {MONTH_NAMES.slice(1).map((m, idx) => (
-                <option key={idx + 1} value={idx + 1} className="dark:bg-slate-900">
-                  {m}
+              {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
+                <option key={m.id} value={m.id} className="dark:bg-slate-900">
+                  {m.nameAm} ({m.nameEn})
                 </option>
               ))}
             </select>
@@ -435,10 +425,11 @@ export default function PayrollClientView({
               value={year}
               onChange={(e) => handlePeriodChange(month, parseInt(e.target.value))}
               className="bg-transparent text-xs font-bold text-gray-900 dark:text-white px-2 py-1 focus:outline-none cursor-pointer border-l border-gray-300 dark:border-slate-700"
+              title="Select Ethiopian Payroll Year"
             >
-              {[2024, 2025, 2026, 2027].map((y) => (
-                <option key={y} value={y} className="dark:bg-slate-900">
-                  {y}
+              {ETHIOPIAN_PAYROLL_YEARS.map((y) => (
+                <option key={y.year} value={y.year} className="dark:bg-slate-900">
+                  {y.year} ዓ.ም
                 </option>
               ))}
             </select>
@@ -498,7 +489,7 @@ export default function PayrollClientView({
                 Enterprise Batch Sign-off Workflow (የደመወዝ ማጽደቂያ ቅደም ተከተል)
               </span>
               <span className="text-[11px] text-gray-500 block">
-                Period {month}/{year} • {payrolls.length} Staff on Roll
+                Period: {getEthiopianPayrollMonthName(month)} {year} ዓ.ም • {payrolls.length} Staff on Roll
               </span>
             </div>
           </div>

@@ -11,6 +11,7 @@ import {
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
+import { getEthiopianPayrollMonthName } from "@/lib/ethiopianCalendar";
 
 function safeRevalidate(path: string) {
   try {
@@ -157,7 +158,7 @@ export async function generateMonthlyPayroll(
     safeRevalidate("/hr/payroll");
     return {
       success: true,
-      message: `Successfully processed payroll for ${processedCount} employees for Period ${month}/${year}.`,
+      message: `Successfully processed payroll for ${processedCount} employees for Period ${getEthiopianPayrollMonthName(month)} ${year} ዓ.ም.`,
     };
   } catch (error: any) {
     console.error("Error generating payroll:", error);

@@ -68,6 +68,50 @@ export const ETHIOPIAN_MONTHS: EthiopianMonthInfo[] = [
   { id: 13, nameAm: "ጳጉሜን", nameEn: "Pagume", geezNumeral: "፲፫", gregStart: "Sep 6", days: 5 }, // 6 in leap years
 ];
 
+export interface EthiopianPayrollMonth {
+  id: number;
+  nameAm: string;
+  nameEn: string;
+  label: string;
+  shortLabel: string;
+}
+
+export const ETHIOPIAN_PAYROLL_MONTHS: EthiopianPayrollMonth[] = [
+  { id: 1, nameAm: "መስከረም", nameEn: "Meskerem", label: "መስከረም (Meskerem) - ወር 1", shortLabel: "መስከረም (Meskerem)" },
+  { id: 2, nameAm: "ጥቅምት", nameEn: "Tikimt", label: "ጥቅምት (Tikimt) - ወር 2", shortLabel: "ጥቅምት (Tikimt)" },
+  { id: 3, nameAm: "ኅዳር", nameEn: "Hidar", label: "ኅዳር (Hidar) - ወር 3", shortLabel: "ኅዳር (Hidar)" },
+  { id: 4, nameAm: "ታኅሣሥ", nameEn: "Tahsas", label: "ታኅሣሥ (Tahsas) - ወር 4", shortLabel: "ታኅሣሥ (Tahsas)" },
+  { id: 5, nameAm: "ጥር", nameEn: "Tir", label: "ጥር (Tir) - ወር 5", shortLabel: "ጥር (Tir)" },
+  { id: 6, nameAm: "የካቲት", nameEn: "Yekatit", label: "የካቲት (Yekatit) - ወር 6", shortLabel: "የካቲት (Yekatit)" },
+  { id: 7, nameAm: "መጋቢት", nameEn: "Megabit", label: "መጋቢት (Megabit) - ወር 7", shortLabel: "መጋቢት (Megabit)" },
+  { id: 8, nameAm: "ሚያዝያ", nameEn: "Miazia", label: "ሚያዝያ (Miazia) - ወር 8", shortLabel: "ሚያዝያ (Miazia)" },
+  { id: 9, nameAm: "ግንቦት", nameEn: "Ginbot", label: "ግንቦት (Ginbot) - ወር 9", shortLabel: "ግንቦት (Ginbot)" },
+  { id: 10, nameAm: "ሰኔ", nameEn: "Sene", label: "ሰኔ (Sene) - ወር 10", shortLabel: "ሰኔ (Sene)" },
+  { id: 11, nameAm: "ሐምሌ", nameEn: "Hamle", label: "ሐምሌ (Hamle) - ወር 11", shortLabel: "ሐምሌ (Hamle)" },
+  { id: 12, nameAm: "ነሐሴ", nameEn: "Nehase", label: "ነሐሴ (Nehase) - ወር 12", shortLabel: "ነሐሴ (Nehase)" },
+  { id: 13, nameAm: "ጳጉሜን", nameEn: "Pagume", label: "ጳጉሜን (Pagume - 13ኛው ወር / Bonus)", shortLabel: "ጳጉሜን (Pagume)" },
+];
+
+export interface EthiopianPayrollYear {
+  year: number;
+  label: string;
+}
+
+export const ETHIOPIAN_PAYROLL_YEARS: EthiopianPayrollYear[] = [
+  { year: 2016, label: "2016 ዓ.ም (2023/24 GC)" },
+  { year: 2017, label: "2017 ዓ.ም (2024/25 GC)" },
+  { year: 2018, label: "2018 ዓ.ም (2025/26 GC)" },
+  { year: 2019, label: "2019 ዓ.ም (2026/27 GC) - Current" },
+  { year: 2020, label: "2020 ዓ.ም (2027/28 GC)" },
+  { year: 2021, label: "2021 ዓ.ም (2028/29 GC)" },
+  { year: 2022, label: "2022 ዓ.ም (2029/30 GC)" },
+];
+
+export function getEthiopianPayrollMonthName(month: number): string {
+  const m = ETHIOPIAN_PAYROLL_MONTHS.find((item) => item.id === month);
+  return m ? `${m.nameAm} (${m.nameEn})` : `ወር ${month}`;
+}
+
 export const ETHIOPIAN_WEEKDAYS = [
   { id: 0, nameAm: "እሑድ", nameEn: "Sunday", shortAm: "እሑድ" },
   { id: 1, nameAm: "ሰኞ", nameEn: "Monday", shortAm: "ሰኞ" },
@@ -382,41 +426,45 @@ export function parseEthiopianDate(input: string): EthiopianDate | null {
 }
 
 /**
- * Formats a Gregorian month and year into standard bilingual Ethiopian & Gregorian payroll period
- * Example for May 2023:
- * "ግንቦት 2015 ዓ.ም (MAY, 2023)"
+ * Formats a month and year into standard bilingual Ethiopian payroll period
+ * Supports both direct Ethiopian Calendar (month 1-13, year 2010-2035 ዓ.ም)
+ * and legacy Gregorian fallback.
  */
-export function formatBilingualPayrollPeriod(gregorianMonth: number, gregorianYear: number): BilingualPeriod {
-  // Support Ethiopian 13th month (Pagume / 13th-month bonus salary)
-  if (gregorianMonth === 13) {
-    const monthInfo = ETHIOPIAN_MONTHS[12]; // ጳጉሜን / Pagume
-    const pagumeDate = new Date(Date.UTC(gregorianYear, 8, 8, 12, 0, 0)); // September 8th
-    const et = gregorianToEthiopian(pagumeDate);
-    const ethYear = et.month === 13 ? et.year : et.year - 1;
+export function formatBilingualPayrollPeriod(month: number, year: number): BilingualPeriod {
+  // Check if year is Ethiopian (typically 2010 - 2035 ዓ.ም)
+  const isEthYear = year >= 2010 && year <= 2035;
+  const ethMonthIndex = Math.min(Math.max(1, month), 13);
+  const monthInfo = ETHIOPIAN_MONTHS[ethMonthIndex - 1];
 
+  if (isEthYear) {
     return {
       ethiopianMonthAmharic: monthInfo.nameAm,
       ethiopianMonthEnglish: monthInfo.nameEn,
-      ethiopianYear: ethYear,
-      fullBilingual: `${monthInfo.nameAm} (13ኛው ወር) ${ethYear} ዓ.ም / PAGUME (13TH MONTH) ${gregorianYear}`,
+      ethiopianYear: year,
+      fullBilingual: `${monthInfo.nameAm} (${monthInfo.nameEn}) ${year} ዓ.ም`,
     };
   }
 
-  // Use mid-month date (15th) to get the dominant Ethiopian month for that payroll cycle
-  const midMonthDate = new Date(Date.UTC(gregorianYear, gregorianMonth - 1, 15, 12, 0, 0));
-  const et = gregorianToEthiopian(midMonthDate);
-  const monthInfo = ETHIOPIAN_MONTHS[et.month - 1] || ETHIOPIAN_MONTHS[0];
+  // Legacy fallback if year > 2035
+  if (month === 13) {
+    const pagumeInfo = ETHIOPIAN_MONTHS[12];
+    const ethYear = year - 8;
+    return {
+      ethiopianMonthAmharic: pagumeInfo.nameAm,
+      ethiopianMonthEnglish: pagumeInfo.nameEn,
+      ethiopianYear: ethYear,
+      fullBilingual: `${pagumeInfo.nameAm} (13ኛው ወር) ${ethYear} ዓ.ም`,
+    };
+  }
 
-  const GREG_MONTH_NAMES = [
-    "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
-    "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
-  ];
-  const gregName = GREG_MONTH_NAMES[gregorianMonth - 1] || "";
+  const midMonthDate = new Date(Date.UTC(year, month - 1, 15, 12, 0, 0));
+  const et = gregorianToEthiopian(midMonthDate);
+  const resolved = ETHIOPIAN_MONTHS[et.month - 1] || ETHIOPIAN_MONTHS[0];
 
   return {
-    ethiopianMonthAmharic: monthInfo.nameAm,
-    ethiopianMonthEnglish: monthInfo.nameEn,
+    ethiopianMonthAmharic: resolved.nameAm,
+    ethiopianMonthEnglish: resolved.nameEn,
     ethiopianYear: et.year,
-    fullBilingual: `${monthInfo.nameAm} ${et.year} ዓ.ም / ${gregName} ${gregorianYear}`,
+    fullBilingual: `${resolved.nameAm} (${resolved.nameEn}) ${et.year} ዓ.ም`,
   };
 }

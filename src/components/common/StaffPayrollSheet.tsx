@@ -28,7 +28,11 @@ import {
   TaxDrilldownModal,
   TaxScaleVersion,
 } from "@/components/common/TaxDrilldownModal";
-import { formatBilingualPayrollPeriod } from "@/lib/ethiopianCalendar";
+import {
+  formatBilingualPayrollPeriod,
+  ETHIOPIAN_PAYROLL_MONTHS,
+  ETHIOPIAN_PAYROLL_YEARS,
+} from "@/lib/ethiopianCalendar";
 import { batchUpdatePayrollStatus, PayrollBatchStatus } from "@/app/hr/payroll/actions";
 
 export interface SheetPayrollRow {
@@ -561,7 +565,7 @@ export function StaffPayrollSheet({
     const metaLines = [
       `"Company Name:","ጠቅላይ ተቋራጭና ኢንጂነሪንግ (GENERAL CONTRACTOR AND ENGINEERING)",,,,,,"Page №:","Page 1 of 1",,"Issue №:","1"`,
       `"Title:","STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)"`,
-      `"Project / Site:","${effectiveProject.replace(/"/g, '""')}${selectedLocationFilter !== "ALL" && selectedProjectFilter !== "ALL" ? " - " + selectedLocationFilter.replace(/"/g, '""') : ""}",,,,,"For the month of:","${periodInfo.ethiopianMonthAmharic} ${periodInfo.ethiopianYear} ዓ.ም (${periodInfo.ethiopianMonthEnglish} ${selectedYear} Salary Adjustment)"`,
+      `"Project / Site:","${effectiveProject.replace(/"/g, '""')}${selectedLocationFilter !== "ALL" && selectedProjectFilter !== "ALL" ? " - " + selectedLocationFilter.replace(/"/g, '""') : ""}",,,,,"For the month of:","${periodInfo.ethiopianMonthAmharic} (${periodInfo.ethiopianMonthEnglish}) ${periodInfo.ethiopianYear} ዓ.ም"`,
       `"Classification:","${classificationTitle.replace(/"/g, '""')}",,,,,"Headcount:","${filteredRows.length} Staff (Filtered from ${baseRows.length})"`,
       ``,
       `"NO","Name","Role / Position","Classification","Basic Salary","Working Days","Monthly Pay","Transportation Allowance","OT","Respo. Allowance","Taxable Earning","Gross Salary","Income Tax","Pension From Employee (7%)","Pension From Company (11%)","Loan","Total Deduction","Net Pay","Signature"`,
@@ -880,26 +884,22 @@ export function StaffPayrollSheet({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-                className="flex-1 px-2 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                className="flex-1 px-2 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium cursor-pointer"
               >
-                {[
-                  "January", "February", "March", "April", "May", "June",
-                  "July", "August", "September", "October", "November", "December",
-                  "Pagume (13th Month / ጳጉሜን)"
-                ].map((name, idx) => (
-                  <option key={idx + 1} value={idx + 1}>
-                    {idx + 1} - {name}
+                {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
                   </option>
                 ))}
               </select>
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-                className="w-24 px-2 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                className="w-28 px-2 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium cursor-pointer"
               >
-                {[2022, 2023, 2024, 2025, 2026, 2027].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
+                {ETHIOPIAN_PAYROLL_YEARS.map((y) => (
+                  <option key={y.year} value={y.year}>
+                    {y.year} ዓ.ም
                   </option>
                 ))}
               </select>
@@ -1412,7 +1412,7 @@ export function StaffPayrollSheet({
             <div className="col-span-5 p-1.5 flex items-center gap-2">
               <span className="font-bold">For the month of:</span>
               <span className="font-bold uppercase text-red-900 print:text-black">
-                {periodInfo.ethiopianMonthAmharic} {periodInfo.ethiopianYear} ዓ.ም ({periodInfo.ethiopianMonthEnglish} {selectedYear})
+                {periodInfo.ethiopianMonthAmharic} ({periodInfo.ethiopianMonthEnglish}) {periodInfo.ethiopianYear} ዓ.ም
               </span>
             </div>
           </div>
