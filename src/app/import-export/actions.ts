@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { validateFormData, OpenLetterOfCreditSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { computeForexVariance } from "@/lib/multiCurrency";
 
 export async function openLetterOfCredit(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -21,12 +23,29 @@ export async function openLetterOfCredit(formData: FormData): Promise<{ success:
     const issueDate = new Date(issueDateStr);
     const expiryDate = new Date(expiryDateStr);
 
+    const exchangeRateRaw = parseFloat(formData.get("exchangeRate") as string);
+    const exchangeRate = isNaN(exchangeRateRaw) || exchangeRateRaw <= 0 ? 135.50 : exchangeRateRaw;
+    const marginPctRaw = parseFloat(formData.get("marginPercentage") as string);
+    const marginPercentage = isNaN(marginPctRaw) || marginPctRaw < 0 ? 30.00 : marginPctRaw;
+    const marginAmountEtb = (amount * exchangeRate * marginPercentage) / 100;
+    const supplierName = (formData.get("supplierName") as string)?.trim() || null;
+    const nbePermitNo = (formData.get("nbePermitNo") as string)?.trim() || null;
+    const incoterms = (formData.get("incoterms") as string)?.trim() || "FOB";
+    const portOfLoading = (formData.get("portOfLoading") as string)?.trim() || "Djibouti Port";
+
     const lc = await prisma.letterOfCredit.create({
       data: {
         lcNumber,
         bankName,
         amount,
         currency,
+        exchangeRate,
+        marginPercentage,
+        marginAmountEtb,
+        supplierName,
+        nbePermitNo,
+        incoterms,
+        portOfLoading,
         issueDate,
         expiryDate,
         status: "OPEN",
@@ -43,6 +62,8 @@ export async function openLetterOfCredit(formData: FormData): Promise<{ success:
           bankName,
           amount,
           currency,
+          exchangeRate,
+          marginAmountEtb,
         },
       },
     });
@@ -263,5 +284,124 @@ export async function deleteShipment(shipmentId: string): Promise<{ success: boo
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to delete shipment." };
+  }
+}
+
+export async function recordExchangeRate(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const authCheck = await requireModulePermission(undefined, "IMPORT_EXPORT", "UPDATE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to record exchange rate." };
+    }
+
+    const currency = (formData.get("currency") as string)?.toUpperCase();
+    const bankSource = (formData.get("bankSource") as string)?.trim() || "Commercial Bank of Ethiopia (CBE)";
+    const buyingRateRaw = parseFloat(formData.get("buyingRate") as string);
+    const sellingRateRaw = parseFloat(formData.get("sellingRate") as string);
+    const midRateRaw = parseFloat(formData.get("midRate") as string);
+    const notes = (formData.get("notes") as string)?.trim() || null;
+
+    if (!currency || isNaN(buyingRateRaw) || isNaN(sellingRateRaw) || buyingRateRaw <= 0 || sellingRateRaw <= 0) {
+      return { success: false, message: "Valid currency, buying rate, and selling rate are required." };
+    }
+
+    const midRate = isNaN(midRateRaw) || midRateRaw <= 0 ? (buyingRateRaw + sellingRateRaw) / 2 : midRateRaw;
+    const today = new Date();
+    const rateDateEth = formatEthiopianDate(today, "short");
+
+    const rate = await prisma.exchangeRate.create({
+      data: {
+        currency,
+        bankSource,
+        buyingRate: buyingRateRaw,
+        sellingRate: sellingRateRaw,
+        midRate,
+        rateDate: today,
+        rateDateEth,
+        isOfficialNbe: true,
+        notes,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "RECORD_EXCHANGE_RATE",
+        entity: "ExchangeRate",
+        entityId: rate.id,
+        changes: {
+          currency,
+          buyingRate: buyingRateRaw,
+          sellingRate: sellingRateRaw,
+          midRate,
+        },
+      },
+    });
+
+    revalidatePath("/import-export");
+    revalidatePath("/finance");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to record exchange rate." };
+  }
+}
+
+export async function settleLetterOfCredit(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const authCheck = await requireModulePermission(undefined, "IMPORT_EXPORT", "UPDATE");
+    if (!authCheck.allowed) {
+      return { success: false, message: authCheck.message || "Unauthorized to settle Letter of Credit." };
+    }
+
+    const lcId = formData.get("lcId") as string;
+    const settlementRateRaw = parseFloat(formData.get("settlementRate") as string);
+    const customsDeclarationNo = (formData.get("customsDeclarationNo") as string)?.trim() || null;
+
+    if (!lcId || isNaN(settlementRateRaw) || settlementRateRaw <= 0) {
+      return { success: false, message: "Valid LC ID and settlement exchange rate are required." };
+    }
+
+    const lc = await prisma.letterOfCredit.findUnique({
+      where: { id: lcId },
+    });
+
+    if (!lc) {
+      return { success: false, message: "Letter of Credit not found." };
+    }
+
+    const amount = Number(lc.amount);
+    const openRate = Number(lc.exchangeRate || 135.50);
+    const forex = computeForexVariance(amount, openRate, settlementRateRaw);
+    const realizedForexDeltaEtb = forex.deltaEtb * (forex.isGain ? 1 : -1);
+
+    await prisma.letterOfCredit.update({
+      where: { id: lcId },
+      data: {
+        status: "SETTLED",
+        settlementRate: settlementRateRaw,
+        realizedForexDeltaEtb,
+        customsDeclarationNo,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "SETTLE_LETTER_OF_CREDIT",
+        entity: "LetterOfCredit",
+        entityId: lc.id,
+        changes: {
+          lcNumber: lc.lcNumber,
+          amount,
+          openRate,
+          settlementRate: settlementRateRaw,
+          realizedForexDeltaEtb,
+        },
+      },
+    });
+
+    revalidatePath("/import-export");
+    revalidatePath("/finance");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to settle Letter of Credit." };
   }
 }

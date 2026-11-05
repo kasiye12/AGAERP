@@ -163,6 +163,60 @@ export function OpenLCModal() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Opening Spot FX Rate (ETB / FCY)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.0001"
+                    name="exchangeRate"
+                    defaultValue="135.50"
+                    placeholder="e.g. 135.50"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Bank Cash Margin %
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    name="marginPercentage"
+                    defaultValue="30.0"
+                    placeholder="e.g. 30%"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Foreign Exporter / Manufacturer
+                  </label>
+                  <input
+                    type="text"
+                    name="supplierName"
+                    placeholder="e.g. Sany Heavy Industry Co. Ltd"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    NBE Import Permit No
+                  </label>
+                  <input
+                    type="text"
+                    name="nbePermitNo"
+                    placeholder="e.g. NBE-IMP-2026-0881"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white uppercase font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
                     Issue Date *
                   </label>
                   <input
@@ -594,17 +648,7 @@ export function UpdateLCModal({
 export function ViewLCModal({
   lc,
 }: {
-  lc: {
-    id: string;
-    lcNumber: string;
-    bankName: string;
-    amount: number;
-    currency: string;
-    issueDate: string;
-    expiryDate: string;
-    status: string;
-    shipments?: any[];
-  };
+  lc: any;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -699,6 +743,50 @@ export function ViewLCModal({
                       {new Date(lc.expiryDate).toLocaleDateString()}
                     </span>
                   </div>
+                  <div>
+                    <span className="text-gray-500 block text-[11px]">Opening Spot FX Rate:</span>
+                    <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                      {Number(lc.exchangeRate || 135.5).toFixed(4)} ETB / {lc.currency}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500 block text-[11px]">CBE Cash Margin Deposited:</span>
+                    <span className="font-mono font-bold text-purple-700 dark:text-purple-400">
+                      ETB {Number(lc.marginAmountEtb || (Number(lc.amount) * Number(lc.exchangeRate || 135.5) * 0.3)).toLocaleString(undefined, { minimumFractionDigits: 2 })} ({lc.marginPercentage || 30}%)
+                    </span>
+                  </div>
+                  {lc.supplierName && (
+                    <div>
+                      <span className="text-gray-500 block text-[11px]">Foreign Exporter:</span>
+                      <span className="font-semibold text-gray-800 dark:text-gray-200">
+                        {lc.supplierName}
+                      </span>
+                    </div>
+                  )}
+                  {lc.nbePermitNo && (
+                    <div>
+                      <span className="text-gray-500 block text-[11px]">NBE Import Permit No:</span>
+                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                        {lc.nbePermitNo}
+                      </span>
+                    </div>
+                  )}
+                  {lc.settlementRate && (
+                    <div>
+                      <span className="text-gray-500 block text-[11px]">Final Settlement Rate:</span>
+                      <span className="font-mono font-bold text-black dark:text-white">
+                        {Number(lc.settlementRate).toFixed(4)} ETB
+                      </span>
+                    </div>
+                  )}
+                  {lc.realizedForexDeltaEtb !== null && lc.realizedForexDeltaEtb !== undefined && (
+                    <div>
+                      <span className="text-gray-500 block text-[11px]">Realized Forex Variance (IAS 21):</span>
+                      <span className={`font-mono font-bold ${Number(lc.realizedForexDeltaEtb) >= 0 ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                        {Number(lc.realizedForexDeltaEtb) >= 0 ? "+" : ""}{Number(lc.realizedForexDeltaEtb).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

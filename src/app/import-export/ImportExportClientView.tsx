@@ -32,6 +32,7 @@ import {
   Truck,
   Building2,
   Award,
+  Scale,
 } from "lucide-react";
 import {
   OpenLCModal,
@@ -43,6 +44,7 @@ import {
   ViewShipmentModal,
   DeleteShipmentButton,
 } from "./ImportExportModals";
+import { RecordExchangeRateModal, SettleLCModal } from "./ExchangeRateModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedShipment {
@@ -63,25 +65,51 @@ export interface SerializedLC {
   bankName: string;
   amount: number;
   currency: string;
+  exchangeRate?: number;
+  marginPercentage?: number;
+  marginAmountEtb?: number;
+  settlementRate?: number | null;
+  realizedForexDeltaEtb?: number | null;
+  supplierName?: string | null;
+  nbePermitNo?: string | null;
+  customsDeclarationNo?: string | null;
+  portOfLoading?: string | null;
+  incoterms?: string | null;
   issueDate: string;
   expiryDate: string;
   status: string;
   shipments: SerializedShipment[];
 }
 
+export interface SerializedExchangeRate {
+  id: string;
+  currency: string;
+  bankSource: string;
+  buyingRate: number;
+  sellingRate: number;
+  midRate: number;
+  rateDate: string;
+  rateDateEth: string;
+  notes?: string | null;
+}
+
 interface ImportExportClientViewProps {
   lcs: SerializedLC[];
   standaloneShipments: SerializedShipment[];
+  exchangeRates?: SerializedExchangeRate[];
 }
 
 export function ImportExportClientView({
   lcs,
   standaloneShipments,
+  exchangeRates = [],
 }: ImportExportClientViewProps) {
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<
-    "lcs" | "shipments" | "corridor" | "statutory"
+    "lcs" | "shipments" | "corridor" | "statutory" | "forex"
   >("lcs");
+
+  const [settleLcTarget, setSettleLcTarget] = useState<SerializedLC | null>(null);
 
   // View mode
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
@@ -328,6 +356,7 @@ export function ImportExportClientView({
           </button>
           <NewShipmentModal lcs={lcOptions} />
           <OpenLCModal />
+          <RecordExchangeRateModal />
         </div>
       </div>
 
@@ -454,6 +483,17 @@ export function ImportExportClientView({
             >
               <Award className="w-3.5 h-3.5" />
               NBE & Customs Directives
+            </button>
+            <button
+              onClick={() => setActiveTab("forex")}
+              className={`px-4 py-2.5 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap flex items-center gap-2 ${
+                activeTab === "forex"
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              NBE FX Rates &amp; Multi-Currency ({exchangeRates.length})
             </button>
           </div>
         </div>
@@ -652,6 +692,15 @@ export function ImportExportClientView({
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap text-right">
                             <div className="flex items-center justify-end gap-1.5">
+                              {lc.status === "OPEN" && (
+                                <button
+                                  onClick={() => setSettleLcTarget(lc)}
+                                  className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition-colors cursor-pointer"
+                                  title="Settle LC & Calculate Realized Forex Delta"
+                                >
+                                  <Scale className="w-4 h-4" />
+                                </button>
+                              )}
                               <ViewLCModal lc={lc} />
                               <UpdateLCModal lcId={lc.id} lcNumber={lc.lcNumber} currentStatus={lc.status} />
                               <DeleteLCButton lcId={lc.id} lcNumber={lc.lcNumber} />
@@ -731,6 +780,15 @@ export function ImportExportClientView({
                   </div>
 
                   <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                    {lc.status === "OPEN" && (
+                      <button
+                        onClick={() => setSettleLcTarget(lc)}
+                        className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition-colors cursor-pointer"
+                        title="Settle LC & Calculate Realized Forex Delta"
+                      >
+                        <Scale className="w-4 h-4" />
+                      </button>
+                    )}
                     <ViewLCModal lc={lc} />
                     <UpdateLCModal lcId={lc.id} lcNumber={lc.lcNumber} currentStatus={lc.status} />
                     <DeleteLCButton lcId={lc.id} lcNumber={lc.lcNumber} />
@@ -1046,6 +1104,184 @@ export function ImportExportClientView({
           </div>
         </div>
       )}
+
+      {/* ========================================================= */}
+      {/* TAB 5: NBE FX RATES & MULTI-CURRENCY FOREX LEDGER */}
+      {/* ========================================================= */}
+      {activeTab === "forex" && (
+        <div className="space-y-6">
+          <div className="bg-slate-900 text-white p-5 rounded-2xl border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Globe className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-base font-bold tracking-tight">
+                  National Bank of Ethiopia (NBE) Daily Exchange Rates &amp; Multi-Currency Ledger
+                </h3>
+              </div>
+              <p className="text-xs text-slate-400">
+                Foreign exchange liberalization directives FXD/01/2024 &amp; FXD/02/2024 • IFRS IAS 21 Foreign Currency Valuation
+              </p>
+            </div>
+            <RecordExchangeRateModal />
+          </div>
+
+          {/* Active Foreign Currency Exchange Rate Board */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {exchangeRates.map((r) => (
+              <div
+                key={r.id}
+                className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-black dark:text-white flex items-center gap-1.5">
+                    <span className="text-base">
+                      {r.currency === "USD" ? "🇺🇸" : r.currency === "EUR" ? "🇪🇺" : r.currency === "GBP" ? "🇬🇧" : r.currency === "CNY" ? "🇨🇳" : "🇦🇪"}
+                    </span>
+                    {r.currency} / ETB
+                  </span>
+                  <span className="text-[10px] text-gray-500 font-mono">
+                    {r.rateDateEth}
+                  </span>
+                </div>
+
+                <div className="pt-1">
+                  <span className="text-[10px] text-gray-500 block uppercase font-semibold">
+                    Market Mid Rate:
+                  </span>
+                  <div className="text-xl font-black text-blue-700 dark:text-blue-400 font-mono">
+                    {r.midRate.toFixed(4)}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-gray-100 dark:border-slate-800 grid grid-cols-2 text-[10px] font-mono text-gray-600 dark:text-gray-400">
+                  <div>
+                    <span className="text-gray-400 block text-[9px]">Buying:</span>
+                    <span className="font-bold">{r.buyingRate.toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 block text-[9px]">Selling:</span>
+                    <span className="font-bold">{r.sellingRate.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                <div className="text-[9px] text-gray-500 truncate" title={r.bankSource}>
+                  Source: {r.bankSource}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Multi-Currency Letters of Credit & Forex Variance Ledger */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-xs space-y-0">
+            <div className="p-4 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between bg-gray-50/50 dark:bg-slate-800/40">
+              <span className="font-bold text-xs uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-2">
+                <Scale className="w-4 h-4 text-blue-600" />
+                Foreign Currency Commitments &amp; Realized Forex Variance Ledger
+              </span>
+              <span className="text-xs text-gray-500 font-medium">
+                {lcs.length} Total Letters of Credit
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-50 dark:bg-slate-800/60 font-semibold text-[10px] uppercase text-gray-500 border-b border-gray-200 dark:border-slate-800">
+                  <tr>
+                    <th className="p-3">LC Number</th>
+                    <th className="p-3">Bank &amp; Exporter</th>
+                    <th className="p-3 text-right">LC Amount (FCY)</th>
+                    <th className="p-3 text-right">Opening FX Rate</th>
+                    <th className="p-3 text-right">Initial Commitment (ETB)</th>
+                    <th className="p-3 text-right">Bank Margin Deposited (ETB)</th>
+                    <th className="p-3 text-right">Forex Variance (IAS 21)</th>
+                    <th className="p-3 text-center">Status</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {lcs.map((lc) => {
+                    const openRate = Number(lc.exchangeRate || 135.5);
+                    const initEtb = lc.amount * openRate;
+                    const marginEtb = Number(lc.marginAmountEtb || initEtb * 0.3);
+                    const isSettled = lc.status === "SETTLED";
+
+                    return (
+                      <tr key={lc.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/30">
+                        <td className="p-3 font-mono font-bold text-blue-600 dark:text-blue-400">
+                          {lc.lcNumber}
+                          {lc.nbePermitNo && (
+                            <div className="text-[9px] text-gray-500 font-sans">
+                              NBE Permit: {lc.nbePermitNo}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <div className="font-semibold text-black dark:text-white">{lc.bankName}</div>
+                          <div className="text-[11px] text-gray-500">{lc.supplierName || "International Equipment Supplier"}</div>
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-black dark:text-white">
+                          {lc.currency} {lc.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="p-3 text-right font-mono font-medium text-gray-600 dark:text-gray-400">
+                          {openRate.toFixed(2)} ETB
+                        </td>
+                        <td className="p-3 text-right font-mono font-semibold">
+                          ETB {initEtb.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="p-3 text-right font-mono text-purple-700 dark:text-purple-400 font-semibold">
+                          ETB {marginEtb.toLocaleString(undefined, { minimumFractionDigits: 2 })} ({lc.marginPercentage || 30}%)
+                        </td>
+                        <td className="p-3 text-right font-mono">
+                          {isSettled && lc.realizedForexDeltaEtb != null ? (
+                            <span className={lc.realizedForexDeltaEtb >= 0 ? "text-red-700 font-bold" : "text-emerald-700 font-bold"}>
+                              {lc.realizedForexDeltaEtb >= 0 ? "+" : ""}{lc.realizedForexDeltaEtb.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                            </span>
+                          ) : (
+                            <span className="text-gray-400 italic">Floating Market Rate</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                              lc.status === "OPEN"
+                                ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300"
+                                : lc.status === "SETTLED"
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
+                                : "bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-gray-300"
+                            }`}
+                          >
+                            {lc.status}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {lc.status === "OPEN" && (
+                              <button
+                                onClick={() => setSettleLcTarget(lc)}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-semibold transition-all shadow cursor-pointer"
+                              >
+                                Settle LC
+                              </button>
+                            )}
+                            <ViewLCModal lc={lc} />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Settle LC Modal */}
+      <SettleLCModal
+        isOpen={!!settleLcTarget}
+        onClose={() => setSettleLcTarget(null)}
+        lc={settleLcTarget}
+      />
     </div>
   );
 }

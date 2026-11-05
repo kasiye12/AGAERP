@@ -1174,14 +1174,24 @@ model Document {
 // MODULE 11: IMPORT EXPORT MANAGEMENT (IEM)
 // ==========================================
 model LetterOfCredit {
-  id         String   @id @default(uuid())
-  lcNumber   String   @unique
-  bankName   String
-  amount     Decimal  @db.Decimal(15, 2)
-  currency   String   @default("USD")
-  issueDate  DateTime
-  expiryDate DateTime
-  status     String   @default("OPEN") // OPEN, NEGOTIATED, CLOSED
+  id                    String    @id @default(uuid())
+  lcNumber              String    @unique
+  bankName              String
+  amount                Decimal   @db.Decimal(15, 2)
+  currency              String    @default("USD")
+  exchangeRate          Decimal   @default(135.50) @db.Decimal(12, 4)
+  marginPercentage      Decimal   @default(30.00) @db.Decimal(5, 2)
+  marginAmountEtb       Decimal   @default(0.00) @db.Decimal(15, 2)
+  settlementRate        Decimal?  @db.Decimal(12, 4)
+  realizedForexDeltaEtb Decimal?  @db.Decimal(15, 2)
+  nbePermitNo           String?
+  customsDeclarationNo  String?
+  portOfLoading         String?   @default("Djibouti Port")
+  supplierName          String?
+  incoterms             String?   @default("FOB")
+  issueDate             DateTime
+  expiryDate            DateTime
+  status                String    @default("OPEN") // OPEN, NEGOTIATED, SETTLED, CLOSED
 
   shipments Shipment[]
 }
@@ -4221,6 +4231,8 @@ model BankAccount {
   glAccountCode         String    @default("1000") // Chart of accounts code
   currentBookBalance    Decimal   @default(0.0) @db.Decimal(15, 2)
   currentBankBalance    Decimal   @default(0.0) @db.Decimal(15, 2)
+  exchangeRate          Decimal   @default(1.0000) @db.Decimal(12, 4)
+  fcyBalance            Decimal   @default(0.00) @db.Decimal(15, 2)
   status                String    @default("ACTIVE") // ACTIVE, DORMANT, CLOSED
   signatories           String?   // e.g. "Ato Solomon Tadesse & W/ro Rahel Getachew"
   
@@ -4235,6 +4247,24 @@ model BankAccount {
   @@index([bankName])
   @@index([status])
   @@index([glAccountCode])
+}
+
+model ExchangeRate {
+  id            String    @id @default(uuid())
+  currency      String    // USD, EUR, GBP, CNY, AED, SAR
+  rateDate      DateTime  @default(now())
+  rateDateEth   String    // e.g. "25/02/2017 ዓ.ም"
+  bankSource    String    @default("Commercial Bank of Ethiopia (CBE)")
+  buyingRate    Decimal   @db.Decimal(12, 4)
+  sellingRate   Decimal   @db.Decimal(12, 4)
+  midRate       Decimal   @db.Decimal(12, 4)
+  isOfficialNbe Boolean   @default(true)
+  notes         String?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([currency, rateDate])
 }
 
 model BankReconciliation {
