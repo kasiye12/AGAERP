@@ -103,15 +103,34 @@ export async function generateMonthlyPayroll(
       // 7% Employee Pension Contribution (Proclamation No. 1268/2022)
       const employeePension = Math.round(basic * 0.07 * 100) / 100;
 
+      // Active employee loans for this Ethiopian month & year (Excludes postponed installments)
+      const activeLoanInstallments = await prisma.employeeLoanInstallment.findMany({
+        where: {
+          loan: {
+            employeeId: emp.id,
+            status: "ACTIVE",
+          },
+          month,
+          year,
+          status: "PENDING",
+          isPostponed: false,
+        },
+      });
+
+      const totalLoanDeduction = activeLoanInstallments.reduce(
+        (sum, inst) => sum + Number(inst.scheduledAmount),
+        0
+      );
+
       // Transport/site allowance up to 2,200 ETB is tax-exempt per Ministry Directives
       const taxableAllowance = Math.max(0, allowance - 2200);
       const taxableGross = basic + taxableAllowance;
       const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
 
-      const totalDeductions = employeePension;
+      const totalDeductions = Math.round((employeePension + totalLoanDeduction) * 100) / 100;
       const netPay = Math.round((basic + allowance - tax - totalDeductions) * 100) / 100;
 
-      await prisma.payrollRecord.upsert({
+      const payrollRecord = await prisma.payrollRecord.upsert({
         where: {
           employeeId_month_year: {
             employeeId: emp.id,
@@ -124,6 +143,7 @@ export async function generateMonthlyPayroll(
           allowances: allowance,
           deductions: totalDeductions,
           taxAmount: tax,
+          loanDeduction: totalLoanDeduction,
           netPay: netPay,
         },
         create: {
@@ -134,10 +154,19 @@ export async function generateMonthlyPayroll(
           allowances: allowance,
           deductions: totalDeductions,
           taxAmount: tax,
+          loanDeduction: totalLoanDeduction,
           netPay: netPay,
           status: "DRAFT",
         },
       });
+
+      // Link pending installments to this payroll record
+      for (const inst of activeLoanInstallments) {
+        await prisma.employeeLoanInstallment.update({
+          where: { id: inst.id },
+          data: { payrollRecordId: payrollRecord.id },
+        });
+      }
 
       processedCount++;
     }
@@ -320,6 +349,46 @@ export async function batchUpdatePayrollStatus(
       where: { month, year },
       data: { status },
     });
+
+    // Settle active loan installments associated with this payroll period when disbursed
+    if (status === "PAID") {
+      const activePendingInstallments = await prisma.employeeLoanInstallment.findMany({
+        where: {
+          month,
+          year,
+          status: "PENDING",
+          isPostponed: false,
+          loan: { status: "ACTIVE" },
+        },
+        include: { loan: true },
+      });
+
+      for (const inst of activePendingInstallments) {
+        const amt = Number(inst.scheduledAmount);
+        const newPaid = Number(inst.loan.totalPaid) + amt;
+        const newOutstanding = Math.max(0, Number(inst.loan.outstandingBalance) - amt);
+        const isCompleted = newOutstanding <= 0;
+
+        await prisma.$transaction([
+          prisma.employeeLoanInstallment.update({
+            where: { id: inst.id },
+            data: {
+              status: "PAID",
+              paidAmount: amt,
+              paidAt: new Date(),
+            },
+          }),
+          prisma.employeeLoan.update({
+            where: { id: inst.loan.id },
+            data: {
+              totalPaid: newPaid,
+              outstandingBalance: newOutstanding,
+              status: isCompleted ? "COMPLETED" : "ACTIVE",
+            },
+          }),
+        ]);
+      }
+    }
 
     // Automated General Ledger Journal Posting when Disbursing (PAID)
     if (status === "PAID" && postGeneralLedger) {

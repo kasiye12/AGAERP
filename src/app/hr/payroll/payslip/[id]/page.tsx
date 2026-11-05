@@ -50,7 +50,8 @@ export default async function PayslipDetailPage({
   const grossEarnings = basic + allowances;
   const tax = Number(record.taxAmount);
   const pension7 = Number(record.deductions); // 7% employee pension
-  const totalDeductions = tax + pension7;
+  const loanDeduction = Number(record.loanDeduction || 0); // Employee loan deduction
+  const totalDeductions = tax + pension7 + loanDeduction;
   const netPay = Number(record.netPay);
 
   // 11% Employer Pension (Statutory contribution)
@@ -251,6 +252,16 @@ export default async function PayslipDetailPage({
                       {pension7.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                     </td>
                   </tr>
+                  {loanDeduction > 0 && (
+                    <tr>
+                      <td className="py-2 px-4 text-gray-700">
+                        Employee Loan / Advance (የብድር ተቀናሽ - Labour Procl. 1156/2019)
+                      </td>
+                      <td className="py-2 px-4 text-right font-mono font-medium text-amber-700">
+                        {loanDeduction.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
                 <tfoot className="bg-gray-50 border-t border-gray-200 font-bold">
                   <tr>

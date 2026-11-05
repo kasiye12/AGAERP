@@ -61,6 +61,7 @@ export interface SerializedPayrollRecord {
   employeePension: number;
   employerPension: number;
   totalPension: number;
+  loanDeduction?: number;
   netPay: number;
   status: string;
   employmentType?: string;
@@ -107,7 +108,7 @@ export default function PayrollClientView({
       const tax = p.taxAmount;
       const empPension = p.employeePension;
       const coPension = p.employerPension;
-      const loan = 0;
+      const loan = p.loanDeduction || 0;
       const totalDeduction = tax + empPension + loan;
       const net = p.netPay;
 
@@ -125,7 +126,7 @@ export default function PayrollClientView({
         incomeTax: tax,
         pensionEmployee7: empPension,
         pensionCompany11: coPension,
-        loan: 0,
+        loan: loan,
         totalDeduction: totalDeduction,
         netPay: net,
         signature: p.employeeName.split(" ").map((n) => n[0]).join(".") + ".",

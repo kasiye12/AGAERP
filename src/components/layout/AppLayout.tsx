@@ -195,6 +195,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Personnel Actions & Mobility', href: '/hr/actions', icon: ArrowRightLeft, amharic: 'የሰራተኞች ዝውውር' },
       { name: 'Timesheet & Attendance', href: '/hr/timesheet', icon: Clock, amharic: 'የስራ ሰዓትና አቴንዳንስ' },
       { name: 'Payroll Processing & Slips', href: '/hr/payroll', icon: Wallet, badge: 'Payroll', amharic: 'ደመወዝ ክፍያና ፔይስሊፕ' },
+      { name: 'Employee Loans & Advances', href: '/hr/loans', icon: DollarSign, badge: 'Loans', amharic: 'የሠራተኞች ብድርና ቅድመ-ክፍያ' },
       { name: 'Leave Management', href: '/hr/leave', icon: Users, amharic: 'የፈቃድ አስተዳደር' },
       { name: 'Annual Leave Roster', href: '/hr/leave/roster', icon: Calendar, badge: 'AL-01', amharic: 'የዓመት ፈቃድ እቅድ' },
       { name: 'Disciplinary & Conduct', href: '/hr/discipline', icon: Gavel, amharic: 'የስነ-ምግባር እርምጃዎች' },

@@ -259,6 +259,9 @@ model Project {
   ictMaintenanceJobs          IctMaintenanceJob[]
   ictStockIssues              IctStockIssue[]
   ictInstallations            IctInstallation[]
+
+  // HR Employee Loans
+  employeeLoans               EmployeeLoan[]
 }
 
 model ProjectAssignment {
@@ -850,6 +853,9 @@ model Employee {
   ictAssets           IctAsset[]
   reimbursements      ReimbursementRequest[]
   airlineTickets      AirlineTicket[]
+
+  // HR Employee Loans
+  employeeLoans       EmployeeLoan[]
 }
 
 // ==========================================
@@ -2068,13 +2074,18 @@ model PayrollRecord {
   month      Int // 1-12
   year       Int // e.g. 2026
 
-  basicSalary Decimal @db.Decimal(15, 2)
-  allowances  Decimal @default(0) @db.Decimal(15, 2)
-  deductions  Decimal @default(0) @db.Decimal(15, 2)
-  taxAmount   Decimal @default(0) @db.Decimal(15, 2)
-  netPay      Decimal @db.Decimal(15, 2)
+  basicSalary   Decimal @db.Decimal(15, 2)
+  allowances    Decimal @default(0) @db.Decimal(15, 2)
+  deductions    Decimal @default(0) @db.Decimal(15, 2)
+  taxAmount     Decimal @default(0) @db.Decimal(15, 2)
+  loanDeduction Decimal @default(0) @db.Decimal(15, 2)
+  netPay        Decimal @db.Decimal(15, 2)
 
   status String @default("DRAFT") // DRAFT, APPROVED, PAID
+
+  // Employee Loan Relations
+  loanInstallments EmployeeLoanInstallment[]
+  loanRepayments  EmployeeLoanRepayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5315,6 +5326,149 @@ model IctInstallation {
   @@index([type])
   @@index([status])
   @@index([projectId])
+}
+
+// ==========================================
+// MODULE: EMPLOYEE LOAN & SALARY ADVANCE MANAGEMENT (HR-LN)
+// Ethiopian Labour Proclamation No. 1156/2019 Art. 59 (Deductions from Wages)
+// Ethiopian Civil Code Loan Contract Standards
+// ==========================================
+
+enum LoanType {
+  PERSONAL_LOAN   // የግል ብድር
+  EMERGENCY_LOAN  // የድንገተኛ አደጋ ብድር
+  SALARY_ADVANCE  // የደመወዝ ቅድሚያ ክፍያ
+  MEDICAL_LOAN    // የሕክምና ብድር
+  HOUSING_LOAN    // የመኖሪያ ቤት ብድር
+  OTHER           // ሌላ ብድር
+}
+
+enum LoanStatus {
+  PENDING    // Submitted by employee / requested
+  REVIEWED   // HR / Finance reviewed
+  APPROVED   // Management approved
+  REJECTED   // Rejected with reason
+  ACTIVE     // Disbursed and actively in repayment
+  COMPLETED  // Fully paid off (balance = 0)
+  SUSPENDED  // Temporarily frozen by HR/Management decision
+}
+
+enum InstallmentStatus {
+  PENDING    // Scheduled for future deduction
+  PAID       // Deducted from payroll or paid early
+  POSTPONED  // Postponed & carried forward by HR/Company decision
+  WAIVED     // Specifically forgiven or written off
+}
+
+model EmployeeLoan {
+  id                  String       @id @default(uuid())
+  loanNo              String       @unique // e.g. LN-2019-0001
+  employeeId          String
+  employee            Employee     @relation(fields: [employeeId], references: [id])
+  projectId           String?
+  project             Project?     @relation(fields: [projectId], references: [id])
+
+  loanType            LoanType     @default(PERSONAL_LOAN)
+  purpose             String       // Specific justification or purpose
+  principalAmount     Decimal      @db.Decimal(15, 2) // Original approved loan amount in ETB
+  repaymentPeriod     Int          // Total months (e.g. 6, 10, 12, 24)
+  monthlyInstallment  Decimal      @db.Decimal(15, 2) // Monthly deduction in ETB
+  totalPaid           Decimal      @default(0) @db.Decimal(15, 2) // Cumulative repayments made
+  outstandingBalance  Decimal      @db.Decimal(15, 2) // Remaining balance in ETB
+
+  // Repayment Start Period (Ethiopian Calendar)
+  startMonth          Int          // 1 to 13 (Meskerem to Pagume)
+  startYear           Int          // Ethiopian Fiscal Year (e.g. 2019 ዓ.ም)
+
+  status              LoanStatus   @default(PENDING)
+
+  // Workflow timestamps & actors
+  requestedAt         DateTime     @default(now())
+  reviewedBy          String?
+  reviewedAt          DateTime?
+  approvedBy          String?
+  approvedAt          DateTime?
+  rejectionReason     String?
+  disbursedBy         String?
+  disbursedAt         DateTime?
+  disbursementMode    String?      // CBE_TRANSFER, CASH_PETTY, CHECK, JV
+  disbursementRef     String?      // Reference voucher / check / TT number
+  disbursementAccount String?      // Bank account or treasury ledger account
+
+  // Postponement & Suspension Controls
+  postponedCount      Int          @default(0) // Total times installments were postponed
+  suspensionReason    String?
+  suspendedAt         DateTime?
+  suspendedBy         String?
+
+  notes               String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  // Relational ledger installments
+  installments        EmployeeLoanInstallment[]
+  repayments          EmployeeLoanRepayment[]
+
+  @@index([employeeId, status])
+  @@index([projectId])
+}
+
+model EmployeeLoanInstallment {
+  id                  String             @id @default(uuid())
+  loanId              String
+  loan                EmployeeLoan       @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  installmentNo       Int                // 1, 2, 3...
+  month               Int                // Ethiopian Month (1-13)
+  year                Int                // Ethiopian Year (e.g. 2019)
+  scheduledAmount     Decimal            @db.Decimal(15, 2)
+  paidAmount          Decimal            @default(0) @db.Decimal(15, 2)
+  status              InstallmentStatus  @default(PENDING)
+
+  // Flexible carry-forward & postponement
+  isPostponed         Boolean            @default(false)
+  postponedToMonth    Int?
+  postponedToYear     Int?
+  postponementReason  String?
+  postponedBy         String?
+  postponedAt         DateTime?
+  originalInstallmentNo Int?             // If this installment was created as a result of a carry forward
+
+  // Payment linkage
+  payrollRecordId     String?
+  payrollRecord       PayrollRecord?     @relation(fields: [payrollRecordId], references: [id])
+  repaymentId         String?
+  repayment           EmployeeLoanRepayment? @relation(fields: [repaymentId], references: [id])
+  paidAt              DateTime?
+
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@unique([loanId, installmentNo])
+  @@index([month, year, status])
+}
+
+model EmployeeLoanRepayment {
+  id                  String             @id @default(uuid())
+  repaymentNo         String             @unique // e.g. REP-2019-0001
+  loanId              String
+  loan                EmployeeLoan       @relation(fields: [loanId], references: [id])
+  amount              Decimal            @db.Decimal(15, 2)
+  repaymentDate       DateTime           @default(now())
+  repaymentType       String             @default("PAYROLL_DEDUCTION") // PAYROLL_DEDUCTION, EARLY_CASH, BANK_DEPOSIT, TERMINATION_CLEARANCE
+  paymentReference    String?            // Payroll JV, Bank Slip, Cash Receipt
+  month               Int?               // Ethiopian month if payroll
+  year                Int?               // Ethiopian year if payroll
+  payrollRecordId     String?
+  payrollRecord       PayrollRecord?     @relation(fields: [payrollRecordId], references: [id])
+  recordedBy          String?
+  notes               String?
+
+  installments        EmployeeLoanInstallment[]
+
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@index([loanId])
 }
 
 

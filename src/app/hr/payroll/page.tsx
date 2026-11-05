@@ -135,6 +135,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
       employeePension,
       employerPension,
       totalPension,
+      loanDeduction: Number(pr.loanDeduction || 0),
       netPay,
       status: pr.status,
       employmentType: pr.employee.employmentType || "PERMANENT",
