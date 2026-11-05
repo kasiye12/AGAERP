@@ -24,6 +24,7 @@ import {
   Layers,
   ChevronRight,
   Check,
+  Eye,
 } from "lucide-react";
 import { LoanType, LoanStatus, InstallmentStatus } from "@prisma/client";
 import {
@@ -153,6 +154,11 @@ export function LoanClientView({
   const [selectedReportId, setSelectedReportId] = useState<number>(1);
   const [scheduleMonth, setScheduleMonth] = useState<number>(ethNow.month);
   const [scheduleYear, setScheduleYear] = useState<number>(ethNow.year);
+  const [reportMonth, setReportMonth] = useState<number>(ethNow.month);
+  const [reportYear, setReportYear] = useState<number>(ethNow.year);
+  const [statementEmployeeId, setStatementEmployeeId] = useState<string>(
+    loans[0]?.employeeId || ""
+  );
 
   const [isPending, startTransition] = useTransition();
 
@@ -291,6 +297,102 @@ export function LoanClientView({
     list.sort((a, b) => new Date(b.repayment.repaymentDate).getTime() - new Date(a.repayment.repaymentDate).getTime());
     return list;
   }, [loans]);
+
+  // Unique list of employees with loans for Report 8
+  const borrowerEmployees = useMemo(() => {
+    const map = new Map<string, SerializedLoan["employee"]>();
+    loans.forEach((l) => {
+      if (!map.has(l.employeeId)) map.set(l.employeeId, l.employee);
+    });
+    return Array.from(map.values());
+  }, [loans]);
+
+  // Report 1: Summary Data
+  const report1Loans = useMemo(() => {
+    return loans.filter((l) => {
+      const matchStatus = statusFilter === "ALL" || l.status === statusFilter;
+      const matchType = typeFilter === "ALL" || l.loanType === typeFilter;
+      return matchStatus && matchType;
+    });
+  }, [loans, statusFilter, typeFilter]);
+
+  // Report 2: Monthly Deduction Data
+  const report2Items = useMemo(() => {
+    return loans.flatMap((l) =>
+      l.installments
+        .filter((inst) => inst.month === reportMonth && inst.year === reportYear)
+        .map((inst) => ({ loan: l, installment: inst }))
+    );
+  }, [loans, reportMonth, reportYear]);
+
+  // Report 3: Outstanding Debt & DTI
+  const report3Loans = useMemo(() => {
+    return loans
+      .filter((l) => l.outstandingBalance > 0 && ["APPROVED", "ACTIVE", "SUSPENDED"].includes(l.status))
+      .sort((a, b) => b.outstandingBalance - a.outstandingBalance);
+  }, [loans]);
+
+  // Report 4: Postponed & Carried Forward
+  const report4Items = useMemo(() => {
+    return loans.flatMap((l) =>
+      l.installments
+        .filter((inst) => inst.isPostponed)
+        .map((inst) => ({ loan: l, installment: inst }))
+    );
+  }, [loans]);
+
+  // Report 5: Completed Settlements
+  const report5Loans = useMemo(() => {
+    return loans.filter((l) => l.status === "COMPLETED");
+  }, [loans]);
+
+  // Report 6: Overdue / Delinquent
+  const report6Items = useMemo(() => {
+    return loans.flatMap((l) =>
+      l.installments
+        .filter(
+          (inst) =>
+            inst.status === "PENDING" &&
+            !inst.isPostponed &&
+            (inst.year < ethNow.year ||
+              (inst.year === ethNow.year && inst.month < ethNow.month))
+        )
+        .map((inst) => ({ loan: l, installment: inst }))
+    );
+  }, [loans, ethNow.year, ethNow.month]);
+
+  // Report 7: Disbursement Audit
+  const report7Loans = useMemo(() => {
+    return loans.filter(
+      (l) => l.disbursedAt || ["ACTIVE", "COMPLETED", "SUSPENDED"].includes(l.status)
+    );
+  }, [loans]);
+
+  // Report 8: Individual Statement
+  const activeStatementEmployee = useMemo(() => {
+    const empId = statementEmployeeId || borrowerEmployees[0]?.id;
+    return borrowerEmployees.find((e) => e.id === empId);
+  }, [borrowerEmployees, statementEmployeeId]);
+
+  const activeStatementLoans = useMemo(() => {
+    const empId = activeStatementEmployee?.id;
+    return empId ? loans.filter((l) => l.employeeId === empId) : [];
+  }, [loans, activeStatementEmployee]);
+
+  // Report 9: Payroll Reconciliation
+  const report9Data = useMemo(() => {
+    const scheduled = loans.flatMap((l) =>
+      l.installments
+        .filter((i) => i.month === reportMonth && i.year === reportYear && !i.isPostponed)
+        .map((i) => ({ loan: l, installment: i }))
+    );
+    const scheduledTotal = scheduled.reduce((s, item) => s + item.installment.scheduledAmount, 0);
+    const actualPaid = scheduled
+      .filter((item) => item.installment.status === "PAID")
+      .reduce((s, item) => s + item.installment.paidAmount, 0);
+    const variance = scheduledTotal - actualPaid;
+    return { scheduled, scheduledTotal, actualPaid, variance };
+  }, [loans, reportMonth, reportYear]);
 
   // Export Table to CSV
   const exportToCSV = (data: any[], filename: string) => {
@@ -1095,88 +1197,954 @@ export function LoanClientView({
           </div>
 
           {/* Render Active Report */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800 gap-3">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs p-5 space-y-4">
+            {/* Report Header Bar */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800 gap-3">
               <div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  {selectedReportId === 1 && "Employee Loan Summary Report (አጠቃላይ የብድር ማጠቃለያ ሪፖርት)"}
-                  {selectedReportId === 2 && "Monthly Loan Deduction Report (የወርሃዊ ተቀናሽ ሪፖርት)"}
-                  {selectedReportId === 3 && "Outstanding Loan Balance Report (ቀሪ ዕዳ ሂሳብ ሪፖርት)"}
-                  {selectedReportId === 4 && "Postponed / Carried-Forward Installment Report (የተላለፉ ክፍያዎች)"}
-                  {selectedReportId === 5 && "Completed Loan Report (ሙሉ በሙሉ የተከፈሉ ብድሮች)"}
-                  {selectedReportId === 6 && "Overdue Loan Report (የዘገዩ / ያለፉ ብድሮች ሪፖርት)"}
-                  {selectedReportId === 7 && "Loan Disbursement Report (የተከፈሉ የብድር ድጋፎች ሪፖርት)"}
-                  {selectedReportId === 8 && "Employee Loan History and Statement (የሠራተኛ የብድር መግለጫ)"}
-                  {selectedReportId === 9 && "Monthly Payroll Loan Deduction Reconciliation Report (የፔይሮል ማስታረቂያ)"}
+                <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-blue-600" />
+                  {selectedReportId === 1 && "1. Employee Loan Summary Report (አጠቃላይ የብድር ማጠቃለያ ሪፖርት)"}
+                  {selectedReportId === 2 && `2. Monthly Loan Deduction Report (የወርሃዊ ተቀናሽ ሪፖርት) - ${getEthiopianPayrollMonthName(reportMonth)} ${reportYear} ዓ.ም`}
+                  {selectedReportId === 3 && "3. Outstanding Loan Balance & Statutory DTI Report (ቀሪ ዕዳና የገቢ ምጣኔ ሪፖርት)"}
+                  {selectedReportId === 4 && "4. Postponed & Carried-Forward Installment Report (የተላለፉና የተራዘሙ ክፍያዎች)"}
+                  {selectedReportId === 5 && "5. Completed Loan Settlement & Discharge Report (ሙሉ በሙሉ የተከፈሉ ብድሮች)"}
+                  {selectedReportId === 6 && "6. Overdue / Delinquent Loan Recovery Report (የዘገዩ / ያለፉ ብድሮች ሪፖርት)"}
+                  {selectedReportId === 7 && "7. Loan Disbursement & Payment Audit Report (የተከፈሉ የብድር ድጋፎች ሪፖርት)"}
+                  {selectedReportId === 8 && `8. Individual Employee Loan History & Statement (የሠራተኛ የብድር መግለጫ)`}
+                  {selectedReportId === 9 && `9. Monthly Payroll Loan Deduction Reconciliation Report - ${getEthiopianPayrollMonthName(reportMonth)} ${reportYear} ዓ.ም`}
                 </h3>
-                <p className="text-xs text-gray-500">
-                  Fiscal Reference: Ethiopian Year {ethNow.year} ዓ.ም • Labour Proclamation No. 1156/2019
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Statutory Reference: Ethiopian Labour Proclamation No. 1156/2019 (Art. 59) • Ethiopian Fiscal Year {ethNow.year} ዓ.ም
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              {/* Action Controls & Report Filters */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Month/Year Selector for Monthly Reports (2 and 9) */}
+                {(selectedReportId === 2 || selectedReportId === 9) && (
+                  <div className="flex items-center gap-1 bg-gray-100 dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700">
+                    <select
+                      value={reportMonth}
+                      onChange={(e) => setReportMonth(parseInt(e.target.value))}
+                      className="bg-transparent text-xs font-bold text-gray-900 dark:text-white px-2 py-1 focus:outline-none cursor-pointer"
+                    >
+                      {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
+                        <option key={m.id} value={m.id} className="dark:bg-slate-900">
+                          {m.nameAm} ({m.nameEn})
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={reportYear}
+                      onChange={(e) => setReportYear(parseInt(e.target.value))}
+                      className="bg-transparent text-xs font-bold text-gray-900 dark:text-white px-2 py-1 focus:outline-none cursor-pointer border-l border-gray-300 dark:border-slate-700"
+                    >
+                      {ETHIOPIAN_PAYROLL_YEARS.map((y) => (
+                        <option key={y.year} value={y.year} className="dark:bg-slate-900">
+                          {y.year} ዓ.ም
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Employee Selector for Report 8 */}
+                {selectedReportId === 8 && (
+                  <select
+                    value={activeStatementEmployee?.id || ""}
+                    onChange={(e) => setStatementEmployeeId(e.target.value)}
+                    className="px-3 py-1.5 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs font-bold text-gray-900 dark:text-white cursor-pointer"
+                  >
+                    {borrowerEmployees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.employeeCode} - {emp.nameAmharic || `${emp.firstName} ${emp.lastName}`} ({emp.department})
+                      </option>
+                    ))}
+                  </select>
+                )}
+
                 <button
                   onClick={() => {
-                    const sampleData = loans.map((l) => ({
-                      LoanNo: l.loanNo,
-                      Employee: l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`,
-                      Principal: l.principalAmount,
-                      Paid: l.totalPaid,
-                      Outstanding: l.outstandingBalance,
-                      Status: l.status,
-                    }));
-                    exportToCSV(sampleData, `Report_${selectedReportId}_Export`);
+                    if (selectedReportId === 1) {
+                      exportToCSV(
+                        report1Loans.map((l) => ({
+                          LoanNo: l.loanNo,
+                          EmployeeCode: l.employee.employeeCode,
+                          EmployeeName: l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`,
+                          Department: l.employee.department,
+                          Category: LOAN_TYPE_LABELS[l.loanType]?.en || l.loanType,
+                          PrincipalETB: l.principalAmount,
+                          TotalPaidETB: l.totalPaid,
+                          OutstandingETB: l.outstandingBalance,
+                          MonthlyInstallmentETB: l.monthlyInstallment,
+                          TenureMonths: l.repaymentPeriod,
+                          Status: l.status,
+                        })),
+                        `Employee_Loan_Summary_Report_${Date.now()}`
+                      );
+                    } else if (selectedReportId === 2) {
+                      exportToCSV(
+                        report2Items.map(({ loan, installment }) => ({
+                          PayrollMonth: getEthiopianPayrollMonthName(installment.month),
+                          PayrollYear: installment.year,
+                          LoanNo: loan.loanNo,
+                          EmployeeCode: loan.employee.employeeCode,
+                          EmployeeName: loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`,
+                          Department: loan.employee.department,
+                          ScheduledAmountETB: installment.scheduledAmount,
+                          PaidAmountETB: installment.paidAmount,
+                          Status: installment.status,
+                          Postponed: installment.isPostponed ? "YES" : "NO",
+                          PostponementReason: installment.postponementReason || "",
+                        })),
+                        `Monthly_Deduction_Report_${reportMonth}_${reportYear}`
+                      );
+                    } else if (selectedReportId === 3) {
+                      exportToCSV(
+                        report3Loans.map((l) => ({
+                          LoanNo: l.loanNo,
+                          EmployeeCode: l.employee.employeeCode,
+                          EmployeeName: l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`,
+                          Department: l.employee.department,
+                          BasicSalaryETB: l.employee.basicSalary || 0,
+                          OutstandingBalanceETB: l.outstandingBalance,
+                          MonthlyInstallmentETB: l.monthlyInstallment,
+                          DebtToIncomeRatio: l.employee.basicSalary ? `${((l.monthlyInstallment / l.employee.basicSalary) * 100).toFixed(1)}%` : "N/A",
+                          ProclamationLimitCompliant: l.employee.basicSalary && (l.monthlyInstallment / l.employee.basicSalary) > 0.333 ? "WARNING (>33.3%)" : "COMPLIANT",
+                          RemainingMonths: Math.ceil(l.outstandingBalance / (l.monthlyInstallment || 1)),
+                        })),
+                        `Outstanding_Loan_Balance_Report_${Date.now()}`
+                      );
+                    } else if (selectedReportId === 4) {
+                      exportToCSV(
+                        report4Items.map(({ loan, installment }) => ({
+                          LoanNo: loan.loanNo,
+                          EmployeeCode: loan.employee.employeeCode,
+                          EmployeeName: loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`,
+                          OriginalMonth: getEthiopianPayrollMonthName(installment.month),
+                          OriginalYear: installment.year,
+                          PostponedToMonth: getEthiopianPayrollMonthName(installment.postponedToMonth || 0),
+                          PostponedToYear: installment.postponedToYear,
+                          InstallmentAmountETB: installment.scheduledAmount,
+                          PostponementReason: installment.postponementReason || "",
+                          AuthorizedBy: installment.postponedBy || "",
+                          PostponedAt: installment.postponedAt ? new Date(installment.postponedAt).toLocaleDateString() : "",
+                        })),
+                        `Postponed_Carried_Forward_Report_${Date.now()}`
+                      );
+                    } else if (selectedReportId === 5) {
+                      exportToCSV(
+                        report5Loans.map((l) => ({
+                          LoanNo: l.loanNo,
+                          EmployeeCode: l.employee.employeeCode,
+                          EmployeeName: l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`,
+                          Department: l.employee.department,
+                          Category: LOAN_TYPE_LABELS[l.loanType]?.en || l.loanType,
+                          PrincipalSettledETB: l.principalAmount,
+                          TotalPaidETB: l.totalPaid,
+                          TenureMonths: l.repaymentPeriod,
+                          Status: "COMPLETED / ZERO-BALANCE DISCHARGED",
+                        })),
+                        `Completed_Loan_Settlement_Report_${Date.now()}`
+                      );
+                    } else if (selectedReportId === 6) {
+                      exportToCSV(
+                        report6Items.map(({ loan, installment }) => ({
+                          LoanNo: loan.loanNo,
+                          EmployeeCode: loan.employee.employeeCode,
+                          EmployeeName: loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`,
+                          Department: loan.employee.department,
+                          ScheduledMonth: getEthiopianPayrollMonthName(installment.month),
+                          ScheduledYear: installment.year,
+                          OverdueAmountETB: installment.scheduledAmount,
+                          Status: "DELINQUENT / UNPAID",
+                        })),
+                        `Overdue_Loan_Report_${Date.now()}`
+                      );
+                    } else if (selectedReportId === 7) {
+                      exportToCSV(
+                        report7Loans.map((l) => ({
+                          LoanNo: l.loanNo,
+                          EmployeeCode: l.employee.employeeCode,
+                          EmployeeName: l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`,
+                          DisbursedAmountETB: l.principalAmount,
+                          DisbursementDate: l.disbursedAt ? new Date(l.disbursedAt).toLocaleDateString() : "",
+                          Mode: l.disbursementMode || "BANK_TRANSFER",
+                          PaymentReference: l.disbursementRef || "",
+                          DisbursedBy: l.disbursedBy || "",
+                          ApprovedBy: l.approvedBy || "",
+                        })),
+                        `Loan_Disbursement_Audit_Report_${Date.now()}`
+                      );
+                    } else if (selectedReportId === 8) {
+                      exportToCSV(
+                        activeStatementLoans.flatMap((l) =>
+                          l.installments.map((inst) => ({
+                            LoanNo: l.loanNo,
+                            EmployeeCode: l.employee.employeeCode,
+                            EmployeeName: l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`,
+                            InstallmentNo: inst.installmentNo,
+                            Period: `${getEthiopianPayrollMonthName(inst.month)} ${inst.year}`,
+                            ScheduledETB: inst.scheduledAmount,
+                            PaidETB: inst.paidAmount,
+                            Status: inst.status,
+                            Postponed: inst.isPostponed ? "YES" : "NO",
+                          }))
+                        ),
+                        `Employee_Loan_Statement_${activeStatementEmployee?.employeeCode || "All"}`
+                      );
+                    } else if (selectedReportId === 9) {
+                      exportToCSV(
+                        report9Data.scheduled.map(({ loan, installment }) => ({
+                          PayrollPeriod: `${getEthiopianPayrollMonthName(reportMonth)} ${reportYear}`,
+                          LoanNo: loan.loanNo,
+                          EmployeeCode: loan.employee.employeeCode,
+                          EmployeeName: loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`,
+                          ScheduledDeductionETB: installment.scheduledAmount,
+                          ActualCreditedETB: installment.paidAmount,
+                          VarianceETB: installment.scheduledAmount - installment.paidAmount,
+                          ReconciliationStatus: installment.scheduledAmount - installment.paidAmount === 0 ? "RECONCILED" : "VARIANCE",
+                        })),
+                        `Payroll_Loan_Reconciliation_${reportMonth}_${reportYear}`
+                      );
+                    }
                   }}
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                 >
-                  <Download className="w-3.5 h-3.5" /> Export Report (CSV)
+                  <Download className="w-3.5 h-3.5" /> Export Active Report (CSV)
                 </button>
               </div>
             </div>
 
-            {/* Report Content Table */}
-            <div className="mt-4 overflow-x-auto">
-              <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
-                <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
-                  <tr>
-                    <th className="py-2.5 px-3 text-left">Loan No</th>
-                    <th className="py-2.5 px-3 text-left">Employee Name</th>
-                    <th className="py-2.5 px-3 text-left">Department</th>
-                    <th className="py-2.5 px-3 text-left">Category</th>
-                    <th className="py-2.5 px-3 text-right">Principal (ETB)</th>
-                    <th className="py-2.5 px-3 text-right">Paid to Date</th>
-                    <th className="py-2.5 px-3 text-right">Outstanding (ETB)</th>
-                    <th className="py-2.5 px-3 text-center">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
-                  {loans.map((l) => (
-                    <tr key={l.id}>
-                      <td className="py-2 px-3 font-mono font-bold text-blue-600">{l.loanNo}</td>
-                      <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
-                        {l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`}
-                      </td>
-                      <td className="py-2 px-3 text-gray-600">{l.employee.department}</td>
-                      <td className="py-2 px-3 text-gray-600">{LOAN_TYPE_LABELS[l.loanType]?.en || l.loanType}</td>
-                      <td className="py-2 px-3 text-right font-mono font-bold">
-                        ETB {l.principalAmount.toLocaleString()}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono text-emerald-600">
-                        ETB {l.totalPaid.toLocaleString()}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">
-                        ETB {l.outstandingBalance.toLocaleString()}
-                      </td>
-                      <td className="py-2 px-3 text-center">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800">
-                          {l.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {/* REPORT 1: SUMMARY */}
+            {selectedReportId === 1 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
+                    <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Total Loans</span>
+                    <p className="text-base font-black text-blue-900 dark:text-white mt-0.5">{report1Loans.length}</p>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400">Total Principal</span>
+                    <p className="text-base font-black text-slate-900 dark:text-white mt-0.5">
+                      ETB {report1Loans.reduce((s, l) => s + l.principalAmount, 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-900">
+                    <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Total Repaid</span>
+                    <p className="text-base font-black text-emerald-900 dark:text-emerald-200 mt-0.5">
+                      ETB {report1Loans.reduce((s, l) => s + l.totalPaid, 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-900">
+                    <span className="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">Outstanding Balance</span>
+                    <p className="text-base font-black text-rose-900 dark:text-rose-200 mt-0.5">
+                      ETB {report1Loans.reduce((s, l) => s + l.outstandingBalance, 0).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                    <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                      <tr>
+                        <th className="py-2.5 px-3 text-left">Loan No</th>
+                        <th className="py-2.5 px-3 text-left">Employee Name</th>
+                        <th className="py-2.5 px-3 text-left">Department</th>
+                        <th className="py-2.5 px-3 text-left">Category</th>
+                        <th className="py-2.5 px-3 text-right">Principal</th>
+                        <th className="py-2.5 px-3 text-right">Paid</th>
+                        <th className="py-2.5 px-3 text-right">Outstanding</th>
+                        <th className="py-2.5 px-3 text-right">Monthly</th>
+                        <th className="py-2.5 px-3 text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                      {report1Loans.map((l) => (
+                        <tr key={l.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                          <td className="py-2 px-3 font-mono font-bold text-blue-600">{l.loanNo}</td>
+                          <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
+                            {l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`}
+                          </td>
+                          <td className="py-2 px-3 text-gray-600">{l.employee.department}</td>
+                          <td className="py-2 px-3 text-gray-600">{LOAN_TYPE_LABELS[l.loanType]?.en || l.loanType}</td>
+                          <td className="py-2 px-3 text-right font-mono font-bold">ETB {l.principalAmount.toLocaleString()}</td>
+                          <td className="py-2 px-3 text-right font-mono text-emerald-600">ETB {l.totalPaid.toLocaleString()}</td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">ETB {l.outstandingBalance.toLocaleString()}</td>
+                          <td className="py-2 px-3 text-right font-mono">ETB {l.monthlyInstallment.toLocaleString()}</td>
+                          <td className="py-2 px-3 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800">
+                              {l.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* REPORT 2: MONTHLY DEDUCTIONS */}
+            {selectedReportId === 2 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
+                    <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Scheduled for Period</span>
+                    <p className="text-base font-black text-blue-900 dark:text-white mt-0.5">
+                      ETB {report2Items.reduce((s, i) => s + i.installment.scheduledAmount, 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-900">
+                    <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Deducted &amp; Settled</span>
+                    <p className="text-base font-black text-emerald-900 dark:text-emerald-200 mt-0.5">
+                      ETB {report2Items.filter((i) => i.installment.status === "PAID").reduce((s, i) => s + i.installment.paidAmount, 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900">
+                    <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Postponed / Carried-Forward</span>
+                    <p className="text-base font-black text-amber-900 dark:text-amber-200 mt-0.5">
+                      ETB {report2Items.filter((i) => i.installment.isPostponed).reduce((s, i) => s + i.installment.scheduledAmount, 0).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                    <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                      <tr>
+                        <th className="py-2.5 px-3 text-left">Emp Code</th>
+                        <th className="py-2.5 px-3 text-left">Employee Name</th>
+                        <th className="py-2.5 px-3 text-left">Department</th>
+                        <th className="py-2.5 px-3 text-left">Loan No</th>
+                        <th className="py-2.5 px-3 text-right">Scheduled (ETB)</th>
+                        <th className="py-2.5 px-3 text-right">Deducted (ETB)</th>
+                        <th className="py-2.5 px-3 text-center">Status</th>
+                        <th className="py-2.5 px-3 text-left">Remarks / Postponement Note</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                      {report2Items.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-6 text-center text-gray-400">
+                            No loan installments scheduled for {getEthiopianPayrollMonthName(reportMonth)} {reportYear} ዓ.ም
+                          </td>
+                        </tr>
+                      ) : (
+                        report2Items.map(({ loan, installment }) => (
+                          <tr key={installment.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-mono font-bold text-gray-700 dark:text-gray-300">
+                              {loan.employee.employeeCode}
+                            </td>
+                            <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
+                              {loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`}
+                            </td>
+                            <td className="py-2 px-3 text-gray-600">{loan.employee.department}</td>
+                            <td className="py-2 px-3 font-mono text-blue-600">{loan.loanNo}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold">
+                              ETB {installment.scheduledAmount.toLocaleString()}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono text-emerald-600">
+                              ETB {installment.paidAmount.toLocaleString()}
+                            </td>
+                            <td className="py-2 px-3 text-center">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  installment.isPostponed
+                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                    : installment.status === "PAID"
+                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                    : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                                }`}
+                              >
+                                {installment.isPostponed ? "POSTPONED" : installment.status}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-xs text-gray-500 italic">
+                              {installment.isPostponed
+                                ? `Carried forward to ${getEthiopianPayrollMonthName(installment.postponedToMonth || 0)} ${installment.postponedToYear}: ${installment.postponementReason || "Authorized deferral"}`
+                                : installment.status === "PAID"
+                                ? "Payroll salary deduction verified"
+                                : "Awaiting monthly payroll processing"}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* REPORT 3: OUTSTANDING BALANCE & DTI */}
+            {selectedReportId === 3 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-900">
+                    <span className="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">Total Outstanding Balance</span>
+                    <p className="text-base font-black text-rose-900 dark:text-white mt-0.5">
+                      ETB {report3Loans.reduce((s, l) => s + l.outstandingBalance, 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
+                    <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Active Borrowers</span>
+                    <p className="text-base font-black text-blue-900 dark:text-white mt-0.5">{report3Loans.length}</p>
+                  </div>
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900">
+                    <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Statutory DTI Threshold Alert (&gt;33.3%)</span>
+                    <p className="text-base font-black text-amber-900 dark:text-amber-200 mt-0.5">
+                      {report3Loans.filter((l) => l.employee.basicSalary && (l.monthlyInstallment / l.employee.basicSalary) > 0.333).length} Accounts
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                    <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                      <tr>
+                        <th className="py-2.5 px-3 text-left">Loan No</th>
+                        <th className="py-2.5 px-3 text-left">Employee Name</th>
+                        <th className="py-2.5 px-3 text-left">Department</th>
+                        <th className="py-2.5 px-3 text-right">Basic Salary</th>
+                        <th className="py-2.5 px-3 text-right">Outstanding Debt</th>
+                        <th className="py-2.5 px-3 text-right">Monthly Installment</th>
+                        <th className="py-2.5 px-3 text-center">DTI Ratio (%)</th>
+                        <th className="py-2.5 px-3 text-center">Remaining Months</th>
+                        <th className="py-2.5 px-3 text-center">Procl. 1156 Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                      {report3Loans.map((l) => {
+                        const salary = l.employee.basicSalary || 0;
+                        const dti = salary > 0 ? (l.monthlyInstallment / salary) * 100 : 0;
+                        const isHighDti = dti > 33.3;
+                        const remMonths = Math.ceil(l.outstandingBalance / (l.monthlyInstallment || 1));
+
+                        return (
+                          <tr key={l.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-mono font-bold text-blue-600">{l.loanNo}</td>
+                            <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
+                              {l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`}
+                            </td>
+                            <td className="py-2 px-3 text-gray-600">{l.employee.department}</td>
+                            <td className="py-2 px-3 text-right font-mono">ETB {salary.toLocaleString()}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">
+                              ETB {l.outstandingBalance.toLocaleString()}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono">ETB {l.monthlyInstallment.toLocaleString()}</td>
+                            <td className="py-2 px-3 text-center font-mono font-bold">
+                              <span className={isHighDti ? "text-rose-600" : "text-emerald-600"}>
+                                {dti > 0 ? `${dti.toFixed(1)}%` : "N/A"}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-center font-mono font-semibold">{remMonths} Mos</td>
+                            <td className="py-2 px-3 text-center">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                                  isHighDti
+                                    ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                }`}
+                              >
+                                {isHighDti ? "Threshold Warning (>33%)" : "Compliant (<33%)"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* REPORT 4: POSTPONED & CARRIED FORWARD */}
+            {selectedReportId === 4 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900">
+                    <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Total Postponed Installments</span>
+                    <p className="text-base font-black text-amber-900 dark:text-white mt-0.5">{report4Items.length}</p>
+                  </div>
+                  <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-900">
+                    <span className="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">Deferred Capital</span>
+                    <p className="text-base font-black text-rose-900 dark:text-white mt-0.5">
+                      ETB {report4Items.reduce((s, i) => s + i.installment.scheduledAmount, 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
+                    <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Affected Employees</span>
+                    <p className="text-base font-black text-blue-900 dark:text-white mt-0.5">
+                      {new Set(report4Items.map((i) => i.loan.employeeId)).size} Staff
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                    <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                      <tr>
+                        <th className="py-2.5 px-3 text-left">Loan No</th>
+                        <th className="py-2.5 px-3 text-left">Employee Name</th>
+                        <th className="py-2.5 px-3 text-left">Original Month</th>
+                        <th className="py-2.5 px-3 text-left">Carried Forward To</th>
+                        <th className="py-2.5 px-3 text-right">Amount (ETB)</th>
+                        <th className="py-2.5 px-3 text-left">Postponement Reason</th>
+                        <th className="py-2.5 px-3 text-left">Authorized By</th>
+                        <th className="py-2.5 px-3 text-center">Postponed Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                      {report4Items.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-6 text-center text-gray-400">
+                            No postponed installments on record. All loan repayment schedules are on track.
+                          </td>
+                        </tr>
+                      ) : (
+                        report4Items.map(({ loan, installment }) => (
+                          <tr key={installment.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-mono font-bold text-blue-600">{loan.loanNo}</td>
+                            <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
+                              {loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`}
+                            </td>
+                            <td className="py-2 px-3 font-medium">
+                              {getEthiopianPayrollMonthName(installment.month)} {installment.year}
+                            </td>
+                            <td className="py-2 px-3 font-bold text-blue-700 dark:text-blue-400">
+                              {getEthiopianPayrollMonthName(installment.postponedToMonth || 0)} {installment.postponedToYear}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-amber-700">
+                              ETB {installment.scheduledAmount.toLocaleString()}
+                            </td>
+                            <td className="py-2 px-3 text-gray-600 max-w-xs truncate">
+                              {installment.postponementReason || "Management authorized deferral"}
+                            </td>
+                            <td className="py-2 px-3 text-gray-700 dark:text-gray-300 font-medium">
+                              {installment.postponedBy || "HR / Management"}
+                            </td>
+                            <td className="py-2 px-3 text-center text-gray-500 text-[11px]">
+                              {installment.postponedAt ? new Date(installment.postponedAt).toLocaleDateString() : "—"}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* REPORT 5: COMPLETED LOAN SETTLEMENTS */}
+            {selectedReportId === 5 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-900">
+                    <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Settled Loans Count</span>
+                    <p className="text-base font-black text-emerald-900 dark:text-emerald-200 mt-0.5">{report5Loans.length}</p>
+                  </div>
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
+                    <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Total Capital Fully Recovered</span>
+                    <p className="text-base font-black text-blue-900 dark:text-white mt-0.5">
+                      ETB {report5Loans.reduce((s, l) => s + l.totalPaid, 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400">Clearance Status</span>
+                    <p className="text-base font-black text-slate-900 dark:text-white mt-0.5">100% Discharged</p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                    <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                      <tr>
+                        <th className="py-2.5 px-3 text-left">Loan No</th>
+                        <th className="py-2.5 px-3 text-left">Employee Name</th>
+                        <th className="py-2.5 px-3 text-left">Department</th>
+                        <th className="py-2.5 px-3 text-left">Category</th>
+                        <th className="py-2.5 px-3 text-right">Principal Settled</th>
+                        <th className="py-2.5 px-3 text-right">Total Recovered</th>
+                        <th className="py-2.5 px-3 text-center">Tenure</th>
+                        <th className="py-2.5 px-3 text-center">Discharge Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                      {report5Loans.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-6 text-center text-gray-400">
+                            No fully settled loans on record yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        report5Loans.map((l) => (
+                          <tr key={l.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-mono font-bold text-blue-600">{l.loanNo}</td>
+                            <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
+                              {l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`}
+                            </td>
+                            <td className="py-2 px-3 text-gray-600">{l.employee.department}</td>
+                            <td className="py-2 px-3 text-gray-600">{LOAN_TYPE_LABELS[l.loanType]?.en || l.loanType}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold">
+                              ETB {l.principalAmount.toLocaleString()}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono text-emerald-600 font-bold">
+                              ETB {l.totalPaid.toLocaleString()}
+                            </td>
+                            <td className="py-2 px-3 text-center font-semibold">{l.repaymentPeriod} Months</td>
+                            <td className="py-2 px-3 text-center">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                Discharged (ተጠናቋል)
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* REPORT 6: OVERDUE / DELINQUENT */}
+            {selectedReportId === 6 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-900">
+                    <span className="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">Overdue Installments Count</span>
+                    <p className="text-base font-black text-rose-900 dark:text-rose-200 mt-0.5">{report6Items.length}</p>
+                  </div>
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900">
+                    <span className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Total Delinquent Capital</span>
+                    <p className="text-base font-black text-amber-900 dark:text-amber-200 mt-0.5">
+                      ETB {report6Items.reduce((s, i) => s + i.installment.scheduledAmount, 0).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                    <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                      <tr>
+                        <th className="py-2.5 px-3 text-left">Loan No</th>
+                        <th className="py-2.5 px-3 text-left">Employee Name</th>
+                        <th className="py-2.5 px-3 text-left">Department</th>
+                        <th className="py-2.5 px-3 text-left">Missed Period</th>
+                        <th className="py-2.5 px-3 text-right">Overdue Installment</th>
+                        <th className="py-2.5 px-3 text-center">Urgency</th>
+                        <th className="py-2.5 px-3 text-center">Recommended Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                      {report6Items.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="py-6 text-center text-emerald-600 font-bold">
+                            ✓ No overdue loan installments! All accounts are currently serviced or formally postponed.
+                          </td>
+                        </tr>
+                      ) : (
+                        report6Items.map(({ loan, installment }) => (
+                          <tr key={installment.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-mono font-bold text-blue-600">{loan.loanNo}</td>
+                            <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
+                              {loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`}
+                            </td>
+                            <td className="py-2 px-3 text-gray-600">{loan.employee.department}</td>
+                            <td className="py-2 px-3 font-semibold text-rose-700">
+                              {getEthiopianPayrollMonthName(installment.month)} {installment.year} ዓ.ም
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">
+                              ETB {installment.scheduledAmount.toLocaleString()}
+                            </td>
+                            <td className="py-2 px-3 text-center">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                                Delinquent
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-center">
+                              <button
+                                onClick={() => setPostponeInstallment({ ...installment, loan })}
+                                className="px-2 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-[10px] font-bold cursor-pointer"
+                              >
+                                Postpone / Defer
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* REPORT 7: DISBURSEMENT AUDIT */}
+            {selectedReportId === 7 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
+                    <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Total Disbursed Capital</span>
+                    <p className="text-base font-black text-blue-900 dark:text-white mt-0.5">
+                      ETB {report7Loans.reduce((s, l) => s + l.principalAmount, 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400">Disbursed Loans Count</span>
+                    <p className="text-base font-black text-slate-900 dark:text-white mt-0.5">{report7Loans.length}</p>
+                  </div>
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-900">
+                    <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Bank Transfer Ratio</span>
+                    <p className="text-base font-black text-emerald-900 dark:text-emerald-200 mt-0.5">
+                      {Math.round((report7Loans.filter((l) => (l.disbursementMode || "BANK_TRANSFER") === "BANK_TRANSFER").length / (report7Loans.length || 1)) * 100)}%
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                    <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                      <tr>
+                        <th className="py-2.5 px-3 text-left">Loan No</th>
+                        <th className="py-2.5 px-3 text-left">Employee Name</th>
+                        <th className="py-2.5 px-3 text-right">Disbursed Amount</th>
+                        <th className="py-2.5 px-3 text-left">Disbursement Date</th>
+                        <th className="py-2.5 px-3 text-center">Payment Mode</th>
+                        <th className="py-2.5 px-3 text-left">Payment Ref / PV</th>
+                        <th className="py-2.5 px-3 text-left">Disbursed By</th>
+                        <th className="py-2.5 px-3 text-left">Approved By</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                      {report7Loans.map((l) => (
+                        <tr key={l.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                          <td className="py-2 px-3 font-mono font-bold text-blue-600">{l.loanNo}</td>
+                          <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
+                            {l.employee.nameAmharic || `${l.employee.firstName} ${l.employee.lastName}`}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-bold">
+                            ETB {l.principalAmount.toLocaleString()}
+                          </td>
+                          <td className="py-2 px-3 text-gray-700 dark:text-gray-300">
+                            {l.disbursedAt ? new Date(l.disbursedAt).toLocaleDateString() : "—"}
+                          </td>
+                          <td className="py-2 px-3 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                              {l.disbursementMode || "BANK_TRANSFER"}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 font-mono text-gray-600">{l.disbursementRef || "PV-DISB-01"}</td>
+                          <td className="py-2 px-3 text-gray-600">{l.disbursedBy || "Finance Officer"}</td>
+                          <td className="py-2 px-3 text-gray-600 font-semibold">{l.approvedBy || "General Manager"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* REPORT 8: EMPLOYEE LOAN STATEMENT */}
+            {selectedReportId === 8 && (
+              <div className="space-y-4">
+                {activeStatementEmployee ? (
+                  <>
+                    <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 bg-blue-600 text-white rounded text-[10px] font-bold">
+                            {activeStatementEmployee.employeeCode}
+                          </span>
+                          <h4 className="text-base font-extrabold text-gray-900 dark:text-white">
+                            {activeStatementEmployee.nameAmharic || `${activeStatementEmployee.firstName} ${activeStatementEmployee.lastName}`}
+                          </h4>
+                          <span className="text-xs text-gray-500">• {activeStatementEmployee.department}</span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Basic Salary: ETB {(activeStatementEmployee.basicSalary || 0).toLocaleString()} • Total Active Loans: {activeStatementLoans.length}
+                        </p>
+                      </div>
+
+                      {activeStatementLoans.length > 0 && (
+                        <button
+                          onClick={() => setPrintStatementLoan(activeStatementLoans[0])}
+                          className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Printer className="w-4 h-4" />
+                          <span>Print Official Letterhead Statement</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {activeStatementLoans.map((loan) => (
+                      <div key={loan.id} className="border border-gray-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+                        <div className="flex justify-between items-center pb-2 border-b border-gray-100 dark:border-slate-800">
+                          <div>
+                            <span className="font-mono font-bold text-blue-600 text-sm">{loan.loanNo}</span>
+                            <span className="text-xs font-semibold text-gray-600 ml-2">
+                              {LOAN_TYPE_LABELS[loan.loanType]?.en || loan.loanType} - {loan.purpose}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-xs font-bold text-gray-900 dark:text-white">
+                              Principal: ETB {loan.principalAmount.toLocaleString()} | Outstanding: ETB {loan.outstandingBalance.toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="overflow-x-auto">
+                          <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                            <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                              <tr>
+                                <th className="py-2 px-3 text-left">Inst #</th>
+                                <th className="py-2 px-3 text-left">Scheduled Period</th>
+                                <th className="py-2 px-3 text-right">Scheduled (ETB)</th>
+                                <th className="py-2 px-3 text-right">Paid (ETB)</th>
+                                <th className="py-2 px-3 text-center">Status</th>
+                                <th className="py-2 px-3 text-left">Notes / Postponement</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                              {loan.installments.map((inst) => (
+                                <tr key={inst.id}>
+                                  <td className="py-2 px-3 font-mono font-bold">{inst.installmentNo}</td>
+                                  <td className="py-2 px-3">
+                                    {getEthiopianPayrollMonthName(inst.month)} {inst.year}
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-mono font-bold">
+                                    ETB {inst.scheduledAmount.toLocaleString()}
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-mono text-emerald-600 font-bold">
+                                    ETB {inst.paidAmount.toLocaleString()}
+                                  </td>
+                                  <td className="py-2 px-3 text-center">
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                        inst.isPostponed
+                                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                          : inst.status === "PAID"
+                                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                          : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                                      }`}
+                                    >
+                                      {inst.isPostponed ? "POSTPONED" : inst.status}
+                                    </span>
+                                  </td>
+                                  <td className="py-2 px-3 text-xs text-gray-500 italic">
+                                    {inst.isPostponed
+                                      ? `Carried forward to ${getEthiopianPayrollMonthName(inst.postponedToMonth || 0)} ${inst.postponedToYear}: ${inst.postponementReason || ""}`
+                                      : inst.status === "PAID"
+                                      ? "Deducted via monthly payroll"
+                                      : "Scheduled"}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                ) : (
+                  <div className="py-8 text-center text-gray-400">
+                    No borrower employees available on record.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* REPORT 9: PAYROLL RECONCILIATION */}
+            {selectedReportId === 9 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
+                    <span className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Expected Deductions</span>
+                    <p className="text-base font-black text-blue-900 dark:text-white mt-0.5">
+                      ETB {report9Data.scheduledTotal.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-900">
+                    <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Actual Credited</span>
+                    <p className="text-base font-black text-emerald-900 dark:text-emerald-200 mt-0.5">
+                      ETB {report9Data.actualPaid.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-xl border border-purple-200 dark:border-purple-900">
+                    <span className="text-[10px] font-bold uppercase text-purple-700 dark:text-purple-300">Net Variance</span>
+                    <p className="text-base font-black text-purple-900 dark:text-purple-200 mt-0.5">
+                      ETB {report9Data.variance.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-900">
+                    <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Reconciliation Status</span>
+                    <p className="text-base font-black text-emerald-900 dark:text-emerald-200 mt-0.5">
+                      {report9Data.variance === 0 ? "100% Balanced" : "Variance Active"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-xs divide-y divide-gray-200 dark:divide-slate-800">
+                    <thead className="bg-gray-50 dark:bg-slate-800/60 font-bold uppercase text-[10px] text-gray-600 dark:text-gray-400">
+                      <tr>
+                        <th className="py-2.5 px-3 text-left">Period</th>
+                        <th className="py-2.5 px-3 text-left">Employee Name</th>
+                        <th className="py-2.5 px-3 text-left">Loan No</th>
+                        <th className="py-2.5 px-3 text-right">Expected Deduction</th>
+                        <th className="py-2.5 px-3 text-right">Actual Credited</th>
+                        <th className="py-2.5 px-3 text-right">Variance</th>
+                        <th className="py-2.5 px-3 text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800 font-medium">
+                      {report9Data.scheduled.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="py-6 text-center text-gray-400">
+                            No payroll loan deductions recorded for {getEthiopianPayrollMonthName(reportMonth)} {reportYear} ዓ.ም
+                          </td>
+                        </tr>
+                      ) : (
+                        report9Data.scheduled.map(({ loan, installment }) => {
+                          const varAmount = installment.scheduledAmount - installment.paidAmount;
+                          return (
+                            <tr key={installment.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                              <td className="py-2 px-3 font-medium">
+                                {getEthiopianPayrollMonthName(reportMonth)} {reportYear}
+                              </td>
+                              <td className="py-2 px-3 font-bold text-gray-900 dark:text-white">
+                                {loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`}
+                              </td>
+                              <td className="py-2 px-3 font-mono text-blue-600">{loan.loanNo}</td>
+                              <td className="py-2 px-3 text-right font-mono font-bold">
+                                ETB {installment.scheduledAmount.toLocaleString()}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono text-emerald-600 font-bold">
+                                ETB {installment.paidAmount.toLocaleString()}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono font-bold">
+                                <span className={varAmount === 0 ? "text-emerald-600" : "text-rose-600"}>
+                                  ETB {varAmount.toLocaleString()}
+                                </span>
+                              </td>
+                              <td className="py-2 px-3 text-center">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    varAmount === 0
+                                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                      : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                                  }`}
+                                >
+                                  {varAmount === 0 ? "RECONCILED" : "VARIANCE"}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
