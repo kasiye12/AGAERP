@@ -23,6 +23,9 @@ import {
   createDepartment,
   updateDepartment,
   deleteDepartment,
+  createDivision,
+  updateDivision,
+  deleteDivision,
   createJobPosition,
   updateJobPosition,
   deleteJobPosition,
@@ -58,6 +61,18 @@ export interface MasterDepartment {
   description: string | null;
   isActive: boolean;
   positionCount?: number;
+}
+
+export interface MasterDivision {
+  id: string;
+  code: string;
+  name: string;
+  nameAmharic: string | null;
+  note: string | null;
+  departmentCode: string | null;
+  departmentName?: string;
+  departmentId: string | null;
+  isActive: boolean;
 }
 
 export interface MasterPosition {
@@ -566,6 +581,366 @@ export function ViewDepartmentModal({ department }: { department: MasterDepartme
                   </span>
                   <p className="text-gray-600 dark:text-gray-300 leading-relaxed">
                     {department.description}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-gray-200 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="px-4 py-1.5 text-xs font-semibold bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 1B. DIVISION MODALS (Add, Edit, View)
+// ==========================================
+
+export function AddDivisionModal({ departments }: { departments?: { code: string; name: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLoading(true);
+    const formData = new FormData(e.currentTarget);
+    try {
+      await createDivision(formData);
+      setOpen(false);
+    } catch (err: any) {
+      alert(err.message || "Failed to create division");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+      >
+        <Plus className="w-3.5 h-3.5" />
+        Add Division (አዲስ ክፍል)
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800">
+              <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-blue-600" />
+                Register New Division (አዲስ የሥራ ክፍል መመዝገቢያ)
+              </h3>
+              <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Division Code (የክፍል ኮድ) *:
+                  </label>
+                  <input
+                    name="code"
+                    required
+                    placeholder="e.g. DIV0201"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Parent Department *:
+                  </label>
+                  <select
+                    name="departmentCode"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                  >
+                    <option value="">Select Department...</option>
+                    {departments?.map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.code} - {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Division Name (English) *:
+                </label>
+                <input
+                  name="name"
+                  required
+                  placeholder="e.g. Project Support and Coordination Division"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  የክፍሉ ስም (በአማርኛ) / Note:
+                </label>
+                <input
+                  name="nameAmharic"
+                  placeholder="ምሳሌ: የፕሮጀክት ድጋፍ እና ማስተባበሪያ ክፍል"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Operational Scope & Note:
+                </label>
+                <textarea
+                  name="note"
+                  rows={2}
+                  placeholder="Operational responsibilities, scope, and coordination duties..."
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-gray-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="px-4 py-1.5 text-xs font-semibold bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {loading ? "Saving..." : "Save Division"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function EditDivisionModal({
+  division,
+  departments,
+}: {
+  division: MasterDivision;
+  departments?: { code: string; name: string }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLoading(true);
+    const formData = new FormData(e.currentTarget);
+    try {
+      await updateDivision(division.id, formData);
+      setOpen(false);
+    } catch (err: any) {
+      alert(err.message || "Failed to update division");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="p-1 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+        title="Edit Division"
+      >
+        <Edit2 className="w-3.5 h-3.5" />
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800">
+              <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
+                <Edit2 className="w-4 h-4 text-blue-600" />
+                Edit Division: {division.code}
+              </h3>
+              <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Division Code *:
+                  </label>
+                  <input
+                    name="code"
+                    required
+                    defaultValue={division.code}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Parent Department:
+                  </label>
+                  <select
+                    name="departmentCode"
+                    defaultValue={division.departmentCode || ""}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                  >
+                    <option value="">Select Department...</option>
+                    {departments?.map((d) => (
+                      <option key={d.code} value={d.code}>
+                        {d.code} - {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Division Name (English) *:
+                </label>
+                <input
+                  name="name"
+                  required
+                  defaultValue={division.name}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  የክፍሉ ስም (በአማርኛ):
+                </label>
+                <input
+                  name="nameAmharic"
+                  defaultValue={division.nameAmharic || ""}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Note / Description:
+                </label>
+                <textarea
+                  name="note"
+                  rows={2}
+                  defaultValue={division.note || ""}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <input
+                  type="checkbox"
+                  name="isActive"
+                  value="true"
+                  defaultChecked={division.isActive}
+                  id={`div-active-${division.id}`}
+                  className="rounded text-blue-600 focus:ring-blue-500"
+                />
+                <label htmlFor={`div-active-${division.id}`} className="font-semibold text-gray-700 dark:text-gray-300">
+                  Active Operational Division (ንቁ የሥራ ክፍል)
+                </label>
+              </div>
+
+              <div className="pt-3 border-t border-gray-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="px-4 py-1.5 text-xs font-semibold bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {loading ? "Updating..." : "Update Division"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ViewDivisionModal({ division }: { division: MasterDivision }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="p-1 rounded-lg text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+        title="View Division Details"
+      >
+        <Eye className="w-3.5 h-3.5" />
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Building2 className="w-5 h-5 text-blue-600" />
+                <div>
+                  <h3 className="font-bold text-sm text-gray-900 dark:text-white">{division.name}</h3>
+                  <p className="text-[11px] font-mono text-gray-500">{division.code}</p>
+                </div>
+              </div>
+              <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Amharic Name:</span>
+                  <span className="font-bold text-gray-800 dark:text-gray-200">{division.nameAmharic || "N/A"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Parent Department:</span>
+                  <span className="font-semibold text-blue-600">{division.departmentCode || "N/A"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Status:</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${division.isActive ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-gray-100 text-gray-600"}`}>
+                    {division.isActive ? "Active" : "Inactive"}
+                  </span>
+                </div>
+              </div>
+
+              {division.note && (
+                <div>
+                  <h4 className="font-bold text-gray-700 dark:text-gray-300 mb-1">Operational Scope & Note:</h4>
+                  <p className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800/60 text-gray-600 dark:text-gray-300 italic">
+                    {division.note}
                   </p>
                 </div>
               )}
@@ -3621,6 +3996,7 @@ export function DeleteMasterItemButton({
   id: string;
   type:
     | "department"
+    | "division"
     | "position"
     | "grade"
     | "location"
@@ -3637,6 +4013,7 @@ export function DeleteMasterItemButton({
     setLoading(true);
     try {
       if (type === "department") await deleteDepartment(id);
+      if (type === "division") await deleteDivision(id);
       if (type === "position") await deleteJobPosition(id);
       if (type === "grade") await deleteSalaryGrade(id);
       if (type === "location") await deleteWorkLocation(id);

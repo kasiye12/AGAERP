@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import {
   MasterDataClientView,
   SerializedDepartment,
+  SerializedDivision,
   SerializedPosition,
   SerializedGrade,
   SerializedLocation,
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function MasterDataPage() {
   const [
     departmentsRaw,
+    divisionsRaw,
     positionsRaw,
     gradesRaw,
     locationsRaw,
@@ -30,6 +32,14 @@ export default async function MasterDataPage() {
             _count: {
               select: { positions: true },
             },
+          },
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
+    prisma.division?.findMany
+      ? prisma.division.findMany({
+          include: {
+            department: true,
           },
           orderBy: { code: "asc" },
         })
@@ -85,6 +95,18 @@ export default async function MasterDataPage() {
     description: d.description,
     isActive: d.isActive,
     positionCount: d._count.positions,
+  }));
+
+  const divisions: SerializedDivision[] = divisionsRaw.map((div) => ({
+    id: div.id,
+    code: div.code,
+    name: div.name,
+    nameAmharic: div.nameAmharic,
+    note: div.note,
+    departmentCode: div.departmentCode,
+    departmentName: div.department ? `${div.department.code} - ${div.department.name}` : undefined,
+    departmentId: div.departmentId,
+    isActive: div.isActive,
   }));
 
   const positions: SerializedPosition[] = positionsRaw.map((p) => ({
@@ -176,6 +198,7 @@ export default async function MasterDataPage() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <MasterDataClientView
         departments={departments}
+        divisions={divisions}
         positions={positions}
         grades={grades}
         locations={locations}

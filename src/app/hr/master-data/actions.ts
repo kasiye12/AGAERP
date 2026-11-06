@@ -132,6 +132,103 @@ export async function deleteDepartment(id: string) {
 }
 
 // ==========================================
+// 1B. DIVISIONS ACTIONS
+// ==========================================
+
+export async function createDivision(formData: FormData) {
+  await assertMasterDataPermission("CREATE");
+  const code = (formData.get("code") as string)?.trim().toUpperCase();
+  const name = (formData.get("name") as string)?.trim();
+  const nameAmharic = (formData.get("nameAmharic") as string)?.trim() || null;
+  const note = (formData.get("note") as string)?.trim() || null;
+  const departmentCode = (formData.get("departmentCode") as string)?.trim() || null;
+
+  if (!code || !name) {
+    throw new Error("Division Code and Name are required.");
+  }
+
+  const existing = await prisma.division.findUnique({
+    where: { code },
+  });
+  if (existing) {
+    throw new Error(`Division code "${code}" already exists.`);
+  }
+
+  let departmentId: string | null = null;
+  if (departmentCode) {
+    const dept = await prisma.department.findUnique({ where: { code: departmentCode } });
+    if (dept) departmentId = dept.id;
+  }
+
+  await prisma.division.create({
+    data: {
+      code,
+      name,
+      nameAmharic,
+      note,
+      departmentCode,
+      departmentId,
+      isActive: true,
+    },
+  });
+
+  safeRevalidate();
+  return { success: true };
+}
+
+export async function updateDivision(id: string, formData: FormData) {
+  await assertMasterDataPermission("UPDATE");
+  if (!id || typeof id !== "string" || !id.trim()) {
+    throw new Error("Valid division ID is required");
+  }
+
+  const code = (formData.get("code") as string)?.trim().toUpperCase();
+  const name = (formData.get("name") as string)?.trim();
+  const nameAmharic = (formData.get("nameAmharic") as string)?.trim() || null;
+  const note = (formData.get("note") as string)?.trim() || null;
+  const departmentCode = (formData.get("departmentCode") as string)?.trim() || null;
+  const isActive = formData.get("isActive") === "true";
+
+  if (!code || !name) {
+    throw new Error("Division Code and Name are required.");
+  }
+
+  let departmentId: string | null = null;
+  if (departmentCode) {
+    const dept = await prisma.department.findUnique({ where: { code: departmentCode } });
+    if (dept) departmentId = dept.id;
+  }
+
+  await prisma.division.update({
+    where: { id: id.trim() },
+    data: {
+      code,
+      name,
+      nameAmharic,
+      note,
+      departmentCode,
+      departmentId,
+      isActive,
+    },
+  });
+
+  safeRevalidate();
+  return { success: true };
+}
+
+export async function deleteDivision(id: string) {
+  await assertMasterDataPermission("DELETE");
+  if (!id || typeof id !== "string" || !id.trim()) {
+    throw new Error("Valid division ID is required");
+  }
+
+  await prisma.division.delete({ where: { id: id.trim() } });
+  safeRevalidate();
+  return { success: true };
+}
+
+
+// ==========================================
 // 2. JOB POSITIONS ACTIONS
 // ==========================================
 

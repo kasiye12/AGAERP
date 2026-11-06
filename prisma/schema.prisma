@@ -2273,6 +2273,24 @@ model Department {
   updatedAt        DateTime      @updatedAt
 
   positions        JobPosition[]
+  divisions        Division[]
+}
+
+model Division {
+  id             String      @id @default(uuid())
+  code           String      @unique // e.g., DIV0101, DIV0201
+  name           String      // e.g., General Manager Office
+  nameAmharic    String?     // e.g., ዋና ሥራ አስኪያጅ ፅ/ቤት
+  note           String?
+  departmentCode String?
+  departmentId   String?
+  department     Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([departmentId])
+  @@index([departmentCode])
 }
 
 model JobPosition {

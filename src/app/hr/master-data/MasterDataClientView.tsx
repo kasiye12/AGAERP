@@ -25,6 +25,9 @@ import {
   AddDepartmentModal,
   EditDepartmentModal,
   ViewDepartmentModal,
+  AddDivisionModal,
+  EditDivisionModal,
+  ViewDivisionModal,
   AddPositionModal,
   EditPositionModal,
   ViewPositionModal,
@@ -60,6 +63,18 @@ export interface SerializedDepartment {
   description: string | null;
   isActive: boolean;
   positionCount?: number;
+}
+
+export interface SerializedDivision {
+  id: string;
+  code: string;
+  name: string;
+  nameAmharic: string | null;
+  note: string | null;
+  departmentCode: string | null;
+  departmentName?: string;
+  departmentId: string | null;
+  isActive: boolean;
 }
 
 export interface SerializedPosition {
@@ -149,6 +164,7 @@ export interface SerializedSkill {
 
 interface MasterDataClientViewProps {
   departments: SerializedDepartment[];
+  divisions?: SerializedDivision[];
   positions: SerializedPosition[];
   grades: SerializedGrade[];
   locations: SerializedLocation[];
@@ -160,6 +176,7 @@ interface MasterDataClientViewProps {
 
 export function MasterDataClientView({
   departments,
+  divisions = [],
   positions,
   grades,
   locations,
@@ -169,7 +186,7 @@ export function MasterDataClientView({
   skills,
 }: MasterDataClientViewProps) {
   const [activeTab, setActiveTab] = useState<
-    "departments" | "positions" | "grades" | "locations" | "groups" | "docTypes" | "disciplinary" | "skills"
+    "departments" | "divisions" | "positions" | "grades" | "locations" | "groups" | "docTypes" | "disciplinary" | "skills"
   >("departments");
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -178,6 +195,7 @@ export function MasterDataClientView({
   // Tab counts
   const tabCounts = {
     departments: departments.length,
+    divisions: divisions.length,
     positions: positions.length,
     grades: grades.length,
     locations: locations.length,
@@ -186,6 +204,19 @@ export function MasterDataClientView({
     disciplinary: disciplinary.length,
     skills: skills.length,
   };
+
+  // Filtered Divisions
+  const filteredDivisions = useMemo(() => {
+    return divisions.filter((div) => {
+      const matchSearch =
+        div.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        div.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (div.nameAmharic && div.nameAmharic.includes(searchQuery)) ||
+        (div.departmentCode && div.departmentCode.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (div.note && div.note.toLowerCase().includes(searchQuery.toLowerCase()));
+      return matchSearch;
+    });
+  }, [divisions, searchQuery]);
 
   // Filtered Departments
   const filteredDepartments = useMemo(() => {
@@ -231,14 +262,17 @@ export function MasterDataClientView({
     );
   }, [locations, searchQuery]);
 
-  // Divisions list
-  const divisions = useMemo(() => {
+  // Divisions filter list
+  const divisionFilterOptions = useMemo(() => {
     const set = new Set<string>();
     departments.forEach((d) => {
       if (d.division) set.add(d.division);
     });
+    divisions.forEach((div) => {
+      if (div.name) set.add(div.name);
+    });
     return Array.from(set);
-  }, [departments]);
+  }, [departments, divisions]);
 
   // Export active tab to CSV
   const handleExportCSV = () => {
@@ -255,6 +289,16 @@ export function MasterDataClientView({
         `"${d.division || ""}"`,
         `"${d.headOfDepartment || ""}"`,
         d.costCenterCode || "",
+      ]);
+    } else if (activeTab === "divisions") {
+      headers = ["Code", "Division Name", "Name Amharic", "Department Code", "Note", "Status"];
+      rows = filteredDivisions.map((div) => [
+        div.code,
+        `"${div.name}"`,
+        `"${div.nameAmharic || ""}"`,
+        div.departmentCode || "",
+        `"${div.note || ""}"`,
+        div.isActive ? "Active" : "Inactive",
       ]);
     } else if (activeTab === "positions") {
       headers = ["Code", "Job Title", "Title Amharic", "Department", "Grade", "Min Basic (ETB)", "Max Basic (ETB)"];
@@ -331,6 +375,11 @@ export function MasterDataClientView({
         {/* Global Action Toolbar */}
         <div className="flex flex-wrap items-center gap-2.5">
           {activeTab === "departments" && <AddDepartmentModal />}
+          {activeTab === "divisions" && (
+            <AddDivisionModal
+              departments={departments.map((d) => ({ code: d.code, name: d.name }))}
+            />
+          )}
           {activeTab === "positions" && (
             <AddPositionModal
               departments={departments.map((d) => ({ id: d.id, name: `${d.code} - ${d.name}` }))}
@@ -425,6 +474,7 @@ export function MasterDataClientView({
       <div className="border-b border-gray-200 dark:border-slate-800 flex items-center gap-2 overflow-x-auto pb-1">
         {[
           { id: "departments", label: "Departments (መምሪያዎች)", icon: Building2, count: tabCounts.departments },
+          { id: "divisions", label: "Divisions (ክፍሎች)", icon: Layers, count: tabCounts.divisions },
           { id: "positions", label: "Job Positions (የሥራ መደቦች)", icon: Briefcase, count: tabCounts.positions },
           { id: "grades", label: "Pay Grades (ደረጃዎች)", icon: Scale, count: tabCounts.grades },
           { id: "locations", label: "Work Locations (ሳይቶች)", icon: MapPin, count: tabCounts.locations },
@@ -484,9 +534,9 @@ export function MasterDataClientView({
               className="px-3 py-2 text-xs rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-gray-900 dark:text-white focus:outline-none cursor-pointer"
             >
               <option value="ALL">All Divisions</option>
-              {divisions.map((div) => (
-                <option key={div} value={div}>
-                  {div}
+              {divisionFilterOptions.map((divName) => (
+                <option key={divName} value={divName}>
+                  {divName}
                 </option>
               ))}
             </select>
@@ -568,6 +618,87 @@ export function MasterDataClientView({
                             id={dept.id}
                             type="department"
                             itemName={dept.name}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================== */}
+      {/* TAB 1B: DIVISIONS REGISTER                 */}
+      {/* ========================================== */}
+      {activeTab === "divisions" && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-gray-50 dark:bg-slate-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-slate-800">
+                <tr>
+                  <th className="py-3 px-4">Code</th>
+                  <th className="py-3 px-4">Division Name (English & Amharic)</th>
+                  <th className="py-3 px-4">Parent Department</th>
+                  <th className="py-3 px-4">Operational Note / Scope</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                {filteredDivisions.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-gray-400">
+                      No divisions match your search criteria.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredDivisions.map((div) => (
+                    <tr key={div.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                      <td className="py-3 px-4 font-mono font-bold text-blue-600">
+                        {div.code}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-gray-900 dark:text-white">
+                          {div.name}
+                        </div>
+                        {div.nameAmharic && (
+                          <div className="text-[11px] text-gray-500 font-serif">
+                            {div.nameAmharic}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold text-[10px] border border-blue-200 dark:border-blue-900">
+                          {div.departmentCode || "General"}
+                        </span>
+                        {div.departmentName && (
+                          <span className="ml-1.5 text-gray-600 dark:text-gray-400 text-[11px]">
+                            {div.departmentName}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-gray-600 dark:text-gray-300 max-w-xs truncate">
+                        {div.note || "—"}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${div.isActive ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800" : "bg-gray-100 dark:bg-slate-800 text-gray-500 border-gray-200 dark:border-slate-700"}`}>
+                          {div.isActive ? "ACTIVE" : "INACTIVE"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <ViewDivisionModal division={div} />
+                          <EditDivisionModal
+                            division={div}
+                            departments={departments.map((d) => ({ code: d.code, name: d.name }))}
+                          />
+                          <DeleteMasterItemButton
+                            id={div.id}
+                            type="division"
+                            itemName={div.name}
                           />
                         </div>
                       </td>
