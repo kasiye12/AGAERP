@@ -49,8 +49,9 @@ export default async function PayslipDetailPage({
   const allowances = Number(record.allowances);
   const grossEarnings = basic + allowances;
   const tax = Number(record.taxAmount);
-  const pension7 = Number(record.deductions); // 7% employee pension
   const loanDeduction = Number(record.loanDeduction || 0); // Employee loan deduction
+  // record.deductions stores (employeePension + loanDeduction)
+  const pension7 = Math.max(0, Math.round((Number(record.deductions) - loanDeduction) * 100) / 100); // 7% employee pension
   const totalDeductions = tax + pension7 + loanDeduction;
   const netPay = Number(record.netPay);
 

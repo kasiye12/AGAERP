@@ -113,7 +113,9 @@ export default async function PayrollPage(props: PayrollPageProps) {
     const allowances = Number(pr.allowances);
     const grossEarnings = basic + allowances;
     const taxAmount = Number(pr.taxAmount);
-    const employeePension = Number(pr.deductions); // 7%
+    const loanDeduction = Number(pr.loanDeduction || 0);
+    // pr.deductions stores employeePension + loanDeduction
+    const employeePension = Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
     const employerPension = Math.round(basic * 0.11 * 100) / 100; // 11%
     const totalPension = Math.round((employeePension + employerPension) * 100) / 100; // 18%
     const netPay = Number(pr.netPay);
