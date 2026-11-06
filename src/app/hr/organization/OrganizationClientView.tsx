@@ -50,24 +50,38 @@ export interface DepartmentItem {
   activeStaffCount: number;
 }
 
+export interface DivisionItem {
+  id: string;
+  code: string;
+  name: string;
+  nameAmharic: string | null;
+  note: string | null;
+  departmentCode: string | null;
+  departmentName?: string;
+  isActive: boolean;
+}
+
 export function OrganizationClientView({
   units,
   grades,
   employeeCount,
   departments = [],
+  divisions = [],
   divStaffMap = {},
 }: {
   units: any[];
   grades: any[];
   employeeCount: number;
   departments?: DepartmentItem[];
+  divisions?: DivisionItem[];
   divStaffMap?: Record<string, number>;
 }) {
-  const [activeTab, setActiveTab] = useState<"hierarchy" | "grades" | "statutory">("hierarchy");
+  const [activeTab, setActiveTab] = useState<"hierarchy" | "divisions" | "grades" | "statutory">("hierarchy");
   const [showUnitModal, setShowUnitModal] = useState(false);
   const [showGradeModal, setShowGradeModal] = useState(false);
   const [selectedGradeForSteps, setSelectedGradeForSteps] = useState<any | null>(null);
   const [gradeSearch, setGradeSearch] = useState("");
+  const [divisionSearch, setDivisionSearch] = useState("");
 
   // Executive KPI Metrics
   const totalCapacity = units.reduce((acc, u) => acc + (u.totalStaffCount || 0), 0);
@@ -75,6 +89,20 @@ export function OrganizationClientView({
     grades.length > 0
       ? grades.reduce((acc, g) => acc + Number(g.midpointSalary || 0), 0) / grades.length
       : 0;
+
+  // Filtered divisions
+  const filteredDivisions = useMemo(() => {
+    if (!divisionSearch) return divisions;
+    const q = divisionSearch.toLowerCase();
+    return divisions.filter(
+      (d) =>
+        d.code.toLowerCase().includes(q) ||
+        d.name.toLowerCase().includes(q) ||
+        (d.nameAmharic && d.nameAmharic.includes(divisionSearch)) ||
+        (d.departmentCode && d.departmentCode.toLowerCase().includes(q)) ||
+        (d.note && d.note.toLowerCase().includes(q))
+    );
+  }, [divisions, divisionSearch]);
 
   // Filtered salary grades
   const filteredGrades = useMemo(() => {
@@ -240,7 +268,17 @@ export function OrganizationClientView({
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
             }`}
           >
-            Organizational Tree & Divisions (HR-OM-002)
+            Organizational Tree & Departments (HR-OM-002)
+          </button>
+          <button
+            onClick={() => setActiveTab("divisions")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === "divisions"
+                ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+            }`}
+          >
+            Corporate Divisions ({divisions.length} ክፍሎች)
           </button>
           <button
             onClick={() => setActiveTab("grades")}
@@ -501,6 +539,111 @@ export function OrganizationClientView({
                         ))}
                       </div>
                     )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab: Official Corporate Divisions */}
+      {activeTab === "divisions" && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-purple-600" />
+                  <span>Official Corporate Divisions ({divisions.length} የድርጅቱ ዋና ክፍሎች)</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Standardized corporate division taxonomy linked to parent departments and operational cost centers.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="relative sm:w-64">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search divisions..."
+                    value={divisionSearch}
+                    onChange={(e) => setDivisionSearch(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+
+                <Link
+                  href="/hr/master-data"
+                  className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 font-bold text-xs hover:bg-purple-100 dark:hover:bg-purple-900/60 transition flex items-center gap-1.5 shadow-2xs whitespace-nowrap"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Master Data Hub</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Divisions Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {filteredDivisions.map((div) => {
+                const staffCount = divStaffMap[div.name] || 0;
+                return (
+                  <div
+                    key={div.id}
+                    className="p-4 rounded-2xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-700 transition-all flex flex-col justify-between space-y-3"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
+                          {div.code}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          {div.isActive ? "ACTIVE" : "INACTIVE"}
+                        </span>
+                      </div>
+
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        {div.name}
+                      </h4>
+                      {div.nameAmharic && (
+                        <p className="text-xs text-slate-500 font-serif mt-0.5">
+                          {div.nameAmharic}
+                        </p>
+                      )}
+
+                      <div className="mt-2 text-[11px] text-slate-500 space-y-1">
+                        <div>
+                          Parent Dept:{" "}
+                          <span className="font-semibold text-blue-600 dark:text-blue-400">
+                            {div.departmentCode || "General"}
+                          </span>
+                          {div.departmentName && (
+                            <span className="text-slate-600 dark:text-slate-400 ml-1">
+                              • {div.departmentName}
+                            </span>
+                          )}
+                        </div>
+                        {div.note && (
+                          <p className="text-slate-400 text-[10px] line-clamp-2">
+                            {div.note}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
+                      <span className="text-slate-500">
+                        Staff: <strong className="text-slate-800 dark:text-slate-200">{staffCount} Active</strong>
+                      </span>
+                      <Link
+                        href={`/hr/directory?division=${encodeURIComponent(div.name)}`}
+                        className="inline-flex items-center gap-1 font-bold text-purple-600 dark:text-purple-400 hover:underline text-[11px]"
+                      >
+                        <span>View Staff</span>
+                        <ChevronRight className="w-3 h-3" />
+                      </Link>
+                    </div>
                   </div>
                 );
               })}

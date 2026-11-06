@@ -1,6 +1,6 @@
 import React from "react";
 import { prisma } from "@/lib/prisma";
-import { OrganizationClientView, DepartmentItem } from "./OrganizationClientView";
+import { OrganizationClientView, DepartmentItem, DivisionItem } from "./OrganizationClientView";
 
 export const metadata = {
   title: "Organization Structure & Grades (OM-01) | AGA ERP",
@@ -10,7 +10,7 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function OrganizationPage() {
-  const [units, grades, employeeCount, rawDepartments, empByDept, empByDiv] = await Promise.all([
+  const [units, grades, employeeCount, rawDepartments, empByDept, empByDiv, rawDivisions] = await Promise.all([
     prisma.organizationUnit.findMany({
       orderBy: { orderIndex: "asc" },
     }),
@@ -37,6 +37,12 @@ export default async function OrganizationPage() {
       by: ["division"],
       _count: { id: true },
       where: { status: "ACTIVE" },
+    }),
+    prisma.division.findMany({
+      include: {
+        department: true,
+      },
+      orderBy: { code: "asc" },
     }),
   ]);
 
@@ -71,6 +77,17 @@ export default async function OrganizationPage() {
       0,
   }));
 
+  const divisions: DivisionItem[] = rawDivisions.map((div) => ({
+    id: div.id,
+    code: div.code,
+    name: div.name,
+    nameAmharic: div.nameAmharic,
+    note: div.note,
+    departmentCode: div.departmentCode,
+    departmentName: div.department ? `${div.department.code} - ${div.department.name}` : undefined,
+    isActive: div.isActive,
+  }));
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -98,6 +115,7 @@ export default async function OrganizationPage() {
         grades={grades}
         employeeCount={employeeCount}
         departments={departments}
+        divisions={divisions}
         divStaffMap={divStaffMap}
       />
     </div>

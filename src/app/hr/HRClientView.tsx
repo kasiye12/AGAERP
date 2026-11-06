@@ -252,6 +252,18 @@ export function HRClientView({
             <DollarSign className="w-3.5 h-3.5" /> Monthly Statutory Payroll &rarr;
           </Link>
           <Link
+            href="/hr/loans"
+            className="px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-900 transition flex items-center gap-1"
+          >
+            <DollarSign className="w-3.5 h-3.5 text-emerald-600" /> Employee Loans &amp; Advances &rarr;
+          </Link>
+          <Link
+            href="/hr/organization"
+            className="px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 font-bold text-blue-800 dark:text-blue-300 hover:text-blue-900 transition flex items-center gap-1"
+          >
+            <Building2 className="w-3.5 h-3.5 text-blue-600" /> Org Structure &amp; Grades (OM-01) &rarr;
+          </Link>
+          <Link
             href="/hr/timesheet"
             className="px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-300 hover:text-amber-900 transition flex items-center gap-1"
           >
