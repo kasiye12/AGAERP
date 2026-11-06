@@ -72,7 +72,7 @@ export function NewLoanModal({
   }>;
 }) {
   const ethNow = gregorianToEthiopian(new Date());
-  const [employeeId, setEmployeeId] = useState("");
+  const [employeeId, setEmployeeId] = useState(employees.length === 1 ? employees[0].id : "");
   const [loanType, setLoanType] = useState<LoanType>(LoanType.PERSONAL_LOAN);
   const [principalAmount, setPrincipalAmount] = useState<number | "">("");
   const [repaymentPeriod, setRepaymentPeriod] = useState<number>(6);

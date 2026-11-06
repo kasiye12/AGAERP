@@ -47,6 +47,7 @@ import { EmployeeDisciplineCard } from "./EmployeeDisciplineCard";
 import { EmployeeClearanceCard } from "./EmployeeClearanceCard";
 import { EmployeeSafetyIncidentCard } from "./EmployeeSafetyIncidentCard";
 import { EmployeeLeaveRosterCard } from "./EmployeeLeaveRosterCard";
+import { EmployeeLoanCard } from "./EmployeeLoanCard";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +75,22 @@ export default async function EmployeeFilePage({
         orderBy: { filingDate: "desc" },
       },
       payrollRecords: {
+        include: {
+          loanInstallments: true,
+        },
         orderBy: [{ year: "desc" }, { month: "desc" }],
+      },
+      employeeLoans: {
+        include: {
+          installments: {
+            orderBy: { installmentNo: "asc" },
+          },
+          repayments: {
+            orderBy: { repaymentDate: "desc" },
+          },
+          project: true,
+        },
+        orderBy: { requestedAt: "desc" },
       },
       officialLetters: {
         orderBy: { createdAt: "desc" },
@@ -119,8 +135,8 @@ export default async function EmployeeFilePage({
     }
   }
 
-  // Fetch department details and official salary grade scale
-  const [deptRecord, salaryGradeRecord] = await Promise.all([
+  // Fetch department details, official salary grade scale, and company settings
+  const [deptRecord, salaryGradeRecord, companySetting] = await Promise.all([
     prisma.department.findFirst({
       where: {
         OR: [
@@ -138,6 +154,7 @@ export default async function EmployeeFilePage({
         ],
       },
     }),
+    prisma.companySetting.findFirst(),
   ]);
 
   const basicSalaryNum = Number(emp.basicSalary);
@@ -1134,16 +1151,90 @@ export default async function EmployeeFilePage({
         )}
       </div>
 
+      {/* Employee Loans, Advances & Deductions */}
+      <EmployeeLoanCard
+        employee={{
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          nameAmharic: emp.nameAmharic,
+          department: emp.department,
+          departmentAmharic: deptRecord?.nameAmharic,
+          position: emp.position,
+          positionAmharic: emp.positionAmharic,
+          basicSalary: basicSalaryNum,
+          project: (emp as any).project ? { name: (emp as any).project.name } : null,
+        }}
+        loans={emp.employeeLoans.map((l) => ({
+          id: l.id,
+          loanNo: l.loanNo,
+          employeeId: l.employeeId,
+          projectId: l.projectId,
+          project: l.project ? { name: l.project.name } : null,
+          loanType: l.loanType,
+          purpose: l.purpose,
+          principalAmount: Number(l.principalAmount),
+          repaymentPeriod: l.repaymentPeriod,
+          monthlyInstallment: Number(l.monthlyInstallment),
+          totalPaid: Number(l.totalPaid),
+          outstandingBalance: Number(l.outstandingBalance),
+          startMonth: l.startMonth,
+          startYear: l.startYear,
+          status: l.status,
+          requestedAt: l.requestedAt.toISOString(),
+          reviewedBy: l.reviewedBy,
+          reviewedAt: l.reviewedAt ? l.reviewedAt.toISOString() : null,
+          approvedBy: l.approvedBy,
+          approvedAt: l.approvedAt ? l.approvedAt.toISOString() : null,
+          rejectionReason: l.rejectionReason,
+          disbursedBy: l.disbursedBy,
+          disbursedAt: l.disbursedAt ? l.disbursedAt.toISOString() : null,
+          disbursementMode: l.disbursementMode,
+          disbursementRef: l.disbursementRef,
+          disbursementAccount: l.disbursementAccount,
+          postponedCount: l.postponedCount,
+          suspensionReason: l.suspensionReason,
+          installments: l.installments.map((inst) => ({
+            id: inst.id,
+            installmentNo: inst.installmentNo,
+            month: inst.month,
+            year: inst.year,
+            scheduledAmount: Number(inst.scheduledAmount),
+            paidAmount: Number(inst.paidAmount),
+            status: inst.status,
+            isPostponed: inst.isPostponed,
+            postponedToMonth: inst.postponedToMonth,
+            postponedToYear: inst.postponedToYear,
+            postponementReason: inst.postponementReason,
+            paidAt: inst.paidAt ? inst.paidAt.toISOString() : null,
+          })),
+          repayments: l.repayments.map((rep) => ({
+            id: rep.id,
+            repaymentNo: rep.repaymentNo,
+            amount: Number(rep.amount),
+            repaymentDate: rep.repaymentDate.toISOString(),
+            repaymentType: rep.repaymentType,
+            paymentReference: rep.paymentReference,
+            month: rep.month,
+            year: rep.year,
+            recordedBy: rep.recordedBy,
+            notes: rep.notes,
+          })),
+        }))}
+        companySetting={companySetting}
+      />
+
       {/* Master Payroll & Compensation History */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3 border-b border-gray-100 dark:border-slate-800">
           <div>
             <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-emerald-600" />
-              Monthly Remuneration & Payslip Audit Register
+              Monthly Remuneration &amp; Payslip Audit Register
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              Historical statutory tax withholding, POEPA 7% employee pension deductions, and net salary disbursement.
+              Historical statutory tax withholding, POEPA 7% employee pension deductions, employee loan recoveries, and net salary disbursement.
             </p>
           </div>
           <Link
@@ -1168,63 +1259,84 @@ export default async function EmployeeFilePage({
                   <th className="py-3 px-4 text-right">Allowances</th>
                   <th className="py-3 px-4 text-right text-rose-600">Income Tax</th>
                   <th className="py-3 px-4 text-right text-amber-600">Pension (7%)</th>
+                  <th className="py-3 px-4 text-right text-purple-600">Loan Deductions</th>
                   <th className="py-3 px-4 text-right text-emerald-600 font-bold">Net Salary</th>
                   <th className="py-3 px-4 text-center">Status</th>
                   <th className="py-3 px-4 text-right">Official Payslip</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-800 dark:text-gray-200">
-                {emp.payrollRecords.map((pr) => (
-                  <tr key={pr.id} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
-                      Month {pr.month} / {pr.year}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono font-medium">
-                      {Number(pr.basicSalary).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono text-gray-600 dark:text-gray-400">
-                      {Number(pr.allowances).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono font-semibold text-rose-600 dark:text-rose-400">
-                      <div>{Number(pr.taxAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB</div>
-                      <div className="mt-0.5">
-                        <TaxDrilldownModal
-                          basicSalary={Number(pr.basicSalary)}
-                          allowances={Number(pr.allowances)}
-                          employeeName={`${emp.firstName} ${emp.lastName}`}
-                        />
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">
-                      {Number(pr.deductions).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                      {Number(pr.netPay).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          pr.status === "PAID"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                            : pr.status === "APPROVED"
-                            ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                            : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                        }`}
-                      >
-                        {pr.status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <Link
-                        href={`/hr/payroll/payslip/${pr.id}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 hover:bg-blue-100 transition-colors"
-                      >
-                        <Printer className="w-3 h-3" />
-                        Official Payslip
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {emp.payrollRecords.map((pr) => {
+                  const loanDeduction =
+                    (pr as any).loanInstallments?.reduce(
+                      (sum: number, inst: any) => sum + Number(inst.paidAmount || 0),
+                      0
+                    ) || 0;
+                  const employeePension = Math.max(
+                    0,
+                    Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100
+                  );
+                  return (
+                    <tr key={pr.id} className="hover:bg-gray-50/50 transition-colors">
+                      <td className="py-3 px-4 font-bold text-gray-900 dark:text-white">
+                        Month {pr.month} / {pr.year}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-medium">
+                        {Number(pr.basicSalary).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-gray-600 dark:text-gray-400">
+                        {Number(pr.allowances).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-semibold text-rose-600 dark:text-rose-400">
+                        <div>{Number(pr.taxAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB</div>
+                        <div className="mt-0.5">
+                          <TaxDrilldownModal
+                            basicSalary={Number(pr.basicSalary)}
+                            allowances={Number(pr.allowances)}
+                            employeeName={`${emp.firstName} ${emp.lastName}`}
+                          />
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-semibold text-amber-600 dark:text-amber-400">
+                        {employeePension.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-semibold text-purple-600 dark:text-purple-400">
+                        {loanDeduction > 0 ? (
+                          <span className="inline-flex items-center gap-1 font-bold">
+                            {loanDeduction.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                          </span>
+                        ) : (
+                          <span className="text-gray-400 font-normal">-</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
+                        {Number(pr.netPay).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            pr.status === "PAID"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : pr.status === "APPROVED"
+                              ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                          }`}
+                        >
+                          {pr.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <Link
+                          href={`/hr/payroll/payslip/${pr.id}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 hover:bg-blue-100 transition-colors"
+                        >
+                          <Printer className="w-3 h-3" />
+                          Official Payslip
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
