@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import {
   NewEmployeeClientView,
   MasterDepartment,
+  MasterDivision,
   MasterPosition,
   MasterGrade,
   MasterLocation,
@@ -18,6 +19,7 @@ export default async function NewEmployeePage() {
     locationsRaw,
     groupsRaw,
     employeeCount,
+    divisionsRaw,
   ] = await Promise.all([
     prisma.department?.findMany
       ? prisma.department.findMany({
@@ -47,6 +49,12 @@ export default async function NewEmployeePage() {
         })
       : Promise.resolve([]),
     prisma.employee.count(),
+    prisma.division?.findMany
+      ? prisma.division.findMany({
+          where: { isActive: true },
+          orderBy: { code: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   const departments: MasterDepartment[] = departmentsRaw.map((d) => ({
@@ -55,6 +63,14 @@ export default async function NewEmployeePage() {
     name: d.name,
     nameAmharic: d.nameAmharic,
     division: d.division,
+  }));
+
+  const divisions: MasterDivision[] = divisionsRaw.map((div) => ({
+    id: div.id,
+    code: div.code,
+    name: div.name,
+    nameAmharic: div.nameAmharic,
+    departmentCode: div.departmentCode,
   }));
 
   const positions: MasterPosition[] = positionsRaw.map((p) => ({
@@ -99,6 +115,7 @@ export default async function NewEmployeePage() {
   return (
     <NewEmployeeClientView
       departments={departments}
+      divisions={divisions}
       positions={positions}
       salaryGrades={salaryGrades}
       workLocations={workLocations}

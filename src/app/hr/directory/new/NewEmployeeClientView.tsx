@@ -49,6 +49,14 @@ export interface MasterDepartment {
   division: string | null;
 }
 
+export interface MasterDivision {
+  id: string;
+  code: string;
+  name: string;
+  nameAmharic: string | null;
+  departmentCode: string | null;
+}
+
 export interface MasterPosition {
   id: string;
   code: string;
@@ -88,6 +96,7 @@ export interface MasterGroup {
 
 interface NewEmployeeClientViewProps {
   departments: MasterDepartment[];
+  divisions?: MasterDivision[];
   positions: MasterPosition[];
   salaryGrades: MasterGrade[];
   workLocations: MasterLocation[];
@@ -97,6 +106,7 @@ interface NewEmployeeClientViewProps {
 
 export function NewEmployeeClientView({
   departments,
+  divisions = [],
   positions,
   salaryGrades,
   workLocations,
@@ -122,24 +132,28 @@ export function NewEmployeeClientView({
 
   // Organizational State
   const availableDivisions = useMemo(() => {
+    if (divisions && divisions.length > 0) {
+      return divisions.map((d) => ({
+        code: d.code,
+        name: d.name,
+        nameAmharic: d.nameAmharic,
+        departmentCode: d.departmentCode,
+      }));
+    }
     const set = new Set<string>();
     departments.forEach((d) => {
       if (d.division) set.add(d.division);
     });
-    if (set.size === 0) {
-      [
-        "Engineering & Project Delivery Division",
-        "Heavy Machinery & Fleet Logistics Division",
-        "Procurement & Supply Chain Division",
-        "Finance, Treasury & Commercial Division",
-        "Human Capital, HSE & Corporate Services",
-      ].forEach((div) => set.add(div));
-    }
-    return Array.from(set);
-  }, [departments]);
+    return Array.from(set).map((name) => ({
+      code: "",
+      name,
+      nameAmharic: null,
+      departmentCode: null,
+    }));
+  }, [divisions, departments]);
 
   const [selectedDivision, setSelectedDivision] = useState<string>(
-    departments[0]?.division || "Engineering & Project Delivery Division"
+    divisions[0]?.name || departments[0]?.division || "Project Support and Coordination Division"
   );
   const [selectedDeptId, setSelectedDeptId] = useState(departments[0]?.id || "");
   const [selectedPositionId, setSelectedPositionId] = useState(positions[0]?.id || "");
@@ -167,16 +181,50 @@ export function NewEmployeeClientView({
   // Filter departments by selected division
   const filteredDepartments = useMemo(() => {
     if (!selectedDivision || selectedDivision === "ALL") return departments;
+    const divObj = availableDivisions.find((d) => d.name === selectedDivision);
+    if (divObj?.departmentCode) {
+      const match = departments.filter((d) => d.code.toLowerCase() === divObj.departmentCode?.toLowerCase());
+      if (match.length > 0) return match;
+    }
     const direct = departments.filter((d) => d.division === selectedDivision);
     return direct.length > 0 ? direct : departments;
-  }, [departments, selectedDivision]);
+  }, [departments, selectedDivision, availableDivisions]);
 
   // Handle Division Change
-  const handleDivisionChange = (div: string) => {
-    setSelectedDivision(div);
-    const matching = departments.filter((d) => d.division === div);
-    if (matching.length > 0) {
-      setSelectedDeptId(matching[0].id);
+  const handleDivisionChange = (divName: string) => {
+    setSelectedDivision(divName);
+    const divObj = availableDivisions.find((d) => d.name === divName);
+    if (divObj?.departmentCode) {
+      const match = departments.find(
+        (d) => d.code.toLowerCase() === divObj.departmentCode?.toLowerCase()
+      );
+      if (match) {
+        setSelectedDeptId(match.id);
+        const deptPositions = positions.filter((p) => p.departmentId === match.id);
+        if (deptPositions.length > 0) {
+          setSelectedPositionId(deptPositions[0].id);
+        }
+      }
+    }
+  };
+
+  // Handle Department Change
+  const handleDeptChange = (deptId: string) => {
+    setSelectedDeptId(deptId);
+    const dept = departments.find((d) => d.id === deptId);
+    if (dept) {
+      const matchingDiv = availableDivisions.find(
+        (div) =>
+          (div.departmentCode && div.departmentCode.toLowerCase() === dept.code.toLowerCase()) ||
+          (dept.division && div.name.toLowerCase() === dept.division.toLowerCase())
+      );
+      if (matchingDiv) {
+        setSelectedDivision(matchingDiv.name);
+      }
+    }
+    const deptPositions = positions.filter((p) => p.departmentId === deptId);
+    if (deptPositions.length > 0) {
+      setSelectedPositionId(deptPositions[0].id);
     }
   };
 
@@ -643,8 +691,8 @@ export function NewEmployeeClientView({
                 className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
               >
                 {availableDivisions.map((div) => (
-                  <option key={div} value={div}>
-                    {div}
+                  <option key={div.code || div.name} value={div.name}>
+                    {div.code ? `${div.code} - ` : ""}{div.name} {div.nameAmharic ? `(${div.nameAmharic})` : ""}
                   </option>
                 ))}
               </select>
@@ -656,7 +704,7 @@ export function NewEmployeeClientView({
               </label>
               <select
                 value={selectedDeptId}
-                onChange={(e) => setSelectedDeptId(e.target.value)}
+                onChange={(e) => handleDeptChange(e.target.value)}
                 className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-purple-500 font-semibold"
               >
                 {filteredDepartments.map((d) => (
