@@ -24,6 +24,7 @@ import {
   UserCheck,
   CheckCircle2,
   Activity,
+  Laptop,
 } from "lucide-react";
 import { ApprovalButtons, BatchApproveButton } from "./ApprovalButtons";
 import { formatDeterministicDate } from "@/lib/dateUtils";
@@ -47,6 +48,7 @@ export default async function ApprovalsPage({
     LEAVE: "staff-leave",
     JOB_CARD: "equipment-maintenance",
     LOAN: "WF_EMPLOYEE_LOAN",
+    ICT: "WF_ICT_OPERATIONS",
   };
 
   const session = await getServerSession(authOptions);
@@ -87,6 +89,17 @@ export default async function ApprovalsPage({
         }
       : { status: { in: ["PENDING" as any, "REVIEWED" as any] } };
 
+  const ictWhere =
+    accessibleProjectIds !== null
+      ? {
+          status: { in: ["NEW", "ASSIGNED", "IN_PROGRESS", "PENDING"] },
+          OR: [
+            { projectId: { in: accessibleProjectIds } },
+            { projectId: null },
+          ],
+        }
+      : { status: { in: ["NEW", "ASSIGNED", "IN_PROGRESS", "PENDING"] } };
+
   // Fetch all pending counts, active workflow definition, and recent audit decisions in parallel
   const [
     certCount,
@@ -96,6 +109,7 @@ export default async function ApprovalsPage({
     leaveCount,
     jobCount,
     loanCount,
+    ictCount,
     activeWorkflow,
     recentApprovalActions,
   ] = await Promise.all([
@@ -110,6 +124,7 @@ export default async function ApprovalsPage({
     prisma.leaveRequest.count({ where: { status: "PENDING" } }),
     prisma.jobCard.count({ where: { status: "OPEN" } }),
     prisma.employeeLoan.count({ where: loanWhere }),
+    prisma.ictTicket.count({ where: ictWhere }),
     prisma.approvalWorkflowDefinition.findUnique({
       where: { code: workflowCodeMap[type] || "subcontractor-ipc" },
       include: {
@@ -125,7 +140,7 @@ export default async function ApprovalsPage({
   ]);
 
   const totalPending =
-    certCount + claimCount + materialCount + poCount + leaveCount + jobCount + loanCount;
+    certCount + claimCount + materialCount + poCount + leaveCount + jobCount + loanCount + ictCount;
 
   let data: any[] = [];
   let currentCount = 0;
@@ -189,6 +204,17 @@ export default async function ApprovalsPage({
         project: true,
       },
       orderBy: { requestedAt: "desc" },
+    });
+  } else if (type === "ICT") {
+    currentCount = ictCount;
+    data = await prisma.ictTicket.findMany({
+      where: ictWhere,
+      include: {
+        asset: true,
+        project: true,
+        requester: true,
+      },
+      orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
     });
   }
 
@@ -255,7 +281,7 @@ export default async function ApprovalsPage({
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
             <span>Awaiting Authorization</span>
-            <span className="text-indigo-600 dark:text-indigo-400 font-bold">7 Workflows</span>
+            <span className="text-indigo-600 dark:text-indigo-400 font-bold">8 Workflows</span>
           </div>
         </div>
 
@@ -468,6 +494,23 @@ export default async function ApprovalsPage({
               </span>
             )}
           </Link>
+
+          <Link
+            href="?type=ICT"
+            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
+              type === "ICT"
+                ? "border-sky-600 text-sky-600 dark:text-sky-400"
+                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+            }`}
+          >
+            <Laptop className="w-4 h-4" />
+            ICT Support &amp; Maintenance
+            {ictCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-400">
+                {ictCount}
+              </span>
+            )}
+          </Link>
         </div>
 
         {/* Content Table */}
@@ -555,6 +598,13 @@ export default async function ApprovalsPage({
                     details = `${item.loanType.replace("_", " ")} • ${item.purpose} • ${item.status === "PENDING" ? "Awaiting HR Review" : "Awaiting Management Approval"}`;
                     amountNum = Number(item.principalAmount);
                     amountDisplay = `${Number(item.principalAmount).toLocaleString()} ETB`;
+                  } else if (type === "ICT") {
+                    ref = item.ticketNumber;
+                    entity = item.requesterName || (item.requester ? `${item.requester.name}` : "ICT Requester");
+                    proj = item.project?.name || item.location || item.department || "Head Office";
+                    date = formatDeterministicDate(item.createdAt);
+                    details = `${item.category.replace("_", " ")} • ${item.title} • Priority: ${item.priority} (${item.status})`;
+                    amountDisplay = item.priority;
                   }
 
                   const doaInfo = getRequiredDoaLevel(amountNum);

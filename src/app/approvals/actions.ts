@@ -186,6 +186,29 @@ export async function approveItem(
       details.loanNo = loan.loanNo;
       details.employee = loan.employee?.nameAmharic || `${loan.employee?.firstName} ${loan.employee?.lastName}`;
       details.status = updatedStatus;
+    } else if (type === "ICT") {
+      entityName = "IctTicket";
+      const ticket = await prisma.ictTicket.findUnique({
+        where: { id },
+        include: { asset: true, project: true },
+      });
+      if (!ticket) {
+        return { success: false, message: "ICT ticket not found." };
+      }
+      const updatedStatus = ticket.status === "NEW" ? "ASSIGNED" : "IN_PROGRESS";
+      await prisma.ictTicket.update({
+        where: { id },
+        data: {
+          status: updatedStatus,
+          assignedAt: new Date(),
+          assignedToName: ticket.assignedToName || actor.name,
+        },
+      });
+      title = ticket.ticketNumber;
+      details.ticketNumber = ticket.ticketNumber;
+      details.category = ticket.category;
+      details.priority = ticket.priority;
+      details.status = updatedStatus;
     }
 
     // 1. Audit Log
@@ -221,6 +244,8 @@ export async function approveItem(
     revalidatePath("/procurement");
     revalidatePath("/general-service/health");
     revalidatePath("/materials/requests");
+    revalidatePath("/hr/loans");
+    revalidatePath("/ict");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to approve item." };
@@ -321,6 +346,17 @@ export async function rejectItem(
       });
       title = loan.loanNo;
       details.loanNo = loan.loanNo;
+    } else if (type === "ICT") {
+      entityName = "IctTicket";
+      const ticket = await prisma.ictTicket.update({
+        where: { id },
+        data: {
+          status: "REJECTED",
+          resolutionNotes: reason || "Declined during executive review",
+        },
+      });
+      title = ticket.ticketNumber;
+      details.ticketNumber = ticket.ticketNumber;
     }
 
     await prisma.auditLog.create({
@@ -352,6 +388,8 @@ export async function rejectItem(
     revalidatePath("/contracts/certificates");
     revalidatePath("/procurement");
     revalidatePath("/procurement/orders");
+    revalidatePath("/hr/loans");
+    revalidatePath("/ict");
     revalidatePath("/general-service/health");
     revalidatePath("/materials/requests");
     return { success: true };
@@ -439,6 +477,8 @@ export async function requestRevisionItem(
     revalidatePath("/contracts/certificates");
     revalidatePath("/procurement");
     revalidatePath("/procurement/orders");
+    revalidatePath("/hr/loans");
+    revalidatePath("/ict");
     revalidatePath("/general-service/health");
     revalidatePath("/materials/requests");
     return { success: true, message: "Revision request recorded and returned to initiator." };
@@ -487,6 +527,8 @@ export async function delegateApprovalItem(
     revalidatePath("/contracts/certificates");
     revalidatePath("/procurement");
     revalidatePath("/procurement/orders");
+    revalidatePath("/hr/loans");
+    revalidatePath("/ict");
     revalidatePath("/general-service/health");
     revalidatePath("/materials/requests");
     return { success: true, message: `Authority for this item delegated to ${assigneeRole}.` };
@@ -535,6 +577,8 @@ export async function escalateApprovalItem(
     revalidatePath("/contracts/certificates");
     revalidatePath("/procurement");
     revalidatePath("/procurement/orders");
+    revalidatePath("/hr/loans");
+    revalidatePath("/ict");
     revalidatePath("/general-service/health");
     revalidatePath("/materials/requests");
     return { success: true, message: `Item escalated to Authority Tier L${targetTier}.` };
@@ -596,6 +640,15 @@ export async function batchApproveCategory(
         },
       });
       count = res.count;
+    } else if (type === "ICT") {
+      const res = await prisma.ictTicket.updateMany({
+        where: { status: { in: ["NEW", "PENDING"] } },
+        data: {
+          status: "ASSIGNED",
+          assignedAt: new Date(),
+        },
+      });
+      count = res.count;
     }
 
     await prisma.auditLog.create({
@@ -619,6 +672,8 @@ export async function batchApproveCategory(
     revalidatePath("/contracts/certificates");
     revalidatePath("/procurement");
     revalidatePath("/procurement/orders");
+    revalidatePath("/hr/loans");
+    revalidatePath("/ict");
     revalidatePath("/general-service/health");
     revalidatePath("/materials/requests");
     revalidatePath("/hr/loans");
