@@ -204,6 +204,83 @@ export function DisplayStudioWorkspace({
     },
   ];
 
+  const devicePresets: Array<{
+    id: string;
+    title: string;
+    amharic: string;
+    icon: any;
+    theme: ThemeMode;
+    accentColor: AccentColor;
+    density: DisplayDensity;
+    fontScale: FontScale;
+    layoutWidth: LayoutWidth;
+    cardStyle: CardStyle;
+    desc: string;
+  }> = [
+    {
+      id: "mobile",
+      title: "Field Mobile",
+      amharic: "ተንቀሳቃሽ ስልክ",
+      icon: Smartphone,
+      theme: "light",
+      accentColor: "amber",
+      density: "comfortable",
+      fontScale: "100",
+      layoutWidth: "contained",
+      cardStyle: "modern",
+      desc: "Daylight • Amber • 100% Zoom",
+    },
+    {
+      id: "tablet",
+      title: "Site Tablet (Sunlit)",
+      amharic: "የሳይት ታብሌት",
+      icon: Tablet,
+      theme: "high-contrast",
+      accentColor: "emerald",
+      density: "spacious",
+      fontScale: "110",
+      layoutWidth: "contained",
+      cardStyle: "flat",
+      desc: "Sunlit WCAG AAA • 110% Zoom • Touch",
+    },
+    {
+      id: "office",
+      title: "Office Accounting",
+      amharic: "የቢሮ ዴስክቶፕ",
+      icon: Laptop,
+      theme: "light",
+      accentColor: "blue",
+      density: "compact",
+      fontScale: "100",
+      layoutWidth: "contained",
+      cardStyle: "modern",
+      desc: "Daylight • Sapphire Blue • Compact Tables",
+    },
+    {
+      id: "ultrawide",
+      title: "4K Operations Rig",
+      amharic: "4K ባለብዙ ማሳያ",
+      icon: Monitor,
+      theme: "dark",
+      accentColor: "indigo",
+      density: "compact",
+      fontScale: "100",
+      layoutWidth: "fluid",
+      cardStyle: "glass",
+      desc: "Midnight Slate • 98% Ultra-Wide • Glass",
+    },
+  ];
+
+  const handleApplyPreset = (preset: (typeof devicePresets)[0]) => {
+    updatePreference("theme", preset.theme);
+    updatePreference("accentColor", preset.accentColor);
+    updatePreference("density", preset.density);
+    updatePreference("fontScale", preset.fontScale);
+    updatePreference("layoutWidth", preset.layoutWidth);
+    updatePreference("cardStyle", preset.cardStyle);
+    showToast(`Activated ${preset.title} Preset (${preset.amharic})`);
+  };
+
   const containerClasses = isEmbedded
     ? "w-full bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col text-left"
     : "w-full h-full flex flex-col text-left";
@@ -277,6 +354,64 @@ export function DisplayStudioWorkspace({
 
         {/* Main Content Body */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs text-slate-700 dark:text-slate-300">
+          {/* Quick 1-Click Device Presets Ribbon */}
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                1-Click Device Presets (ፈጣን የተዘጋጁ የማሳያ ሁነታዎች)
+              </span>
+              <span className="text-[10px] text-slate-400 font-mono">Instant Multi-Setting</span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {devicePresets.map((dp) => {
+                const Icon = dp.icon;
+                const isActive =
+                  displayPreferences.theme === dp.theme &&
+                  displayPreferences.accentColor === dp.accentColor &&
+                  displayPreferences.density === dp.density &&
+                  displayPreferences.layoutWidth === dp.layoutWidth;
+                return (
+                  <button
+                    key={dp.id}
+                    type="button"
+                    onClick={() => handleApplyPreset(dp)}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                      isActive
+                        ? "border-blue-600 bg-blue-50/80 dark:bg-blue-950/60 ring-2 ring-blue-500/30"
+                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <div
+                        className={`p-1.5 rounded-lg ${
+                          isActive
+                            ? "bg-blue-600 text-white"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                      </div>
+                      {isActive && (
+                        <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 font-mono">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-bold text-slate-900 dark:text-white text-[11px] truncate">
+                      {dp.title}
+                    </div>
+                    <div className="text-[9px] text-slate-400 font-serif truncate">{dp.amharic}</div>
+                    <div className="text-[9px] text-slate-500 mt-1 leading-tight line-clamp-1">
+                      {dp.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* TAB 1: THEME & COLOR ACCENTS */}
           {activeTab === "theme" && (
             <div className="space-y-6">
