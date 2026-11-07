@@ -20,6 +20,136 @@
   --primary-glow: rgba(37, 99, 235, 0.25);
 }
 
+/* =========================================================
+   ENTERPRISE GRAPHICS ACCENTS & DISPLAY STYLING SYSTEM
+   ========================================================= */
+
+/* 1. Brand Graphics Accent Colors */
+html.theme-blue {
+  --primary-accent: #2563eb;
+  --primary-glow: rgba(37, 99, 235, 0.25);
+}
+
+html.theme-emerald {
+  --primary-accent: #059669;
+  --primary-glow: rgba(5, 150, 105, 0.25);
+}
+
+html.theme-indigo {
+  --primary-accent: #4f46e5;
+  --primary-glow: rgba(79, 70, 229, 0.25);
+}
+
+html.theme-amber {
+  --primary-accent: #d97706;
+  --primary-glow: rgba(217, 119, 6, 0.25);
+}
+
+html.theme-rose {
+  --primary-accent: #e11d48;
+  --primary-glow: rgba(225, 29, 72, 0.25);
+}
+
+html.theme-slate {
+  --primary-accent: #475569;
+  --primary-glow: rgba(71, 85, 105, 0.25);
+}
+
+/* 2. High Contrast Theme for Outdoor Sunlit Sites & Accessibility */
+html.high-contrast {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card-bg: #09090b;
+  --card-border: #facc15;
+  --primary-accent: #facc15;
+  --primary-glow: rgba(250, 204, 21, 0.4);
+}
+
+html.high-contrast body {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+html.high-contrast .border-slate-800,
+html.high-contrast .border-slate-200,
+html.high-contrast .border-gray-200,
+html.high-contrast .border-gray-100 {
+  border-color: #52525b !important;
+}
+
+html.high-contrast .bg-slate-900,
+html.high-contrast .bg-white,
+html.high-contrast .bg-slate-950 {
+  background-color: #09090b !important;
+}
+
+html.high-contrast .text-slate-500,
+html.high-contrast .text-gray-500,
+html.high-contrast .text-gray-400 {
+  color: #d4d4d8 !important;
+}
+
+/* 3. Interface Font Scaling */
+html.font-scale-90 {
+  font-size: 14.4px;
+}
+
+html.font-scale-100 {
+  font-size: 16px;
+}
+
+html.font-scale-110 {
+  font-size: 17.6px;
+}
+
+html.font-scale-120 {
+  font-size: 19.2px;
+}
+
+/* 4. Display Density */
+html.density-compact table td,
+html.density-compact table th {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+  font-size: 0.775rem !important;
+}
+
+html.density-compact input,
+html.density-compact select {
+  padding-top: 0.3rem !important;
+  padding-bottom: 0.3rem !important;
+}
+
+html.density-spacious table td,
+html.density-spacious table th {
+  padding-top: 0.85rem !important;
+  padding-bottom: 0.85rem !important;
+}
+
+html.density-spacious input,
+html.density-spacious select {
+  padding-top: 0.65rem !important;
+  padding-bottom: 0.65rem !important;
+}
+
+/* 5. Fluid Ultra-Wide Container Mode */
+html.layout-fluid .max-w-7xl,
+html.layout-fluid .max-w-6xl {
+  max-width: 98% !important;
+  width: 98% !important;
+}
+
+/* 6. Card Style Modes */
+html.cards-flat .rounded-2xl {
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
+
+html.cards-glass .bg-white,
+html.cards-glass .bg-slate-900 {
+  backdrop-filter: blur(12px) !important;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

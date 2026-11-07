@@ -71,6 +71,7 @@ import { EthiopianDateTimeWidget } from '../common/EthiopianDateTimeWidget';
 import { Breadcrumbs } from './Breadcrumbs';
 import { NetworkStatusBadge } from '@/components/common/NetworkStatusBadge';
 import { SystemTourModal } from '@/components/common/SystemTourModal';
+import { DisplayStudioButton } from '@/components/common/DisplayStudioModal';
 
 const navigationGroups: NavGroupDef[] = [
   {
@@ -577,6 +578,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               {session?.user && (
                 <div className="flex items-center space-x-3">
                   <NotificationsBell />
+                  <DisplayStudioButton />
                   <ThemeToggle />
                   <div className="h-5 w-px bg-slate-200 dark:border-slate-800" />
 

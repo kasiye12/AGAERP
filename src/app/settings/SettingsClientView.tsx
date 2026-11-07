@@ -46,6 +46,7 @@ import DiagnosticButton from "./DiagnosticButton";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { CompanyLogo, dispatchCompanyLogoUpdate } from "@/components/common/CompanyLogo";
 import { PhotoCropperModal } from "@/components/common/PhotoCropperModal";
+import { DisplayStudioWorkspace } from "@/components/common/DisplayStudioModal";
 import { updateCompanySettings } from "./actions";
 import {
   ETHIOPIAN_MONTHS,
@@ -130,7 +131,7 @@ export function SettingsClientView({
   initialSettings,
 }: SettingsClientViewProps) {
   const [activeTab, setActiveTab] = useState<
-    "company" | "statutory" | "security" | "telemetry" | "audit" | "printTemplate" | "calendar"
+    "company" | "statutory" | "security" | "telemetry" | "audit" | "printTemplate" | "calendar" | "displayStudio"
   >("company");
 
   const [formSettings, setFormSettings] = useState<CompanySettingsData>(
@@ -669,6 +670,18 @@ export function SettingsClientView({
         >
           <Calendar className="w-3.5 h-3.5 text-emerald-400" />
           የኢትዮጵያ ዘመን እና ሰዓት አቆጣጠር (Calendar &amp; Time)
+        </button>
+
+        <button
+          onClick={() => setActiveTab("displayStudio")}
+          className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            activeTab === "displayStudio"
+              ? "bg-indigo-600 text-white shadow-sm"
+              : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800"
+          }`}
+        >
+          <Palette className="w-3.5 h-3.5 text-indigo-400" />
+          Display &amp; Graphics Style Studio
         </button>
       </div>
 
@@ -2874,6 +2887,13 @@ export function SettingsClientView({
               })}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Tab 8: Display & Graphics Style Studio (Multi-Device Engine) */}
+      {activeTab === "displayStudio" && (
+        <div className="space-y-6">
+          <DisplayStudioWorkspace isEmbedded={true} />
         </div>
       )}
 
