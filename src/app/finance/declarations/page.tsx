@@ -28,40 +28,74 @@ export default async function TaxDeclarationsPage() {
       ? { OR: [{ projectId: null }, { projectId: { in: accessibleProjectIds } }] }
       : undefined;
 
-  const [invoicesRaw, vouchersRaw, whtReceiptsRaw, companySetting, fiscalPeriods] =
-    await Promise.all([
-      prisma.clientInvoice.findMany({
-        where: invoiceWhere,
-        include: {
-          project: { select: { id: true, code: true, name: true } },
-          contract: { select: { id: true, contractNo: true, title: true } },
-        },
-        orderBy: { issueDate: "desc" },
-      }),
-      prisma.paymentVoucher.findMany({
-        where: voucherWhere,
-        include: {
-          project: { select: { id: true, code: true, name: true } },
-          supplier: { select: { id: true, name: true, tinNumber: true } },
-        },
-        orderBy: { voucherDate: "desc" },
-      }),
-      prisma.withholdingTaxReceipt.findMany({
-        include: {
-          paymentVoucher: {
-            include: {
-              project: { select: { id: true, code: true, name: true } },
-              supplier: { select: { id: true, name: true, tinNumber: true } },
-            },
+  const [
+    invoicesRaw,
+    vouchersRaw,
+    whtReceiptsRaw,
+    companySetting,
+    fiscalPeriods,
+    payrollRecordsRaw,
+    remittanceLogsRaw,
+  ] = await Promise.all([
+    prisma.clientInvoice.findMany({
+      where: invoiceWhere,
+      include: {
+        project: { select: { id: true, code: true, name: true } },
+        contract: { select: { id: true, contractNo: true, title: true } },
+      },
+      orderBy: { issueDate: "desc" },
+    }),
+    prisma.paymentVoucher.findMany({
+      where: voucherWhere,
+      include: {
+        project: { select: { id: true, code: true, name: true } },
+        supplier: { select: { id: true, name: true, tinNumber: true } },
+      },
+      orderBy: { voucherDate: "desc" },
+    }),
+    prisma.withholdingTaxReceipt.findMany({
+      include: {
+        paymentVoucher: {
+          include: {
+            project: { select: { id: true, code: true, name: true } },
+            supplier: { select: { id: true, name: true, tinNumber: true } },
           },
         },
-        orderBy: { receiptDate: "desc" },
-      }),
-      prisma.companySetting.findFirst(),
-      prisma.fiscalPeriod.findMany({
-        orderBy: { periodNumber: "asc" },
-      }),
-    ]);
+      },
+      orderBy: { receiptDate: "desc" },
+    }),
+    prisma.companySetting.findFirst(),
+    prisma.fiscalPeriod.findMany({
+      orderBy: { periodNumber: "asc" },
+    }),
+    prisma.payrollRecord.findMany({
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeCode: true,
+            firstName: true,
+            lastName: true,
+            nameAmharic: true,
+            tinNumber: true,
+            pensionId: true,
+            department: true,
+            position: true,
+            employmentType: true,
+            bankAccount: true,
+          },
+        },
+      },
+      orderBy: [{ year: "desc" }, { month: "desc" }],
+    }),
+    prisma.auditLog.findMany({
+      where: {
+        entity: "TAX_DECLARATION",
+      },
+      orderBy: { timestamp: "desc" },
+      take: 50,
+    }),
+  ]);
 
   const serializedInvoices = invoicesRaw.map((inv) => ({
     id: inv.id,
@@ -120,6 +154,67 @@ export default async function TaxDeclarationsPage() {
     projectName: w.paymentVoucher?.project?.name,
   }));
 
+  const serializedPayrollRecords = payrollRecordsRaw.map((pr) => {
+    const basic = Number(pr.basicSalary);
+    const allow = Number(pr.allowances);
+    // Under MoREV Directive No. 1018/2024, transport allowance is exempt up to 2,200 ETB
+    const taxExemptTransport = Math.min(allow, 2200);
+    const taxableIncome = basic + Math.max(0, allow - taxExemptTransport);
+    const employeePension = Math.round(basic * 0.07 * 100) / 100;
+    const employerPension = Math.round(basic * 0.11 * 100) / 100;
+    const totalPension = Math.round((employeePension + employerPension) * 100) / 100;
+
+    return {
+      id: pr.id,
+      month: pr.month,
+      year: pr.year,
+      employeeId: pr.employeeId,
+      employeeCode: pr.employee.employeeCode,
+      employeeName: `${pr.employee.firstName} ${pr.employee.lastName}`,
+      employeeNameAmharic: pr.employee.nameAmharic,
+      tinNumber: pr.employee.tinNumber,
+      pensionId: pr.employee.pensionId,
+      department: pr.employee.department,
+      position: pr.employee.position,
+      employmentType: pr.employee.employmentType,
+      bankAccount: pr.employee.bankAccount,
+      basicSalary: basic,
+      allowances: allow,
+      taxExemptTransport,
+      taxableIncome,
+      deductions: Number(pr.deductions),
+      taxAmount: Number(pr.taxAmount),
+      employeePension,
+      employerPension,
+      totalPension,
+      loanDeduction: Number(pr.loanDeduction || 0),
+      netPay: Number(pr.netPay),
+      status: pr.status,
+    };
+  });
+
+  const serializedRemittanceAudits = remittanceLogsRaw.map((log) => {
+    const changes = (log.changes as any) || {};
+    return {
+      id: log.id,
+      timestamp: log.timestamp.toISOString(),
+      action: log.action,
+      entityId: log.entityId,
+      declarationType: changes.declarationType || "UNKNOWN",
+      taxPeriod: changes.taxPeriod || "",
+      month: changes.month || 0,
+      year: changes.year || 0,
+      amount: changes.amount || 0,
+      remittanceDate: changes.remittanceDate || log.timestamp.toISOString(),
+      remittanceDateEth: changes.remittanceDateEth || "",
+      eTaxBatchRef: changes.eTaxBatchRef || "",
+      bankSlipNo: changes.bankSlipNo || "",
+      bankName: changes.bankName || "",
+      recordedBy: changes.recordedBy || "Finance Officer",
+      notes: changes.notes || "",
+    };
+  });
+
   const serializedCompanySetting = companySetting
     ? {
         companyNameEn: companySetting.companyNameEn,
@@ -128,6 +223,11 @@ export default async function TaxDeclarationsPage() {
         vatNumber: companySetting.vatNumber,
         address: companySetting.address,
         phone: companySetting.phone,
+        email: companySetting.email,
+        headerImageUrl: companySetting.headerImageUrl,
+        footerImageUrl: companySetting.footerImageUrl,
+        letterheadStyle: companySetting.letterheadStyle,
+        showIsoBadges: companySetting.showIsoBadges,
       }
     : null;
 
@@ -137,6 +237,8 @@ export default async function TaxDeclarationsPage() {
         invoices={serializedInvoices}
         vouchers={serializedVouchers}
         whtReceipts={serializedWhtReceipts}
+        payrollRecords={serializedPayrollRecords}
+        remittanceAudits={serializedRemittanceAudits}
         companySetting={serializedCompanySetting}
         fiscalPeriods={fiscalPeriods.map((fp) => ({
           id: fp.id,
