@@ -555,7 +555,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Top Header */}
         <header
           data-topbar
-          className="topbar bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between h-16 px-4 sm:px-6 z-20 transition-colors shadow-2xs print:hidden"
+          className="relative topbar bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between h-16 px-4 sm:px-6 z-30 transition-colors shadow-2xs print:hidden"
         >
           <button
             onClick={() => setSidebarOpen(true)}
