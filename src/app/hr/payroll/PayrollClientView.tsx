@@ -1058,6 +1058,15 @@ export default function PayrollClientView({
                               Slip
                             </Link>
 
+                            <Link
+                              href="/finance/payroll-profiles"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 hover:bg-emerald-100 transition-colors"
+                              title="Full Detail Employee History & Finance Payroll Profile"
+                            >
+                              <FileText className="w-3 h-3" />
+                              Profile
+                            </Link>
+
                             <DeletePayrollRecordButton
                               recordId={pr.id}
                               employeeName={pr.employeeName}

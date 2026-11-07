@@ -60,6 +60,7 @@ import {
   Laptop,
   Wifi,
   Monitor,
+  CreditCard,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 import { GlobalSearch } from './GlobalSearch';
@@ -183,6 +184,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Bank Reconciliation (BR-01)', href: '/finance/reconciliation', icon: Landmark, amharic: 'የባንክ ሂሳብ ማስታረቂያ' },
       { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign, amharic: 'ፔቲ ካሽና ሳይት ወጪ' },
       { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign, amharic: 'የበጀት ቁጥጥር' },
+      { name: 'Staff History & Payroll Profiles', href: '/finance/payroll-profiles', icon: Users, badge: 'Dossier', amharic: 'የሰራተኞች ክፍያና የስራ ታሪክ' },
       { name: 'Treasury & Bank Accounts', href: '/finance', icon: FileText, amharic: 'የባንክ ሂሳቦች' },
     ]
   },
@@ -196,6 +198,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Personnel Actions & Mobility', href: '/hr/actions', icon: ArrowRightLeft, amharic: 'የሰራተኞች ዝውውር' },
       { name: 'Timesheet & Attendance', href: '/hr/timesheet', icon: Clock, amharic: 'የስራ ሰዓትና አቴንዳንስ' },
       { name: 'Payroll Processing & Slips', href: '/hr/payroll', icon: Wallet, badge: 'Payroll', amharic: 'ደመወዝ ክፍያና ፔይስሊፕ' },
+      { name: 'Staff Finance & Payroll Profiles', href: '/finance/payroll-profiles', icon: CreditCard, badge: 'Dossier', amharic: 'የደመወዝ መዝገብና ፕሮፋይል' },
       { name: 'Employee Loans & Advances', href: '/hr/loans', icon: DollarSign, badge: 'Loans', amharic: 'የሠራተኞች ብድርና ቅድመ-ክፍያ' },
       { name: 'Leave Management', href: '/hr/leave', icon: Users, amharic: 'የፈቃድ አስተዳደር' },
       { name: 'Annual Leave Roster', href: '/hr/leave/roster', icon: Calendar, badge: 'AL-01', amharic: 'የዓመት ፈቃድ እቅድ' },

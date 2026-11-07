@@ -48,6 +48,8 @@ import { EmployeeClearanceCard } from "./EmployeeClearanceCard";
 import { EmployeeSafetyIncidentCard } from "./EmployeeSafetyIncidentCard";
 import { EmployeeLeaveRosterCard } from "./EmployeeLeaveRosterCard";
 import { EmployeeLoanCard } from "./EmployeeLoanCard";
+import { EmployeeFinanceProfileCard } from "./EmployeeFinanceProfileCard";
+import { EmployeeFinanceDossierData } from "@/components/finance/EmployeeFinanceDossierModal";
 
 export const dynamic = "force-dynamic";
 
@@ -114,6 +116,9 @@ export default async function EmployeeFilePage({
       annualLeaveRosters: {
         include: { project: true },
         orderBy: [{ calendarYear: "desc" }, { scheduledStart: "asc" }],
+      },
+      personnelActions: {
+        orderBy: { effectiveDate: "desc" },
       },
     },
   });
@@ -215,6 +220,128 @@ export default async function EmployeeFilePage({
           emp.performanceReviews.length
         ).toFixed(1)
       : "N/A";
+
+  const financePromotions = emp.personnelActions
+    .filter((pa) => pa.actionType === "PROMOTE_EMPLOYEE")
+    .map((pa) => ({
+      id: pa.id,
+      actionNumber: pa.actionNumber,
+      title: pa.title,
+      effectiveDate: pa.effectiveDate.toISOString(),
+      previousPosition: pa.previousPosition,
+      newPosition: pa.newPosition,
+      previousGrade: pa.previousGrade,
+      newGrade: pa.newGrade,
+      previousSalary: pa.previousSalary ? Number(pa.previousSalary) : null,
+      newSalary: pa.newSalary ? Number(pa.newSalary) : null,
+      salaryIncrement: pa.salaryIncrement ? Number(pa.salaryIncrement) : null,
+      approvedBy: pa.approvedBy,
+      reason: pa.reason,
+    }));
+
+  const financeTransfers = emp.personnelActions
+    .filter(
+      (pa) =>
+        pa.actionType === "TRANSFER_EMPLOYEE" ||
+        pa.actionType === "BULK_TRANSFER" ||
+        pa.fromProjectName ||
+        pa.toProjectName
+    )
+    .map((pa) => ({
+      id: pa.id,
+      actionNumber: pa.actionNumber,
+      title: pa.title,
+      effectiveDate: pa.effectiveDate.toISOString(),
+      fromProjectName: pa.fromProjectName,
+      toProjectName: pa.toProjectName,
+      fromLocation: pa.fromLocation,
+      toLocation: pa.toLocation,
+      transferAllowance: pa.transferAllowance ? Number(pa.transferAllowance) : 0,
+      reason: pa.reason,
+    }));
+
+  const financeChanges = emp.personnelActions
+    .filter((pa) => pa.actionType === "CHANGE_REQUEST")
+    .map((pa) => ({
+      id: pa.id,
+      actionNumber: pa.actionNumber,
+      title: pa.title,
+      effectiveDate: pa.effectiveDate.toISOString(),
+      changeField: pa.changeField,
+      oldValue: pa.oldValue,
+      newValue: pa.newValue,
+      reason: pa.reason,
+      approvedBy: pa.approvedBy,
+    }));
+
+  const financeDossierData: EmployeeFinanceDossierData = {
+    id: emp.id,
+    employeeCode: emp.employeeCode,
+    firstName: emp.firstName,
+    lastName: emp.lastName,
+    nameAmharic: emp.nameAmharic,
+    department: emp.department,
+    departmentAmharic: deptRecord?.nameAmharic || undefined,
+    division: divisionName,
+    position: emp.position,
+    positionAmharic: emp.positionAmharic,
+    employmentType: emp.employmentType,
+    status: emp.status,
+    hireDate: emp.hireDate.toISOString(),
+    basicSalary: basicSalaryNum,
+    grade: emp.grade,
+    scale: emp.scale,
+    tinNumber: emp.tinNumber,
+    pensionId: emp.pensionId,
+    bankAccount: emp.bankAccount,
+    emergencyContact: emp.emergencyContact,
+    educationLevel: emp.educationLevel,
+    fieldOfStudy: emp.fieldOfStudy,
+    projectName: (emp as any).project?.name || null,
+    projectCode: (emp as any).project?.code || null,
+    projectLocation: (emp as any).project?.location || null,
+    payrollRecords: emp.payrollRecords.map((pr) => ({
+      id: pr.id,
+      month: pr.month,
+      year: pr.year,
+      basicSalary: Number(pr.basicSalary),
+      allowances: Number(pr.allowances),
+      deductions: Number(pr.deductions),
+      taxAmount: Number(pr.taxAmount),
+      loanDeduction: Number(pr.loanDeduction || 0),
+      netPay: Number(pr.netPay),
+      status: pr.status,
+    })),
+    employeeLoans: emp.employeeLoans.map((l) => ({
+      id: l.id,
+      loanNo: l.loanNo,
+      loanType: l.loanType,
+      purpose: l.purpose,
+      principalAmount: Number(l.principalAmount),
+      monthlyInstallment: Number(l.monthlyInstallment),
+      totalPaid: Number(l.totalPaid),
+      outstandingBalance: Number(l.outstandingBalance),
+      repaymentPeriod: l.repaymentPeriod,
+      status: l.status,
+      startMonth: l.startMonth,
+      startYear: l.startYear,
+      projectName: l.project?.name || null,
+      repayments: l.repayments.map((rep) => ({
+        id: rep.id,
+        receiptNo: rep.repaymentNo,
+        amount: Number(rep.amount),
+        repaymentDate: rep.repaymentDate.toISOString(),
+        repaymentType: rep.repaymentType,
+      })),
+    })),
+    promotions: financePromotions,
+    transfers: financeTransfers,
+    changes: financeChanges,
+    timesheetCount: emp.timesheets.length,
+    leaveCount: emp.leaveRequests.length,
+    disciplinaryCount: emp.disciplinaryCount,
+    annualLeaveBalance: emp.annualLeaveRosters[0]?.totalEntitlementDays || 16,
+  };
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
@@ -1150,6 +1277,12 @@ export default async function EmployeeFilePage({
           </div>
         )}
       </div>
+
+      {/* Dedicated Finance & Statutory Payroll Profile Dossier */}
+      <EmployeeFinanceProfileCard
+        data={financeDossierData}
+        companySetting={companySetting}
+      />
 
       {/* Employee Loans, Advances & Deductions */}
       <EmployeeLoanCard
