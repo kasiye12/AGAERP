@@ -26,7 +26,7 @@ export default async function ClearancePage() {
     ? { id: { in: accessibleProjectIds } }
     : undefined;
 
-  const [records, employees, projects] = await Promise.all([
+  const [records, employees, projects, companySetting] = await Promise.all([
     prisma.clearanceRecord.findMany({
       where: recordWhere,
       include: {
@@ -64,6 +64,22 @@ export default async function ClearancePage() {
         position: true,
         basicSalary: true,
         hireDate: true,
+        employeeLoans: {
+          where: { status: "ACTIVE" },
+          select: {
+            id: true,
+            loanNo: true,
+            outstandingBalance: true,
+            monthlyInstallment: true,
+          },
+        },
+        annualLeaveRosters: {
+          orderBy: { calendarYear: "desc" },
+          take: 1,
+          select: {
+            totalEntitlementDays: true,
+          },
+        },
       },
       orderBy: { employeeCode: "asc" },
     }),
@@ -76,6 +92,7 @@ export default async function ClearancePage() {
       },
       orderBy: { code: "asc" },
     }),
+    prisma.companySetting.findFirst(),
   ]);
 
   const sanitizedRecords = records.map((rec) => ({
@@ -100,16 +117,30 @@ export default async function ClearancePage() {
     },
   }));
 
-  const sanitizedEmployees = employees.map((emp) => ({
-    id: emp.id,
-    employeeCode: emp.employeeCode,
-    firstName: emp.firstName,
-    lastName: emp.lastName,
-    department: emp.department,
-    position: emp.position,
-    basicSalary: Number(emp.basicSalary),
-    hireDate: emp.hireDate.toISOString(),
-  }));
+  const sanitizedEmployees = employees.map((emp) => {
+    const outstandingLoanBalance = emp.employeeLoans.reduce(
+      (sum, l) => sum + Number(l.outstandingBalance || 0),
+      0
+    );
+    const activeLoansCount = emp.employeeLoans.length;
+    const activeLoanNumbers = emp.employeeLoans.map((l) => l.loanNo);
+    const accruedLeaveDays = emp.annualLeaveRosters[0]?.totalEntitlementDays || 16;
+
+    return {
+      id: emp.id,
+      employeeCode: emp.employeeCode,
+      firstName: emp.firstName,
+      lastName: emp.lastName,
+      department: emp.department,
+      position: emp.position,
+      basicSalary: Number(emp.basicSalary),
+      hireDate: emp.hireDate.toISOString(),
+      outstandingLoanBalance,
+      activeLoansCount,
+      activeLoanNumbers,
+      accruedLeaveDays,
+    };
+  });
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -117,6 +148,7 @@ export default async function ClearancePage() {
         records={sanitizedRecords as any}
         employees={sanitizedEmployees}
         projects={projects}
+        companySetting={companySetting}
       />
     </div>
   );

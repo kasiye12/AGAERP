@@ -413,6 +413,75 @@ export async function disburseTerminalBenefit(
       },
     });
 
+    // 1. Update Employee status to TERMINATED
+    await prisma.employee.update({
+      where: { id: existing.employeeId },
+      data: { status: "TERMINATED" },
+    });
+
+    // 2. Settle active employee loans if deductions were allocated
+    if (Number(existing.deductions) > 0) {
+      const activeLoans = await prisma.employeeLoan.findMany({
+        where: {
+          employeeId: existing.employeeId,
+          status: "ACTIVE",
+        },
+        include: {
+          installments: {
+            where: { status: "PENDING" },
+            orderBy: { installmentNo: "asc" },
+          },
+        },
+      });
+
+      let remainingDeduction = Number(existing.deductions);
+
+      for (const loan of activeLoans) {
+        if (remainingDeduction <= 0) break;
+        const loanBalance = Number(loan.outstandingBalance);
+        const settleAmount = Math.min(loanBalance, remainingDeduction);
+
+        if (settleAmount > 0) {
+          const repCount = await prisma.employeeLoanRepayment.count();
+          const repaymentNo = `REP-CLR-${String(repCount + 1).padStart(4, "0")}`;
+
+          await prisma.employeeLoanRepayment.create({
+            data: {
+              repaymentNo,
+              loanId: loan.id,
+              amount: settleAmount,
+              repaymentDate: new Date(),
+              repaymentType: "TERMINATION_CLEARANCE",
+              paymentReference: `Clearance No: ${existing.clearanceNo}`,
+              recordedBy: approvedBy || "Finance Controller",
+              notes: "Settled via terminal benefit exit clearance deductions.",
+            },
+          });
+
+          const newBalance = Math.max(0, loanBalance - settleAmount);
+          const newTotalPaid = Number(loan.totalPaid) + settleAmount;
+
+          await prisma.employeeLoan.update({
+            where: { id: loan.id },
+            data: {
+              outstandingBalance: newBalance,
+              totalPaid: newTotalPaid,
+              status: newBalance <= 0 ? "COMPLETED" : "ACTIVE",
+            },
+          });
+
+          if (newBalance <= 0) {
+            await prisma.employeeLoanInstallment.updateMany({
+              where: { loanId: loan.id, status: "PENDING" },
+              data: { status: "PAID", paidAt: new Date() },
+            });
+          }
+
+          remainingDeduction -= settleAmount;
+        }
+      }
+    }
+
     await prisma.auditLog.create({
       data: {
         action: "DISBURSE_TERMINAL_BENEFIT",
@@ -421,11 +490,14 @@ export async function disburseTerminalBenefit(
         changes: {
           netTerminalPay: Number(existing.netTerminalPay),
           approvedBy,
+          employeeTerminated: true,
         },
       },
     });
 
     revalidatePath("/hr/clearance");
+    revalidatePath("/hr/loans");
+    revalidatePath("/hr/directory");
     revalidatePath("/hr");
     revalidatePath(`/hr/employee/${existing.employeeId}`);
 

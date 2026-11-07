@@ -110,18 +110,24 @@ interface ClearanceClientViewProps {
     position: string;
     basicSalary: number;
     hireDate: string;
+    outstandingLoanBalance?: number;
+    activeLoansCount?: number;
+    activeLoanNumbers?: string[];
+    accruedLeaveDays?: number;
   }>;
   projects: Array<{
     id: string;
     code: string;
     name: string;
   }>;
+  companySetting?: any;
 }
 
 export function ClearanceClientView({
   records,
   employees,
   projects,
+  companySetting,
 }: ClearanceClientViewProps) {
   const [activeTab, setActiveTab] = useState<"register" | "ledger" | "matrix" | "legal">("register");
   const [searchQuery, setSearchQuery] = useState("");
@@ -479,7 +485,10 @@ export function ClearanceClientView({
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              <ViewClearanceRecordModal clearance={rec} />
+                              <ViewClearanceRecordModal
+                                clearance={rec}
+                                onPrintClick={() => openCertificateModal(rec)}
+                              />
                               {rec.status !== "TERMINAL_PAY_DISBURSED" && (
                                 <EditClearanceRecordModal clearance={rec} />
                               )}
@@ -697,6 +706,7 @@ export function ClearanceClientView({
         data={selectedRecord}
         isOpen={!!selectedRecord}
         onClose={() => setSelectedRecord(null)}
+        companySetting={companySetting}
       />
 
     </div>

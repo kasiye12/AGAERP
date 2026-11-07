@@ -21,6 +21,8 @@ import {
   X,
   Eye,
   Edit3,
+  CreditCard,
+  Printer,
 } from "lucide-react";
 import {
   initiateClearanceProcess,
@@ -47,6 +49,10 @@ interface EmployeeOption {
   position: string;
   basicSalary: number;
   hireDate: string;
+  outstandingLoanBalance?: number;
+  activeLoansCount?: number;
+  activeLoanNumbers?: string[];
+  accruedLeaveDays?: number;
 }
 
 interface ProjectOption {
@@ -69,12 +75,27 @@ export function InitiateClearanceModal({
   const [terminationDateStr, setTerminationDateStr] = useState(
     new Date().toISOString().split("T")[0]
   );
-  const [unusedLeaveDays, setUnusedLeaveDays] = useState(16);
+  const [unusedLeaveDays, setUnusedLeaveDays] = useState(employees[0]?.accruedLeaveDays ?? 16);
   const [noticeDays, setNoticeDays] = useState(0);
-  const [deductions, setDeductions] = useState(0);
+  const [deductions, setDeductions] = useState(employees[0]?.outstandingLoanBalance ?? 0);
   const [error, setError] = useState<string | null>(null);
 
   const selectedEmployee = employees.find((e) => e.id === selectedEmpId) || employees[0];
+
+  const handleEmployeeChange = (empId: string) => {
+    setSelectedEmpId(empId);
+    const emp = employees.find((e) => e.id === empId);
+    if (emp) {
+      if (emp.accruedLeaveDays !== undefined) {
+        setUnusedLeaveDays(emp.accruedLeaveDays);
+      }
+      if (emp.outstandingLoanBalance !== undefined && emp.outstandingLoanBalance > 0) {
+        setDeductions(emp.outstandingLoanBalance);
+      } else {
+        setDeductions(0);
+      }
+    }
+  };
 
   const calculation = useMemo(() => {
     if (!selectedEmployee) return null;
@@ -170,7 +191,7 @@ export function InitiateClearanceModal({
                   <select
                     name="employeeId"
                     value={selectedEmpId}
-                    onChange={(e) => setSelectedEmpId(e.target.value)}
+                    onChange={(e) => handleEmployeeChange(e.target.value)}
                     required
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-medium"
                   >
@@ -181,8 +202,18 @@ export function InitiateClearanceModal({
                     ))}
                   </select>
                   {selectedEmployee && (
-                    <div className="mt-1 text-[11px] text-slate-500 font-mono">
-                      Hire Date: {selectedEmployee.hireDate.slice(0, 10)} | Salary: {selectedEmployee.basicSalary.toLocaleString()} ETB
+                    <div className="mt-1 text-[11px] text-slate-500 font-mono flex flex-wrap items-center gap-2">
+                      <span>Hire Date: {selectedEmployee.hireDate.slice(0, 10)}</span>
+                      <span>•</span>
+                      <span>Salary: {selectedEmployee.basicSalary.toLocaleString()} ETB</span>
+                      {selectedEmployee.accruedLeaveDays !== undefined && (
+                        <>
+                          <span>•</span>
+                          <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                            Leave Entitlement: {selectedEmployee.accruedLeaveDays}d
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -204,6 +235,31 @@ export function InitiateClearanceModal({
                   </select>
                 </div>
               </div>
+
+              {/* Active Loan Alert Banner if Employee has Outstanding Balance */}
+              {selectedEmployee?.outstandingLoanBalance && selectedEmployee.outstandingLoanBalance > 0 ? (
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-amber-600 shrink-0" />
+                    <div>
+                      <span className="font-bold">Active Employee Loan Recoverable:</span>{" "}
+                      <span>
+                        {selectedEmployee.activeLoansCount} loan(s) ({selectedEmployee.activeLoanNumbers?.join(", ")}) with outstanding balance of{" "}
+                        <strong className="font-mono text-amber-700 dark:text-amber-300">
+                          {selectedEmployee.outstandingLoanBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                        </strong>.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDeductions(selectedEmployee.outstandingLoanBalance || 0)}
+                    className="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 dark:bg-amber-900 dark:hover:bg-amber-800 text-[11px] font-bold shrink-0 transition text-amber-950 dark:text-amber-100"
+                  >
+                    Apply Full Loan Offset
+                  </button>
+                </div>
+              ) : null}
 
               {/* Row 2: Termination Date & Reason Category */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -600,6 +656,7 @@ export function DisbursePaymentButton({
 
 export function ViewClearanceRecordModal({
   clearance,
+  onPrintClick,
 }: {
   clearance: {
     id: string;
@@ -647,6 +704,7 @@ export function ViewClearanceRecordModal({
     disbursedAt?: Date | string | null;
     approvedBy?: string | null;
   };
+  onPrintClick?: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const termDef = STATUTORY_TERMINATION_TYPES[clearance.terminationType];
@@ -889,7 +947,20 @@ export function ViewClearanceRecordModal({
             </div>
 
             {/* Footer */}
-            <div className="flex justify-end pt-4 mt-5 border-t border-gray-100 dark:border-slate-800">
+            <div className="flex justify-between items-center pt-4 mt-5 border-t border-gray-100 dark:border-slate-800">
+              {onPrintClick ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    onPrintClick();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition shadow-xs"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Model TC-01 Certificate</span>
+                </button>
+              ) : <div />}
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}

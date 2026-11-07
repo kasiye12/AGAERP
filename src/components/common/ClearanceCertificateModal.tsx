@@ -83,12 +83,14 @@ interface ClearanceCertificateModalProps {
   data: ClearanceCertificateData | null;
   isOpen: boolean;
   onClose: () => void;
+  companySetting?: any;
 }
 
 export function ClearanceCertificateModal({
   data,
   isOpen,
   onClose,
+  companySetting,
 }: ClearanceCertificateModalProps) {
   const [copied, setCopied] = useState(false);
 
@@ -175,17 +177,17 @@ export function ClearanceCertificateModal({
                   <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-black text-slate-900 text-xs tracking-tight block leading-none">
-                      GENERAL CONTRACTOR
+                      {companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"}
                     </span>
                     <span className="text-[9px] font-semibold text-slate-600 block leading-tight font-serif">
-                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                      {companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ"}
                     </span>
                   </div>
                 </div>
                 <div className="text-[9px] text-slate-500 font-mono mt-1 space-y-0.5">
-                  <div>TIN: 0002489124</div>
-                  <div>VAT: 9283401290</div>
-                  <div>P.O. Box 26732, Addis Ababa</div>
+                  <div>TIN: {companySetting?.tinNumber || "0048192841"}</div>
+                  <div>VAT: {companySetting?.vatNumber || "9812749102"}</div>
+                  <div>P.O. Box {companySetting?.poBox || "190038"}, Addis Ababa</div>
                 </div>
               </div>
 
