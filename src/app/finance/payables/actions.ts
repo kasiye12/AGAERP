@@ -19,6 +19,7 @@ import {
   MarkWithholdingRemittedSchema,
   DeletePaymentVoucherSchema,
   CreateThreeWayMatchVoucherSchema,
+  CreateSubcontractorIpcVoucherSchema,
 } from "@/lib/validation";
 
 function safeRevalidate(path: string) {
@@ -211,6 +212,28 @@ export async function createPaymentVoucher(formData: FormData) {
         data: { paymentVoucherId: voucher.id },
       });
       safeRevalidate("/equipment/rentals");
+    }
+
+    const paymentCertificateId = (validation.data as any).paymentCertificateId;
+    if (paymentCertificateId) {
+      await prisma.paymentCertificate.update({
+        where: { id: paymentCertificateId },
+        data: { paymentVoucherId: voucher.id, status: "APPROVED" },
+      });
+      safeRevalidate("/contracts/certificates");
+      safeRevalidate(`/contracts/certificates/${paymentCertificateId}`);
+    } else if (ipcNumber && subContractorId) {
+      const matchingIpc = await prisma.paymentCertificate.findFirst({
+        where: { certificateNo: ipcNumber, subContractorId, paymentVoucherId: null },
+      });
+      if (matchingIpc) {
+        await prisma.paymentCertificate.update({
+          where: { id: matchingIpc.id },
+          data: { paymentVoucherId: voucher.id, status: "APPROVED" },
+        });
+        safeRevalidate("/contracts/certificates");
+        safeRevalidate(`/contracts/certificates/${matchingIpc.id}`);
+      }
     }
 
     safeRevalidate("/finance/payables");
@@ -636,12 +659,19 @@ export async function disbursePaymentVoucher(formData: FormData) {
       data: { status: "PAID" },
     });
 
+    // Mark any linked Subcontractor Payment Certificates as PAID
+    await prisma.paymentCertificate.updateMany({
+      where: { paymentVoucherId: voucherId },
+      data: { status: "PAID" },
+    });
+
     safeRevalidate("/finance/payables");
     safeRevalidate("/finance/ledger");
     safeRevalidate("/finance/statements");
     safeRevalidate("/finance");
     safeRevalidate("/approvals");
     safeRevalidate("/equipment/rentals");
+    safeRevalidate("/contracts/certificates");
 
     return {
       success: true,
@@ -1135,6 +1165,208 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
   } catch (error: any) {
     console.error("Error creating 3-way matched voucher:", error);
     return { success: false, message: error?.message || "Failed to create payment voucher." };
+  }
+}
+
+/**
+ * Automatically generate official Payment Voucher (Model PV-01) from an approved Subcontractor Interim Payment Certificate (IPC)
+ */
+export async function createPaymentVoucherFromIPC(formData: FormData): Promise<{
+  success: boolean;
+  message?: string;
+  voucherNo?: string;
+  voucherId?: string;
+}> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to create payment vouchers." };
+    }
+
+    const validation = validateFormData(CreateSubcontractorIpcVoucherSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const {
+      paymentCertificateId,
+      invoiceRef,
+      bankName,
+      bankAccountNo,
+      paymentMethod,
+      checkOrReferenceNo,
+      voucherDateEth,
+      preparedBy,
+      remarks,
+      autoApprove,
+    } = validation.data;
+
+    const cert = await prisma.paymentCertificate.findUnique({
+      where: { id: paymentCertificateId },
+      include: {
+        subContractor: {
+          include: { project: true },
+        },
+      },
+    });
+
+    if (!cert) {
+      return { success: false, message: "Subcontractor Payment Certificate not found." };
+    }
+
+    if (cert.paymentVoucherId) {
+      const existingVoucher = await prisma.paymentVoucher.findUnique({
+        where: { id: cert.paymentVoucherId },
+      });
+      return {
+        success: false,
+        message: `This certificate is already linked to Payment Voucher ${existingVoucher?.voucherNo || cert.paymentVoucherId}.`,
+      };
+    }
+
+    if (auth.userId && cert.subContractor.projectId) {
+      const taskAccess = await requireProjectTaskAccess(auth.userId, cert.subContractor.projectId, "VIEW_FINANCIALS");
+      if (!taskAccess.allowed) {
+        return { success: false, message: taskAccess.message };
+      }
+    }
+
+    const totalVouchers = await prisma.paymentVoucher.count();
+    const voucherNo = generatePaymentVoucherNumber(totalVouchers + 1);
+    const voucherDate = new Date();
+
+    const grossAmount = Number(cert.grossAmount || cert.amount || 0);
+    const vatRate = Number(cert.vatRate || 15.0);
+    const vatAmount = Number(cert.vatAmount || 0);
+    const totalInvoiceAmount = grossAmount + vatAmount;
+
+    const whtRate = Number(cert.whtRate || 2.0);
+    const whtAmount = Number(cert.whtAmount || 0);
+    const retentionRate = 5.0;
+    const retentionAmount = Number(cert.retentionDeduction || 0);
+    const advanceRecovery = Number(cert.advanceDeduction || 0);
+    const otherDeductions = Number(cert.materialFuelDeduction || 0) + Number(cert.otherDeductions || 0);
+    const netPayable = Number(
+      cert.netPayable || Math.max(0, totalInvoiceAmount - whtAmount - retentionAmount - advanceRecovery - otherDeductions)
+    );
+
+    let whtReceiptNo: string | null = null;
+    if (whtAmount > 0) {
+      const totalReceipts = await prisma.withholdingTaxReceipt.count();
+      whtReceiptNo = generateWithholdingReceiptNumber(totalReceipts + 1);
+    }
+
+    const voucher = await prisma.paymentVoucher.create({
+      data: {
+        voucherNo,
+        voucherDate,
+        voucherDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
+        payeeType: "SUBCONTRACTOR",
+        payeeName: cert.subContractor.name,
+        payeeTin: cert.subContractor.tinNumber,
+        payeeVatNo: cert.subContractor.vatNumber,
+        bankName: bankName || "Commercial Bank of Ethiopia",
+        bankAccountNo,
+        paymentMethod: paymentMethod || "BANK_TRANSFER",
+        checkOrReferenceNo,
+        projectId: cert.subContractor.projectId,
+        subContractorId: cert.subContractorId,
+        ipcNumber: cert.certificateNo,
+        invoiceRef: invoiceRef || cert.certificateNo,
+        description: `Subcontractor Interim Payment Certificate ${cert.certificateNo} - ${cert.subContractor.name} (${cert.subContractor.trade}): ${cert.description}`,
+        category: "SUBCONTRACT_WORK",
+        grossAmount,
+        vatRate,
+        vatAmount,
+        totalInvoiceAmount,
+        whtRate,
+        whtAmount,
+        whtReceiptNo,
+        retentionRate,
+        retentionAmount,
+        advanceRecovery,
+        otherDeductions,
+        netPayable,
+        currency: "ETB",
+        status: autoApprove ? "APPROVED" : "DRAFT",
+        preparedBy: preparedBy || "Senior Quantity Surveyor & AP Accountant",
+        remarks: remarks || `Generated via Subcontractor IPC Automation (${cert.certificateNo})`,
+        ...(whtReceiptNo && whtAmount > 0
+          ? {
+              withholdingReceipt: {
+                create: {
+                  receiptNo: whtReceiptNo,
+                  receiptDate: voucherDate,
+                  receiptDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
+                  withholdingAgentName: "General Contractor Enterprise",
+                  withholdingAgentTin: "0004589211",
+                  payeeName: cert.subContractor.name,
+                  payeeTin: cert.subContractor.tinNumber,
+                  taxReason: "SUPPLY_OF_SERVICES",
+                  statutoryArticle: "Proclamation No. 979/2016 Art. 92(1)",
+                  grossBase: grossAmount,
+                  taxRate: whtRate,
+                  taxWithheld: whtAmount,
+                  certifiedBy: preparedBy || "Senior Quantity Surveyor & AP Accountant",
+                },
+              },
+            }
+          : {}),
+      },
+    });
+
+    // Link certificate to voucher and mark APPROVED
+    await prisma.paymentCertificate.update({
+      where: { id: cert.id },
+      data: {
+        paymentVoucherId: voucher.id,
+        status: "APPROVED",
+      },
+    });
+
+    // Amortize advance and retention on subcontractor master if applicable
+    if (advanceRecovery > 0 || retentionAmount > 0) {
+      await prisma.subContractor.update({
+        where: { id: cert.subContractorId },
+        data: {
+          recoveredAdvance: { increment: advanceRecovery },
+          cumulativeRetention: { increment: retentionAmount },
+        },
+      });
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_PAYMENT_VOUCHER_FROM_IPC",
+        entity: "PaymentVoucher",
+        entityId: voucher.id,
+        changes: {
+          voucherNo,
+          ipcNumber: cert.certificateNo,
+          certificateId: cert.id,
+          subContractorName: cert.subContractor.name,
+          grossAmount,
+          netPayable,
+          whtReceiptNo,
+          status: voucher.status,
+        },
+      },
+    });
+
+    safeRevalidate("/finance/payables");
+    safeRevalidate("/finance");
+    safeRevalidate("/contracts/certificates");
+    safeRevalidate(`/contracts/certificates/${cert.id}`);
+
+    return {
+      success: true,
+      message: `Payment Voucher ${voucherNo} generated successfully for Subcontractor IPC ${cert.certificateNo}!`,
+      voucherNo,
+      voucherId: voucher.id,
+    };
+  } catch (err: any) {
+    console.error("Error creating payment voucher from IPC:", err);
+    return { success: false, message: err.message || "Failed to create payment voucher from IPC." };
   }
 }
 

@@ -6,6 +6,7 @@ import {
   PayableProjectOption,
   PayablePOOption,
   PayableEPCOption,
+  PayableIPCOption,
 } from "./PayableModals";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -37,7 +38,7 @@ export default async function AccountsPayablePage() {
         status: { in: ["APPROVED", "PARTIALLY_RECEIVED", "RECEIVED"] },
       };
 
-  const [vouchers, suppliers, subcontractors, projects, purchaseOrders, unsettledEPCs] = await Promise.all([
+  const [vouchers, suppliers, subcontractors, projects, purchaseOrders, unsettledEPCs, unsettledIPCs] = await Promise.all([
     prisma.paymentVoucher.findMany({
       where: voucherWhere,
       include: {
@@ -103,6 +104,20 @@ export default async function AccountsPayablePage() {
         },
       },
       orderBy: { certificateDate: "desc" },
+    }),
+    prisma.paymentCertificate.findMany({
+      where: {
+        paymentVoucherId: null,
+        ...(accessibleProjectIds !== null ? { subContractor: { projectId: { in: accessibleProjectIds } } } : {}),
+      },
+      include: {
+        subContractor: {
+          include: {
+            project: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
     }),
   ]);
 
@@ -269,6 +284,31 @@ export default async function AccountsPayablePage() {
     status: epc.status,
   }));
 
+  const payableIPCs: PayableIPCOption[] = unsettledIPCs.map((c) => ({
+    id: c.id,
+    certificateNo: c.certificateNo,
+    description: c.description,
+    subContractorId: c.subContractorId,
+    subContractorName: c.subContractor.name,
+    subContractorTrade: c.subContractor.trade,
+    subContractorTin: c.subContractor.tinNumber,
+    subContractorVat: c.subContractor.vatNumber,
+    projectId: c.subContractor.projectId,
+    projectName: c.subContractor.project?.name || null,
+    grossAmount: Number(c.grossAmount || c.amount || 0),
+    advanceDeduction: Number(c.advanceDeduction || 0),
+    retentionDeduction: Number(c.retentionDeduction || 0),
+    materialFuelDeduction: Number(c.materialFuelDeduction || 0),
+    otherDeductions: Number(c.otherDeductions || 0),
+    vatRate: Number(c.vatRate || 15.0),
+    vatAmount: Number(c.vatAmount || 0),
+    whtRate: Number(c.whtRate || 2.0),
+    whtAmount: Number(c.whtAmount || 0),
+    netPayable: Number(c.netPayable || 0),
+    status: c.status,
+    createdAt: c.createdAt.toISOString(),
+  }));
+
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       <PayablesClientView
@@ -278,6 +318,7 @@ export default async function AccountsPayablePage() {
         projects={payableProjects}
         purchaseOrders={payablePOs}
         equipmentPaymentCertificates={payableEPCs}
+        subcontractorPaymentCertificates={payableIPCs}
       />
     </div>
   );

@@ -10,6 +10,7 @@ import {
   X,
   Loader2,
   Building,
+  Building2,
   CreditCard,
   DollarSign,
   User,
@@ -25,6 +26,7 @@ import {
   createPaymentVoucher,
   updatePaymentVoucher,
   createPaymentVoucherFromThreeWayMatch,
+  createPaymentVoucherFromIPC,
   auditPaymentVoucher,
   approvePaymentVoucher,
   disbursePaymentVoucher,
@@ -120,16 +122,43 @@ export interface PayableEPCOption {
   status: string;
 }
 
+export interface PayableIPCOption {
+  id: string;
+  certificateNo: string;
+  description: string;
+  subContractorId: string;
+  subContractorName: string;
+  subContractorTrade: string;
+  subContractorTin?: string | null;
+  subContractorVat?: string | null;
+  projectId?: string | null;
+  projectName?: string | null;
+  grossAmount: number;
+  advanceDeduction: number;
+  retentionDeduction: number;
+  materialFuelDeduction: number;
+  otherDeductions: number;
+  vatRate: number;
+  vatAmount: number;
+  whtRate: number;
+  whtAmount: number;
+  netPayable: number;
+  status: string;
+  createdAt: string;
+}
+
 export function NewPaymentVoucherModal({
   suppliers,
   subcontractors,
   projects,
   equipmentPaymentCertificates = [],
+  subcontractorPaymentCertificates = [],
 }: {
   suppliers: PayableSupplierOption[];
   subcontractors: PayableSubcontractorOption[];
   projects: PayableProjectOption[];
   equipmentPaymentCertificates?: PayableEPCOption[];
+  subcontractorPaymentCertificates?: PayableIPCOption[];
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -140,6 +169,7 @@ export function NewPaymentVoucherModal({
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [selectedSubcontractorId, setSelectedSubcontractorId] = useState("");
   const [selectedEpcId, setSelectedEpcId] = useState("");
+  const [selectedIpcId, setSelectedIpcId] = useState("");
   const [payeeName, setPayeeName] = useState("");
   const [payeeNameAmharic, setPayeeNameAmharic] = useState("");
   const [payeeTin, setPayeeTin] = useState("");
@@ -180,6 +210,7 @@ export function NewPaymentVoucherModal({
   // Handle subcontractor select
   const handleSubcontractorChange = (subId: string) => {
     setSelectedSubcontractorId(subId);
+    setSelectedIpcId("");
     const sub = subcontractors.find((s) => s.id === subId);
     if (sub) {
       setPayeeName(sub.name);
@@ -187,6 +218,30 @@ export function NewPaymentVoucherModal({
       if (sub.projectId) setProjectId(sub.projectId);
       setCategory("SUBCONTRACT_WORK");
       setRetentionRate(5.0); // Default 5% FIDIC retention on subcontracts
+    }
+  };
+
+  // Handle subcontractor IPC select
+  const handleIpcChange = (ipcId: string) => {
+    setSelectedIpcId(ipcId);
+    const ipc = subcontractorPaymentCertificates.find((c) => c.id === ipcId);
+    if (ipc) {
+      setSelectedSubcontractorId(ipc.subContractorId);
+      setPayeeName(ipc.subContractorName);
+      setPayeeTin(ipc.subContractorTin || "");
+      setPayeeVatNo(ipc.subContractorVat || "");
+      if (ipc.projectId) setProjectId(ipc.projectId);
+      setCategory("SUBCONTRACT_WORK");
+      setDescription(
+        `Subcontractor IPC ${ipc.certificateNo} - ${ipc.subContractorName} (${ipc.subContractorTrade}) - ${ipc.description}`
+      );
+      setIpcNumber(ipc.certificateNo);
+      setInvoiceRef(ipc.certificateNo);
+      setGrossAmount(ipc.grossAmount);
+      setApplyVat(ipc.vatAmount > 0);
+      setAdvanceRecovery(ipc.advanceDeduction);
+      setRetentionRate(5.0); // FIDIC 5% retention
+      setOtherDeductions(ipc.materialFuelDeduction + ipc.otherDeductions);
     }
   };
 
@@ -252,7 +307,10 @@ export function NewPaymentVoucherModal({
     formData.append("checkOrReferenceNo", checkOrReferenceNo);
     if (projectId) formData.append("projectId", projectId);
     if (selectedSupplierId && payeeType === "SUPPLIER") formData.append("supplierId", selectedSupplierId);
-    if (selectedSubcontractorId && payeeType === "SUBCONTRACTOR") formData.append("subContractorId", selectedSubcontractorId);
+    if (selectedSubcontractorId && payeeType === "SUBCONTRACTOR") {
+      formData.append("subContractorId", selectedSubcontractorId);
+      if (selectedIpcId) formData.append("paymentCertificateId", selectedIpcId);
+    }
     if (selectedEpcId && payeeType === "EQUIPMENT_LESSOR") formData.append("equipmentPaymentCertificateId", selectedEpcId);
     formData.append("invoiceRef", invoiceRef);
     formData.append("poNumber", poNumber);
@@ -380,23 +438,53 @@ export function NewPaymentVoucherModal({
               )}
 
               {payeeType === "SUBCONTRACTOR" && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Select Subcontractor from Project Roster
-                  </label>
-                  <SearchableSelect
-                    options={subcontractors.map((s) => ({
-                      value: s.id,
-                      label: s.name,
-                      subLabel: `Trade: ${s.trade} • TIN: ${s.tinNumber || "N/A"}`,
-                      badge: s.trade || "Subcontractor",
-                      badgeColor: "purple",
-                    }))}
-                    value={selectedSubcontractorId}
-                    onChange={(val) => handleSubcontractorChange(val)}
-                    placeholder="-- Search or Choose Subcontractor --"
-                    allowCustom={false}
-                  />
+                <div className="space-y-3">
+                  {/* Option to link directly from certified Subcontractor IPC */}
+                  {subcontractorPaymentCertificates && subcontractorPaymentCertificates.length > 0 && (
+                    <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-800 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-blue-950 dark:text-blue-300 flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                          <span>Select Certified Subcontractor IPC (Form OF-060 / IPC-009)</span>
+                        </label>
+                        <span className="text-[10px] text-blue-700 dark:text-blue-300 font-semibold font-mono">
+                          {subcontractorPaymentCertificates.length} pending settlement
+                        </span>
+                      </div>
+                      <SearchableSelect
+                        options={subcontractorPaymentCertificates.map((ipc) => ({
+                          value: ipc.id,
+                          label: `${ipc.certificateNo} — ${ipc.subContractorName} (${ipc.subContractorTrade})`,
+                          subLabel: `Project: ${ipc.projectName || "General"} • Gross: ETB ${ipc.grossAmount.toLocaleString()} • Net: ETB ${ipc.netPayable.toLocaleString()} • Ret: 5%`,
+                          badge: ipc.certificateNo,
+                          badgeColor: "blue",
+                        }))}
+                        value={selectedIpcId}
+                        onChange={(val) => handleIpcChange(val)}
+                        placeholder="-- Choose Approved IPC to Auto-Populate FIDIC Metrics --"
+                        allowCustom={false}
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Select Subcontractor from Project Roster
+                    </label>
+                    <SearchableSelect
+                      options={subcontractors.map((s) => ({
+                        value: s.id,
+                        label: s.name,
+                        subLabel: `Trade: ${s.trade} • TIN: ${s.tinNumber || "N/A"}`,
+                        badge: s.trade || "Subcontractor",
+                        badgeColor: "purple",
+                      }))}
+                      value={selectedSubcontractorId}
+                      onChange={(val) => handleSubcontractorChange(val)}
+                      placeholder="-- Search or Choose Subcontractor --"
+                      allowCustom={false}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -2054,6 +2142,314 @@ export function EditPaymentVoucherModal({
             >
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>Save Changes</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Dedicated 1-Click Subcontractor IPC Settlement & Model PV-01 Voucher Generation Modal
+ */
+export function CreateIpcPaymentVoucherModal({
+  ipc,
+  isOpen,
+  onClose,
+  onSuccess,
+}: {
+  ipc: PayableIPCOption | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess?: (voucherNo: string) => void;
+}) {
+  const [bankName, setBankName] = useState("Commercial Bank of Ethiopia");
+  const [bankAccountNo, setBankAccountNo] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"BANK_TRANSFER" | "CHECK" | "CPO" | "CASH" | "TELEBIRR">("BANK_TRANSFER");
+  const [checkOrReferenceNo, setCheckOrReferenceNo] = useState("");
+  const [voucherDateEth, setVoucherDateEth] = useState("12/04/2016 ዓ.ም");
+  const [preparedBy, setPreparedBy] = useState("Senior Quantity Surveyor & AP Accountant");
+  const [remarks, setRemarks] = useState("");
+  const [autoApprove, setAutoApprove] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !ipc) return null;
+
+  const totalInvoice = ipc.grossAmount + ipc.vatAmount;
+  const totalDeductions =
+    ipc.advanceDeduction +
+    ipc.retentionDeduction +
+    ipc.materialFuelDeduction +
+    ipc.otherDeductions +
+    ipc.whtAmount;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const formData = new FormData();
+    formData.append("paymentCertificateId", ipc.id);
+    formData.append("bankName", bankName);
+    formData.append("bankAccountNo", bankAccountNo);
+    formData.append("paymentMethod", paymentMethod);
+    formData.append("checkOrReferenceNo", checkOrReferenceNo);
+    formData.append("voucherDateEth", voucherDateEth);
+    formData.append("preparedBy", preparedBy);
+    formData.append("remarks", remarks);
+    formData.append("autoApprove", autoApprove.toString());
+
+    const res = await createPaymentVoucherFromIPC(formData);
+    setLoading(false);
+
+    if (res.success) {
+      if (onSuccess && res.voucherNo) {
+        onSuccess(res.voucherNo);
+      }
+      onClose();
+    } else {
+      setError(res.message || "Failed to create payment voucher.");
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left animate-in fade-in duration-150"
+    >
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-6">
+        {/* Header */}
+        <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-800 bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 text-white">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-blue-600/30 border border-blue-400/40 rounded-xl text-blue-300">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-base text-white">Generate AP Payment Voucher (Model PV-01)</h3>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 font-bold border border-blue-400/30">
+                  {ipc.certificateNo}
+                </span>
+              </div>
+              <p className="text-xs text-blue-200/80">
+                የንዑስ ተቋራጭ የክፍያ ሰነድ ማመንጫ • Subcontractor FIDIC IPC Settlement Desk
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800/60 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5 text-xs text-slate-700 dark:text-slate-300">
+          {error && (
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-xl text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Subcontractor & Project Info Banner */}
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <span className="text-[10px] text-slate-400 block uppercase font-mono">Subcontractor</span>
+              <strong className="text-slate-900 dark:text-white text-xs truncate block">{ipc.subContractorName}</strong>
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">{ipc.subContractorTrade}</span>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-400 block uppercase font-mono">Project</span>
+              <strong className="text-slate-900 dark:text-white text-xs truncate block">{ipc.projectName || "General Site"}</strong>
+              <span className="text-[10px] text-slate-500 font-mono">TIN: {ipc.subContractorTin || "N/A"}</span>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-400 block uppercase font-mono">Gross Certified</span>
+              <strong className="text-slate-900 dark:text-white text-xs block font-mono">
+                ETB {ipc.grossAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </strong>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400">VAT: +{ipc.vatAmount.toLocaleString()}</span>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-400 block uppercase font-mono">Net Payable</span>
+              <strong className="text-emerald-600 dark:text-emerald-400 text-sm block font-mono font-black">
+                ETB {ipc.netPayable.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </strong>
+              <span className="text-[10px] text-slate-400">Total Due</span>
+            </div>
+          </div>
+
+          {/* FIDIC Statutory Deduction Waterfall */}
+          <div className="p-4 bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-xl border border-indigo-900/50 space-y-2">
+            <span className="text-[11px] font-bold text-indigo-300 block uppercase tracking-wider">
+              Statutory &amp; Contractual Financial Breakdown (FIDIC Cl. 14 / Procl. 979)
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center pt-1">
+              <div className="p-2 bg-slate-800/80 rounded-lg border border-slate-700/60">
+                <span className="text-[10px] text-slate-400 block">Advance Amortization</span>
+                <span className="font-mono font-bold text-rose-400 text-xs">
+                  - ETB {ipc.advanceDeduction.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div className="p-2 bg-slate-800/80 rounded-lg border border-slate-700/60">
+                <span className="text-[10px] text-slate-400 block">5% Retention Guarantee</span>
+                <span className="font-mono font-bold text-rose-400 text-xs">
+                  - ETB {ipc.retentionDeduction.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div className="p-2 bg-slate-800/80 rounded-lg border border-slate-700/60">
+                <span className="text-[10px] text-slate-400 block">Contra-Charges/Fuel</span>
+                <span className="font-mono font-bold text-rose-400 text-xs">
+                  - ETB {(ipc.materialFuelDeduction + ipc.otherDeductions).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div className="p-2 bg-slate-800/80 rounded-lg border border-slate-700/60">
+                <span className="text-[10px] text-slate-400 block">2% WHT (MoREV Art. 92)</span>
+                <span className="font-mono font-bold text-amber-400 text-xs">
+                  - ETB {ipc.whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Banking & Disbursement Options */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Disbursement Bank
+              </label>
+              <input
+                type="text"
+                value={bankName}
+                onChange={(e) => setBankName(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                placeholder="Commercial Bank of Ethiopia"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Bank Account / IBAN
+              </label>
+              <input
+                type="text"
+                value={bankAccountNo}
+                onChange={(e) => setBankAccountNo(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"
+                placeholder="10000XXXXXXXX"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Payment Method
+              </label>
+              <select
+                value={paymentMethod}
+                onChange={(e: any) => setPaymentMethod(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+              >
+                <option value="BANK_TRANSFER">Bank Transfer (CBE / Awash)</option>
+                <option value="CHECK">Commercial Bank Check</option>
+                <option value="CPO">Certified Payment Order (CPO)</option>
+                <option value="CASH">Direct Cash (Site Cashier)</option>
+                <option value="TELEBIRR">Telebirr Corporate Payment</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Check / Reference Number
+              </label>
+              <input
+                type="text"
+                value={checkOrReferenceNo}
+                onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"
+                placeholder="FT-2601099238 / CHK-0012"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Ethiopian Calendar Date
+              </label>
+              <input
+                type="text"
+                value={voucherDateEth}
+                onChange={(e) => setVoucherDateEth(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                placeholder="12/04/2016 ዓ.ም"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Prepared By Officer
+              </label>
+              <input
+                type="text"
+                value={preparedBy}
+                onChange={(e) => setPreparedBy(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Remarks &amp; Audit Notes
+            </label>
+            <textarea
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs resize-none"
+              rows={2}
+              placeholder="e.g. Cleared for payment per certified measurement sheet and resident engineer sign-off."
+            />
+          </div>
+
+          {/* Auto-Approve Option */}
+          <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <div>
+                <span className="font-bold text-xs text-emerald-900 dark:text-emerald-300 block">
+                  Auto-Approve Voucher for Disbursement
+                </span>
+                <span className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                  Sets initial status to APPROVED so it is immediately ready for General Ledger disbursement.
+                </span>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={autoApprove}
+              onChange={(e) => setAutoApprove(e.target.checked)}
+              className="w-4 h-4 text-emerald-600 rounded"
+            />
+          </div>
+
+          {/* Footer Buttons */}
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-6 py-2.5 font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl shadow-md transition-all cursor-pointer"
+            >
+              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Generate Model PV-01 Voucher</span>
             </button>
           </div>
         </form>

@@ -28,11 +28,13 @@ import {
   Layers,
   Truck,
   Edit3,
+  Building2,
 } from "lucide-react";
 import {
   NewPaymentVoucherModal,
   ThreeWayMatchVoucherModal,
   EditPaymentVoucherModal,
+  CreateIpcPaymentVoucherModal,
   AuditVoucherButton,
   ApproveVoucherButton,
   DisburseVoucherButton,
@@ -43,6 +45,7 @@ import {
   PayableProjectOption,
   PayablePOOption,
   PayableEPCOption,
+  PayableIPCOption,
 } from "./PayableModals";
 import {
   PaymentVoucherModal,
@@ -146,6 +149,7 @@ interface PayablesClientViewProps {
   projects: PayableProjectOption[];
   purchaseOrders?: PayablePOOption[];
   equipmentPaymentCertificates?: PayableEPCOption[];
+  subcontractorPaymentCertificates?: PayableIPCOption[];
 }
 
 export default function PayablesClientView({
@@ -155,13 +159,23 @@ export default function PayablesClientView({
   projects,
   purchaseOrders = [],
   equipmentPaymentCertificates = [],
+  subcontractorPaymentCertificates = [],
 }: PayablesClientViewProps) {
-  const [activeTab, setActiveTab] = useState<"vouchers" | "threeway" | "withholding" | "aging" | "legal">("vouchers");
+  const [activeTab, setActiveTab] = useState<
+    "vouchers" | "threeway" | "subcontractor" | "withholding" | "aging" | "legal"
+  >("vouchers");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [whtSearchQuery, setWhtSearchQuery] = useState("");
   const [whtStatusFilter, setWhtStatusFilter] = useState("ALL");
+
+  // Subcontractor IPC Settlement States
+  const [selectedIpcForModal, setSelectedIpcForModal] = useState<PayableIPCOption | null>(null);
+  const [isIpcVoucherModalOpen, setIsIpcVoucherModalOpen] = useState(false);
+  const [ipcSearchQuery, setIpcSearchQuery] = useState("");
+  const [ipcProjectFilter, setIpcProjectFilter] = useState("ALL");
+  const [ipcSuccessMessage, setIpcSuccessMessage] = useState<string | null>(null);
 
   // Certificate Modal States
   const [selectedVoucherForModal, setSelectedVoucherForModal] = useState<PaymentVoucherCertificateData | null>(null);
@@ -268,6 +282,31 @@ export default function PayablesClientView({
     };
   }, [vouchers, withholdingReceipts]);
 
+  // Filtered Subcontractor IPCs
+  const filteredIPCs = useMemo(() => {
+    return subcontractorPaymentCertificates.filter((ipc) => {
+      const query = ipcSearchQuery.toLowerCase();
+      const matchesSearch =
+        ipcSearchQuery === "" ||
+        ipc.certificateNo.toLowerCase().includes(query) ||
+        ipc.subContractorName.toLowerCase().includes(query) ||
+        ipc.subContractorTrade.toLowerCase().includes(query) ||
+        (ipc.projectName && ipc.projectName.toLowerCase().includes(query)) ||
+        (ipc.subContractorTin && ipc.subContractorTin.includes(query)) ||
+        ipc.description.toLowerCase().includes(query);
+      const matchesProject = ipcProjectFilter === "ALL" || ipc.projectId === ipcProjectFilter;
+      return matchesSearch && matchesProject;
+    });
+  }, [subcontractorPaymentCertificates, ipcSearchQuery, ipcProjectFilter]);
+
+  const ipcMetrics = useMemo(() => {
+    const totalGross = subcontractorPaymentCertificates.reduce((acc, c) => acc + c.grossAmount, 0);
+    const totalAdvance = subcontractorPaymentCertificates.reduce((acc, c) => acc + c.advanceDeduction, 0);
+    const totalRetention = subcontractorPaymentCertificates.reduce((acc, c) => acc + c.retentionDeduction, 0);
+    const totalNet = subcontractorPaymentCertificates.reduce((acc, c) => acc + c.netPayable, 0);
+    return { totalGross, totalAdvance, totalRetention, totalNet };
+  }, [subcontractorPaymentCertificates]);
+
   // Handlers for Opening Modals
   const handleOpenVoucherModal = (v: SerializedPaymentVoucher) => {
     setSelectedVoucherForModal(v);
@@ -338,6 +377,7 @@ export default function PayablesClientView({
             subcontractors={subcontractors}
             projects={projects}
             equipmentPaymentCertificates={equipmentPaymentCertificates}
+            subcontractorPaymentCertificates={subcontractorPaymentCertificates}
           />
         </div>
       </div>
@@ -502,6 +542,23 @@ export default function PayablesClientView({
           <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 font-mono">
             {purchaseOrders.length}
           </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("subcontractor")}
+          className={`pb-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === "subcontractor"
+              ? "border-blue-600 text-blue-700 dark:text-blue-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+          }`}
+        >
+          <Building2 className="w-4 h-4 text-blue-600" />
+          <span>Subcontractor IPCs</span>
+          {subcontractorPaymentCertificates.length > 0 && (
+            <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono font-bold">
+              {subcontractorPaymentCertificates.length}
+            </span>
+          )}
         </button>
 
         <button
@@ -1019,6 +1076,263 @@ export default function PayablesClientView({
         </div>
       )}
 
+      {/* TAB: SUBCONTRACTOR IPC SETTLEMENT & FIDIC AMORTIZATION DESK */}
+      {activeTab === "subcontractor" && (
+        <div className="space-y-4">
+          {ipcSuccessMessage && (
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 rounded-xl text-emerald-800 dark:text-emerald-200 flex items-center justify-between animate-in fade-in duration-200">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span className="font-semibold text-xs">{ipcSuccessMessage}</span>
+              </div>
+              <button
+                onClick={() => setIpcSuccessMessage(null)}
+                className="text-xs text-emerald-600 hover:text-emerald-800 font-bold"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Subcontractor IPC Banner */}
+          <div className="bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 text-white p-5 rounded-2xl shadow-sm border border-blue-800/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-blue-600/30 border border-blue-400/40 rounded-xl text-blue-300 shrink-0">
+                <Building2 className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-sm text-blue-200">
+                    Subcontractor Interim Payment Certificate (IPC) Settlement Desk
+                  </span>
+                  <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                    FIDIC Red Book Cl. 14 • Form Model OF-060 / IPC-009
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  የንዑስ ተቋራጮች ክፍያ ሰርተፊኬቶች ማወራረጃ • Automated conversion of certified IPCs into Model PV-01 payment vouchers with advance amortization, 5% retention, contra-charges, and MoREV 2% WHT.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <Link
+                href="/contracts/certificates"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                Certificates Registry (OF-060)
+              </Link>
+            </div>
+          </div>
+
+          {/* 4 IPC METRIC HERO CARDS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Unsettled IPCs
+                </span>
+                <span className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400">
+                  <Building2 className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-slate-900 dark:text-white mt-2 font-mono">
+                {subcontractorPaymentCertificates.length}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-1">Pending Model PV-01 Voucher</div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Certified Gross Work
+                </span>
+                <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
+                  <DollarSign className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-slate-900 dark:text-white mt-2 font-mono">
+                ETB {ipcMetrics.totalGross.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1">Before contractual deductions</div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Advance &amp; Retention
+                </span>
+                <span className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400">
+                  <TrendingDown className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-2 font-mono">
+                ETB {(ipcMetrics.totalAdvance + ipcMetrics.totalRetention).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <div className="text-[10px] text-slate-500 mt-1">
+                Adv: {ipcMetrics.totalAdvance.toLocaleString()} • Ret: {ipcMetrics.totalRetention.toLocaleString()}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Net Subcontract Payable
+                </span>
+                <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
+                  <CreditCard className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2 font-mono">
+                ETB {ipcMetrics.totalNet.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 font-bold">Total Net Due to Subcontractors</div>
+            </div>
+          </div>
+
+          {/* SEARCH & PROJECT FILTER BAR */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search by IPC number, subcontractor, trade, project..."
+                value={ipcSearchQuery}
+                onChange={(e) => setIpcSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                value={ipcProjectFilter}
+                onChange={(e) => setIpcProjectFilter(e.target.value)}
+                className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                <option value="ALL">All Projects ({projects.length})</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    [{p.code}] {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* IPC REGISTER TABLE */}
+          {filteredIPCs.length === 0 ? (
+            <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+              <Building2 className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto" />
+              <h4 className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                No Unsettled Subcontractor IPCs Found
+              </h4>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                All approved interim payment certificates have already been linked to official Model PV-01 payment vouchers, or no certificates match your current search filters.
+              </p>
+              <Link
+                href="/contracts/certificates"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors"
+              >
+                <span>View All Subcontract Certificates</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <tr>
+                      <th className="p-3">IPC Number</th>
+                      <th className="p-3">Subcontractor &amp; Trade</th>
+                      <th className="p-3">Project</th>
+                      <th className="p-3 text-right">Gross Certified</th>
+                      <th className="p-3 text-right">Advance Recovery</th>
+                      <th className="p-3 text-right">Retention (5%)</th>
+                      <th className="p-3 text-right">VAT &amp; WHT</th>
+                      <th className="p-3 text-right">Net Payable</th>
+                      <th className="p-3 text-center">Status</th>
+                      <th className="p-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-sans">
+                    {filteredIPCs.map((ipc) => (
+                      <tr key={ipc.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="p-3">
+                          <Link
+                            href={`/contracts/certificates/${ipc.id}`}
+                            className="font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-mono"
+                          >
+                            <span>{ipc.certificateNo}</span>
+                            <ArrowRight className="w-3 h-3 text-slate-400" />
+                          </Link>
+                          <span className="text-[10px] text-slate-400 block line-clamp-1 max-w-[140px]">
+                            {ipc.description}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-bold text-slate-900 dark:text-white block">
+                            {ipc.subContractorName}
+                          </span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold inline-block mt-0.5">
+                            {ipc.subContractorTrade}
+                          </span>
+                          <span className="text-[10px] text-slate-400 block font-mono">
+                            TIN: {ipc.subContractorTin || "N/A"}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-medium text-slate-800 dark:text-slate-200 block truncate max-w-[150px]">
+                            {ipc.projectName || "General Site"}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                          ETB {ipc.grossAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="p-3 text-right font-mono text-rose-600 dark:text-rose-400">
+                          {ipc.advanceDeduction > 0 ? `- ETB ${ipc.advanceDeduction.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "ETB 0.00"}
+                        </td>
+                        <td className="p-3 text-right font-mono text-rose-600 dark:text-rose-400">
+                          {ipc.retentionDeduction > 0 ? `- ETB ${ipc.retentionDeduction.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "ETB 0.00"}
+                        </td>
+                        <td className="p-3 text-right font-mono text-slate-600 dark:text-slate-400">
+                          <span className="block text-emerald-600 dark:text-emerald-400 font-semibold">
+                            +{ipc.vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} (15%)
+                          </span>
+                          <span className="block text-amber-600 dark:text-amber-400">
+                            -{ipc.whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} (2%)
+                          </span>
+                        </td>
+                        <td className="p-3 text-right font-mono font-black text-emerald-700 dark:text-emerald-400 text-sm">
+                          ETB {ipc.netPayable.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="p-3 text-center">
+                          <StatusBadge status={ipc.status} />
+                        </td>
+                        <td className="p-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedIpcForModal(ipc);
+                              setIsIpcVoucherModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>Generate PV-01</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB 2: WITHHOLDING TAX LEDGER (MODEL WHT-01) */}
       {activeTab === "withholding" && (
         <div className="space-y-4">
@@ -1343,6 +1657,20 @@ export default function PayablesClientView({
           onClose={() => setEditingVoucher(null)}
         />
       )}
+
+      {/* SUB-CONTRACTOR IPC TO MODEL PV-01 GENERATION MODAL */}
+      <CreateIpcPaymentVoucherModal
+        ipc={selectedIpcForModal}
+        isOpen={isIpcVoucherModalOpen}
+        onClose={() => {
+          setIsIpcVoucherModalOpen(false);
+          setSelectedIpcForModal(null);
+        }}
+        onSuccess={(voucherNo) => {
+          setIpcSuccessMessage(`Payment Voucher ${voucherNo} generated and linked to Subcontractor IPC successfully!`);
+          setTimeout(() => setIpcSuccessMessage(null), 6000);
+        }}
+      />
 
     </div>
   );

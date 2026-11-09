@@ -169,13 +169,21 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2.5">
-          {data.paymentVoucher && (
+          {data.paymentVoucher ? (
             <Link
               href="/finance/payables"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
             >
               <CreditCard className="w-3.5 h-3.5" />
               <span>AP Voucher: {data.paymentVoucher.voucherNo}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/finance/payables"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Generate AP Voucher (Model PV-01)</span>
             </Link>
           )}
 

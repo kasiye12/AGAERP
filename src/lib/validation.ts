@@ -358,6 +358,7 @@ export const CreatePaymentVoucherSchema = z.object({
   subContractorId: optionalString,
   purchaseOrderId: optionalString,
   equipmentPaymentCertificateId: optionalString,
+  paymentCertificateId: optionalString,
   invoiceRef: optionalString,
   poNumber: optionalString,
   ipcNumber: optionalString,
@@ -449,6 +450,19 @@ export const CreateThreeWayMatchVoucherSchema = z.object({
   preparedBy: optionalString.default("Finance Cost Controller"),
   remarks: optionalString,
   grossAmount: optionalNumberCoerce("Gross amount override"),
+});
+
+export const CreateSubcontractorIpcVoucherSchema = z.object({
+  paymentCertificateId: stringNonEmpty("Subcontractor Payment Certificate"),
+  invoiceRef: optionalString,
+  bankName: optionalString.default("Commercial Bank of Ethiopia"),
+  bankAccountNo: optionalString,
+  paymentMethod: z.enum(["BANK_TRANSFER", "CASH", "CHECK", "TELEBIRR", "CPO"]).default("BANK_TRANSFER"),
+  checkOrReferenceNo: optionalString,
+  voucherDateEth: optionalString.default("12/04/2016 ዓ.ም"),
+  preparedBy: optionalString.default("Senior Quantity Surveyor & AP Accountant"),
+  remarks: optionalString,
+  autoApprove: z.preprocess((val) => val === true || val === "true" || val === "on", z.boolean().default(false)),
 });
 
 export const CreateAccountSchema = z.object({
