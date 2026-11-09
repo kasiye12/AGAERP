@@ -22,6 +22,7 @@ import {
   CheckCheck,
   Send,
   FileCheck,
+  Edit,
 } from "lucide-react";
 import {
   computeEthiopianTax,
@@ -34,8 +35,12 @@ import {
   ETHIOPIAN_PAYROLL_YEARS,
 } from "@/lib/ethiopianCalendar";
 import { batchUpdatePayrollStatus, PayrollBatchStatus } from "@/app/hr/payroll/actions";
+import { EditPayrollRecordModal } from "@/app/hr/payroll/PayrollModals";
 
 export interface SheetPayrollRow {
+  id?: string;
+  employeeCode?: string;
+  department?: string;
   no: number;
   name: string;
   basicSalary: number;
@@ -285,6 +290,7 @@ export function StaffPayrollSheet({
   const [taxScale, setTaxScale] = useState<TaxScaleVersion>("CURRENT_2023");
   const [showTaxSchedule, setShowTaxSchedule] = useState(true);
   const [selectedDrilldown, setSelectedDrilldown] = useState<SheetPayrollRow | null>(null);
+  const [editingSampleRow, setEditingSampleRow] = useState<SheetPayrollRow | null>(null);
 
   // Filter States: Employment Classification, Project, Location
   const [selectedEmploymentType, setSelectedEmploymentType] = useState<string>(initialEmploymentType);
@@ -539,6 +545,52 @@ export function StaffPayrollSheet({
       const filtered = prev.filter((r) => r.no !== rowNo);
       return filtered.map((r, idx) => ({ ...r, no: idx + 1 }));
     });
+  };
+
+  const handleUpdateSampleRow = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingSampleRow) return;
+    const form = new FormData(e.currentTarget);
+    const basic = parseFloat(form.get("basicSalary") as string) || 0;
+    const trans = parseFloat(form.get("transportationAllowance") as string) || 0;
+    const ot = parseFloat(form.get("ot") as string) || 0;
+    const respo = parseFloat(form.get("respoAllowance") as string) || 0;
+    const workingDays = parseFloat(form.get("workingDays") as string) || 30;
+
+    const monthlyPay = Math.round(((basic / 30) * workingDays) * 100) / 100;
+    const taxableEarning = Math.round((monthlyPay + respo + ot + Math.max(0, trans - 2200)) * 100) / 100;
+    const grossSalary = Math.round((monthlyPay + trans + ot + respo) * 100) / 100;
+    const taxResult = computeEthiopianTax(taxableEarning, 0, 0, taxScale);
+    const incomeTax = taxResult.incomeTax;
+    const pensionEmp = Math.round(monthlyPay * 0.07 * 100) / 100;
+    const pensionCo = Math.round(monthlyPay * 0.11 * 100) / 100;
+    const loan = editingSampleRow.loan || 0;
+    const totalDeduction = Math.round((incomeTax + pensionEmp + loan) * 100) / 100;
+    const netPay = Math.round((grossSalary - totalDeduction) * 100) / 100;
+
+    setSampleRows((prev) =>
+      prev.map((r) =>
+        r.no === editingSampleRow.no
+          ? {
+              ...r,
+              basicSalary: basic,
+              workingDays,
+              monthlyPay,
+              transportationAllowance: trans,
+              ot,
+              respoAllowance: respo,
+              taxableEarning,
+              grossSalary,
+              incomeTax,
+              pensionEmployee7: pensionEmp,
+              pensionCompany11: pensionCo,
+              totalDeduction,
+              netPay,
+            }
+          : r
+      )
+    );
+    setEditingSampleRow(null);
   };
 
   const handleResetSample = () => {
@@ -1501,16 +1553,46 @@ export function StaffPayrollSheet({
                           </span>
                         </div>
                       </div>
-                      {dataSource === "enterprise_sample" && row.no > 3 && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRow(row.no)}
-                          className="no-print text-gray-400 hover:text-rose-600 p-0.5 rounded cursor-pointer"
-                          title="Delete added row"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
+                      <div className="no-print flex items-center gap-1 shrink-0">
+                        {row.id ? (
+                          <EditPayrollRecordModal
+                            record={{
+                              id: row.id,
+                              employeeName: row.name,
+                              employeeCode: row.employeeCode || `EMP-${row.no}`,
+                              department: row.department || "Site Operations",
+                              basicSalary: row.basicSalary,
+                              allowances:
+                                (row.transportationAllowance || 0) +
+                                (row.ot || 0) +
+                                (row.respoAllowance || 0),
+                              taxAmount: row.incomeTax,
+                              deductions: row.pensionEmployee7,
+                              netPay: row.netPay,
+                              loanDeduction: row.loan || 0,
+                            }}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setEditingSampleRow(row)}
+                            className="p-1 rounded text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            title="Add / Edit Additional Payment for this Staff"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {dataSource === "enterprise_sample" && row.no > 3 && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRow(row.no)}
+                            className="text-gray-400 hover:text-rose-600 p-0.5 rounded cursor-pointer"
+                            title="Delete added row"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </td>
                   <td className="border border-black px-1.5 py-1 text-right font-mono">
@@ -2157,6 +2239,120 @@ export function StaffPayrollSheet({
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
                 >
                   Add to Payroll Sheet
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {editingSampleRow && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in no-print">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-800">
+              <div>
+                <h3 className="font-bold text-base text-gray-900 dark:text-white">
+                  Edit Additional Payments: {editingSampleRow.name}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  {editingSampleRow.position || "Staff"} • Row #{editingSampleRow.no}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingSampleRow(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateSampleRow} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Basic Monthly Salary (ETB)
+                </label>
+                <input
+                  type="number"
+                  name="basicSalary"
+                  defaultValue={editingSampleRow.basicSalary}
+                  step="0.01"
+                  required
+                  className="w-full px-3 py-1.5 font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Working Days (የሥራ ቀናት)
+                </label>
+                <input
+                  type="number"
+                  name="workingDays"
+                  defaultValue={editingSampleRow.workingDays}
+                  step="0.5"
+                  required
+                  className="w-full px-3 py-1.5 font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <span className="font-semibold text-gray-700 dark:text-gray-300">
+                    🚚 Transportation Allowance (ETB)
+                  </span>
+                  <span className="text-[10px] text-emerald-600 font-bold">
+                    Exempt ≤ 2,200 ETB
+                  </span>
+                </div>
+                <input
+                  type="number"
+                  name="transportationAllowance"
+                  defaultValue={editingSampleRow.transportationAllowance}
+                  step="0.01"
+                  className="w-full px-3 py-1.5 font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  ⏱️ Overtime Pay (OT) (ETB)
+                </label>
+                <input
+                  type="number"
+                  name="ot"
+                  defaultValue={editingSampleRow.ot}
+                  step="0.01"
+                  className="w-full px-3 py-1.5 font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  🏗️ Responsibility / Site Allowance (ETB)
+                </label>
+                <input
+                  type="number"
+                  name="respoAllowance"
+                  defaultValue={editingSampleRow.respoAllowance}
+                  step="0.01"
+                  className="w-full px-3 py-1.5 font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-gray-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingSampleRow(null)}
+                  className="px-3.5 py-1.5 rounded-xl border border-gray-300 dark:border-slate-700 hover:bg-gray-100 text-gray-700 dark:text-gray-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                >
+                  Save & Update Sheet
                 </button>
               </div>
             </form>

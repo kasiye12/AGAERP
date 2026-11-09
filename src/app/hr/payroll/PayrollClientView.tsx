@@ -168,6 +168,9 @@ export default function PayrollClientView({
       const net = p.netPay;
 
       return {
+        id: p.id,
+        employeeCode: p.employeeCode,
+        department: p.department,
         no: idx + 1,
         name: p.employeeName,
         basicSalary: basic,
@@ -1101,6 +1104,7 @@ export default function PayrollClientView({
                                 taxAmount: pr.taxAmount,
                                 deductions: pr.employeePension,
                                 netPay: pr.netPay,
+                                loanDeduction: pr.loanDeduction || 0,
                               }}
                             />
 

@@ -28,6 +28,8 @@ import {
   User,
   Landmark,
   Coins,
+  Plus,
+  Info,
 } from "lucide-react";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
@@ -189,6 +191,8 @@ export function GeneratePayrollModal({
 
 export function EditPayrollRecordModal({
   record,
+  triggerClassName,
+  triggerLabel,
 }: {
   record: {
     id: string;
@@ -200,19 +204,42 @@ export function EditPayrollRecordModal({
     taxAmount: number;
     deductions: number;
     netPay: number;
+    loanDeduction?: number;
   };
+  triggerClassName?: string;
+  triggerLabel?: React.ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [basicSalary, setBasicSalary] = useState(record.basicSalary);
-  const [allowances, setAllowances] = useState(record.allowances);
+
+  // Additional Payment Itemized Breakdown States
+  const [entryMode, setEntryMode] = useState<"itemized" | "lumpSum">("itemized");
+  const [transportAllowance, setTransportAllowance] = useState(Math.min(record.allowances, 2200));
+  const [overtimePay, setOvertimePay] = useState(0);
+  const [siteRespoAllowance, setSiteRespoAllowance] = useState(Math.max(0, record.allowances - 2200));
+  const [bonusOther, setBonusOther] = useState(0);
+  const [lumpSumAllowance, setLumpSumAllowance] = useState(record.allowances);
+
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
-  // Client preview calculation
-  const previewEmpPension = Math.round(basicSalary * 0.07 * 100) / 100;
-  const taxableAllowance = Math.max(0, allowances - 2200);
+  // Effective Total Additional Payments
+  const totalAllowances =
+    entryMode === "itemized"
+      ? Math.round((transportAllowance + overtimePay + siteRespoAllowance + bonusOther) * 100) / 100
+      : lumpSumAllowance;
+
+  // Ethiopian Tax & Pension statutory preview calculation
+  // Transport allowance up to 2,200 ETB is statutory tax-exempt per MoUI / MoREV directives
+  const taxableAllowance =
+    entryMode === "itemized"
+      ? Math.max(0, transportAllowance - 2200) + overtimePay + siteRespoAllowance + bonusOther
+      : Math.max(0, lumpSumAllowance - 2200);
+
   const taxableGross = basicSalary + taxableAllowance;
+  const grossSalary = basicSalary + totalAllowances;
+
   let previewTax = 0;
   if (taxableGross <= 600) previewTax = 0;
   else if (taxableGross <= 1650) previewTax = taxableGross * 0.10 - 60;
@@ -223,12 +250,18 @@ export function EditPayrollRecordModal({
   else previewTax = taxableGross * 0.35 - 1500;
   previewTax = Math.max(0, Math.round(previewTax * 100) / 100);
 
-  const previewNet = Math.round((basicSalary + allowances - previewTax - previewEmpPension) * 100) / 100;
+  const previewEmpPension = Math.round(basicSalary * 0.07 * 100) / 100;
+  const previewEmployerPension = Math.round(basicSalary * 0.11 * 100) / 100;
+  const previewLoan = record.loanDeduction || 0;
+  const previewTotalDeductions = Math.round((previewTax + previewEmpPension + previewLoan) * 100) / 100;
+  const previewNet = Math.round((grossSalary - previewTotalDeductions) * 100) / 100;
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
-    const formData = new FormData(e.currentTarget);
+    const formData = new FormData();
+    formData.append("basicSalary", String(basicSalary));
+    formData.append("allowances", String(totalAllowances));
 
     startTransition(async () => {
       const res = await updatePayrollRecord(record.id, formData);
@@ -244,28 +277,38 @@ export function EditPayrollRecordModal({
   return (
     <>
       <button
+        type="button"
         onClick={() => setIsOpen(true)}
-        className="p-1.5 text-gray-400 hover:text-blue-600 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-        title="Edit Salary & Allowances"
+        className={
+          triggerClassName ||
+          "p-1.5 text-gray-400 hover:text-blue-600 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        }
+        title="Add or Edit Additional Payment & Compensation for this Employee"
       >
-        <Edit className="w-3.5 h-3.5" />
+        {triggerLabel || <Edit className="w-3.5 h-3.5" />}
       </button>
 
       {isOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150">
-            <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
-              <div>
-                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                  Edit Compensation: {record.employeeName}
-                </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {record.employeeCode} • {record.department}
-                </p>
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3.5 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-blue-50 dark:bg-blue-950 text-blue-600 rounded-xl">
+                  <Coins className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                    Add / Edit Additional Payment: {record.employeeName}
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <span className="font-mono font-semibold">{record.employeeCode}</span> • {record.department}
+                  </p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -278,53 +321,204 @@ export function EditPayrollRecordModal({
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              {/* Basic Salary */}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                   Basic Monthly Salary (ETB) *
                 </label>
                 <input
                   type="number"
-                  name="basicSalary"
                   required
                   step="0.01"
+                  min="0"
                   value={basicSalary}
                   onChange={(e) => setBasicSalary(parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                  Allowances (Transport, Site, Overtime) (ETB)
-                </label>
-                <input
-                  type="number"
-                  name="allowances"
-                  required
-                  step="0.01"
-                  value={allowances}
-                  onChange={(e) => setAllowances(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                />
+              {/* Mode Toggle */}
+              <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wider">
+                    Additional Payments & Allowances
+                  </label>
+                  <div className="flex bg-gray-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setEntryMode("itemized")}
+                      className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                        entryMode === "itemized"
+                          ? "bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-xs"
+                          : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                      }`}
+                    >
+                      Itemized Breakdown
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEntryMode("lumpSum")}
+                      className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                        entryMode === "lumpSum"
+                          ? "bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-xs"
+                          : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                      }`}
+                    >
+                      Lump Sum Total
+                    </button>
+                  </div>
+                </div>
+
+                {entryMode === "itemized" ? (
+                  <div className="space-y-3 bg-gray-50/70 dark:bg-slate-800/40 p-3.5 rounded-xl border border-gray-200 dark:border-slate-800 text-xs">
+                    {/* Transportation Allowance */}
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold text-gray-700 dark:text-gray-300">
+                          🚚 Transportation Allowance (ETB)
+                        </span>
+                        <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 dark:bg-emerald-950 px-1.5 py-0.5 rounded">
+                          Tax-Free up to 2,200 ETB
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={transportAllowance}
+                        onChange={(e) => setTransportAllowance(parseFloat(e.target.value) || 0)}
+                        className="w-full px-3 py-1.5 font-mono text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                        placeholder="2200.00"
+                      />
+                    </div>
+
+                    {/* Overtime Pay */}
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold text-gray-700 dark:text-gray-300">
+                          ⏱️ Overtime Pay (OT) (ETB)
+                        </span>
+                        <span className="text-[10px] text-gray-500">
+                          Labour Procl. No. 1156/2019
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={overtimePay}
+                        onChange={(e) => setOvertimePay(parseFloat(e.target.value) || 0)}
+                        className="w-full px-3 py-1.5 font-mono text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                        placeholder="0.00"
+                      />
+                    </div>
+
+                    {/* Site / Hardship / Responsibility Allowance */}
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold text-gray-700 dark:text-gray-300">
+                          🏗️ Site Hardship / Responsibility Allowance (ETB)
+                        </span>
+                        <span className="text-[10px] text-gray-500">Taxable</span>
+                      </div>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={siteRespoAllowance}
+                        onChange={(e) => setSiteRespoAllowance(parseFloat(e.target.value) || 0)}
+                        className="w-full px-3 py-1.5 font-mono text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                        placeholder="0.00"
+                      />
+                    </div>
+
+                    {/* Project Bonus / Other Additional Pay */}
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="font-semibold text-gray-700 dark:text-gray-300">
+                          🎁 Project Performance Bonus / Other Additional Pay (ETB)
+                        </span>
+                        <span className="text-[10px] text-gray-500">Taxable</span>
+                      </div>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={bonusOther}
+                        onChange={(e) => setBonusOther(parseFloat(e.target.value) || 0)}
+                        className="w-full px-3 py-1.5 font-mono text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                        placeholder="0.00"
+                      />
+                    </div>
+
+                    {/* Subtotal of itemized */}
+                    <div className="pt-2 border-t border-gray-200 dark:border-slate-700 flex justify-between font-bold text-gray-900 dark:text-white">
+                      <span>Total Additional Payment:</span>
+                      <span className="font-mono text-blue-600">{totalAllowances.toFixed(2)} ETB</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      type="number"
+                      required
+                      step="0.01"
+                      min="0"
+                      value={lumpSumAllowance}
+                      onChange={(e) => setLumpSumAllowance(parseFloat(e.target.value) || 0)}
+                      className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                      placeholder="Total allowances in ETB"
+                    />
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Direct total of all transport, site allowances, overtime, and bonuses combined.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Dynamic Recalculation Preview */}
-              <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700 space-y-1.5 text-xs">
-                <span className="font-bold text-gray-700 dark:text-gray-300 block text-[10px] uppercase">
-                  Recalculated Statutory Preview
-                </span>
-                <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                  <span>Income Tax (Procl. 979):</span>
-                  <span className="font-mono text-rose-600 font-semibold">{previewTax.toFixed(2)} ETB</span>
+              <div className="p-3.5 bg-blue-50/40 dark:bg-slate-800/60 rounded-xl border border-blue-200/70 dark:border-slate-700 space-y-2 text-xs">
+                <div className="flex items-center justify-between pb-1.5 border-b border-blue-100 dark:border-slate-700">
+                  <span className="font-bold text-gray-800 dark:text-gray-200 text-[10px] uppercase tracking-wider flex items-center gap-1.5">
+                    <Scale className="w-3.5 h-3.5 text-blue-600" />
+                    Automatic Statutory Recalculation (Ethiopia)
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold text-gray-500">
+                    Gross: {grossSalary.toFixed(2)} ETB
+                  </span>
                 </div>
-                <div className="flex justify-between text-gray-600 dark:text-gray-400">
-                  <span>Pension (7% POEPA):</span>
-                  <span className="font-mono text-amber-600 font-semibold">{previewEmpPension.toFixed(2)} ETB</span>
+
+                <div className="grid grid-cols-2 gap-2 text-gray-600 dark:text-gray-400">
+                  <div className="flex justify-between">
+                    <span>Taxable Base:</span>
+                    <span className="font-mono font-medium text-gray-900 dark:text-white">{taxableGross.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Income Tax (Procl. 979):</span>
+                    <span className="font-mono text-rose-600 font-bold">-{previewTax.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Pension (7% POEPA):</span>
+                    <span className="font-mono text-amber-600 font-bold">-{previewEmpPension.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Employer Pension (11%):</span>
+                    <span className="font-mono text-blue-600 font-medium">+{previewEmployerPension.toFixed(2)}</span>
+                  </div>
+                  {previewLoan > 0 && (
+                    <div className="flex justify-between col-span-2 text-purple-700 dark:text-purple-300">
+                      <span>Active Loan Repayment:</span>
+                      <span className="font-mono font-bold">-{previewLoan.toFixed(2)} ETB</span>
+                    </div>
+                  )}
                 </div>
-                <div className="flex justify-between pt-1 border-t border-gray-200 dark:border-slate-700 font-bold text-gray-900 dark:text-white">
-                  <span>Projected Net Pay:</span>
-                  <span className="font-mono text-emerald-600">{previewNet.toFixed(2)} ETB</span>
+
+                <div className="flex justify-between items-center pt-2 border-t border-blue-200/60 dark:border-slate-700 font-black text-sm">
+                  <span className="text-gray-900 dark:text-white">Projected Net Take-Home Pay:</span>
+                  <span className="font-mono text-emerald-600 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                    {previewNet.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+                  </span>
                 </div>
               </div>
 
@@ -332,16 +526,16 @@ export function EditPayrollRecordModal({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg"
+                  className="px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                  className="px-5 py-2 text-xs font-bold rounded-xl text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
-                  {isPending ? "Updating..." : "Save Record"}
+                  {isPending ? "Recalculating..." : "Save & Update Salary Sheet"}
                 </button>
               </div>
             </form>

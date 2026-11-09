@@ -236,19 +236,22 @@ export async function updatePayrollRecord(
 
     const { basicSalary, allowances } = validation.data;
 
+    const loanDeduction = Number(existingRecord.loanDeduction) || 0;
     const employeePension = Math.round(basicSalary * 0.07 * 100) / 100;
     const taxableAllowance = Math.max(0, allowances - 2200);
     const taxableGross = basicSalary + taxableAllowance;
     const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
-    const netPay = Math.round((basicSalary + allowances - tax - employeePension) * 100) / 100;
+    const totalDeductions = Math.round((employeePension + loanDeduction) * 100) / 100;
+    const netPay = Math.round((basicSalary + allowances - tax - totalDeductions) * 100) / 100;
 
     const updated = await prisma.payrollRecord.update({
       where: { id },
       data: {
         basicSalary,
         allowances,
-        deductions: employeePension,
+        deductions: totalDeductions,
         taxAmount: tax,
+        loanDeduction,
         netPay,
       },
     });
@@ -262,7 +265,8 @@ export async function updatePayrollRecord(
           basicSalary,
           allowances,
           taxAmount: tax,
-          deductions: employeePension,
+          deductions: totalDeductions,
+          loanDeduction,
           netPay,
         },
       },
