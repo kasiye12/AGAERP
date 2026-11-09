@@ -55,7 +55,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
     ? { id: { in: accessibleProjectIds } }
     : undefined;
 
-  const [payrolls, employees, projects, workLocations, existingVoucher] = await Promise.all([
+  const [payrolls, employees, projects, workLocations, existingVoucher, pendingTimesheets] = await Promise.all([
     prisma.payrollRecord.findMany({
       where: payrollWhere,
       include: {
@@ -102,6 +102,21 @@ export default async function PayrollPage(props: PayrollPageProps) {
         transactionDate: true,
       },
     }),
+    prisma.timeSheet.findMany({
+      where: {
+        month: currentMonth,
+        year: currentYear,
+        status: "APPROVED",
+        syncedToPayroll: false,
+      },
+      select: {
+        id: true,
+        timesheetNo: true,
+        employeeId: true,
+        grossOtPay: true,
+        totalOtHours: true,
+      },
+    }),
   ]);
 
   const departments = Array.from(new Set(employees.map((e) => e.department))).sort();
@@ -117,6 +132,30 @@ export default async function PayrollPage(props: PayrollPageProps) {
       ...employees.map((e) => e.location).filter(Boolean) as string[],
     ])
   ).sort();
+
+  const pendingTimesheetsCount = pendingTimesheets.length;
+  const pendingTimesheetsTotalOt = pendingTimesheets.reduce(
+    (sum, ts) => sum + Number(ts.grossOtPay || 0),
+    0
+  );
+
+  const timesheetOtByEmployeeId: Record<
+    string,
+    {
+      timesheetId: string;
+      timesheetNo: string;
+      grossOtPay: number;
+      totalOtHours: number;
+    }
+  > = {};
+  for (const ts of pendingTimesheets) {
+    timesheetOtByEmployeeId[ts.employeeId] = {
+      timesheetId: ts.id,
+      timesheetNo: ts.timesheetNo,
+      grossOtPay: Number(ts.grossOtPay) || 0,
+      totalOtHours: Number(ts.totalOtHours) || 0,
+    };
+  }
 
   const serialized: SerializedPayrollRecord[] = payrolls.map((pr) => {
     const basic = Number(pr.basicSalary);
@@ -154,6 +193,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
       location: pr.employee.location || "Head Office - Addis Ababa",
       projectId: pr.employee.projectId,
       projectName: pr.employee.project?.name || null,
+      pendingTimesheet: timesheetOtByEmployeeId[pr.employeeId] || null,
     };
   });
 
@@ -169,6 +209,8 @@ export default async function PayrollPage(props: PayrollPageProps) {
         isPostedToGL={!!existingVoucher}
         postedVoucherRef={existingVoucher?.reference || null}
         postedVoucherDate={existingVoucher?.transactionDate ? existingVoucher.transactionDate.toISOString() : null}
+        pendingTimesheetsCount={pendingTimesheetsCount}
+        pendingTimesheetsTotalOt={pendingTimesheetsTotalOt}
       />
     </div>
   );

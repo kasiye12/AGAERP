@@ -865,3 +865,228 @@ export async function postPayrollToGeneralLedger(
     };
   }
 }
+
+/**
+ * Sync Approved Site Overtime from TimeSheets (Model TS-01) into Monthly Payroll
+ * Automatically computes Labour Proclamation No. 1156/2019 statutory overtime
+ */
+export async function syncApprovedTimesheetsToPayroll(
+  month: number,
+  year: number
+): Promise<{ success: boolean; message: string; count: number; totalOt: number }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message, count: 0, totalOt: 0 };
+    }
+
+    const approvedTimesheets = await prisma.timeSheet.findMany({
+      where: {
+        month,
+        year,
+        status: "APPROVED",
+        syncedToPayroll: false,
+      },
+      include: {
+        employee: true,
+      },
+    });
+
+    if (approvedTimesheets.length === 0) {
+      return {
+        success: false,
+        message: `No pending approved timesheets found for Period ${getEthiopianPayrollMonthName(month)} ${year} ዓ.ም.`,
+        count: 0,
+        totalOt: 0,
+      };
+    }
+
+    let syncedCount = 0;
+    let totalOtSum = 0;
+
+    for (const ts of approvedTimesheets) {
+      const otAmount = Number(ts.grossOtPay) || 0;
+      totalOtSum += otAmount;
+
+      const existingPayroll = await prisma.payrollRecord.findUnique({
+        where: {
+          employeeId_month_year: {
+            employeeId: ts.employeeId,
+            month,
+            year,
+          },
+        },
+      });
+
+      const basicSalary = Number(ts.employee.basicSalary) || 0;
+      const currentAllowance = existingPayroll ? Number(existingPayroll.allowances) : 0;
+      const newAllowance = Math.round((currentAllowance + otAmount) * 100) / 100;
+
+      const loanDeduction = existingPayroll ? Number(existingPayroll.loanDeduction || 0) : 0;
+      const employeePension = Math.round(basicSalary * 0.07 * 100) / 100;
+      const taxableAllowance = Math.max(0, newAllowance - 2200);
+      const taxableGross = basicSalary + taxableAllowance;
+      const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
+      const totalDeductions = Math.round((employeePension + loanDeduction) * 100) / 100;
+      const netPay = Math.round((basicSalary + newAllowance - tax - totalDeductions) * 100) / 100;
+
+      if (existingPayroll) {
+        await prisma.payrollRecord.update({
+          where: { id: existingPayroll.id },
+          data: {
+            allowances: newAllowance,
+            deductions: totalDeductions,
+            taxAmount: tax,
+            netPay,
+          },
+        });
+      } else {
+        await prisma.payrollRecord.create({
+          data: {
+            employeeId: ts.employeeId,
+            month,
+            year,
+            basicSalary,
+            allowances: newAllowance,
+            deductions: totalDeductions,
+            taxAmount: tax,
+            loanDeduction: 0,
+            netPay,
+            status: "DRAFT",
+          },
+        });
+      }
+
+      await prisma.timeSheet.update({
+        where: { id: ts.id },
+        data: { syncedToPayroll: true },
+      });
+
+      syncedCount++;
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "SYNC_PERIOD_TIMESHEETS",
+        entity: "PayrollRecord",
+        entityId: `${month}-${year}`,
+        changes: {
+          month,
+          year,
+          syncedTimesheets: syncedCount,
+          totalOtTransferred: totalOtSum,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    safeRevalidate("/hr/timesheet");
+
+    return {
+      success: true,
+      message: `Successfully synchronized ${syncedCount} approved site timesheets (${totalOtSum.toLocaleString()} ETB overtime) into Period ${getEthiopianPayrollMonthName(month)} ${year} ዓ.ም salary sheet!`,
+      count: syncedCount,
+      totalOt: totalOtSum,
+    };
+  } catch (error: any) {
+    console.error("Error syncing timesheets to payroll:", error);
+    return {
+      success: false,
+      message: error?.message || "Failed to sync timesheets to payroll.",
+      count: 0,
+      totalOt: 0,
+    };
+  }
+}
+
+/**
+ * Apply Bulk Additional Payments / Allowances across multiple selected employees
+ */
+export async function applyBulkAdditionalPayment(
+  payrollRecordIds: string[],
+  category: "TRANSPORT" | "OVERTIME" | "SITE_ALLOWANCE" | "BONUS" | "LUMP_SUM",
+  calculationType: "FIXED" | "PERCENTAGE",
+  amount: number
+): Promise<{ success: boolean; message: string; updatedCount: number }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message, updatedCount: 0 };
+    }
+
+    if (!payrollRecordIds || payrollRecordIds.length === 0) {
+      return { success: false, message: "No employee payroll records selected.", updatedCount: 0 };
+    }
+
+    if (amount <= 0) {
+      return { success: false, message: "Additional payment amount must be greater than zero.", updatedCount: 0 };
+    }
+
+    const records = await prisma.payrollRecord.findMany({
+      where: { id: { in: payrollRecordIds } },
+      include: { employee: true },
+    });
+
+    let updatedCount = 0;
+
+    for (const rec of records) {
+      const basic = Number(rec.basicSalary) || 0;
+      const currentAllowances = Number(rec.allowances) || 0;
+
+      const delta =
+        calculationType === "PERCENTAGE"
+          ? Math.round(((basic * amount) / 100) * 100) / 100
+          : Math.round(amount * 100) / 100;
+
+      const newAllowances = Math.round((currentAllowances + delta) * 100) / 100;
+      const loanDeduction = Number(rec.loanDeduction || 0);
+      const employeePension = Math.round(basic * 0.07 * 100) / 100;
+      const taxableAllowance = Math.max(0, newAllowances - 2200);
+      const taxableGross = basic + taxableAllowance;
+      const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
+      const totalDeductions = Math.round((employeePension + loanDeduction) * 100) / 100;
+      const netPay = Math.round((basic + newAllowances - tax - totalDeductions) * 100) / 100;
+
+      await prisma.payrollRecord.update({
+        where: { id: rec.id },
+        data: {
+          allowances: newAllowances,
+          deductions: totalDeductions,
+          taxAmount: tax,
+          netPay,
+        },
+      });
+
+      updatedCount++;
+    }
+
+    await prisma.auditLog.create({
+      data: {
+        action: "APPLY_BULK_ADDITIONAL_PAYMENT",
+        entity: "PayrollRecord",
+        entityId: `bulk-${updatedCount}`,
+        changes: {
+          category,
+          calculationType,
+          value: amount,
+          affectedRecordsCount: updatedCount,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+
+    return {
+      success: true,
+      message: `Successfully applied additional payment (${amount.toLocaleString()}${calculationType === "PERCENTAGE" ? "%" : " ETB"}) to ${updatedCount} employees on the salary sheet!`,
+      updatedCount,
+    };
+  } catch (error: any) {
+    console.error("Error applying bulk additional payment:", error);
+    return {
+      success: false,
+      message: error?.message || "Failed to apply bulk additional payment.",
+      updatedCount: 0,
+    };
+  }
+}

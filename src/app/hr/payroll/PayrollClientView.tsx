@@ -39,6 +39,8 @@ import {
   BatchRevertModal,
   ViewPayrollRecordModal,
   DeletePayrollRecordButton,
+  SyncApprovedTimesheetsButton,
+  BulkAdditionalPaymentModal,
 } from "./PayrollModals";
 import { updatePayrollStatus, PayrollBatchStatus, postPayrollToGeneralLedger } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
@@ -73,6 +75,12 @@ export interface SerializedPayrollRecord {
   location?: string | null;
   projectId?: string | null;
   projectName?: string | null;
+  pendingTimesheet?: {
+    timesheetId: string;
+    timesheetNo: string;
+    grossOtPay: number;
+    totalOtHours: number;
+  } | null;
 }
 
 interface PayrollClientViewProps {
@@ -85,6 +93,8 @@ interface PayrollClientViewProps {
   isPostedToGL?: boolean;
   postedVoucherRef?: string | null;
   postedVoucherDate?: string | null;
+  pendingTimesheetsCount?: number;
+  pendingTimesheetsTotalOt?: number;
 }
 
 export default function PayrollClientView({
@@ -97,6 +107,8 @@ export default function PayrollClientView({
   isPostedToGL = false,
   postedVoucherRef = null,
   postedVoucherDate = null,
+  pendingTimesheetsCount = 0,
+  pendingTimesheetsTotalOt = 0,
 }: PayrollClientViewProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"register" | "sheet" | "bank" | "statutory" | "gl">("register");
@@ -495,6 +507,23 @@ export default function PayrollClientView({
           </div>
 
           <GeneratePayrollModal currentMonth={month} currentYear={year} />
+
+          <BulkAdditionalPaymentModal
+            month={month}
+            year={year}
+            payrolls={payrolls}
+            projects={projects}
+            departments={departments}
+          />
+
+          {pendingTimesheetsCount > 0 && (
+            <SyncApprovedTimesheetsButton
+              month={month}
+              year={year}
+              pendingCount={pendingTimesheetsCount}
+              pendingOt={pendingTimesheetsTotalOt}
+            />
+          )}
 
           {totals.batchStatus === "DRAFT" && totals.draftCount > 0 && (
             <BatchCheckModal month={month} year={year} count={totals.draftCount} />
@@ -1105,6 +1134,7 @@ export default function PayrollClientView({
                                 deductions: pr.employeePension,
                                 netPay: pr.netPay,
                                 loanDeduction: pr.loanDeduction || 0,
+                                pendingTimesheet: pr.pendingTimesheet,
                               }}
                             />
 

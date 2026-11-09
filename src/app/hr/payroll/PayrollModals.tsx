@@ -7,6 +7,8 @@ import {
   updatePayrollRecord,
   batchUpdatePayrollStatus,
   deletePayrollRecord,
+  syncApprovedTimesheetsToPayroll,
+  applyBulkAdditionalPayment,
 } from "./actions";
 import {
   Calculator,
@@ -30,6 +32,10 @@ import {
   Coins,
   Plus,
   Info,
+  Clock,
+  CheckSquare,
+  Square,
+  Users,
 } from "lucide-react";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
@@ -205,6 +211,12 @@ export function EditPayrollRecordModal({
     deductions: number;
     netPay: number;
     loanDeduction?: number;
+    pendingTimesheet?: {
+      timesheetId: string;
+      timesheetNo: string;
+      grossOtPay: number;
+      totalOtHours: number;
+    } | null;
   };
   triggerClassName?: string;
   triggerLabel?: React.ReactNode;
@@ -393,6 +405,28 @@ export function EditPayrollRecordModal({
                       />
                     </div>
 
+                    {/* Pending Approved Site Timesheet Auto-Fill Suggestion */}
+                    {record.pendingTimesheet && record.pendingTimesheet.grossOtPay > 0 && (
+                      <div className="p-2.5 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center justify-between text-xs text-blue-900 dark:text-blue-200">
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="w-4 h-4 text-blue-600 shrink-0" />
+                          <div>
+                            <span className="font-bold">Approved Site Timesheet ({record.pendingTimesheet.timesheetNo}):</span>
+                            <span className="block text-[10px] text-blue-700 dark:text-blue-300">
+                              {record.pendingTimesheet.totalOtHours} OT Hours = {record.pendingTimesheet.grossOtPay.toLocaleString()} ETB
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setOvertimePay(record.pendingTimesheet!.grossOtPay)}
+                          className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[10px] cursor-pointer shadow-xs"
+                        >
+                          ⚡ Auto-Fill
+                        </button>
+                      </div>
+                    )}
+
                     {/* Overtime Pay */}
                     <div>
                       <div className="flex justify-between items-center mb-1">
@@ -537,6 +571,422 @@ export function EditPayrollRecordModal({
                 >
                   {isPending ? "Recalculating..." : "Save & Update Salary Sheet"}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * 1-Click Sync Approved Site Timesheets & Overtime Button
+ */
+export function SyncApprovedTimesheetsButton({
+  month,
+  year,
+  pendingCount,
+  pendingOt,
+}: {
+  month: number;
+  year: number;
+  pendingCount: number;
+  pendingOt: number;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  const router = useRouter();
+
+  if (pendingCount <= 0) return null;
+
+  const handleSync = () => {
+    if (
+      !confirm(
+        `Synchronize ${pendingCount} approved site timesheets totaling ${pendingOt.toLocaleString()} ETB into this salary sheet?`
+      )
+    ) {
+      return;
+    }
+    setMessage(null);
+    startTransition(async () => {
+      const res = await syncApprovedTimesheetsToPayroll(month, year);
+      setMessage(res.message);
+      if (res.success) {
+        router.refresh();
+      }
+    });
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={handleSync}
+        disabled={isPending}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 animate-pulse"
+        title="Synchronize Approved Overtime from Site Timesheets (Model TS-01)"
+      >
+        <Clock className="w-3.5 h-3.5" />
+        {isPending ? "Syncing Overtime..." : `⚡ Sync Site Overtime (${pendingCount} • ${pendingOt.toLocaleString()} ETB)`}
+      </button>
+      {message && <span className="text-[11px] text-emerald-600 font-bold">{message}</span>}
+    </div>
+  );
+}
+
+/**
+ * Bulk Additional Payment / Allowance Studio Modal
+ */
+export function BulkAdditionalPaymentModal({
+  month,
+  year,
+  payrolls,
+  projects = [],
+  departments = [],
+}: {
+  month: number;
+  year: number;
+  payrolls: Array<{
+    id: string;
+    employeeName: string;
+    employeeCode: string;
+    department: string;
+    basicSalary: number;
+    allowances: number;
+    projectId?: string | null;
+    projectName?: string | null;
+  }>;
+  projects?: Array<{ id: string; name: string; code: string }>;
+  departments?: string[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [category, setCategory] = useState<
+    "TRANSPORT" | "OVERTIME" | "SITE_ALLOWANCE" | "BONUS" | "LUMP_SUM"
+  >("SITE_ALLOWANCE");
+  const [calcType, setCalcType] = useState<"FIXED" | "PERCENTAGE">("FIXED");
+  const [amount, setAmount] = useState<number>(3500);
+  const [selectedProject, setSelectedProject] = useState<string>("ALL");
+  const [selectedDept, setSelectedDept] = useState<string>("ALL");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isPending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  // Filter eligible records based on project and department
+  const eligibleRecords = React.useMemo(() => {
+    return payrolls.filter((p) => {
+      if (
+        selectedProject !== "ALL" &&
+        p.projectId !== selectedProject &&
+        p.projectName !== selectedProject
+      ) {
+        return false;
+      }
+      if (selectedDept !== "ALL" && p.department !== selectedDept) {
+        return false;
+      }
+      return true;
+    });
+  }, [payrolls, selectedProject, selectedDept]);
+
+  // When filters or eligible list change, initialize selection
+  React.useEffect(() => {
+    setSelectedIds(new Set(eligibleRecords.map((r) => r.id)));
+  }, [eligibleRecords]);
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === eligibleRecords.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(eligibleRecords.map((r) => r.id)));
+    }
+  };
+
+  const toggleId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  // Calculate estimated total outlay
+  const estimatedCost = React.useMemo(() => {
+    let sum = 0;
+    for (const r of eligibleRecords) {
+      if (selectedIds.has(r.id)) {
+        if (calcType === "PERCENTAGE") {
+          sum += (r.basicSalary * amount) / 100;
+        } else {
+          sum += amount;
+        }
+      }
+    }
+    return Math.round(sum * 100) / 100;
+  }, [eligibleRecords, selectedIds, calcType, amount]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.size === 0) {
+      setError("Please select at least one employee.");
+      return;
+    }
+    setError(null);
+    setMessage(null);
+
+    startTransition(async () => {
+      const res = await applyBulkAdditionalPayment(
+        Array.from(selectedIds),
+        category,
+        calcType,
+        amount
+      );
+      if (res.success) {
+        setMessage(res.message);
+        router.refresh();
+        setTimeout(() => setIsOpen(false), 1400);
+      } else {
+        setError(res.message);
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 transition-colors shadow-xs cursor-pointer"
+        title="Apply Additional Payments across multiple employees simultaneously"
+      >
+        <Users className="w-3.5 h-3.5 text-blue-600" />
+        Bulk Add Additional Pay
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3.5 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-emerald-50 dark:bg-emerald-950 text-emerald-600 rounded-xl">
+                  <Coins className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                    Bulk Additional Payment & Allowance Studio
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Apply allowances or bonuses across multiple employees with instant statutory recalculation
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="mt-3 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {message && (
+              <div className="mt-3 p-3 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 shrink-0" />
+                <span>{message}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              {/* Payment Type & Value Configuration */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-800">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Allowance Category
+                  </label>
+                  <select
+                    value={category}
+                    onChange={(e: any) => setCategory(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                  >
+                    <option value="SITE_ALLOWANCE">🏗️ Site Hardship / Responsibility</option>
+                    <option value="TRANSPORT">🚚 Transportation Allowance</option>
+                    <option value="OVERTIME">⏱️ Overtime Pay (OT)</option>
+                    <option value="BONUS">🎁 Performance / Holiday Bonus</option>
+                    <option value="LUMP_SUM">💰 General Additional Payment</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Calculation Type
+                  </label>
+                  <select
+                    value={calcType}
+                    onChange={(e: any) => setCalcType(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                  >
+                    <option value="FIXED">Fixed Amount (ETB)</option>
+                    <option value="PERCENTAGE">Percentage of Basic Salary (%)</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    {calcType === "PERCENTAGE" ? "Percentage Rate (%)" : "Fixed Additional Amount (ETB)"} *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    step="0.01"
+                    min="0.01"
+                    value={amount}
+                    onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
+                    className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    placeholder={calcType === "PERCENTAGE" ? "15" : "3500.00"}
+                  />
+                </div>
+              </div>
+
+              {/* Target Filtering */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Filter by Project
+                  </label>
+                  <select
+                    value={selectedProject}
+                    onChange={(e) => setSelectedProject(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                  >
+                    <option value="ALL">All Projects ({projects.length})</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.name}>
+                        {p.code} - {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Filter by Department
+                  </label>
+                  <select
+                    value={selectedDept}
+                    onChange={(e) => setSelectedDept(e.target.value)}
+                    className="w-full px-3 py-1.5 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                  >
+                    <option value="ALL">All Departments</option>
+                    {departments.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Employee Selection List */}
+              <div className="border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden text-xs">
+                <div className="bg-gray-100 dark:bg-slate-800/80 px-3 py-2 flex items-center justify-between font-bold text-gray-700 dark:text-gray-200">
+                  <button
+                    type="button"
+                    onClick={toggleSelectAll}
+                    className="flex items-center gap-1.5 hover:text-blue-600 cursor-pointer"
+                  >
+                    {selectedIds.size === eligibleRecords.length ? (
+                      <CheckSquare className="w-4 h-4 text-blue-600" />
+                    ) : (
+                      <Square className="w-4 h-4 text-gray-400" />
+                    )}
+                    <span>
+                      Select All ({selectedIds.size}/{eligibleRecords.length} Selected)
+                    </span>
+                  </button>
+                  <span className="font-mono text-emerald-600 text-[11px]">
+                    Est. Outlay: {estimatedCost.toLocaleString()} ETB
+                  </span>
+                </div>
+
+                <div className="max-h-44 overflow-y-auto divide-y divide-gray-100 dark:divide-slate-800">
+                  {eligibleRecords.map((rec) => {
+                    const isChecked = selectedIds.has(rec.id);
+                    const delta =
+                      calcType === "PERCENTAGE"
+                        ? Math.round(((rec.basicSalary * amount) / 100) * 100) / 100
+                        : amount;
+
+                    return (
+                      <div
+                        key={rec.id}
+                        onClick={() => toggleId(rec.id)}
+                        className={`px-3 py-2 flex items-center justify-between cursor-pointer transition-colors ${
+                          isChecked
+                            ? "bg-blue-50/50 dark:bg-blue-950/20"
+                            : "hover:bg-gray-50 dark:hover:bg-slate-800/40"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => {}} // Handled by container
+                            className="rounded text-blue-600 cursor-pointer"
+                          />
+                          <div>
+                            <span className="font-semibold text-gray-900 dark:text-white">
+                              {rec.employeeName}
+                            </span>
+                            <span className="text-[10px] text-gray-500 block">
+                              {rec.employeeCode} • {rec.department}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="font-mono font-bold text-blue-600 block">
+                            +{delta.toLocaleString()} ETB
+                          </span>
+                          <span className="text-[10px] text-gray-400">
+                            Basic: {rec.basicSalary.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-between items-center">
+                <span className="text-xs text-gray-500">
+                  {selectedIds.size} employees will receive this additional payment.
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    className="px-3.5 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isPending || selectedIds.size === 0}
+                    className="px-5 py-2 text-xs font-bold rounded-xl text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-xs cursor-pointer flex items-center gap-1.5"
+                  >
+                    {isPending ? "Applying..." : `Apply to ${selectedIds.size} Staff`}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
