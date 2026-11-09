@@ -119,6 +119,9 @@ export interface CompanySettingsData {
   fullLetterheadUrl?: string | null;
 }
 
+const ALL_SUPPORTED_FORMATS = "image/*,.png,.jpg,.jpeg,.webp,.svg,.gif,.bmp,.tiff,.tif,.ico,.avif,.jfif,.pdf";
+const CROP_SUPPORTED_FORMATS = "image/*,.png,.jpg,.jpeg,.webp,.svg,.gif,.bmp,.tiff,.tif,.ico,.avif,.jfif";
+
 export interface SettingsClientViewProps {
   auditLogs: SerializedAuditLog[];
   metrics: SettingsMetrics;
@@ -281,11 +284,47 @@ export function SettingsClientView({
     }
   };
 
-  const handleUploadAsset = async (
-    e: React.ChangeEvent<HTMLInputElement>,
+  // Drag-and-drop state for fast drop upload
+  const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
+
+  const handleDragOver = (e: React.DragEvent, target: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (dragOverTarget !== target) {
+      setDragOverTarget(target);
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverTarget(null);
+  };
+
+  const handleDrop = (
+    e: React.DragEvent,
     target: "header" | "footer" | "full" | "logo"
   ) => {
-    const file = e.target.files?.[0];
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverTarget(null);
+    const files = e.dataTransfer.files;
+    if (files && files.length > 0) {
+      handleDirectSimpleUpload(files[0], target);
+    }
+  };
+
+  const handleDirectSimpleUpload = async (
+    fileOrEvent: File | React.ChangeEvent<HTMLInputElement>,
+    target: "header" | "footer" | "full" | "logo"
+  ) => {
+    let file: File | undefined;
+    if ("target" in fileOrEvent && fileOrEvent.target instanceof HTMLInputElement) {
+      file = fileOrEvent.target.files?.[0];
+      fileOrEvent.target.value = "";
+    } else if (fileOrEvent instanceof File) {
+      file = fileOrEvent;
+    }
     if (!file) return;
 
     setUploadingTarget(target);
@@ -309,7 +348,7 @@ export function SettingsClientView({
             logoUrl: newLogo,
           }));
           dispatchCompanyLogoUpdate(newLogo);
-          setSaveSuccessMsg("Company Logo updated and applied dynamically across all prints, reports, and headers!");
+          setSaveSuccessMsg("Company Logo updated and synced across all prints, reports, and headers!");
         } else {
           setFormSettings((prev) => ({
             ...prev,
@@ -318,17 +357,18 @@ export function SettingsClientView({
             footerImageUrl: data.settings?.footerImageUrl || (target === "footer" ? data.url : prev.footerImageUrl),
             fullLetterheadUrl: data.settings?.fullLetterheadUrl || (target === "full" ? data.url : prev.fullLetterheadUrl),
           }));
-          setSaveSuccessMsg(`Company letterhead ${target} uploaded and applied successfully!`);
+          setSaveSuccessMsg(
+            `Company letterhead ${target === "header" ? "Header Banner" : target === "footer" ? "Footer Ribbon" : "Stationery"} uploaded and applied successfully!`
+          );
         }
         setTimeout(() => setSaveSuccessMsg(""), 5000);
       } else {
-        setUploadError(data.message || "Upload failed");
+        setUploadError(data.message || `Failed to upload ${target}`);
       }
     } catch (err: any) {
       setUploadError(err?.message || "Upload network error");
     } finally {
       setUploadingTarget(null);
-      e.target.value = "";
     }
   };
 
@@ -1432,11 +1472,25 @@ export function SettingsClientView({
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-                  {/* Left: Active Logo Display & Preview across 3 scales */}
-                  <div className="md:col-span-7 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs space-y-3">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-                      Multi-Scale Context Preview (Real-Time Render)
-                    </span>
+                  {/* Left: Active Logo Display & Preview across 3 scales with Drag & Drop */}
+                  <div
+                    onDragOver={(e) => handleDragOver(e, "logo")}
+                    onDragLeave={handleDragLeave}
+                    onDrop={(e) => handleDrop(e, "logo")}
+                    className={`md:col-span-7 bg-white dark:bg-slate-900 p-4 rounded-xl border transition-all ${
+                      dragOverTarget === "logo"
+                        ? "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/40 ring-2 ring-emerald-400"
+                        : "border-slate-200 dark:border-slate-700 shadow-xs"
+                    } space-y-3`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                        Multi-Scale Context Preview (Real-Time Render)
+                      </span>
+                      <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800">
+                        ⚡ Drop any image or PDF here
+                      </span>
+                    </div>
                     <div className="flex flex-wrap items-center justify-around gap-4 p-3 bg-slate-50 dark:bg-slate-950 rounded-lg border border-dashed border-slate-300 dark:border-slate-800">
                       {/* Scale 1: Navigation Bar */}
                       <div className="flex flex-col items-center gap-1.5">
@@ -1470,53 +1524,77 @@ export function SettingsClientView({
 
                   {/* Right: Upload & Actions */}
                   <div className="md:col-span-5 flex flex-col justify-between space-y-3">
-                    <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200 space-y-1">
+                    <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200 space-y-1.5">
                       <p className="font-bold flex items-center gap-1.5">
                         <Award className="w-4 h-4 text-blue-600" />
-                        High-Resolution Corporate Specifications:
+                        Universal Format Support &amp; Simple Upload:
                       </p>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                        Upload transparent PNG, SVG, or high-DPI JPG. Replaces logo in real-time across all reports, slips, and PDF exports.
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                        Upload in 1-click without mandatory cropping. Supports all formats: PNG, JPG, SVG, WebP, PDF (auto 300-DPI rasterization), TIFF, BMP, and GIF.
                       </p>
+                      <div className="flex flex-wrap items-center gap-1 pt-1">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                          PNG
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
+                          JPG
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300">
+                          SVG
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300">
+                          WEBP
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300">
+                          PDF
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">
+                          TIFF/BMP
+                        </span>
+                      </div>
                     </div>
 
-                    {/* Aspect Ratio & Format Recommendations */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300">
-                        1:1 Square (500×500)
-                      </span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300">
-                        Circle Mask
-                      </span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300">
-                        Transparent PNG / SVG
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <label className="flex-1 inline-flex items-center justify-center gap-2 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md transition-all active:scale-98">
-                        <Crop className="w-4 h-4" />
-                        <span>{uploadingTarget === "logo" ? "Processing..." : "Upload & Crop Logo"}</span>
+                    {/* Action Buttons: Simple Upload + Upload & Crop + Re-Crop + Reset */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {/* Simple 1-Click Direct Upload */}
+                      <label className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-md transition-all active:scale-98">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{uploadingTarget === "logo" ? "Uploading..." : "⚡ Simple Upload"}</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept={ALL_SUPPORTED_FORMATS}
+                          className="hidden"
+                          onChange={(e) => handleDirectSimpleUpload(e, "logo")}
+                          disabled={uploadingTarget !== null}
+                        />
+                      </label>
+
+                      {/* Interactive Crop & Upload */}
+                      <label className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer shadow-sm transition-all active:scale-98" title="Upload and crop framing in studio">
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>Crop &amp; Upload</span>
+                        <input
+                          type="file"
+                          accept={CROP_SUPPORTED_FORMATS}
                           className="hidden"
                           onChange={(e) => handleInitiateUpload(e, "logo")}
                           disabled={uploadingTarget !== null}
                         />
                       </label>
 
+                      {/* Re-Crop Active */}
                       <button
                         type="button"
                         onClick={() => handleOpenCropperForExisting("logo")}
                         disabled={uploadingTarget !== null}
                         className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
-                        title="Re-crop and adjust active logo in photo cropper"
+                        title="Re-crop and adjust active logo in photo cropper studio"
                       >
                         <Crop className="w-3.5 h-3.5 text-indigo-600" />
                         <span>Re-Crop</span>
                       </button>
 
+                      {/* Reset to Default */}
                       <button
                         type="button"
                         onClick={handleResetLogo}
@@ -1525,7 +1603,7 @@ export function SettingsClientView({
                         title="Reset to official corporate logo"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Reset</span>
+                        <span>Reset Logo</span>
                       </button>
                     </div>
                   </div>
@@ -1541,11 +1619,11 @@ export function SettingsClientView({
                       Official Letterhead Header &amp; Footer Graphic Studio
                     </h4>
                     <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
-                      Upload or replace the authentic corporate header, fluid footer wave ribbon, or complete stationery.
+                      Upload corporate header banner, fluid footer wave ribbon, or complete stationery. All formats supported (.png, .jpg, .svg, .webp, .pdf, .bmp, .tiff).
                     </p>
                   </div>
-                  {/* Letterhead Presentation Mode Selector */}
-                  <div className="flex items-center gap-1.5">
+                  {/* Letterhead Presentation Mode Selector & Format Tags */}
+                  <div className="flex items-center gap-2">
                     <label className="text-[10px] font-bold text-gray-600 dark:text-gray-300">Style:</label>
                     <select
                       value={formSettings.letterheadStyle || "GRAPHIC_BANNER"}
@@ -1570,7 +1648,17 @@ export function SettingsClientView({
                         <span className="font-bold text-gray-900 dark:text-white text-[11px]">1. Header Banner</span>
                         <span className="text-[9px] text-emerald-600 font-mono font-bold">Active</span>
                       </div>
-                      <div className="h-16 bg-gray-50 dark:bg-slate-800 rounded border border-dashed border-gray-300 dark:border-slate-700 flex items-center justify-center overflow-hidden p-1">
+                      <div
+                        onDragOver={(e) => handleDragOver(e, "header")}
+                        onDragLeave={handleDragLeave}
+                        onDrop={(e) => handleDrop(e, "header")}
+                        className={`h-16 bg-gray-50 dark:bg-slate-800 rounded border-2 border-dashed flex items-center justify-center overflow-hidden p-1 transition-all ${
+                          dragOverTarget === "header"
+                            ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-400"
+                            : "border-gray-300 dark:border-slate-700"
+                        }`}
+                        title="Drag & drop banner here for instant simple upload"
+                      >
                         {formSettings.headerImageUrl ? (
                           <img
                             src={formSettings.headerImageUrl}
@@ -1591,17 +1679,32 @@ export function SettingsClientView({
                     </div>
 
                     <div className="flex gap-1.5">
-                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
-                        <Crop className="w-3.5 h-3.5" />
-                        <span>{uploadingTarget === "header" ? "Cropping..." : "Upload & Crop"}</span>
+                      {/* Simple 1-Click Upload */}
+                      <label className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
+                        <Upload className="w-3 h-3" />
+                        <span>{uploadingTarget === "header" ? "Uploading..." : "⚡ Simple"}</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept={ALL_SUPPORTED_FORMATS}
+                          className="hidden"
+                          onChange={(e) => handleDirectSimpleUpload(e, "header")}
+                          disabled={uploadingTarget !== null}
+                        />
+                      </label>
+
+                      {/* Interactive Crop */}
+                      <label className="inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs" title="Upload and crop framing in studio">
+                        <Crop className="w-3 h-3" />
+                        <span>Crop</span>
+                        <input
+                          type="file"
+                          accept={CROP_SUPPORTED_FORMATS}
                           className="hidden"
                           onChange={(e) => handleInitiateUpload(e, "header")}
                           disabled={uploadingTarget !== null}
                         />
                       </label>
+
                       <button
                         type="button"
                         onClick={() => handleOpenCropperForExisting("header")}
@@ -1621,7 +1724,17 @@ export function SettingsClientView({
                         <span className="font-bold text-gray-900 dark:text-white text-[11px]">2. Footer Wave Ribbon</span>
                         <span className="text-[9px] text-emerald-600 font-mono font-bold">Active</span>
                       </div>
-                      <div className="h-16 bg-gray-50 dark:bg-slate-800 rounded border border-dashed border-gray-300 dark:border-slate-700 flex items-center justify-center overflow-hidden p-1">
+                      <div
+                        onDragOver={(e) => handleDragOver(e, "footer")}
+                        onDragLeave={handleDragLeave}
+                        onDrop={(e) => handleDrop(e, "footer")}
+                        className={`h-16 bg-gray-50 dark:bg-slate-800 rounded border-2 border-dashed flex items-center justify-center overflow-hidden p-1 transition-all ${
+                          dragOverTarget === "footer"
+                            ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-400"
+                            : "border-gray-300 dark:border-slate-700"
+                        }`}
+                        title="Drag & drop footer ribbon here for instant simple upload"
+                      >
                         {formSettings.footerImageUrl ? (
                           <img
                             src={formSettings.footerImageUrl}
@@ -1642,17 +1755,32 @@ export function SettingsClientView({
                     </div>
 
                     <div className="flex gap-1.5">
-                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
-                        <Crop className="w-3.5 h-3.5" />
-                        <span>{uploadingTarget === "footer" ? "Cropping..." : "Upload & Crop"}</span>
+                      {/* Simple 1-Click Upload */}
+                      <label className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
+                        <Upload className="w-3 h-3" />
+                        <span>{uploadingTarget === "footer" ? "Uploading..." : "⚡ Simple"}</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept={ALL_SUPPORTED_FORMATS}
+                          className="hidden"
+                          onChange={(e) => handleDirectSimpleUpload(e, "footer")}
+                          disabled={uploadingTarget !== null}
+                        />
+                      </label>
+
+                      {/* Interactive Crop */}
+                      <label className="inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs" title="Upload and crop framing in studio">
+                        <Crop className="w-3 h-3" />
+                        <span>Crop</span>
+                        <input
+                          type="file"
+                          accept={CROP_SUPPORTED_FORMATS}
                           className="hidden"
                           onChange={(e) => handleInitiateUpload(e, "footer")}
                           disabled={uploadingTarget !== null}
                         />
                       </label>
+
                       <button
                         type="button"
                         onClick={() => handleOpenCropperForExisting("footer")}
@@ -1672,7 +1800,17 @@ export function SettingsClientView({
                         <span className="font-bold text-gray-900 dark:text-white text-[11px]">3. Full Stationery</span>
                         <span className="text-[9px] text-indigo-600 font-mono font-bold">Auto-Crop</span>
                       </div>
-                      <div className="h-16 bg-gray-50 dark:bg-slate-800 rounded border border-dashed border-gray-300 dark:border-slate-700 flex items-center justify-center overflow-hidden p-1">
+                      <div
+                        onDragOver={(e) => handleDragOver(e, "full")}
+                        onDragLeave={handleDragLeave}
+                        onDrop={(e) => handleDrop(e, "full")}
+                        className={`h-16 bg-gray-50 dark:bg-slate-800 rounded border-2 border-dashed flex items-center justify-center overflow-hidden p-1 transition-all ${
+                          dragOverTarget === "full"
+                            ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 ring-1 ring-indigo-400"
+                            : "border-gray-300 dark:border-slate-700"
+                        }`}
+                        title="Drag & drop full letterhead stationery (PDF or image) here"
+                      >
                         {formSettings.fullLetterheadUrl ? (
                           <img
                             src={formSettings.fullLetterheadUrl}
@@ -1684,7 +1822,7 @@ export function SettingsClientView({
                         )}
                       </div>
                       <p className="text-[10px] text-gray-500 mt-1.5 leading-snug">
-                        Complete 802×847 paper template. Auto-extracts header &amp; footer.
+                        Complete A4 paper template (PDF or image). Auto-extracts header &amp; footer.
                       </p>
                     </div>
 
@@ -1693,17 +1831,32 @@ export function SettingsClientView({
                     </div>
 
                     <div className="flex gap-1.5">
-                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
-                        <Crop className="w-3.5 h-3.5" />
-                        <span>{uploadingTarget === "full" ? "Extracting..." : "Upload & Crop"}</span>
+                      {/* Simple 1-Click Upload */}
+                      <label className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs">
+                        <Upload className="w-3 h-3" />
+                        <span>{uploadingTarget === "full" ? "Extracting..." : "⚡ Simple"}</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept={ALL_SUPPORTED_FORMATS}
+                          className="hidden"
+                          onChange={(e) => handleDirectSimpleUpload(e, "full")}
+                          disabled={uploadingTarget !== null}
+                        />
+                      </label>
+
+                      {/* Interactive Crop */}
+                      <label className="inline-flex items-center justify-center gap-1 py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-lg cursor-pointer transition shadow-xs" title="Upload and crop framing in studio">
+                        <Crop className="w-3 h-3" />
+                        <span>Crop</span>
+                        <input
+                          type="file"
+                          accept={CROP_SUPPORTED_FORMATS}
                           className="hidden"
                           onChange={(e) => handleInitiateUpload(e, "full")}
                           disabled={uploadingTarget !== null}
                         />
                       </label>
+
                       <button
                         type="button"
                         onClick={() => handleOpenCropperForExisting("full")}

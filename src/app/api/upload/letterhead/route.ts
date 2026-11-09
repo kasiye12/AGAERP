@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
+import { writeFile, mkdir, copyFile, unlink, stat } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
@@ -9,6 +9,8 @@ import { promisify } from "util";
 
 const execAsync = promisify(exec);
 
+export const dynamic = "force-dynamic";
+
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -16,40 +18,136 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
-    const target = ((formData.get("target") as string) || "header").toLowerCase(); // "header" | "footer" | "full"
+    const target = ((formData.get("target") as string) || "header").toLowerCase(); // "header" | "footer" | "full" | "logo"
 
     if (!file) {
-      return NextResponse.json({ success: false, message: "No file provided" }, { status: 400 });
+      return NextResponse.json({ success: false, message: "No file provided for upload" }, { status: 400 });
     }
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
+    if (buffer.length === 0) {
+      return NextResponse.json({ success: false, message: "The uploaded file is empty" }, { status: 400 });
+    }
+
     const uploadDir = path.join(process.cwd(), "public", "images", "company");
-    await mkdir(uploadDir, { recursive: true });
-
-    const timestamp = Date.now();
-    const ext = file.name.split(".").pop()?.toLowerCase() || "png";
-    const filename = `aga-${target}-${timestamp}.${ext}`;
-    const filePath = path.join(uploadDir, filename);
-
-    await writeFile(filePath, buffer);
-
-    // Also mirror to standalone directory if present
     const standaloneDir = path.join(process.cwd(), ".next", "standalone", "public", "images", "company");
+
+    await mkdir(uploadDir, { recursive: true });
     try {
       await mkdir(standaloneDir, { recursive: true });
-      await writeFile(path.join(standaloneDir, filename), buffer);
-      if (target === "logo") {
-        await writeFile(path.join(uploadDir, "aga-logo.png"), buffer);
-        await writeFile(path.join(standaloneDir, "aga-logo.png"), buffer);
-      }
     } catch {
       // Standalone folder mirror fallback
     }
 
-    const publicUrl = `/images/company/${filename}`;
+    const timestamp = Date.now();
+    const originalName = file.name || "asset";
+    const rawExt = originalName.split(".").pop()?.toLowerCase() || "png";
 
+    let finalFilename = `aga-${target}-${timestamp}.png`;
+    let finalFilePath = path.join(uploadDir, finalFilename);
+    let finalExt = "png";
+
+    // Format handling: PDF rasterization, image conversion (TIFF/BMP/ICO), SVG preservation, or direct raster copy
+    if (rawExt === "pdf") {
+      // Rasterize page 1 of PDF to 300 DPI high-resolution PNG using pdftoppm
+      const tempPdfPath = path.join(uploadDir, `temp-${timestamp}.pdf`);
+      const outPrefix = path.join(uploadDir, `aga-${target}-${timestamp}`);
+      await writeFile(tempPdfPath, buffer);
+
+      try {
+        await execAsync(`pdftoppm -png -r 300 -singlefile "${tempPdfPath}" "${outPrefix}"`);
+        finalFilename = `aga-${target}-${timestamp}.png`;
+        finalFilePath = `${outPrefix}.png`;
+        finalExt = "png";
+      } finally {
+        try {
+          await unlink(tempPdfPath);
+        } catch {
+          // ignore
+        }
+      }
+    } else if (["tiff", "tif", "bmp", "ico", "jfif", "tga", "psd"].includes(rawExt)) {
+      // Convert legacy / desktop / print formats to universally supported PNG using PIL
+      const tempRawPath = path.join(uploadDir, `temp-${timestamp}.${rawExt}`);
+      await writeFile(tempRawPath, buffer);
+      finalFilename = `aga-${target}-${timestamp}.png`;
+      finalFilePath = path.join(uploadDir, finalFilename);
+      finalExt = "png";
+
+      try {
+        const convertScript = `python3 -c "
+from PIL import Image
+im = Image.open('${tempRawPath}')
+if im.mode not in ('RGB', 'RGBA'):
+    im = im.convert('RGBA')
+im.save('${finalFilePath}', 'PNG', optimize=True)
+"`;
+        await execAsync(convertScript);
+      } finally {
+        try {
+          await unlink(tempRawPath);
+        } catch {
+          // ignore
+        }
+      }
+    } else if (rawExt === "svg") {
+      // SVG vector graphics: preserve native SVG for resolution independence
+      finalExt = "svg";
+      finalFilename = `aga-${target}-${timestamp}.svg`;
+      finalFilePath = path.join(uploadDir, finalFilename);
+      await writeFile(finalFilePath, buffer);
+    } else {
+      // Standard web formats: PNG, JPG, JPEG, WEBP, GIF, AVIF
+      finalExt = ["jpg", "jpeg"].includes(rawExt) ? "jpg" : rawExt;
+      finalFilename = `aga-${target}-${timestamp}.${finalExt}`;
+      finalFilePath = path.join(uploadDir, finalFilename);
+      await writeFile(finalFilePath, buffer);
+    }
+
+    // Mirror the final primary file to standalone directory if it exists
+    try {
+      const standalonePath = path.join(standaloneDir, finalFilename);
+      await copyFile(finalFilePath, standalonePath);
+    } catch {
+      // ignore standalone copy failures
+    }
+
+    // Logo compatibility sync: If logo updated, keep default aga-logo.* updated as well
+    if (target === "logo") {
+      try {
+        if (finalExt === "svg") {
+          await copyFile(finalFilePath, path.join(uploadDir, "aga-logo.svg"));
+          try {
+            await copyFile(finalFilePath, path.join(standaloneDir, "aga-logo.svg"));
+          } catch {}
+        } else {
+          // Convert / copy to aga-logo.png for standard backwards-compatible references
+          const defaultPngPath = path.join(uploadDir, "aga-logo.png");
+          if (finalExt === "png") {
+            await copyFile(finalFilePath, defaultPngPath);
+          } else {
+            // Convert to PNG for fallback compatibility
+            const syncScript = `python3 -c "
+from PIL import Image
+im = Image.open('${finalFilePath}')
+if im.mode not in ('RGB', 'RGBA'):
+    im = im.convert('RGBA')
+im.save('${defaultPngPath}', 'PNG', optimize=True)
+"`;
+            await execAsync(syncScript);
+          }
+          try {
+            await copyFile(defaultPngPath, path.join(standaloneDir, "aga-logo.png"));
+          } catch {}
+        }
+      } catch (logoSyncErr) {
+        console.warn("Logo fallback sync warning:", logoSyncErr);
+      }
+    }
+
+    const publicUrl = `/images/company/${finalFilename}`;
     const updateData: Record<string, string> = {};
 
     if (target === "logo") {
@@ -64,46 +162,56 @@ export async function POST(req: NextRequest) {
       updateData.fullLetterheadUrl = publicUrl;
       updateData.letterheadStyle = "FULL_STATIONERY";
 
-      // Auto-extract header and footer crops using python PIL if image is a full letterhead
-      try {
-        const headerCropName = `aga-header-extracted-${timestamp}.png`;
-        const footerCropName = `aga-footer-extracted-${timestamp}.png`;
-        const headerPath = path.join(uploadDir, headerCropName);
-        const footerPath = path.join(uploadDir, footerCropName);
+      // If full letterhead is a raster/PNG/JPG/WEBP (or converted PDF), auto-extract header and footer strips
+      if (finalExt !== "svg") {
+        try {
+          const headerCropName = `aga-header-extracted-${timestamp}.png`;
+          const footerCropName = `aga-footer-extracted-${timestamp}.png`;
+          const headerPath = path.join(uploadDir, headerCropName);
+          const footerPath = path.join(uploadDir, footerCropName);
 
-        const cropScript = `python3 -c "
+          const cropScript = `python3 -c "
 from PIL import Image
-im = Image.open('${filePath}').convert('RGB')
+im = Image.open('${finalFilePath}').convert('RGB')
 w, h = im.size
-# Find red line around top
-header_end = int(h * 0.16)
-for y in range(80, int(h * 0.3)):
+
+# Find top header boundary (look for dividing line around 12% - 25% height)
+header_end = int(h * 0.17)
+for y in range(int(h * 0.08), min(int(h * 0.32), h - 1)):
     non_white = sum(1 for x in range(w) if sum(im.getpixel((x, y))) < 750)
-    if non_white > 100:
-        header_end = y + 2
+    if non_white > int(w * 0.15):
+        header_end = y + 4
 
 header = im.crop((0, 0, w, header_end))
 header.save('${headerPath}', 'PNG', optimize=True)
 
-# Find footer
+# Find bottom footer ribbon boundary (look from bottom up around 75% - 90% height)
 footer_start = int(h * 0.84)
-for y in range(h - 1, int(h * 0.7), -1):
+for y in range(h - 1, max(int(h * 0.68), 0), -1):
     non_white = sum(1 for x in range(w) if sum(im.getpixel((x, y))) < 750)
-    if non_white > 50:
-        footer_start = y - 2
+    if non_white > int(w * 0.10):
+        footer_start = max(0, y - 4)
 
 footer = im.crop((0, footer_start, w, h))
 footer.save('${footerPath}', 'PNG', optimize=True)
 "`;
-        await execAsync(cropScript);
-        updateData.headerImageUrl = `/images/company/${headerCropName}`;
-        updateData.footerImageUrl = `/images/company/${footerCropName}`;
-      } catch (cropErr) {
-        console.warn("Auto-extraction warning:", cropErr);
+          await execAsync(cropScript);
+
+          // Check if extracted files exist and mirror to standalone
+          try {
+            await copyFile(headerPath, path.join(standaloneDir, headerCropName));
+            await copyFile(footerPath, path.join(standaloneDir, footerCropName));
+          } catch {}
+
+          updateData.headerImageUrl = `/images/company/${headerCropName}`;
+          updateData.footerImageUrl = `/images/company/${footerCropName}`;
+        } catch (cropErr) {
+          console.warn("Full stationery auto-extraction warning:", cropErr);
+        }
       }
     }
 
-    // Upsert CompanySetting
+    // Upsert CompanySetting in PostgreSQL
     const updated = await prisma.companySetting.upsert({
       where: { id: "default" },
       update: updateData,
@@ -121,7 +229,9 @@ footer.save('${footerPath}', 'PNG', optimize=True)
         entityId: "default",
         changes: {
           target,
-          filename,
+          originalName,
+          filename: finalFilename,
+          format: finalExt,
           url: publicUrl,
           uploadedBy: userEmail,
         },
@@ -130,7 +240,10 @@ footer.save('${footerPath}', 'PNG', optimize=True)
 
     return NextResponse.json({
       success: true,
-      message: target === "logo" ? "Company logo updated successfully." : `Company letterhead ${target} uploaded successfully.`,
+      message:
+        target === "logo"
+          ? "Company logo uploaded and synced across all headers, prints, and reports!"
+          : `Official letterhead ${target === "header" ? "Header Banner" : target === "footer" ? "Footer Wave Ribbon" : "Stationery"} uploaded and applied successfully!`,
       target,
       url: publicUrl,
       settings: {

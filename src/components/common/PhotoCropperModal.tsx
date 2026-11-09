@@ -356,7 +356,7 @@ export function PhotoCropperModal({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,.png,.jpg,.jpeg,.webp,.svg,.gif,.bmp,.tiff,.tif,.ico,.avif,.jfif"
               className="hidden"
               onChange={handleFileChange}
             />
