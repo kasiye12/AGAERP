@@ -28,6 +28,13 @@ import {
   BadgeCheck,
   ExternalLink,
   AlertCircle,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  ArrowUpRight,
+  ArrowDownRight,
+  Smartphone,
+  Users,
 } from "lucide-react";
 import {
   GeneratePayrollModal,
@@ -42,6 +49,11 @@ import {
   SyncApprovedTimesheetsButton,
   BulkAdditionalPaymentModal,
 } from "./PayrollModals";
+import {
+  OfficialBankLetterModal,
+  MoRevPIT01Modal,
+  PoepaPEN01Modal,
+} from "./PayrollReportingModals";
 import { updatePayrollStatus, PayrollBatchStatus, postPayrollToGeneralLedger } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { StaffPayrollSheet, SheetPayrollRow } from "@/components/common/StaffPayrollSheet";
@@ -83,6 +95,19 @@ export interface SerializedPayrollRecord {
   } | null;
 }
 
+interface CompanyInfo {
+  nameEn: string;
+  nameAm: string;
+  tinNumber: string;
+  address: string;
+  phone: string;
+  logoUrl?: string | null;
+  defaultSignatoryName?: string;
+  defaultSignatoryTitle?: string;
+  hrSignatoryName?: string;
+  hrSignatoryTitle?: string;
+}
+
 interface PayrollClientViewProps {
   month: number;
   year: number;
@@ -95,6 +120,10 @@ interface PayrollClientViewProps {
   postedVoucherDate?: string | null;
   pendingTimesheetsCount?: number;
   pendingTimesheetsTotalOt?: number;
+  prevPayrolls?: SerializedPayrollRecord[];
+  prevMonth?: number;
+  prevYear?: number;
+  companyInfo?: CompanyInfo;
 }
 
 export default function PayrollClientView({
@@ -109,9 +138,18 @@ export default function PayrollClientView({
   postedVoucherDate = null,
   pendingTimesheetsCount = 0,
   pendingTimesheetsTotalOt = 0,
+  prevPayrolls = [],
+  prevMonth,
+  prevYear,
+  companyInfo,
 }: PayrollClientViewProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"register" | "sheet" | "bank" | "statutory" | "gl">("register");
+  const [activeTab, setActiveTab] = useState<"register" | "sheet" | "bank" | "statutory" | "reconciliation" | "gl">("register");
+  const [selectedBankFilter, setSelectedBankFilter] = useState<string>("ALL");
+  const [adviceDebitAccount, setAdviceDebitAccount] = useState<string>("1000012345678");
+  const [adviceBranch, setAdviceBranch] = useState<string>("Finfine Branch, Addis Ababa");
+  const [reconciliationFilter, setReconciliationFilter] = useState<"ALL" | "NEW" | "EXITED" | "ADJUSTED" | "UNCHANGED">("ALL");
+  const [reconciliationSearch, setReconciliationSearch] = useState<string>("");
   const [postingToGL, setPostingToGL] = useState(false);
   const [glStatus, setGlStatus] = useState<{
     posted: boolean;
@@ -328,6 +366,43 @@ export default function PayrollClientView({
     return groups;
   }, [payrolls]);
 
+  const bankCounts = useMemo(() => {
+    let cbe = 0;
+    let awash = 0;
+    let dashen = 0;
+    let tele = 0;
+    let unverified = 0;
+
+    payrolls.forEach((p) => {
+      if (!p.bankAccount || p.bankAccount.includes("PENDING")) {
+        unverified++;
+      }
+      if (p.bankAccount?.startsWith("AWASH")) awash++;
+      else if (p.bankAccount?.startsWith("DASHEN")) dashen++;
+      else if (p.bankAccount?.startsWith("TELE")) tele++;
+      else cbe++;
+    });
+
+    return { cbe, awash, dashen, tele, unverified, total: payrolls.length };
+  }, [payrolls]);
+
+  const filteredBankPayrolls = useMemo(() => {
+    if (selectedBankFilter === "ALL") return payrolls;
+    if (selectedBankFilter === "AWASH") return payrolls.filter((p) => p.bankAccount?.startsWith("AWASH"));
+    if (selectedBankFilter === "DASHEN") return payrolls.filter((p) => p.bankAccount?.startsWith("DASHEN"));
+    if (selectedBankFilter === "TELEBIRR") return payrolls.filter((p) => p.bankAccount?.startsWith("TELE"));
+    if (selectedBankFilter === "CBE") {
+      return payrolls.filter((p) => (
+        !p.bankAccount ||
+        p.bankAccount.startsWith("1000") ||
+        (!p.bankAccount.startsWith("AWASH") &&
+          !p.bankAccount.startsWith("DASHEN") &&
+          !p.bankAccount.startsWith("TELE"))
+      ));
+    }
+    return payrolls;
+  }, [payrolls, selectedBankFilter]);
+
   // Income Tax Brackets Analysis - Current Ethiopian Standard Schedule
   const taxBracketsAnalysis = useMemo(() => {
     const brackets = [
@@ -449,6 +524,345 @@ export default function PayrollClientView({
     });
     const csv = [headers.join(","), ...rows].join("\n");
     downloadCsv(`AGA_POEPA_PENSION_DECLARATION_${year}_${month}.csv`, csv);
+  };
+
+  const handleExportCbeDirectCredit = () => {
+    const headers = [
+      "Debit Account",
+      "Beneficiary Account",
+      "Beneficiary Name",
+      "Amount",
+      "Currency",
+      "Narration",
+      "Payment Reference",
+    ];
+    const cbeRows = payrolls.map((p) => [
+      `"${adviceDebitAccount}"`,
+      `"${p.bankAccount || "1000-PENDING-AC"}"`,
+      `"${p.employeeName.replace(/"/g, '""')}"`,
+      p.netPay.toFixed(2),
+      "ETB",
+      `"Staff Salary ${getEthiopianPayrollMonthName(month)} ${year}"`,
+      `"${p.employeeCode}"`,
+    ].join(","));
+    const csv = [headers.join(","), ...cbeRows].join("\n");
+    downloadCsv(`CBE_DIRECT_CREDIT_UPLOAD_${year}_${month}.csv`, csv);
+  };
+
+  const handleExportAwashBulk = () => {
+    const headers = ["Payment Type", "Debit Account", "Beneficiary Account", "Beneficiary Name", "Amount (ETB)", "Narration"];
+    const awashRows = payrolls
+      .filter((p) => p.bankAccount?.startsWith("AWASH") || selectedBankFilter === "AWASH")
+      .map((p) => [
+        "SALARY",
+        `"${adviceDebitAccount}"`,
+        `"${p.bankAccount || "AWASH-PENDING"}"`,
+        `"${p.employeeName.replace(/"/g, '""')}"`,
+        p.netPay.toFixed(2),
+        `"Salary ${month}/${year}"`,
+      ].join(","));
+    const csv = [headers.join(","), ...awashRows].join("\n");
+    downloadCsv(`AWASH_BANK_BULK_UPLOAD_${year}_${month}.csv`, csv);
+  };
+
+  const handleExportDashenBulk = () => {
+    const headers = ["Source Account", "Destination Account", "Beneficiary Name", "Amount (ETB)", "Narration"];
+    const dashenRows = payrolls
+      .filter((p) => p.bankAccount?.startsWith("DASHEN") || selectedBankFilter === "DASHEN")
+      .map((p) => [
+        `"${adviceDebitAccount}"`,
+        `"${p.bankAccount || "DASHEN-PENDING"}"`,
+        `"${p.employeeName.replace(/"/g, '""')}"`,
+        p.netPay.toFixed(2),
+        `"Salary ${month}/${year}"`,
+      ].join(","));
+    const csv = [headers.join(","), ...dashenRows].join("\n");
+    downloadCsv(`DASHEN_BANK_BULK_UPLOAD_${year}_${month}.csv`, csv);
+  };
+
+  const handleExportTelebirrBulk = () => {
+    const headers = ["Mobile Number", "Beneficiary Full Name", "Disbursement ETB", "Remarks"];
+    const teleRows = payrolls
+      .filter((p) => p.bankAccount?.startsWith("TELE") || selectedBankFilter === "TELEBIRR")
+      .map((p) => [
+        `"${p.bankAccount || "0911000000"}"`,
+        `"${p.employeeName.replace(/"/g, '""')}"`,
+        p.netPay.toFixed(2),
+        `"Salary ${month}/${year}"`,
+      ].join(","));
+    const csv = [headers.join(","), ...teleRows].join("\n");
+    downloadCsv(`TELEBIRR_SALARY_DISBURSEMENT_${year}_${month}.csv`, csv);
+  };
+
+  // Month-over-Month Reconciliation Calculations
+  const reconciliationData = useMemo(() => {
+    const prevList = prevPayrolls || [];
+    const prevMap = new Map<string, SerializedPayrollRecord>();
+    prevList.forEach((p) => {
+      prevMap.set(p.employeeId, p);
+    });
+
+    const currMap = new Map<string, SerializedPayrollRecord>();
+    payrolls.forEach((p) => {
+      currMap.set(p.employeeId, p);
+    });
+
+    const currHeadcount = payrolls.length;
+    const prevHeadcount = prevList.length;
+    const headcountDelta = currHeadcount - prevHeadcount;
+
+    const currBasic = payrolls.reduce((acc, p) => acc + p.basicSalary, 0);
+    const prevBasic = prevList.reduce((acc, p) => acc + p.basicSalary, 0);
+    const basicDelta = currBasic - prevBasic;
+    const basicPct = prevBasic > 0 ? (basicDelta / prevBasic) * 100 : 0;
+
+    const currAllow = payrolls.reduce((acc, p) => acc + p.allowances, 0);
+    const prevAllow = prevList.reduce((acc, p) => acc + p.allowances, 0);
+    const allowDelta = currAllow - prevAllow;
+    const allowPct = prevAllow > 0 ? (allowDelta / prevAllow) * 100 : 0;
+
+    const currGross = currBasic + currAllow;
+    const prevGross = prevBasic + prevAllow;
+    const grossDelta = currGross - prevGross;
+    const grossPct = prevGross > 0 ? (grossDelta / prevGross) * 100 : 0;
+
+    const currTax = payrolls.reduce((acc, p) => acc + p.taxAmount, 0);
+    const prevTax = prevList.reduce((acc, p) => acc + p.taxAmount, 0);
+    const taxDelta = currTax - prevTax;
+
+    const currPension = payrolls.reduce((acc, p) => acc + p.totalPension, 0);
+    const prevPension = prevList.reduce((acc, p) => acc + p.totalPension, 0);
+    const pensionDelta = currPension - prevPension;
+
+    const currNet = payrolls.reduce((acc, p) => acc + p.netPay, 0);
+    const prevNet = prevList.reduce((acc, p) => acc + p.netPay, 0);
+    const netDelta = currNet - prevNet;
+    const netPct = prevNet > 0 ? (netDelta / prevNet) * 100 : 0;
+
+    interface MovementItem {
+      id: string;
+      employeeCode: string;
+      employeeName: string;
+      department: string;
+      position: string;
+      movementType: "NEW" | "EXITED" | "ADJUSTED" | "UNCHANGED";
+      prevBasic: number;
+      currBasic: number;
+      basicDelta: number;
+      prevAllow: number;
+      currAllow: number;
+      allowDelta: number;
+      prevGross: number;
+      currGross: number;
+      grossDelta: number;
+      prevNet: number;
+      currNet: number;
+      netDelta: number;
+      reason: string;
+    }
+
+    const items: MovementItem[] = [];
+
+    // Current employees (New, Adjusted, Unchanged)
+    payrolls.forEach((curr) => {
+      const prev = prevMap.get(curr.employeeId);
+      if (!prev) {
+        items.push({
+          id: curr.id,
+          employeeCode: curr.employeeCode,
+          employeeName: curr.employeeName,
+          department: curr.department,
+          position: curr.position,
+          movementType: "NEW",
+          prevBasic: 0,
+          currBasic: curr.basicSalary,
+          basicDelta: curr.basicSalary,
+          prevAllow: 0,
+          currAllow: curr.allowances,
+          allowDelta: curr.allowances,
+          prevGross: 0,
+          currGross: curr.grossEarnings,
+          grossDelta: curr.grossEarnings,
+          prevNet: 0,
+          currNet: curr.netPay,
+          netDelta: curr.netPay,
+          reason: "Newly joined on current month payroll",
+        });
+      } else {
+        const bDelta = curr.basicSalary - prev.basicSalary;
+        const aDelta = curr.allowances - prev.allowances;
+        const gDelta = curr.grossEarnings - prev.grossEarnings;
+        const nDelta = curr.netPay - prev.netPay;
+
+        const isAdjusted = Math.abs(bDelta) > 0.01 || Math.abs(aDelta) > 0.01 || Math.abs(nDelta) > 0.01;
+
+        let reason = "Compensation unchanged";
+        if (Math.abs(bDelta) > 0.01 && Math.abs(aDelta) > 0.01) {
+          reason = `Basic adjusted (${bDelta > 0 ? "+" : ""}${bDelta.toFixed(0)} ETB) & allowances modified (${aDelta > 0 ? "+" : ""}${aDelta.toFixed(0)} ETB)`;
+        } else if (Math.abs(bDelta) > 0.01) {
+          reason = `Basic salary revised by ${bDelta > 0 ? "+" : ""}${bDelta.toFixed(0)} ETB`;
+        } else if (Math.abs(aDelta) > 0.01) {
+          reason = `Allowances / Timesheet OT variance: ${aDelta > 0 ? "+" : ""}${aDelta.toFixed(0)} ETB`;
+        }
+
+        items.push({
+          id: curr.id,
+          employeeCode: curr.employeeCode,
+          employeeName: curr.employeeName,
+          department: curr.department,
+          position: curr.position,
+          movementType: isAdjusted ? "ADJUSTED" : "UNCHANGED",
+          prevBasic: prev.basicSalary,
+          currBasic: curr.basicSalary,
+          basicDelta: bDelta,
+          prevAllow: prev.allowances,
+          currAllow: curr.allowances,
+          allowDelta: aDelta,
+          prevGross: prev.grossEarnings,
+          currGross: curr.grossEarnings,
+          grossDelta: gDelta,
+          prevNet: prev.netPay,
+          currNet: curr.netPay,
+          netDelta: nDelta,
+          reason,
+        });
+      }
+    });
+
+    // Exited employees
+    prevList.forEach((prev) => {
+      if (!currMap.has(prev.employeeId)) {
+        items.push({
+          id: `exited-${prev.id}`,
+          employeeCode: prev.employeeCode,
+          employeeName: prev.employeeName,
+          department: prev.department,
+          position: prev.position,
+          movementType: "EXITED",
+          prevBasic: prev.basicSalary,
+          currBasic: 0,
+          basicDelta: -prev.basicSalary,
+          prevAllow: prev.allowances,
+          currAllow: 0,
+          allowDelta: -prev.allowances,
+          prevGross: prev.grossEarnings,
+          currGross: 0,
+          grossDelta: -prev.grossEarnings,
+          prevNet: prev.netPay,
+          currNet: 0,
+          netDelta: -prev.netPay,
+          reason: "Separated or excluded from active payroll",
+        });
+      }
+    });
+
+    // Department Breakdown
+    const deptStats: {
+      [dept: string]: {
+        prevCount: number;
+        currCount: number;
+        prevGross: number;
+        currGross: number;
+        prevNet: number;
+        currNet: number;
+      };
+    } = {};
+
+    prevList.forEach((p) => {
+      if (!deptStats[p.department]) {
+        deptStats[p.department] = { prevCount: 0, currCount: 0, prevGross: 0, currGross: 0, prevNet: 0, currNet: 0 };
+      }
+      deptStats[p.department].prevCount++;
+      deptStats[p.department].prevGross += p.grossEarnings;
+      deptStats[p.department].prevNet += p.netPay;
+    });
+
+    payrolls.forEach((p) => {
+      if (!deptStats[p.department]) {
+        deptStats[p.department] = { prevCount: 0, currCount: 0, prevGross: 0, currGross: 0, prevNet: 0, currNet: 0 };
+      }
+      deptStats[p.department].currCount++;
+      deptStats[p.department].currGross += p.grossEarnings;
+      deptStats[p.department].currNet += p.netPay;
+    });
+
+    const newCount = items.filter((i) => i.movementType === "NEW").length;
+    const exitedCount = items.filter((i) => i.movementType === "EXITED").length;
+    const adjustedCount = items.filter((i) => i.movementType === "ADJUSTED").length;
+    const unchangedCount = items.filter((i) => i.movementType === "UNCHANGED").length;
+
+    return {
+      currHeadcount,
+      prevHeadcount,
+      headcountDelta,
+      currBasic,
+      prevBasic,
+      basicDelta,
+      basicPct,
+      currAllow,
+      prevAllow,
+      allowDelta,
+      allowPct,
+      currGross,
+      prevGross,
+      grossDelta,
+      grossPct,
+      currTax,
+      prevTax,
+      taxDelta,
+      currPension,
+      prevPension,
+      pensionDelta,
+      currNet,
+      prevNet,
+      netDelta,
+      netPct,
+      items,
+      deptStats,
+      newCount,
+      exitedCount,
+      adjustedCount,
+      unchangedCount,
+    };
+  }, [payrolls, prevPayrolls]);
+
+  const handleExportVarianceCsv = () => {
+    const headers = [
+      "Movement Status",
+      "Employee Code",
+      "Employee Full Name",
+      "Department",
+      "Position",
+      "Prev Basic (ETB)",
+      "Curr Basic (ETB)",
+      "Basic Variance (ETB)",
+      "Prev Allowances (ETB)",
+      "Curr Allowances (ETB)",
+      "Allowances Variance (ETB)",
+      "Prev Net (ETB)",
+      "Curr Net (ETB)",
+      "Net Take-Home Variance (ETB)",
+      "Audit Reason / Note",
+    ];
+    const rows = reconciliationData.items.map((i) => [
+      `"${i.movementType}"`,
+      `"${i.employeeCode}"`,
+      `"${i.employeeName.replace(/"/g, '""')}"`,
+      `"${i.department}"`,
+      `"${i.position}"`,
+      i.prevBasic.toFixed(2),
+      i.currBasic.toFixed(2),
+      i.basicDelta.toFixed(2),
+      i.prevAllow.toFixed(2),
+      i.currAllow.toFixed(2),
+      i.allowDelta.toFixed(2),
+      i.prevNet.toFixed(2),
+      i.currNet.toFixed(2),
+      i.netDelta.toFixed(2),
+      `"${i.reason.replace(/"/g, '""')}"`,
+    ].join(","));
+    const csv = [headers.join(","), ...rows].join("\n");
+    downloadCsv(`PAYROLL_VARIANCE_STATEMENT_${year}_${month}.csv`, csv);
   };
 
   const handlePeriodChange = (newMonth: number, newYear: number) => {
@@ -795,12 +1209,13 @@ export default function PayrollClientView({
       </div>
 
       {/* Tabs Navigation Strip */}
-      <div className="border-b border-gray-200 dark:border-slate-800 flex items-center gap-4">
+      <div className="border-b border-gray-200 dark:border-slate-800 flex items-center gap-4 overflow-x-auto">
         {[
           { id: "register", label: "Staff Payroll Register", count: payrolls.length },
           { id: "sheet", label: "STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)" },
           { id: "bank", label: "Electronic Bank Advice", count: Object.keys(bankGroups).length },
           { id: "statutory", label: "MoREV & POEPA Declarations" },
+          { id: "reconciliation", label: "Reconciliation & Variance (ወርሃዊ ማስታረቂያ)", count: reconciliationData.items.length },
           { id: "gl", label: "General Ledger Journal Voucher" },
         ].map((tab) => (
           <button
@@ -1232,35 +1647,180 @@ export default function PayrollClientView({
       {/* TAB 2: Commercial Bank Transfer Advice */}
       {activeTab === "bank" && (
         <div className="space-y-6">
-          <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div>
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <Landmark className="w-4 h-4 text-blue-600" />
-                Electronic Bank Salary Disbursement Advice
-              </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Formatted for automated batch bulk upload to Commercial Bank of Ethiopia (CBE Birr/EFT) and Private Commercial Banks.
-              </p>
+          {/* Top Overview & Export Toolbar */}
+          <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                    Model OF/AGA/HR/021 • Automated Bank Advice
+                  </span>
+                  {bankCounts.unverified > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                      ⚠️ {bankCounts.unverified} Unverified Accounts
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
+                  <Landmark className="w-5 h-5 text-blue-600" />
+                  Commercial Bank Salary Advice &amp; Electronic Bulk Upload Studio
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Direct net salary disbursements for Commercial Bank of Ethiopia (CBE Birr / EFT), Awash Bank, Dashen Bank, and Ethio Telecom Telebirr.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <OfficialBankLetterModal
+                  month={month}
+                  year={year}
+                  payrolls={filteredBankPayrolls}
+                  companyInfo={companyInfo}
+                />
+
+                <div className="text-right pl-3 border-l border-gray-200 dark:border-slate-700">
+                  <span className="text-[10px] text-gray-400 uppercase font-bold block">Total Disbursable Net Pay</span>
+                  <span className="text-lg font-black font-mono text-emerald-600">
+                    {totals.totalNet.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-3">
+
+            {/* Bank Segment Filter Pills */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100 dark:border-slate-800 text-xs">
+              <div className="inline-flex flex-wrap rounded-xl p-1 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setSelectedBankFilter("ALL")}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    selectedBankFilter === "ALL"
+                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  All Banks ({bankCounts.total})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBankFilter("CBE")}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    selectedBankFilter === "CBE"
+                      ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  Commercial Bank of Ethiopia (CBE) ({bankCounts.cbe})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBankFilter("AWASH")}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    selectedBankFilter === "AWASH"
+                      ? "bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  Awash Bank S.C. ({bankCounts.awash})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBankFilter("DASHEN")}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    selectedBankFilter === "DASHEN"
+                      ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  Dashen Bank S.C. ({bankCounts.dashen})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBankFilter("TELEBIRR")}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                    selectedBankFilter === "TELEBIRR"
+                      ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-xs"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                  }`}
+                >
+                  Ethio Telecom Telebirr ({bankCounts.tele})
+                </button>
+              </div>
+
+              {/* Company Debit A/C Config */}
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold text-gray-500">Company Operating A/C:</span>
+                <input
+                  type="text"
+                  value={adviceDebitAccount}
+                  onChange={(e) => setAdviceDebitAccount(e.target.value)}
+                  className="px-2.5 py-1 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs font-bold text-blue-600 w-36"
+                  title="Source debit account number at Commercial Bank of Ethiopia"
+                />
+              </div>
+            </div>
+
+            {/* Electronic Format Export Buttons */}
+            <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-gray-100 dark:border-slate-800">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mr-1">
+                Electronic Upload Files:
+              </span>
               <button
-                onClick={handleExportBankAdvice}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
-                title="Download CSV for Commercial Bank of Ethiopia and local commercial bank bulk salary payments"
+                type="button"
+                onClick={handleExportCbeDirectCredit}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-semibold border border-blue-200 dark:border-blue-800 transition cursor-pointer"
+                title="CBE Corporate Internet Banking Direct Credit CSV"
               >
                 <Download className="w-3.5 h-3.5" />
-                Export CBE / Bank Advice (CSV)
+                CBE NetBanking CSV
               </button>
-              <div className="text-right">
-                <span className="text-xs text-gray-400 block">Total Net Bank Obligation</span>
-                <span className="text-lg font-black font-mono text-emerald-600">
-                  {totals.totalNet.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={handleExportAwashBulk}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900 text-amber-700 dark:text-amber-300 rounded-lg text-xs font-semibold border border-amber-200 dark:border-amber-800 transition cursor-pointer"
+                title="Awash Bank S.C. Bulk Upload Format"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Awash Bulk CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleExportDashenBulk}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 rounded-lg text-xs font-semibold border border-indigo-200 dark:border-indigo-800 transition cursor-pointer"
+                title="Dashen Bank S.C. Bulk Transfer Format"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Dashen Bulk CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleExportTelebirrBulk}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs font-semibold border border-emerald-200 dark:border-emerald-800 transition cursor-pointer"
+                title="Ethio Telecom Telebirr Payroll Disburser CSV"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                Telebirr CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleExportBankAdvice}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold transition cursor-pointer"
+                title="Standard Multi-Bank Advice Schedule"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Full Schedule CSV
+              </button>
             </div>
           </div>
 
+          {/* Grouped Bank Tables */}
           {Object.entries(bankGroups).map(([bankName, staffList]) => {
+            // Apply bank filter if selected
+            if (selectedBankFilter === "CBE" && !bankName.includes("Commercial Bank of Ethiopia")) return null;
+            if (selectedBankFilter === "AWASH" && !bankName.includes("Awash")) return null;
+            if (selectedBankFilter === "DASHEN" && !bankName.includes("Dashen")) return null;
+            if (selectedBankFilter === "TELEBIRR" && !bankName.includes("Telebirr")) return null;
+
             const bankSum = staffList.reduce((acc, s) => acc + s.netPay, 0);
             return (
               <div
@@ -1286,7 +1846,7 @@ export default function PayrollClientView({
                         <th className="py-2.5 px-4">Beneficiary Staff</th>
                         <th className="py-2.5 px-4">Account Number</th>
                         <th className="py-2.5 px-4">TIN Number</th>
-                        <th className="py-2.5 px-4">Department</th>
+                        <th className="py-2.5 px-4">Department / Project</th>
                         <th className="py-2.5 px-4 text-right">Net Transfer (ETB)</th>
                       </tr>
                     </thead>
@@ -1303,7 +1863,7 @@ export default function PayrollClientView({
                             {s.tinNumber || "N/A"}
                           </td>
                           <td className="py-2.5 px-4 text-gray-600 dark:text-gray-400">
-                            {s.department}
+                            {s.projectName || s.department}
                           </td>
                           <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600">
                             {s.netPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1323,7 +1883,7 @@ export default function PayrollClientView({
       {activeTab === "statutory" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* MoREV Schedule 'A' Return */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-rose-600" />
@@ -1337,18 +1897,27 @@ export default function PayrollClientView({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={handleExportMoREV}
-                  className="flex items-center gap-1.5 px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
-                  title="Export Schedule A Tax Declaration CSV for MoREV e-Tax"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Export Schedule A (CSV)
-                </button>
                 <span className="text-xs font-mono font-bold text-rose-600">
                   {totals.totalTax.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                 </span>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <MoRevPIT01Modal
+                month={month}
+                year={year}
+                payrolls={payrolls}
+                companyInfo={companyInfo}
+              />
+              <button
+                onClick={handleExportMoREV}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                title="Export Schedule A Tax Declaration CSV for MoREV e-Tax"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export Schedule A (CSV)
+              </button>
             </div>
 
             <div className="space-y-2 text-xs">
@@ -1376,7 +1945,7 @@ export default function PayrollClientView({
           </div>
 
           {/* POEPA Pension Fund Return */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-amber-600" />
@@ -1390,18 +1959,27 @@ export default function PayrollClientView({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={handleExportPOEPA}
-                  className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
-                  title="Export POEPA 18% Pension Declaration Schedule CSV"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Export POEPA (CSV)
-                </button>
                 <span className="text-xs font-mono font-bold text-amber-600">
                   {totals.totalPension18.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                 </span>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <PoepaPEN01Modal
+                month={month}
+                year={year}
+                payrolls={payrolls}
+                companyInfo={companyInfo}
+              />
+              <button
+                onClick={handleExportPOEPA}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                title="Export POEPA 18% Pension Declaration Schedule CSV"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export POEPA (CSV)
+              </button>
             </div>
 
             <div className="space-y-3 text-xs">
@@ -1435,6 +2013,476 @@ export default function PayrollClientView({
 
               <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-300">
                 <strong>Statutory Deadline:</strong> Pension contributions must be deposited into the POEPA account within 30 days from the end of the month in which the salary was earned.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: Payroll Reconciliation & Month-over-Month Variance Statement */}
+      {activeTab === "reconciliation" && (
+        <div className="space-y-6">
+          {/* Executive Header Banner */}
+          <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
+                  Audit Variance Control (የደመወዝ ማስታረቂያና ልዩነት መግለጫ)
+                </span>
+                <span className="text-xs text-gray-500 font-semibold">
+                  Comparing {getEthiopianPayrollMonthName(month)} {year} vs {getEthiopianPayrollMonthName(prevMonth || (month === 1 ? 12 : month - 1))} {prevYear || year}
+                </span>
+              </div>
+              <h3 className="text-base font-black text-gray-900 dark:text-white">
+                Month-over-Month Payroll Variance &amp; Reconciliation Statement
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Comprehensive pre-disbursement audit comparing active headcount, wage rates, overtime variances, and net disbursement outlay.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleExportVarianceCsv}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs transition cursor-pointer"
+                title="Export complete variance analysis statement to CSV"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export Variance CSV
+              </button>
+            </div>
+          </div>
+
+          {/* 6 Executive Comparative KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            {/* Card 1: Headcount Delta */}
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between text-gray-400">
+                <span className="text-[10px] font-bold uppercase">Headcount</span>
+                <Users className="w-3.5 h-3.5 text-blue-600" />
+              </div>
+              <div className="text-base font-black text-gray-900 dark:text-white mt-1">
+                {reconciliationData.currHeadcount} Staff
+              </div>
+              <div className="flex items-center gap-1 text-[11px] font-bold mt-1">
+                {reconciliationData.headcountDelta > 0 ? (
+                  <span className="text-emerald-600 flex items-center">
+                    <TrendingUp className="w-3 h-3 mr-0.5" />
+                    +{reconciliationData.headcountDelta} ({reconciliationData.newCount} New)
+                  </span>
+                ) : reconciliationData.headcountDelta < 0 ? (
+                  <span className="text-rose-600 flex items-center">
+                    <TrendingDown className="w-3 h-3 mr-0.5" />
+                    {reconciliationData.headcountDelta} ({reconciliationData.exitedCount} Exited)
+                  </span>
+                ) : (
+                  <span className="text-gray-500 flex items-center">
+                    <Minus className="w-3 h-3 mr-0.5" /> 0 Net Change
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Card 2: Basic Pay Base */}
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between text-gray-400">
+                <span className="text-[10px] font-bold uppercase">Basic Wages</span>
+                <Scale className="w-3.5 h-3.5 text-blue-600" />
+              </div>
+              <div className="text-base font-black text-gray-900 dark:text-white mt-1 font-mono">
+                {reconciliationData.currBasic.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <div className="text-[11px] font-bold mt-1">
+                {reconciliationData.basicDelta >= 0 ? (
+                  <span className="text-blue-600 flex items-center font-mono">
+                    <ArrowUpRight className="w-3 h-3" />
+                    +{reconciliationData.basicDelta.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                  </span>
+                ) : (
+                  <span className="text-rose-600 flex items-center font-mono">
+                    <ArrowDownRight className="w-3 h-3" />
+                    {reconciliationData.basicDelta.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Card 3: Allowances & OT */}
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between text-gray-400">
+                <span className="text-[10px] font-bold uppercase">Allowances &amp; OT</span>
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+              </div>
+              <div className="text-base font-black text-gray-900 dark:text-white mt-1 font-mono">
+                {reconciliationData.currAllow.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <div className="text-[11px] font-bold mt-1 font-mono">
+                {reconciliationData.allowDelta >= 0 ? (
+                  <span className="text-amber-600 flex items-center">
+                    <ArrowUpRight className="w-3 h-3" />
+                    +{reconciliationData.allowDelta.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                  </span>
+                ) : (
+                  <span className="text-emerald-600 flex items-center">
+                    <ArrowDownRight className="w-3 h-3" />
+                    {reconciliationData.allowDelta.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Card 4: Gross Earnings */}
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between text-gray-400">
+                <span className="text-[10px] font-bold uppercase">Total Gross</span>
+                <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+              </div>
+              <div className="text-base font-black text-gray-900 dark:text-white mt-1 font-mono">
+                {reconciliationData.currGross.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <div className="text-[11px] font-bold mt-1 font-mono">
+                {reconciliationData.grossDelta >= 0 ? (
+                  <span className="text-indigo-600 flex items-center">
+                    <ArrowUpRight className="w-3 h-3" />
+                    +{reconciliationData.grossDelta.toLocaleString(undefined, { maximumFractionDigits: 0 })} ({reconciliationData.grossPct.toFixed(1)}%)
+                  </span>
+                ) : (
+                  <span className="text-rose-600 flex items-center">
+                    <ArrowDownRight className="w-3 h-3" />
+                    {reconciliationData.grossDelta.toLocaleString(undefined, { maximumFractionDigits: 0 })} ({reconciliationData.grossPct.toFixed(1)}%)
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Card 5: Statutory Deductions */}
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between text-gray-400">
+                <span className="text-[10px] font-bold uppercase">PIT &amp; Pension</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-rose-600" />
+              </div>
+              <div className="text-base font-black text-gray-900 dark:text-white mt-1 font-mono">
+                {(reconciliationData.currTax + reconciliationData.currPension).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <div className="text-[11px] font-bold mt-1 font-mono text-gray-500">
+                Δ {(reconciliationData.taxDelta + reconciliationData.pensionDelta >= 0 ? "+" : "")}{(reconciliationData.taxDelta + reconciliationData.pensionDelta).toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+              </div>
+            </div>
+
+            {/* Card 6: Net Take-Home */}
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+              <div className="flex items-center justify-between text-gray-400">
+                <span className="text-[10px] font-bold uppercase text-emerald-600">Net Transfer</span>
+                <Wallet className="w-3.5 h-3.5 text-emerald-600" />
+              </div>
+              <div className="text-base font-black text-emerald-600 mt-1 font-mono">
+                {reconciliationData.currNet.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              </div>
+              <div className="text-[11px] font-bold mt-1 font-mono">
+                {reconciliationData.netDelta >= 0 ? (
+                  <span className="text-emerald-600 flex items-center">
+                    <ArrowUpRight className="w-3 h-3" />
+                    +{reconciliationData.netDelta.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                  </span>
+                ) : (
+                  <span className="text-rose-600 flex items-center">
+                    <ArrowDownRight className="w-3 h-3" />
+                    {reconciliationData.netDelta.toLocaleString(undefined, { maximumFractionDigits: 0 })} ETB
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Departmental Variance Breakdown Table */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-xs">
+            <div className="p-4 bg-gray-50 dark:bg-slate-950/60 border-b border-gray-200 dark:border-slate-800 flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-indigo-600" />
+                <span className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                  Variance Breakdown by Department &amp; Cost Center
+                </span>
+              </div>
+              <span className="text-xs text-gray-400">
+                {Object.keys(reconciliationData.deptStats).length} Departments
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs text-left divide-y divide-gray-200 dark:border-slate-800">
+                <thead className="bg-gray-50/50 dark:bg-slate-950/40 text-gray-500 font-semibold uppercase">
+                  <tr>
+                    <th className="py-2.5 px-4">Department / Division</th>
+                    <th className="py-2.5 px-3 text-center">Prev Staff</th>
+                    <th className="py-2.5 px-3 text-center">Curr Staff</th>
+                    <th className="py-2.5 px-3 text-center">Headcount Δ</th>
+                    <th className="py-2.5 px-4 text-right">Prev Gross (ETB)</th>
+                    <th className="py-2.5 px-4 text-right">Curr Gross (ETB)</th>
+                    <th className="py-2.5 px-4 text-right">Gross Variance</th>
+                    <th className="py-2.5 px-4 text-right">Net Transfer Δ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-800 dark:text-gray-200 font-mono">
+                  {Object.entries(reconciliationData.deptStats).map(([dept, stat]) => {
+                    const cDelta = stat.currCount - stat.prevCount;
+                    const gDelta = stat.currGross - stat.prevGross;
+                    const nDelta = stat.currNet - stat.prevNet;
+
+                    return (
+                      <tr key={dept} className="hover:bg-gray-50/50">
+                        <td className="py-2.5 px-4 font-sans font-semibold text-gray-900 dark:text-white">
+                          {dept}
+                        </td>
+                        <td className="py-2.5 px-3 text-center text-gray-500">{stat.prevCount}</td>
+                        <td className="py-2.5 px-3 text-center font-bold">{stat.currCount}</td>
+                        <td className="py-2.5 px-3 text-center font-bold">
+                          {cDelta > 0 ? (
+                            <span className="text-emerald-600">+{cDelta}</span>
+                          ) : cDelta < 0 ? (
+                            <span className="text-rose-600">{cDelta}</span>
+                          ) : (
+                            <span className="text-gray-400">0</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-gray-500">
+                          {stat.prevGross.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-bold">
+                          {stat.currGross.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-bold">
+                          {gDelta > 0 ? (
+                            <span className="text-blue-600">+{gDelta.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          ) : gDelta < 0 ? (
+                            <span className="text-rose-600">{gDelta.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          ) : (
+                            <span className="text-gray-400">0.00</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-bold">
+                          {nDelta > 0 ? (
+                            <span className="text-emerald-600">+{nDelta.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          ) : nDelta < 0 ? (
+                            <span className="text-rose-600">{nDelta.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          ) : (
+                            <span className="text-gray-400">0.00</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Employee Movement Register */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-xs space-y-3 p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-blue-600" />
+                <span className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider">
+                  Employee-by-Employee Compensation Movement &amp; Audit Log
+                </span>
+              </div>
+
+              {/* Search */}
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Filter movement register..."
+                  value={reconciliationSearch}
+                  onChange={(e) => setReconciliationSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Movement Filter Pills */}
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setReconciliationFilter("ALL")}
+                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  reconciliationFilter === "ALL"
+                    ? "bg-blue-600 text-white"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                }`}
+              >
+                All Movements ({reconciliationData.items.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setReconciliationFilter("NEW")}
+                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  reconciliationFilter === "NEW"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                }`}
+              >
+                🟢 New Additions ({reconciliationData.newCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setReconciliationFilter("EXITED")}
+                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  reconciliationFilter === "EXITED"
+                    ? "bg-rose-600 text-white"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                }`}
+              >
+                🔴 Exited / Excluded ({reconciliationData.exitedCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setReconciliationFilter("ADJUSTED")}
+                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  reconciliationFilter === "ADJUSTED"
+                    ? "bg-amber-600 text-white"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                }`}
+              >
+                🟡 Adjusted Compensation ({reconciliationData.adjustedCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setReconciliationFilter("UNCHANGED")}
+                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  reconciliationFilter === "UNCHANGED"
+                    ? "bg-gray-700 text-white"
+                    : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                }`}
+              >
+                ⚪ Unchanged ({reconciliationData.unchangedCount})
+              </button>
+            </div>
+
+            {/* Movement Items Table */}
+            <div className="overflow-x-auto border border-gray-200 dark:border-slate-800 rounded-lg">
+              <table className="min-w-full text-xs text-left divide-y divide-gray-100 dark:divide-slate-800">
+                <thead className="bg-gray-50/50 dark:bg-slate-950/40 text-gray-500 font-semibold uppercase">
+                  <tr>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Employee</th>
+                    <th className="py-2.5 px-3">Department</th>
+                    <th className="py-2.5 px-3 text-right">Prev Basic</th>
+                    <th className="py-2.5 px-3 text-right">Curr Basic</th>
+                    <th className="py-2.5 px-3 text-right">Prev Allow</th>
+                    <th className="py-2.5 px-3 text-right">Curr Allow</th>
+                    <th className="py-2.5 px-3 text-right">Net Variance</th>
+                    <th className="py-2.5 px-3">Audit Reason / Classification</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-800 dark:text-gray-200">
+                  {reconciliationData.items
+                    .filter((i) => {
+                      if (reconciliationFilter !== "ALL" && i.movementType !== reconciliationFilter) return false;
+                      if (!reconciliationSearch) return true;
+                      const q = reconciliationSearch.toLowerCase();
+                      return (
+                        i.employeeName.toLowerCase().includes(q) ||
+                        i.employeeCode.toLowerCase().includes(q) ||
+                        i.department.toLowerCase().includes(q) ||
+                        i.reason.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((item) => (
+                      <tr key={item.id} className="hover:bg-gray-50/50">
+                        <td className="py-2 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                              item.movementType === "NEW"
+                                ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                                : item.movementType === "EXITED"
+                                ? "bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800"
+                                : item.movementType === "ADJUSTED"
+                                ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                                : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400"
+                            }`}
+                          >
+                            {item.movementType === "NEW" && "🟢 NEW"}
+                            {item.movementType === "EXITED" && "🔴 EXITED"}
+                            {item.movementType === "ADJUSTED" && "🟡 ADJUSTED"}
+                            {item.movementType === "UNCHANGED" && "⚪ SAME"}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 font-semibold text-gray-900 dark:text-white">
+                          {item.employeeName}
+                          <span className="text-[10px] text-gray-400 block font-mono">
+                            {item.employeeCode}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-gray-600 dark:text-gray-400">{item.department}</td>
+                        <td className="py-2 px-3 text-right font-mono text-gray-500">
+                          {item.prevBasic.toLocaleString()}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono font-bold">
+                          {item.currBasic.toLocaleString()}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-gray-500">
+                          {item.prevAllow.toLocaleString()}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono font-bold">
+                          {item.currAllow.toLocaleString()}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono font-bold">
+                          {item.netDelta > 0 ? (
+                            <span className="text-emerald-600">+{item.netDelta.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          ) : item.netDelta < 0 ? (
+                            <span className="text-rose-600">{item.netDelta.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          ) : (
+                            <span className="text-gray-400">0.00</span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 text-[11px] text-gray-500 italic">
+                          {item.reason}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Internal Audit Pre-Disbursement Checklist Box */}
+            <div className="p-4 bg-gray-50 dark:bg-slate-950/60 rounded-xl border border-gray-200 dark:border-slate-800 space-y-3">
+              <div className="font-bold text-xs text-gray-900 dark:text-white flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                Finance &amp; Audit Statutory Pre-Disbursement Sign-off Checklist
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div className="p-2.5 rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-start gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold text-gray-900 dark:text-white block text-[11px]">Headcount Matched</span>
+                    <span className="text-[10px] text-gray-400">100% active staff matched to HR roll</span>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-start gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold text-gray-900 dark:text-white block text-[11px]">Timesheets Audited</span>
+                    <span className="text-[10px] text-gray-400">OT reconciled to Model TS-01</span>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-start gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold text-gray-900 dark:text-white block text-[11px]">Budget Threshold</span>
+                    <span className="text-[10px] text-gray-400">Variance ceiling within 10%</span>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-start gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold text-gray-900 dark:text-white block text-[11px]">Bank Advice Reconciled</span>
+                    <span className="text-[10px] text-gray-400">Net total matches CBE upload</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

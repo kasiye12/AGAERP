@@ -877,7 +877,7 @@ export async function syncApprovedTimesheetsToPayroll(
   try {
     const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
     if (!auth.allowed) {
-      return { success: false, message: auth.message, count: 0, totalOt: 0 };
+      return { success: false, message: auth.message || "Unauthorized to process payroll.", count: 0, totalOt: 0 };
     }
 
     const approvedTimesheets = await prisma.timeSheet.findMany({
@@ -1011,7 +1011,7 @@ export async function applyBulkAdditionalPayment(
   try {
     const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
     if (!auth.allowed) {
-      return { success: false, message: auth.message, updatedCount: 0 };
+      return { success: false, message: auth.message || "Unauthorized to update payroll.", updatedCount: 0 };
     }
 
     if (!payrollRecordIds || payrollRecordIds.length === 0) {

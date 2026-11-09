@@ -36,9 +36,28 @@ export default async function PayrollPage(props: PayrollPageProps) {
     ? parseInt(searchParams.year)
     : ethNow.year;
 
+  // Previous Month for Month-over-Month Reconciliation (ወርሃዊ ማስታረቂያ)
+  const prevMonth = currentMonth === 1 ? 12 : currentMonth - 1;
+  const prevYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+
   const payrollWhere = {
     month: currentMonth,
     year: currentYear,
+    ...(accessibleProjectIds !== null
+      ? {
+          employee: {
+            OR: [
+              { projectId: null },
+              { projectId: { in: accessibleProjectIds } },
+            ],
+          },
+        }
+      : {}),
+  };
+
+  const prevPayrollWhere = {
+    month: prevMonth,
+    year: prevYear,
     ...(accessibleProjectIds !== null
       ? {
           employee: {
@@ -55,9 +74,22 @@ export default async function PayrollPage(props: PayrollPageProps) {
     ? { id: { in: accessibleProjectIds } }
     : undefined;
 
-  const [payrolls, employees, projects, workLocations, existingVoucher, pendingTimesheets] = await Promise.all([
+  const [payrolls, prevPayrolls, employees, projects, workLocations, existingVoucher, pendingTimesheets, companySetting] = await Promise.all([
     prisma.payrollRecord.findMany({
       where: payrollWhere,
+      include: {
+        employee: {
+          include: {
+            project: true,
+          },
+        },
+      },
+      orderBy: {
+        employee: { employeeCode: "asc" },
+      },
+    }),
+    prisma.payrollRecord.findMany({
+      where: prevPayrollWhere,
       include: {
         employee: {
           include: {
@@ -117,6 +149,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
         totalOtHours: true,
       },
     }),
+    prisma.companySetting.findFirst(),
   ]);
 
   const departments = Array.from(new Set(employees.map((e) => e.department))).sort();
@@ -197,6 +230,58 @@ export default async function PayrollPage(props: PayrollPageProps) {
     };
   });
 
+  const serializedPrev: SerializedPayrollRecord[] = prevPayrolls.map((pr) => {
+    const basic = Number(pr.basicSalary);
+    const allowances = Number(pr.allowances);
+    const grossEarnings = basic + allowances;
+    const taxAmount = Number(pr.taxAmount);
+    const loanDeduction = Number(pr.loanDeduction || 0);
+    const employeePension = Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
+    const employerPension = Math.round(basic * 0.11 * 100) / 100;
+    const totalPension = Math.round((employeePension + employerPension) * 100) / 100;
+    const netPay = Number(pr.netPay);
+
+    return {
+      id: pr.id,
+      employeeId: pr.employeeId,
+      employeeCode: pr.employee.employeeCode,
+      employeeName: `${pr.employee.firstName} ${pr.employee.lastName}`,
+      department: pr.employee.department,
+      position: pr.employee.position,
+      bankAccount: pr.employee.bankAccount,
+      tinNumber: pr.employee.tinNumber,
+      pensionId: pr.employee.pensionId,
+      basicSalary: basic,
+      allowances,
+      grossEarnings,
+      taxAmount,
+      employeePension,
+      employerPension,
+      totalPension,
+      loanDeduction,
+      netPay,
+      status: pr.status,
+      employmentType: pr.employee.employmentType || "PERMANENT",
+      location: pr.employee.location || "Head Office - Addis Ababa",
+      projectId: pr.employee.projectId,
+      projectName: pr.employee.project?.name || null,
+      pendingTimesheet: null,
+    };
+  });
+
+  const companyInfo = {
+    nameEn: companySetting?.companyNameEn || "AGA CONSTRUCTION & ENGINEERING ENTERPRISE",
+    nameAm: companySetting?.companyNameAm || "አጋ ኮንስትራክሽን እና ኢንጂነሪንግ ኢንተርፕራይዝ",
+    tinNumber: companySetting?.tinNumber || "0048192841",
+    address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
+    phone: companySetting?.phone || "+251 11-663-12-60 / +251 11-662-00-86",
+    logoUrl: companySetting?.logoUrl || "/images/company/aga-logo.png",
+    defaultSignatoryName: companySetting?.defaultSignatoryName || "ኢንጂነር ተስፋዬ ወልዴ",
+    defaultSignatoryTitle: companySetting?.defaultSignatoryTitle || "ዋና ሥራ አስኪያጅ (General Manager)",
+    hrSignatoryName: companySetting?.hrSignatoryName || "አቶ አበበ ከበደ",
+    hrSignatoryTitle: companySetting?.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ (HR Director)",
+  };
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <PayrollClientView
@@ -211,6 +296,10 @@ export default async function PayrollPage(props: PayrollPageProps) {
         postedVoucherDate={existingVoucher?.transactionDate ? existingVoucher.transactionDate.toISOString() : null}
         pendingTimesheetsCount={pendingTimesheetsCount}
         pendingTimesheetsTotalOt={pendingTimesheetsTotalOt}
+        prevPayrolls={serializedPrev}
+        prevMonth={prevMonth}
+        prevYear={prevYear}
+        companyInfo={companyInfo}
       />
     </div>
   );
