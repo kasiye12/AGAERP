@@ -29,6 +29,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { EthiopianDatePicker } from "@/components/common/EthiopianDatePicker";
+import { EmployeePhotoUploader } from "@/components/hr/EmployeePhotoUploader";
 
 export interface EmployeeModalData {
   id: string;
@@ -36,6 +37,7 @@ export interface EmployeeModalData {
   firstName: string;
   lastName: string;
   nameAmharic?: string | null;
+  photoUrl?: string | null;
   gender: string | null;
   division?: string | null;
   department: string;
@@ -559,10 +561,15 @@ export function EditEmployeeModal({ employee }: { employee: EmployeeModalData })
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150 my-8">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
-                  <Edit className="w-5 h-5" />
-                </div>
+              <div className="flex items-center gap-3">
+                <EmployeePhotoUploader
+                  employeeId={employee.id}
+                  employeeCode={employee.employeeCode}
+                  firstName={employee.firstName}
+                  lastName={employee.lastName}
+                  initialPhotoUrl={employee.photoUrl}
+                  size="md"
+                />
                 <div>
                   <h3 className="text-base font-bold text-gray-900 dark:text-white">
                     Edit Personnel Record: {employee.employeeCode}

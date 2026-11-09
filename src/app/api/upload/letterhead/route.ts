@@ -9,6 +9,17 @@ import { promisify } from "util";
 
 const execAsync = promisify(exec);
 
+function getUploadDirs(subfolder: string) {
+  let projectRoot = process.cwd();
+  if (projectRoot.includes(".next/standalone")) {
+    projectRoot = projectRoot.split(".next/standalone")[0];
+    if (projectRoot.endsWith("/")) projectRoot = projectRoot.slice(0, -1);
+  }
+  const uploadDir = path.join(projectRoot, "public", "images", subfolder);
+  const standaloneDir = path.join(projectRoot, ".next", "standalone", "public", "images", subfolder);
+  return { projectRoot, uploadDir, standaloneDir };
+}
+
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -31,8 +42,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "The uploaded file is empty" }, { status: 400 });
     }
 
-    const uploadDir = path.join(process.cwd(), "public", "images", "company");
-    const standaloneDir = path.join(process.cwd(), ".next", "standalone", "public", "images", "company");
+    const { uploadDir, standaloneDir } = getUploadDirs("company");
 
     await mkdir(uploadDir, { recursive: true });
     try {
@@ -80,7 +90,9 @@ export async function POST(req: NextRequest) {
         const convertScript = `python3 -c "
 from PIL import Image
 im = Image.open('${tempRawPath}')
-if im.mode not in ('RGB', 'RGBA'):
+if im.mode == 'CMYK':
+    im = im.convert('RGB')
+elif im.mode not in ('RGB', 'RGBA'):
     im = im.convert('RGBA')
 im.save('${finalFilePath}', 'PNG', optimize=True)
 "`;
@@ -132,7 +144,9 @@ im.save('${finalFilePath}', 'PNG', optimize=True)
             const syncScript = `python3 -c "
 from PIL import Image
 im = Image.open('${finalFilePath}')
-if im.mode not in ('RGB', 'RGBA'):
+if im.mode == 'CMYK':
+    im = im.convert('RGB')
+elif im.mode not in ('RGB', 'RGBA'):
     im = im.convert('RGBA')
 im.save('${defaultPngPath}', 'PNG', optimize=True)
 "`;

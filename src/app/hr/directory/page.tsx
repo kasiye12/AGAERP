@@ -84,6 +84,7 @@ export default async function EmployeeDirectoryPage() {
     fieldOfStudy: emp.fieldOfStudy,
     emergencyContact: emp.emergencyContact,
     status: emp.status,
+    photoUrl: emp.photoUrl || null,
     disciplinaryCount: emp.disciplinaryCount,
     transferCount: emp.transferCount,
     leaveRequestsCount: emp._count.leaveRequests,

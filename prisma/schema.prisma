@@ -815,6 +815,7 @@ model Employee {
   position     String
   basicSalary  Decimal   @db.Decimal(10, 2)
   status       String    @default("ACTIVE") // ACTIVE, ON_LEAVE, TERMINATED
+  photoUrl     String?
 
   // Phase 7 Additions (HR-ER & HR-OM)
   division           String?

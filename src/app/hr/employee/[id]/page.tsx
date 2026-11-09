@@ -39,6 +39,7 @@ import {
   DisciplinaryModal,
   EmployeeModalData,
 } from "@/app/hr/directory/EmployeeModals";
+import { EmployeePhotoUploader } from "@/components/hr/EmployeePhotoUploader";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { EmployeePerformanceCard } from "./EmployeePerformanceCard";
@@ -211,6 +212,7 @@ export default async function EmployeeFilePage({
     fieldOfStudy: emp.fieldOfStudy,
     emergencyContact: emp.emergencyContact,
     status: emp.status,
+    photoUrl: emp.photoUrl || undefined,
   };
 
   const avgPerfScore =
@@ -360,10 +362,14 @@ export default async function EmployeeFilePage({
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-black text-xl shadow-md shrink-0">
-              {emp.firstName[0]}
-              {emp.lastName[0]}
-            </div>
+            <EmployeePhotoUploader
+              employeeId={emp.id}
+              employeeCode={emp.employeeCode}
+              firstName={emp.firstName}
+              lastName={emp.lastName}
+              initialPhotoUrl={(emp as any).photoUrl}
+              size="lg"
+            />
 
             <div>
               <div className="flex flex-wrap items-center gap-2">

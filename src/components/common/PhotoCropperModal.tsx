@@ -113,14 +113,53 @@ export function PhotoCropperModal({
   // Load image object
   useEffect(() => {
     if (!currentImageSrc) return;
+    let isCancelled = false;
     const img = new Image();
-    img.crossOrigin = "anonymous";
+
+    // IMPORTANT: Never set crossOrigin for blob:, data:, or relative URLs.
+    // Setting crossOrigin on a blob: URI triggers CORS violation in Chromium and WebKit!
+    if (
+      currentImageSrc.startsWith("http://") ||
+      currentImageSrc.startsWith("https://")
+    ) {
+      try {
+        const urlObj = new URL(currentImageSrc);
+        if (typeof window !== "undefined" && urlObj.origin !== window.location.origin) {
+          img.crossOrigin = "anonymous";
+        }
+      } catch {
+        // ignore
+      }
+    }
+
     img.onload = () => {
+      if (isCancelled) return;
       imageRef.current = img;
-      setImageMeta({ width: img.naturalWidth, height: img.naturalHeight });
+      setImageMeta({ width: img.naturalWidth || 800, height: img.naturalHeight || 600 });
       setPan({ x: 0, y: 0 });
     };
+
+    img.onerror = (err) => {
+      if (isCancelled) return;
+      console.warn("Primary image load failed in PhotoCropperModal, retrying:", err);
+      // Fallback: try without crossOrigin
+      if (img.crossOrigin) {
+        const retryImg = new Image();
+        retryImg.onload = () => {
+          if (isCancelled) return;
+          imageRef.current = retryImg;
+          setImageMeta({ width: retryImg.naturalWidth || 800, height: retryImg.naturalHeight || 600 });
+          setPan({ x: 0, y: 0 });
+        };
+        retryImg.src = currentImageSrc;
+      }
+    };
+
     img.src = currentImageSrc;
+
+    return () => {
+      isCancelled = true;
+    };
   }, [currentImageSrc]);
 
   // Reset transforms

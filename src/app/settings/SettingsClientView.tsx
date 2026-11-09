@@ -200,6 +200,17 @@ export function SettingsClientView({
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    // PDF files cannot be rendered on HTML canvas inside the photo cropper.
+    // Automatically redirect PDF uploads to direct simple upload with instant 300 DPI high-res conversion.
+    if (file.name.toLowerCase().endsWith(".pdf")) {
+      handleDirectSimpleUpload(file, target);
+      try {
+        e.target.value = "";
+      } catch {}
+      return;
+    }
+
     const url = URL.createObjectURL(file);
     setCropperConfig({
       isOpen: true,
@@ -214,7 +225,9 @@ export function SettingsClientView({
           ? "Crop Fluid Footer Wave Ribbon (8:1 / 10:1)"
           : "Crop Complete Letterhead Stationery (A4 / Free)",
     });
-    e.target.value = "";
+    try {
+      e.target.value = "";
+    } catch {}
   };
 
   const handleOpenCropperForExisting = (target: "header" | "footer" | "full" | "logo") => {
@@ -255,8 +268,10 @@ export function SettingsClientView({
       });
       const data = await res.json();
       if (data.success) {
+        const timestamp = Date.now();
         if (target === "logo") {
-          const newLogo = data.url || dataUrl || "/images/company/aga-logo.png";
+          const rawUrl = data.url || "/images/company/aga-logo.png";
+          const newLogo = `${rawUrl}?t=${timestamp}`;
           setFormSettings((prev) => ({
             ...prev,
             logoUrl: newLogo,
@@ -264,21 +279,26 @@ export function SettingsClientView({
           dispatchCompanyLogoUpdate(newLogo);
           setSaveSuccessMsg("Company Logo cropped & updated dynamically across all prints, reports, and headers!");
         } else {
+          const buster = `?t=${timestamp}`;
           setFormSettings((prev) => ({
             ...prev,
             letterheadStyle: data.settings?.letterheadStyle || (target === "full" ? "FULL_STATIONERY" : "GRAPHIC_BANNER"),
-            headerImageUrl: data.settings?.headerImageUrl || (target === "header" ? data.url : prev.headerImageUrl),
-            footerImageUrl: data.settings?.footerImageUrl || (target === "footer" ? data.url : prev.footerImageUrl),
-            fullLetterheadUrl: data.settings?.fullLetterheadUrl || (target === "full" ? data.url : prev.fullLetterheadUrl),
+            headerImageUrl: data.settings?.headerImageUrl ? `${data.settings.headerImageUrl}${buster}` : (target === "header" ? `${data.url}${buster}` : prev.headerImageUrl),
+            footerImageUrl: data.settings?.footerImageUrl ? `${data.settings.footerImageUrl}${buster}` : (target === "footer" ? `${data.url}${buster}` : prev.footerImageUrl),
+            fullLetterheadUrl: data.settings?.fullLetterheadUrl ? `${data.settings.fullLetterheadUrl}${buster}` : (target === "full" ? `${data.url}${buster}` : prev.fullLetterheadUrl),
           }));
           setSaveSuccessMsg(`Letterhead ${target} cropped & saved successfully!`);
         }
-        setTimeout(() => setSaveSuccessMsg(""), 5000);
+        setTimeout(() => setSaveSuccessMsg(""), 6000);
       } else {
-        setUploadError(data.message || "Failed to upload cropped image.");
+        const msg = data.message || "Failed to upload cropped image.";
+        setUploadError(msg);
+        alert(`Upload error: ${msg}`);
       }
     } catch (err: any) {
-      setUploadError(err?.message || "Upload network error");
+      const msg = err?.message || "Upload network error";
+      setUploadError(msg);
+      alert(`Upload error: ${msg}`);
     } finally {
       setUploadingTarget(null);
     }
@@ -315,17 +335,25 @@ export function SettingsClientView({
   };
 
   const handleDirectSimpleUpload = async (
-    fileOrEvent: File | React.ChangeEvent<HTMLInputElement>,
+    fileOrEvent: File | React.ChangeEvent<HTMLInputElement> | any,
     target: "header" | "footer" | "full" | "logo"
   ) => {
     let file: File | undefined;
-    if ("target" in fileOrEvent && fileOrEvent.target instanceof HTMLInputElement) {
-      file = fileOrEvent.target.files?.[0];
-      fileOrEvent.target.value = "";
-    } else if (fileOrEvent instanceof File) {
+    let inputEl: HTMLInputElement | null = null;
+
+    if (fileOrEvent instanceof File) {
       file = fileOrEvent;
+    } else if (fileOrEvent?.target?.files?.[0]) {
+      inputEl = fileOrEvent.target as HTMLInputElement;
+      file = fileOrEvent.target.files[0];
+    } else if (fileOrEvent?.dataTransfer?.files?.[0]) {
+      file = fileOrEvent.dataTransfer.files[0];
     }
-    if (!file) return;
+
+    if (!file) {
+      console.warn("handleDirectSimpleUpload: No valid file selected");
+      return;
+    }
 
     setUploadingTarget(target);
     setUploadError(null);
@@ -341,34 +369,46 @@ export function SettingsClientView({
       });
       const data = await res.json();
       if (data.success) {
+        const timestamp = Date.now();
         if (target === "logo") {
-          const newLogo = data.url || "/images/company/aga-logo.png";
+          const rawUrl = data.url || "/images/company/aga-logo.png";
+          const newLogo = `${rawUrl}?t=${timestamp}`;
           setFormSettings((prev) => ({
             ...prev,
             logoUrl: newLogo,
           }));
           dispatchCompanyLogoUpdate(newLogo);
-          setSaveSuccessMsg("Company Logo updated and synced across all prints, reports, and headers!");
+          setSaveSuccessMsg("Company Logo uploaded and updated in real-time across all reports, headers, and previews!");
         } else {
+          const buster = `?t=${timestamp}`;
           setFormSettings((prev) => ({
             ...prev,
             letterheadStyle: data.settings?.letterheadStyle || (target === "full" ? "FULL_STATIONERY" : "GRAPHIC_BANNER"),
-            headerImageUrl: data.settings?.headerImageUrl || (target === "header" ? data.url : prev.headerImageUrl),
-            footerImageUrl: data.settings?.footerImageUrl || (target === "footer" ? data.url : prev.footerImageUrl),
-            fullLetterheadUrl: data.settings?.fullLetterheadUrl || (target === "full" ? data.url : prev.fullLetterheadUrl),
+            headerImageUrl: data.settings?.headerImageUrl ? `${data.settings.headerImageUrl}${buster}` : (target === "header" ? `${data.url}${buster}` : prev.headerImageUrl),
+            footerImageUrl: data.settings?.footerImageUrl ? `${data.settings.footerImageUrl}${buster}` : (target === "footer" ? `${data.url}${buster}` : prev.footerImageUrl),
+            fullLetterheadUrl: data.settings?.fullLetterheadUrl ? `${data.settings.fullLetterheadUrl}${buster}` : (target === "full" ? `${data.url}${buster}` : prev.fullLetterheadUrl),
           }));
           setSaveSuccessMsg(
             `Company letterhead ${target === "header" ? "Header Banner" : target === "footer" ? "Footer Ribbon" : "Stationery"} uploaded and applied successfully!`
           );
         }
-        setTimeout(() => setSaveSuccessMsg(""), 5000);
+        setTimeout(() => setSaveSuccessMsg(""), 6000);
       } else {
-        setUploadError(data.message || `Failed to upload ${target}`);
+        const msg = data.message || `Failed to upload ${target}`;
+        setUploadError(msg);
+        alert(`Upload failed: ${msg}`);
       }
     } catch (err: any) {
-      setUploadError(err?.message || "Upload network error");
+      const msg = err?.message || "Upload network error";
+      setUploadError(msg);
+      alert(`Upload network error: ${msg}`);
     } finally {
       setUploadingTarget(null);
+      if (inputEl) {
+        try {
+          inputEl.value = "";
+        } catch {}
+      }
     }
   };
 

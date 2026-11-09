@@ -400,10 +400,18 @@ export default function EmployeeDirectoryClient({
                 {/* Header: Avatar, Name, Code, Dept & Action */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-black text-sm shadow-xs">
-                      {emp.firstName[0]}
-                      {emp.lastName[0]}
-                    </div>
+                    {(emp as any).photoUrl ? (
+                      <img
+                        src={(emp as any).photoUrl}
+                        alt={`${emp.firstName} ${emp.lastName}`}
+                        className="h-11 w-11 rounded-xl object-cover shadow-xs border border-gray-200 dark:border-slate-700"
+                      />
+                    ) : (
+                      <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-black text-sm shadow-xs">
+                        {emp.firstName[0]}
+                        {emp.lastName[0]}
+                      </div>
+                    )}
                     <div>
                       <h4 className="text-sm font-black text-gray-900 dark:text-white">
                         {emp.firstName} {emp.lastName}
@@ -573,10 +581,18 @@ export default function EmployeeDirectoryClient({
                   >
                     <td className="whitespace-nowrap py-3.5 pl-4 pr-3 sm:pl-6">
                       <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-8 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold flex items-center justify-center text-xs">
-                          {emp.firstName[0]}
-                          {emp.lastName[0]}
-                        </div>
+                        {(emp as any).photoUrl ? (
+                          <img
+                            src={(emp as any).photoUrl}
+                            alt={`${emp.firstName} ${emp.lastName}`}
+                            className="h-8 w-8 rounded-lg object-cover shadow-xs border border-gray-200 dark:border-slate-700"
+                          />
+                        ) : (
+                          <div className="h-8 w-8 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold flex items-center justify-center text-xs">
+                            {emp.firstName[0]}
+                            {emp.lastName[0]}
+                          </div>
+                        )}
                         <div>
                           <div className="font-bold text-gray-900 dark:text-white">
                             {emp.firstName} {emp.lastName}
