@@ -45,6 +45,7 @@ import {
   NewDailyManpowerModal,
   PrintableDailyManpowerModal,
   PrintableCasualPayrollModal,
+  PrintableEnterpriseManpowerModal,
 } from "./DailyManpowerModals";
 import { LetterheadSettings } from "@/components/common/CompanyLetterhead";
 import {
@@ -196,6 +197,7 @@ export default function DailyManpowerClientView({
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [editingReport, setEditingReport] = useState<SerializedDailyManpowerReport | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [isEnterprisePrintOpen, setIsEnterprisePrintOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Casual Labor Rollup state
@@ -482,6 +484,58 @@ export default function DailyManpowerClientView({
     } finally {
       setDeletingId(null);
     }
+  };
+
+  // Export Enterprise Project-Wise Breakdown to CSV
+  const handleExportEnterpriseCsv = () => {
+    if (projectBreakdown.length === 0) {
+      alert("No project data available to export for this period.");
+      return;
+    }
+
+    const headers = [
+      "No",
+      "Project Code",
+      "Project Name",
+      "Location",
+      "Reports Count",
+      "Total Manpower",
+      "Daily Avg Force",
+      "Permanent Staff",
+      "Contract Staff",
+      "Casual Labor Total",
+      "Casual Skilled",
+      "Casual Helpers/Unskilled",
+      "Overtime Hours",
+      "Total Accrued Wages (ETB)",
+      "Workforce Share (%)",
+      "Reporting Window",
+    ];
+
+    const rows = projectBreakdown.map((item, idx) => [
+      idx + 1,
+      `"${item.projectCode}"`,
+      `"${item.projectName}"`,
+      `"${item.projectLocation || "Addis Ababa"}"`,
+      item.reportsCount,
+      item.totalManpower,
+      item.avgDailyForce,
+      item.permanentCount,
+      item.contractCount,
+      item.casualCount,
+      item.skilledCount,
+      item.unskilledCount,
+      item.overtimeHours,
+      item.totalWages,
+      `"${item.sharePct}%"`,
+      `"${effectiveDateRange.label}"`,
+    ]);
+
+    const csv = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const link = document.createElement("a");
+    link.href = encodeURI(csv);
+    link.download = `Enterprise_Manpower_Breakdown_${dateFilterPreset}_${new Date().toISOString().split("T")[0]}.csv`;
+    link.click();
   };
 
   // Export Muster Roll to CSV
@@ -1201,27 +1255,31 @@ export default function DailyManpowerClientView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        {activeReport && (
-                          <>
-                            <button
-                              onClick={() => setIsPrintModalOpen(true)}
-                              className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                            >
-                              <Printer className="w-4 h-4" />
-                              <span>Print Form OF/TNT/HR/019</span>
-                            </button>
+                        <button
+                          onClick={handleExportEnterpriseCsv}
+                          className="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition-colors flex items-center gap-2 cursor-pointer border border-white/15 shadow-sm"
+                        >
+                          <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                          <span>Export Breakdown (CSV)</span>
+                        </button>
 
-                            <button
-                              onClick={() => {
-                                setEditingReport(activeReport);
-                                setIsNewModalOpen(true);
-                              }}
-                              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-2 border border-slate-700 cursor-pointer"
-                            >
-                              <Edit className="w-4 h-4" />
-                              <span>Edit Daily Report</span>
-                            </button>
-                          </>
+                        <button
+                          onClick={() => setIsEnterprisePrintOpen(true)}
+                          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                        >
+                          <Printer className="w-4 h-4" />
+                          <span>Print Form OF/TNT/HR/020</span>
+                        </button>
+
+                        {activeReport && (
+                          <button
+                            onClick={() => setIsPrintModalOpen(true)}
+                            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs flex items-center justify-center gap-2 border border-slate-700 cursor-pointer"
+                            title="Print Single Site Form OF/TNT/HR/019"
+                          >
+                            <FileText className="w-4 h-4 text-blue-400" />
+                            <span>Print Site OF-019</span>
+                          </button>
                         )}
                       </div>
                     </div>
@@ -2745,6 +2803,15 @@ export default function DailyManpowerClientView({
         rollup={rollupData}
         letterheadSettings={letterheadSettings}
         paymentMethod={settlementMethod}
+      />
+
+      <PrintableEnterpriseManpowerModal
+        isOpen={isEnterprisePrintOpen}
+        onClose={() => setIsEnterprisePrintOpen(false)}
+        breakdown={projectBreakdown}
+        periodKpis={periodKpis}
+        effectiveDateLabel={effectiveDateRange.label}
+        letterheadSettings={letterheadSettings}
       />
     </div>
   );

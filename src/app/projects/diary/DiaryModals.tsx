@@ -39,6 +39,7 @@ import {
   updateSiteDailyDiary,
   deleteSiteDailyDiary,
   verifyConsultantSiteDiary,
+  getManpowerReportForDate,
 } from "./actions";
 
 interface ProjectOption {
@@ -110,6 +111,52 @@ export function NewSiteDiaryModal({
 
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  async function handleSyncFromManpowerReport() {
+    setIsSyncing(true);
+    setSyncNotice(null);
+    try {
+      const res = await getManpowerReportForDate(projectId, logDate);
+      if (res.success && res.data) {
+        setEngineersCount(String(res.data.permanentCount));
+        setForemenCount(String(res.data.contractCount));
+        setSkilledTradesCount(String(res.data.skilledCasualCount));
+        setUnskilledLaborCount(String(res.data.unskilledCasualCount));
+
+        if (res.data.weatherCondition) setWeather(res.data.weatherCondition);
+        if (res.data.siteCondition) setSiteCondition(res.data.siteCondition);
+        if (res.data.temperatureCelsius) setTemperatureCelsius(String(res.data.temperatureCelsius));
+        if (res.data.hoursLost !== undefined) {
+          setRainHoursLost(String(res.data.hoursLost));
+          setWorkHaltedRain(res.data.hoursLost > 0);
+        }
+        if (res.data.shiftType) setShiftType(res.data.shiftType);
+        if (res.data.workingHours) setWorkingHours(String(res.data.workingHours));
+        if (res.data.workActivities) setActivitiesDone(res.data.workActivities);
+        if (res.data.chainageLocation) setChainageLocation(res.data.chainageLocation);
+        if (res.data.safetyIncidents) setSafetyNotes(res.data.safetyIncidents);
+
+        setSyncNotice({
+          type: "success",
+          text: `Auto-populated from Daily Manpower Report ${res.data.reportNumber} (${res.data.totalManpower} total workforce logged).`,
+        });
+      } else {
+        setSyncNotice({
+          type: "error",
+          text: res.error || `No Daily Manpower Report (OF-019) found for this site on ${logDate}.`,
+        });
+      }
+    } catch (err: any) {
+      setSyncNotice({
+        type: "error",
+        text: err.message || "Failed to sync with Daily Manpower Report.",
+      });
+    } finally {
+      setIsSyncing(false);
+    }
+  }
 
   if (!isOpen) return null;
 
@@ -258,6 +305,64 @@ export function NewSiteDiaryModal({
                   />
                 </div>
               </div>
+
+              {/* ⚡ HR MANPOWER REPORT SYNC WIDGET */}
+              <div className="p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 bg-blue-600 text-white rounded-xl shadow-xs">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-xs text-blue-950 block">
+                      Sync from Daily Manpower Report (OF/TNT/HR/019)
+                    </span>
+                    <span className="text-[11px] text-blue-700">
+                      Auto-populate headcount, weather, hours lost, and activities from site HR muster rolls.
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSyncFromManpowerReport}
+                  disabled={isSyncing}
+                  className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-xs cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  {isSyncing ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Syncing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Auto-Populate</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {syncNotice && (
+                <div
+                  className={`p-2.5 rounded-xl text-xs font-semibold flex items-center justify-between ${
+                    syncNotice.type === "success"
+                      ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                      : "bg-amber-50 border border-amber-200 text-amber-800"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    {syncNotice.type === "success" ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                    )}
+                    <span>{syncNotice.text}</span>
+                  </div>
+                  <button type="button" onClick={() => setSyncNotice(null)} className="text-slate-400 hover:text-slate-600">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>

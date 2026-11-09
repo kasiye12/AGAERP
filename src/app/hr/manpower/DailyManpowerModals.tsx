@@ -1884,3 +1884,298 @@ export function PrintableCasualPayrollModal({
   );
 }
 
+
+// ==========================================
+// MODAL 4: PRINTABLE ENTERPRISE MANPOWER RETURN (OF/TNT/HR/020)
+// ==========================================
+export interface EnterpriseBreakdownItem {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  projectLocation: string | null;
+  reportsCount: number;
+  totalManpower: number;
+  permanentCount: number;
+  contractCount: number;
+  casualCount: number;
+  skilledCount: number;
+  unskilledCount: number;
+  totalWages: number;
+  overtimeHours: number;
+  avgDailyForce: number;
+  sharePct: number;
+}
+
+export function PrintableEnterpriseManpowerModal({
+  isOpen,
+  onClose,
+  breakdown,
+  periodKpis,
+  effectiveDateLabel,
+  letterheadSettings,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  breakdown: EnterpriseBreakdownItem[];
+  periodKpis: {
+    totalHeadcount: number;
+    permanentCount: number;
+    contractCount: number;
+    dailyCasualCount: number;
+    skilledCasualCount: number;
+    unskilledCasualCount: number;
+    totalDailyWages: number;
+    totalOvertimeHours: number;
+    totalReports: number;
+    avgDailyForce: number;
+  };
+  effectiveDateLabel: string;
+  letterheadSettings?: LetterheadSettings;
+}) {
+  if (!isOpen) return null;
+
+  const today = new Date();
+  const ethiopianDateStr = formatEthiopianDate(today, "bilingual");
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
+      <div className="bg-white text-slate-900 rounded-2xl max-w-6xl w-full shadow-2xl flex flex-col max-h-[95vh] overflow-hidden my-4 print:max-h-none print:shadow-none print:m-0 print:rounded-none">
+        {/* NON-PRINTING TOOLBAR */}
+        <div className="px-6 py-3 border-b border-gray-200 flex items-center justify-between bg-slate-900 text-white print:hidden">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-600">
+              OFFICIAL RETURN
+            </span>
+            <span className="text-xs font-semibold">
+              Form Model OF/TNT/HR/020 • Enterprise Consolidated Manpower Return
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => window.print()}
+              className="px-4 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 shadow-xs cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              Print / Save PDF
+            </button>
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* PRINTABLE OFFICIAL SHEET */}
+        <div className="p-8 overflow-y-auto flex-1 font-sans text-xs bg-white text-slate-900 print:p-0 print:overflow-visible">
+          <CompanyLetterhead
+            referenceNo={`OF/TNT/HR/020/${new Date().toISOString().split("T")[0].replace(/-/g, "")}`}
+            dateStr={new Date().toLocaleDateString('en-US', { dateStyle: 'medium' })}
+            dateEt={ethiopianDateStr}
+            settings={{
+              companyNameEn: letterheadSettings?.companyNameEn || 'GENERAL CONTRACTOR & ENGINEERING ENTERPRISE',
+              companyNameAm: letterheadSettings?.companyNameAm || 'ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ',
+              grade: letterheadSettings?.grade || 'GRADE 1 GENERAL CONTRACTOR (GC-1)',
+              tinNumber: letterheadSettings?.tinNumber || '0001234567',
+              vatNumber: letterheadSettings?.vatNumber || '9876543210',
+              phone: letterheadSettings?.phone || '+251 11 000 0000',
+              email: letterheadSettings?.email || 'info@generalcontractor.et',
+              address: letterheadSettings?.address || 'Addis Ababa, Ethiopia',
+              poBox: letterheadSettings?.poBox || '1000',
+              logoUrl: letterheadSettings?.logoUrl,
+            }}
+          >
+            {/* DOCUMENT TITLE & ISO TRACKING BOX */}
+            <div className="border border-slate-900 rounded-lg p-3 my-4 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-slate-600 font-bold block">
+                  ISO 9001:2015 QUALITY MANAGEMENT • FORM MODEL OF/TNT/HR/020
+                </span>
+                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase">
+                  ENTERPRISE CONSOLIDATED DAILY MANPOWER RETURN
+                </h1>
+                <span className="text-xs font-bold text-slate-700 block">
+                  የጠቅላላ ፕሮጀክቶች የሰው ኃይል ማጠቃለያና የቀን ሠራተኞች ወጪ መዝገብ
+                </span>
+              </div>
+
+              <div className="border border-slate-400 rounded p-2 text-[10px] font-mono text-right bg-white shrink-0 space-y-0.5">
+                <div><strong>Doc No:</strong> OF/TNT/HR/020</div>
+                <div><strong>Issue No:</strong> 01 • <strong>Rev:</strong> 00</div>
+                <div><strong>Date:</strong> {ethiopianDateStr}</div>
+              </div>
+            </div>
+
+            {/* METADATA BLOCK */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded border border-slate-300 bg-slate-50/50 mb-4 text-[11px]">
+              <div>
+                <span className="text-slate-500 block text-[9px] uppercase font-bold">Reporting Window:</span>
+                <strong className="text-slate-900 font-mono">{effectiveDateLabel}</strong>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[9px] uppercase font-bold">Active Sites Reporting:</span>
+                <strong className="text-slate-900">{breakdown.length} Construction Sites</strong>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[9px] uppercase font-bold">Total Logged Dossiers:</span>
+                <strong className="text-slate-900">{periodKpis.totalReports} Daily Reports</strong>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[9px] uppercase font-bold">Executive Authority:</span>
+                <strong className="text-slate-900">Head Office HR &amp; Operations</strong>
+              </div>
+            </div>
+
+            {/* 4-KPI EXECUTIVE SNAPSHOT CARDS */}
+            <div className="grid grid-cols-4 gap-2 mb-4 text-center">
+              <div className="p-2 border border-slate-300 rounded bg-slate-50">
+                <span className="text-[9px] uppercase font-bold text-slate-500 block">Consolidated Force</span>
+                <span className="text-base font-black font-mono text-slate-900">{periodKpis.totalHeadcount}</span>
+                <span className="text-[9px] text-slate-500 block mt-0.5">Total Worker Count</span>
+              </div>
+              <div className="p-2 border border-slate-300 rounded bg-slate-50">
+                <span className="text-[9px] uppercase font-bold text-slate-500 block">Daily Average Force</span>
+                <span className="text-base font-black font-mono text-blue-900">~{periodKpis.avgDailyForce}</span>
+                <span className="text-[9px] text-slate-500 block mt-0.5">Workers / Site Day</span>
+              </div>
+              <div className="p-2 border border-slate-300 rounded bg-slate-50">
+                <span className="text-[9px] uppercase font-bold text-slate-500 block">Casual Laborers</span>
+                <span className="text-base font-black font-mono text-amber-900">{periodKpis.dailyCasualCount}</span>
+                <span className="text-[9px] text-slate-500 block mt-0.5">{periodKpis.skilledCasualCount} Skilled • {periodKpis.unskilledCasualCount} Helpers</span>
+              </div>
+              <div className="p-2 border border-slate-300 rounded bg-slate-50">
+                <span className="text-[9px] uppercase font-bold text-slate-500 block">Total Period Wages</span>
+                <span className="text-base font-black font-mono text-emerald-900">{periodKpis.totalDailyWages.toLocaleString()} ETB</span>
+                <span className="text-[9px] text-slate-500 block mt-0.5">incl. {periodKpis.totalOvertimeHours}h Overtime</span>
+              </div>
+            </div>
+
+            {/* PROJECT-WISE BREAKDOWN TABLE */}
+            <div className="mb-4">
+              <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider block mb-1">
+                PROJECT-WISE MANPOWER BREAKDOWN &amp; WAGE DISTRIBUTION MATRIX
+              </span>
+              <table className="w-full text-left text-[10px] border border-slate-400">
+                <thead className="bg-slate-200 text-slate-900 font-bold border-b border-slate-400 text-[9px] uppercase">
+                  <tr>
+                    <th className="p-1.5 border-r border-slate-300">No.</th>
+                    <th className="p-1.5 border-r border-slate-300">Project Code &amp; Site Name</th>
+                    <th className="p-1.5 border-r border-slate-300">Location</th>
+                    <th className="p-1.5 text-center border-r border-slate-300">Reports</th>
+                    <th className="p-1.5 text-center border-r border-slate-300">Total Manpower</th>
+                    <th className="p-1.5 text-center border-r border-slate-300">Daily Avg</th>
+                    <th className="p-1.5 text-center border-r border-slate-300">Permanent</th>
+                    <th className="p-1.5 text-center border-r border-slate-300">Contract</th>
+                    <th className="p-1.5 text-center border-r border-slate-300">Casual Labor</th>
+                    <th className="p-1.5 text-center border-r border-slate-300">Overtime</th>
+                    <th className="p-1.5 text-right border-r border-slate-300">Total Wages (ETB)</th>
+                    <th className="p-1.5 text-center">Share %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-300">
+                  {breakdown.map((item, idx) => (
+                    <tr key={item.projectId} className="hover:bg-slate-50">
+                      <td className="p-1.5 text-center font-mono border-r border-slate-300">{idx + 1}</td>
+                      <td className="p-1.5 font-bold border-r border-slate-300">
+                        <span className="font-mono text-blue-900 block">[{item.projectCode}]</span>
+                        <span className="text-slate-900">{item.projectName}</span>
+                      </td>
+                      <td className="p-1.5 border-r border-slate-300 text-slate-600">{item.projectLocation || "Addis Ababa"}</td>
+                      <td className="p-1.5 text-center font-mono border-r border-slate-300">{item.reportsCount}</td>
+                      <td className="p-1.5 text-center font-mono font-black text-slate-900 border-r border-slate-300">{item.totalManpower}</td>
+                      <td className="p-1.5 text-center font-mono font-bold text-blue-900 border-r border-slate-300">~{item.avgDailyForce}</td>
+                      <td className="p-1.5 text-center font-mono border-r border-slate-300">{item.permanentCount}</td>
+                      <td className="p-1.5 text-center font-mono border-r border-slate-300">{item.contractCount}</td>
+                      <td className="p-1.5 text-center font-mono border-r border-slate-300">
+                        <span className="font-bold">{item.casualCount}</span>
+                        <span className="text-[8px] text-slate-500 block">({item.skilledCount} Sk / {item.unskilledCount} Unsk)</span>
+                      </td>
+                      <td className="p-1.5 text-center font-mono text-rose-900 border-r border-slate-300">{item.overtimeHours}h</td>
+                      <td className="p-1.5 text-right font-mono font-bold text-emerald-900 border-r border-slate-300">
+                        {item.totalWages.toLocaleString()}
+                      </td>
+                      <td className="p-1.5 text-center font-mono font-bold">{item.sharePct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-slate-200 font-bold border-t-2 border-slate-900 text-slate-900 text-[10px]">
+                  <tr>
+                    <td colSpan={3} className="p-1.5 uppercase text-right border-r border-slate-400">
+                      Enterprise Totals ({breakdown.length} Sites):
+                    </td>
+                    <td className="p-1.5 text-center font-mono font-black border-r border-slate-400">
+                      {periodKpis.totalReports}
+                    </td>
+                    <td className="p-1.5 text-center font-mono font-black border-r border-slate-400">
+                      {periodKpis.totalHeadcount}
+                    </td>
+                    <td className="p-1.5 text-center font-mono font-black text-blue-900 border-r border-slate-400">
+                      ~{periodKpis.avgDailyForce}
+                    </td>
+                    <td className="p-1.5 text-center font-mono border-r border-slate-400">{periodKpis.permanentCount}</td>
+                    <td className="p-1.5 text-center font-mono border-r border-slate-400">{periodKpis.contractCount}</td>
+                    <td className="p-1.5 text-center font-mono border-r border-slate-400">{periodKpis.dailyCasualCount}</td>
+                    <td className="p-1.5 text-center font-mono text-rose-900 border-r border-slate-400">{periodKpis.totalOvertimeHours}h</td>
+                    <td className="p-1.5 text-right font-mono font-black text-emerald-900 border-r border-slate-400">
+                      {periodKpis.totalDailyWages.toLocaleString()} ETB
+                    </td>
+                    <td className="p-1.5 text-center font-mono font-black">100%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* LEGAL & STATUTORY NOTE */}
+            <div className="p-2.5 rounded border border-slate-300 bg-slate-50 text-[9px] text-slate-600 space-y-1 mb-6">
+              <p>
+                <strong>Statutory Compliance &amp; Engineering Governance:</strong> Consolidated under FIDIC Red Book Clause 6.10 (Records of Labour), Ethiopian Labour Proclamation No. 1156/2019, and Ministry of Urban &amp; Infrastructure (MoUI) Directive No. 433/2021.
+              </p>
+            </div>
+
+            {/* 4-TIER EXECUTIVE SIGN-OFF MATRIX */}
+            <div className="pt-4 border-t-2 border-slate-900">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block text-center mb-6">
+                EXECUTIVE MANAGEMENT ENDORSEMENT &amp; STATUTORY SIGN-OFF MATRIX
+              </span>
+              <div className="grid grid-cols-4 gap-4 text-center text-xs">
+                <div className="space-y-1">
+                  <div className="h-10 border-b border-dashed border-slate-400" />
+                  <span className="font-bold text-slate-900 block text-[11px]">Senior HR / Timekeeping Officer</span>
+                  <span className="text-[9px] text-slate-600 block">Compiled By (ያዘጋጀው)</span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="h-10 border-b border-dashed border-slate-400" />
+                  <span className="font-bold text-slate-900 block text-[11px]">HR &amp; Administration Director</span>
+                  <span className="text-[9px] text-slate-600 block">Reviewed By (የመረመረው)</span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="h-10 border-b border-dashed border-slate-400" />
+                  <span className="font-bold text-slate-900 block text-[11px]">Operations &amp; Engineering Director</span>
+                  <span className="text-[9px] text-slate-600 block">Verified By (ያረጋገጠው)</span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="h-10 border-b border-dashed border-slate-400" />
+                  <span className="font-bold text-slate-900 block text-[11px]">General Manager / CEO</span>
+                  <span className="text-[9px] text-slate-600 block">Approved By (ያፀደቀው)</span>
+                </div>
+              </div>
+
+              {/* CONTRACTOR SEAL PLACEHOLDER */}
+              <div className="mt-6 flex justify-center">
+                <div className="border border-slate-400 rounded-full w-24 h-24 flex flex-col items-center justify-center text-[8px] text-slate-400 uppercase font-mono tracking-tighter">
+                  <span>★ OFFICIAL SEAL ★</span>
+                  <span className="font-bold">MAIN CONTRACTOR</span>
+                  <span>CORPORATE OPERATIONS</span>
+                </div>
+              </div>
+            </div>
+          </CompanyLetterhead>
+        </div>
+      </div>
+    </div>
+  );
+}

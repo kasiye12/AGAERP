@@ -389,3 +389,55 @@ export async function verifyConsultantSiteDiary(diaryId: string, comments: strin
     return { success: false, error: err.message || "Failed to verify site diary" };
   }
 }
+
+export async function getManpowerReportForDate(projectId: string, logDate: string) {
+  try {
+    if (!projectId || !logDate) {
+      return { success: false, error: "Missing projectId or logDate" };
+    }
+
+    const reports = await prisma.dailyManpowerReport.findMany({
+      where: { projectId },
+      orderBy: { reportDate: "desc" },
+    });
+
+    const matched = reports.find((r) => {
+      const d = new Date(r.reportDate);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}` === logDate;
+    });
+
+    if (!matched) {
+      return {
+        success: false,
+        error: `No Daily Manpower Report (OF-019) found for this site on ${logDate}.`,
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        reportNumber: matched.reportNumber,
+        reportDateEth: matched.reportDateEth,
+        permanentCount: matched.permanentCount,
+        contractCount: matched.contractCount,
+        skilledCasualCount: matched.skilledCasualCount,
+        unskilledCasualCount: matched.unskilledCasualCount,
+        totalManpower: matched.totalManpower,
+        weatherCondition: matched.weatherCondition,
+        siteCondition: matched.siteCondition,
+        hoursLost: Number(matched.hoursLost),
+        temperatureCelsius: matched.temperatureCelsius || 24,
+        shiftType: matched.shiftType,
+        workingHours: Number(matched.workingHours),
+        workActivities: matched.workActivities || "",
+        chainageLocation: matched.chainageLocation || "",
+        safetyIncidents: matched.safetyIncidents || "",
+      },
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to fetch manpower report." };
+  }
+}
