@@ -197,6 +197,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Employee Directory', href: '/hr/directory', icon: Users, amharic: 'የሰራተኞች ማውጫ' },
       { name: 'Personnel Actions & Mobility', href: '/hr/actions', icon: ArrowRightLeft, amharic: 'የሰራተኞች ዝውውር' },
       { name: 'Timesheet & Attendance', href: '/hr/timesheet', icon: Clock, amharic: 'የስራ ሰዓትና አቴንዳንስ' },
+      { name: 'Daily Manpower Report (DMR)', href: '/hr/manpower', icon: HardHat, badge: 'DMR-01', amharic: 'የዕለታዊ የሰው ኃይል ሪፖርት' },
       { name: 'Payroll Processing & Slips', href: '/hr/payroll', icon: Wallet, badge: 'Payroll', amharic: 'ደመወዝ ክፍያና ፔይስሊፕ' },
       { name: 'Staff Finance & Payroll Profiles', href: '/finance/payroll-profiles', icon: CreditCard, badge: 'Dossier', amharic: 'የደመወዝ መዝገብና ፕሮፋይል' },
       { name: 'Employee Loans & Advances', href: '/hr/loans', icon: DollarSign, badge: 'Loans', amharic: 'የሠራተኞች ብድርና ቅድመ-ክፍያ' },

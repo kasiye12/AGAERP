@@ -224,6 +224,7 @@ model Project {
   purchaseRequisitions  PurchaseRequisition[]
   equipmentRentalAgreements EquipmentRentalAgreement[]
   siteDiaries           SiteDailyDiary[]
+  dailyManpowerReports  DailyManpowerReport[]
   imprestFloats         SiteImprestFloat[]
   retentionAccounts     SubcontractorRetentionAccount[]
   fuelBowsers           FuelBowser[]
@@ -5488,6 +5489,72 @@ model EmployeeLoanRepayment {
 
   @@index([loanId])
 }
+
+// ==========================================
+// HR MODULE: DAILY MANPOWER REPORT & LABOR ROSTER (DMR)
+// Standard Construction Form Model OF/TNT/HR/019
+// ==========================================
+model DailyManpowerReport {
+  id                   String    @id @default(uuid())
+  reportNumber         String    @unique // e.g. DMR-2024-11-001 or OF/TNT/HR/019-001
+  reportDate           DateTime  // GC date (start of day)
+  reportDateEth        String?   // EC date e.g. "29/02/2017 ዓ.ም."
+  
+  projectId            String
+  project              Project   @relation(fields: [projectId], references: [id])
+  
+  shiftType            String    @default("DAY_SHIFT") // DAY_SHIFT, NIGHT_SHIFT, EXTENDED_OVERTIME
+  weatherCondition     String    @default("CLEAR_SUNNY") // CLEAR_SUNNY, PARTLY_CLOUDY, RAINY, HEAVY_DOWNPOUR, DUSTY_WINDY
+  siteCondition        String    @default("NORMAL") // NORMAL, DRY, WET_MUDDY, WORK_HALTED
+  hoursLost            Decimal   @default(0.00) @db.Decimal(5, 2)
+  temperatureCelsius   Int?      @default(24)
+  workingHours         Decimal   @default(8.00) @db.Decimal(5, 2)
+  
+  // Aggregated Headcount Telemetry
+  permanentCount       Int       @default(0)
+  contractCount        Int       @default(0)
+  dailyCasualCount     Int       @default(0)
+  totalManpower        Int       @default(0)
+  
+  // Skilled vs Unskilled Casual Breakdown
+  skilledCasualCount   Int       @default(0)
+  unskilledCasualCount Int       @default(0)
+  
+  // Financial Telemetry (Estimated / Actual Daily Labor Wages in ETB)
+  totalDailyWages      Decimal   @default(0.00) @db.Decimal(15, 2)
+  totalOvertimeHours   Decimal   @default(0.00) @db.Decimal(8, 2)
+  totalOvertimePay     Decimal   @default(0.00) @db.Decimal(12, 2)
+  
+  // Detailed Rosters (Stored as Structured JSON)
+  permanentRoster      String?   @db.Text // JSON: Array of { employeeId, name, code, position, department, status, hoursWorked, otHours, location }
+  contractRoster       String?   @db.Text // JSON: Array of { employeeId, name, code, position, department, status, hoursWorked, otHours, location }
+  dailyLaborRoster     String?   @db.Text // JSON: Array of { id, gangLeader, trade, skillLevel, workerCount, names, dailyRate, regularHours, otHours, totalPay, taskDescription, paymentStatus }
+  gangDistribution     String?   @db.Text // JSON: Array of { trade, count, activity, location }
+  
+  // Work Execution & Site Observations
+  workActivities       String?   @db.Text
+  chainageLocation     String?
+  safetyIncidents      String?   @default("No HSE incidents recorded")
+  adequateManpower     Boolean   @default(true)
+  remarks              String?   @db.Text
+  
+  // Multi-tier Sign-off Matrix
+  preparedBy           String?   // Site Timekeeper / HR Clerk
+  preparedByTitle      String?   @default("Site Timekeeper / HR Officer")
+  verifiedBy           String?   // Site Resident Engineer / Site Coordinator
+  verifiedByTitle      String?   @default("Resident Engineer / Site Coordinator")
+  approvedBy           String?   // Project Manager
+  approvedByTitle      String?   @default("Project Manager")
+  status               String    @default("APPROVED") // DRAFT, SUBMITTED, VERIFIED, APPROVED
+  
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([projectId, reportDate, shiftType])
+  @@index([projectId])
+  @@index([reportDate])
+}
+
 
 
 

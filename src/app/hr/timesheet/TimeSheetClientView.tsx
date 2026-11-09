@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Percent,
   Check,
+  HardHat,
 } from "lucide-react";
 import {
   RecordTimeSheetModal,
@@ -199,6 +200,13 @@ export default function TimeSheetClientView({
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/hr/manpower"
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white flex items-center gap-1.5 shadow-xs transition"
+          >
+            <HardHat className="w-4 h-4" />
+            <span>Daily Manpower Muster Roll (DMR-01) &rarr;</span>
+          </Link>
           <RecordTimeSheetModal employees={employees} projects={projects} />
         </div>
       </div>
