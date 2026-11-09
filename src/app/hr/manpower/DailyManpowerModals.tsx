@@ -33,6 +33,7 @@ import {
   GangDistributionItem,
   upsertDailyManpowerReport,
   UpsertDailyManpowerInput,
+  CasualPayrollRollupSummary,
 } from "./actions";
 import { CompanyLetterhead, LetterheadSettings } from "@/components/common/CompanyLetterhead";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
@@ -1614,3 +1615,272 @@ export function PrintableDailyManpowerModal({
     </div>
   );
 }
+
+// ==========================================
+// MODAL 3: PRINTABLE OFFICIAL CASUAL PAYROLL DOSSIER (FORM CLP-01)
+// ==========================================
+export function PrintableCasualPayrollModal({
+  isOpen,
+  onClose,
+  rollup,
+  letterheadSettings,
+  paymentMethod = "DIRECT_CASH",
+  voucherRef,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  rollup: CasualPayrollRollupSummary | null;
+  letterheadSettings?: LetterheadSettings;
+  paymentMethod?: string;
+  voucherRef?: string;
+}) {
+  if (!isOpen || !rollup) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
+      <div className="bg-white text-slate-900 rounded-2xl max-w-5xl w-full shadow-2xl flex flex-col max-h-[95vh] overflow-hidden my-4 print:max-h-none print:shadow-none print:m-0 print:rounded-none">
+        {/* NON-PRINTING TOOLBAR */}
+        <div className="px-6 py-3 border-b border-gray-200 flex items-center justify-between bg-slate-900 text-white print:hidden">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-600">
+              FORM CLP-01 RETURN
+            </span>
+            <span className="text-xs font-semibold">
+              Casual Labor Payroll • {rollup.projectCode} • {rollup.startDateEth} to {rollup.endDateEth}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => window.print()}
+              className="px-4 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-2 shadow-xs cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              Print / Save PDF
+            </button>
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* PRINTABLE DOSSIER SHEET */}
+        <div className="flex-1 overflow-y-auto p-8 print:p-6 print:overflow-visible font-sans text-xs bg-white text-black space-y-6">
+          <CompanyLetterhead
+            referenceNo={voucherRef || `OF/TNT/HR-CLP/${rollup.projectCode}/${rollup.endDate.replace(/-/g, "")}`}
+            dateStr={new Date().toLocaleDateString("en-US", { dateStyle: "medium" })}
+            dateEt={rollup.endDateEth}
+            settings={{
+              companyNameEn: letterheadSettings?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
+              companyNameAm: letterheadSettings?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
+              grade: letterheadSettings?.grade || "GRADE 1 GENERAL CONTRACTOR (GC-1)",
+              tinNumber: letterheadSettings?.tinNumber || "0001234567",
+              vatNumber: letterheadSettings?.vatNumber || "9876543210",
+              ...letterheadSettings,
+            }}
+          >
+            <div className="text-center my-3 border-b-2 border-slate-900 pb-2">
+              <span className="text-[11px] font-mono tracking-widest text-slate-600 font-bold uppercase block">
+                STANDARD CONSTRUCTION CASUAL LABOR FORM MODEL CLP-01
+              </span>
+              <h1 className="text-xl font-black uppercase tracking-tight text-slate-900">
+                CASUAL LABOR MUSTER ROLL & WAGE DISBURSEMENT SHEET
+              </h1>
+              <h2 className="text-sm font-bold text-slate-700">
+                የቀን ሠራተኞች የክፍያ ማጠቃለያና መክፈያ ሰነድ
+              </h2>
+            </div>
+
+            {/* METADATA BLOCK */}
+            <div className="border border-slate-900 rounded-lg p-3 bg-slate-50 mb-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-[11px]">
+              <div>
+                <span className="font-bold text-slate-600 block">Project Site:</span>
+                <span className="font-bold text-slate-900 text-xs">
+                  [{rollup.projectCode}] {rollup.projectName}
+                </span>
+              </div>
+
+              <div>
+                <span className="font-bold text-slate-600 block">Payroll Period:</span>
+                <span className="font-bold text-slate-900">
+                  {rollup.startDate} to {rollup.endDate}
+                </span>
+                <span className="text-blue-800 font-bold block text-[10px]">
+                  {rollup.startDateEth} - {rollup.endDateEth}
+                </span>
+              </div>
+
+              <div>
+                <span className="font-bold text-slate-600 block">Disbursement Mode:</span>
+                <span className="font-bold text-slate-900">
+                  {paymentMethod.replace("_", " ")}
+                </span>
+                <span className="text-slate-500 block text-[10px]">
+                  Voucher: {voucherRef || "CLP-AUTO"}
+                </span>
+              </div>
+
+              <div>
+                <span className="font-bold text-slate-600 block">Audit & Scope:</span>
+                <span className="font-bold text-slate-900">
+                  {rollup.totalReports} Daily Reports • {rollup.totalGangs} Gangs
+                </span>
+                <span className="text-slate-500 block text-[10px]">
+                  Total Worker-Days: {rollup.totalWorkerDays}
+                </span>
+              </div>
+            </div>
+
+            {/* SUMMARY CARDS */}
+            <div className="grid grid-cols-4 border border-slate-900 mb-4 divide-x divide-slate-900 text-center text-xs">
+              <div className="p-2">
+                <span className="font-bold text-slate-600 block text-[10px]">TOTAL WORKER-DAYS</span>
+                <span className="text-base font-black text-slate-900">{rollup.totalWorkerDays}</span>
+                <span className="text-[10px] text-slate-500 block">Cumulative man-days</span>
+              </div>
+              <div className="p-2">
+                <span className="font-bold text-slate-600 block text-[10px]">REGULAR LABOR WAGES</span>
+                <span className="text-base font-black text-slate-900">{rollup.totalRegularWages.toLocaleString()} ETB</span>
+                <span className="text-[10px] text-slate-500 block">Standard 8h daily rate</span>
+              </div>
+              <div className="p-2">
+                <span className="font-bold text-slate-600 block text-[10px]">STATUTORY OVERTIME PAY</span>
+                <span className="text-base font-black text-amber-800">{rollup.totalOvertimePay.toLocaleString()} ETB</span>
+                <span className="text-[10px] text-slate-500 block">1.5x Day / 2.0x Rest day</span>
+              </div>
+              <div className="p-2 bg-slate-100">
+                <span className="font-bold text-slate-800 block text-[10px]">GROSS PAYROLL PAYABLE</span>
+                <span className="text-base font-black text-emerald-800">{rollup.grossPayable.toLocaleString()} ETB</span>
+                <span className="text-[10px] text-slate-500 block">Net disbursement sum</span>
+              </div>
+            </div>
+
+            {/* GANG MUSTER ROLL DISBURSEMENT TABLE */}
+            <div className="mb-6">
+              <table className="w-full text-left text-[11px] border border-slate-900">
+                <thead className="bg-slate-200 text-slate-900 font-bold border-b border-slate-900 text-[10px] uppercase">
+                  <tr>
+                    <th className="p-1.5 border-r border-slate-400 w-8 text-center">No</th>
+                    <th className="p-1.5 border-r border-slate-400">Trade & Craft Category</th>
+                    <th className="p-1.5 border-r border-slate-400">Gang Leader</th>
+                    <th className="p-1.5 text-center border-r border-slate-400">Tier</th>
+                    <th className="p-1.5 text-center border-r border-slate-400">Days</th>
+                    <th className="p-1.5 text-center border-r border-slate-400">Worker-Days</th>
+                    <th className="p-1.5 text-right border-r border-slate-400">Rate (ETB)</th>
+                    <th className="p-1.5 text-right border-r border-slate-400">Regular Pay</th>
+                    <th className="p-1.5 text-right border-r border-slate-400">OT Pay</th>
+                    <th className="p-1.5 text-right border-r border-slate-400">Gross (ETB)</th>
+                    <th className="p-1.5 text-center w-28">Receiver Signature / Thumbprint</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-300">
+                  {rollup.gangs.map((gang, idx) => (
+                    <tr key={gang.gangKey} className={idx % 2 === 1 ? "bg-slate-50" : ""}>
+                      <td className="p-1.5 text-center font-mono border-r border-slate-300">{idx + 1}</td>
+                      <td className="p-1.5 font-bold border-r border-slate-300">
+                        {gang.trade}
+                        {gang.tradeAmharic && (
+                          <span className="text-[10px] font-normal text-slate-500 block">
+                            {gang.tradeAmharic}
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-1.5 border-r border-slate-300">{gang.gangLeader}</td>
+                      <td className="p-1.5 text-center text-[9px] font-bold border-r border-slate-300">
+                        {gang.skillLevel.replace("_", " ")}
+                      </td>
+                      <td className="p-1.5 text-center font-mono border-r border-slate-300">{gang.daysWorked}</td>
+                      <td className="p-1.5 text-center font-mono font-bold border-r border-slate-300">{gang.workerDays}</td>
+                      <td className="p-1.5 text-right font-mono border-r border-slate-300">{gang.dailyRate.toLocaleString()}</td>
+                      <td className="p-1.5 text-right font-mono border-r border-slate-300">{gang.totalRegularPay.toLocaleString()}</td>
+                      <td className="p-1.5 text-right font-mono border-r border-slate-300">{gang.totalOtPay.toLocaleString()}</td>
+                      <td className="p-1.5 text-right font-mono font-black text-slate-900 border-r border-slate-300">
+                        {gang.grossPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="p-1.5 text-center">
+                        <div className="h-7 border border-dashed border-slate-300 rounded flex items-center justify-center text-[9px] text-slate-400">
+                          {paymentMethod === "TELEBIRR" ? "Telebirr Verified" : "Sign / Thumbprint"}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-900 text-slate-900">
+                  <tr>
+                    <td colSpan={5} className="p-1.5 text-right uppercase border-r border-slate-400">
+                      Total Casual Payroll Payout:
+                    </td>
+                    <td className="p-1.5 text-center font-black border-r border-slate-400">
+                      {rollup.totalWorkerDays}
+                    </td>
+                    <td className="p-1.5 border-r border-slate-400" />
+                    <td className="p-1.5 text-right font-mono border-r border-slate-400">
+                      {rollup.totalRegularWages.toLocaleString()}
+                    </td>
+                    <td className="p-1.5 text-right font-mono border-r border-slate-400">
+                      {rollup.totalOvertimePay.toLocaleString()}
+                    </td>
+                    <td className="p-1.5 text-right font-mono font-black text-emerald-900 border-r border-slate-400">
+                      {rollup.grossPayable.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                    </td>
+                    <td className="p-1.5 text-[9px] text-center text-slate-600">
+                      {rollup.gangs.length} Gangs
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* LEGAL & STATUTORY TAX NOTE */}
+            <div className="p-2.5 rounded border border-slate-300 bg-slate-50 text-[10px] text-slate-600 space-y-1 mb-6">
+              <p>
+                <strong>Statutory Compliance Note:</strong> Casual labor payments calculated under Labour Proclamation No. 1156/2019 Article 68 overtime compensation principles. Tax withholding adheres to MoREV Schedule 'A' daily casual worker guidelines.
+              </p>
+            </div>
+
+            {/* 3-TIER OFFICIAL SIGN-OFF MATRIX */}
+            <div className="pt-4 border-t-2 border-slate-900">
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block text-center mb-6">
+                DISBURSEMENT APPROVAL &amp; STATUTORY CASHIER SIGN-OFF MATRIX
+              </span>
+              <div className="grid grid-cols-3 gap-6 text-center text-xs">
+                <div className="space-y-1">
+                  <div className="h-10 border-b border-dashed border-slate-400" />
+                  <span className="font-bold text-slate-900 block">Site Timekeeper / Paymaster</span>
+                  <span className="text-[10px] text-slate-600 block">Prepared &amp; Disbursed By</span>
+                  <span className="text-[9px] text-slate-500 block">(የአዘጋጀውና ከፋዩ ፊርማ)</span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="h-10 border-b border-dashed border-slate-400" />
+                  <span className="font-bold text-slate-900 block">Resident Site Engineer</span>
+                  <span className="text-[10px] text-slate-600 block">Verified &amp; Measured By</span>
+                  <span className="text-[9px] text-slate-500 block">(የመረመረው መሃንዲስ ፊርማ)</span>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="h-10 border-b border-dashed border-slate-400" />
+                  <span className="font-bold text-slate-900 block">Project Manager / Finance Director</span>
+                  <span className="text-[10px] text-slate-600 block">Approved for Settlement</span>
+                  <span className="text-[9px] text-slate-500 block">(ያፀደቀው ስራ አስኪያጅ ፊርማ)</span>
+                </div>
+              </div>
+
+              {/* CONTRACTOR SEAL PLACEHOLDER */}
+              <div className="mt-6 flex justify-center">
+                <div className="border border-slate-400 rounded-full w-24 h-24 flex flex-col items-center justify-center text-[8px] text-slate-400 uppercase font-mono tracking-tighter">
+                  <span>★ OFFICIAL SEAL ★</span>
+                  <span className="font-bold">MAIN CONTRACTOR</span>
+                  <span>FINANCE &amp; PAYROLL</span>
+                </div>
+              </div>
+            </div>
+          </CompanyLetterhead>
+        </div>
+      </div>
+    </div>
+  );
+}
+

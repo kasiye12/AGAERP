@@ -40,9 +40,16 @@ import {
   EmployeeOption,
   NewDailyManpowerModal,
   PrintableDailyManpowerModal,
+  PrintableCasualPayrollModal,
 } from "./DailyManpowerModals";
 import { LetterheadSettings } from "@/components/common/CompanyLetterhead";
-import { deleteDailyManpowerReport, toggleStaffAttendanceStatus } from "./actions";
+import {
+  deleteDailyManpowerReport,
+  toggleStaffAttendanceStatus,
+  getCasualLaborPayrollRollup,
+  settleCasualLaborPayroll,
+  CasualPayrollRollupSummary,
+} from "./actions";
 
 interface DailyManpowerClientViewProps {
   reports: SerializedDailyManpowerReport[];
@@ -62,7 +69,7 @@ export default function DailyManpowerClientView({
   const [selectedShift, setSelectedShift] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<
-    "summary" | "casual" | "contract" | "permanent" | "distribution" | "history"
+    "summary" | "casual" | "contract" | "permanent" | "distribution" | "history" | "settlement"
   >("summary");
 
   // Selected single report for detailed viewing & printing
@@ -75,6 +82,126 @@ export default function DailyManpowerClientView({
   const [editingReport, setEditingReport] = useState<SerializedDailyManpowerReport | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Casual Labor Rollup state
+  const [rollupProjectId, setRollupProjectId] = useState<string>(
+    projects[0]?.id || ""
+  );
+  const [rollupStartDate, setRollupStartDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 14);
+    return d.toISOString().split("T")[0];
+  });
+  const [rollupEndDate, setRollupEndDate] = useState<string>(() => {
+    return new Date().toISOString().split("T")[0];
+  });
+  const [rollupData, setRollupData] = useState<CasualPayrollRollupSummary | null>(null);
+  const [isLoadingRollup, setIsLoadingRollup] = useState(false);
+  const [isSettling, setIsSettling] = useState(false);
+  const [settlementMethod, setSettlementMethod] = useState<"DIRECT_CASH" | "TELEBIRR" | "CBE_BIRR">("DIRECT_CASH");
+  const [settlementPostToGL, setSettlementPostToGL] = useState(true);
+  const [isCasualPrintOpen, setIsCasualPrintOpen] = useState(false);
+  const [settlementSuccessMsg, setSettlementSuccessMsg] = useState("");
+  const [settlementErrorMsg, setSettlementErrorMsg] = useState("");
+
+  const fetchRollup = async (pId?: string, start?: string, end?: string) => {
+    const proj = pId || rollupProjectId || projects[0]?.id;
+    if (!proj) return;
+    setIsLoadingRollup(true);
+    setSettlementErrorMsg("");
+    setSettlementSuccessMsg("");
+    try {
+      const res = await getCasualLaborPayrollRollup(proj, start || rollupStartDate, end || rollupEndDate);
+      if (res.success && res.data) {
+        setRollupData(res.data);
+      } else {
+        setSettlementErrorMsg(res.error || "Failed to load rollup");
+      }
+    } catch (e: any) {
+      setSettlementErrorMsg(e.message || "Error fetching rollup");
+    } finally {
+      setIsLoadingRollup(false);
+    }
+  };
+
+  const handleSettleRollup = async () => {
+    if (!rollupData || rollupData.pendingPayable <= 0) {
+      alert("No pending casual labor payroll to settle in this period.");
+      return;
+    }
+    if (
+      !confirm(
+        `Are you sure you want to disburse and settle ETB ${rollupData.pendingPayable.toLocaleString()} for ${
+          rollupData.gangs.length
+        } casual labor gangs via ${settlementMethod}?`
+      )
+    ) {
+      return;
+    }
+
+    setIsSettling(true);
+    setSettlementErrorMsg("");
+    setSettlementSuccessMsg("");
+    try {
+      const res = await settleCasualLaborPayroll({
+        projectId: rollupData.projectId,
+        startDate: rollupData.startDate,
+        endDate: rollupData.endDate,
+        paymentMethod: settlementMethod,
+        postToGL: settlementPostToGL,
+      });
+
+      if (res.success) {
+        setSettlementSuccessMsg(
+          `Successfully settled ETB ${res.totalAmountSettled?.toLocaleString()} across ${
+            res.settledGangsCount
+          } gangs (Voucher Ref: ${res.voucherRef}). ${
+            res.glTransactionId ? "Balanced Journal Voucher posted to General Ledger (Accounts 5100 / 1000)." : ""
+          }`
+        );
+        fetchRollup(rollupData.projectId, rollupData.startDate, rollupData.endDate);
+      } else {
+        setSettlementErrorMsg(res.error || "Failed to settle payroll.");
+      }
+    } catch (e: any) {
+      setSettlementErrorMsg(e.message || "Error settling payroll.");
+    } finally {
+      setIsSettling(false);
+    }
+  };
+
+  const handleExportMobileMoneyCsv = () => {
+    if (!rollupData) return;
+    const headers = [
+      "No",
+      "Beneficiary Name (Gang Leader)",
+      "Trade",
+      "Skill Tier",
+      "Payment Mode",
+      "Days Worked",
+      "Worker Days",
+      "Amount Payable (ETB)",
+      "Project Code",
+      "Status",
+    ];
+    const rows = rollupData.gangs.map((g, idx) => [
+      idx + 1,
+      `"${g.gangLeader}"`,
+      `"${g.trade}"`,
+      `"${g.skillLevel}"`,
+      `"${settlementMethod}"`,
+      g.daysWorked,
+      g.workerDays,
+      g.grossPay,
+      `"${rollupData.projectCode}"`,
+      `"${g.paymentStatus}"`,
+    ]);
+    const csv = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const link = document.createElement("a");
+    link.href = encodeURI(csv);
+    link.download = `Casual_Payroll_Disbursement_${rollupData.projectCode}_${rollupData.endDate}.csv`;
+    link.click();
+  };
 
   // Filter reports
   const filteredReports = useMemo(() => {
@@ -515,6 +642,21 @@ export default function DailyManpowerClientView({
         >
           <Calendar className="w-4 h-4 text-gray-500" />
           Historical Reports Stream ({filteredReports.length})
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveTab("settlement");
+            fetchRollup();
+          }}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer ${
+            activeTab === "settlement"
+              ? "border-emerald-600 text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20"
+              : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          }`}
+        >
+          <DollarSign className="w-4 h-4 text-emerald-500" />
+          Casual Payroll Rollup &amp; Settlement (Form CLP-01)
         </button>
       </div>
 
@@ -1269,6 +1411,341 @@ export default function DailyManpowerClientView({
         </div>
       )}
 
+      {/* ========================================================= */}
+      {/* TAB 7: CASUAL LABOR PAYROLL ROLLUP & SETTLEMENT          */}
+      {/* ========================================================= */}
+      {activeTab === "settlement" && (
+        <div className="space-y-6">
+          {/* CONTROL & FILTER STRIP */}
+          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
+                  FORM MODEL CLP-01
+                </span>
+                <h2 className="text-base font-black text-gray-900 dark:text-white mt-1 flex items-center gap-2">
+                  <DollarSign className="w-5 h-5 text-emerald-500" />
+                  Casual Labor Payroll Rollup &amp; Settlement
+                  <span className="text-xs font-normal text-gray-500">
+                    (የቀን ሠራተኞች የክፍያ ማጠቃለያና መክፈያ ሰነድ)
+                  </span>
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Aggregates all daily casual labor muster rolls over a pay cycle into an audited payment voucher with Mobile Money (Telebirr/CBE Birr) or Cash disbursement and GL reconciliation.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {rollupData && (
+                  <>
+                    <button
+                      onClick={handleExportMobileMoneyCsv}
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
+                      <span>Export Telebirr / CBE CSV</span>
+                    </button>
+                    <button
+                      onClick={() => setIsCasualPrintOpen(true)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <Printer className="w-4 h-4" />
+                      <span>Print Form CLP-01 Sheet</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* SELECTION ROW */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t border-gray-100 dark:border-slate-800">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Project Site (የስራ ቦታ)
+                </label>
+                <select
+                  value={rollupProjectId}
+                  onChange={(e) => {
+                    setRollupProjectId(e.target.value);
+                    fetchRollup(e.target.value, rollupStartDate, rollupEndDate);
+                  }}
+                  className="w-full text-xs px-3 py-2 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white font-medium"
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      [{p.code}] {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Cycle Start Date
+                </label>
+                <input
+                  type="date"
+                  value={rollupStartDate}
+                  onChange={(e) => {
+                    setRollupStartDate(e.target.value);
+                    fetchRollup(rollupProjectId, e.target.value, rollupEndDate);
+                  }}
+                  className="w-full text-xs px-3 py-2 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Cycle End Date
+                </label>
+                <input
+                  type="date"
+                  value={rollupEndDate}
+                  onChange={(e) => {
+                    setRollupEndDate(e.target.value);
+                    fetchRollup(rollupProjectId, rollupStartDate, e.target.value);
+                  }}
+                  className="w-full text-xs px-3 py-2 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={() => fetchRollup()}
+                  disabled={isLoadingRollup}
+                  className="w-full px-4 py-2 text-xs font-bold rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {isLoadingRollup ? "Refreshing..." : "Recompute Rollup"}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* STATUS NOTIFICATIONS */}
+          {settlementSuccessMsg && (
+            <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-3">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <span>{settlementSuccessMsg}</span>
+            </div>
+          )}
+          {settlementErrorMsg && (
+            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-3">
+              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+              <span>{settlementErrorMsg}</span>
+            </div>
+          )}
+
+          {/* ROLLUP DATA DISPLAY */}
+          {rollupData && (
+            <>
+              {/* 4 SUMMARY METRICS */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+                  <span className="text-[10px] font-bold text-gray-500 uppercase block">
+                    Total Worker-Days
+                  </span>
+                  <span className="text-2xl font-black font-mono text-gray-900 dark:text-white">
+                    {rollupData.totalWorkerDays}
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">Across {rollupData.totalReports} daily reports</span>
+                </div>
+
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+                  <span className="text-[10px] font-bold text-gray-500 uppercase block">
+                    Regular Wages
+                  </span>
+                  <span className="text-xl font-black font-mono text-gray-900 dark:text-white">
+                    {rollupData.totalRegularWages.toLocaleString()} <span className="text-xs font-normal">ETB</span>
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">8h standard daily wages</span>
+                </div>
+
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+                  <span className="text-[10px] font-bold text-gray-500 uppercase block">
+                    Statutory Overtime
+                  </span>
+                  <span className="text-xl font-black font-mono text-amber-600 dark:text-amber-400">
+                    +{rollupData.totalOvertimePay.toLocaleString()} <span className="text-xs font-normal">ETB</span>
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">1.5x Overtime premium</span>
+                </div>
+
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/20 dark:bg-emerald-950/20 shadow-xs">
+                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase block">
+                    Gross Payroll Payable
+                  </span>
+                  <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                    {rollupData.grossPayable.toLocaleString()} <span className="text-xs font-normal">ETB</span>
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">
+                    Pending: <strong>{rollupData.pendingPayable.toLocaleString()} ETB</strong>
+                  </span>
+                </div>
+              </div>
+
+              {/* GANG ROLLUP SCHEDULE TABLE */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden shadow-xs">
+                <div className="px-5 py-3.5 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-gray-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+                    <HardHat className="w-4 h-4 text-amber-500" />
+                    Gang Muster Roll Schedule ({rollupData.gangs.length} Gangs)
+                  </h3>
+                  <span className="text-xs font-mono text-gray-500">
+                    Cycle: {rollupData.startDateEth} - {rollupData.endDateEth}
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-gray-50 dark:bg-slate-800/80 text-gray-600 dark:text-gray-300 uppercase text-[10px] font-bold border-b border-gray-200 dark:border-slate-800">
+                      <tr>
+                        <th className="p-3 w-8 text-center">No</th>
+                        <th className="p-3">Trade &amp; Gang Leader</th>
+                        <th className="p-3 text-center">Skill Tier</th>
+                        <th className="p-3 text-center">Days Worked</th>
+                        <th className="p-3 text-center">Worker-Days</th>
+                        <th className="p-3 text-right">Daily Rate (ETB)</th>
+                        <th className="p-3 text-right">Regular Wages</th>
+                        <th className="p-3 text-right">Overtime Pay</th>
+                        <th className="p-3 text-right">Gross Payable</th>
+                        <th className="p-3 text-center">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                      {rollupData.gangs.map((gang, idx) => (
+                        <tr key={gang.gangKey} className="hover:bg-gray-50/50 dark:hover:bg-slate-850/50">
+                          <td className="p-3 text-center font-mono text-gray-400">{idx + 1}</td>
+                          <td className="p-3">
+                            <span className="font-bold text-gray-900 dark:text-white block">
+                              {gang.gangLeader}
+                            </span>
+                            <span className="text-[11px] text-gray-500 block">
+                              {gang.trade} {gang.tradeAmharic ? `(${gang.tradeAmharic})` : ""}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center">
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 uppercase">
+                              {gang.skillLevel.replace("_", " ")}
+                            </span>
+                          </td>
+                          <td className="p-3 text-center font-mono font-semibold">{gang.daysWorked}</td>
+                          <td className="p-3 text-center font-mono font-bold text-blue-600 dark:text-blue-400">{gang.workerDays}</td>
+                          <td className="p-3 text-right font-mono">{gang.dailyRate.toLocaleString()}</td>
+                          <td className="p-3 text-right font-mono">{gang.totalRegularPay.toLocaleString()}</td>
+                          <td className="p-3 text-right font-mono font-bold text-amber-600 dark:text-amber-400">
+                            {gang.totalOtPay.toLocaleString()}
+                          </td>
+                          <td className="p-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm">
+                            {gang.grossPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          </td>
+                          <td className="p-3 text-center">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
+                                gang.paymentStatus === "PAID_SETTLED"
+                                  ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300"
+                                  : "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
+                              }`}
+                            >
+                              {gang.paymentStatus === "PAID_SETTLED" ? "SETTLED" : "PENDING"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-gray-50 dark:bg-slate-800 font-bold border-t border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white">
+                      <tr>
+                        <td colSpan={4} className="p-3 text-right uppercase text-[11px]">
+                          Grand Total Casual Labor Accrual:
+                        </td>
+                        <td className="p-3 text-center font-black">{rollupData.totalWorkerDays}</td>
+                        <td className="p-3" />
+                        <td className="p-3 text-right font-mono">{rollupData.totalRegularWages.toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono">{rollupData.totalOvertimePay.toLocaleString()}</td>
+                        <td className="p-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400 text-base">
+                          {rollupData.grossPayable.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                        </td>
+                        <td className="p-3" />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              {/* DISBURSEMENT & GL SETTLEMENT ACTION BOX */}
+              <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                      Disburse &amp; Settle Casual Labor Payroll
+                    </h3>
+                    <p className="text-xs text-gray-500">
+                      Executes statutory paymaster disbursement, marks muster rolls as settled, and posts balancing Journal Voucher to General Ledger.
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                    Net Due: {rollupData.pendingPayable.toLocaleString()} ETB
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-gray-100 dark:border-slate-800">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Disbursement Channel (የክፍያ መንገድ)
+                    </label>
+                    <select
+                      value={settlementMethod}
+                      onChange={(e) => setSettlementMethod(e.target.value as any)}
+                      className="w-full text-xs px-3 py-2 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white font-medium"
+                    >
+                      <option value="DIRECT_CASH">Direct Cash at Site (Model 19 Voucher &amp; Signature Sheet)</option>
+                      <option value="TELEBIRR">Telebirr Enterprise Bulk Disbursement</option>
+                      <option value="CBE_BIRR">Commercial Bank of Ethiopia (CBE Birr)</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col justify-end">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={settlementPostToGL}
+                        onChange={(e) => setSettlementPostToGL(e.target.checked)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span>Post Journal Voucher to General Ledger (Accounts 5100 / 1000)</span>
+                    </label>
+                    <span className="text-[10px] text-gray-500 mt-1">
+                      Debit: 5100 Direct Construction Labor • Credit: 1000 Cash in Bank
+                    </span>
+                  </div>
+
+                  <div className="flex items-end justify-end gap-2">
+                    <button
+                      onClick={handleSettleRollup}
+                      disabled={isSettling || rollupData.pendingPayable <= 0}
+                      className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      {isSettling ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                          <span>Processing Payout...</span>
+                        </>
+                      ) : (
+                        <>
+                          <DollarSign className="w-4 h-4" />
+                          <span>Disburse &amp; Settle Payroll ({rollupData.pendingPayable.toLocaleString()} ETB)</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* MODALS */}
       <NewDailyManpowerModal
         isOpen={isNewModalOpen}
@@ -1289,6 +1766,14 @@ export default function DailyManpowerClientView({
         onClose={() => setIsPrintModalOpen(false)}
         report={activeReport}
         letterheadSettings={letterheadSettings}
+      />
+
+      <PrintableCasualPayrollModal
+        isOpen={isCasualPrintOpen}
+        onClose={() => setIsCasualPrintOpen(false)}
+        rollup={rollupData}
+        letterheadSettings={letterheadSettings}
+        paymentMethod={settlementMethod}
       />
     </div>
   );
