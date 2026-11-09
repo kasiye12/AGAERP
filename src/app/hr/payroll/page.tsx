@@ -55,7 +55,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
     ? { id: { in: accessibleProjectIds } }
     : undefined;
 
-  const [payrolls, employees, projects, workLocations] = await Promise.all([
+  const [payrolls, employees, projects, workLocations, existingVoucher] = await Promise.all([
     prisma.payrollRecord.findMany({
       where: payrollWhere,
       include: {
@@ -91,6 +91,16 @@ export default async function PayrollPage(props: PayrollPageProps) {
     prisma.workLocation.findMany({
       select: { id: true, code: true, name: true, locationType: true },
       orderBy: { name: "asc" },
+    }),
+    prisma.transaction.findFirst({
+      where: {
+        reference: `JV-PR-${currentYear}-${String(currentMonth).padStart(2, "0")}`,
+      },
+      select: {
+        id: true,
+        reference: true,
+        transactionDate: true,
+      },
     }),
   ]);
 
@@ -156,6 +166,9 @@ export default async function PayrollPage(props: PayrollPageProps) {
         departments={departments}
         projects={availableProjects}
         locations={availableLocations}
+        isPostedToGL={!!existingVoucher}
+        postedVoucherRef={existingVoucher?.reference || null}
+        postedVoucherDate={existingVoucher?.transactionDate ? existingVoucher.transactionDate.toISOString() : null}
       />
     </div>
   );

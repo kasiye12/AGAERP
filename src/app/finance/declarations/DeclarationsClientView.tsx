@@ -146,6 +146,7 @@ export interface SerializedRemittanceAuditItem {
   eTaxBatchRef: string;
   bankSlipNo: string;
   bankName: string;
+  jvReference?: string | null;
   recordedBy: string;
   notes: string;
 }
@@ -1515,45 +1516,62 @@ export function DeclarationsClientView({
                     <th className="p-2">e-Tax / e-Pension Batch Ref</th>
                     <th className="p-2">Bank Slip / CBE Ref</th>
                     <th className="p-2">Recorded By</th>
+                    <th className="p-2">Journal Voucher</th>
                     <th className="p-2 text-center">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                   {remittanceAudits.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-gray-400">
+                      <td colSpan={9} className="py-8 text-center text-gray-400">
                         No statutory remittance records logged yet. Use the "Record New Remittance" button to log payments.
                       </td>
                     </tr>
                   ) : (
-                    remittanceAudits.map((log) => (
-                      <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-slate-850">
-                        <td className="p-2 font-bold font-mono">
-                          <span className="px-2 py-0.5 rounded text-[10px] bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300">
-                            {log.declarationType}
-                          </span>
-                        </td>
-                        <td className="p-2 font-bold text-gray-800 dark:text-gray-200">{log.taxPeriod}</td>
-                        <td className="p-2 text-gray-500 font-mono">
-                          {log.remittanceDate.split("T")[0]}
-                          {log.remittanceDateEth && (
-                            <span className="block text-[10px] font-serif text-gray-400">{log.remittanceDateEth}</span>
-                          )}
-                        </td>
-                        <td className="p-2 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                          {log.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
-                        </td>
-                        <td className="p-2 font-mono text-gray-700 dark:text-gray-300">{log.eTaxBatchRef}</td>
-                        <td className="p-2 font-mono text-gray-500">{log.bankSlipNo}</td>
-                        <td className="p-2 text-gray-600 dark:text-gray-400">{log.recordedBy}</td>
-                        <td className="p-2 text-center">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            CONFIRMED
-                          </span>
-                        </td>
-                      </tr>
-                    ))
+                    remittanceAudits.map((log) => {
+                      const jvRef =
+                        log.jvReference ||
+                        `JV-TAX-${log.declarationType}-${log.year}-${String(log.month).padStart(2, "0")}`;
+                      return (
+                        <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-slate-850">
+                          <td className="p-2 font-bold font-mono">
+                            <span className="px-2 py-0.5 rounded text-[10px] bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300">
+                              {log.declarationType}
+                            </span>
+                          </td>
+                          <td className="p-2 font-bold text-gray-800 dark:text-gray-200">{log.taxPeriod}</td>
+                          <td className="p-2 text-gray-500 font-mono">
+                            {log.remittanceDate.split("T")[0]}
+                            {log.remittanceDateEth && (
+                              <span className="block text-[10px] font-serif text-gray-400">{log.remittanceDateEth}</span>
+                            )}
+                          </td>
+                          <td className="p-2 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                            {log.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                          </td>
+                          <td className="p-2 font-mono text-gray-700 dark:text-gray-300">{log.eTaxBatchRef}</td>
+                          <td className="p-2 font-mono text-gray-500">{log.bankSlipNo}</td>
+                          <td className="p-2 text-gray-600 dark:text-gray-400">{log.recordedBy}</td>
+                          <td className="p-2">
+                            <Link
+                              href={`/finance/ledger/reports/journal-voucher?ref=${jvRef}`}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-mono text-[10px] font-bold hover:bg-blue-100 transition"
+                              title="View Official Journal Voucher Report"
+                            >
+                              <FileText className="w-3 h-3" />
+                              <span>{jvRef}</span>
+                            </Link>
+                          </td>
+                          <td className="p-2 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 inline-flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" />
+                              CONFIRMED
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

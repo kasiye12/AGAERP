@@ -210,6 +210,7 @@ export default async function TaxDeclarationsPage() {
       eTaxBatchRef: changes.eTaxBatchRef || "",
       bankSlipNo: changes.bankSlipNo || "",
       bankName: changes.bankName || "",
+      jvReference: changes.jvReference || null,
       recordedBy: changes.recordedBy || "Finance Officer",
       notes: changes.notes || "",
     };

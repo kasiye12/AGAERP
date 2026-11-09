@@ -601,3 +601,263 @@ export async function deletePayrollRecord(id: string): Promise<{ success: boolea
     return { success: false, message: error.message || "Failed to delete payroll record." };
   }
 }
+
+/**
+ * Posts the monthly payroll to General Ledger as an AABE & IFRS compliant
+ * double-entry Journal Voucher (e.g. JV-PR-2019-01).
+ */
+export async function postPayrollToGeneralLedger(
+  month: number,
+  year: number,
+  projectId?: string | null
+): Promise<{ success: boolean; message?: string; reference?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to post payroll journal." };
+    }
+
+    const reference = `JV-PR-${year}-${String(month).padStart(2, "0")}`;
+
+    // Check if already posted
+    const existing = await prisma.transaction.findFirst({
+      where: { reference },
+    });
+
+    if (existing) {
+      return {
+        success: false,
+        message: `Journal Voucher "${reference}" is already posted to the General Ledger.`,
+        reference,
+      };
+    }
+
+    // Fetch payroll records for this period
+    const records = await prisma.payrollRecord.findMany({
+      where: {
+        month,
+        year,
+      },
+      include: {
+        employee: true,
+      },
+    });
+
+    if (records.length === 0) {
+      return {
+        success: false,
+        message: `No payroll records found for Month ${month}, Year ${year}. Please generate payroll first.`,
+      };
+    }
+
+    // Calculate aggregated totals
+    let totalGross = 0;
+    let totalBasic = 0;
+    let totalTax = 0;
+    let totalDeductions = 0;
+    let totalLoanDeduction = 0;
+    let totalNet = 0;
+
+    for (const pr of records) {
+      const basic = Number(pr.basicSalary);
+      const allow = Number(pr.allowances);
+      const gross = basic + allow;
+      const tax = Number(pr.taxAmount);
+      const ded = Number(pr.deductions);
+      const loan = Number(pr.loanDeduction || 0);
+      const net = Number(pr.netPay);
+
+      totalBasic += basic;
+      totalGross += gross;
+      totalTax += tax;
+      totalDeductions += ded;
+      totalLoanDeduction += loan;
+      totalNet += net;
+    }
+
+    const totalEmployerPension = Math.round(totalBasic * 0.11 * 100) / 100;
+    const totalEmployeePension = Math.max(0, Math.round((totalDeductions - totalLoanDeduction) * 100) / 100);
+    const totalPension18 = Math.round((totalEmployeePension + totalEmployerPension) * 100) / 100;
+    const totalStatutoryPayable = Math.round((totalTax + totalPension18) * 100) / 100;
+
+    const debitTotal = Math.round((totalGross + totalEmployerPension) * 100) / 100;
+    const creditTotal = Math.round((totalStatutoryPayable + totalNet + totalLoanDeduction) * 100) / 100;
+
+    // Verify balance
+    const variance = Math.abs(debitTotal - creditTotal);
+    if (variance > 0.05) {
+      return {
+        success: false,
+        message: `Journal voucher is out of balance by ${variance.toFixed(2)} ETB. Total Debits: ${debitTotal}, Total Credits: ${creditTotal}.`,
+      };
+    }
+
+    // Ensure accounts exist
+    const [acc5100, acc6000, acc2200, acc1000] = await Promise.all([
+      prisma.account.upsert({
+        where: { accountCode: "5100" },
+        update: {},
+        create: {
+          accountCode: "5100",
+          accountName: "Direct Construction Labor & Site Wages",
+          type: "EXPENSE",
+          balance: 0,
+        },
+      }),
+      prisma.account.upsert({
+        where: { accountCode: "6000" },
+        update: {},
+        create: {
+          accountCode: "6000",
+          accountName: "Head Office Administrative Expenses (Employer Pension)",
+          type: "EXPENSE",
+          balance: 0,
+        },
+      }),
+      prisma.account.upsert({
+        where: { accountCode: "2200" },
+        update: {},
+        create: {
+          accountCode: "2200",
+          accountName: "Statutory Employment Tax & Pension Payable (MoREV & POEPA)",
+          type: "LIABILITY",
+          balance: 0,
+        },
+      }),
+      prisma.account.upsert({
+        where: { accountCode: "1000" },
+        update: {},
+        create: {
+          accountCode: "1000",
+          accountName: "Cash in Bank - Commercial Bank of Ethiopia (CBE)",
+          type: "ASSET",
+          balance: 0,
+        },
+      }),
+    ]);
+
+    const txDate = new Date();
+    const description = `Monthly Payroll Disbursement & Statutory Accrual: Month ${month}/${year} (${records.length} Employees)`;
+
+    // Post in transaction
+    await prisma.$transaction(async (tx) => {
+      // 1. Debit Direct Construction Labor (5100)
+      await tx.transaction.create({
+        data: {
+          accountId: acc5100.id,
+          type: "DEBIT",
+          amount: totalGross,
+          description,
+          reference,
+          projectId: projectId || null,
+          transactionDate: txDate,
+        },
+      });
+      await tx.account.update({
+        where: { id: acc5100.id },
+        data: { balance: { increment: totalGross } },
+      });
+
+      // 2. Debit Employer Pension Expense (6000)
+      await tx.transaction.create({
+        data: {
+          accountId: acc6000.id,
+          type: "DEBIT",
+          amount: totalEmployerPension,
+          description: `Employer 11% POEPA Pension Contribution: Month ${month}/${year}`,
+          reference,
+          projectId: projectId || null,
+          transactionDate: txDate,
+        },
+      });
+      await tx.account.update({
+        where: { id: acc6000.id },
+        data: { balance: { increment: totalEmployerPension } },
+      });
+
+      // 3. Credit Statutory Tax & Pension Payable (2200)
+      await tx.transaction.create({
+        data: {
+          accountId: acc2200.id,
+          type: "CREDIT",
+          amount: totalStatutoryPayable,
+          description: `MoREV Schedule A Income Tax (${totalTax.toFixed(2)}) + POEPA 18% Pension (${totalPension18.toFixed(2)})`,
+          reference,
+          projectId: projectId || null,
+          transactionDate: txDate,
+        },
+      });
+      await tx.account.update({
+        where: { id: acc2200.id },
+        data: { balance: { increment: totalStatutoryPayable } },
+      });
+
+      // 4. Credit Cash in Bank (1000) for Net Staff Disbursement
+      await tx.transaction.create({
+        data: {
+          accountId: acc1000.id,
+          type: "CREDIT",
+          amount: totalNet,
+          description: `Net Salary Disbursed via Commercial Bank of Ethiopia (CBE): Month ${month}/${year}`,
+          reference,
+          projectId: projectId || null,
+          transactionDate: txDate,
+        },
+      });
+      await tx.account.update({
+        where: { id: acc1000.id },
+        data: { balance: { decrement: totalNet } },
+      });
+
+      // 5. Update payroll records to "PAID"
+      await tx.payrollRecord.updateMany({
+        where: {
+          month,
+          year,
+        },
+        data: {
+          status: "PAID",
+        },
+      });
+
+      // 6. Audit Log
+      await tx.auditLog.create({
+        data: {
+          action: "POST_PAYROLL_JOURNAL",
+          entity: "Transaction",
+          entityId: reference,
+          changes: {
+            month,
+            year,
+            reference,
+            headcount: records.length,
+            totalGross,
+            totalEmployerPension,
+            totalStatutoryPayable,
+            totalNet,
+            postedBy: auth.username,
+            postedAt: txDate.toISOString(),
+          },
+        },
+      });
+    });
+
+    safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/ledger");
+    safeRevalidate("/finance/statements");
+    safeRevalidate("/finance");
+    safeRevalidate("/finance/payroll-profiles");
+
+    return {
+      success: true,
+      message: `Payroll Journal Voucher "${reference}" successfully posted to General Ledger! All ${records.length} payroll records updated to PAID.`,
+      reference,
+    };
+  } catch (error: any) {
+    console.error("Error posting payroll to General Ledger:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to post payroll to General Ledger.",
+    };
+  }
+}

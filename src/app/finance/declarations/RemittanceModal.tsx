@@ -50,6 +50,7 @@ export function RemittanceModal({
   const [bankSlipNo, setBankSlipNo] = useState<string>("");
   const [bankName, setBankName] = useState<string>("Commercial Bank of Ethiopia (CBE)");
   const [notes, setNotes] = useState<string>("");
+  const [postToGeneralLedger, setPostToGeneralLedger] = useState(true);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +111,7 @@ export function RemittanceModal({
         bankSlipNo: bankSlipNo.trim(),
         bankName,
         notes: notes.trim(),
+        postToGeneralLedger,
       };
 
       const res = await recordTaxRemittance(input);
@@ -333,6 +335,26 @@ export function RemittanceModal({
               placeholder="e.g. Settled via PV-2026-0814, verified against payroll register and MoREV portal acknowledgment."
               className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white resize-none"
             />
+          </div>
+
+          {/* General Ledger Auto-Posting Option */}
+          <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={postToGeneralLedger}
+                onChange={(e) => setPostToGeneralLedger(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              />
+              <div className="text-[11px] text-slate-700 dark:text-slate-300">
+                <span className="font-bold text-slate-900 dark:text-white block">
+                  Automatically post Settlement Journal Voucher to General Ledger (AABE &amp; IFRS)
+                </span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  Debits Liability Account (2200/2120) and Credits Cash at Bank (1000) for real-time ledger reconciliation.
+                </span>
+              </div>
+            </label>
           </div>
 
           {/* Footer Actions */}

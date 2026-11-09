@@ -23,6 +23,11 @@ import {
   Download,
   Receipt,
   UserCheck,
+  CheckCircle2,
+  Clock,
+  BadgeCheck,
+  ExternalLink,
+  AlertCircle,
 } from "lucide-react";
 import {
   GeneratePayrollModal,
@@ -35,7 +40,7 @@ import {
   ViewPayrollRecordModal,
   DeletePayrollRecordButton,
 } from "./PayrollModals";
-import { updatePayrollStatus, PayrollBatchStatus } from "./actions";
+import { updatePayrollStatus, PayrollBatchStatus, postPayrollToGeneralLedger } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { StaffPayrollSheet, SheetPayrollRow } from "@/components/common/StaffPayrollSheet";
 import {
@@ -77,8 +82,10 @@ interface PayrollClientViewProps {
   departments: string[];
   projects?: Array<{ id: string; name: string; code: string; location?: string | null }>;
   locations?: string[];
+  isPostedToGL?: boolean;
+  postedVoucherRef?: string | null;
+  postedVoucherDate?: string | null;
 }
-
 
 export default function PayrollClientView({
   month,
@@ -87,9 +94,57 @@ export default function PayrollClientView({
   departments,
   projects = [],
   locations = [],
+  isPostedToGL = false,
+  postedVoucherRef = null,
+  postedVoucherDate = null,
 }: PayrollClientViewProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"register" | "sheet" | "bank" | "statutory" | "gl">("register");
+  const [postingToGL, setPostingToGL] = useState(false);
+  const [glStatus, setGlStatus] = useState<{
+    posted: boolean;
+    ref: string | null;
+    date: string | null;
+    msg: string | null;
+    error: string | null;
+  }>({
+    posted: isPostedToGL,
+    ref: postedVoucherRef,
+    date: postedVoucherDate,
+    msg: null,
+    error: null,
+  });
+
+  const handlePostToGL = async () => {
+    if (postingToGL) return;
+    try {
+      setPostingToGL(true);
+      setGlStatus((prev) => ({ ...prev, error: null, msg: null }));
+      const res = await postPayrollToGeneralLedger(month, year);
+      if (res.success) {
+        setGlStatus({
+          posted: true,
+          ref: res.reference || `JV-PR-${year}-${String(month).padStart(2, "0")}`,
+          date: new Date().toISOString(),
+          msg: res.message || "Payroll Journal Voucher posted successfully!",
+          error: null,
+        });
+        router.refresh();
+      } else {
+        setGlStatus((prev) => ({
+          ...prev,
+          error: res.message || "Failed to post payroll to General Ledger.",
+        }));
+      }
+    } catch (err: any) {
+      setGlStatus((prev) => ({
+        ...prev,
+        error: err?.message || "An unexpected error occurred while posting to General Ledger.",
+      }));
+    } finally {
+      setPostingToGL(false);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -1364,7 +1419,7 @@ export default function PayrollClientView({
                 Automated Payroll General Ledger Journal Voucher
               </h3>
               <p className="text-xs text-gray-500">
-                AABE & IFRS Compliant Double-Entry Accounting Journal for Period {month}/{year}
+                AABE &amp; IFRS Compliant Double-Entry Accounting Journal for Period {month}/{year}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1374,6 +1429,86 @@ export default function PayrollClientView({
               </span>
             </div>
           </div>
+
+          {/* Posting Feedback Alerts */}
+          {glStatus.error && (
+            <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl flex items-center gap-3 text-rose-800 dark:text-rose-300 text-xs">
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+              <span>{glStatus.error}</span>
+            </div>
+          )}
+
+          {glStatus.posted ? (
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-emerald-600 text-white rounded-lg shadow-xs">
+                  <BadgeCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+                    Journal Voucher Posted to General Ledger
+                    <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-200 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-100 font-bold">
+                      {glStatus.ref || `JV-PR-${year}-${String(month).padStart(2, "0")}`}
+                    </span>
+                  </span>
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">
+                    Verified AABE &amp; IFRS double-entry ledger posting • Disbursed and locked into General Ledger
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/finance/ledger/reports/journal-voucher?ref=${glStatus.ref || `JV-PR-${year}-${String(month).padStart(2, "0")}`}`}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 shadow-xs transition"
+                  target="_blank"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Official JV Sheet</span>
+                </Link>
+                <Link
+                  href={`/finance/ledger?q=${glStatus.ref || `JV-PR-${year}-${String(month).padStart(2, "0")}`}`}
+                  className="px-3 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1.5 hover:bg-emerald-50 transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Inspect Ledger</span>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-blue-600 text-white rounded-lg shadow-xs">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="font-bold text-blue-900 dark:text-blue-200 block">
+                    Pending General Ledger Posting
+                  </span>
+                  <p className="text-[11px] text-blue-700 dark:text-blue-400 mt-0.5">
+                    Post this balanced {totals.totalCompanyCost.toLocaleString()} ETB payroll journal directly to Accounts 5100, 6000, 2200, and 1000.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handlePostToGL}
+                disabled={postingToGL || totals.totalGross === 0}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
+              >
+                {postingToGL ? (
+                  <>
+                    <Clock className="w-4 h-4 animate-spin" />
+                    <span>Posting to Ledger...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Post JV to General Ledger</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="min-w-full text-xs text-left divide-y divide-gray-200 dark:divide-slate-800">

@@ -17,6 +17,7 @@ export interface RecordRemittanceInput {
   bankSlipNo: string;
   bankName: string;
   notes?: string;
+  postToGeneralLedger?: boolean;
 }
 
 export async function recordTaxRemittance(input: RecordRemittanceInput) {
@@ -46,6 +47,81 @@ export async function recordTaxRemittance(input: RecordRemittanceInput) {
     }
   }
 
+  const jvReference = `JV-TAX-${input.declarationType}-${input.year}-${String(input.month).padStart(2, "0")}`;
+
+  // If requested, post settlement journal voucher directly to General Ledger
+  if (input.postToGeneralLedger && input.amount > 0) {
+    try {
+      const payableAccountCode = input.declarationType === "WHT_01" ? "2120" : "2200";
+
+      // Ensure liability account exists
+      const payableAcc = await prisma.account.upsert({
+        where: { accountCode: payableAccountCode },
+        update: {},
+        create: {
+          accountCode: payableAccountCode,
+          accountName:
+            payableAccountCode === "2120"
+              ? "Statutory Withholding Tax Payable (MoREV)"
+              : "Statutory Employment Tax & Pension Payable (MoREV & POEPA)",
+          type: "LIABILITY",
+          balance: 0,
+        },
+      });
+
+      // Ensure cash in bank account exists
+      const bankAcc = await prisma.account.upsert({
+        where: { accountCode: "1000" },
+        update: {},
+        create: {
+          accountCode: "1000",
+          accountName: "Cash in Bank - Commercial Bank of Ethiopia (CBE)",
+          type: "ASSET",
+          balance: 0,
+        },
+      });
+
+      const txDate = new Date(input.remittanceDate);
+      const desc = `Statutory Remittance Settlement: ${input.taxPeriod} ${input.declarationType} via ${input.bankName} (Slip: ${input.bankSlipNo})`;
+
+      await prisma.$transaction(async (tx) => {
+        // 1. Debit Liability (Decrease Tax/Pension Payable)
+        await tx.transaction.create({
+          data: {
+            accountId: payableAcc.id,
+            type: "DEBIT",
+            amount: input.amount,
+            description: desc,
+            reference: jvReference,
+            transactionDate: txDate,
+          },
+        });
+        await tx.account.update({
+          where: { id: payableAcc.id },
+          data: { balance: { decrement: input.amount } },
+        });
+
+        // 2. Credit Bank (Decrease Cash at Bank)
+        await tx.transaction.create({
+          data: {
+            accountId: bankAcc.id,
+            type: "CREDIT",
+            amount: input.amount,
+            description: desc,
+            reference: jvReference,
+            transactionDate: txDate,
+          },
+        });
+        await tx.account.update({
+          where: { id: bankAcc.id },
+          data: { balance: { decrement: input.amount } },
+        });
+      });
+    } catch (glErr) {
+      console.warn("Failed to automatically post settlement JV to General Ledger:", glErr);
+    }
+  }
+
   // Record audit log entry
   const auditLog = await prisma.auditLog.create({
     data: {
@@ -64,6 +140,7 @@ export async function recordTaxRemittance(input: RecordRemittanceInput) {
         eTaxBatchRef: input.eTaxBatchRef,
         bankSlipNo: input.bankSlipNo,
         bankName: input.bankName,
+        jvReference: input.postToGeneralLedger ? jvReference : null,
         recordedBy: userName,
         notes: input.notes || "",
         recordedAt: new Date().toISOString(),
@@ -72,6 +149,8 @@ export async function recordTaxRemittance(input: RecordRemittanceInput) {
   });
 
   revalidatePath("/finance/declarations");
+  revalidatePath("/finance/ledger");
+  revalidatePath("/finance/statements");
   revalidatePath("/finance");
-  return { success: true, id: auditLog.id };
+  return { success: true, id: auditLog.id, jvReference };
 }
