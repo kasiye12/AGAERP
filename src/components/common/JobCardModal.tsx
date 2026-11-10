@@ -20,6 +20,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export interface JobCardData {
   id?: string;
@@ -81,6 +82,7 @@ interface JobCardModalProps {
 
 export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !jobCard) return null;
 
@@ -188,7 +190,7 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
 
   const handleExportCsv = () => {
     const csvRows = [
-      ["GENERAL CONTRACTOR & ENGINEERING ENTERPRISE - WORKSHOP MAINTENANCE JOB CARD"],
+      [`${settings.companyNameEn} - WORKSHOP MAINTENANCE JOB CARD`],
       ["Job Order No", jobCard.jobNumber],
       ["Issue Date (GC)", gregorianDateStr],
       ["Issue Date (EC)", ethiopianDateStr],
@@ -322,10 +324,10 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
                   <CompanyLogo size={56} className="shrink-0 shadow-xs" />
                   <div>
                     <h1 className="font-black text-base sm:text-lg text-slate-900 leading-tight">
-                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                      {settings.companyNameAm}
                     </h1>
                     <h2 className="font-extrabold text-xs sm:text-sm text-slate-800 tracking-wide">
-                      GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
+                      {settings.companyNameEn}
                     </h2>
                     <p className="text-[10px] text-slate-600 font-medium">
                       Central Plant Workshop &amp; Equipment Maintenance Division
@@ -336,14 +338,14 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
                 {/* Center: Corporate Credentials */}
                 <div className="text-[10px] text-slate-600 space-y-0.5 border-t md:border-t-0 md:border-l border-slate-300 md:pl-3">
                   <div>
-                    <span className="font-bold text-slate-800">TIN:</span> 0048192841 &bull;{" "}
-                    <span className="font-bold text-slate-800">VAT:</span> 9812749102
+                    <span className="font-bold text-slate-800">TIN:</span> {settings.tinNumber} &bull;{" "}
+                    <span className="font-bold text-slate-800">VAT:</span> {settings.vatNumber}
                   </div>
                   <div>
-                    <span className="font-bold text-slate-800">Central Workshop:</span> Kality Yard &bull; Tel: +251 11-663-1260
+                    <span className="font-bold text-slate-800">Central Workshop:</span> {settings.address} &bull; Tel: {settings.phone}
                   </div>
                   <div>
-                    <span className="font-bold text-slate-800">P.O. Box:</span> 190038 &bull; Addis Ababa, Ethiopia
+                    <span className="font-bold text-slate-800">P.O. Box:</span> {settings.poBox} &bull; Email: {settings.email}
                   </div>
                 </div>
 
@@ -782,7 +784,7 @@ export function JobCardModal({ jobCard, isOpen, onClose }: JobCardModalProps) {
                         />
                         <text className="text-[8.5px] font-black tracking-widest uppercase">
                           <textPath href="#stamp-shop-top" startOffset="50%" textAnchor="middle">
-                            GENERAL CONTRACTOR
+                            {settings.companyNameEn}
                           </textPath>
                         </text>
                         <path

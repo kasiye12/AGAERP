@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { getCompanySettings } from "@/lib/companySettings";
 import {
   ArrowLeft,
   Building2,
@@ -43,9 +44,7 @@ export default async function FinancialStatementsPage({
     prisma.account.findMany({
       orderBy: { accountCode: "asc" },
     }),
-    prisma.companySetting.findUnique({
-      where: { id: "default" },
-    }),
+    getCompanySettings(),
   ]);
 
   // Categorize accounts
@@ -199,9 +198,9 @@ export default async function FinancialStatementsPage({
                 <Building2 className="w-8 h-8 text-blue-600 print:text-black" />
                 <div>
                   <span className="text-xl sm:text-2xl font-black tracking-tight text-gray-900 dark:text-white print:text-black block">
-                    {companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"}
+                    {companySetting.companyNameEn}
                   </span>
-                  {companySetting?.companyNameAm && (
+                  {companySetting.companyNameAm && (
                     <span className="text-xs font-bold text-gray-600 dark:text-gray-300 print:text-black block">
                       {companySetting.companyNameAm}
                     </span>
@@ -212,7 +211,7 @@ export default async function FinancialStatementsPage({
                 CORPORATE FINANCIAL REPORTING & STATUTORY AUDIT DIVISION
               </p>
               <p className="text-[11px] text-gray-500 dark:text-gray-400 print:text-gray-600 mt-0.5">
-                Head Office: {companySetting?.address || "Addis Ababa, Ethiopia"} | TIN: {companySetting?.tinNumber || "0048192841"} | VAT: {companySetting?.vatNumber || "9812749102"}
+                Head Office: {companySetting.address} | TIN: {companySetting.tinNumber} | VAT: {companySetting.vatNumber}
               </p>
             </div>
             <div className="text-left sm:text-right text-xs text-gray-600 dark:text-gray-400 print:text-gray-600">

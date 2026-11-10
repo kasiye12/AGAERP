@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -59,9 +60,7 @@ export default async function OfficialLettersPage({
         firstName: "asc",
       },
     }),
-    prisma.companySetting.findUnique({
-      where: { id: "default" },
-    }),
+    getCompanySettings(),
   ]);
 
   const serializedLetters = letters.map((l) => {
@@ -112,32 +111,7 @@ export default async function OfficialLettersPage({
     status: e.status,
   }));
 
-  const letterheadSettings = {
-    companyNameEn: companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-    companyNameAm: companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
-    grade: companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)",
-    tinNumber: companySetting?.tinNumber || "0048192841",
-    vatNumber: companySetting?.vatNumber || "9812749102",
-    phone: companySetting?.phone || "+251 11-663-12-60 / +251 11-662-00-86",
-    fax: companySetting?.fax || "0116-63-12-63",
-    poBox: companySetting?.poBox || "190038",
-    email: companySetting?.email || "info@enterprise.et",
-    address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
-    mottoEn: companySetting?.mottoEn || "Striving for Building The Future",
-    showIsoBadges: companySetting?.showIsoBadges ?? true,
-    showAmharicHeader: companySetting?.showAmharicHeader ?? true,
-    showFooterSwoosh: companySetting?.showFooterSwoosh ?? true,
-    showWatermark: companySetting?.showWatermark ?? false,
-    watermarkText: companySetting?.watermarkText || "OFFICIAL",
-    headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
-    hrSignatoryName: companySetting?.hrSignatoryName || "አቶ አበበ ከበደ",
-    hrSignatoryTitle:
-      companySetting?.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ",
-    letterheadStyle: companySetting?.letterheadStyle || "GRAPHIC_BANNER",
-    headerImageUrl: companySetting?.headerImageUrl || "/images/company/aga-header.png",
-    footerImageUrl: companySetting?.footerImageUrl || "/images/company/aga-footer.png",
-    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/aga-letterhead-full.png",
-  };
+  const letterheadSettings = companySetting;
 
   return (
     <OfficialLettersClientView

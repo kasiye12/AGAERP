@@ -24,6 +24,7 @@ import {
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   createSubcontractorVariationOrder,
   updateSubcontractorVariationOrder,
@@ -441,6 +442,7 @@ export function OfficialVariationOrderPrintModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !variation) return null;
 
   function handlePrint() {
@@ -489,13 +491,13 @@ export function OfficialVariationOrderPrintModal({
                 <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                    {settings.companyNameAm}
                   </h1>
                   <h2 className="text-base font-extrabold text-slate-800 tracking-wide">
-                    GENERAL CONTRACTOR ENTERPRISE
+                    {settings.companyNameEn}
                   </h2>
                   <p className="text-xs text-slate-600 font-serif">
-                    Commercial &amp; Quantity Surveying Directorate • Head Office, Addis Ababa, Ethiopia
+                    Commercial &amp; Quantity Surveying Directorate • {settings.address}
                   </p>
                 </div>
               </div>
@@ -688,7 +690,7 @@ export function OfficialVariationOrderPrintModal({
                 />
                 <text className="text-[9px] font-black tracking-widest uppercase fill-current">
                   <textPath href="#voStampCircle" startOffset="50%" textAnchor="middle">
-                    ★ GENERAL CONTRACTOR ★
+                    ★ {settings.companyNameEn} ★
                   </textPath>
                 </text>
                 <path

@@ -23,6 +23,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export interface BankGuaranteeData {
   id: string;
@@ -66,6 +67,7 @@ export function BankGuaranteeModal({
   onSelectGuarantee,
 }: BankGuaranteeModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !guarantee) return null;
 
@@ -303,24 +305,24 @@ export function BankGuaranteeModal({
                 <div className="flex items-center gap-2">
                   <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
-                    <span className="font-extrabold text-sm tracking-tight block text-gray-900 dark:text-white">
-                      GENERAL CONTRACTOR
+                    <span className="font-extrabold text-sm tracking-tight block text-gray-900 dark:text-white leading-tight">
+                      {settings.companyNameEn}
                     </span>
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 block tracking-widest font-semibold">
-                      & ENGINEERING
+                    <span className="text-[10px] text-gray-500 dark:text-gray-400 block font-semibold">
+                      {settings.grade}
                     </span>
                   </div>
                 </div>
                 <div className="mt-2 text-[9px] text-gray-500 dark:text-gray-400 leading-tight">
-                  <div>TIN: <strong>0048192841</strong> | VAT: <strong>9812749102</strong></div>
-                  <div>Addis Ababa, Ethiopia</div>
+                  <div>TIN: <strong>{settings.tinNumber}</strong> | VAT: <strong>{settings.vatNumber}</strong></div>
+                  <div>{settings.address}</div>
                 </div>
               </div>
 
               {/* Center Column: Bilingual Amharic/English Title */}
               <div className="col-span-6 text-center px-2">
                 <h1 className="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white uppercase">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                  {settings.companyNameAm}
                 </h1>
                 <h2 className="text-xs sm:text-sm font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wide mt-0.5">
                   የባንክ ዋስትና (ጋራንቲ) እና ሲፒኦ ክትትል ሰነድ
@@ -683,7 +685,7 @@ export function BankGuaranteeModal({
                 {/* Circular digital stamp watermark */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-85">
                   <div className="w-20 h-20 rounded-full border-2 border-purple-700 dark:border-purple-400 flex flex-col items-center justify-center text-[6px] text-center font-bold font-mono text-purple-800 dark:text-purple-300 rotate-[-10deg] shadow-xs">
-                    <span className="text-[5px]">★ GENERAL CONTRACTOR ★</span>
+                    <span className="text-[5px]">★ {settings.companyNameEn} ★</span>
                     <span className="text-[7px] font-black my-0.5">GUARANTEE</span>
                     <span className="text-[6px]">MONITORED</span>
                     <span className="text-[5px] mt-0.5">2016 ዓ.ም</span>

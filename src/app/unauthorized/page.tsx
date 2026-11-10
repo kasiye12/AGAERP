@@ -17,6 +17,7 @@ import {
   ENTERPRISE_MODULES_MAP,
 } from "@/lib/rbac";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export default async function UnauthorizedPage({
 }: {
   searchParams: Promise<{ from?: string; module?: string }>;
 }) {
+  const company = await getCompanySettings();
   const session = await getServerSession(authOptions);
   const params = await searchParams;
 
@@ -53,7 +55,7 @@ export default async function UnauthorizedPage({
           <CompanyLogo size={42} showRing />
           <div className="text-left">
             <div className="text-sm font-black tracking-wider text-white">
-              GENERAL CONTRACTOR &amp; ENGINEERING
+              {company.companyNameEn}
             </div>
             <div className="text-[10px] text-slate-400 font-mono tracking-widest uppercase">
               Security &amp; Segregation of Duties (SoD) Engine

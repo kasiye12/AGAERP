@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
+import { getCompanySettings } from "@/lib/companySettings";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -77,9 +78,7 @@ export default async function PurchaseOrderDetailPage({
         },
       },
     }),
-    prisma.companySetting.findUnique({
-      where: { id: "default" },
-    }),
+    getCompanySettings(),
   ]);
 
   if (!po) {
@@ -96,7 +95,7 @@ export default async function PurchaseOrderDetailPage({
   }
 
   const subtotal = Number(po.subtotal) || po.lines.reduce((acc, line) => acc + Number(line.totalPrice), 0);
-  const taxRate = po.taxRate ? Number(po.taxRate) : Number(companySetting?.vatRate || 15.0);
+  const taxRate = po.taxRate ? Number(po.taxRate) : 15.0;
   const taxAmount = po.taxAmount ? Number(po.taxAmount) : (subtotal * taxRate) / 100;
   const grandTotal = subtotal + taxAmount;
 
@@ -114,29 +113,7 @@ export default async function PurchaseOrderDetailPage({
     0
   );
 
-  const letterheadSettings = {
-    companyNameEn: companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-    companyNameAm: companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
-    grade: companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)",
-    tinNumber: companySetting?.tinNumber || "0048192841",
-    vatNumber: companySetting?.vatNumber || "9812749102",
-    phone: companySetting?.phone || "+251 11-663-12-60 / +251 11-662-00-86",
-    fax: companySetting?.fax || "0116-63-12-63",
-    poBox: companySetting?.poBox || "190038",
-    email: companySetting?.email || "info@contractor.et",
-    address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
-    mottoEn: companySetting?.mottoEn || "Building Excellence, Managing Growth.",
-    showIsoBadges: companySetting?.showIsoBadges ?? true,
-    showAmharicHeader: companySetting?.showAmharicHeader ?? true,
-    showFooterSwoosh: companySetting?.showFooterSwoosh ?? true,
-    showWatermark: companySetting?.showWatermark ?? false,
-    watermarkText: companySetting?.watermarkText || "OFFICIAL",
-    headerAccentColor: companySetting?.headerAccentColor || "#dc2626",
-    letterheadStyle: companySetting?.letterheadStyle || "GRAPHIC_BANNER",
-    headerImageUrl: companySetting?.headerImageUrl || "/images/company/aga-header.png",
-    footerImageUrl: companySetting?.footerImageUrl || "/images/company/aga-footer.png",
-    fullLetterheadUrl: companySetting?.fullLetterheadUrl || "/images/company/aga-letterhead-full.png",
-  };
+  const letterheadSettings = companySetting;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-16">

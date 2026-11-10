@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { X, Printer, Download, ShieldCheck, Building2 } from "lucide-react";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export interface Pit01Data {
   taxPeriod: string;
@@ -72,6 +73,8 @@ export function PrintablePit01Modal({
   data,
   companySetting,
 }: PrintablePit01ModalProps) {
+  const resolvedCompanySetting = useCompanySettings(companySetting || undefined);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -122,7 +125,7 @@ export function PrintablePit01Modal({
         <div className="p-6 overflow-y-auto flex-1 bg-slate-200/50 dark:bg-slate-950 print:p-0 print:bg-white">
           <div className="bg-white text-black p-8 rounded-2xl border border-slate-300 shadow-sm print:border-none print:shadow-none print:p-0 max-w-4xl mx-auto font-sans space-y-5 text-xs">
             <CompanyLetterhead
-              settings={companySetting}
+              settings={resolvedCompanySetting}
               referenceNo={`PIT/${data.year}/${String(data.month).padStart(2, "0")}`}
               dateStr={new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
               className="print:shadow-none print:border-none"
@@ -147,13 +150,13 @@ export function PrintablePit01Modal({
               <div className="border border-black p-3 rounded-lg grid grid-cols-3 gap-2">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-600 block">Withholding Agent / Employer:</span>
-                  <span className="font-bold">{companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"}</span>
-                  <span className="text-[10px] text-slate-600 block">{companySetting?.companyNameAm}</span>
+                  <span className="font-bold">{resolvedCompanySetting.companyNameEn}</span>
+                  <span className="text-[10px] text-slate-600 block">{resolvedCompanySetting.companyNameAm}</span>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-600 block">Taxpayer Identification (TIN):</span>
-                  <span className="font-mono font-bold text-sm">{companySetting?.tinNumber || "0048192841"}</span>
-                  <span className="text-[10px] text-slate-600 block">VAT: {companySetting?.vatNumber || "9812749102"}</span>
+                  <span className="font-mono font-bold text-sm">{resolvedCompanySetting.tinNumber}</span>
+                  <span className="text-[10px] text-slate-600 block">VAT: {resolvedCompanySetting.vatNumber}</span>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-600 block">Statutory Filing Deadline:</span>
@@ -322,6 +325,8 @@ export function PrintablePen01Modal({
   data,
   companySetting,
 }: PrintablePen01ModalProps) {
+  const resolvedCompanySetting = useCompanySettings(companySetting || undefined);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -372,7 +377,7 @@ export function PrintablePen01Modal({
         <div className="p-6 overflow-y-auto flex-1 bg-slate-200/50 dark:bg-slate-950 print:p-0 print:bg-white">
           <div className="bg-white text-black p-8 rounded-2xl border border-slate-300 shadow-sm print:border-none print:shadow-none print:p-0 max-w-4xl mx-auto font-sans space-y-5 text-xs">
             <CompanyLetterhead
-              settings={companySetting}
+              settings={resolvedCompanySetting}
               referenceNo={`PEN/${data.year}/${String(data.month).padStart(2, "0")}`}
               dateStr={new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
               className="print:shadow-none print:border-none"
@@ -400,13 +405,13 @@ export function PrintablePen01Modal({
               <div className="border border-black p-3 rounded-lg grid grid-cols-3 gap-2">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-600 block">Registered Employer:</span>
-                  <span className="font-bold">{companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"}</span>
-                  <span className="text-[10px] text-slate-600 block">{companySetting?.companyNameAm}</span>
+                  <span className="font-bold">{resolvedCompanySetting.companyNameEn}</span>
+                  <span className="text-[10px] text-slate-600 block">{resolvedCompanySetting.companyNameAm}</span>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-600 block">POEPA Scheme / Registration No:</span>
                   <span className="font-mono font-bold text-sm">POEPA/ETH/2011/04918</span>
-                  <span className="text-[10px] text-slate-600 block">TIN: {companySetting?.tinNumber || "0048192841"}</span>
+                  <span className="text-[10px] text-slate-600 block">TIN: {resolvedCompanySetting.tinNumber}</span>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-600 block">Statutory Remittance Rate:</span>

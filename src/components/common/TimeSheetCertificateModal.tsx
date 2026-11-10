@@ -21,6 +21,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { CompanyLogo } from "./CompanyLogo";
+import { useCompanySettings } from "./useCompanySettings";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
@@ -84,6 +85,7 @@ export function TimeSheetCertificateModal({
   onClose,
 }: TimeSheetCertificateModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !data) return null;
 
@@ -162,16 +164,16 @@ export function TimeSheetCertificateModal({
                   <CompanyLogo size={36} className="shadow-xs" />
                   <div>
                     <h3 className="text-xs font-black tracking-tight text-slate-900 leading-tight">
-                      GENERAL CONTRACTOR &amp; ENGINEERING
+                      {settings.companyNameEn}
                     </h3>
                     <p className="text-[10px] font-semibold text-slate-600 font-serif">
-                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                      {settings.companyNameAm}
                     </p>
                   </div>
                 </div>
                 <div className="text-[9px] text-slate-500 leading-tight pt-1">
-                  <p>TIN: 0004589231 | VAT: 894120892</p>
-                  <p>Addis Ababa, Ethiopia | Site Operations</p>
+                  <p>TIN: {settings.tinNumber} | VAT: {settings.vatNumber}</p>
+                  <p>{settings.address} | Site Operations</p>
                 </div>
               </div>
 
@@ -497,7 +499,7 @@ export function TimeSheetCertificateModal({
             <div className="flex justify-center my-3">
               <div className="relative w-36 h-36 rounded-full border-2 border-amber-900/80 p-1 flex items-center justify-center text-center shadow-xs">
                 <div className="w-full h-full rounded-full border border-dashed border-amber-800/60 flex flex-col items-center justify-center p-2 text-amber-900">
-                  <span className="text-[8px] font-black uppercase tracking-wider">★ GENERAL CONTRACTOR ★</span>
+                  <span className="text-[8px] font-black uppercase tracking-wider">★ {settings.companyNameEn} ★</span>
                   <span className="text-[9px] font-extrabold font-serif mt-0.5">የሥራ ሰዓትና ትርፍ ሰዓት</span>
                   <div className="my-0.5 py-0.5 px-2 bg-amber-900 text-white rounded text-[8px] font-black tracking-widest uppercase">
                     TIMESHEET VERIFIED

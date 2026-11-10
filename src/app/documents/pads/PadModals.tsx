@@ -25,6 +25,7 @@ import {
 import { DIGITAL_PADS_CATALOG, DigitalPadDef } from "@/lib/digital-pads-catalog";
 import { issueDigitalVoucher, getNextPadSequence } from "./actions";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
@@ -549,6 +550,7 @@ export function DigitalPadPreviewModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !voucher) return null;
 
   const pad: DigitalPadDef = voucher.pad || DIGITAL_PADS_CATALOG[0];
@@ -598,13 +600,13 @@ export function DigitalPadPreviewModal({
                 <CompanyLogo size={70} />
                 <div>
                   <h1 className="text-lg font-black tracking-tight text-gray-900 leading-none">
-                    GENERAL CONTRACTOR ENTERPRISE
+                    {settings.companyNameEn}
                   </h1>
                   <h2 className="text-sm font-bold text-gray-700 mt-0.5">
-                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                    {settings.companyNameAm}
                   </h2>
                   <p className="text-[10px] text-gray-500 mt-1">
-                    Grade 1 General Contractor (GC-1) • Addis Ababa, Ethiopia
+                    {settings.grade} • {settings.address}
                   </p>
                 </div>
               </div>
@@ -757,7 +759,7 @@ export function DigitalPadPreviewModal({
                   <path id="circleTextTop" d="M 22 80 A 58 58 0 0 1 138 80" fill="none" />
                   <text fontSize="10" fontWeight="bold" fill="#1d4ed8" letterSpacing="1.2">
                     <textPath href="#circleTextTop" startOffset="50%" textAnchor="middle">
-                      ★ GENERAL CONTRACTOR ★
+                      ★ {settings.companyNameEn} ★
                     </textPath>
                   </text>
 

@@ -28,6 +28,7 @@ import {
   WITHHOLDING_AGENT_VAT,
   WITHHOLDING_AGENT_ADDRESS,
 } from "@/lib/statutoryPayables";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ interface WithholdingTaxReportPageProps {
 export default async function WithholdingTaxReportPage({
   searchParams,
 }: WithholdingTaxReportPageProps) {
+  const company = await getCompanySettings();
   const params = await searchParams;
   const receiptId = params.id;
   const query = params.q?.trim().toLowerCase();
@@ -126,7 +128,7 @@ export default async function WithholdingTaxReportPage({
           <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
             <CompanyLogo size={52} className="mb-1.5 shadow-xs" />
             <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight">
-              GENERAL CONTRACTOR ENTERPRISE
+              {company.companyNameEn}
             </div>
             <div className="text-[9px] text-slate-600 font-medium">
               Tax &amp; Regulatory Compliance Desk
@@ -136,10 +138,10 @@ export default async function WithholdingTaxReportPage({
           {/* Col 2: Bilingual Corporate Title & Statutory Heading */}
           <div className="flex-1 p-3 text-center flex flex-col justify-center">
             <div className="text-lg sm:text-xl font-bold font-serif text-black leading-snug">
-              ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
+              {company.companyNameAm}
             </div>
             <div className="text-xs sm:text-sm font-bold text-black tracking-wide uppercase">
-              GENERAL CONTRACTOR ENTERPRISE PLC
+              {company.companyNameEn}
             </div>
             <div className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-blue-950 mt-1 border-t border-b border-black/30 py-0.5">
               STATUTORY WITHHOLDING TAX RECEIPT / የተቀነሰ ግብር ማስረጃ ደረሰኝ
@@ -321,11 +323,11 @@ export default async function WithholdingTaxReportPage({
                     <div className="space-y-1.5 pr-0 md:pr-4">
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">Company Legal Name:</span>
-                        <strong className="font-bold text-slate-900">{r.withholdingAgentName}</strong>
+                        <strong className="font-bold text-slate-900">{(!r.withholdingAgentName || r.withholdingAgentName === WITHHOLDING_AGENT_NAME) ? company.companyNameEn : r.withholdingAgentName}</strong>
                       </div>
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600 font-serif">የድርጅቱ ህጋዊ ስም:</span>
-                        <strong className="font-serif font-bold text-slate-900">{WITHHOLDING_AGENT_NAME_AM}</strong>
+                        <strong className="font-serif font-bold text-slate-900">{company.companyNameAm}</strong>
                       </div>
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">Designation / Mandate:</span>
@@ -339,16 +341,16 @@ export default async function WithholdingTaxReportPage({
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">Agent TIN (ግብር ከፋይ መለያ):</span>
                         <strong className="font-mono text-blue-900 text-sm font-bold">
-                          {r.withholdingAgentTin}
+                          {(!r.withholdingAgentTin || r.withholdingAgentTin === WITHHOLDING_AGENT_TIN) ? company.tinNumber : r.withholdingAgentTin}
                         </strong>
                       </div>
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">VAT Registration No:</span>
-                        <span className="font-mono font-bold text-slate-800">{WITHHOLDING_AGENT_VAT}</span>
+                        <span className="font-mono font-bold text-slate-800">{company.vatNumber}</span>
                       </div>
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">Registered Office:</span>
-                        <span className="text-[11px] text-slate-800">{WITHHOLDING_AGENT_ADDRESS}</span>
+                        <span className="text-[11px] text-slate-800">{company.address}</span>
                       </div>
                     </div>
                   </div>

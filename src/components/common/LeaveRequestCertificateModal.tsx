@@ -24,6 +24,7 @@ import {
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
 import {
   LEAVE_REGULATIONS_PROCLAMATION_1156,
@@ -81,6 +82,7 @@ export function LeaveRequestCertificateModal({
   onClose,
 }: LeaveRequestCertificateModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !data) return null;
 
@@ -186,16 +188,16 @@ export function LeaveRequestCertificateModal({
                   <CompanyLogo size={40} className="shrink-0 shadow-xs" />
                   <div>
                     <h3 className="text-xs font-black tracking-tight text-slate-900 leading-tight">
-                      GENERAL CONTRACTOR
+                      {settings.companyNameEn}
                     </h3>
                     <p className="text-[10px] font-semibold text-slate-600 font-serif">
-                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                      {settings.companyNameAm}
                     </p>
                   </div>
                 </div>
                 <div className="text-[9px] text-slate-500 leading-tight pt-1">
-                  <p>TIN: 0004589231 | VAT: 894120892</p>
-                  <p>Addis Ababa, Ethiopia | Head Office HRM</p>
+                  <p>TIN: {settings.tinNumber} | VAT: {settings.vatNumber}</p>
+                  <p>{settings.address} | Head Office HRM</p>
                 </div>
               </div>
 
@@ -498,7 +500,7 @@ export function LeaveRequestCertificateModal({
             <div className="flex justify-center my-3">
               <div className="relative w-36 h-36 rounded-full border-2 border-blue-900/80 p-1 flex items-center justify-center text-center shadow-xs">
                 <div className="w-full h-full rounded-full border border-dashed border-blue-800/60 flex flex-col items-center justify-center p-2 text-blue-900">
-                  <span className="text-[8px] font-black uppercase tracking-wider">★ GENERAL CONTRACTOR ★</span>
+                  <span className="text-[8px] font-black uppercase tracking-wider">★ {settings.companyNameEn} ★</span>
                   <span className="text-[9px] font-extrabold font-serif mt-0.5">የሰው ኃብት አስተዳደር</span>
                   <div className="my-0.5 py-0.5 px-2 bg-blue-900 text-white rounded text-[8px] font-black tracking-widest uppercase">
                     {data.status === "APPROVED" ? "APPROVED" : "REVIEWED"}

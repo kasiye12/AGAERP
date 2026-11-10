@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -149,7 +150,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
         totalOtHours: true,
       },
     }),
-    prisma.companySetting.findFirst(),
+    getCompanySettings(),
   ]);
 
   const departments = Array.from(new Set(employees.map((e) => e.department))).sort();
@@ -270,16 +271,16 @@ export default async function PayrollPage(props: PayrollPageProps) {
   });
 
   const companyInfo = {
-    nameEn: companySetting?.companyNameEn || "AGA CONSTRUCTION & ENGINEERING ENTERPRISE",
-    nameAm: companySetting?.companyNameAm || "አጋ ኮንስትራክሽን እና ኢንጂነሪንግ ኢንተርፕራይዝ",
-    tinNumber: companySetting?.tinNumber || "0048192841",
-    address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
-    phone: companySetting?.phone || "+251 11-663-12-60 / +251 11-662-00-86",
-    logoUrl: companySetting?.logoUrl || "/images/company/aga-logo.png",
-    defaultSignatoryName: companySetting?.defaultSignatoryName || "ኢንጂነር ተስፋዬ ወልዴ",
-    defaultSignatoryTitle: companySetting?.defaultSignatoryTitle || "ዋና ሥራ አስኪያጅ (General Manager)",
-    hrSignatoryName: companySetting?.hrSignatoryName || "አቶ አበበ ከበደ",
-    hrSignatoryTitle: companySetting?.hrSignatoryTitle || "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ (HR Director)",
+    nameEn: companySetting.companyNameEn,
+    nameAm: companySetting.companyNameAm,
+    tinNumber: companySetting.tinNumber,
+    address: companySetting.address,
+    phone: companySetting.phone,
+    logoUrl: companySetting.logoUrl,
+    defaultSignatoryName: companySetting.defaultSignatoryName,
+    defaultSignatoryTitle: companySetting.defaultSignatoryTitle,
+    hrSignatoryName: companySetting.hrSignatoryName,
+    hrSignatoryTitle: companySetting.hrSignatoryTitle,
   };
 
   return (

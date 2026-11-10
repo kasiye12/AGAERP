@@ -24,6 +24,7 @@ import {
   HardHat,
 } from "lucide-react";
 import { CompanyLogo } from "./CompanyLogo";
+import { useCompanySettings } from "./useCompanySettings";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate, formatDeterministicDateTime, formatDeterministicTime } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
@@ -89,6 +90,7 @@ export function FleetWaybillModal({
 }: FleetWaybillModalProps) {
   const [activeDoc, setActiveDoc] = useState<"waybill" | "fuel">(defaultMode);
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !trip) return null;
 
@@ -152,7 +154,7 @@ export function FleetWaybillModal({
 
   const handleExportCSV = () => {
     const csvContent = [
-      ["GENERAL CONTRACTOR ENTERPRISE - FLEET DISPATCH & FUEL VOUCHER"],
+      [`${settings.companyNameEn} - FLEET DISPATCH & FUEL VOUCHER`],
       ["Waybill No", waybillNo],
       ["Fuel Voucher No", fuelVoucherNo],
       ["Gate Pass No", gatePassNo],
@@ -299,23 +301,20 @@ export function FleetWaybillModal({
               <div className="w-44 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
                 <CompanyLogo size={56} className="shadow-xs mb-1" />
                 <div className="text-[11px] font-black tracking-wider text-black mt-1 uppercase font-serif">
-                  GENERAL CONTRACTOR
-                </div>
-                <div className="text-[9px] font-bold text-gray-700 tracking-widest uppercase">
-                  &amp; ENGINEERING
+                  {settings.companyNameEn}
                 </div>
                 <div className="text-[8px] text-gray-500 font-mono mt-0.5">
-                  TIN: 0048192841 &bull; VAT: 9812749102
+                  TIN: {settings.tinNumber} &bull; VAT: {settings.vatNumber}
                 </div>
               </div>
 
               {/* Column 2: Document Titles (Amharic & English) */}
               <div className="flex-1 p-2 flex flex-col items-center justify-center text-center border-r-2 border-black">
                 <div className="text-[12px] font-bold text-gray-800 uppercase tracking-wide">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                  {settings.companyNameAm}
                 </div>
                 <div className="text-[10px] font-bold text-gray-600 uppercase tracking-wider">
-                  GENERAL CONTRACTOR &amp; ENGINEERING
+                  {settings.companyNameEn}
                 </div>
                 <div className="text-[11px] font-bold text-black mt-0.5">
                   የተሽከርካሪዎችና የትራንስፖርት ስምሪት መምሪያ / Fleet Logistics Department

@@ -41,6 +41,7 @@ import {
   ProjectOption,
 } from "./ReceivableModals";
 import { Directive1142Modal } from "./Directive1142Modal";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export function ReceivablesClientView({
   invoices,
@@ -53,6 +54,7 @@ export function ReceivablesClientView({
   contracts: ContractOption[];
   projects: ProjectOption[];
 }) {
+  const settings = useCompanySettings();
   const [activeTab, setActiveTab] = useState<
     "invoices" | "receipts" | "aging" | "tax-credits"
   >("invoices");
@@ -162,7 +164,7 @@ export function ReceivablesClientView({
   // -----------------------------------------------------------
   function handleExportCsv() {
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "GENERAL CONTRACTOR ENTERPRISE - ACCOUNTS RECEIVABLE & CLIENT BILLING (MODEL CR-01)\r\n";
+    csvContent += `${settings.companyNameEn} - ACCOUNTS RECEIVABLE & CLIENT BILLING (MODEL CR-01)\r\n`;
     csvContent += `Generated: ${new Date().toISOString()} | Ref: OF/AGA/FIN/012\r\n\r\n`;
     csvContent += "Invoice No,Client / Employer,Contract,Project,Period,IPC Ref,Gross Valuation (ETB),Advance Rec. (ETB),Retention (ETB),VAT 15% (ETB),WHT 2% (ETB),Net Billed (ETB),Paid Amount (ETB),Balance Due (ETB),Status,Due Date\r\n";
 

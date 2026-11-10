@@ -25,11 +25,14 @@ import {
   formatAmountInWordsAm,
   formatAmountInWordsEn,
 } from "@/lib/amountInWords";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 interface CompanyInfo {
   nameEn: string;
   nameAm: string;
   tinNumber: string;
+  vatNumber?: string;
+  grade?: string;
   address: string;
   phone: string;
   logoUrl?: string | null;
@@ -39,6 +42,24 @@ interface CompanyInfo {
   hrSignatoryTitle?: string;
 }
 
+function useResolvedCompanyInfo(propInfo?: CompanyInfo): CompanyInfo {
+  const settings = useCompanySettings();
+  return {
+    nameEn: settings.companyNameEn || propInfo?.nameEn || "",
+    nameAm: settings.companyNameAm || propInfo?.nameAm || "",
+    tinNumber: settings.tinNumber || propInfo?.tinNumber || "",
+    vatNumber: settings.vatNumber || propInfo?.vatNumber || "",
+    grade: settings.grade || propInfo?.grade || "",
+    address: settings.address || propInfo?.address || "",
+    phone: settings.phone || propInfo?.phone || "",
+    logoUrl: settings.logoUrl || propInfo?.logoUrl,
+    defaultSignatoryName: settings.defaultSignatoryName || propInfo?.defaultSignatoryName,
+    defaultSignatoryTitle: settings.defaultSignatoryTitle || propInfo?.defaultSignatoryTitle,
+    hrSignatoryName: settings.hrSignatoryName || propInfo?.hrSignatoryName,
+    hrSignatoryTitle: settings.hrSignatoryTitle || propInfo?.hrSignatoryTitle,
+  };
+}
+
 // =========================================================================
 // 1. OFFICIAL COMMERCIAL BANK SALARY ADVICE LETTER (MODEL OF/AGA/HR/021)
 // =========================================================================
@@ -46,13 +67,14 @@ export function OfficialBankLetterModal({
   month,
   year,
   payrolls,
-  companyInfo,
+  companyInfo: propCompanyInfo,
 }: {
   month: number;
   year: number;
   payrolls: SerializedPayrollRecord[];
   companyInfo?: CompanyInfo;
 }) {
+  const companyInfo = useResolvedCompanyInfo(propCompanyInfo);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedBank, setSelectedBank] = useState("Commercial Bank of Ethiopia (CBE)");
   const [debitAccount, setDebitAccount] = useState("1000012345678");
@@ -133,9 +155,9 @@ export function OfficialBankLetterModal({
   const handleDownloadText = () => {
     const textContent = `
 ================================================================================
-${companyInfo?.nameEn || "AGA CONSTRUCTION & ENGINEERING ENTERPRISE"}
-${companyInfo?.nameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ"}
-TIN: ${companyInfo?.tinNumber || "0048192841"} | Phone: ${companyInfo?.phone || "+251 11-663-12-60"}
+${companyInfo.nameEn}
+${companyInfo.nameAm}
+TIN: ${companyInfo.tinNumber} | Phone: ${companyInfo.phone}
 ================================================================================
 Ref No: ${referenceNo}
 Model: OF/AGA/HR/021 (Issue No: 01)
@@ -306,24 +328,26 @@ Signatories:
               <div className="border-b-2 border-red-700 pb-4">
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={companyInfo?.logoUrl || "/images/company/aga-logo.png"}
-                      alt="AGA Logo"
-                      className="h-16 w-auto object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = "none";
-                      }}
-                    />
+                    {companyInfo.logoUrl && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={companyInfo.logoUrl}
+                        alt={companyInfo.nameEn}
+                        className="h-16 w-auto object-contain"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = "none";
+                        }}
+                      />
+                    )}
                     <div>
                       <h1 className="text-lg font-black tracking-tight text-red-700 uppercase">
-                        {companyInfo?.nameEn || "AGA CONSTRUCTION & ENGINEERING ENTERPRISE"}
+                        {companyInfo.nameEn}
                       </h1>
                       <h2 className="text-sm font-bold text-gray-800 dark:text-gray-200">
-                        {companyInfo?.nameAm || "አጋ ኮንስትራክሽን እና ኢንጂነሪንግ ኢንተርፕራይዝ"}
+                        {companyInfo.nameAm}
                       </h2>
                       <p className="text-[10px] text-gray-500 mt-0.5">
-                        Grade 1 General Contractor (GC-1) • TIN: {companyInfo?.tinNumber || "0048192841"} • Addis Ababa, Ethiopia
+                        {companyInfo.grade} • TIN: {companyInfo.tinNumber} • {companyInfo.address}
                       </p>
                     </div>
                   </div>
@@ -505,13 +529,14 @@ export function MoRevPIT01Modal({
   month,
   year,
   payrolls,
-  companyInfo,
+  companyInfo: propCompanyInfo,
 }: {
   month: number;
   year: number;
   payrolls: SerializedPayrollRecord[];
   companyInfo?: CompanyInfo;
 }) {
+  const companyInfo = useResolvedCompanyInfo(propCompanyInfo);
   const [isOpen, setIsOpen] = useState(false);
 
   const monthNameAm = getEthiopianPayrollMonthName(month);
@@ -634,13 +659,13 @@ export function MoRevPIT01Modal({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-gray-50 dark:bg-slate-950/60 rounded-xl border border-gray-200 dark:border-slate-800 text-xs">
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">Taxpayer Name</span>
-                  <strong className="text-gray-900 dark:text-white block">{companyInfo?.nameEn || "AGA Construction"}</strong>
-                  <span className="text-[10px] text-gray-500">{companyInfo?.nameAm}</span>
+                  <strong className="text-gray-900 dark:text-white block">{companyInfo.nameEn}</strong>
+                  <span className="text-[10px] text-gray-500">{companyInfo.nameAm}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">Taxpayer TIN</span>
-                  <strong className="text-rose-600 font-mono text-sm block">{companyInfo?.tinNumber || "0048192841"}</strong>
-                  <span className="text-[10px] text-gray-500">VAT: 9812749102</span>
+                  <strong className="text-rose-600 font-mono text-sm block">{companyInfo.tinNumber}</strong>
+                  <span className="text-[10px] text-gray-500">VAT: {companyInfo.vatNumber}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">Tax Center / Office</span>
@@ -765,13 +790,14 @@ export function PoepaPEN01Modal({
   month,
   year,
   payrolls,
-  companyInfo,
+  companyInfo: propCompanyInfo,
 }: {
   month: number;
   year: number;
   payrolls: SerializedPayrollRecord[];
   companyInfo?: CompanyInfo;
 }) {
+  const companyInfo = useResolvedCompanyInfo(propCompanyInfo);
   const [isOpen, setIsOpen] = useState(false);
 
   const monthNameAm = getEthiopianPayrollMonthName(month);
@@ -857,13 +883,13 @@ export function PoepaPEN01Modal({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-gray-50 dark:bg-slate-950/60 rounded-xl border border-gray-200 dark:border-slate-800 text-xs">
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">Employer Name</span>
-                  <strong className="text-gray-900 dark:text-white block">{companyInfo?.nameEn || "AGA Construction"}</strong>
-                  <span className="text-[10px] text-gray-500">{companyInfo?.nameAm}</span>
+                  <strong className="text-gray-900 dark:text-white block">{companyInfo.nameEn}</strong>
+                  <span className="text-[10px] text-gray-500">{companyInfo.nameAm}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">POEPA Employer Reg No</span>
                   <strong className="text-amber-600 font-mono text-sm block">POEPA-ET-048291</strong>
-                  <span className="text-[10px] text-gray-500">TIN: {companyInfo?.tinNumber || "0048192841"}</span>
+                  <span className="text-[10px] text-gray-500">TIN: {companyInfo.tinNumber}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">POEPA Collection Account</span>

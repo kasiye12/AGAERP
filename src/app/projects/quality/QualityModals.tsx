@@ -22,6 +22,7 @@ import {
   Edit,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -861,6 +862,7 @@ export function OfficialQualityPrintModal({
   onClose: () => void;
   inspection: any;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !inspection) return null;
 
   const handlePrint = () => {
@@ -905,13 +907,13 @@ export function OfficialQualityPrintModal({
               <CompanyLogo size={64} className="rounded object-contain" />
               <div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-950 uppercase">
-                  GENERAL CONTRACTOR &amp; ENGINEERING
+                  {settings.companyNameEn}
                 </h1>
-                <p className="text-xs font-medium text-slate-700">
-                  Quality Assurance & Materials Testing Directorate • Central Laboratory
+                <p className="text-xs font-bold text-slate-700 font-serif">
+                  {settings.companyNameAm} • Quality Assurance &amp; Materials Testing Directorate
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Head Office: Bole Sub-City, Addis Ababa, Ethiopia • Tel: +251-11-663-8888
+                  {settings.address} • Tel: {settings.phone} • TIN: {settings.tinNumber}
                 </p>
               </div>
             </div>

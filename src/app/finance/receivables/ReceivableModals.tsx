@@ -26,6 +26,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createClientInvoice,
@@ -685,6 +686,7 @@ export function OfficialInvoicePrintModal({
   onClose: () => void;
   invoice: any | null;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !invoice) return null;
 
   return (
@@ -722,10 +724,10 @@ export function OfficialInvoicePrintModal({
             </div>
             <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
               <div className="text-blue-800 font-bold text-sm sm:text-base">
-                ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ
+                {settings.companyNameAm}
               </div>
               <div className="text-black font-extrabold text-base sm:text-lg uppercase tracking-wide mt-0.5">
-                GENERAL CONTRACTOR ENTERPRISE
+                {settings.companyNameEn}
               </div>
               <div className="text-xs font-bold text-gray-800 mt-1 uppercase underline tracking-wider">
                 Client Billing Invoice & Interim Certificate Application (Model CR-01)
@@ -739,7 +741,7 @@ export function OfficialInvoicePrintModal({
               <div><strong>Invoice No:</strong> <span className="font-bold text-blue-700">{invoice.invoiceNo}</span></div>
               <div><strong>Date:</strong> {formatDeterministicDate(invoice.issueDate || new Date())}</div>
               <div><strong>Due Date:</strong> {formatDeterministicDate(invoice.dueDate || new Date())}</div>
-              <div><strong>TIN:</strong> 0001234567 • <strong>VAT:</strong> 123456</div>
+              <div><strong>TIN:</strong> {settings.tinNumber} • <strong>VAT:</strong> {settings.vatNumber}</div>
             </div>
           </div>
 
@@ -871,6 +873,7 @@ export function OfficialCashReceiptPrintModal({
   onClose: () => void;
   receipt: any | null;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !receipt) return null;
 
   return (
@@ -907,10 +910,10 @@ export function OfficialCashReceiptPrintModal({
             </div>
             <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
               <div className="text-blue-800 font-bold text-sm">
-                ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ
+                {settings.companyNameAm}
               </div>
               <div className="text-black font-extrabold text-base uppercase tracking-wide mt-0.5">
-                GENERAL CONTRACTOR ENTERPRISE
+                {settings.companyNameEn}
               </div>
               <div className="text-xs font-bold text-gray-800 mt-1 uppercase underline tracking-wider">
                 Official Cash Receipt Voucher (Model RV-01)

@@ -37,6 +37,7 @@ import {
   Download,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { AGA_EXCEL_LOGO_BASE64 } from "./excelLogo";
 import {
   CategoryGroup,
@@ -98,6 +99,7 @@ export function CostBreakdownClientView({
   targetProject,
   isDemo = false,
 }: CostBreakdownClientViewProps) {
+  const resolvedCompanySetting = useCompanySettings(companySetting || undefined);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -330,7 +332,7 @@ export function CostBreakdownClientView({
         selectedStatus,
         searchQuery,
         activePreset,
-        companySetting,
+        companySetting: resolvedCompanySetting,
       });
     } catch (err) {
       console.error("Client PDF generation error, falling back to print dialog:", err);
@@ -342,15 +344,15 @@ export function CostBreakdownClientView({
 
   // Formatted HTML Excel Export with official letterhead, logo, colors & table styles
   const handleExportStyledExcel = () => {
-    const companyEn = companySetting?.companyNameEn || "GENERAL CONTRACTOR ENTERPRISE";
-    const companyAm = companySetting?.companyNameAm || "ጠቅላይ ኮንትራክተር ኃ/የተ/የግ/ማ";
-    const grade = companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)";
-    const tin = companySetting?.tinNumber || "0048192841";
-    const vat = companySetting?.vatNumber || "9812749102";
-    const address = companySetting?.address || "Addis Ababa, Ethiopia";
-    const poBox = companySetting?.poBox || "190038";
-    const phone = companySetting?.phone || "+251 11-663-12-60 / +251 911-653-212";
-    const email = companySetting?.email || "info@contractor.et";
+    const companyEn = resolvedCompanySetting.companyNameEn;
+    const companyAm = resolvedCompanySetting.companyNameAm;
+    const grade = resolvedCompanySetting.grade;
+    const tin = resolvedCompanySetting.tinNumber;
+    const vat = resolvedCompanySetting.vatNumber;
+    const address = resolvedCompanySetting.address;
+    const poBox = resolvedCompanySetting.poBox;
+    const phone = resolvedCompanySetting.phone;
+    const email = resolvedCompanySetting.email;
 
     let tableHtml = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
@@ -826,29 +828,26 @@ export function CostBreakdownClientView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-red-600 to-blue-700 flex items-center justify-center text-white shadow-md p-2 shrink-0">
-              {companySetting?.logoUrl ? (
+              {resolvedCompanySetting.logoUrl ? (
                 <img
-                  src={companySetting.logoUrl}
+                  src={resolvedCompanySetting.logoUrl}
                   alt="Company Logo"
                   className="max-h-full max-w-full object-contain"
                 />
               ) : (
-                <div className="text-center font-black tracking-tighter">
-                  <div className="text-lg leading-none">ERP</div>
-                  <div className="text-[9px] tracking-widest leading-none mt-0.5">CMS</div>
-                </div>
+                <CompanyLogo size={48} />
               )}
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight font-serif">
-                {companySetting?.companyNameEn || "General Contractor Enterprise"}
+                {resolvedCompanySetting.companyNameEn}
               </h2>
               <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                General Contractor &amp; Engineering Services
+                {resolvedCompanySetting.grade}
               </p>
               <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                +251-911-653-212 | Addis Ababa, Ethiopia | TIN:{" "}
-                {companySetting?.tinNumber || "000000000"}
+                {resolvedCompanySetting.phone} | {resolvedCompanySetting.address} | TIN:{" "}
+                {resolvedCompanySetting.tinNumber}
               </p>
             </div>
           </div>

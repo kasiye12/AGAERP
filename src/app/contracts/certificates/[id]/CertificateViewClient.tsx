@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { WorkflowApprovalAction } from "@/components/common/WorkflowApprovalAction";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
@@ -88,6 +89,7 @@ export interface CertificateViewData {
 
 export function CertificateViewClient({ data }: { data: CertificateViewData }) {
   const [activeTab, setActiveTab] = useState<"summary" | "certificate">("summary");
+  const settings = useCompanySettings();
 
   const formatETB = (val: number) =>
     new Intl.NumberFormat("en-ET", {
@@ -254,10 +256,10 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             <div className="flex items-start justify-between gap-4 border-b border-blue-900/40 pb-3">
               <div>
                 <div className="text-blue-800 font-bold text-sm tracking-wide">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                  {settings.companyNameAm}
                 </div>
                 <div className="text-[#1a2b4c] font-bold text-xs uppercase tracking-wider mt-0.5">
-                  GENERAL CONTRACTOR & ENGINEERING
+                  {settings.companyNameEn}
                 </div>
               </div>
 
@@ -303,7 +305,7 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-x-2">
                 <div className="sm:col-span-2 font-bold text-black">Contractor:</div>
                 <div className="sm:col-span-10 text-gray-900">
-                  General Contractor Enterprise
+                  {settings.companyNameEn}
                 </div>
               </div>
 
@@ -486,10 +488,10 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             {/* Column 2: Central Amharic, English, and Document Title */}
             <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
               <div className="text-blue-600 font-bold text-sm sm:text-base tracking-wide">
-                ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                {settings.companyNameAm}
               </div>
               <div className="text-[#1a2b4c] font-bold text-base sm:text-lg mt-0.5">
-                GENERAL CONTRACTOR & ENGINEERING
+                {settings.companyNameEn}
               </div>
               <div className="text-black font-extrabold text-lg sm:text-xl tracking-wider mt-1 uppercase">
                 PAYMENT CERTIFICATE

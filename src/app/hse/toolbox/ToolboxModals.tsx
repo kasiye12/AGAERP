@@ -28,6 +28,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createToolboxTalkRecord,
@@ -1019,6 +1020,7 @@ export function OfficialToolboxPrintModal({
   onClose: () => void;
   tbt: any;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !tbt) return null;
 
   const handlePrint = () => {
@@ -1063,16 +1065,16 @@ export function OfficialToolboxPrintModal({
               <div className="col-span-3 p-3 flex flex-col items-center justify-center bg-slate-50 text-center">
                 <CompanyLogo className="w-14 h-14" />
                 <span className="text-[9px] font-black tracking-wider text-slate-800 mt-1 uppercase">
-                  General Contractor
+                  {settings.companyNameEn}
                 </span>
                 <span className="text-[7.5px] text-slate-500 font-amharic">
-                  ጠቅላይ ኮንትራክተር
+                  {settings.companyNameAm}
                 </span>
               </div>
 
               <div className="col-span-6 p-4 flex flex-col items-center justify-center text-center">
                 <h1 className="text-sm font-black uppercase tracking-wider text-slate-950">
-                  GENERAL CONTRACTOR &amp; INFRASTRUCTURE ENTERPRISE
+                  {settings.companyNameEn}
                 </h1>
                 <h2 className="text-xs font-bold text-slate-700 font-amharic">
                   የዕለት የደህንነት ውይይት መመዝገቢያ ቅጽ
@@ -1206,7 +1208,7 @@ export function OfficialToolboxPrintModal({
                 <path id="curveSealHseTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealHseTop" startOffset="50%" textAnchor="middle">
-                    ★ GENERAL CONTRACTOR ★
+                    ★ {settings.companyNameEn} ★
                   </textPath>
                 </text>
                 <path id="curveSealHseBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />

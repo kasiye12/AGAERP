@@ -30,6 +30,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export interface EquipmentRentalPaymentData {
   id?: string;
@@ -116,6 +117,7 @@ export function EquipmentRentalPaymentModal({
 }: EquipmentRentalPaymentModalProps) {
   const [docType, setDocType] = useState<"AGREEMENT" | "PAYMENT_CERT">(defaultDocType);
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !data) return null;
 
@@ -348,13 +350,13 @@ export function EquipmentRentalPaymentModal({
               <div className="col-span-3 p-3 flex flex-col items-center justify-center border-r-2 border-slate-900 text-center">
                 <CompanyLogo size={48} className="mb-1 shadow-xs" />
                 <div className="font-black text-[11px] text-slate-900 tracking-wider">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                  {settings.companyNameAm}
                 </div>
                 <div className="text-[9px] font-bold text-slate-600 uppercase">
-                  GENERAL CONTRACTOR &amp; ENGINEERING
+                  {settings.companyNameEn}
                 </div>
                 <div className="text-[8px] font-mono text-slate-500 mt-0.5">
-                  TIN: 0048192841 • VAT: 9812749102
+                  TIN: {settings.tinNumber} • VAT: {settings.vatNumber}
                 </div>
               </div>
 
@@ -707,7 +709,7 @@ export function EquipmentRentalPaymentModal({
                   {/* Circular Official Seal Stamp */}
                   <div className="my-1 flex items-center justify-center">
                     <div className="w-20 h-20 rounded-full border-2 border-dashed border-blue-800 flex flex-col items-center justify-center text-center p-1 text-[8px] font-mono font-bold text-blue-900 leading-tight transform -rotate-12 bg-white/60">
-                      <span>* GENERAL CONTRACTOR *</span>
+                      <span>* {settings.companyNameEn} *</span>
                       <span className="font-black text-[9px] text-blue-950">
                         {docType === "AGREEMENT" ? "AGREEMENT SEAL" : "CERTIFIED"}
                       </span>

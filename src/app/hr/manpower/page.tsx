@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { getCompanySettings } from "@/lib/companySettings";
 import DailyManpowerClientView from "./DailyManpowerClientView";
 import {
   SerializedDailyManpowerReport,
@@ -70,7 +71,7 @@ export default async function DailyManpowerPage() {
       },
       orderBy: [{ reportDate: "desc" }, { createdAt: "desc" }],
     }),
-    prisma.companySetting.findFirst(),
+    getCompanySettings(),
   ]);
 
   const serializedReports: SerializedDailyManpowerReport[] = rawReports.map((r) => {
@@ -154,20 +155,18 @@ export default async function DailyManpowerPage() {
     projectId: e.projectId,
   }));
 
-  const letterheadSettings = companySetting
-    ? {
-        companyNameEn: companySetting.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-        companyNameAm: companySetting.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
-        grade: companySetting.grade || "GRADE 1 GENERAL CONTRACTOR (GC-1)",
-        tinNumber: companySetting.tinNumber || "0001234567",
-        vatNumber: companySetting.vatNumber || "9876543210",
-        phone: companySetting.phone || "+251 11 000 0000",
-        email: companySetting.email || "info@generalcontractor.et",
-        address: companySetting.address || "Addis Ababa, Ethiopia",
-        poBox: companySetting.poBox || "1000",
-        logoUrl: companySetting.logoUrl,
-      }
-    : undefined;
+  const letterheadSettings = {
+    companyNameEn: companySetting.companyNameEn,
+    companyNameAm: companySetting.companyNameAm,
+    grade: companySetting.grade,
+    tinNumber: companySetting.tinNumber,
+    vatNumber: companySetting.vatNumber,
+    phone: companySetting.phone,
+    email: companySetting.email,
+    address: companySetting.address,
+    poBox: companySetting.poBox,
+    logoUrl: companySetting.logoUrl,
+  };
 
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-[1600px] mx-auto">

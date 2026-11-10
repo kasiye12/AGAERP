@@ -18,6 +18,7 @@ import {
   Check,
 } from "lucide-react";
 import { CompanyLogo } from "./CompanyLogo";
+import { useCompanySettings } from "./useCompanySettings";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
@@ -91,6 +92,7 @@ export function StoreVoucherModal({
   onClose,
 }: StoreVoucherModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !voucher) return null;
 
@@ -239,7 +241,7 @@ export function StoreVoucherModal({
   // CSV Export for current voucher
   const handleExportCsv = () => {
     const csvRows = [
-      ["GENERAL CONTRACTOR & ENGINEERING ENTERPRISE - OFFICIAL STORE VOUCHER"],
+      [`${settings.companyNameEn} - OFFICIAL STORE VOUCHER`],
       ["Voucher Type", `${modelConfig.titleEn} (${modelConfig.modelAm})`],
       ["Voucher No", voucher.voucherNo],
       ["Date (GC)", gregorianDateStr],
@@ -373,13 +375,13 @@ export function StoreVoucherModal({
                   <CompanyLogo size={56} className="shadow-xs shrink-0" />
                   <div>
                     <h1 className="font-black text-base sm:text-lg text-slate-900 leading-tight">
-                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                      {settings.companyNameAm}
                     </h1>
                     <h2 className="font-extrabold text-xs sm:text-sm text-slate-800 tracking-wide">
-                      GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
+                      {settings.companyNameEn}
                     </h2>
                     <p className="text-[10px] text-slate-600 font-medium">
-                      General Contractor Category 1 (GC-1 / BC-1)
+                      {settings.grade}
                     </p>
                   </div>
                 </div>
@@ -387,14 +389,14 @@ export function StoreVoucherModal({
                 {/* Center: Corporate Credentials */}
                 <div className="text-[10px] text-slate-600 space-y-0.5 border-t md:border-t-0 md:border-l border-slate-300 md:pl-3">
                   <div>
-                    <span className="font-bold text-slate-800">TIN:</span> 0048192841 &bull;{" "}
-                    <span className="font-bold text-slate-800">VAT:</span> 9812749102
+                    <span className="font-bold text-slate-800">TIN:</span> {settings.tinNumber} &bull;{" "}
+                    <span className="font-bold text-slate-800">VAT:</span> {settings.vatNumber}
                   </div>
                   <div>
-                    <span className="font-bold text-slate-800">Tel:</span> +251 11-663-1260 / 0116-62-0086
+                    <span className="font-bold text-slate-800">Tel:</span> {settings.phone}
                   </div>
                   <div>
-                    <span className="font-bold text-slate-800">P.O. Box:</span> 190038 &bull; Addis Ababa, Ethiopia
+                    <span className="font-bold text-slate-800">Address:</span> {settings.address}
                   </div>
                 </div>
 
@@ -958,7 +960,7 @@ export function StoreVoucherModal({
                         />
                         <text className="text-[8.5px] font-black tracking-widest uppercase">
                           <textPath href="#stamp-circle-text-top" startOffset="50%" textAnchor="middle">
-                            GENERAL CONTRACTOR
+                            {settings.companyNameEn}
                           </textPath>
                         </text>
                         <path

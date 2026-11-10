@@ -31,6 +31,7 @@ import {
   Edit3,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -624,6 +625,7 @@ export function OfficialDisputePrintModal({
   onClose: () => void;
   dispute: DisputeAdjudicationData | null;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !dispute) return null;
 
   const handlePrint = () => {
@@ -671,8 +673,11 @@ export function OfficialDisputePrintModal({
                 FEDERAL DEMOCRATIC REPUBLIC OF ETHIOPIA
               </div>
               <h1 className="text-base sm:text-lg font-black tracking-tight uppercase">
-                GENERAL CONTRACTOR & ENGINEERING ENTERPRISE
+                {settings.companyNameEn}
               </h1>
+              <div className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                {settings.companyNameAm}
+              </div>
               <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 DISPUTE ADJUDICATION BOARD (DAB) DECISION CERTIFICATE
               </div>

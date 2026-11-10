@@ -27,6 +27,7 @@ import {
   Eye,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -682,6 +683,7 @@ export function OfficialPerformanceCertificatePrintModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !certificate) return null;
 
   const handlePrint = () => {
@@ -730,13 +732,13 @@ export function OfficialPerformanceCertificatePrintModal({
                 <CompanyLogo size={64} />
                 <div>
                   <h1 className="text-lg font-black tracking-tight text-slate-900 uppercase">
-                    GENERAL CONTRACTOR ENTERPRISE
+                    {settings.companyNameEn}
                   </h1>
                   <h2 className="text-xs font-semibold text-slate-700">
-                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                    {settings.companyNameAm}
                   </h2>
                   <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                    ISO 9001:2015 Certified Contractor • Grade 1 General Contractor
+                    ISO 9001:2015 Certified Contractor • {settings.grade}
                   </p>
                 </div>
               </div>

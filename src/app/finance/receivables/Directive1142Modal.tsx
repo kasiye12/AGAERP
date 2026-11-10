@@ -15,6 +15,7 @@ import {
   Cpu,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsAm, formatBirrInWordsEn } from "@/lib/amountInWords";
 import {
@@ -40,9 +41,10 @@ export function Directive1142Modal({
   isOpen,
   onClose,
   invoice,
-  companySetting,
+  companySetting: propCompanySetting,
 }: Directive1142ModalProps) {
   const [copied, setCopied] = useState(false);
+  const resolvedCompanySetting = useCompanySettings(propCompanySetting || undefined);
 
   if (!isOpen || !invoice) return null;
 
@@ -73,7 +75,7 @@ export function Directive1142Modal({
       preparedBy: invoice.preparedBy,
       approvedBy: invoice.approvedBy,
     },
-    companySetting
+    resolvedCompanySetting
   );
 
   const netPayable = Number(invoice.netAmountBilled || 0);
@@ -511,7 +513,7 @@ export function Directive1142Modal({
                 2. Verified &amp; Certified (የመረመረው)
               </span>
               <span className="font-serif italic text-xs">
-                {companySetting?.defaultSignatoryName || "Finance & Commercial Director"}
+                {resolvedCompanySetting.defaultSignatoryName || "Finance & Commercial Director"}
               </span>
               <span className="text-[10px] text-gray-500 border-t pt-1">
                 Financial Control &amp; Treasury

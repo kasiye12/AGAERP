@@ -4,10 +4,12 @@ import { ArrowLeft, Wrench, ShieldCheck, FileText, CheckCircle2 } from "lucide-r
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
 export default async function OfficialOF025ReportPage() {
+  const company = await getCompanySettings();
   const tools = await prisma.workshopToolControl.findMany({
     orderBy: { borrowedDate: "desc" },
   });
@@ -42,7 +44,7 @@ export default async function OfficialOF025ReportPage() {
           <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
             <CompanyLogo size={52} className="mb-1.5 shadow-xs" />
             <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight">
-              GENERAL CONTRACTOR
+              {company.companyNameEn}
             </div>
             <div className="text-[9px] text-slate-600 font-medium">
               EAMD Division
@@ -52,10 +54,10 @@ export default async function OfficialOF025ReportPage() {
           {/* Bilingual Corporate Header */}
           <div className="flex-1 p-3 text-center flex flex-col justify-center">
             <div className="text-lg sm:text-xl font-bold font-serif text-black leading-snug">
-              ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+              {company.companyNameAm}
             </div>
             <div className="text-sm sm:text-base font-bold text-black tracking-wide uppercase">
-              GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
+              {company.companyNameEn}
             </div>
             <div className="text-base sm:text-lg font-extrabold uppercase tracking-wider text-amber-950 mt-1 border-t border-b border-black/30 py-0.5">
               የመፍቻ መቆጣጠሪያ ፎርም • Workshop Tools Controlling Form

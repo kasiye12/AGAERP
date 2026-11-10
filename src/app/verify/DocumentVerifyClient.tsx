@@ -21,6 +21,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { verifyDocumentReference, VerificationLookupResult } from "./actions";
 
@@ -36,6 +37,7 @@ export function DocumentVerifyClient({
   const [result, setResult] = useState<VerificationLookupResult | null>(null);
   const [notFoundQuery, setNotFoundQuery] = useState<string | null>(null);
   const [copiedHash, setCopiedHash] = useState(false);
+  const companySettings = useCompanySettings();
 
   const performVerification = (queryToVerify: string) => {
     if (!queryToVerify.trim()) return;
@@ -78,7 +80,7 @@ export function DocumentVerifyClient({
       <div className="text-center space-y-2 py-4">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold shadow-2xs">
           <ShieldCheck className="w-4 h-4 text-blue-600" />
-          <span>AGA ERP ENTERPRISE DOCUMENT VALIDATION ENGINE</span>
+          <span>{companySettings.companyNameEn} • DOCUMENT VALIDATION ENGINE</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
           Official Document Authenticity & Integrity Ledger
@@ -300,7 +302,7 @@ export function DocumentVerifyClient({
                 No official record matching "{notFoundQuery}"
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                The reference number entered does not match any authenticated record in the AGA Construction ERP repository.
+                The reference number entered does not match any authenticated record in the {companySettings.companyNameEn} ERP repository.
                 Please ensure you entered the exact reference number from the document header.
               </p>
             </div>
@@ -309,8 +311,8 @@ export function DocumentVerifyClient({
           <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300 space-y-1">
             <div className="font-bold">Security Advisory:</div>
             <div>
-              If you hold a physical paper claiming to be verified by AGA Construction ERP with this reference,
-              please contact the Document Control & Quality Assurance Directorate to verify authenticity.
+              If you hold a physical paper claiming to be verified by {companySettings.companyNameEn} with this reference,
+              please contact the Document Control & Quality Assurance Directorate ({companySettings.email}) to verify authenticity.
             </div>
           </div>
         </div>

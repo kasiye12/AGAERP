@@ -26,6 +26,7 @@ import {
   Eye,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -637,6 +638,7 @@ export function OfficialTakingOverPrintModal({
   onClose: () => void;
   certificate: any;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !certificate) return null;
 
   return (
@@ -673,13 +675,13 @@ export function OfficialTakingOverPrintModal({
               <CompanyLogo size={64} className="rounded-lg border border-slate-200 p-1" />
               <div>
                 <h1 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                  GENERAL CONTRACTOR ENTERPRISE
+                  {settings.companyNameEn}
                 </h1>
                 <h2 className="text-xs font-bold text-slate-700">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                  {settings.companyNameAm}
                 </h2>
                 <p className="text-[10px] text-slate-500 font-medium">
-                  Engineering Commercial & Contract Administration Department • Addis Ababa, Ethiopia
+                  Engineering Commercial & Contract Administration Department • {settings.address}
                 </p>
               </div>
             </div>

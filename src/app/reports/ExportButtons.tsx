@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Download, FileSpreadsheet, Search, Printer } from "lucide-react";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export function ExportButtons({
   domain,
@@ -13,6 +14,7 @@ export function ExportButtons({
   onSearch?: (query: string) => void;
 }) {
   const [searchTerm, setSearchTerm] = useState("");
+  const settings = useCompanySettings();
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -29,8 +31,8 @@ export function ExportButtons({
     }
 
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += `"GENERAL CONTRACTOR ENTERPRISE - STATUTORY DATA EXTRACT"\n`;
-    csvContent += `"Domain: ${domain.toUpperCase()}","Exported: ${new Date().toISOString().split("T")[0]}","TIN: 0048192841","ISO 9001:2015"\n\n`;
+    csvContent += `"${settings.companyNameEn} - STATUTORY DATA EXTRACT"\n`;
+    csvContent += `"Domain: ${domain.toUpperCase()}","Exported: ${new Date().toISOString().split("T")[0]}","TIN: ${settings.tinNumber}","ISO 9001:2015"\n\n`;
     let headers: string[] = [];
     let rows: string[][] = [];
 

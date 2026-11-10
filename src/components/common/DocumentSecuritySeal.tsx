@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useCompanySettings } from "./useCompanySettings";
 import {
   ShieldCheck,
   QrCode,
@@ -30,6 +31,7 @@ export function DocumentSecuritySeal({
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   // Compute fallback token if not passed directly
   const displayToken =
@@ -81,7 +83,7 @@ export function DocumentSecuritySeal({
               <path id="secPath" d="M 50 10 A 40 40 0 1 1 49.9 10" fill="none" />
               <text className="text-[7.5px] uppercase font-black tracking-widest fill-blue-900 dark:fill-blue-300">
                 <textPath href="#secPath" startOffset="50%" textAnchor="middle">
-                  ★ AGA ERP VALIDATION SEAL ★
+                  ★ {settings.companyNameEn} SEAL ★
                 </textPath>
               </text>
             </svg>

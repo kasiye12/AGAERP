@@ -27,6 +27,7 @@ import {
   Eye,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   NewVariationOrderModal,
   OfficialVariationOrderPrintModal,
@@ -44,6 +45,7 @@ export function VariationClientView({
   subcontractors: any[];
   projects: any[];
 }) {
+  const settings = useCompanySettings();
   const [activeTab, setActiveTab] = useState<
     "register" | "expansion" | "eot" | "legal"
   >("register");
@@ -132,8 +134,8 @@ export function VariationClientView({
   // CSV Export
   function handleExportCsv() {
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += `"AGA ERP - SUBCONTRACT VARIATION ORDERS REGISTER (FORM OF-059)"\n`;
-    csvContent += `"Generated: ${new Date().toISOString().split("T")[0]}","TIN: 0048192841","ISO 9001:2015 & FIDIC CL. 13"\n\n`;
+    csvContent += `"${settings.companyNameEn} - SUBCONTRACT VARIATION ORDERS REGISTER (FORM OF-059)"\n`;
+    csvContent += `"Generated: ${new Date().toISOString().split("T")[0]}","TIN: ${settings.tinNumber}","ISO 9001:2015 & FIDIC CL. 13"\n\n`;
 
     const headers = [
       "VO Number",

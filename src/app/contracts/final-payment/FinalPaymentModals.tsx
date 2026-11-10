@@ -27,6 +27,7 @@ import {
   Eye,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -843,6 +844,7 @@ export function OfficialFinalPaymentPrintModal({
   onClose: () => void;
   certificate: FinalPaymentCertificateData | null;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !certificate) return null;
 
   const handlePrint = () => {
@@ -885,10 +887,10 @@ export function OfficialFinalPaymentPrintModal({
               <CompanyLogo size={64} className="shrink-0" />
               <div>
                 <h1 className="text-lg font-black tracking-tight text-slate-950 uppercase">
-                  GENERAL CONTRACTOR &amp; ENGINEERING
+                  {settings.companyNameEn}
                 </h1>
                 <div className="text-[11px] font-bold text-slate-700">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                  {settings.companyNameAm}
                 </div>
                 <div className="text-[9px] text-slate-500 uppercase tracking-widest font-mono">
                   Contracts Commercial &amp; Engineering Administration Directorate

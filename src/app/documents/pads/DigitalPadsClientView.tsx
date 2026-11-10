@@ -40,6 +40,7 @@ import {
 } from "./PadModals";
 import { voidDigitalVoucher } from "./actions";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import type { UserDocumentPermissions } from "@/lib/permissions";
 
 interface MaterialItem {
@@ -110,6 +111,7 @@ export default function DigitalPadsClientView({
   dailyDeliveryCount: number;
   userPermissions?: UserDocumentPermissions;
 }) {
+  const settings = useCompanySettings();
   const [activeTab, setActiveTab] = useState<"rack" | "archive" | "transfers" | "policy">("rack");
 
   const canIssuePads = userPermissions ? userPermissions.canIssuePads : true;
@@ -992,7 +994,7 @@ export default function DigitalPadsClientView({
                 <path id="guideTextTop" d="M 22 80 A 58 58 0 0 1 138 80" fill="none" />
                 <text fontSize="10" fontWeight="bold" fill="#2563eb" letterSpacing="1.2">
                   <textPath href="#guideTextTop" startOffset="50%" textAnchor="middle">
-                    ★ GENERAL CONTRACTOR ★
+                    ★ {settings.companyNameEn} ★
                   </textPath>
                 </text>
                 <path id="guideTextBottom" d="M 138 80 A 58 58 0 0 1 22 80" fill="none" />

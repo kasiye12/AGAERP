@@ -47,6 +47,7 @@ import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { CompanyLogo, dispatchCompanyLogoUpdate } from "@/components/common/CompanyLogo";
 import { PhotoCropperModal } from "@/components/common/PhotoCropperModal";
 import { DisplayStudioWorkspace } from "@/components/common/DisplayStudioModal";
+import { dispatchCompanySettingsUpdate } from "@/components/common/useCompanySettings";
 import { updateCompanySettings } from "./actions";
 import {
   ETHIOPIAN_MONTHS,
@@ -444,6 +445,7 @@ export function SettingsClientView({
     try {
       const res = await updateCompanySettings(formSettings);
       if (res.success) {
+        dispatchCompanySettingsUpdate(formSettings);
         setSaveSuccessMsg("Corporate settings & print template saved successfully!");
         setTimeout(() => setSaveSuccessMsg(""), 5000);
       } else {

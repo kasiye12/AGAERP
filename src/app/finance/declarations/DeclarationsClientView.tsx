@@ -32,6 +32,7 @@ import {
   Plus,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   ETHIOPIAN_MONTHS,
   gregorianToEthiopian,
@@ -191,6 +192,7 @@ export function DeclarationsClientView({
   companySetting,
   fiscalPeriods,
 }: DeclarationsClientViewProps) {
+  const resolvedCompanySetting = useCompanySettings(companySetting || undefined);
   const [activeTab, setActiveTab] = useState<
     "vat" | "withholding" | "pit" | "pension" | "remittance-ledger" | "schedule-c" | "etr-registry"
   >("vat");
@@ -403,9 +405,9 @@ export function DeclarationsClientView({
   const exportVatDeclarationCSV = () => {
     const rows = [
       ["FDRE MINISTRY OF REVENUES (MoREV) - MONTHLY VAT DECLARATION"],
-      ["Taxpayer Name", companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"],
-      ["Taxpayer TIN", companySetting?.tinNumber || "0048192841"],
-      ["Taxpayer VAT No", companySetting?.vatNumber || "9812749102"],
+      ["Taxpayer Name", resolvedCompanySetting.companyNameEn],
+      ["Taxpayer TIN", resolvedCompanySetting.tinNumber],
+      ["Taxpayer VAT No", resolvedCompanySetting.vatNumber],
       ["Tax Period", taxPeriodLabel],
       [""],
       ["OUTPUT VAT (SALES / CERTIFIED WORKS)"],
@@ -456,8 +458,8 @@ export function DeclarationsClientView({
   const exportWhtDeclarationCSV = () => {
     const rows = [
       ["FDRE MINISTRY OF REVENUES (MoREV) - WITHHOLDING TAX DECLARATION (PROC. 979/2016 ART. 92)"],
-      ["Withholding Agent", companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"],
-      ["Agent TIN", companySetting?.tinNumber || "0048192841"],
+      ["Withholding Agent", resolvedCompanySetting.companyNameEn],
+      ["Agent TIN", resolvedCompanySetting.tinNumber],
       ["Tax Period", taxPeriodLabel],
       [""],
       ["Receipt No", "Receipt Date", "Payee Name", "Payee TIN", "Category", "Gross Base (ETB)", "Rate", "Tax Withheld (ETB)", "MoREV Status"],
@@ -490,8 +492,8 @@ export function DeclarationsClientView({
   const exportPitScheduleCSV = () => {
     const rows = [
       ["FDRE MINISTRY OF REVENUES (MoREV) - SCHEDULE 'A' EMPLOYMENT INCOME TAX RETURN (FORM PIT-01)"],
-      ["Employer Name", companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"],
-      ["Employer TIN", companySetting?.tinNumber || "0048192841"],
+      ["Employer Name", resolvedCompanySetting.companyNameEn],
+      ["Employer TIN", resolvedCompanySetting.tinNumber],
       ["Tax Period", taxPeriodLabel],
       ["Statutory Basis", "Proclamation No. 979/2016 & Directive No. 1018/2024 (2,200 ETB Transport Exemption)"],
       [""],
@@ -526,8 +528,8 @@ export function DeclarationsClientView({
   const exportPensionScheduleCSV = () => {
     const rows = [
       ["FDRE PRIVATE ORGANIZATIONS EMPLOYEES PENSION AUTHORITY (POEPA) - PENSION CONTRIBUTION SCHEDULE (FORM PEN-01)"],
-      ["Enterprise Name", companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"],
-      ["Enterprise TIN", companySetting?.tinNumber || "0048192841"],
+      ["Enterprise Name", resolvedCompanySetting.companyNameEn],
+      ["Enterprise TIN", resolvedCompanySetting.tinNumber],
       ["POEPA Scheme No", "POEPA/ETH/2011/04918"],
       ["Contribution Period", taxPeriodLabel],
       ["Statutory Proclamation", "Proclamation No. 715/2011 & Amendment No. 1268/2022 (Total 18%)"],
@@ -1719,14 +1721,14 @@ export function DeclarationsClientView({
         isOpen={pitModalOpen}
         onClose={() => setPitModalOpen(false)}
         data={printablePitData}
-        companySetting={companySetting}
+        companySetting={resolvedCompanySetting}
       />
 
       <PrintablePen01Modal
         isOpen={penModalOpen}
         onClose={() => setPenModalOpen(false)}
         data={printablePenData}
-        companySetting={companySetting}
+        companySetting={resolvedCompanySetting}
       />
     </div>
   );

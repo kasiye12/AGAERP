@@ -45,6 +45,7 @@ import {
 } from "./actions";
 import { PROJECT_ROLES, TASK_PERMISSION_DEFS, ProjectAssignmentConfig } from "@/lib/projectAccess";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export const ERP_DEPARTMENTS = [
   "Executive Directorate",
@@ -827,6 +828,7 @@ export function OfficialStaffAuthorizationCardModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !user) return null;
 
   function handlePrint() {
@@ -870,13 +872,13 @@ export function OfficialStaffAuthorizationCardModal({
                 <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                    {settings.companyNameAm}
                   </h1>
                   <h2 className="text-base font-extrabold text-slate-800 tracking-wide">
-                    AGA CONSTRUCTION ERP
+                    {settings.companyNameEn}
                   </h2>
                   <p className="text-xs text-slate-600 font-serif">
-                    IT Systems &amp; Enterprise Governance Directorate • Head Office, Addis Ababa, Ethiopia
+                    IT Systems &amp; Enterprise Governance Directorate • {settings.address}
                   </p>
                 </div>
               </div>
@@ -1070,7 +1072,7 @@ export function OfficialStaffAuthorizationCardModal({
                 />
                 <text className="text-[8px] font-black tracking-widest uppercase" fill="currentColor">
                   <textPath href="#userStampPath" startOffset="5%">
-                    ★ AGA CONSTRUCTION ERP ★ ERP USER AUTH
+                    ★ {settings.companyNameEn} ★ USER AUTH
                   </textPath>
                 </text>
                 <text x="70" y="65" textAnchor="middle" className="text-[7px] font-bold" fill="currentColor">

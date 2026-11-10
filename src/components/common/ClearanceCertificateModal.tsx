@@ -24,6 +24,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   STATUTORY_TERMINATION_TYPES,
   CLEARANCE_DEPARTMENTS,
@@ -90,9 +91,10 @@ export function ClearanceCertificateModal({
   data,
   isOpen,
   onClose,
-  companySetting,
+  companySetting: propCompanySetting,
 }: ClearanceCertificateModalProps) {
   const [copied, setCopied] = useState(false);
+  const companySetting = useCompanySettings(propCompanySetting);
 
   if (!isOpen || !data) return null;
 
@@ -177,17 +179,17 @@ export function ClearanceCertificateModal({
                   <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-black text-slate-900 text-xs tracking-tight block leading-none">
-                      {companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"}
+                      {companySetting.companyNameEn}
                     </span>
                     <span className="text-[9px] font-semibold text-slate-600 block leading-tight font-serif">
-                      {companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ"}
+                      {companySetting.companyNameAm}
                     </span>
                   </div>
                 </div>
                 <div className="text-[9px] text-slate-500 font-mono mt-1 space-y-0.5">
-                  <div>TIN: {companySetting?.tinNumber || "0048192841"}</div>
-                  <div>VAT: {companySetting?.vatNumber || "9812749102"}</div>
-                  <div>P.O. Box {companySetting?.poBox || "190038"}, Addis Ababa</div>
+                  <div>TIN: {companySetting.tinNumber}</div>
+                  <div>VAT: {companySetting.vatNumber}</div>
+                  <div>P.O. Box {companySetting.poBox}, {companySetting.address}</div>
                 </div>
               </div>
 
@@ -497,11 +499,11 @@ export function ClearanceCertificateModal({
 
               <div className="p-3 bg-blue-50/60 rounded border border-blue-200 text-[10px] space-y-2">
                 <p className="leading-relaxed text-slate-800 italic">
-                  &ldquo;This is to officially certify that <strong>{data.employeeName}</strong> was employed with the General Contractor &amp; Engineering Enterprise from <strong>{formatDeterministicDate(data.hireDate)}</strong> up to <strong>{formatDeterministicDate(data.terminationDate)}</strong>, serving in the capacity of <strong>{data.position}</strong> ({data.department} Department). During the final period of employment, their regular monthly basic salary was <strong>{data.basicSalary.toLocaleString()} ETB</strong>. This certificate is furnished in strict accordance with Article 45 of Ethiopian Labour Proclamation No. 1156/2019 without any prejudicial remarks.&rdquo;
+                  &ldquo;This is to officially certify that <strong>{data.employeeName}</strong> was employed with <strong>{companySetting.companyNameEn}</strong> from <strong>{formatDeterministicDate(data.hireDate)}</strong> up to <strong>{formatDeterministicDate(data.terminationDate)}</strong>, serving in the capacity of <strong>{data.position}</strong> ({data.department} Department). During the final period of employment, their regular monthly basic salary was <strong>{data.basicSalary.toLocaleString()} ETB</strong>. This certificate is furnished in strict accordance with Article 45 of Ethiopian Labour Proclamation No. 1156/2019 without any prejudicial remarks.&rdquo;
                 </p>
 
                 <p className="leading-relaxed text-slate-800 font-serif">
-                  ይህ ይፋዊ ምስክር ወረቀት <strong>{data.employeeName}</strong> ከ<strong>{formatDeterministicDate(data.hireDate)}</strong> እስከ <strong>{formatDeterministicDate(data.terminationDate)}</strong> ድረስ በጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ በ<strong>{data.position}</strong> የሥራ መደብ ላይ ሲያገለግሉ የቆዩ ሲሆን፤ ወርሃዊ መደበኛ ደመወዛቸው <strong>{data.basicSalary.toLocaleString()} ብር</strong> እንደነበር ይመሰክራል።
+                  ይህ ይፋዊ ምስክር ወረቀት <strong>{data.employeeName}</strong> ከ<strong>{formatDeterministicDate(data.hireDate)}</strong> እስከ <strong>{formatDeterministicDate(data.terminationDate)}</strong> ድረስ በ<strong>{companySetting.companyNameAm}</strong> በ<strong>{data.position}</strong> የሥራ መደብ ላይ ሲያገለግሉ የቆዩ ሲሆን፤ ወርሃዊ መደበኛ ደመወዛቸው <strong>{data.basicSalary.toLocaleString()} ብር</strong> እንደነበር ይመሰክራል።
                 </p>
 
                 <div className="flex items-center justify-between pt-1 border-t border-blue-200/80 text-[9px] text-slate-600">
@@ -515,7 +517,7 @@ export function ClearanceCertificateModal({
             <div className="flex justify-center my-3">
               <div className="relative w-36 h-36 rounded-full border-2 border-blue-900/80 p-1 flex items-center justify-center text-center shadow-xs">
                 <div className="w-full h-full rounded-full border border-dashed border-blue-800/60 flex flex-col items-center justify-center p-2 text-blue-900">
-                  <span className="text-[8px] font-black uppercase tracking-wider">★ GENERAL CONTRACTOR ★</span>
+                  <span className="text-[8px] font-black uppercase tracking-wider">★ {companySetting.companyNameEn} ★</span>
                   <span className="text-[9px] font-extrabold font-serif mt-0.5">የስራ ስንብትና ማጣሪያ</span>
                   <div className="my-0.5 py-0.5 px-2 bg-blue-900 text-white rounded text-[8px] font-black tracking-widest uppercase">
                     CLEARANCE SEAL

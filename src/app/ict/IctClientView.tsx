@@ -51,6 +51,7 @@ import {
   CompleteInstallationModal,
   PrintIctReportModal,
 } from "./IctModals";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 interface IctClientViewProps {
   initialTab?: string;
@@ -116,8 +117,9 @@ export function IctClientView({
   const [printReportType, setPrintReportType] = useState("HELPDESK");
 
   // Enterprise branding names
-  const companyNameEn = companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE";
-  const companyNameAm = companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ";
+  const resolvedCompanySetting = useCompanySettings(companySetting || undefined);
+  const companyNameEn = resolvedCompanySetting.companyNameEn;
+  const companyNameAm = resolvedCompanySetting.companyNameAm;
 
   // =========================================================================
   // COMPUTED KPI METRICS

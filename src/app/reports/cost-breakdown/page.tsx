@@ -12,6 +12,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -66,9 +67,7 @@ export default async function CostBreakdownPage({
       },
       orderBy: [{ code: "asc" }, { name: "asc" }],
     }),
-    prisma.companySetting.findUnique({
-      where: { id: "default" },
-    }),
+    getCompanySettings(),
   ]);
 
   // 2. If demo mode explicitly requested, serve canonical benchmark

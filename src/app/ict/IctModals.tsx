@@ -49,6 +49,7 @@ import {
   createIctInstallation,
   completeIctInstallation,
 } from "./actions";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 interface ModalProps {
   isOpen: boolean;
@@ -1806,8 +1807,8 @@ export function PrintIctReportModal({
   isOpen,
   onClose,
   reportType,
-  companyNameEn = "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-  companyNameAm = "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
+  companyNameEn: propNameEn,
+  companyNameAm: propNameAm,
   tickets = [],
   assets = [],
   maintenanceJobs = [],
@@ -1827,6 +1828,9 @@ export function PrintIctReportModal({
   installations?: any[];
   stockIssues?: any[];
 }) {
+  const settings = useCompanySettings();
+  const companyNameEn = propNameEn && propNameEn !== "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE" ? propNameEn : settings.companyNameEn;
+  const companyNameAm = propNameAm && propNameAm !== "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ" ? propNameAm : settings.companyNameAm;
   if (!isOpen) return null;
 
   const todayGc = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
@@ -1882,11 +1886,11 @@ export function PrintIctReportModal({
             <h1 className="text-xl font-bold tracking-tight text-slate-900 uppercase">{companyNameEn}</h1>
             <h2 className="text-sm font-semibold text-slate-700 mt-0.5">{companyNameAm}</h2>
             <div className="flex items-center justify-center gap-4 text-[11px] text-slate-600 mt-1">
-              <span>★ GENERAL CONTRACTOR ★</span>
+              <span>★ {settings.grade} ★</span>
               <span>•</span>
               <span>ICT & TECHNICAL SERVICES DIRECTORATE</span>
               <span>•</span>
-              <span>ADDIS ABABA, ETHIOPIA</span>
+              <span>{settings.address}</span>
             </div>
             <div className="mt-3 inline-block px-4 py-1 bg-slate-100 border border-slate-300 font-bold uppercase tracking-wider text-xs">
               {reportType === "ASSETS" && "1. OFFICIAL ICT ASSET REGISTER & VALUATION SUMMARY"}

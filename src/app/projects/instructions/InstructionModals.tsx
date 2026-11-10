@@ -24,6 +24,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { DocumentSecuritySeal } from "@/components/common/DocumentSecuritySeal";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -46,6 +47,7 @@ export function OfficialSiteInstructionPrintModal({
   instruction: any;
   onClose: () => void;
 }) {
+  const settings = useCompanySettings();
   const handlePrint = () => {
     window.print();
   };
@@ -98,10 +100,10 @@ export function OfficialSiteInstructionPrintModal({
 
             <div className="col-span-6 p-3 border-r-2 border-slate-900 dark:border-slate-700 print:border-black">
               <h1 className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white print:text-black">
-                GENERAL CONTRACTOR &amp; ENGINEERING
+                {settings.companyNameEn}
               </h1>
               <h2 className="text-xs font-bold text-slate-700 dark:text-slate-300 print:text-black">
-                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                {settings.companyNameAm}
               </h2>
               <div className="mt-1 py-0.5 px-2 bg-slate-100 dark:bg-slate-800 print:bg-slate-100 inline-block rounded font-mono font-black text-xs uppercase tracking-wider text-slate-900 dark:text-white print:text-black">
                 ENGINEER'S SITE INSTRUCTION (SI) • የሳይት ትዕዛዝ ቅፅ

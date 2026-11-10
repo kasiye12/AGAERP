@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { getCompanySettings } from "@/lib/companySettings";
 import { DeclarationsClientView } from "./DeclarationsClientView";
 
 export const dynamic = "force-dynamic";
@@ -64,7 +65,7 @@ export default async function TaxDeclarationsPage() {
       },
       orderBy: { receiptDate: "desc" },
     }),
-    prisma.companySetting.findFirst(),
+    getCompanySettings(),
     prisma.fiscalPeriod.findMany({
       orderBy: { periodNumber: "asc" },
     }),
@@ -216,21 +217,19 @@ export default async function TaxDeclarationsPage() {
     };
   });
 
-  const serializedCompanySetting = companySetting
-    ? {
-        companyNameEn: companySetting.companyNameEn,
-        companyNameAm: companySetting.companyNameAm,
-        tinNumber: companySetting.tinNumber,
-        vatNumber: companySetting.vatNumber,
-        address: companySetting.address,
-        phone: companySetting.phone,
-        email: companySetting.email,
-        headerImageUrl: companySetting.headerImageUrl,
-        footerImageUrl: companySetting.footerImageUrl,
-        letterheadStyle: companySetting.letterheadStyle,
-        showIsoBadges: companySetting.showIsoBadges,
-      }
-    : null;
+  const serializedCompanySetting = {
+    companyNameEn: companySetting.companyNameEn,
+    companyNameAm: companySetting.companyNameAm,
+    tinNumber: companySetting.tinNumber,
+    vatNumber: companySetting.vatNumber,
+    address: companySetting.address,
+    phone: companySetting.phone,
+    email: companySetting.email,
+    headerImageUrl: companySetting.headerImageUrl,
+    footerImageUrl: companySetting.footerImageUrl,
+    letterheadStyle: companySetting.letterheadStyle,
+    showIsoBadges: companySetting.showIsoBadges,
+  };
 
   return (
     <div className="max-w-7xl mx-auto pb-16">

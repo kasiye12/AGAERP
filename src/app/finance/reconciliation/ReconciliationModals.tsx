@@ -31,6 +31,7 @@ import {
   Check,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createBankAccount,
@@ -851,6 +852,7 @@ export function OfficialReconciliationPrintModal({
   onClose: () => void;
   rec: any;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !rec) return null;
 
   const handlePrint = () => {
@@ -911,13 +913,13 @@ export function OfficialReconciliationPrintModal({
               <CompanyLogo size={64} className="rounded object-contain" />
               <div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-950 uppercase">
-                  GENERAL CONTRACTOR ENTERPRISE
+                  {settings.companyNameEn}
                 </h1>
-                <p className="text-xs font-medium text-slate-700">
-                  General Contractor • Building, Road & Infrastructure Works
+                <p className="text-xs font-bold text-slate-700 font-serif">
+                  {settings.companyNameAm} • {settings.grade}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Head Office: Bole Sub-City, Addis Ababa, Ethiopia • Tel: +251-11-663-8888
+                  {settings.address} • Tel: {settings.phone} • TIN: {settings.tinNumber}
                 </p>
               </div>
             </div>

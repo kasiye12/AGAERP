@@ -14,6 +14,7 @@ import {
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { checkUserProjectAccess, getUserAccessibleProjectIds } from "@/lib/projectAccess";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -68,9 +69,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 1. Fetch Company Settings
-    const companySetting = await prisma.companySetting.findUnique({
-      where: { id: "default" },
-    });
+    const companySetting = await getCompanySettings();
 
     let rawGroups: CategoryGroup[] = [];
     let projectName = "All Projects Portfolio";

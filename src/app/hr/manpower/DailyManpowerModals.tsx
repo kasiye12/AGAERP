@@ -36,6 +36,7 @@ import {
   CasualPayrollRollupSummary,
 } from "./actions";
 import { CompanyLetterhead, LetterheadSettings } from "@/components/common/CompanyLetterhead";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
 export interface ProjectOption {
@@ -1282,6 +1283,7 @@ export function PrintableDailyManpowerModal({
   report: SerializedDailyManpowerReport | null;
   letterheadSettings?: LetterheadSettings;
 }) {
+  const dynamicSettings = useCompanySettings(letterheadSettings);
   if (!isOpen || !report) return null;
 
   return (
@@ -1325,14 +1327,7 @@ export function PrintableDailyManpowerModal({
               day: "numeric",
             })}
             dateEt={report.reportDateEth}
-            settings={{
-              companyNameEn: letterheadSettings?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-              companyNameAm: letterheadSettings?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
-              grade: letterheadSettings?.grade || "GRADE 1 GENERAL CONTRACTOR (GC-1)",
-              tinNumber: letterheadSettings?.tinNumber || "0001234567",
-              vatNumber: letterheadSettings?.vatNumber || "9876543210",
-              ...letterheadSettings,
-            }}
+            settings={dynamicSettings}
           >
             <div className="text-center my-3 border-b-2 border-slate-900 pb-2">
               <span className="text-[11px] font-mono tracking-widest text-slate-600 font-bold uppercase block">
@@ -1634,6 +1629,7 @@ export function PrintableCasualPayrollModal({
   paymentMethod?: string;
   voucherRef?: string;
 }) {
+  const dynamicSettings = useCompanySettings(letterheadSettings);
   if (!isOpen || !rollup) return null;
 
   return (
@@ -1672,14 +1668,7 @@ export function PrintableCasualPayrollModal({
             referenceNo={voucherRef || `OF/TNT/HR-CLP/${rollup.projectCode}/${rollup.endDate.replace(/-/g, "")}`}
             dateStr={new Date().toLocaleDateString("en-US", { dateStyle: "medium" })}
             dateEt={rollup.endDateEth}
-            settings={{
-              companyNameEn: letterheadSettings?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-              companyNameAm: letterheadSettings?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
-              grade: letterheadSettings?.grade || "GRADE 1 GENERAL CONTRACTOR (GC-1)",
-              tinNumber: letterheadSettings?.tinNumber || "0001234567",
-              vatNumber: letterheadSettings?.vatNumber || "9876543210",
-              ...letterheadSettings,
-            }}
+            settings={dynamicSettings}
           >
             <div className="text-center my-3 border-b-2 border-slate-900 pb-2">
               <span className="text-[11px] font-mono tracking-widest text-slate-600 font-bold uppercase block">
@@ -1932,6 +1921,7 @@ export function PrintableEnterpriseManpowerModal({
   effectiveDateLabel: string;
   letterheadSettings?: LetterheadSettings;
 }) {
+  const dynamicSettings = useCompanySettings(letterheadSettings);
   if (!isOpen) return null;
 
   const today = new Date();
@@ -1973,18 +1963,7 @@ export function PrintableEnterpriseManpowerModal({
             referenceNo={`OF/TNT/HR/020/${new Date().toISOString().split("T")[0].replace(/-/g, "")}`}
             dateStr={new Date().toLocaleDateString('en-US', { dateStyle: 'medium' })}
             dateEt={ethiopianDateStr}
-            settings={{
-              companyNameEn: letterheadSettings?.companyNameEn || 'GENERAL CONTRACTOR & ENGINEERING ENTERPRISE',
-              companyNameAm: letterheadSettings?.companyNameAm || 'ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ',
-              grade: letterheadSettings?.grade || 'GRADE 1 GENERAL CONTRACTOR (GC-1)',
-              tinNumber: letterheadSettings?.tinNumber || '0001234567',
-              vatNumber: letterheadSettings?.vatNumber || '9876543210',
-              phone: letterheadSettings?.phone || '+251 11 000 0000',
-              email: letterheadSettings?.email || 'info@generalcontractor.et',
-              address: letterheadSettings?.address || 'Addis Ababa, Ethiopia',
-              poBox: letterheadSettings?.poBox || '1000',
-              logoUrl: letterheadSettings?.logoUrl,
-            }}
+            settings={dynamicSettings}
           >
             {/* DOCUMENT TITLE & ISO TRACKING BOX */}
             <div className="border border-slate-900 rounded-lg p-3 my-4 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

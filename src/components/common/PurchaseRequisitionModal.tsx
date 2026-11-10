@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import { formatETB, formatEthiopianDate } from "@/lib/statutoryTaxes";
 import { CompanyLogo } from "./CompanyLogo";
+import { useCompanySettings } from "./useCompanySettings";
 
 export interface PRItemDetail {
   id: string;
@@ -39,6 +40,7 @@ interface PurchaseRequisitionModalProps {
 
 export function PurchaseRequisitionModal({ pr, onClose }: PurchaseRequisitionModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
+  const settings = useCompanySettings();
 
   if (!pr) return null;
 
@@ -86,13 +88,13 @@ export function PurchaseRequisitionModal({ pr, onClose }: PurchaseRequisitionMod
             <div className="border-b-2 border-slate-800 pb-4 text-center">
               <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold tracking-wide text-slate-900">
-                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
+                {settings.companyNameAm}
               </div>
               <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                GENERAL CONTRACTOR & ENGINEERING ENTERPRISE PLC
+                {settings.companyNameEn}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Grade 1 General Contractor | Tel: +251 11-663-12-60 | Addis Ababa, Ethiopia
+                {settings.grade} | Tel: {settings.phone} | {settings.address}
               </div>
               <div className="inline-block mt-3 px-4 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-widest rounded">
                 PURCHASE REQUISITION (PR) / የዕቃ ግዥ መጠየቂያ ቅጽ

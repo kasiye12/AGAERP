@@ -30,6 +30,8 @@ import {
   Loader2,
 } from "lucide-react";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
 import {
   createRentalAgreement,
   issueEquipmentPaymentCertificate,
@@ -1465,6 +1467,7 @@ export function PrintablePaymentCertificateModal({
   onClose,
   certificate,
 }: PrintablePaymentCertificateModalProps) {
+  const settings = useCompanySettings();
   if (!isOpen || !certificate) return null;
 
   const agreement = certificate.agreement;
@@ -1502,16 +1505,22 @@ export function PrintablePaymentCertificateModal({
         <div className="p-8 space-y-6 text-xs text-slate-800 bg-white">
           {/* Header */}
           <div className="border-b-2 border-slate-900 pb-4 flex items-start justify-between">
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-slate-950 uppercase">
-                GENERAL CONTRACTOR &amp; ENGINEERING
-              </h1>
-              <p className="text-xs font-semibold text-slate-700">
-                የማሽነሪ ኪራይ ክፍያ ማረጋገጫ ሰነድ • MODEL EPC-01
-              </p>
-              <p className="text-[10px] text-slate-500">
-                Plant & Equipment Administration • Head Office & Project Sites
-              </p>
+            <div className="flex items-center gap-3">
+              <CompanyLogo size={52} className="shrink-0 shadow-xs" />
+              <div>
+                <h1 className="text-lg font-black tracking-tight text-slate-950 uppercase">
+                  {settings.companyNameEn}
+                </h1>
+                <div className="text-xs font-bold text-slate-700 font-serif">
+                  {settings.companyNameAm}
+                </div>
+                <p className="text-xs font-semibold text-slate-700">
+                  የማሽነሪ ኪራይ ክፍያ ማረጋገጫ ሰነድ • MODEL EPC-01
+                </p>
+                <p className="text-[10px] text-slate-500">
+                  Plant & Equipment Administration • {settings.address} • TIN: {settings.tinNumber}
+                </p>
+              </div>
             </div>
             <div className="text-right">
               <div className="inline-block px-3 py-1 bg-slate-900 text-white font-mono font-bold text-sm rounded">

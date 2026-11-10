@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ const CATEGORY_LABELS: Record<string, { label: string; amharic: string; color: s
 };
 
 export default async function DailyDeliveryReportPage({ searchParams }: DailyDeliveryReportProps) {
+  const company = await getCompanySettings();
   const resolvedParams = await searchParams;
   const selectedCategory = resolvedParams.category || "ALL";
   const selectedProject = resolvedParams.project || "ALL";
@@ -227,7 +229,7 @@ export default async function DailyDeliveryReportPage({ searchParams }: DailyDel
           <div className="p-3 w-full sm:w-52 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
             <CompanyLogo size={52} className="mb-1.5 shadow-xs" />
             <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight uppercase">
-              GENERAL CONTRACTOR
+              {company.companyNameEn}
             </div>
             <div className="text-[9px] text-slate-600 font-semibold tracking-wide">
               Supply &amp; Logistics Management
@@ -237,10 +239,10 @@ export default async function DailyDeliveryReportPage({ searchParams }: DailyDel
           {/* Column 2: Bilingual Document Title */}
           <div className="flex-1 p-3 text-center flex flex-col justify-center">
             <div className="text-lg sm:text-xl font-bold font-serif text-black leading-snug">
-              ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+              {company.companyNameAm}
             </div>
             <div className="text-sm sm:text-base font-bold text-black tracking-wide uppercase">
-              GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
+              {company.companyNameEn}
             </div>
             <div className="text-base sm:text-lg font-extrabold uppercase tracking-wider text-blue-950 mt-1 border-t border-b border-black/30 py-0.5">
               የዕለት የዕቃዎች ርክክብ ሪፖርት • Daily Material Delivery Report

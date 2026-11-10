@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { SearchableSelect, SelectOption } from "@/components/common/SearchableSelect";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   createDailyDelivery,
   updateDailyDelivery,
@@ -117,6 +118,7 @@ export function DeliveriesClientView({
   availableCategories,
   availableProjects,
 }: DeliveriesClientViewProps) {
+  const settings = useCompanySettings();
   const [items, setItems] = useState<DeliveryItem[]>(initialItems);
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedProject, setSelectedProject] = useState("ALL");
@@ -1286,13 +1288,13 @@ export function DeliveriesClientView({
                     <CompanyLogo size="lg" />
                     <div>
                       <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 uppercase">
-                        GENERAL CONTRACTOR &amp; ENGINEERING
+                        {settings.companyNameEn}
                       </h1>
                       <div className="text-xs font-bold text-slate-700">
-                        ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ • Central Materials Logistics
+                        {settings.companyNameAm} • Central Materials Logistics
                       </div>
                       <div className="text-[10px] text-slate-500 mt-0.5">
-                        ISO 9001:2015 Quality Management System Certified • P.O. Box 190015, Addis Ababa, Ethiopia
+                        ISO 9001:2015 Quality Management System Certified • P.O. Box {settings.poBox}, {settings.address}
                       </div>
                     </div>
                   </div>

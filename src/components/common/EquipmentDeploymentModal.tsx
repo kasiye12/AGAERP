@@ -22,6 +22,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export interface EquipmentDeploymentData {
   id?: string;
@@ -73,6 +74,7 @@ export function EquipmentDeploymentModal({
   onClose,
 }: EquipmentDeploymentModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !deployment) return null;
 
@@ -133,7 +135,7 @@ export function EquipmentDeploymentModal({
 
   const handleExportCsv = () => {
     const csvRows = [
-      ["GENERAL CONTRACTOR & ENGINEERING ENTERPRISE - HEAVY EQUIPMENT DEPLOYMENT WORK ORDER"],
+      [`${settings.companyNameEn} - HEAVY EQUIPMENT DEPLOYMENT WORK ORDER`],
       ["Work Order No", orderNo],
       ["Deployment Date (GC)", gregorianDateStr],
       ["Deployment Date (EC)", ethiopianDateStr],
@@ -250,10 +252,10 @@ export function EquipmentDeploymentModal({
                   <CompanyLogo size={56} className="shrink-0 shadow-xs" />
                   <div>
                     <h1 className="font-black text-base sm:text-lg text-slate-900 leading-tight">
-                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                      {settings.companyNameAm}
                     </h1>
                     <h2 className="font-extrabold text-xs sm:text-sm text-slate-800 tracking-wide">
-                      GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
+                      {settings.companyNameEn}
                     </h2>
                     <p className="text-[10px] text-slate-600 font-medium">
                       Heavy Plant, Equipment &amp; Machinery Logistics Directorate
@@ -264,14 +266,14 @@ export function EquipmentDeploymentModal({
                 {/* Center: Corporate Credentials */}
                 <div className="text-[10px] text-slate-600 space-y-0.5 border-t md:border-t-0 md:border-l border-slate-300 md:pl-3">
                   <div>
-                    <span className="font-bold text-slate-800">TIN:</span> 0048192841 &bull;{" "}
-                    <span className="font-bold text-slate-800">VAT:</span> 9812749102
+                    <span className="font-bold text-slate-800">TIN:</span> {settings.tinNumber} &bull;{" "}
+                    <span className="font-bold text-slate-800">VAT:</span> {settings.vatNumber}
                   </div>
                   <div>
-                    <span className="font-bold text-slate-800">Tel:</span> +251 11-663-1260 / 0116-62-0086
+                    <span className="font-bold text-slate-800">Tel:</span> {settings.phone}
                   </div>
                   <div>
-                    <span className="font-bold text-slate-800">Yard Depot:</span> Kality Industrial Zone, Addis Ababa
+                    <span className="font-bold text-slate-800">Address:</span> {settings.address}
                   </div>
                 </div>
 
@@ -647,7 +649,7 @@ export function EquipmentDeploymentModal({
                         />
                         <text className="text-[8.5px] font-black tracking-widest uppercase">
                           <textPath href="#stamp-plant-top" startOffset="50%" textAnchor="middle">
-                            GENERAL CONTRACTOR
+                            {settings.companyNameEn}
                           </textPath>
                         </text>
                         <path

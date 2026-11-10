@@ -2,6 +2,7 @@
 
 import React, { useRef } from "react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatETB, formatEthiopianDate } from "@/lib/statutoryTaxes";
 
 export interface POLineItemDetail {
@@ -49,6 +50,7 @@ interface PurchaseOrderModalProps {
 
 export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
+  const settings = useCompanySettings();
 
   if (!po) return null;
 
@@ -91,13 +93,13 @@ export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
             <div className="border-b-2 border-slate-800 pb-4 text-center">
               <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold text-slate-900">
-                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                {settings.companyNameAm}
               </div>
               <div className="text-xs font-bold uppercase text-slate-700">
-                GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE PLC
+                {settings.companyNameEn}
               </div>
               <div className="text-[11px] text-slate-500">
-                TIN: 0048192841 | VAT No: 9812749102 | Tel: +251 11-663-12-60 | Addis Ababa
+                TIN: {settings.tinNumber} | VAT No: {settings.vatNumber} | Tel: {settings.phone} | {settings.address}
               </div>
               <div className="inline-block mt-3 px-4 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-widest rounded">
                 PURCHASE ORDER (PO) / የዕቃ ግዥ ማዘዣ

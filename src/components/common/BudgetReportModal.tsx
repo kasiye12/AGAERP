@@ -24,6 +24,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAmountInWordsEn, formatAmountInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export interface BudgetReportItem {
   id: string;
@@ -56,6 +57,7 @@ export function BudgetReportModal({
   onSelectBudgetForRevision,
 }: BudgetReportModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen) return null;
 
@@ -116,7 +118,7 @@ export function BudgetReportModal({
     const csvContent =
       "data:text/csv;charset=utf-8,\uFEFF" +
       [
-        ["GENERAL CONTRACTOR ENTERPRISE - CORPORATE BUDGET PERFORMANCE REPORT (MODEL BPR-01)"],
+        [`${settings.companyNameEn} - CORPORATE BUDGET PERFORMANCE REPORT (MODEL BPR-01)`],
         [`Report Date (GC): ${gregorianDateStr}`, `Report Date (EC): ${ethiopianDateStr}`],
         [`Total Approved Ceiling: ${totalCeiling.toFixed(2)} ETB`, `Total Utilized: ${totalUtilized.toFixed(2)} ETB`],
         [],
@@ -207,13 +209,13 @@ export function BudgetReportModal({
               <div className="col-span-3 p-3 flex flex-col items-center justify-center border-r-2 border-slate-900 text-center">
                 <CompanyLogo size={48} className="mb-1 shadow-xs" />
                 <div className="font-black text-[11px] text-slate-900 tracking-wider">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                  {settings.companyNameAm}
                 </div>
                 <div className="text-[9px] font-bold text-slate-600 uppercase">
-                  GENERAL CONTRACTOR &amp; ENGINEERING
+                  {settings.companyNameEn}
                 </div>
                 <div className="text-[8px] font-mono text-slate-500 mt-0.5">
-                  TIN: 0048192841 • VAT: 9812749102
+                  TIN: {settings.tinNumber} • VAT: {settings.vatNumber}
                 </div>
               </div>
 
@@ -505,15 +507,15 @@ export function BudgetReportModal({
                   <div className="text-[9px] font-bold text-blue-900 uppercase">
                     Approved By (ያፀደቀው):
                   </div>
-                  <div className="font-black text-slate-900">Eng. Tamrat Mengistu</div>
+                  <div className="font-black text-slate-900">{settings.defaultSignatoryName}</div>
                   <div className="text-[10px] text-slate-600 truncate">
-                    Managing Director &amp; CEO (ዋና ሥራ አስኪያጅ)
+                    {settings.defaultSignatoryTitle}
                   </div>
 
                   {/* Circular Official Seal Stamp */}
                   <div className="my-1 flex items-center justify-center">
                     <div className="w-20 h-20 rounded-full border-2 border-dashed border-blue-800 flex flex-col items-center justify-center text-center p-1 text-[8px] font-mono font-bold text-blue-900 leading-tight transform -rotate-12 bg-white/60">
-                      <span>★ GENERAL CONTRACTOR ★</span>
+                      <span>★ {settings.companyNameEn} ★</span>
                       <span className="font-black text-[9px] text-blue-950">
                         BUDGET AUDITED
                       </span>

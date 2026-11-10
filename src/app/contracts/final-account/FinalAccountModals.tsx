@@ -22,6 +22,7 @@ import {
   Eye,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createSubcontractorFinalAccount,
@@ -562,6 +563,7 @@ export function OfficialFinalAccountPrintModal({
   onClose: () => void;
   fpc: any | null;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !fpc) return null;
 
   return (
@@ -607,10 +609,10 @@ export function OfficialFinalAccountPrintModal({
             {/* Col 2: Central Title */}
             <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
               <div className="text-blue-800 font-bold text-sm sm:text-base">
-                ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                {settings.companyNameAm}
               </div>
               <div className="text-black font-extrabold text-base sm:text-lg uppercase tracking-wide mt-0.5">
-                GENERAL CONTRACTOR & ENGINEERING
+                {settings.companyNameEn}
               </div>
               <div className="text-xs font-bold text-gray-800 mt-1 uppercase underline tracking-wider">
                 Subcontractor Final Account Statement & Final Payment Certificate (FPC)
@@ -841,7 +843,7 @@ export function OfficialFinalAccountPrintModal({
                     <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="2.5" />
                     <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="3,2" />
                     <text x="50" y="24" textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="currentColor">
-                      ★ GENERAL CONTRACTOR ★
+                      ★ {settings.companyNameEn} ★
                     </text>
                     <text x="50" y="52" textAnchor="middle" fontSize="8" fontWeight="extrabold" fill="currentColor">
                       FIDIC CL. 14.13

@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect, useTransition } from "react";
 import Image from "next/image";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   Printer,
   Scale,
@@ -280,6 +281,7 @@ export function StaffPayrollSheet({
   initialProject = "ALL",
   initialLocation = "ALL",
 }: StaffPayrollSheetProps) {
+  const companySettings = useCompanySettings();
   const [dataSource, setDataSource] = useState<"enterprise_sample" | "live_data">(
     initialRows && initialRows.length > 0 ? "live_data" : "enterprise_sample"
   );
@@ -615,7 +617,7 @@ export function StaffPayrollSheet({
         : projectTitle;
 
     const metaLines = [
-      `"Company Name:","ጠቅላይ ተቋራጭና ኢንጂነሪንግ (GENERAL CONTRACTOR AND ENGINEERING)",,,,,,"Page №:","Page 1 of 1",,"Issue №:","1"`,
+      `"Company Name:","${companySettings.companyNameAm} (${companySettings.companyNameEn})",,,,,,"Page №:","Page 1 of 1",,"Issue №:","1"`,
       `"Title:","STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)"`,
       `"Project / Site:","${effectiveProject.replace(/"/g, '""')}${selectedLocationFilter !== "ALL" && selectedProjectFilter !== "ALL" ? " - " + selectedLocationFilter.replace(/"/g, '""') : ""}",,,,,"For the month of:","${periodInfo.ethiopianMonthAmharic} (${periodInfo.ethiopianMonthEnglish}) ${periodInfo.ethiopianYear} ዓ.ም"`,
       `"Classification:","${classificationTitle.replace(/"/g, '""')}",,,,,"Headcount:","${filteredRows.length} Staff (Filtered from ${baseRows.length})"`,
@@ -1427,10 +1429,10 @@ export function StaffPayrollSheet({
                 Company Name:
               </div>
               <div className="text-base font-bold tracking-wide" style={{ fontFamily: "Nyala, Calibri, sans-serif" }}>
-                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                {companySettings.companyNameAm}
               </div>
               <div className="text-sm font-extrabold tracking-wider">
-                GENERAL CONTRACTOR AND ENGINEERING ENTERPRISE
+                {companySettings.companyNameEn}
               </div>
             </div>
 

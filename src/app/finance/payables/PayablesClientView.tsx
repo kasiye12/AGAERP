@@ -63,6 +63,7 @@ import {
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export interface SerializedPaymentVoucher {
   id: string;
@@ -161,6 +162,7 @@ export default function PayablesClientView({
   equipmentPaymentCertificates = [],
   subcontractorPaymentCertificates = [],
 }: PayablesClientViewProps) {
+  const settings = useCompanySettings();
   const [activeTab, setActiveTab] = useState<
     "vouchers" | "threeway" | "subcontractor" | "withholding" | "aging" | "legal"
   >("vouchers");
@@ -225,11 +227,11 @@ export default function PayablesClientView({
         payeeName: v.payeeName,
         payeeNameAmharic: v.payeeNameAmharic,
         payeeTin: v.payeeTin,
-        withholdingAgentName: WITHHOLDING_AGENT_NAME,
-        withholdingAgentTin: WITHHOLDING_AGENT_TIN,
+        withholdingAgentName: settings.companyNameEn,
+        withholdingAgentTin: settings.tinNumber,
         createdAt: v.createdAt,
       }));
-  }, [vouchers]);
+  }, [vouchers, settings.companyNameEn, settings.tinNumber]);
 
   // Filtered Withholding Receipts
   const filteredWithholdingReceipts = useMemo(() => {

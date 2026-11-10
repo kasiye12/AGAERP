@@ -2,6 +2,7 @@
 
 import React, { useRef } from "react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatETB } from "@/lib/statutoryTaxes";
 
 export interface QuotationComparisonBidder {
@@ -50,6 +51,7 @@ interface QuotationComparisonModalProps {
 
 export function QuotationComparisonModal({ data, onClose, onGeneratePO }: QuotationComparisonModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
+  const settings = useCompanySettings();
 
   if (!data) return null;
 
@@ -98,10 +100,10 @@ export function QuotationComparisonModal({ data, onClose, onGeneratePO }: Quotat
             <div className="border-b-2 border-slate-800 pb-4 text-center">
               <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />
               <div className="text-base font-extrabold text-slate-900">
-                ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
+                {settings.companyNameAm}
               </div>
               <div className="text-xs font-bold uppercase text-slate-700">
-                GENERAL CONTRACTOR & ENGINEERING ENTERPRISE PLC
+                {settings.companyNameEn}
               </div>
               <div className="inline-block mt-3 px-4 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-widest rounded">
                 SUPPLIER QUOTATION EVALUATION & AWARD MINUTES / የአቅራቢዎች ዋጋ ግምገማና ውሳኔ ሰነድ

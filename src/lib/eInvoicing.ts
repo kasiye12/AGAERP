@@ -18,6 +18,7 @@ import {
   formatEthiopianDate,
   ETHIOPIAN_MONTHS,
 } from "./ethiopianCalendar";
+import { DEFAULT_COMPANY_SETTINGS } from "./companySettings";
 
 export interface FiscalEInvoiceMetadata {
   id: string;
@@ -83,14 +84,14 @@ export function generateDirective1142FiscalData(
     defaultSignatoryName?: string;
   } | null
 ): Directive1142FiscalData {
-  const sellerTin = companySetting?.tinNumber || "0048192841";
-  const sellerVat = companySetting?.vatNumber || "9812749102";
+  const sellerTin = companySetting?.tinNumber || DEFAULT_COMPANY_SETTINGS.tinNumber;
+  const sellerVat = companySetting?.vatNumber || DEFAULT_COMPANY_SETTINGS.vatNumber;
   const sellerNameEn =
-    companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE";
+    companySetting?.companyNameEn || DEFAULT_COMPANY_SETTINGS.companyNameEn;
   const sellerNameAm =
-    companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ";
+    companySetting?.companyNameAm || DEFAULT_COMPANY_SETTINGS.companyNameAm;
   const sellerAddress =
-    companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia";
+    companySetting?.address || DEFAULT_COMPANY_SETTINGS.address;
   const sellerTaxCenter = "ከፍተኛ ግብር ከፋዮች ቅርንጫፍ ጽ/ቤት (Large Taxpayers Office - LTO)";
 
   const dateObj =

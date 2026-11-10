@@ -24,6 +24,7 @@ import {
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   EXPENDITURE_CATEGORIES,
   WITHHOLDING_AGENT_NAME,
@@ -95,6 +96,7 @@ export function PaymentVoucherModal({
   onViewWithholdingReceipt,
 }: PaymentVoucherModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !data) return null;
 
@@ -186,16 +188,16 @@ export function PaymentVoucherModal({
                 <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                 <div className="text-left">
                   <div className="text-[11px] font-black tracking-tight text-slate-900 dark:text-white print:text-black uppercase">
-                    GENERAL CONTRACTOR
+                    {settings.companyNameEn}
                   </div>
                   <div className="text-[9px] font-serif font-bold text-slate-700 dark:text-slate-300 print:text-black">
-                    &amp; ENGINEERING
+                    {settings.companyNameAm}
                   </div>
                 </div>
               </div>
               <div className="text-[8px] text-slate-500 print:text-gray-600 text-center mt-1.5 font-mono leading-tight">
-                TIN: {WITHHOLDING_AGENT_TIN}<br />
-                VAT: {WITHHOLDING_AGENT_VAT}
+                TIN: {settings.tinNumber}<br />
+                VAT: {settings.vatNumber}
               </div>
             </div>
 
@@ -478,7 +480,7 @@ export function PaymentVoucherModal({
             {/* Circular Seal Stamp */}
             <div className="col-span-3 flex flex-col items-center justify-center p-2">
               <div className="w-24 h-24 rounded-full border-2 border-dashed border-emerald-700 dark:border-emerald-500 flex flex-col items-center justify-center text-center p-1 transform -rotate-3 text-emerald-800 dark:text-emerald-400 font-bold select-none">
-                <span className="text-[7px] font-mono tracking-widest uppercase">★ GENERAL CONTRACTOR ★</span>
+                <span className="text-[7px] font-mono tracking-widest uppercase">★ {settings.companyNameEn} ★</span>
                 <span className="text-[9px] font-serif font-black my-0.5 leading-tight">የፋይናንስ አስተዳደር</span>
                 <span className="text-[7px] font-mono tracking-tighter">ACCOUNTS PAYABLE</span>
                 <span className="text-[7px] font-bold font-mono">VERIFIED</span>

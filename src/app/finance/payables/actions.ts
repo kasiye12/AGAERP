@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { getCompanySettings } from "@/lib/companySettings";
 import { revalidatePath } from "next/cache";
 import {
   calculatePaymentVoucherFinancials,
@@ -118,6 +119,8 @@ export async function createPaymentVoucher(formData: FormData) {
       whtReceiptNo = generateWithholdingReceiptNumber(totalReceipts + 1);
     }
 
+    const company = await getCompanySettings();
+
     const voucher = await prisma.paymentVoucher.create({
       data: {
         voucherNo,
@@ -164,8 +167,8 @@ export async function createPaymentVoucher(formData: FormData) {
                   receiptNo: whtReceiptNo,
                   receiptDate: voucherDate,
                   receiptDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
-                  withholdingAgentName: "General Contractor Enterprise",
-                  withholdingAgentTin: "0004589211",
+                  withholdingAgentName: company.companyNameEn,
+                  withholdingAgentTin: company.tinNumber,
                   payeeName,
                   payeeNameAmharic,
                   payeeTin,
@@ -868,6 +871,8 @@ export async function updatePaymentVoucher(formData: FormData): Promise<{
       otherDeductions: otherDeductions ?? undefined,
     });
 
+    const company = await getCompanySettings();
+
     await prisma.$transaction(async (tx) => {
       // If WHT is now > 0 and previously didn't have receipt
       let whtReceiptNo = voucher.whtReceiptNo;
@@ -881,8 +886,8 @@ export async function updatePaymentVoucher(formData: FormData): Promise<{
             receiptDate: voucherDate,
             receiptDateEth: voucher.voucherDateEth || "12/04/2016 ዓ.ም",
             paymentVoucherId: voucher.id,
-            withholdingAgentName: "General Contractor Enterprise",
-            withholdingAgentTin: "0004589211",
+            withholdingAgentName: company.companyNameEn,
+            withholdingAgentTin: company.tinNumber,
             payeeName,
             payeeNameAmharic: payeeNameAmharic || null,
             payeeTin: payeeTin || null,
@@ -1074,6 +1079,8 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
     const grnNotes = po.inventoryTransactions.map((t) => t.deliveryNoteNo).filter(Boolean).join(", ");
     const description = `Three-way matched disbursement for PO ${po.poNumber} under delivery notes: ${grnNotes || "Model 19 GRN"}`;
 
+    const company = await getCompanySettings();
+
     const voucher = await prisma.$transaction(async (tx) => {
       return await tx.paymentVoucher.create({
         data: {
@@ -1119,8 +1126,8 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
                     receiptNo: whtReceiptNo,
                     receiptDate: voucherDate,
                     receiptDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
-                    withholdingAgentName: "General Contractor Enterprise",
-                    withholdingAgentTin: "0004589211",
+                    withholdingAgentName: company.companyNameEn,
+                    withholdingAgentTin: company.tinNumber,
                     payeeName: po.supplier.name,
                     payeeTin: po.supplier.tinNumber,
                     taxReason: whtRate === 30 ? "NON_TIN_PENALTY" : "SUPPLY_OF_GOODS",
@@ -1256,6 +1263,8 @@ export async function createPaymentVoucherFromIPC(formData: FormData): Promise<{
       whtReceiptNo = generateWithholdingReceiptNumber(totalReceipts + 1);
     }
 
+    const company = await getCompanySettings();
+
     const voucher = await prisma.paymentVoucher.create({
       data: {
         voucherNo,
@@ -1298,8 +1307,8 @@ export async function createPaymentVoucherFromIPC(formData: FormData): Promise<{
                   receiptNo: whtReceiptNo,
                   receiptDate: voucherDate,
                   receiptDateEth: voucherDateEth || "12/04/2016 ዓ.ም",
-                  withholdingAgentName: "General Contractor Enterprise",
-                  withholdingAgentTin: "0004589211",
+                  withholdingAgentName: company.companyNameEn,
+                  withholdingAgentTin: company.tinNumber,
                   payeeName: cert.subContractor.name,
                   payeeTin: cert.subContractor.tinNumber,
                   taxReason: "SUPPLY_OF_SERVICES",

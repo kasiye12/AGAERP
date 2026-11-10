@@ -23,6 +23,7 @@ import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
 import { formatETB } from "@/lib/statutoryTaxes";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ interface JournalVoucherReportPageProps {
 export default async function JournalVoucherReportPage({
   searchParams,
 }: JournalVoucherReportPageProps) {
+  const company = await getCompanySettings();
   const params = await searchParams;
   const voucherRef = params.ref?.trim();
   const query = params.q?.trim().toLowerCase();
@@ -270,16 +272,16 @@ export default async function JournalVoucherReportPage({
                     <CompanyLogo size={64} className="border border-black rounded-full p-1" />
                     <div>
                       <div className="font-serif font-black text-xs text-slate-900 tracking-wider">
-                        ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
+                        {company.companyNameAm}
                       </div>
                       <div className="font-bold text-sm sm:text-base tracking-tight text-black uppercase font-mono">
-                        GENERAL CONTRACTOR ENTERPRISE PLC
+                        {company.companyNameEn}
                       </div>
                       <div className="text-[9px] text-slate-600 font-mono">
-                        GENERAL CONTRACTOR • GRADE 1 (GC-1)
+                        {company.grade}
                       </div>
                       <div className="text-[9px] text-slate-600 font-mono">
-                        TIN: 0001234567 | VAT: 123456789
+                        TIN: {company.tinNumber} | VAT: {company.vatNumber}
                       </div>
                     </div>
                   </div>
@@ -381,13 +383,13 @@ export default async function JournalVoucherReportPage({
                     <div>
                       <span className="text-[10px] text-slate-500 block">Reporting Entity:</span>
                       <span className="font-semibold text-slate-900">
-                        General Contractor Enterprise (ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ)
+                        {company.companyNameEn} ({company.companyNameAm})
                       </span>
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-500 block">Operating Unit / Site:</span>
                       <span className="font-semibold text-slate-900">
-                        {v.project?.location || "Bole Sub-City, Addis Ababa, Ethiopia"}
+                        {v.project?.location || company.address}
                       </span>
                     </div>
                     <div>

@@ -31,6 +31,7 @@ import {
   WITHHOLDING_AGENT_VAT,
   WITHHOLDING_AGENT_ADDRESS,
 } from "@/lib/statutoryPayables";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ interface PaymentVoucherReportPageProps {
 export default async function PaymentVoucherReportPage({
   searchParams,
 }: PaymentVoucherReportPageProps) {
+  const company = await getCompanySettings();
   const params = await searchParams;
   const voucherId = params.id;
   const query = params.q?.trim().toLowerCase();
@@ -133,7 +135,7 @@ export default async function PaymentVoucherReportPage({
           <div className="p-3 w-full sm:w-44 flex flex-col items-center justify-center text-center bg-slate-50 shrink-0">
             <CompanyLogo size={52} className="mb-1.5 shadow-xs" />
             <div className="font-extrabold text-[11px] tracking-wider text-slate-900 leading-tight">
-              GENERAL CONTRACTOR ENTERPRISE
+              {company.companyNameEn}
             </div>
             <div className="text-[9px] text-slate-600 font-medium">
               Finance &amp; Accounts Directorate
@@ -143,10 +145,10 @@ export default async function PaymentVoucherReportPage({
           {/* Col 2: Bilingual Corporate Name & Form Title */}
           <div className="flex-1 p-3 text-center flex flex-col justify-center">
             <div className="text-lg sm:text-xl font-bold font-serif text-black leading-snug">
-              ጠቅላይ ኮንትራክተር ኢንተርፕራይዝ ኃ/የተ/የግ/ማ
+              {company.companyNameAm}
             </div>
             <div className="text-xs sm:text-sm font-bold text-black tracking-wide uppercase">
-              GENERAL CONTRACTOR ENTERPRISE PLC
+              {company.companyNameEn}
             </div>
             <div className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-emerald-950 mt-1 border-t border-b border-black/30 py-0.5">
               OFFICIAL PAYMENT VOUCHER &amp; 3-WAY MATCH SETTLEMENT / የክፍያ ማዘዣ ማስረጃ ቅጽ
@@ -659,7 +661,7 @@ export default async function PaymentVoucherReportPage({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-700 leading-relaxed font-serif">
-                    <strong>{WITHHOLDING_AGENT_NAME} ({WITHHOLDING_AGENT_NAME_AM})</strong>, registered under TIN <strong>{WITHHOLDING_AGENT_TIN}</strong> and VAT <strong>{WITHHOLDING_AGENT_VAT}</strong>, hereby certifies in its capacity as an authorized statutory withholding agent that tax deductions detailed in Section C have been withheld in strict accordance with the Federal Income Tax Proclamation No. 979/2016 and Ministry of Revenues directives. All withheld amounts are booked for direct electronic remittance to the FDRE Ministry of Revenues Large Taxpayers Office (LTO) within 30 days of the settlement calendar month.
+                    <strong>{company.companyNameEn} ({company.companyNameAm})</strong>, registered under TIN <strong>{company.tinNumber}</strong> and VAT <strong>{company.vatNumber}</strong>, hereby certifies in its capacity as an authorized statutory withholding agent that tax deductions detailed in Section C have been withheld in strict accordance with the Federal Income Tax Proclamation No. 979/2016 and Ministry of Revenues directives. All withheld amounts are booked for direct electronic remittance to the FDRE Ministry of Revenues Large Taxpayers Office (LTO) within 30 days of the settlement calendar month.
                   </p>
                 </div>
 
@@ -668,7 +670,7 @@ export default async function PaymentVoucherReportPage({
                   {/* Seal Stamp */}
                   <div className="col-span-3 flex flex-col items-center justify-center p-2">
                     <div className="w-24 h-24 rounded-full border-2 border-dashed border-emerald-800 flex flex-col items-center justify-center text-center p-1 transform -rotate-3 text-emerald-900 font-bold select-none">
-                      <span className="text-[7px] font-mono tracking-widest uppercase">★ AGA ERP AUDIT ★</span>
+                      <span className="text-[7px] font-mono tracking-widest uppercase">★ {company.companyNameEn} ★</span>
                       <span className="text-[9px] font-serif font-black my-0.5 leading-tight">የፋይናንስ አስተዳደር</span>
                       <span className="text-[7px] font-mono tracking-tighter">ACCOUNTS PAYABLE</span>
                       <span className="text-[7px] font-bold font-mono">VERIFIED</span>

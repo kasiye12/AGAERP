@@ -29,6 +29,7 @@ import {
   deleteDelayPenalty,
 } from "./actions";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 // Status configuration metadata
 export const PENALTY_STATUS_META: Record<
@@ -784,6 +785,7 @@ export function OfficialDelayNoticePrintModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !penalty) return null;
 
   function handlePrint() {
@@ -832,13 +834,13 @@ export function OfficialDelayNoticePrintModal({
                 <CompanyLogo size={64} className="shadow-md shrink-0" />
                 <div>
                   <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                    ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                    {settings.companyNameAm}
                   </h1>
                   <h2 className="text-base font-extrabold text-slate-800 tracking-wide">
-                    GENERAL CONTRACTOR &amp; ENGINEERING
+                    {settings.companyNameEn}
                   </h2>
                   <p className="text-xs text-slate-600 font-serif">
-                    Contract Administration &amp; Quantity Surveying Directorate • Head Office, Addis Ababa, Ethiopia
+                    Contract Administration &amp; Quantity Surveying Directorate • {settings.address}
                   </p>
                 </div>
               </div>
@@ -1010,7 +1012,7 @@ export function OfficialDelayNoticePrintModal({
                 />
                 <text className="text-[7.5px] font-black tracking-widest uppercase" fill="currentColor">
                   <textPath href="#ldStampPath" startOffset="3%">
-                    ★ GENERAL CONTRACTOR ★ LIQUIDATED DAMAGES
+                    ★ {settings.companyNameEn} ★ LIQUIDATED DAMAGES
                   </textPath>
                 </text>
                 <text x="70" y="65" textAnchor="middle" className="text-[7px] font-bold" fill="currentColor">

@@ -37,6 +37,8 @@ import {
   ShieldCheck,
   Printer,
 } from "lucide-react";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 interface ManagerSummary {
   id: string;
@@ -1625,10 +1627,11 @@ export function PrintStaffDelegationModal({
   companySetting?: any;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const dynamicSettings = useCompanySettings(companySetting);
   const primaryLead = project.userAssignments?.find((a) => a.isPrimary);
 
-  const companyNameEn = companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE";
-  const companyNameAm = companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ";
+  const companyNameEn = dynamicSettings.companyNameEn;
+  const companyNameAm = dynamicSettings.companyNameAm;
 
   return (
     <>
@@ -1674,9 +1677,7 @@ export function PrintStaffDelegationModal({
               {/* Header Block */}
               <div className="border-b-2 border-slate-900 dark:border-white pb-4 flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-slate-950 text-amber-400 font-black flex items-center justify-center text-lg border border-amber-400/40 shrink-0">
-                    AGA
-                  </div>
+                  <CompanyLogo size={48} className="shrink-0" />
                   <div>
                     <h2 className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white">
                       {companyNameEn}
@@ -1686,7 +1687,7 @@ export function PrintStaffDelegationModal({
                     </p>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
-                        GRADE 1 GENERAL CONTRACTOR (GC-1)
+                        {dynamicSettings.grade}
                       </span>
                       <span className="text-[10px] text-slate-500">
                         ISO 9001:2015 Clause 5.3 Quality System
@@ -1845,7 +1846,7 @@ export function PrintStaffDelegationModal({
                   <div className="font-bold text-slate-900 dark:text-white">Operations Director / Managing Director</div>
                   <div className="h-12 border-b border-dashed border-slate-400 mx-auto w-3/4 relative flex items-center justify-center">
                     <span className="text-[8px] font-mono text-slate-400 uppercase tracking-widest border border-slate-300 rounded px-1.5 py-0.5">
-                      ★ GENERAL CONTRACTOR ★
+                      ★ {companyNameEn} ★
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-400 pt-1">Corporate Seal &amp; Date</div>

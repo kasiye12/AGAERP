@@ -3,6 +3,7 @@
 import React from "react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "./CompanyLogo";
+import { useCompanySettings } from "./useCompanySettings";
 
 export interface LetterheadSettings {
   companyNameEn?: string;
@@ -43,35 +44,37 @@ export interface CompanyLetterheadProps {
 }
 
 export function CompanyLetterhead({
-  referenceNo = "OF/AGA/HR/_____/2026",
+  referenceNo,
   dateStr,
   dateEt,
   children,
-  settings = {},
+  settings: propSettings = {},
   className = "",
 }: CompanyLetterheadProps) {
-  const companyNameEn = settings.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE";
-  const companyNameAm = settings.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ";
-  const phone =
-    settings.phone || "+251 11-663-12-60 / +251 11-662-00-86 / +251 11-639-13-69";
-  const fax = settings.fax || "0116-63-12-63";
-  const poBox = settings.poBox || "190038";
-  const email =
-    settings.email || "info@contractor.et";
-  const mottoEn = settings.mottoEn || "Building Excellence, Managing Growth.";
+  const dynamicSettings = useCompanySettings(propSettings);
+  const settings = { ...dynamicSettings, ...propSettings };
+  const effectiveRefNo = referenceNo || `${settings.refPrefix || "TNT/HR/"}_____/2026`;
+
+  const companyNameEn = settings.companyNameEn;
+  const companyNameAm = settings.companyNameAm;
+  const phone = settings.phone;
+  const fax = settings.fax;
+  const poBox = settings.poBox;
+  const email = settings.email;
+  const mottoEn = settings.mottoEn;
   const showIsoBadges = settings.showIsoBadges !== false;
   const showAmharicHeader = settings.showAmharicHeader !== false;
   const showFooterSwoosh = settings.showFooterSwoosh !== false;
   const showWatermark = !!settings.showWatermark;
   const watermarkText = settings.watermarkText || "OFFICIAL";
-  const headerAccentColor = settings.headerAccentColor || "#f59e0b";
+  const headerAccentColor = settings.headerAccentColor || "#2563eb";
 
   // Assets & Style
   const letterheadStyle = settings.letterheadStyle || "GRAPHIC_BANNER";
-  const headerImageUrl = settings.headerImageUrl || "/images/company/aga-header.png";
-  const footerImageUrl = settings.footerImageUrl || "/images/company/aga-footer.png";
+  const headerImageUrl = settings.headerImageUrl || "/images/company/aga-header-1794221964807.png?t=1794221964816";
+  const footerImageUrl = settings.footerImageUrl || "/images/company/aga-footer-extracted-1794221674442.png?t=1794221964816";
   const fullLetterheadUrl =
-    settings.fullLetterheadUrl || "/images/company/aga-letterhead-full.png";
+    settings.fullLetterheadUrl || "/images/company/aga-full-1794221674442.png?t=1794221964816";
 
   const formattedDate = dateStr || formatDeterministicDate(new Date());
 
@@ -82,7 +85,7 @@ export function CompanyLetterhead({
         <div className="flex items-center justify-end gap-2">
           <span className="font-bold text-blue-900">ቁጥር/Ref. No.:</span>
           <span className="font-mono font-bold text-gray-900 border-b border-gray-400 min-w-[130px] inline-block text-left pl-1">
-            {referenceNo}
+            {effectiveRefNo}
           </span>
         </div>
         <div className="flex items-center justify-end gap-2">

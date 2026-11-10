@@ -23,6 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   createAdvanceAccount,
@@ -873,6 +874,7 @@ export function OfficialAdvanceRecoveryPrintModal({
   onClose: () => void;
   recovery: any;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !recovery) return null;
 
   const account = recovery.advanceAccount;
@@ -918,10 +920,10 @@ export function OfficialAdvanceRecoveryPrintModal({
               <CompanyLogo size={64} />
               <div>
                 <h1 className="text-lg font-black tracking-tight text-slate-900 leading-none">
-                  GENERAL CONTRACTOR ENTERPRISE
+                  {settings.companyNameEn}
                 </h1>
                 <h2 className="text-sm font-bold text-slate-700 mt-0.5">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+                  {settings.companyNameAm}
                 </h2>
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-1">
                   Contract Administration, Commercial & Engineering Directorate
@@ -1104,7 +1106,7 @@ export function OfficialAdvanceRecoveryPrintModal({
                 <path id="curveSealAdvTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealAdvTop" startOffset="50%" textAnchor="middle">
-                    ★ GENERAL CONTRACTOR ★
+                    ★ {settings.companyNameEn} ★
                   </textPath>
                 </text>
                 <path id="curveSealAdvBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />

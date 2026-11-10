@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   WITHHOLDING_AGENT_NAME,
   WITHHOLDING_AGENT_NAME_AM,
@@ -63,8 +64,16 @@ export function WithholdingTaxReceiptModal({
   onClose,
 }: WithholdingTaxReceiptModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !data) return null;
+
+  const agentNameEn = !data.withholdingAgentName || data.withholdingAgentName === WITHHOLDING_AGENT_NAME
+    ? settings.companyNameEn
+    : data.withholdingAgentName;
+  const agentTin = !data.withholdingAgentTin || data.withholdingAgentTin === WITHHOLDING_AGENT_TIN
+    ? settings.tinNumber
+    : data.withholdingAgentTin;
 
   const taxWordsEn = formatBirrInWordsEn(data.taxWithheld);
   const taxWordsAm = formatBirrInWordsAm(data.taxWithheld);
@@ -75,7 +84,7 @@ export function WithholdingTaxReceiptModal({
 
   const handleCopy = () => {
     navigator.clipboard.writeText(
-      `Withholding Tax Receipt Ref: ${data.receiptNo}\nPayee: ${data.payeeName} (TIN: ${data.payeeTin || "NON-TIN"})\nGross Base: ${data.grossBase.toLocaleString()} ETB\nWithheld Rate: ${data.taxRate}%\nTax Withheld: ${data.taxWithheld.toLocaleString()} ETB\nAgent: ${data.withholdingAgentName} (TIN: ${data.withholdingAgentTin})`
+      `Withholding Tax Receipt Ref: ${data.receiptNo}\nPayee: ${data.payeeName} (TIN: ${data.payeeTin || "NON-TIN"})\nGross Base: ${data.grossBase.toLocaleString()} ETB\nWithheld Rate: ${data.taxRate}%\nTax Withheld: ${data.taxWithheld.toLocaleString()} ETB\nAgent: ${agentNameEn} (TIN: ${agentTin})`
     );
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -195,17 +204,17 @@ export function WithholdingTaxReceiptModal({
               <div>
                 <div className="text-[10px] text-slate-500">Withholding Agent Name / የድርጅቱ ስም:</div>
                 <strong className="text-slate-900 dark:text-white font-semibold">
-                  {data.withholdingAgentName} ({WITHHOLDING_AGENT_NAME_AM})
+                  {agentNameEn} ({settings.companyNameAm})
                 </strong>
               </div>
               <div>
                 <div className="text-[10px] text-slate-500">Agent TIN / የግብር ከፋይ መለያ ቁጥር:</div>
                 <strong className="font-mono text-blue-800 dark:text-blue-300 font-bold">
-                  {data.withholdingAgentTin}
+                  {agentTin}
                 </strong>
               </div>
               <div className="col-span-2 text-[10px] text-slate-600 dark:text-slate-400">
-                Registered Address: {WITHHOLDING_AGENT_ADDRESS} • VAT Reg: {WITHHOLDING_AGENT_VAT}
+                Registered Address: {settings.address} • VAT Reg: {settings.vatNumber}
               </div>
             </div>
           </div>
@@ -325,7 +334,7 @@ export function WithholdingTaxReceiptModal({
                 <span className="text-[7px] font-mono tracking-widest uppercase">★ WITHHOLDING AGENT ★</span>
                 <span className="text-[9px] font-serif font-black my-0.5 leading-tight">የግብር ተቀናሽ ማረጋገጫ</span>
                 <span className="text-[7px] font-mono tracking-tighter">TAX DEDUCTION SEAL</span>
-                <span className="text-[7px] font-bold font-mono">TIN: {WITHHOLDING_AGENT_TIN}</span>
+                <span className="text-[7px] font-bold font-mono">TIN: {agentTin}</span>
               </div>
               <span className="text-[8px] text-slate-400 font-mono mt-1">Authorized Tax Seal</span>
             </div>

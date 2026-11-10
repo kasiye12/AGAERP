@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   STAGGERED_LEAVE_BATCHES,
   POSTPONEMENT_REASONS,
@@ -83,6 +84,7 @@ export function AnnualLeaveRosterModal({
   onClose,
 }: AnnualLeaveRosterModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !data) return null;
 
@@ -161,16 +163,16 @@ export function AnnualLeaveRosterModal({
                   <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-black text-slate-900 text-xs tracking-tight block leading-none">
-                      GENERAL CONTRACTOR
+                      {settings.companyNameEn}
                     </span>
                     <span className="text-[9px] font-semibold text-slate-600 block leading-tight font-serif">
-                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                      {settings.companyNameAm}
                     </span>
                   </div>
                 </div>
                 <div className="text-[9px] text-slate-500 font-mono mt-1 space-y-0.5">
-                  <div>TIN: 0002489124</div>
-                  <div>VAT: 9283401290</div>
+                  <div>TIN: {settings.tinNumber}</div>
+                  <div>VAT: {settings.vatNumber}</div>
                   <div>HR Department • Leave Operations</div>
                 </div>
               </div>
@@ -375,7 +377,7 @@ export function AnnualLeaveRosterModal({
               <div className="col-span-3 flex justify-center py-1">
                 <div className="w-24 h-24 rounded-full border-2 border-emerald-800 border-dashed flex flex-col items-center justify-center p-1 text-center relative rotate-[-3deg] shadow-xs">
                   <div className="text-[7px] font-bold text-emerald-800 tracking-tighter uppercase font-mono">
-                    ★ GENERAL CONTRACTOR ★
+                    ★ {settings.companyNameEn} ★
                   </div>
                   <div className="text-[9px] font-black text-emerald-900 my-0.5 font-serif uppercase">
                     የዕረፍት ፈቃድ

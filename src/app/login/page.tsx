@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { NetworkStatusBadge } from "@/components/common/NetworkStatusBadge";
 import {
   ShieldCheck,
@@ -138,6 +139,7 @@ const DEMO_PERSONAS: DemoPersona[] = [
 ];
 
 export default function LoginPage() {
+  const companySettings = useCompanySettings();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -191,10 +193,10 @@ export default function LoginPage() {
           <CompanyLogo size={36} className="shadow-lg" showRing />
           <div>
             <span className="text-sm font-black tracking-tight text-white block">
-              AGA CONSTRUCTION ERP
+              {companySettings.companyNameEn}
             </span>
             <span className="text-[10px] text-amber-400 font-bold tracking-wider block">
-              A — Adey · G — Geezawit · A — Aser
+              {companySettings.companyNameAm}
             </span>
           </div>
         </div>
@@ -220,13 +222,13 @@ export default function LoginPage() {
             <div className="text-center mb-6">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900 text-xs font-bold font-mono mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>AGA Construction ERP</span>
+                <span>{companySettings.grade}</span>
               </div>
               <h2 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                Sign in to AGA ERP
+                Sign in to {companySettings.companyNameEn}
               </h2>
               <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-1">
-                Building Excellence, Managing Growth.
+                {companySettings.mottoEn}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Enter your authorized credentials or select a role persona to test.
@@ -384,7 +386,7 @@ export default function LoginPage() {
       {/* Footer */}
       <footer className="max-w-7xl w-full mx-auto py-2 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
         <span>
-          © 2026 AGA Construction ERP. All rights reserved.
+          © 2026 {companySettings.companyNameEn}. All rights reserved.
         </span>
         <div className="flex items-center gap-4 text-[11px]">
           <span>EBCS &amp; ISO 9001:2015</span>

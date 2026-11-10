@@ -40,6 +40,7 @@ import {
   recordManualRepaymentAction,
 } from "./actions";
 import { CompanyLetterhead, LetterheadSettings } from "@/components/common/CompanyLetterhead";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 
 export const LOAN_TYPE_LABELS: Record<LoanType, { en: string; am: string }> = {
   PERSONAL_LOAN: { en: "Personal Loan", am: "የግል ብድር" },
@@ -1397,6 +1398,8 @@ export function PrintLoanStatementModal({
   onClose: () => void;
   companySetting?: any;
 }) {
+  const resolvedCompany = useCompanySettings(companySetting || undefined);
+
   if (!loan) return null;
 
   const principal = Number(loan.principalAmount || 0);
@@ -1406,20 +1409,10 @@ export function PrintLoanStatementModal({
   const emp = loan.employee || {};
 
   const letterheadSettings: LetterheadSettings = {
-    companyNameEn: companySetting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-    companyNameAm: companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
-    grade: companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)",
-    tinNumber: companySetting?.tinNumber || "0048192841",
-    vatNumber: companySetting?.vatNumber || "9812749102",
-    phone: companySetting?.phone || "+251 11-663-12-60 / +251 11-662-00-86",
-    fax: companySetting?.fax || "0116-63-12-63",
-    poBox: companySetting?.poBox || "190038",
-    email: companySetting?.email || "info@enterprise.et",
-    address: companySetting?.address || "Bole Sub-City, Addis Ababa, Ethiopia",
-    mottoEn: companySetting?.mottoEn || "Striving for Building The Future",
-    showIsoBadges: true,
-    showAmharicHeader: true,
-    showFooterSwoosh: true,
+    ...resolvedCompany,
+    showIsoBadges: resolvedCompany.showIsoBadges ?? true,
+    showAmharicHeader: resolvedCompany.showAmharicHeader ?? true,
+    showFooterSwoosh: resolvedCompany.showFooterSwoosh ?? true,
   };
 
   const handlePrint = () => {

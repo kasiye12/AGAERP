@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { DEFAULT_COMPANY_SETTINGS } from "@/lib/companySettings";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const setting = await prisma.companySetting.findUnique({
-      where: { id: "default" },
+    const setting = await prisma.companySetting.findFirst({
       select: {
         logoUrl: true,
         companyNameEn: true,
@@ -19,17 +19,17 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      logoUrl: setting?.logoUrl || "/images/company/aga-logo.png",
-      companyNameEn: setting?.companyNameEn || "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-      companyNameAm: setting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
+      logoUrl: setting?.logoUrl || DEFAULT_COMPANY_SETTINGS.logoUrl,
+      companyNameEn: setting?.companyNameEn || DEFAULT_COMPANY_SETTINGS.companyNameEn,
+      companyNameAm: setting?.companyNameAm || DEFAULT_COMPANY_SETTINGS.companyNameAm,
       updatedAt: setting?.updatedAt || new Date().toISOString(),
     });
   } catch (error: any) {
     return NextResponse.json({
       success: true,
-      logoUrl: "/images/company/aga-logo.png",
-      companyNameEn: "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-      companyNameAm: "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
+      logoUrl: DEFAULT_COMPANY_SETTINGS.logoUrl,
+      companyNameEn: DEFAULT_COMPANY_SETTINGS.companyNameEn,
+      companyNameAm: DEFAULT_COMPANY_SETTINGS.companyNameAm,
     });
   }
 }

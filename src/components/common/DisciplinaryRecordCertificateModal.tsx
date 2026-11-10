@@ -23,6 +23,7 @@ import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatBirrInWordsEn, formatBirrInWordsAm } from "@/lib/amountInWords";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   STATUTORY_OFFENSE_CATEGORIES,
   STATUTORY_SANCTION_TIERS,
@@ -75,6 +76,7 @@ export function DisciplinaryRecordCertificateModal({
   onClose,
 }: DisciplinaryRecordCertificateModalProps) {
   const [copied, setCopied] = useState(false);
+  const settings = useCompanySettings();
 
   if (!isOpen || !data) return null;
 
@@ -156,17 +158,17 @@ export function DisciplinaryRecordCertificateModal({
                   <CompanyLogo size={44} className="shrink-0 shadow-xs" />
                   <div>
                     <span className="font-black text-slate-900 text-xs tracking-tight block leading-none">
-                      GENERAL CONTRACTOR
+                      {settings.companyNameEn}
                     </span>
                     <span className="text-[9px] font-semibold text-slate-600 block leading-tight font-serif">
-                      ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                      {settings.companyNameAm}
                     </span>
                   </div>
                 </div>
                 <div className="text-[9px] text-slate-500 font-mono mt-1 space-y-0.5">
-                  <div>TIN: 0002489124</div>
-                  <div>VAT: 9283401290</div>
-                  <div>P.O. Box 26732, Addis Ababa</div>
+                  <div>TIN: {settings.tinNumber}</div>
+                  <div>VAT: {settings.vatNumber}</div>
+                  <div>P.O. Box {settings.poBox}, {settings.address}</div>
                 </div>
               </div>
 
@@ -446,7 +448,7 @@ export function DisciplinaryRecordCertificateModal({
             <div className="flex justify-center my-3">
               <div className="relative w-36 h-36 rounded-full border-2 border-red-900/80 p-1 flex items-center justify-center text-center shadow-xs">
                 <div className="w-full h-full rounded-full border border-dashed border-red-800/60 flex flex-col items-center justify-center p-2 text-red-900">
-                  <span className="text-[8px] font-black uppercase tracking-wider">★ GENERAL CONTRACTOR ★</span>
+                  <span className="text-[8px] font-black uppercase tracking-wider">★ {settings.companyNameEn} ★</span>
                   <span className="text-[9px] font-extrabold font-serif mt-0.5">የዲሲፕሊን ኮሚቴ</span>
                   <div className="my-0.5 py-0.5 px-2 bg-red-900 text-white rounded text-[8px] font-black tracking-widest uppercase">
                     DISCIPLINARY SEAL

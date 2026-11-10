@@ -63,6 +63,7 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
+import { useCompanySettings } from '@/components/common/useCompanySettings';
 import { GlobalSearch } from './GlobalSearch';
 import { ProjectScopeSwitcher } from './ProjectScopeSwitcher';
 import { ThemeToggle } from '../providers/ThemeToggle';
@@ -412,6 +413,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarFilter, setSidebarFilter] = useState('');
   const pathname = usePathname();
   const { data: session } = useSession();
+  const companySettings = useCompanySettings();
 
   const userPermittedModules = useMemo(
     () => getUserPermittedModules(session?.user),
@@ -447,24 +449,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       >
         {/* Brand Banner */}
         <div className="flex items-center justify-between min-h-[4.5rem] py-2 px-4 bg-[#0F172A] border-b border-slate-800">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-sm shadow-md shrink-0">
-              <span className="font-black text-base tracking-tighter text-slate-950">AGA</span>
-            </div>
+          <Link href="/" className="flex items-center gap-3 group min-w-0">
+            <CompanyLogo size={40} src={companySettings.logoUrl} className="rounded-xl shrink-0" showRing />
             <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-black tracking-tight text-white leading-tight group-hover:text-amber-400 transition-colors">
-                  AGA ERP
-                </span>
-                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">
-                  GC-1
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-xs font-black tracking-tight text-white leading-tight group-hover:text-amber-400 transition-colors truncate">
+                  {companySettings.companyNameEn}
                 </span>
               </div>
               <span className="text-[10px] font-bold text-amber-400 leading-tight truncate">
-                A — Adey · G — Geezawit · A — Aser
+                {companySettings.companyNameAm}
               </span>
               <span className="text-[9px] font-medium text-slate-400 leading-tight truncate">
-                Building Excellence, Managing Growth.
+                {companySettings.mottoEn}
               </span>
             </div>
           </Link>
@@ -547,9 +544,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="p-3 border-t border-slate-800 bg-[#0F172A] space-y-2.5">
           <SidebarThemeToggle />
 
-          <div className="flex items-center justify-between px-1 text-[10px] text-slate-400 font-medium">
-            <span className="font-semibold text-slate-300">AGA Construction ERP</span>
-            <span className="text-amber-400 font-mono font-bold">v2.6</span>
+          <div className="flex items-center justify-between px-1 text-[10px] text-slate-400 font-medium gap-2">
+            <span className="font-semibold text-slate-300 truncate">{companySettings.companyNameEn}</span>
+            <span className="text-amber-400 font-mono font-bold shrink-0">v2.6</span>
           </div>
         </div>
       </aside>

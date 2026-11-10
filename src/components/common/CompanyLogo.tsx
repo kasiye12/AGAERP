@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { dispatchCompanySettingsUpdate } from "./useCompanySettings";
 
 export interface CompanyLogoProps {
   size?: "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | number;
@@ -32,6 +33,7 @@ export function dispatchCompanyLogoUpdate(newLogoUrl: string) {
       // LocalStorage access fallback
     }
     window.dispatchEvent(new CustomEvent("company-logo-updated", { detail: { logoUrl: newLogoUrl } }));
+    dispatchCompanySettingsUpdate({ logoUrl: newLogoUrl });
   }
 }
 

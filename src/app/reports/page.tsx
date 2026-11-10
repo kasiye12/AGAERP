@@ -23,6 +23,7 @@ import {
 import { ReportInteractiveTable } from "./ReportInteractiveTable";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export default async function ReportsPage({
   searchParams,
@@ -32,9 +33,7 @@ export default async function ReportsPage({
   const resolvedParams = await searchParams;
   const domain = resolvedParams.domain || "hr";
 
-  const companySetting = await prisma.companySetting.findUnique({
-    where: { id: "default" },
-  });
+  const companySetting = await getCompanySettings();
 
   // Fetch Data Based on Domain
   let data: any[] = [];
@@ -607,16 +606,16 @@ export default async function ReportsPage({
             <CompanyLogo size={68} src={companySetting?.logoUrl || undefined} className="shrink-0" />
             <div>
               <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase font-serif">
-                {companySetting?.companyNameAm || "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ"}
+                {companySetting.companyNameAm}
               </h1>
               <h2 className="text-base font-extrabold text-slate-900 tracking-wide">
-                {companySetting?.companyNameEn || "GENERAL CONTRACTOR ENTERPRISE"}
+                {companySetting.companyNameEn}
               </h2>
               <p className="text-xs text-slate-600 font-medium">
-                {companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)"} • Head Office, Addis Ababa, Ethiopia
+                {companySetting.grade} • {companySetting.address}
               </p>
               <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                TIN: {companySetting?.tinNumber || "0048192841"} • VAT: {companySetting?.vatNumber || "9812749102"} • Tel: {companySetting?.phone || "+251 11-663-12-60"}
+                TIN: {companySetting.tinNumber} • VAT: {companySetting.vatNumber} • Tel: {companySetting.phone}
               </p>
             </div>
           </div>

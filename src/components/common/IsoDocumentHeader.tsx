@@ -2,6 +2,7 @@
 
 import React from "react";
 import { CompanyLogo } from "./CompanyLogo";
+import { useCompanySettings } from "./useCompanySettings";
 
 export interface IsoDocumentHeaderProps {
   documentNo: string;
@@ -31,11 +32,20 @@ export function IsoDocumentHeader({
   subTitle,
   logoSize = 52,
   className = "",
-  companyNameEn = "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE",
-  companyNameAm = "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ",
-  mottoEn = "Striving for Building The Future",
-  mottoAm = "የጥራት ሥራ አመራረት የተከበረ",
+  companyNameEn: propNameEn,
+  companyNameAm: propNameAm,
+  mottoEn: propMottoEn,
+  mottoAm: propMottoAm,
 }: IsoDocumentHeaderProps) {
+  const settings = useCompanySettings();
+  const companyNameEn = propNameEn && propNameEn !== "GENERAL CONTRACTOR & ENGINEERING ENTERPRISE"
+    ? propNameEn
+    : settings.companyNameEn;
+  const companyNameAm = propNameAm && propNameAm !== "ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ"
+    ? propNameAm
+    : settings.companyNameAm;
+  const mottoEn = propMottoEn || settings.mottoEn;
+  const mottoAm = propMottoAm || settings.mottoAm;
   return (
     <div
       className={`border-2 border-black flex flex-col sm:flex-row divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-black bg-white text-black ${className}`}

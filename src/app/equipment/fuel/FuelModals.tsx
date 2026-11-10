@@ -28,6 +28,7 @@ import {
   Settings,
 } from "lucide-react";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
   issueFuelDispenseLog,
@@ -1411,6 +1412,7 @@ export function OfficialFuelVoucherPrintModal({
   onClose: () => void;
   log: any;
 }) {
+  const settings = useCompanySettings();
   if (!isOpen || !log) return null;
 
   const handlePrint = () => {
@@ -1457,17 +1459,17 @@ export function OfficialFuelVoucherPrintModal({
               <div className="col-span-3 p-3 flex flex-col items-center justify-center bg-slate-50 text-center">
                 <CompanyLogo className="w-14 h-14" />
                 <span className="text-[9px] font-black tracking-wider text-slate-800 mt-1 uppercase">
-                  GENERAL CONTRACTOR
+                  {settings.companyNameEn}
                 </span>
                 <span className="text-[7.5px] text-slate-500 font-amharic">
-                  ጠቅላይ ተቋራጭና ኢንጂነሪንግ
+                  {settings.companyNameAm}
                 </span>
               </div>
 
               {/* Title Column */}
               <div className="col-span-6 p-4 flex flex-col items-center justify-center text-center">
                 <h1 className="text-sm font-black uppercase tracking-wider text-slate-950">
-                  GENERAL CONTRACTOR & ENGINEERING ENTERPRISE
+                  {settings.companyNameEn}
                 </h1>
                 <h2 className="text-xs font-bold text-slate-700 font-amharic">
                   የዕቃዎችና ማሽነሪዎች ነዳጅ ወጪ ማዘዣ ቫውቸር
@@ -1669,7 +1671,7 @@ export function OfficialFuelVoucherPrintModal({
                 <path id="curveSealFuelTop" fill="none" d="M 22 80 A 58 58 0 0 1 138 80" />
                 <text className="text-[8.5px] font-black uppercase tracking-widest fill-current">
                   <textPath href="#curveSealFuelTop" startOffset="50%" textAnchor="middle">
-                    ★ GENERAL CONTRACTOR ★
+                    ★ {settings.companyNameEn} ★
                   </textPath>
                 </text>
                 <path id="curveSealFuelBottom" fill="none" d="M 138 80 A 58 58 0 0 1 22 80" />

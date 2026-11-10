@@ -20,6 +20,8 @@ import {
 import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { amountToBirrWords } from "@/lib/numberToWords";
+import { CompanyLogo } from "@/components/common/CompanyLogo";
+import { getCompanySettings } from "@/lib/companySettings";
 
 export default async function EquipmentPaymentCertificateDetailPage({
   params,
@@ -27,6 +29,7 @@ export default async function EquipmentPaymentCertificateDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const company = await getCompanySettings();
 
   const cert = await prisma.equipmentPaymentCertificate.findFirst({
     where: {
@@ -162,58 +165,21 @@ export default async function EquipmentPaymentCertificateDetailPage({
       <div className="bg-white text-black p-6 sm:p-10 shadow-xl rounded-xl border border-gray-300 print:shadow-none print:border-none print:p-0 print:m-0 print:max-w-none print:text-black">
         {/* Top Header Box: 3 Columns with solid black border */}
         <div className="border-2 border-black flex mb-4">
-          {/* Column 1: Vector Logo & Company Name */}
+          {/* Column 1: Logo & Company Name */}
           <div className="w-40 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
-            {/* Corporate Crane and Bridge Logo */}
-            <svg
-              className="w-16 h-16"
-              viewBox="0 0 100 100"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <circle
-                cx="50"
-                cy="50"
-                r="46"
-                stroke="#1d4ed8"
-                strokeWidth="4"
-                fill="white"
-              />
-              <path
-                d="M 22 36 L 78 36 M 38 36 L 38 18 L 62 36 M 38 18 L 26 36"
-                stroke="#1d4ed8"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M 72 36 L 72 44"
-                stroke="#1d4ed8"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-              <path
-                d="M 20 76 L 80 76 L 80 54 Q 50 46 20 54 Z"
-                fill="#dc2626"
-              />
-              <rect x="27" y="58" width="3.5" height="18" fill="white" rx="1" />
-              <rect x="36" y="56" width="3.5" height="20" fill="white" rx="1" />
-              <rect x="45" y="54" width="3.5" height="22" fill="white" rx="1" />
-              <rect x="54" y="54" width="3.5" height="22" fill="white" rx="1" />
-              <rect x="63" y="56" width="3.5" height="20" fill="white" rx="1" />
-              <rect x="72" y="58" width="3.5" height="18" fill="white" rx="1" />
-            </svg>
-            <span className="text-[11px] text-gray-700 font-medium mt-1">
-              Company Name
+            <CompanyLogo size={64} className="mb-1.5 shadow-xs" />
+            <span className="text-[10px] text-gray-800 font-bold mt-1 leading-tight">
+              {company.companyNameEn}
             </span>
           </div>
 
           {/* Column 2: Bilingual Amharic & English Titles */}
           <div className="flex-1 p-3 flex flex-col items-center justify-center text-center">
             <div className="text-blue-600 font-bold text-sm sm:text-base tracking-wide">
-              ጠቅላይ ተቋራጭና ኢንጂነሪንግ ኢንተርፕራይዝ
+              {company.companyNameAm}
             </div>
             <div className="text-[#1a2b4c] font-bold text-base sm:text-lg mt-0.5">
-              GENERAL CONTRACTOR &amp; ENGINEERING ENTERPRISE
+              {company.companyNameEn}
             </div>
             <div className="text-black font-extrabold text-base sm:text-lg tracking-wider mt-1 uppercase">
               EQUIPMENT PAYMENT CERTIFICATE

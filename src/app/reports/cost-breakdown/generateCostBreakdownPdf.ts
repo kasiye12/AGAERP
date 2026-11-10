@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { CategoryGroup, CostBreakdownSummary } from "./types";
+import { DEFAULT_COMPANY_SETTINGS } from "@/lib/companySettings";
 
 export interface PdfExportOptions {
   groups: CategoryGroup[];
@@ -46,14 +47,14 @@ export function buildCostBreakdownPdfDoc({
   const margin = 28;
 
   // Company Information
-  const companyEn = companySetting?.companyNameEn || "GENERAL CONTRACTOR ENTERPRISE";
-  const companyAm = companySetting?.companyNameAm || "ጠቅላይ ኮንትራክተር ኃ/የተ/የግ/ማ";
-  const grade = companySetting?.grade || "Grade 1 General Contractor (GC-1 / BC-1)";
-  const tin = companySetting?.tinNumber || "0048192841";
-  const vat = companySetting?.vatNumber || "9812749102";
-  const phone = companySetting?.phone || "+251 11-663-12-60 / +251 911-653-212";
-  const email = companySetting?.email || "info@contractor.et";
-  const address = companySetting?.address || "Addis Ababa, Ethiopia";
+  const companyEn = companySetting?.companyNameEn || DEFAULT_COMPANY_SETTINGS.companyNameEn;
+  const companyAm = companySetting?.companyNameAm || DEFAULT_COMPANY_SETTINGS.companyNameAm;
+  const grade = companySetting?.grade || DEFAULT_COMPANY_SETTINGS.grade;
+  const tin = companySetting?.tinNumber || DEFAULT_COMPANY_SETTINGS.tinNumber;
+  const vat = companySetting?.vatNumber || DEFAULT_COMPANY_SETTINGS.vatNumber;
+  const phone = companySetting?.phone || DEFAULT_COMPANY_SETTINGS.phone;
+  const email = companySetting?.email || DEFAULT_COMPANY_SETTINGS.email;
+  const address = companySetting?.address || DEFAULT_COMPANY_SETTINGS.address;
 
   // Header Box
   doc.setFillColor(248, 250, 252);
