@@ -216,10 +216,11 @@ export async function seedWorkflowsAndRolePrivileges() {
     }
   }
 
-  // 2. Upsert Canonical Workflows
+  // 2. Upsert Canonical Workflows safely (preserve admin customizations if versions exist)
   for (const wf of CANONICAL_WORKFLOWS) {
     const existing = await prisma.approvalWorkflowDefinition.findUnique({
       where: { code: wf.code },
+      include: { steps: { orderBy: { stepNumber: "asc" } }, versions: true },
     });
 
     let workflowId = existing?.id;
@@ -232,66 +233,79 @@ export async function seedWorkflowsAndRolePrivileges() {
           description: wf.description,
           entityType: wf.entityType,
           slaHours: wf.slaHours,
+          currentVersion: 1,
           isActive: true,
         },
       });
       workflowId = created.id;
-      console.log(`✓ Created workflow: ${wf.title}`);
-    } else {
-      await prisma.approvalWorkflowDefinition.update({
-        where: { id: existing.id },
-        data: {
-          module: wf.module,
-          title: wf.title,
-          description: wf.description,
-          entityType: wf.entityType,
-          slaHours: wf.slaHours,
-        },
-      });
-      console.log(`✓ Updated workflow: ${wf.title}`);
-    }
 
-    // Upsert Steps
-    for (const step of wf.steps) {
-      const existingStep = await prisma.approvalWorkflowStep.findFirst({
-        where: {
-          workflowId: workflowId!,
-          stepNumber: step.stepNumber,
-        },
-      });
-
-      if (!existingStep) {
+      for (const step of wf.steps) {
         await prisma.approvalWorkflowStep.create({
           data: {
-            workflowId: workflowId!,
+            workflowId,
             stepNumber: step.stepNumber,
+            stageOrder: step.stageOrder ?? step.stepNumber,
+            executionMode: step.executionMode ?? "SEQUENTIAL",
+            parallelQuorum: step.parallelQuorum ?? "ALL",
             stepName: step.stepName,
+            assigneeType: step.assigneeType ?? "ROLE",
             requiredRoleCode: step.requiredRoleCode,
+            responsibleDepartment: step.responsibleDepartment || null,
             approvalLevel: step.approvalLevel,
             minAmount: step.minAmount ?? 0,
             maxAmount: step.maxAmount,
+            conditionType:
+              step.conditionType ||
+              (step.maxAmount !== undefined && step.maxAmount !== null ? "AMOUNT_RANGE" : "ALWAYS"),
+            isOptional: step.isOptional ?? false,
             allowRevision: step.allowRevision,
             allowDelegation: step.allowDelegation,
             isMandatory: step.isMandatory,
-          },
-        });
-      } else {
-        await prisma.approvalWorkflowStep.update({
-          where: { id: existingStep.id },
-          data: {
-            stepName: step.stepName,
-            requiredRoleCode: step.requiredRoleCode,
-            approvalLevel: step.approvalLevel,
-            minAmount: step.minAmount ?? 0,
-            maxAmount: step.maxAmount,
-            allowRevision: step.allowRevision,
-            allowDelegation: step.allowDelegation,
-            isMandatory: step.isMandatory,
+            slaHours: step.slaHours ?? 24,
           },
         });
       }
+      console.log(`✓ Created workflow: ${wf.title} (${wf.steps.length} steps)`);
+    } else if (existing.versions.length === 0) {
+      // First-time upgrade of pre-existing seeded steps: ensure sequential stageOrder = stepNumber
+      for (const existingStep of existing.steps) {
+        await prisma.approvalWorkflowStep.update({
+          where: { id: existingStep.id },
+          data: {
+            stageOrder: existingStep.stepNumber,
+            executionMode: existingStep.executionMode || "SEQUENTIAL",
+            conditionType: existingStep.conditionType || "ALWAYS",
+          },
+        });
+      }
+      console.log(`✓ Upgraded stage ordering on existing workflow: ${wf.code}`);
     }
-    console.log(`  ✓ Synced ${wf.steps.length} sequential steps for ${wf.code}`);
+
+    // Ensure v1 version snapshot exists for version control
+    const wfWithSteps = await prisma.approvalWorkflowDefinition.findUnique({
+      where: { id: workflowId! },
+      include: { steps: { orderBy: [{ stageOrder: "asc" }, { stepNumber: "asc" }] }, versions: true },
+    });
+
+    if (wfWithSteps && wfWithSteps.versions.length === 0) {
+      await prisma.approvalWorkflowVersion.create({
+        data: {
+          workflowId: wfWithSteps.id,
+          versionNumber: wfWithSteps.currentVersion || 1,
+          changeSummary: "Initial baseline workflow configuration snapshot",
+          createdByName: "System Initialization",
+          snapshotJson: {
+            code: wfWithSteps.code,
+            module: wfWithSteps.module,
+            title: wfWithSteps.title,
+            description: wfWithSteps.description,
+            entityType: wfWithSteps.entityType,
+            slaHours: wfWithSteps.slaHours,
+            steps: wfWithSteps.steps,
+          } as any,
+        },
+      });
+    }
   }
 
   // 3. Seed an initial active delegation of authority (e.g. Commercial Director delegating to Contracts Manager for minor items)

@@ -167,7 +167,8 @@ export function LoanClientView({
     const reviewer = prompt("Enter Reviewer Name:", "HR / Finance Reviewer");
     if (!reviewer) return;
     startTransition(async () => {
-      await reviewEmployeeLoan(loanId, reviewer);
+      const res = await reviewEmployeeLoan(loanId, reviewer);
+      if (!res?.success) alert(res?.message || "Failed to review loan.");
     });
   };
 
@@ -175,7 +176,8 @@ export function LoanClientView({
     const approver = prompt("Enter Authorizing Manager Name:", "General Management");
     if (!approver) return;
     startTransition(async () => {
-      await approveEmployeeLoan(loanId, approver);
+      const res = await approveEmployeeLoan(loanId, approver);
+      if (!res?.success) alert(res?.message || "Failed to approve loan.");
     });
   };
 
@@ -183,7 +185,8 @@ export function LoanClientView({
     const reason = prompt("Enter Reason for Rejection:", "Eligibility criteria not met / Exceeds statutory deduction limit");
     if (!reason) return;
     startTransition(async () => {
-      await rejectEmployeeLoan(loanId, reason);
+      const res = await rejectEmployeeLoan(loanId, reason);
+      if (!res?.success) alert(res?.message || "Failed to reject loan.");
     });
   };
 

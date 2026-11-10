@@ -61,6 +61,7 @@ import {
   Wifi,
   Monitor,
   CreditCard,
+  GitMerge,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 import { useCompanySettings } from '@/components/common/useCompanySettings';
@@ -239,6 +240,7 @@ const navigationGroups: NavGroupDef[] = [
     items: [
       { name: 'User Management', href: '/settings/users', icon: UserCheck, amharic: 'የተጠቃሚዎች መለያ' },
       { name: 'Roles & Access Control', href: '/settings/roles', icon: Shield, badge: 'RBAC', amharic: 'ሚናዎችና ፈቃዶች' },
+      { name: 'Workflow & Approvals Config', href: '/settings/workflows', icon: GitMerge, badge: 'Engine', amharic: 'የፍቃድ ሂደት መቆጣጠሪያ' },
       { name: 'Tax Rates & Policies', href: '/settings/taxes', icon: Scale, amharic: 'የግብር ተመኖች' },
       { name: 'Audit & Supervision', href: '/audit', icon: ShieldAlert, amharic: 'የኦዲት ክትትል' },
       { name: 'System Settings', href: '/settings', icon: Settings, amharic: 'የሲስተም ቅንብሮች' },

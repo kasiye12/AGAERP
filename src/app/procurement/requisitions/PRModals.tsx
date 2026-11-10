@@ -452,8 +452,12 @@ export function ApprovePRModal({ prId, prNumber, onClose }: ApprovePRModalProps)
 
   async function handleApprove() {
     setLoading(true);
-    await approvePurchaseRequisition(prId!, remarks);
+    const res = await approvePurchaseRequisition(prId!, remarks);
     setLoading(false);
+    if (!res?.success) {
+      alert(res?.message || "Failed to approve requisition per workflow rules.");
+      return;
+    }
     onClose();
   }
 
@@ -461,8 +465,12 @@ export function ApprovePRModal({ prId, prNumber, onClose }: ApprovePRModalProps)
     const reason = prompt("Please provide reason for rejection:");
     if (!reason) return;
     setLoading(true);
-    await rejectPurchaseRequisition(prId!, reason);
+    const res = await rejectPurchaseRequisition(prId!, reason);
     setLoading(false);
+    if (!res?.success) {
+      alert(res?.message || "Failed to reject requisition.");
+      return;
+    }
     onClose();
   }
 

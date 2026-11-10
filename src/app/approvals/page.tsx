@@ -12,22 +12,22 @@ import {
   ShoppingCart,
   Calendar,
   Wrench,
-  AlertTriangle,
-  Building,
   DollarSign,
   ShieldCheck,
   BadgeCheck,
   Inbox,
-  Send,
   GitMerge,
   ArrowRight,
-  UserCheck,
-  CheckCircle2,
   Activity,
   Laptop,
+  Receipt,
+  ClipboardCheck,
+  ArrowRightLeft,
+  Lock,
 } from "lucide-react";
 import { ApprovalButtons, BatchApproveButton } from "./ApprovalButtons";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { formatAssigneeLabel, normalizeEntityType } from "@/lib/workflowCatalog";
 
 export const dynamic = "force-dynamic";
 
@@ -39,17 +39,7 @@ export default async function ApprovalsPage({
   const resolvedParams = await searchParams;
   const type = resolvedParams.type || "PAYMENT";
 
-  // Mapping from category tab to canonical workflow code
-  const workflowCodeMap: Record<string, string> = {
-    PAYMENT: "subcontractor-ipc",
-    CLAIM: "medical-claim",
-    MATERIAL: "material-requisition",
-    PO: "purchase-order",
-    LEAVE: "staff-leave",
-    JOB_CARD: "equipment-maintenance",
-    LOAN: "WF_EMPLOYEE_LOAN",
-    ICT: "WF_ICT_OPERATIONS",
-  };
+  const norm = normalizeEntityType(type);
 
   const session = await getServerSession(authOptions);
   const userId = (session?.user as any)?.id;
@@ -62,13 +52,29 @@ export default async function ApprovalsPage({
       ? { status: "PENDING", subContractor: { projectId: { in: accessibleProjectIds } } }
       : { status: "PENDING" };
 
+  const voucherWhere =
+    accessibleProjectIds !== null
+      ? {
+          status: { in: ["DRAFT", "AUDITED"] },
+          OR: [{ projectId: { in: accessibleProjectIds } }, { projectId: null }],
+        }
+      : { status: { in: ["DRAFT", "AUDITED"] } };
+
   const materialWhere =
     accessibleProjectIds !== null
       ? {
-          status: { in: ["PENDING_PM", "PENDING_FINANCE"] },
+          status: { in: ["PENDING_PM", "PENDING_FINANCE", "PENDING"] },
           projectId: { in: accessibleProjectIds },
         }
-      : { status: { in: ["PENDING_PM", "PENDING_FINANCE"] } };
+      : { status: { in: ["PENDING_PM", "PENDING_FINANCE", "PENDING"] } };
+
+  const prWhere =
+    accessibleProjectIds !== null
+      ? {
+          status: "PENDING_APPROVAL",
+          OR: [{ projectId: { in: accessibleProjectIds } }, { projectId: null }],
+        }
+      : { status: "PENDING_APPROVAL" };
 
   const poWhere =
     accessibleProjectIds !== null
@@ -82,10 +88,7 @@ export default async function ApprovalsPage({
     accessibleProjectIds !== null
       ? {
           status: { in: ["PENDING" as any, "REVIEWED" as any] },
-          OR: [
-            { projectId: { in: accessibleProjectIds } },
-            { projectId: null },
-          ],
+          OR: [{ projectId: { in: accessibleProjectIds } }, { projectId: null }],
         }
       : { status: { in: ["PENDING" as any, "REVIEWED" as any] } };
 
@@ -93,19 +96,18 @@ export default async function ApprovalsPage({
     accessibleProjectIds !== null
       ? {
           status: { in: ["NEW", "ASSIGNED", "IN_PROGRESS", "PENDING"] },
-          OR: [
-            { projectId: { in: accessibleProjectIds } },
-            { projectId: null },
-          ],
+          OR: [{ projectId: { in: accessibleProjectIds } }, { projectId: null }],
         }
       : { status: { in: ["NEW", "ASSIGNED", "IN_PROGRESS", "PENDING"] } };
 
-  // Fetch all pending counts, active workflow definition, and recent audit decisions in parallel
   const [
     certCount,
+    voucherCount,
     claimCount,
     materialCount,
+    prCount,
     poCount,
+    paCount,
     leaveCount,
     jobCount,
     loanCount,
@@ -114,33 +116,44 @@ export default async function ApprovalsPage({
     recentApprovalActions,
   ] = await Promise.all([
     prisma.paymentCertificate.count({ where: certWhere }),
+    prisma.paymentVoucher.count({ where: voucherWhere }),
     prisma.medicalClaim.count({ where: { status: "SUBMITTED" } }),
-    prisma.materialRequest.count({
-      where: materialWhere,
-    }),
-    prisma.purchaseOrder.count({
-      where: poWhere,
-    }),
+    prisma.materialRequest.count({ where: materialWhere }),
+    prisma.purchaseRequisition.count({ where: prWhere }),
+    prisma.purchaseOrder.count({ where: poWhere }),
+    prisma.personnelAction.count({ where: { status: "PENDING" } }),
     prisma.leaveRequest.count({ where: { status: "PENDING" } }),
-    prisma.jobCard.count({ where: { status: "OPEN" } }),
+    prisma.jobCard.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
     prisma.employeeLoan.count({ where: loanWhere }),
     prisma.ictTicket.count({ where: ictWhere }),
-    prisma.approvalWorkflowDefinition.findUnique({
-      where: { code: workflowCodeMap[type] || "subcontractor-ipc" },
+    prisma.approvalWorkflowDefinition.findFirst({
+      where: {
+        OR: [{ code: norm.defaultCode }, { entityType: norm.entityType }],
+      },
       include: {
         steps: {
-          orderBy: { stepNumber: "asc" },
+          orderBy: [{ stageOrder: "asc" }, { stepNumber: "asc" }],
         },
       },
     }),
     prisma.approvalActionLog.findMany({
       orderBy: { createdAt: "desc" },
-      take: 8,
+      take: 10,
     }),
   ]);
 
   const totalPending =
-    certCount + claimCount + materialCount + poCount + leaveCount + jobCount + loanCount + ictCount;
+    certCount +
+    voucherCount +
+    claimCount +
+    materialCount +
+    prCount +
+    poCount +
+    paCount +
+    leaveCount +
+    jobCount +
+    loanCount +
+    ictCount;
 
   let data: any[] = [];
   let currentCount = 0;
@@ -149,12 +162,15 @@ export default async function ApprovalsPage({
     currentCount = certCount;
     data = await prisma.paymentCertificate.findMany({
       where: certWhere,
-      include: {
-        subContractor: {
-          include: { project: true },
-        },
-      },
+      include: { subContractor: { include: { project: true } } },
       orderBy: { certificateNo: "asc" },
+    });
+  } else if (type === "PAYMENT_VOUCHER") {
+    currentCount = voucherCount;
+    data = await prisma.paymentVoucher.findMany({
+      where: voucherWhere,
+      include: { project: true, supplier: true },
+      orderBy: { voucherDate: "desc" },
     });
   } else if (type === "CLAIM") {
     currentCount = claimCount;
@@ -174,12 +190,26 @@ export default async function ApprovalsPage({
       },
       orderBy: { requestDate: "desc" },
     });
+  } else if (type === "PURCHASE_REQ") {
+    currentCount = prCount;
+    data = await prisma.purchaseRequisition.findMany({
+      where: prWhere,
+      include: { project: true, requestedBy: true, items: true },
+      orderBy: { requisitionDate: "desc" },
+    });
   } else if (type === "PO") {
     currentCount = poCount;
     data = await prisma.purchaseOrder.findMany({
       where: poWhere,
       include: { supplier: true, project: true },
       orderBy: { orderDate: "desc" },
+    });
+  } else if (type === "PERSONNEL_ACTION") {
+    currentCount = paCount;
+    data = await prisma.personnelAction.findMany({
+      where: { status: "PENDING" },
+      include: { employee: { include: { project: true } } },
+      orderBy: { createdAt: "desc" },
     });
   } else if (type === "LEAVE") {
     currentCount = leaveCount;
@@ -191,7 +221,7 @@ export default async function ApprovalsPage({
   } else if (type === "JOB_CARD") {
     currentCount = jobCount;
     data = await prisma.jobCard.findMany({
-      where: { status: "OPEN" },
+      where: { status: { in: ["OPEN", "IN_PROGRESS"] } },
       include: { equipment: true, vehicle: true },
       orderBy: { issueDate: "desc" },
     });
@@ -199,44 +229,103 @@ export default async function ApprovalsPage({
     currentCount = loanCount;
     data = await prisma.employeeLoan.findMany({
       where: loanWhere,
-      include: {
-        employee: true,
-        project: true,
-      },
+      include: { employee: true, project: true },
       orderBy: { requestedAt: "desc" },
     });
   } else if (type === "ICT") {
     currentCount = ictCount;
     data = await prisma.ictTicket.findMany({
       where: ictWhere,
-      include: {
-        asset: true,
-        project: true,
-        requester: true,
-      },
+      include: { asset: true, project: true, requester: true },
       orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
     });
   }
 
-  // Helper function to calculate required DoA level based on financial valuation
-  const getRequiredDoaLevel = (amount: number | null): { level: number; label: string; badge: string } => {
+  // Fetch pinned workflow instances for all displayed documents in batch
+  const entityIds = data.map((d) => d.id);
+  const instances =
+    entityIds.length > 0
+      ? await prisma.approvalWorkflowInstance.findMany({
+          where: {
+            entityType: norm.entityType,
+            entityId: { in: entityIds },
+          },
+          include: {
+            steps: { orderBy: [{ stageOrder: "asc" }, { stepNumber: "asc" }] },
+          },
+        })
+      : [];
+  const instanceMap = new Map(instances.map((inst) => [inst.entityId, inst]));
+
+  const getRequiredDoaLevel = (
+    amount: number | null
+  ): { level: number; label: string; badge: string } => {
     if (amount === null || isNaN(amount) || amount <= 0) {
-      return { level: 1, label: "L1: Field Operative", badge: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300" };
+      return {
+        level: 1,
+        label: "L1: Standard Clearance",
+        badge: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+      };
     }
     if (amount <= 50000) {
-      return { level: 1, label: "L1: Originator (≤ 50k ETB)", badge: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300" };
+      return {
+        level: 1,
+        label: "L1: <= 50k ETB",
+        badge: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+      };
     }
     if (amount <= 500000) {
-      return { level: 2, label: "L2: Section Reviewer (≤ 500k ETB)", badge: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" };
+      return {
+        level: 2,
+        label: "L2: <= 500k ETB",
+        badge: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+      };
     }
     if (amount <= 5000000) {
-      return { level: 3, label: "L3: Department Manager (≤ 5M ETB)", badge: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" };
+      return {
+        level: 3,
+        label: "L3: <= 5M ETB",
+        badge: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+      };
     }
     if (amount <= 12000000) {
-      return { level: 4, label: "L4: Corporate Director (≤ 12M ETB)", badge: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" };
+      return {
+        level: 4,
+        label: "L4: <= 12M ETB",
+        badge: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
+      };
     }
-    return { level: 5, label: "L5: Executive GM / Board (> 12M ETB)", badge: "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300" };
+    return {
+      level: 5,
+      label: "L5: Executive (> 12M)",
+      badge: "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
+    };
   };
+
+  const tabItems = [
+    { key: "PAYMENT", label: "Subcontract IPCs", count: certCount, icon: FileCheck2 },
+    { key: "PAYMENT_VOUCHER", label: "Payment Vouchers", count: voucherCount, icon: Receipt },
+    { key: "MATERIAL", label: "Material Requests", count: materialCount, icon: Package },
+    { key: "PURCHASE_REQ", label: "Purchase Requests (PR)", count: prCount, icon: ClipboardCheck },
+    { key: "PO", label: "Purchase Orders", count: poCount, icon: ShoppingCart },
+    { key: "PERSONNEL_ACTION", label: "Employee Transfers & HR", count: paCount, icon: ArrowRightLeft },
+    { key: "LEAVE", label: "Leave Requests", count: leaveCount, icon: Calendar },
+    { key: "CLAIM", label: "Medical & OSH Claims", count: claimCount, icon: HeartPulse },
+    { key: "JOB_CARD", label: "Machinery Job Cards", count: jobCount, icon: Wrench },
+    { key: "LOAN", label: "Employee Loans", count: loanCount, icon: DollarSign },
+    { key: "ICT", label: "ICT Requests", count: ictCount, icon: Laptop },
+  ];
+
+  // Group active workflow steps by stage for header strip
+  const wfStageEntries = activeWorkflow
+    ? Array.from(
+        activeWorkflow.steps.reduce((acc, s) => {
+          if (!acc.has(s.stageOrder)) acc.set(s.stageOrder, []);
+          acc.get(s.stageOrder)!.push(s);
+          return acc;
+        }, new Map<number, typeof activeWorkflow.steps>())
+      ).sort((a, b) => a[0] - b[0])
+    : [];
 
   return (
     <div className="space-y-6">
@@ -246,24 +335,26 @@ export default async function ApprovalsPage({
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
-              DoA • Delegation of Authority Approval Engine
+              Dynamic Workflow &amp; Approval Engine
             </span>
-            <span className="text-xs text-gray-400 font-mono">FIDIC &amp; Ethiopian Procurement Standard</span>
+            <span className="text-xs text-gray-400 font-mono">
+              Sequential, Parallel, Conditional &amp; Version-Locked
+            </span>
           </div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white mt-1.5 tracking-tight">
             Executive Approvals Command Center
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 max-w-3xl">
-            Multi-tier sequential approval pipelines, Delegation of Authority (DoA) financial ceilings, revision callbacks, and immutable sign-off audit logging.
+            Centralized multi-stage approvals powered dynamically by Workflow Configuration (sequential/parallel stages, role/user/department/PM assignment, conditional thresholds, and version snapshots).
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
           <Link
-            href="/settings/roles"
-            className="px-3 py-2 text-xs font-bold rounded-xl border border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300 transition flex items-center gap-1.5"
+            href="/settings/workflows"
+            className="px-3.5 py-2 text-xs font-bold rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 transition flex items-center gap-1.5"
           >
-            <GitMerge className="w-3.5 h-3.5 text-blue-600" />
-            Manage Workflows &amp; DoA
+            <GitMerge className="w-3.5 h-3.5" />
+            Configure Workflows
           </Link>
           <BatchApproveButton type={type} count={currentCount} />
         </div>
@@ -273,7 +364,9 @@ export default async function ApprovalsPage({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Total Pending Inbox</span>
+            <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+              Total Pending Inbox
+            </span>
             <Inbox className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
           </div>
           <div className="mt-2 text-2xl font-black text-gray-900 dark:text-white">
@@ -281,89 +374,112 @@ export default async function ApprovalsPage({
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
             <span>Awaiting Authorization</span>
-            <span className="text-indigo-600 dark:text-indigo-400 font-bold">8 Workflows</span>
+            <span className="text-indigo-600 dark:text-indigo-400 font-bold">11 Doc Types</span>
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Subcontract IPCs</span>
+            <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+              Payments &amp; Contracts
+            </span>
             <FileCheck2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {certCount} <span className="text-xs font-normal text-gray-500">Certificates</span>
+            {certCount + voucherCount}{" "}
+            <span className="text-xs font-normal text-gray-500">Pending</span>
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
-            <span>FIDIC Interim Payments</span>
-            <span className="text-emerald-600 font-bold">L2 – L5 Ceiling</span>
+            <span>IPCs: <strong>{certCount}</strong></span>
+            <span>Vouchers: <strong>{voucherCount}</strong></span>
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Procurement &amp; Store</span>
+            <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+              Supply Chain &amp; Procurement
+            </span>
             <ShoppingCart className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
           <div className="mt-2 text-2xl font-black text-blue-600 dark:text-blue-400">
-            {materialCount + poCount} <span className="text-xs font-normal text-gray-500">Orders</span>
+            {materialCount + prCount + poCount}{" "}
+            <span className="text-xs font-normal text-gray-500">Orders</span>
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
-            <span>Materials: <strong>{materialCount}</strong></span>
-            <span>POs: <strong>{poCount}</strong></span>
+            <span>MR: <strong>{materialCount}</strong></span>
+            <span>PR: <strong>{prCount}</strong></span>
+            <span>PO: <strong>{poCount}</strong></span>
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Personnel &amp; Safety</span>
-            <HeartPulse className="w-5 h-5 text-rose-500" />
+            <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+              HR &amp; Mobility Actions
+            </span>
+            <ArrowRightLeft className="w-5 h-5 text-rose-500" />
           </div>
           <div className="mt-2 text-2xl font-black text-rose-600 dark:text-rose-400">
-            {leaveCount + claimCount} <span className="text-xs font-normal text-gray-500">Requests</span>
+            {paCount + leaveCount + loanCount}{" "}
+            <span className="text-xs font-normal text-gray-500">Requests</span>
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
+            <span>Transfers: <strong>{paCount}</strong></span>
             <span>Leave: <strong>{leaveCount}</strong></span>
-            <span>OSH Claims: <strong className="text-rose-600">{claimCount}</strong></span>
+            <span>Loans: <strong>{loanCount}</strong></span>
           </div>
         </div>
       </div>
 
-      {/* Active Workflow Pipeline Visual Strip */}
+      {/* Active Dynamic Workflow Definition Strip */}
       {activeWorkflow && (
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900">
               <GitMerge className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-bold text-gray-900 dark:text-white">
-                  Active SOP Pipeline: {activeWorkflow.title}
+                  {activeWorkflow.title}
                 </span>
                 <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 font-bold text-gray-700 dark:text-gray-300">
-                  {activeWorkflow.code}
+                  {activeWorkflow.code} • v{activeWorkflow.currentVersion}
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    activeWorkflow.isActive
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-slate-200 text-slate-600"
+                  }`}
+                >
+                  {activeWorkflow.isActive ? "ACTIVE" : "PAUSED"}
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                {activeWorkflow.description} • Requires sequential sign-offs across {activeWorkflow.steps.length} authorization stages.
+                {activeWorkflow.description} • {wfStageEntries.length} Stage{wfStageEntries.length === 1 ? "" : "s"} ({activeWorkflow.steps.length} Approver Steps)
               </p>
             </div>
           </div>
 
-          {/* Stepper pills */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            {activeWorkflow.steps.map((step, idx) => (
-              <div key={step.id} className="flex items-center gap-1.5">
+            {wfStageEntries.map(([stNum, stList], idx) => (
+              <div key={stNum} className="flex items-center gap-1.5">
                 <div className="px-2.5 py-1 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-[11px] font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
                   <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] font-black flex items-center justify-center">
-                    {step.stepNumber}
+                    {stNum}
                   </span>
-                  <span>{step.stepName}</span>
-                  <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400">
-                    (L{step.approvalLevel})
+                  <span>
+                    {stList.map((s) => s.stepName).join(" + ")}
                   </span>
+                  {stList.length > 1 && (
+                    <span className="text-[9px] font-bold px-1 rounded bg-indigo-100 text-indigo-700">
+                      PARALLEL
+                    </span>
+                  )}
                 </div>
-                {idx < activeWorkflow.steps.length - 1 && (
+                {idx < wfStageEntries.length - 1 && (
                   <ArrowRight className="w-3.5 h-3.5 text-gray-400" />
                 )}
               </div>
@@ -375,142 +491,30 @@ export default async function ApprovalsPage({
       {/* Main Approvals Inbox Container */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-800 overflow-hidden">
         {/* Navigation Tabs */}
-        <div className="border-b border-gray-200 dark:border-slate-800 bg-gray-50/70 dark:bg-slate-800/40 px-4 flex space-x-2 sm:space-x-4 overflow-x-auto">
-          <Link
-            href="?type=PAYMENT"
-            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
-              type === "PAYMENT"
-                ? "border-emerald-600 text-emerald-600 dark:text-emerald-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-          >
-            <FileCheck2 className="w-4 h-4" />
-            Payment Certificates
-            {certCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
-                {certCount}
-              </span>
-            )}
-          </Link>
-
-          <Link
-            href="?type=CLAIM"
-            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
-              type === "CLAIM"
-                ? "border-rose-600 text-rose-600 dark:text-rose-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-          >
-            <HeartPulse className="w-4 h-4" />
-            Medical &amp; OSH Claims
-            {claimCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400">
-                {claimCount}
-              </span>
-            )}
-          </Link>
-
-          <Link
-            href="?type=MATERIAL"
-            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
-              type === "MATERIAL"
-                ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-          >
-            <Package className="w-4 h-4" />
-            Material Requests
-            {materialCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400">
-                {materialCount}
-              </span>
-            )}
-          </Link>
-
-          <Link
-            href="?type=PO"
-            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
-              type === "PO"
-                ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-          >
-            <ShoppingCart className="w-4 h-4" />
-            Purchase Orders
-            {poCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-400">
-                {poCount}
-              </span>
-            )}
-          </Link>
-
-          <Link
-            href="?type=LEAVE"
-            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
-              type === "LEAVE"
-                ? "border-amber-600 text-amber-600 dark:text-amber-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-          >
-            <Calendar className="w-4 h-4" />
-            Leave Requests
-            {leaveCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400">
-                {leaveCount}
-              </span>
-            )}
-          </Link>
-
-          <Link
-            href="?type=JOB_CARD"
-            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
-              type === "JOB_CARD"
-                ? "border-teal-600 text-teal-600 dark:text-teal-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-          >
-            <Wrench className="w-4 h-4" />
-            Machinery Job Cards
-            {jobCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-400">
-                {jobCount}
-              </span>
-            )}
-          </Link>
-
-          <Link
-            href="?type=LOAN"
-            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
-              type === "LOAN"
-                ? "border-emerald-600 text-emerald-600 dark:text-emerald-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-          >
-            <DollarSign className="w-4 h-4" />
-            Employee Loans & Advances
-            {loanCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
-                {loanCount}
-              </span>
-            )}
-          </Link>
-
-          <Link
-            href="?type=ICT"
-            className={`py-4 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-2 transition ${
-              type === "ICT"
-                ? "border-sky-600 text-sky-600 dark:text-sky-400"
-                : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-          >
-            <Laptop className="w-4 h-4" />
-            ICT Support &amp; Maintenance
-            {ictCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-400">
-                {ictCount}
-              </span>
-            )}
-          </Link>
+        <div className="border-b border-gray-200 dark:border-slate-800 bg-gray-50/70 dark:bg-slate-800/40 px-4 flex space-x-2 overflow-x-auto">
+          {tabItems.map((tab) => {
+            const Icon = tab.icon;
+            const active = type === tab.key;
+            return (
+              <Link
+                key={tab.key}
+                href={`?type=${tab.key}`}
+                className={`py-3.5 px-3 border-b-2 font-semibold text-xs whitespace-nowrap flex items-center gap-1.5 transition ${
+                  active
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+                {tab.count > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
+                    {tab.count}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </div>
 
         {/* Content Table */}
@@ -518,21 +522,20 @@ export default async function ApprovalsPage({
           <table className="min-w-full text-xs text-left">
             <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
               <tr>
-                <th className="py-3 px-4">Reference / Voucher</th>
-                <th className="py-3 px-4">Entity / Counterparty</th>
-                <th className="py-3 px-4">Project / Department</th>
-                <th className="py-3 px-4">Filing Date</th>
-                <th className="py-3 px-4">DoA Authority Level</th>
-                <th className="py-3 px-4 text-right">Commitment / Amount</th>
-                <th className="py-3 px-4 text-right">Executive Decision</th>
+                <th className="py-3 px-4">Reference / Document</th>
+                <th className="py-3 px-4">Originator / Counterparty</th>
+                <th className="py-3 px-4">Project / Dept</th>
+                <th className="py-3 px-4">Active Workflow Stage</th>
+                <th className="py-3 px-4 text-right">Amount / Metric</th>
+                <th className="py-3 px-4 text-right">Workflow Decision</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
               {data.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400 italic">
+                  <td colSpan={6} className="py-12 text-center text-gray-500 dark:text-gray-400 italic">
                     <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                    You&apos;re all caught up! No pending authorizations in this category.
+                    No pending items in this category.
                   </td>
                 </tr>
               ) : (
@@ -553,91 +556,155 @@ export default async function ApprovalsPage({
                     details = item.description;
                     amountNum = Number(item.amount);
                     amountDisplay = `${Number(item.amount).toLocaleString()} ETB`;
+                  } else if (type === "PAYMENT_VOUCHER") {
+                    ref = item.voucherNo;
+                    entity = item.payeeName;
+                    proj = item.project?.name || "Corporate Treasury";
+                    date = formatDeterministicDate(item.voucherDate);
+                    details = `${item.category.replace("_", " ")} • ${item.status}`;
+                    amountNum = Number(item.netPayable || item.totalInvoiceAmount);
+                    amountDisplay = `${amountNum.toLocaleString()} ETB`;
                   } else if (type === "CLAIM") {
                     ref = item.claimNumber;
-                    entity = `${item.employee.firstName} ${item.employee.lastName} (${item.employee.employeeCode})`;
-                    proj = `${item.facility.name} • ${item.claimType.replace("_", " ")}`;
+                    entity = `${item.employee.firstName} ${item.employee.lastName}`;
+                    proj = item.facility?.name || item.employee.department;
                     date = formatDeterministicDate(item.filingDate);
                     details = item.description;
                     amountNum = Number(item.amountClaimed);
-                    amountDisplay = `${Number(item.amountClaimed).toLocaleString()} ETB`;
+                    amountDisplay = `${amountNum.toLocaleString()} ETB`;
                   } else if (type === "MATERIAL") {
                     ref = item.requestNo;
                     entity = `${item.requestor.firstName} ${item.requestor.lastName}`;
                     proj = item.project?.name || "Depot Stock";
                     date = formatDeterministicDate(item.requestDate);
-                    details = `${item.items?.length || 0} Material Items`;
-                    amountDisplay = item.status;
+                    details = `${item.items?.length || 0} Items • ${item.status}`;
+                    amountDisplay = item.requestType || "GENERAL";
+                  } else if (type === "PURCHASE_REQ") {
+                    ref = item.prNumber;
+                    entity = `${item.requestedBy.firstName} ${item.requestedBy.lastName}`;
+                    proj = item.project?.name || item.department;
+                    date = formatDeterministicDate(item.requisitionDate);
+                    const total = (item.items || []).reduce(
+                      (s: number, it: any) => s + Number(it.estimatedTotalPrice || 0),
+                      0
+                    );
+                    amountNum = total;
+                    amountDisplay = total > 0 ? `${total.toLocaleString()} ETB` : item.urgency;
+                    details = `${item.items?.length || 0} Lines • ${item.urgency}`;
                   } else if (type === "PO") {
                     ref = item.poNumber;
                     entity = item.supplier?.name || "Supplier";
                     proj = item.project?.name || "General Stock";
                     date = formatDeterministicDate(item.orderDate);
-                    details = "Material Purchase Order";
                     amountNum = Number(item.totalAmount);
-                    amountDisplay = `${Number(item.totalAmount).toLocaleString()} ETB`;
+                    amountDisplay = `${amountNum.toLocaleString()} ETB`;
+                  } else if (type === "PERSONNEL_ACTION") {
+                    ref = item.actionNumber;
+                    entity = `${item.employee.firstName} ${item.employee.lastName}`;
+                    proj = item.toProjectName || item.employee.department;
+                    date = formatDeterministicDate(item.effectiveDate);
+                    details = `${item.actionType.replace("_", " ")} • ${item.title}`;
+                    amountNum = Number(item.transferAllowance || item.newSalary || 0);
+                    amountDisplay = amountNum > 0 ? `${amountNum.toLocaleString()} ETB` : item.actionType;
                   } else if (type === "LEAVE") {
-                    ref = `LV-${item.id.slice(-6)}`;
+                    ref = item.certificateNo || `LV-${item.id.slice(-6)}`;
                     entity = `${item.employee.firstName} ${item.employee.lastName}`;
                     proj = item.employee.department || "Corporate";
-                    date = `${formatDeterministicDate(item.startDate)} - ${formatDeterministicDate(item.endDate)}`;
-                    details = `${item.days} Days • ${item.leaveType}`;
-                    amountDisplay = `${item.days} Workdays`;
+                    const days =
+                      Math.ceil(
+                        (new Date(item.endDate).getTime() - new Date(item.startDate).getTime()) /
+                          86400000
+                      ) + 1;
+                    date = formatDeterministicDate(item.startDate);
+                    details = `${days} Days • ${item.leaveType}`;
+                    amountDisplay = `${days} Days`;
                   } else if (type === "JOB_CARD") {
                     ref = item.jobNumber;
-                    entity = item.equipment?.name || "Machinery";
-                    proj = item.maintenanceType;
-                    date = formatDeterministicDate(item.openedDate);
+                    entity = item.equipment?.name || item.vehicle?.plateNumber || "Machinery";
+                    proj = item.maintenanceType || "Workshop";
+                    date = formatDeterministicDate(item.issueDate);
                     details = item.description;
-                    amountDisplay = "Maintenance Order";
+                    amountDisplay = "Job Card";
                   } else if (type === "LOAN") {
                     ref = item.loanNo;
-                    entity = item.employee?.nameAmharic || `${item.employee?.firstName} ${item.employee?.lastName} (${item.employee?.employeeCode})`;
+                    entity = `${item.employee?.firstName} ${item.employee?.lastName}`;
                     proj = item.project?.name || item.employee?.department || "Corporate";
                     date = formatDeterministicDate(item.requestedAt);
-                    details = `${item.loanType.replace("_", " ")} • ${item.purpose} • ${item.status === "PENDING" ? "Awaiting HR Review" : "Awaiting Management Approval"}`;
                     amountNum = Number(item.principalAmount);
-                    amountDisplay = `${Number(item.principalAmount).toLocaleString()} ETB`;
+                    amountDisplay = `${amountNum.toLocaleString()} ETB`;
                   } else if (type === "ICT") {
                     ref = item.ticketNumber;
-                    entity = item.requesterName || (item.requester ? `${item.requester.name}` : "ICT Requester");
-                    proj = item.project?.name || item.location || item.department || "Head Office";
+                    entity = item.requester?.firstName
+                      ? `${item.requester.firstName} ${item.requester.lastName}`
+                      : item.requesterName || "ICT Requester";
+                    proj = item.project?.name || "IT Operations";
                     date = formatDeterministicDate(item.createdAt);
-                    details = `${item.category.replace("_", " ")} • ${item.title} • Priority: ${item.priority} (${item.status})`;
+                    details = `${item.category} • ${item.title}`;
                     amountDisplay = item.priority;
                   }
 
                   const doaInfo = getRequiredDoaLevel(amountNum);
+                  const inst = instanceMap.get(item.id);
+                  const pendingSteps = inst
+                    ? inst.steps.filter((s) => s.status === "PENDING")
+                    : [];
+                  const firstPending = pendingSteps[0];
 
                   return (
                     <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-gray-900 dark:text-white font-mono text-sm">
-                          {ref}
+                        <div className="font-bold text-gray-900 dark:text-white font-mono text-sm flex items-center gap-1.5">
+                          <span>{ref}</span>
+                          {inst && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 font-bold flex items-center gap-0.5">
+                              <Lock className="w-2.5 h-2.5" /> v{inst.workflowVersion}
+                            </span>
+                          )}
                         </div>
-                        {details && (
-                          <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">
-                            {details}
-                          </div>
-                        )}
+                        <div className="text-[11px] text-gray-500 mt-0.5 line-clamp-1">
+                          {details || date}
+                        </div>
                       </td>
 
-                      <td className="py-3 px-4">
-                        <div className="font-medium text-gray-900 dark:text-white">{entity}</div>
+                      <td className="py-3 px-4 font-medium text-gray-900 dark:text-white">
+                        {entity}
                       </td>
 
                       <td className="py-3 px-4 text-gray-600 dark:text-gray-300">
                         <div className="line-clamp-1">{proj}</div>
+                        <div className="text-[10px] text-gray-400">{date}</div>
                       </td>
 
-                      <td className="py-3 px-4 text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                        {date}
-                      </td>
-
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${doaInfo.badge}`}>
-                          Level {doaInfo.level}
-                        </span>
+                      <td className="py-3 px-4">
+                        {inst && firstPending ? (
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[10px] font-bold">
+                                Stage {inst.currentStage}
+                              </span>
+                              {pendingSteps.length > 1 && (
+                                <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-bold">
+                                  {pendingSteps.length} Parallel
+                                </span>
+                              )}
+                              {firstPending.isOptional && (
+                                <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[9px] font-bold">
+                                  Optional
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">
+                              {firstPending.stepName}
+                            </div>
+                            <div className="text-[10px] font-mono text-gray-400">
+                              {formatAssigneeLabel(firstPending)}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${doaInfo.badge}`}>
+                            {activeWorkflow?.steps[0]?.stepName || doaInfo.label}
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -653,7 +720,9 @@ export default async function ApprovalsPage({
                             id={item.id}
                             entityTitle={ref}
                             amount={amountNum}
-                            requiredTier={doaInfo.level}
+                            requiredTier={firstPending?.approvalLevel || doaInfo.level}
+                            hasOptionalPending={pendingSteps.some((s) => s.isOptional)}
+                            pendingStepId={firstPending?.id}
                           />
                         </div>
                       </td>
@@ -678,7 +747,7 @@ export default async function ApprovalsPage({
                 Recent Executive Sign-Off &amp; Review Audit Stream
               </h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                Immutable chronological log of approval sign-offs, revision callbacks, rejections, and proxy delegations.
+                Complete audit history across submitted, approved, rejected, returned, cancelled, skipped, and delegated transitions.
               </p>
             </div>
           </div>
@@ -692,29 +761,39 @@ export default async function ApprovalsPage({
         ) : (
           <div className="divide-y divide-gray-100 dark:divide-slate-800">
             {recentApprovalActions.map((log) => (
-              <div key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2.5">
+              <div
+                key={log.id}
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+              >
+                <div className="flex items-center gap-2.5 flex-wrap">
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
                       log.action === "APPROVED"
                         ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                        : log.action === "REVISION_REQUESTED"
+                        : log.action === "RETURNED" || log.action === "REVISION_REQUESTED"
                         ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                        : log.action === "REJECTED"
+                        : log.action === "REJECTED" || log.action === "CANCELLED"
                         ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                        : log.action === "DELEGATED"
-                        ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
-                        : "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                        : log.action === "SUBMITTED"
+                        ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                        : "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
                     }`}
                   >
                     {log.action.replace("_", " ")}
                   </span>
+                  {log.stepName && (
+                    <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                      [{log.stepName}]
+                    </span>
+                  )}
                   <div>
                     <span className="font-bold text-gray-900 dark:text-white">
                       {log.entityTitle || log.entityId}
                     </span>
                     <span className="text-[11px] text-gray-500 dark:text-gray-400 ml-2">
-                      by <strong className="text-gray-700 dark:text-gray-300">{log.actorName}</strong> ({log.actorRole} • L{log.approvalLevel})
+                      by <strong className="text-gray-700 dark:text-gray-300">{log.actorName}</strong> (
+                      {log.actorRole}
+                      {log.workflowVersion ? ` • v${log.workflowVersion}` : ""})
                     </span>
                   </div>
                 </div>
@@ -735,47 +814,38 @@ export default async function ApprovalsPage({
         )}
       </div>
 
-      {/* Statutory Guidelines & Delegation of Authority (DoA) Matrix */}
+      {/* DoA Reference Cards */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
         <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 dark:text-white mb-4 flex items-center gap-2">
           <BadgeCheck className="w-4 h-4 text-blue-600" />
-          Delegation of Authority (DoA) &amp; Financial Governance Matrix
+          Dynamic Workflow Governance Summary
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-gray-600 dark:text-gray-300">
           <div className="p-4 rounded-xl bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800 space-y-2">
             <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-blue-600" /> Level 1 &amp; 2: Field &amp; Section Engineers
+              <ShieldCheck className="w-4 h-4 text-blue-600" /> Configurable Sequential &amp; Parallel Stages
             </div>
             <p className="text-[11px] leading-relaxed">
-              Authorized to endorse material store issue vouchers (Model 19), site daily diary inputs, machinery work orders, and emergency repairs up to <strong>500,000 ETB</strong> per transaction.
+              Every approval path is dynamically configured in System Workflow Settings—supporting linear sequences and concurrent parallel sign-offs (All or Any quorum).
             </p>
-            <div className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
-              Authority Threshold: &le; 500,000 ETB
-            </div>
           </div>
 
           <div className="p-4 rounded-xl bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800 space-y-2">
             <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-              <FileCheck2 className="w-4 h-4 text-emerald-600" /> Level 3 &amp; 4: Department Managers &amp; Directors
+              <FileCheck2 className="w-4 h-4 text-emerald-600" /> Conditional &amp; Optional Rules
             </div>
             <p className="text-[11px] leading-relaxed">
-              Authorized to approve commercial Purchase Orders, Subcontract Interim Payment Certificates (IPCs), and fleet capital repairs up to <strong>5,000,000 ETB</strong> (Managers) and <strong>12,000,000 ETB</strong> (Directors).
+              Approval steps evaluate transaction amounts, projects, departments, and document categories dynamically at submission without hardcoding rules in modules.
             </p>
-            <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-              Authority Threshold: &le; 12,000,000 ETB
-            </div>
           </div>
 
           <div className="p-4 rounded-xl bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800 space-y-2">
             <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-              <DollarSign className="w-4 h-4 text-indigo-600" /> Level 5: Managing Director &amp; Board
+              <Lock className="w-4 h-4 text-indigo-600" /> Immutable Version Control
             </div>
             <p className="text-[11px] leading-relaxed">
-              Statutory final approval for contract tenders, foreign exchange Letters of Credit (LC), banking commitments, and major capital disbursements <strong>exceeding 12,000,000 ETB</strong>.
+              Documents remain pinned to the exact workflow version active when submitted while future transactions immediately adopt newly published versions.
             </p>
-            <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
-              Authority Threshold: Unlimited Board Authority
-            </div>
           </div>
         </div>
       </div>

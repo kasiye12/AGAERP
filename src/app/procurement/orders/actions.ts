@@ -10,6 +10,7 @@ import {
   UpdatePurchaseOrderSchema,
   UpdatePOStatusSchema,
 } from "@/lib/validation";
+import { startWorkflowForEntity, executeWorkflowAction } from "@/lib/workflowEngine";
 
 export async function createPurchaseOrder(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
@@ -159,10 +160,22 @@ export async function createPurchaseOrder(formData: FormData): Promise<{ success
       },
     });
 
+    await startWorkflowForEntity({
+      entityType: "PurchaseOrder",
+      entityId: po.id,
+      entityRef: poNumber,
+      entityTitle: `${poNumber} - ${supplier?.name || "Supplier"}`,
+      amount: totalAmount,
+      projectId: projectId || null,
+      department: "Procurement",
+      documentCategory: "MATERIAL",
+    });
+
     revalidatePath("/procurement/orders");
     revalidatePath("/procurement");
     revalidatePath("/procurement/quotations");
     revalidatePath("/materials/inventory");
+    revalidatePath("/approvals");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to create purchase order." };
@@ -182,9 +195,27 @@ export async function updatePOStatus(formData: FormData): Promise<{ success: boo
     }
     const { poId, status } = validation.data;
 
-    const po = await prisma.purchaseOrder.update({
+    let finalStatus: string = status;
+    if (status === "APPROVED" || status === "CANCELLED") {
+      const wfRes = await executeWorkflowAction({
+        entityType: "PurchaseOrder",
+        entityId: poId,
+        action: status === "CANCELLED" ? "CANCEL" : "APPROVE",
+        comments: `PO status action (${status})`,
+      });
+      if (!wfRes.success) {
+        return { success: false, message: wfRes.message || "Workflow authorization failed." };
+      }
+      finalStatus = wfRes.instanceStatus === "APPROVED" ? "APPROVED" : wfRes.instanceStatus || status;
+    } else {
+      await prisma.purchaseOrder.update({
+        where: { id: poId },
+        data: { status },
+      });
+    }
+
+    const po = await prisma.purchaseOrder.findUniqueOrThrow({
       where: { id: poId },
-      data: { status },
       include: { supplier: true },
     });
 
@@ -196,7 +227,8 @@ export async function updatePOStatus(formData: FormData): Promise<{ success: boo
         changes: {
           poNumber: po.poNumber,
           supplier: po.supplier.name,
-          newStatus: status,
+          newStatus: po.status,
+          requestedStatus: finalStatus,
           updatedAt: new Date().toISOString(),
         },
       },
@@ -204,6 +236,7 @@ export async function updatePOStatus(formData: FormData): Promise<{ success: boo
 
     revalidatePath("/procurement/orders");
     revalidatePath("/procurement");
+    revalidatePath("/approvals");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to update purchase order status." };

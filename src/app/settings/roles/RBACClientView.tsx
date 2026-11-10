@@ -2198,6 +2198,13 @@ export default function RBACClientView({
                   Standard Operating Procedures (SOP) with role assignments, SLA response windows, and step thresholds.
                 </p>
               </div>
+              <a
+                href="/settings/workflows"
+                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
+              >
+                <GitMerge className="w-3.5 h-3.5" />
+                Open Dynamic Workflow Studio (Add / Remove / Parallel / Conditions)
+              </a>
             </div>
 
             <div className="grid grid-cols-1 gap-4">

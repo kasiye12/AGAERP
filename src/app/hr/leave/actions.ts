@@ -21,6 +21,7 @@ import {
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
+import { startWorkflowForEntity, executeWorkflowAction } from "@/lib/workflowEngine";
 
 function safeRevalidate(path: string) {
   try {
@@ -175,6 +176,17 @@ export async function submitLeaveRequest(
       },
     });
 
+    await startWorkflowForEntity({
+      entityType: "LeaveRequest",
+      entityId: leave.id,
+      entityRef: certificateNo,
+      entityTitle: `${employee.firstName} ${employee.lastName} - ${leaveType}`,
+      projectId: employee.projectId,
+      department: employee.department,
+      documentCategory: leaveType,
+      submittedByName: `${employee.firstName} ${employee.lastName}`,
+    });
+
     safeRevalidate("/hr/leave");
     safeRevalidate("/hr");
     safeRevalidate(`/hr/employee/${employeeId}`);
@@ -231,22 +243,35 @@ export async function reviewLeaveRequest(
       }
     }
 
-    await prisma.leaveRequest.update({
-      where: { id },
-      data: {
-        status,
-        reviewedBy: reviewerName,
-        reviewedAt: new Date(),
-        remarks: remarks || null,
-      },
+    const wfAction =
+      status === "APPROVED"
+        ? "APPROVE"
+        : status === "REJECTED"
+        ? "REJECT"
+        : status === "REVISION_REQUESTED"
+        ? "RETURN"
+        : status === "CANCELLED"
+        ? "CANCEL"
+        : "APPROVE";
+
+    const wfRes = await executeWorkflowAction({
+      entityType: "LeaveRequest",
+      entityId: id,
+      action: wfAction,
+      comments: remarks || `Leave review (${status}) by ${reviewerName}`,
     });
 
-    // If approved and current date is within the leave range, update employee status to ON_LEAVE
-    const now = new Date();
-    if (status === "APPROVED" && now >= leave.startDate && now <= leave.endDate) {
-      await prisma.employee.update({
-        where: { id: leave.employeeId },
-        data: { status: "ON_LEAVE" },
+    if (!wfRes.success) {
+      return { success: false, message: wfRes.message || "Workflow review authorization failed." };
+    }
+
+    if (remarks || reviewerName) {
+      await prisma.leaveRequest.update({
+        where: { id },
+        data: {
+          ...(reviewerName ? { reviewedBy: reviewerName } : {}),
+          ...(remarks ? { remarks } : {}),
+        },
       });
     }
 
@@ -258,7 +283,7 @@ export async function reviewLeaveRequest(
         changes: {
           certificateNo: leave.certificateNo,
           employee: `${leave.employee.firstName} ${leave.employee.lastName}`,
-          status,
+          status: wfRes.completed ? status : "IN_PROGRESS",
           reviewedBy: reviewerName,
           remarks: remarks || null,
         },
@@ -268,6 +293,7 @@ export async function reviewLeaveRequest(
     safeRevalidate("/hr/leave");
     safeRevalidate("/hr");
     safeRevalidate(`/hr/employee/${leave.employeeId}`);
+    safeRevalidate("/approvals");
     safeRevalidate("/approvals");
 
     return {

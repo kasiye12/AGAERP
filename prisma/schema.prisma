@@ -94,38 +94,145 @@ model Permission {
 // ==========================================
 
 model ApprovalWorkflowDefinition {
-  id          String   @id @default(uuid())
-  code        String   @unique // e.g. WF_PAYMENT_CERT, WF_MATERIAL_REQ, WF_PURCHASE_ORDER
-  module      String   // CONTRACTS, PROCUREMENT, WAREHOUSE, HR, EQUIPMENT, FINANCE
-  title       String   // e.g. Subcontractor Interim Payment Certificate (IPC) Approval Workflow
-  description String?  @db.Text
-  entityType  String   // PaymentCertificate, MaterialRequest, PurchaseOrder, LeaveRequest, JobCard, MedicalClaim
-  isActive    Boolean  @default(true)
-  slaHours    Int      @default(48) // Service Level Agreement in hours
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  steps       ApprovalWorkflowStep[]
-  delegations ApprovalDelegation[]
-}
-
-model ApprovalWorkflowStep {
   id               String   @id @default(uuid())
-  workflowId       String
-  workflow         ApprovalWorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  stepNumber       Int      // 1, 2, 3, 4, 5
-  stepName         String   // e.g. Technical Verification, Commercial Audit, Executive Sign-Off
-  requiredRoleCode String   // e.g. ROLE_PMO_MGR, ROLE_COMM_DIR, ROLE_FIN_DIR, ROLE_SYS_ADMIN
-  approvalLevel    Int      @default(1) // 1 to 5
-  minAmount        Float?   @default(0) // Applicable threshold in ETB
-  maxAmount        Float?   // Upper threshold in ETB (null = unlimited)
-  allowRevision    Boolean  @default(true)
-  allowDelegation  Boolean  @default(true)
-  isMandatory      Boolean  @default(true)
+  code             String   @unique // e.g. WF_PAYMENT_CERT, WF_MATERIAL_REQ, WF_PURCHASE_ORDER
+  module           String   // CONTRACTS, PROCUREMENT, WAREHOUSE, HR, EQUIPMENT, FINANCE, HSE, ICT
+  title            String   // e.g. Subcontractor Interim Payment Certificate (IPC) Approval Workflow
+  description      String?  @db.Text
+  entityType       String   // PaymentCertificate, MaterialRequest, PurchaseRequisition, PurchaseOrder, PaymentVoucher, PersonnelAction, LeaveRequest, JobCard, MedicalClaim, EmployeeLoan, IctTicket
+  documentCategory String?  @default("ALL") // Optional sub-category scope
+  currentVersion   Int      @default(1) // Increments on every structural/rule change
+  isActive         Boolean  @default(true)
+  slaHours         Int      @default(48) // Service Level Agreement in hours
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  steps       ApprovalWorkflowStep[]
+  versions    ApprovalWorkflowVersion[]
+  instances   ApprovalWorkflowInstance[]
+  delegations ApprovalDelegation[]
+
+  @@index([entityType, isActive])
+}
+
+model ApprovalWorkflowVersion {
+  id            String   @id @default(uuid())
+  workflowId    String
+  workflow      ApprovalWorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  changeSummary String?  @db.Text
+  createdById   String?
+  createdByName String?
+  snapshotJson  Json     // Immutable snapshot of workflow metadata, steps, assignments, and conditions
+  createdAt     DateTime @default(now())
+
+  @@unique([workflowId, versionNumber])
+}
+
+model ApprovalWorkflowStep {
+  id                    String   @id @default(uuid())
+  workflowId            String
+  workflow              ApprovalWorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  stepNumber            Int      // 1, 2, 3, 4, 5 (unique order key inside workflow)
+  stageOrder            Int      @default(1) // Steps sharing the same stageOrder execute in parallel
+  executionMode         String   @default("SEQUENTIAL") // SEQUENTIAL | PARALLEL
+  parallelQuorum        String   @default("ALL") // ALL (all approvers in stage) | ANY (first approval advances stage)
+  stepName              String   // e.g. Technical Verification, Commercial Audit, Executive Sign-Off
+
+  // Flexible Assignment (Role, Specific User, Position, Department Head, Project Manager, Management Level)
+  assigneeType          String   @default("ROLE") // ROLE | USER | POSITION | DEPARTMENT_HEAD | PROJECT_MANAGER | MANAGEMENT_LEVEL
+  requiredRoleCode      String   @default("ROLE_PMO_MGR") // Canonical role code
+  assigneeUserId        String?  // Assigned specific user ID (when assigneeType = USER)
+  assigneeUserName      String?  // Cached display name
+  assigneePosition      String?  // Job title / position (when assigneeType = POSITION)
+  responsibleDepartment String?  // Department name or code
+  managementLevel       Int?     // 1 to 5 (when assigneeType = MANAGEMENT_LEVEL)
+  approvalLevel         Int      @default(1) // 1 to 5
+  slaHours              Int      @default(24)
+
+  // Conditional & Optional Step Rules
+  isMandatory           Boolean  @default(true)
+  isOptional            Boolean  @default(false) // Can be skipped/optional depending on context or reviewer
+  conditionType         String   @default("ALWAYS") // ALWAYS | AMOUNT_RANGE | PROJECT | DEPARTMENT | CATEGORY | COMPOSITE
+  minAmount             Float?   @default(0) // Applicable threshold in ETB
+  maxAmount             Float?   // Upper threshold in ETB (null = unlimited)
+  projectIdsJson        String?  @db.Text // JSON array of project IDs (empty/null = all projects)
+  departmentsJson       String?  @db.Text // JSON array of department names (empty/null = all departments)
+  categoriesJson        String?  @db.Text // JSON array of categories/action types (empty/null = all)
+  conditionExpression   String?  @db.Text // JSON array of { field, operator, value }
+
+  allowRevision         Boolean  @default(true)
+  allowDelegation       Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
   @@unique([workflowId, stepNumber])
+}
+
+model ApprovalWorkflowInstance {
+  id               String    @id @default(uuid())
+  workflowId       String?
+  workflow         ApprovalWorkflowDefinition? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  workflowCode     String
+  workflowTitle    String
+  workflowVersion  Int       @default(1) // Version-pinned snapshot number at document submission time
+  entityType       String
+  entityId         String
+  entityRef        String?
+  entityTitle      String?
+  amount           Float?
+  projectId        String?
+  projectName      String?
+  department       String?
+  documentCategory String?
+  submittedById    String?
+  submittedByName  String?
+  submittedAt      DateTime  @default(now())
+  currentStage     Int       @default(1)
+  status           String    @default("PENDING") // PENDING | IN_PROGRESS | APPROVED | REJECTED | RETURNED | CANCELLED
+  completedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  steps ApprovalInstanceStep[]
+
+  @@unique([entityType, entityId])
+  @@index([status, entityType])
+}
+
+model ApprovalInstanceStep {
+  id                    String    @id @default(uuid())
+  instanceId            String
+  instance              ApprovalWorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  stepNumber            Int
+  stageOrder            Int       @default(1)
+  executionMode         String    @default("SEQUENTIAL") // SEQUENTIAL | PARALLEL
+  parallelQuorum        String    @default("ALL") // ALL | ANY
+  stepName              String
+  assigneeType          String    @default("ROLE")
+  requiredRoleCode      String?
+  assigneeUserId        String?
+  assigneeUserName      String?
+  assigneePosition      String?
+  responsibleDepartment String?
+  managementLevel       Int?
+  approvalLevel         Int       @default(1)
+  isOptional            Boolean   @default(false)
+  isMandatory           Boolean   @default(true)
+  allowRevision         Boolean   @default(true)
+  allowDelegation       Boolean   @default(true)
+  slaHours              Int       @default(24)
+  conditionSummary      String?
+  status                String    @default("WAITING") // WAITING | PENDING | APPROVED | REJECTED | RETURNED | CANCELLED | SKIPPED
+  actedById             String?
+  actedByName           String?
+  actedByRole           String?
+  actedAt               DateTime?
+  comments              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([instanceId, stageOrder])
 }
 
 model ApprovalDelegation {
@@ -147,11 +254,15 @@ model ApprovalDelegation {
 
 model ApprovalActionLog {
   id                 String   @id @default(uuid())
-  entityType         String   // PaymentCertificate, MaterialRequest, PurchaseOrder, LeaveRequest, JobCard, MedicalClaim
+  instanceId         String?
+  workflowVersion    Int?
+  stageOrder         Int?
+  stepName           String?
+  entityType         String   // PaymentCertificate, MaterialRequest, PurchaseRequisition, PurchaseOrder, PaymentVoucher, PersonnelAction, LeaveRequest, JobCard, MedicalClaim, EmployeeLoan, IctTicket
   entityId           String
   entityTitle        String?
   stepNumber         Int      @default(1)
-  action             String   // APPROVED, REJECTED, REVISION_REQUESTED, DELEGATED, ESCALATED
+  action             String   // SUBMITTED, APPROVED, REJECTED, RETURNED, REVISION_REQUESTED, CANCELLED, SKIPPED, DELEGATED, ESCALATED
   actorId            String?
   actorName          String?
   actorRole          String?
@@ -162,6 +273,7 @@ model ApprovalActionLog {
   createdAt          DateTime @default(now())
 
   @@index([entityType, entityId])
+  @@index([instanceId])
   @@index([createdAt])
 }
 

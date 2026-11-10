@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
 import { requireProjectTaskAccess } from "@/lib/projectAccess";
+import { startWorkflowForEntity, executeWorkflowAction } from "@/lib/workflowEngine";
 import {
   validateFormData,
   validateInput,
@@ -122,6 +123,11 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
       return createdPR;
     });
 
+    const estTotal = pr.items.reduce(
+      (sum, it) => sum + Number(it.estimatedTotalPrice || 0),
+      0
+    );
+
     await prisma.auditLog.create({
       data: {
         action: "CREATE_PURCHASE_REQUISITION",
@@ -137,9 +143,25 @@ export async function createPurchaseRequisition(formData: FormData): Promise<{ s
       },
     });
 
+    await startWorkflowForEntity({
+      entityType: "PurchaseRequisition",
+      entityId: pr.id,
+      entityRef: pr.prNumber,
+      entityTitle: `${pr.prNumber} - ${pr.purpose || pr.department}`,
+      amount: estTotal,
+      projectId: pr.projectId,
+      projectName: pr.project?.name || null,
+      department: pr.department,
+      documentCategory: pr.urgency || "NORMAL",
+      urgency: pr.urgency,
+      submittedById: requestorId,
+      submittedByName: auth.username,
+    });
+
     revalidatePath("/procurement/requisitions");
     revalidatePath("/materials/requests");
     revalidatePath("/procurement");
+    revalidatePath("/approvals");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to create purchase requisition." };
@@ -340,23 +362,34 @@ export async function approvePurchaseRequisition(id: string, remarks?: string): 
 
     const approverId = auth.userId || (await prisma.user.findFirst())?.id || null;
 
-    const pr = await prisma.purchaseRequisition.update({
-      where: { id: vResult.data.id },
-      data: {
-        status: "APPROVED",
-        approvedById: approverId,
-        approvalRemarks: vResult.data.remarks || "Approved for RFQ price quotation solicitation",
-      },
+    const wfRes = await executeWorkflowAction({
+      entityType: "PurchaseRequisition",
+      entityId: vResult.data.id,
+      action: "APPROVE",
+      comments: vResult.data.remarks || "Approved for RFQ price quotation solicitation",
     });
+    if (!wfRes.success) {
+      return { success: false, message: wfRes.message };
+    }
+
+    const pr = await prisma.purchaseRequisition.findUnique({
+      where: { id: vResult.data.id },
+    });
+    if (pr && pr.status === "APPROVED") {
+      await prisma.purchaseRequisition.update({
+        where: { id: pr.id },
+        data: { approvedById: approverId },
+      });
+    }
 
     await prisma.auditLog.create({
       data: {
         action: "APPROVE_PURCHASE_REQUISITION",
         entity: "PurchaseRequisition",
-        entityId: pr.id,
+        entityId: vResult.data.id,
         changes: {
-          prNumber: pr.prNumber,
-          newStatus: "APPROVED",
+          prNumber: pr?.prNumber,
+          newStatus: pr?.status,
           remarks: vResult.data.remarks,
         },
       },
@@ -365,7 +398,8 @@ export async function approvePurchaseRequisition(id: string, remarks?: string): 
     revalidatePath("/procurement/requisitions");
     revalidatePath("/procurement/quotations");
     revalidatePath("/procurement");
-    return { success: true };
+    revalidatePath("/approvals");
+    return { success: true, message: wfRes.message };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to approve requisition." };
   }
@@ -383,21 +417,27 @@ export async function rejectPurchaseRequisition(id: string, reason: string): Pro
       return { success: false, message: vResult.error };
     }
 
-    const pr = await prisma.purchaseRequisition.update({
+    const wfRes = await executeWorkflowAction({
+      entityType: "PurchaseRequisition",
+      entityId: vResult.data.id,
+      action: "REJECT",
+      comments: vResult.data.reason,
+    });
+    if (!wfRes.success) {
+      return { success: false, message: wfRes.message };
+    }
+
+    const pr = await prisma.purchaseRequisition.findUnique({
       where: { id: vResult.data.id },
-      data: {
-        status: "REJECTED",
-        approvalRemarks: vResult.data.reason,
-      },
     });
 
     await prisma.auditLog.create({
       data: {
         action: "REJECT_PURCHASE_REQUISITION",
         entity: "PurchaseRequisition",
-        entityId: pr.id,
+        entityId: vResult.data.id,
         changes: {
-          prNumber: pr.prNumber,
+          prNumber: pr?.prNumber,
           newStatus: "REJECTED",
           reason: vResult.data.reason,
         },
@@ -406,7 +446,8 @@ export async function rejectPurchaseRequisition(id: string, reason: string): Pro
 
     revalidatePath("/procurement/requisitions");
     revalidatePath("/procurement");
-    return { success: true };
+    revalidatePath("/approvals");
+    return { success: true, message: wfRes.message };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to reject requisition." };
   }

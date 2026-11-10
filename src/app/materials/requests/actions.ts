@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
 import { requireProjectTaskAccess } from "@/lib/projectAccess";
+import { startWorkflowForEntity, executeWorkflowAction } from "@/lib/workflowEngine";
 import {
   validateFormData,
   SubmitMaterialRequestSchema,
@@ -103,7 +104,20 @@ export async function submitMultiItemRequest(formData: FormData): Promise<{ succ
       },
     });
 
+    await startWorkflowForEntity({
+      entityType: "MaterialRequest",
+      entityId: req.id,
+      entityRef: req.requestNo,
+      entityTitle: `${req.requestNo} (${req.requestType || "GENERAL"})`,
+      projectId: req.projectId,
+      department: auth.roleName,
+      documentCategory: req.requestType || "GENERAL",
+      submittedById: requestorId,
+      submittedByName: auth.username,
+    });
+
     revalidatePath("/materials/requests");
+    revalidatePath("/approvals");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to create material requisition." };
@@ -134,6 +148,22 @@ export async function updateRequestStatus(
     if (!approverId) {
       const defaultUser = await prisma.user.findFirst();
       if (defaultUser) approverId = defaultUser.id;
+    }
+
+    if (newStatus === "APPROVED" || newStatus === "REJECTED" || newStatus === "CANCELLED") {
+      const wfAction = newStatus === "APPROVED" ? "APPROVE" : newStatus === "REJECTED" ? "REJECT" : "CANCEL";
+      const wfRes = await executeWorkflowAction({
+        entityType: "MaterialRequest",
+        entityId: requestId,
+        action: wfAction,
+        comments: `Material Request ${wfAction} from Requisition Desk`,
+      });
+      if (!wfRes.success) {
+        return { success: false, message: wfRes.message };
+      }
+      revalidatePath("/materials/requests");
+      revalidatePath("/approvals");
+      return { success: true, message: wfRes.message };
     }
 
     const req = await prisma.materialRequest.update({

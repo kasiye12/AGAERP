@@ -893,8 +893,12 @@ export function AuditVoucherButton({ voucherId }: { voucherId: string }) {
     formData.append("auditedBy", auditedBy);
     formData.append("auditRemarks", auditRemarks);
 
-    await auditPaymentVoucher(formData);
+    const res = await auditPaymentVoucher(formData);
     setLoading(false);
+    if (!res?.success) {
+      alert(res?.error || "Failed to audit payment voucher per workflow rules.");
+      return;
+    }
     setIsOpen(false);
   };
 
@@ -972,8 +976,11 @@ export function ApproveVoucherButton({ voucherId }: { voucherId: string }) {
     const formData = new FormData();
     formData.append("voucherId", voucherId);
     formData.append("approvedBy", "General Manager");
-    await approvePaymentVoucher(formData);
+    const res = await approvePaymentVoucher(formData);
     setLoading(false);
+    if (!res?.success) {
+      alert(res?.error || "Failed to approve payment voucher per workflow rules.");
+    }
   };
 
   return (

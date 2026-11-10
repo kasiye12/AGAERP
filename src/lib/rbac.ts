@@ -294,6 +294,7 @@ const ROUTE_RULES: RouteRule[] = [
   { path: "/audit", requiredModule: "AUDIT" },
 
   // 12. System Administration & Security Governance
+  { path: "/settings/workflows", requiredModule: "SYSTEM" },
   { path: "/settings/users", requiredModule: "SYSTEM" },
   { path: "/settings/roles", requiredModule: "SYSTEM" },
   { path: "/settings/taxes", requiredModule: "SYSTEM_OR_FINANCE" },

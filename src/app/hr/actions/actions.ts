@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { requireModulePermission } from "@/lib/permissions";
+import { startWorkflowForEntity } from "@/lib/workflowEngine";
 
 async function assertPersonnelActionPermission(
   action: "CREATE" | "UPDATE" | "APPROVE" | "DELETE" = "UPDATE"
@@ -64,44 +65,45 @@ export async function createEmployeeTransfer(payload: CreateTransferPayload) {
     const fromProject = payload.fromProjectName || employee.project?.name || "Head Office";
     const fromLoc = payload.fromLocation || employee.location || "Addis Ababa";
 
-    const action = await prisma.$transaction(async (tx) => {
-      const pa = await tx.personnelAction.create({
-        data: {
-          actionNumber,
-          actionType: "TRANSFER_EMPLOYEE",
-          title: `Site Relocation: ${employee.firstName} ${employee.lastName} to ${payload.toProjectName}`,
-          status: "APPROVED",
-          effectiveDate: new Date(payload.effectiveDate || new Date()),
-          employeeId: employee.id,
-          fromProjectName: fromProject,
-          toProjectName: payload.toProjectName,
-          fromLocation: fromLoc,
-          toLocation: payload.toLocation || payload.toProjectName,
-          transferAllowance: payload.transferAllowance ? Number(payload.transferAllowance) : 0,
-          housingType: payload.housingType || "PER_DIEM",
-          reason: payload.reason || "Site deployment for project execution",
-          remarks: payload.remarks || null,
-          requestedBy: actor.username,
-          approvedBy: actor.username,
-          approvedAt: new Date(),
-        },
-      });
+    const pa = await prisma.personnelAction.create({
+      data: {
+        actionNumber,
+        actionType: "TRANSFER_EMPLOYEE",
+        title: `Site Relocation: ${employee.firstName} ${employee.lastName} to ${payload.toProjectName}`,
+        status: "PENDING",
+        effectiveDate: new Date(payload.effectiveDate || new Date()),
+        employeeId: employee.id,
+        fromProjectId: employee.projectId,
+        fromProjectName: fromProject,
+        toProjectName: payload.toProjectName,
+        fromLocation: fromLoc,
+        toLocation: payload.toLocation || payload.toProjectName,
+        transferAllowance: payload.transferAllowance ? Number(payload.transferAllowance) : 0,
+        housingType: payload.housingType || "PER_DIEM",
+        reason: payload.reason || "Site deployment for project execution",
+        remarks: payload.remarks || null,
+        requestedBy: actor.username,
+      },
+    });
 
-      // Update employee location and increment transfer counter
-      await tx.employee.update({
-        where: { id: employee.id },
-        data: {
-          location: payload.toLocation || payload.toProjectName,
-          transferCount: { increment: 1 },
-        },
-      });
-
-      return pa;
+    await startWorkflowForEntity({
+      entityType: "PersonnelAction",
+      entityId: pa.id,
+      entityRef: pa.actionNumber,
+      entityTitle: pa.title,
+      amount: Number(pa.transferAllowance || 0),
+      projectId: employee.projectId,
+      projectName: payload.toProjectName,
+      department: employee.department,
+      documentCategory: "TRANSFER_EMPLOYEE",
+      submittedById: actor.userId,
+      submittedByName: actor.username,
     });
 
     revalidatePath("/hr/actions");
     revalidatePath("/hr/directory");
-    return { success: true, actionNumber: action.actionNumber };
+    revalidatePath("/approvals");
+    return { success: true, actionNumber: pa.actionNumber };
   } catch (err: any) {
     console.error("createEmployeeTransfer error:", err);
     return { success: false, error: err.message || "Failed to transfer employee" };
@@ -131,51 +133,66 @@ export async function createBulkTransfer(payload: BulkTransferPayload) {
     });
     const bulkBatchRef = `BULK-TRF-2026-${(batchCount + 1).toString().padStart(2, "0")}`;
 
-    await prisma.$transaction(async (tx) => {
-      for (let i = 0; i < payload.employeeIds.length; i++) {
-        const empId = payload.employeeIds[i];
-        const emp = await tx.employee.findUnique({
-          where: { id: empId },
-          include: { project: true },
-        });
-        if (!emp) continue;
+    const createdBulk: Array<{ id: string; actionNumber: string; title: string; department: string; projectId: string | null; amount: number }> = [];
+    for (let i = 0; i < payload.employeeIds.length; i++) {
+      const empId = payload.employeeIds[i];
+      const emp = await prisma.employee.findUnique({
+        where: { id: empId },
+        include: { project: true },
+      });
+      if (!emp) continue;
 
-        const actionNumber = `BTRF-2026-${(batchCount * 10 + i + 1).toString().padStart(4, "0")}`;
+      const actionNumber = `BTRF-2026-${(batchCount * 10 + i + 1).toString().padStart(4, "0")}`;
 
-        await tx.personnelAction.create({
-          data: {
-            actionNumber,
-            actionType: "BULK_TRANSFER",
-            title: `Bulk Mobilization [${bulkBatchRef}]: ${emp.firstName} ${emp.lastName} to ${payload.toProjectName}`,
-            status: "APPROVED",
-            effectiveDate: new Date(payload.effectiveDate || new Date()),
-            employeeId: emp.id,
-            bulkBatchRef,
-            fromProjectName: emp.project?.name || "Current Site",
-            toProjectName: payload.toProjectName,
-            fromLocation: emp.location || "Current Location",
-            toLocation: payload.toLocation || payload.toProjectName,
-            transferAllowance: payload.transferAllowance ? Number(payload.transferAllowance) : 0,
-            housingType: payload.housingType || "CAMP",
-            reason: payload.reason || "Crew mobilization for project milestone",
-            requestedBy: actor.username,
-            approvedBy: actor.username,
-            approvedAt: new Date(),
-          },
-        });
+      const pa = await prisma.personnelAction.create({
+        data: {
+          actionNumber,
+          actionType: "BULK_TRANSFER",
+          title: `Bulk Mobilization [${bulkBatchRef}]: ${emp.firstName} ${emp.lastName} to ${payload.toProjectName}`,
+          status: "PENDING",
+          effectiveDate: new Date(payload.effectiveDate || new Date()),
+          employeeId: emp.id,
+          bulkBatchRef,
+          fromProjectId: emp.projectId,
+          fromProjectName: emp.project?.name || "Current Site",
+          toProjectName: payload.toProjectName,
+          fromLocation: emp.location || "Current Location",
+          toLocation: payload.toLocation || payload.toProjectName,
+          transferAllowance: payload.transferAllowance ? Number(payload.transferAllowance) : 0,
+          housingType: payload.housingType || "CAMP",
+          reason: payload.reason || "Crew mobilization for project milestone",
+          requestedBy: actor.username,
+        },
+      });
+      createdBulk.push({
+        id: pa.id,
+        actionNumber: pa.actionNumber,
+        title: pa.title,
+        department: emp.department,
+        projectId: emp.projectId,
+        amount: Number(pa.transferAllowance || 0),
+      });
+    }
 
-        await tx.employee.update({
-          where: { id: emp.id },
-          data: {
-            location: payload.toLocation || payload.toProjectName,
-            transferCount: { increment: 1 },
-          },
-        });
-      }
-    });
+    for (const item of createdBulk) {
+      await startWorkflowForEntity({
+        entityType: "PersonnelAction",
+        entityId: item.id,
+        entityRef: item.actionNumber,
+        entityTitle: item.title,
+        amount: item.amount,
+        projectId: item.projectId,
+        projectName: payload.toProjectName,
+        department: item.department,
+        documentCategory: "BULK_TRANSFER",
+        submittedById: actor.userId,
+        submittedByName: actor.username,
+      });
+    }
 
     revalidatePath("/hr/actions");
     revalidatePath("/hr/directory");
+    revalidatePath("/approvals");
     return { success: true, bulkBatchRef };
   } catch (err: any) {
     console.error("createBulkTransfer error:", err);
@@ -279,7 +296,7 @@ export async function requestEmployeeCancellation(payload: RequestCancellationPa
     });
     if (!emp) throw new Error("Employee not found");
 
-    await prisma.personnelAction.create({
+    const pa = await prisma.personnelAction.create({
       data: {
         actionNumber,
         actionType: "CANCELLATION_REQUEST",
@@ -295,7 +312,20 @@ export async function requestEmployeeCancellation(payload: RequestCancellationPa
       },
     });
 
+    await startWorkflowForEntity({
+      entityType: "PersonnelAction",
+      entityId: pa.id,
+      entityRef: pa.actionNumber,
+      entityTitle: pa.title,
+      projectId: emp.projectId,
+      department: emp.department,
+      documentCategory: "CANCELLATION_REQUEST",
+      submittedById: actor.userId,
+      submittedByName: actor.username,
+    });
+
     revalidatePath("/hr/actions");
+    revalidatePath("/approvals");
     return { success: true, actionNumber };
   } catch (err: any) {
     console.error("requestEmployeeCancellation error:", err);
@@ -408,43 +438,43 @@ export async function promoteEmployee(payload: PromoteEmployeePayload) {
     const newSal = Number(payload.newSalary);
     const increment = newSal - prevSalary;
 
-    await prisma.$transaction(async (tx) => {
-      await tx.personnelAction.create({
-        data: {
-          actionNumber,
-          actionType: "PROMOTE_EMPLOYEE",
-          title: `Promotion & Grade Advancement: ${emp.firstName} ${emp.lastName}`,
-          status: "APPROVED",
-          effectiveDate: new Date(payload.effectiveDate || new Date()),
-          employeeId: emp.id,
-          previousPosition: emp.position,
-          newPosition: payload.newPosition,
-          previousGrade: emp.grade || null,
-          newGrade: payload.newGrade || emp.grade || null,
-          previousSalary: prevSalary,
-          newSalary: newSal,
-          salaryIncrement: increment,
-          reason: payload.reason || "Merit-based promotion following annual performance review",
-          remarks: payload.remarks || `Basic salary adjusted to ETB ${newSal.toLocaleString()}`,
-          requestedBy: actor.username,
-          approvedBy: actor.username,
-          approvedAt: new Date(),
-        },
-      });
+    const pa = await prisma.personnelAction.create({
+      data: {
+        actionNumber,
+        actionType: "PROMOTE_EMPLOYEE",
+        title: `Promotion & Grade Advancement: ${emp.firstName} ${emp.lastName}`,
+        status: "PENDING",
+        effectiveDate: new Date(payload.effectiveDate || new Date()),
+        employeeId: emp.id,
+        previousPosition: emp.position,
+        newPosition: payload.newPosition,
+        previousGrade: emp.grade || null,
+        newGrade: payload.newGrade || emp.grade || null,
+        previousSalary: prevSalary,
+        newSalary: newSal,
+        salaryIncrement: increment,
+        reason: payload.reason || "Merit-based promotion following annual performance review",
+        remarks: payload.remarks || `Basic salary adjusted to ETB ${newSal.toLocaleString()}`,
+        requestedBy: actor.username,
+      },
+    });
 
-      // Update employee record
-      await tx.employee.update({
-        where: { id: emp.id },
-        data: {
-          position: payload.newPosition,
-          grade: payload.newGrade || emp.grade,
-          basicSalary: newSal,
-        },
-      });
+    await startWorkflowForEntity({
+      entityType: "PersonnelAction",
+      entityId: pa.id,
+      entityRef: pa.actionNumber,
+      entityTitle: pa.title,
+      amount: newSal,
+      projectId: emp.projectId,
+      department: emp.department,
+      documentCategory: "PROMOTE_EMPLOYEE",
+      submittedById: actor.userId,
+      submittedByName: actor.username,
     });
 
     revalidatePath("/hr/actions");
     revalidatePath("/hr/directory");
+    revalidatePath("/approvals");
     return { success: true, actionNumber };
   } catch (err: any) {
     console.error("promoteEmployee error:", err);

@@ -1228,14 +1228,22 @@ export const SOD_RULES: SoDRuleDef[] = [
 
 export interface CanonicalWorkflowStepDef {
   stepNumber: number;
+  stageOrder?: number;
+  executionMode?: "SEQUENTIAL" | "PARALLEL";
+  parallelQuorum?: "ALL" | "ANY";
   stepName: string;
+  assigneeType?: "ROLE" | "USER" | "POSITION" | "DEPARTMENT_HEAD" | "PROJECT_MANAGER" | "MANAGEMENT_LEVEL";
   requiredRoleCode: string;
+  responsibleDepartment?: string;
   approvalLevel: number;
   minAmount?: number | null;
   maxAmount?: number | null;
+  conditionType?: string;
+  isOptional?: boolean;
   allowRevision: boolean;
   allowDelegation: boolean;
   isMandatory: boolean;
+  slaHours?: number;
 }
 
 export interface CanonicalWorkflowDef {
@@ -1477,6 +1485,184 @@ export const CANONICAL_WORKFLOWS: CanonicalWorkflowDef[] = [
         stepName: "Corporate Treasury Disbursement Sign-off",
         requiredRoleCode: "ROLE_FIN_DIR",
         approvalLevel: 4,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_PURCHASE_REQ",
+    module: "PROCUREMENT",
+    title: "Purchase Requisition (PR) Authorization Pipeline",
+    description: "Department/project need verification, stock check, and procurement manager sourcing sign-off.",
+    entityType: "PurchaseRequisition",
+    slaHours: 24,
+    steps: [
+      {
+        stepNumber: 1,
+        stageOrder: 1,
+        executionMode: "SEQUENTIAL",
+        stepName: "Site / Department Operational Check",
+        assigneeType: "PROJECT_MANAGER",
+        requiredRoleCode: "ROLE_PMO_MGR",
+        approvalLevel: 2,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stageOrder: 2,
+        executionMode: "SEQUENTIAL",
+        stepName: "Procurement Sourcing & Budget Validation",
+        assigneeType: "ROLE",
+        requiredRoleCode: "ROLE_PRC_MGR",
+        approvalLevel: 3,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_PAYMENT_VOUCHER",
+    module: "FINANCE",
+    title: "Payment Voucher & Disbursement Approval (Model PV-01)",
+    description: "Internal audit verification followed by Treasury Director financial disbursement authorization.",
+    entityType: "PaymentVoucher",
+    slaHours: 24,
+    steps: [
+      {
+        stepNumber: 1,
+        stageOrder: 1,
+        executionMode: "SEQUENTIAL",
+        stepName: "Internal Audit & Tax Compliance Verification",
+        assigneeType: "ROLE",
+        requiredRoleCode: "ROLE_FIN_ACC",
+        approvalLevel: 2,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stageOrder: 2,
+        executionMode: "SEQUENTIAL",
+        stepName: "Finance Director Payment Release Authorization",
+        assigneeType: "ROLE",
+        requiredRoleCode: "ROLE_FIN_DIR",
+        approvalLevel: 5,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_PERSONNEL_ACTION",
+    module: "HR",
+    title: "Employee Transfer, Promotion & HR Action Workflow",
+    description: "Departmental handover verification and HR Director authorization for employee mobility and status actions.",
+    entityType: "PersonnelAction",
+    slaHours: 48,
+    steps: [
+      {
+        stepNumber: 1,
+        stageOrder: 1,
+        executionMode: "PARALLEL",
+        parallelQuorum: "ALL",
+        stepName: "Origin / Project Handover Clearance",
+        assigneeType: "PROJECT_MANAGER",
+        requiredRoleCode: "ROLE_PMO_MGR",
+        approvalLevel: 2,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stageOrder: 1,
+        executionMode: "PARALLEL",
+        parallelQuorum: "ALL",
+        stepName: "HR Compliance & Payroll Impact Check",
+        assigneeType: "ROLE",
+        requiredRoleCode: "ROLE_HRM_DIR",
+        approvalLevel: 3,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_EMPLOYEE_LOAN",
+    module: "HR",
+    title: "Employee Loan & Salary Advance Approval",
+    description: "HR tenure eligibility check followed by Finance Director payroll advance sign-off.",
+    entityType: "EmployeeLoan",
+    slaHours: 48,
+    steps: [
+      {
+        stepNumber: 1,
+        stageOrder: 1,
+        executionMode: "SEQUENTIAL",
+        stepName: "HR Service Tenure & Capacity Review",
+        assigneeType: "ROLE",
+        requiredRoleCode: "ROLE_HRM_DIR",
+        approvalLevel: 3,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+      {
+        stepNumber: 2,
+        stageOrder: 2,
+        executionMode: "SEQUENTIAL",
+        stepName: "Finance Treasury Loan Authorization",
+        assigneeType: "ROLE",
+        requiredRoleCode: "ROLE_FIN_DIR",
+        approvalLevel: 4,
+        minAmount: 0,
+        maxAmount: null,
+        allowRevision: true,
+        allowDelegation: true,
+        isMandatory: true,
+      },
+    ],
+  },
+  {
+    code: "WF_ICT_OPERATIONS",
+    module: "ICT",
+    title: "ICT Request & Asset Provisioning Approval",
+    description: "ICT technical triage and management sign-off for enterprise system/hardware requests.",
+    entityType: "IctTicket",
+    slaHours: 24,
+    steps: [
+      {
+        stepNumber: 1,
+        stageOrder: 1,
+        executionMode: "SEQUENTIAL",
+        stepName: "ICT Helpdesk & Infrastructure Clearance",
+        assigneeType: "ROLE",
+        requiredRoleCode: "ROLE_SYS_ADMIN",
+        approvalLevel: 3,
         minAmount: 0,
         maxAmount: null,
         allowRevision: true,

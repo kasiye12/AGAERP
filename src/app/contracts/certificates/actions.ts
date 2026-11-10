@@ -7,6 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { requireModulePermission } from "@/lib/permissions";
 import { requireProjectTaskAccess } from "@/lib/projectAccess";
+import { startWorkflowForEntity, executeWorkflowAction } from "@/lib/workflowEngine";
 
 /**
  * Generate sequential Payment Voucher Number: PV-YYYY-XXXX
@@ -258,10 +259,24 @@ export async function createSubcontractorIpc(formData: FormData) {
       });
     });
 
+    if (createdCertId) {
+      await startWorkflowForEntity({
+        entityType: "PaymentCertificate",
+        entityId: createdCertId,
+        entityRef: certificateNo,
+        entityTitle: `${certificateNo} - ${subContractor.name}`,
+        amount: netPayable,
+        projectId: subContractor.projectId,
+        department: "Contracts & Commercial",
+        documentCategory: "SUBCONTRACT_IPC",
+      });
+    }
+
     revalidatePath("/contracts/certificates");
     revalidatePath(`/contracts/certificates/${createdCertId}`);
     revalidatePath(`/projects/${subContractor.projectId}/subcontractors`);
     revalidatePath("/finance/payables");
+    revalidatePath("/approvals");
 
     return {
       success: true,
@@ -296,11 +311,40 @@ export async function updateIpcStatus(id: string, newStatus: string) {
       return { success: true, message: `Status is already ${newStatus}.` };
     }
 
+    const isWorkflowManaged =
+      newStatus === "APPROVED" ||
+      newStatus === "REJECTED" ||
+      newStatus === "REVISION_REQUESTED";
+
+    let workflowCompleted = true;
+
+    if (isWorkflowManaged) {
+      const wfAction =
+        newStatus === "APPROVED"
+          ? "APPROVE"
+          : newStatus === "REJECTED"
+          ? "REJECT"
+          : "RETURN";
+      const wfRes = await executeWorkflowAction({
+        entityType: "PaymentCertificate",
+        entityId: id,
+        action: wfAction,
+        comments: `Certificate action (${newStatus})`,
+      });
+      if (!wfRes.success) {
+        return {
+          success: false,
+          message: wfRes.message || "Workflow authorization failed for this certificate.",
+        };
+      }
+      workflowCompleted = Boolean(wfRes.completed);
+    }
+
     await prisma.$transaction(async (tx) => {
-      // If moving to APPROVED and no payment voucher exists, generate one
+      // If moving to APPROVED and no payment voucher exists (only on final workflow stage), generate one
       let paymentVoucherId = cert.paymentVoucherId;
 
-      if (newStatus === "APPROVED" && !cert.paymentVoucherId) {
+      if (newStatus === "APPROVED" && workflowCompleted && !cert.paymentVoucherId) {
         const voucherNo = await generatePaymentVoucherNo();
         const now = new Date();
         const ethDateStr = formatEthiopianDate(now, "short");
@@ -351,13 +395,20 @@ export async function updateIpcStatus(id: string, newStatus: string) {
         }
       }
 
-      await tx.paymentCertificate.update({
-        where: { id },
-        data: {
-          status: newStatus,
-          paymentVoucherId,
-        },
-      });
+      if (!isWorkflowManaged) {
+        await tx.paymentCertificate.update({
+          where: { id },
+          data: {
+            status: newStatus,
+            paymentVoucherId,
+          },
+        });
+      } else if (paymentVoucherId !== cert.paymentVoucherId) {
+        await tx.paymentCertificate.update({
+          where: { id },
+          data: { paymentVoucherId },
+        });
+      }
 
       await tx.auditLog.create({
         data: {
@@ -366,7 +417,7 @@ export async function updateIpcStatus(id: string, newStatus: string) {
           entityId: id,
           changes: {
             oldStatus: cert.status,
-            newStatus,
+            newStatus: workflowCompleted ? newStatus : "PENDING",
           },
         },
       });
@@ -375,8 +426,14 @@ export async function updateIpcStatus(id: string, newStatus: string) {
     revalidatePath("/contracts/certificates");
     revalidatePath(`/contracts/certificates/${id}`);
     revalidatePath("/finance/payables");
+    revalidatePath("/approvals");
 
-    return { success: true, message: `Certificate status updated to ${newStatus}.` };
+    return {
+      success: true,
+      message: workflowCompleted
+        ? `Certificate status updated to ${newStatus}.`
+        : "Current workflow stage approved; awaiting remaining approval stages.",
+    };
   } catch (error: any) {
     console.error("Error updating certificate status:", error);
     return { success: false, message: error?.message || "Failed to update status." };

@@ -10,6 +10,7 @@ import {
 } from "@/lib/statutoryPayables";
 import { requireModulePermission } from "@/lib/permissions";
 import { requireProjectTaskAccess } from "@/lib/projectAccess";
+import { startWorkflowForEntity, executeWorkflowAction } from "@/lib/workflowEngine";
 import {
   validateFormData,
   CreatePaymentVoucherSchema,
@@ -239,6 +240,18 @@ export async function createPaymentVoucher(formData: FormData) {
       }
     }
 
+    await startWorkflowForEntity({
+      entityType: "PaymentVoucher",
+      entityId: voucher.id,
+      entityRef: voucher.voucherNo,
+      entityTitle: `${voucher.voucherNo} - ${voucher.payeeName}`,
+      amount: Number(voucher.netPayable),
+      projectId: voucher.projectId,
+      department: "Finance & Accounts",
+      documentCategory: voucher.category,
+      submittedByName: voucher.preparedBy,
+    });
+
     safeRevalidate("/finance/payables");
     safeRevalidate("/finance");
     safeRevalidate("/approvals");
@@ -286,16 +299,30 @@ export async function auditPaymentVoucher(formData: FormData) {
       }
     }
 
-    await prisma.paymentVoucher.update({
-      where: { id: voucherId },
-      data: {
-        status: "AUDITED",
-        auditedBy: auditedBy || "Internal Auditor",
-        remarks: auditRemarks
-          ? `${voucher.remarks ? voucher.remarks + " | " : ""}Audit: ${auditRemarks}`
-          : voucher.remarks,
-      },
+    const wfRes = await executeWorkflowAction({
+      entityType: "PaymentVoucher",
+      entityId: voucherId,
+      action: "APPROVE",
+      comments: auditRemarks || "Audited via Accounts Payable",
     });
+
+    if (!wfRes.success) {
+      return { success: false, error: wfRes.message || "Workflow audit step authorization failed." };
+    }
+
+    if (auditRemarks || auditedBy) {
+      await prisma.paymentVoucher.update({
+        where: { id: voucherId },
+        data: {
+          ...(auditedBy ? { auditedBy } : {}),
+          ...(auditRemarks
+            ? {
+                remarks: `${voucher.remarks ? voucher.remarks + " | " : ""}Audit: ${auditRemarks}`,
+              }
+            : {}),
+        },
+      });
+    }
 
     await prisma.auditLog.create({
       data: {
@@ -345,13 +372,23 @@ export async function approvePaymentVoucher(formData: FormData) {
       }
     }
 
-    await prisma.paymentVoucher.update({
-      where: { id: voucherId },
-      data: {
-        status: "APPROVED",
-        approvedBy: approvedBy || "General Manager",
-      },
+    const wfRes = await executeWorkflowAction({
+      entityType: "PaymentVoucher",
+      entityId: voucherId,
+      action: "APPROVE",
+      comments: "Approved via Accounts Payable",
     });
+
+    if (!wfRes.success) {
+      return { success: false, error: wfRes.message || "Workflow approval step authorization failed." };
+    }
+
+    if (approvedBy && wfRes.completed) {
+      await prisma.paymentVoucher.update({
+        where: { id: voucherId },
+        data: { approvedBy },
+      });
+    }
 
     await prisma.auditLog.create({
       data: {
@@ -1163,10 +1200,23 @@ export async function createPaymentVoucherFromThreeWayMatch(formData: FormData):
       },
     });
 
+    await startWorkflowForEntity({
+      entityType: "PaymentVoucher",
+      entityId: voucher.id,
+      entityRef: voucherNo,
+      entityTitle: `${voucherNo} - ${po.supplier.name}`,
+      amount: netPayable,
+      projectId: po.projectId,
+      department: "Finance & Accounts",
+      documentCategory: "MATERIAL_PAYMENT",
+      submittedByName: preparedBy || "Finance Cost Controller",
+    });
+
     safeRevalidate("/finance/payables");
     safeRevalidate("/finance");
     safeRevalidate("/procurement/orders");
     safeRevalidate(`/procurement/orders/${purchaseOrderId}`);
+    safeRevalidate("/approvals");
 
     return { success: true, voucherNo: voucher.voucherNo };
   } catch (error: any) {

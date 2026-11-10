@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
 import { LoanType, LoanStatus, InstallmentStatus } from "@prisma/client";
+import { startWorkflowForEntity, executeWorkflowAction } from "@/lib/workflowEngine";
 import {
   generateLoanNumber,
   generateRepaymentNumber,
@@ -94,7 +95,21 @@ export async function createEmployeeLoan(
       },
     });
 
+    await startWorkflowForEntity({
+      entityType: "EmployeeLoan",
+      entityId: loan.id,
+      entityRef: loanNo,
+      entityTitle: `${loanNo} (${loanType})`,
+      amount: principalAmount,
+      projectId: employee.projectId,
+      department: "HR",
+      documentCategory: String(loanType),
+      submittedById: auth.userId,
+      submittedByName: auth.username,
+    });
+
     safeRevalidate("/hr/loans");
+    safeRevalidate("/approvals");
     return {
       success: true,
       message: `Employee loan request ${loanNo} (ETB ${principalAmount.toLocaleString()}) submitted successfully.`,
@@ -119,17 +134,33 @@ export async function reviewEmployeeLoan(
       return { success: false, message: auth.message || "Unauthorized" };
     }
 
+    const wfRes = await executeWorkflowAction({
+      entityType: "EmployeeLoan",
+      entityId: loanId,
+      action: "APPROVE",
+      comments: `Reviewed by ${reviewerName || "HR / Finance Reviewer"}`,
+    });
+
+    if (!wfRes.success) {
+      return { success: false, message: wfRes.message || "Workflow review authorization failed." };
+    }
+
     await prisma.employeeLoan.update({
       where: { id: loanId },
       data: {
-        status: LoanStatus.REVIEWED,
         reviewedBy: reviewerName || "HR / Finance Reviewer",
         reviewedAt: new Date(),
       },
     });
 
     safeRevalidate("/hr/loans");
-    return { success: true, message: "Loan reviewed and escalated for management approval." };
+    safeRevalidate("/approvals");
+    return {
+      success: true,
+      message: wfRes.completed
+        ? "Loan approved across configured workflow stages."
+        : "Loan reviewed and advanced to next approval stage.",
+    };
   } catch (error: any) {
     console.error("Error reviewing loan:", error);
     return { success: false, message: error.message || "Failed to review loan." };
@@ -149,17 +180,35 @@ export async function approveEmployeeLoan(
       return { success: false, message: auth.message || "Unauthorized" };
     }
 
-    await prisma.employeeLoan.update({
-      where: { id: loanId },
-      data: {
-        status: LoanStatus.APPROVED,
-        approvedBy: approverName || "General Management",
-        approvedAt: new Date(),
-      },
+    const wfRes = await executeWorkflowAction({
+      entityType: "EmployeeLoan",
+      entityId: loanId,
+      action: "APPROVE",
+      comments: `Approved by ${approverName || "General Management"}`,
     });
 
+    if (!wfRes.success) {
+      return { success: false, message: wfRes.message || "Workflow approval failed." };
+    }
+
+    if (wfRes.completed) {
+      await prisma.employeeLoan.update({
+        where: { id: loanId },
+        data: {
+          approvedBy: approverName || "General Management",
+          approvedAt: new Date(),
+        },
+      });
+    }
+
     safeRevalidate("/hr/loans");
-    return { success: true, message: "Loan successfully approved. Ready for finance disbursement." };
+    safeRevalidate("/approvals");
+    return {
+      success: true,
+      message: wfRes.completed
+        ? "Loan successfully approved. Ready for finance disbursement."
+        : "Stage approved; additional workflow stages remain pending.",
+    };
   } catch (error: any) {
     console.error("Error approving loan:", error);
     return { success: false, message: error.message || "Failed to approve loan." };
@@ -179,15 +228,26 @@ export async function rejectEmployeeLoan(
       return { success: false, message: auth.message || "Unauthorized" };
     }
 
+    const wfRes = await executeWorkflowAction({
+      entityType: "EmployeeLoan",
+      entityId: loanId,
+      action: "REJECT",
+      comments: rejectionReason,
+    });
+
+    if (!wfRes.success) {
+      return { success: false, message: wfRes.message || "Workflow rejection failed." };
+    }
+
     await prisma.employeeLoan.update({
       where: { id: loanId },
       data: {
-        status: LoanStatus.REJECTED,
         rejectionReason,
       },
     });
 
     safeRevalidate("/hr/loans");
+    safeRevalidate("/approvals");
     return { success: true, message: "Loan request rejected." };
   } catch (error: any) {
     console.error("Error rejecting loan:", error);
