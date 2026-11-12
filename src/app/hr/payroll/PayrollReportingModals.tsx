@@ -556,7 +556,7 @@ export function MoRevPIT01Modal({
   ];
 
   payrolls.forEach((p) => {
-    const taxable = p.basicSalary + Math.max(0, p.allowances - 2200);
+    const taxable = p.basicSalary + Math.max(0, p.allowances - 2200) + ((p as any).taxablePerDiemExcess || 0);
     const tax = p.taxAmount;
     if (taxable <= 2000) {
       brackets[0].count++;

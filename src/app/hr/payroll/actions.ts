@@ -12,6 +12,10 @@ import {
 import { requireModulePermission } from "@/lib/permissions";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
 import { getEthiopianPayrollMonthName } from "@/lib/ethiopianCalendar";
+import {
+  calculateUnifiedEthiopianPayroll,
+  evaluateEthiopianPerDiem,
+} from "@/lib/ethiopianPayrollTax";
 
 function safeRevalidate(path: string) {
   try {
@@ -100,8 +104,42 @@ export async function generateMonthlyPayroll(
         allowance = 3000;
       }
 
-      // 7% Employee Pension Contribution (Proclamation No. 1268/2022)
-      const employeePension = Math.round(basic * 0.07 * 100) / 100;
+      // Check approved unsynced Per Diem claims for this employee & period
+      const periodPerDiems = await prisma.perDiemClaim.findMany({
+        where: {
+          employeeId: emp.id,
+          month,
+          year,
+          status: { in: ["APPROVED", "SYNCED_TO_PAYROLL"] },
+        },
+      });
+      const existingRec = await prisma.payrollRecord.findUnique({
+        where: {
+          employeeId_month_year: {
+            employeeId: emp.id,
+            month,
+            year,
+          },
+        },
+      });
+
+      const syncedPdTotal = periodPerDiems.reduce((s, p) => s + Number(p.grossAmount), 0);
+      const syncedPdNonTaxable = periodPerDiems.reduce((s, p) => s + Number(p.nonTaxableAmount), 0);
+      const syncedPdExcess = periodPerDiems.reduce((s, p) => s + Number(p.taxableExcessAmount), 0);
+      const syncedPdDays = periodPerDiems.reduce((s, p) => s + Number(p.totalDays), 0);
+
+      const perDiemAllowance =
+        periodPerDiems.length > 0
+          ? syncedPdTotal
+          : Number(existingRec?.perDiemAllowance || 0);
+      const perDiemDays =
+        periodPerDiems.length > 0
+          ? syncedPdDays
+          : Number(existingRec?.perDiemDays || 0);
+      const perDiemControlMode =
+        periodPerDiems[0]?.controlMode ||
+        existingRec?.perDiemControlMode ||
+        "ETHIOPIAN_FULL_EXEMPT";
 
       // Active employee loans for this Ethiopian month & year (Excludes postponed installments)
       const activeLoanInstallments = await prisma.employeeLoanInstallment.findMany({
@@ -122,13 +160,35 @@ export async function generateMonthlyPayroll(
         0
       );
 
-      // Transport/site allowance up to 2,200 ETB is tax-exempt per Ministry Directives
-      const taxableAllowance = Math.max(0, allowance - 2200);
-      const taxableGross = basic + taxableAllowance;
-      const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
+      // 7% Employee Pension & Non-Taxable Per Diem (Proc. 1268/2022 & Reg. 410/2017)
+      const calc = calculateUnifiedEthiopianPayroll({
+        basicSalary: basic,
+        allowances: allowance,
+        perDiemAllowance,
+        perDiemDays: perDiemDays || 1,
+        perDiemControlMode,
+        loanDeduction: totalLoanDeduction,
+      });
 
-      const totalDeductions = Math.round((employeePension + totalLoanDeduction) * 100) / 100;
-      const netPay = Math.round((basic + allowance - tax - totalDeductions) * 100) / 100;
+      const finalNonTaxablePd =
+        periodPerDiems.length > 0 ? syncedPdNonTaxable : calc.nonTaxablePerDiem;
+      const finalExcessPd =
+        periodPerDiems.length > 0 ? syncedPdExcess : calc.taxablePerDiemExcess;
+      const finalTax =
+        periodPerDiems.length > 0
+          ? calculateUnifiedEthiopianPayroll({
+              basicSalary: basic,
+              allowances: allowance + finalExcessPd,
+              perDiemAllowance: 0,
+              loanDeduction: totalLoanDeduction,
+            }).incomeTax
+          : calc.incomeTax;
+
+      const totalDeductions = calc.totalStatutoryDeductions;
+      const netPay =
+        Math.round(
+          (basic + allowance + perDiemAllowance - finalTax - totalDeductions) * 100
+        ) / 100;
 
       const payrollRecord = await prisma.payrollRecord.upsert({
         where: {
@@ -141,8 +201,13 @@ export async function generateMonthlyPayroll(
         update: {
           basicSalary: basic,
           allowances: allowance,
+          perDiemAllowance,
+          nonTaxablePerDiem: finalNonTaxablePd,
+          taxablePerDiemExcess: finalExcessPd,
+          perDiemDays,
+          perDiemControlMode,
           deductions: totalDeductions,
-          taxAmount: tax,
+          taxAmount: finalTax,
           loanDeduction: totalLoanDeduction,
           netPay: netPay,
         },
@@ -152,13 +217,29 @@ export async function generateMonthlyPayroll(
           year,
           basicSalary: basic,
           allowances: allowance,
+          perDiemAllowance,
+          nonTaxablePerDiem: finalNonTaxablePd,
+          taxablePerDiemExcess: finalExcessPd,
+          perDiemDays,
+          perDiemControlMode,
           deductions: totalDeductions,
-          taxAmount: tax,
+          taxAmount: finalTax,
           loanDeduction: totalLoanDeduction,
           netPay: netPay,
           status: "DRAFT",
         },
       });
+
+      if (periodPerDiems.length > 0) {
+        await prisma.perDiemClaim.updateMany({
+          where: { id: { in: periodPerDiems.map((p) => p.id) } },
+          data: {
+            payrollRecordId: payrollRecord.id,
+            syncedToPayroll: true,
+            status: "SYNCED_TO_PAYROLL",
+          },
+        });
+      }
 
       // Link pending installments to this payroll record
       for (const inst of activeLoanInstallments) {
@@ -212,6 +293,12 @@ export async function updatePayrollRecord(
       id,
       basicSalary: formData.get("basicSalary"),
       allowances: formData.get("allowances"),
+      perDiemAllowance: formData.get("perDiemAllowance") ?? 0,
+      perDiemDays: formData.get("perDiemDays") ?? 0,
+      perDiemDailyRate: formData.get("perDiemDailyRate") ?? 0,
+      perDiemControlMode: formData.get("perDiemControlMode") ?? "ETHIOPIAN_FULL_EXEMPT",
+      distanceKm: formData.get("distanceKm") ?? 30,
+      accommodationProvided: formData.get("accommodationProvided") === "true",
     });
 
     if (!validation.success) {
@@ -234,25 +321,46 @@ export async function updatePayrollRecord(
       }
     }
 
-    const { basicSalary, allowances } = validation.data;
+    const {
+      basicSalary,
+      allowances,
+      perDiemAllowance,
+      perDiemDays,
+      perDiemDailyRate,
+      perDiemControlMode,
+      distanceKm,
+      accommodationProvided,
+    } = validation.data;
 
     const loanDeduction = Number(existingRecord.loanDeduction) || 0;
-    const employeePension = Math.round(basicSalary * 0.07 * 100) / 100;
-    const taxableAllowance = Math.max(0, allowances - 2200);
-    const taxableGross = basicSalary + taxableAllowance;
-    const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
-    const totalDeductions = Math.round((employeePension + loanDeduction) * 100) / 100;
-    const netPay = Math.round((basicSalary + allowances - tax - totalDeductions) * 100) / 100;
+    const calc = calculateUnifiedEthiopianPayroll({
+      basicSalary,
+      allowances,
+      perDiemAllowance: perDiemAllowance ?? 0,
+      perDiemDays: perDiemDays || 1,
+      distanceKm: distanceKm ?? 30,
+      accommodationProvided,
+      perDiemControlMode,
+      loanDeduction,
+    });
 
     const updated = await prisma.payrollRecord.update({
       where: { id },
       data: {
         basicSalary,
         allowances,
-        deductions: totalDeductions,
-        taxAmount: tax,
+        perDiemAllowance: calc.perDiemAllowance,
+        nonTaxablePerDiem: calc.nonTaxablePerDiem,
+        taxablePerDiemExcess: calc.taxablePerDiemExcess,
+        perDiemDays: perDiemDays || 0,
+        perDiemDailyRate:
+          (perDiemDailyRate ?? 0) ||
+          (perDiemDays > 0 ? Math.round((calc.perDiemAllowance / perDiemDays) * 100) / 100 : 0),
+        perDiemControlMode: calc.perDiemEvaluation.controlMode,
+        deductions: calc.totalStatutoryDeductions,
+        taxAmount: calc.incomeTax,
         loanDeduction,
-        netPay,
+        netPay: calc.netPay,
       },
     });
 
@@ -264,10 +372,13 @@ export async function updatePayrollRecord(
         changes: {
           basicSalary,
           allowances,
-          taxAmount: tax,
-          deductions: totalDeductions,
+          perDiemAllowance: calc.perDiemAllowance,
+          nonTaxablePerDiem: calc.nonTaxablePerDiem,
+          taxablePerDiemExcess: calc.taxablePerDiemExcess,
+          taxAmount: calc.incomeTax,
+          deductions: calc.totalStatutoryDeductions,
           loanDeduction,
-          netPay,
+          netPay: calc.netPay,
         },
       },
     });
@@ -398,7 +509,8 @@ export async function batchUpdatePayrollStatus(
     if (status === "PAID" && postGeneralLedger) {
       const totalBasic = records.reduce((acc, r) => acc + Number(r.basicSalary), 0);
       const totalAllowances = records.reduce((acc, r) => acc + Number(r.allowances), 0);
-      const totalGross = Math.round((totalBasic + totalAllowances) * 100) / 100;
+      const totalPerDiem = records.reduce((acc, r) => acc + Number(r.perDiemAllowance || 0), 0);
+      const totalGross = Math.round((totalBasic + totalAllowances + totalPerDiem) * 100) / 100;
       const totalTax = Math.round(records.reduce((acc, r) => acc + Number(r.taxAmount), 0) * 100) / 100;
       const totalEmpPension7 = Math.round(records.reduce((acc, r) => acc + Number(r.deductions), 0) * 100) / 100;
       const totalEmployerPension11 = Math.round(totalBasic * 0.11 * 100) / 100;
@@ -665,7 +777,8 @@ export async function postPayrollToGeneralLedger(
     for (const pr of records) {
       const basic = Number(pr.basicSalary);
       const allow = Number(pr.allowances);
-      const gross = basic + allow;
+      const perDiem = Number(pr.perDiemAllowance || 0);
+      const gross = basic + allow + perDiem;
       const tax = Number(pr.taxAmount);
       const ded = Number(pr.deductions);
       const loan = Number(pr.loanDeduction || 0);
@@ -923,21 +1036,24 @@ export async function syncApprovedTimesheetsToPayroll(
       const newAllowance = Math.round((currentAllowance + otAmount) * 100) / 100;
 
       const loanDeduction = existingPayroll ? Number(existingPayroll.loanDeduction || 0) : 0;
-      const employeePension = Math.round(basicSalary * 0.07 * 100) / 100;
-      const taxableAllowance = Math.max(0, newAllowance - 2200);
-      const taxableGross = basicSalary + taxableAllowance;
-      const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
-      const totalDeductions = Math.round((employeePension + loanDeduction) * 100) / 100;
-      const netPay = Math.round((basicSalary + newAllowance - tax - totalDeductions) * 100) / 100;
+      const currentPerDiem = existingPayroll ? Number(existingPayroll.perDiemAllowance || 0) : 0;
+      const calc = calculateUnifiedEthiopianPayroll({
+        basicSalary,
+        allowances: newAllowance,
+        perDiemAllowance: currentPerDiem,
+        perDiemDays: existingPayroll?.perDiemDays || 1,
+        perDiemControlMode: existingPayroll?.perDiemControlMode,
+        loanDeduction,
+      });
 
       if (existingPayroll) {
         await prisma.payrollRecord.update({
           where: { id: existingPayroll.id },
           data: {
             allowances: newAllowance,
-            deductions: totalDeductions,
-            taxAmount: tax,
-            netPay,
+            deductions: calc.totalStatutoryDeductions,
+            taxAmount: calc.incomeTax,
+            netPay: calc.netPay,
           },
         });
       } else {
@@ -948,10 +1064,10 @@ export async function syncApprovedTimesheetsToPayroll(
             year,
             basicSalary,
             allowances: newAllowance,
-            deductions: totalDeductions,
-            taxAmount: tax,
+            deductions: calc.totalStatutoryDeductions,
+            taxAmount: calc.incomeTax,
             loanDeduction: 0,
-            netPay,
+            netPay: calc.netPay,
             status: "DRAFT",
           },
         });
@@ -1004,7 +1120,7 @@ export async function syncApprovedTimesheetsToPayroll(
  */
 export async function applyBulkAdditionalPayment(
   payrollRecordIds: string[],
-  category: "TRANSPORT" | "OVERTIME" | "SITE_ALLOWANCE" | "BONUS" | "LUMP_SUM",
+  category: "TRANSPORT" | "OVERTIME" | "SITE_ALLOWANCE" | "BONUS" | "LUMP_SUM" | "PER_DIEM",
   calculationType: "FIXED" | "PERCENTAGE",
   amount: number
 ): Promise<{ success: boolean; message: string; updatedCount: number }> {
@@ -1032,28 +1148,42 @@ export async function applyBulkAdditionalPayment(
     for (const rec of records) {
       const basic = Number(rec.basicSalary) || 0;
       const currentAllowances = Number(rec.allowances) || 0;
+      const currentPerDiem = Number(rec.perDiemAllowance) || 0;
 
       const delta =
         calculationType === "PERCENTAGE"
           ? Math.round(((basic * amount) / 100) * 100) / 100
           : Math.round(amount * 100) / 100;
 
-      const newAllowances = Math.round((currentAllowances + delta) * 100) / 100;
+      const isPerDiem = category === "PER_DIEM";
+      const newAllowances = isPerDiem
+        ? currentAllowances
+        : Math.round((currentAllowances + delta) * 100) / 100;
+      const newPerDiem = isPerDiem
+        ? Math.round((currentPerDiem + delta) * 100) / 100
+        : currentPerDiem;
+
       const loanDeduction = Number(rec.loanDeduction || 0);
-      const employeePension = Math.round(basic * 0.07 * 100) / 100;
-      const taxableAllowance = Math.max(0, newAllowances - 2200);
-      const taxableGross = basic + taxableAllowance;
-      const tax = Math.max(0, await calculateEthiopianTax(taxableGross));
-      const totalDeductions = Math.round((employeePension + loanDeduction) * 100) / 100;
-      const netPay = Math.round((basic + newAllowances - tax - totalDeductions) * 100) / 100;
+      const calc = calculateUnifiedEthiopianPayroll({
+        basicSalary: basic,
+        allowances: newAllowances,
+        perDiemAllowance: newPerDiem,
+        perDiemDays: rec.perDiemDays || 1,
+        perDiemControlMode: isPerDiem ? "ETHIOPIAN_FULL_EXEMPT" : rec.perDiemControlMode,
+        loanDeduction,
+      });
 
       await prisma.payrollRecord.update({
         where: { id: rec.id },
         data: {
           allowances: newAllowances,
-          deductions: totalDeductions,
-          taxAmount: tax,
-          netPay,
+          perDiemAllowance: newPerDiem,
+          nonTaxablePerDiem: calc.nonTaxablePerDiem,
+          taxablePerDiemExcess: calc.taxablePerDiemExcess,
+          perDiemControlMode: calc.perDiemEvaluation.controlMode,
+          deductions: calc.totalStatutoryDeductions,
+          taxAmount: calc.incomeTax,
+          netPay: calc.netPay,
         },
       });
 
@@ -1078,7 +1208,7 @@ export async function applyBulkAdditionalPayment(
 
     return {
       success: true,
-      message: `Successfully applied additional payment (${amount.toLocaleString()}${calculationType === "PERCENTAGE" ? "%" : " ETB"}) to ${updatedCount} employees on the salary sheet!`,
+      message: `Successfully applied ${category === "PER_DIEM" ? "Non-Taxable Ethiopian Standard Per Diem" : "additional payment"} (${amount.toLocaleString()}${calculationType === "PERCENTAGE" ? "%" : " ETB"}) to ${updatedCount} employees on the salary sheet!`,
       updatedCount,
     };
   } catch (error: any) {
@@ -1087,6 +1217,390 @@ export async function applyBulkAdditionalPayment(
       success: false,
       message: error?.message || "Failed to apply bulk additional payment.",
       updatedCount: 0,
+    };
+  }
+}
+
+// =========================================================================
+// ETHIOPIAN STANDARD NON-TAXABLE PER DIEM CONTROLLING (ውሎ አበል ቁጥጥር)
+// Proclamation No. 979/2016 Art. 12 & Regulation No. 410/2017 Art. 8
+// =========================================================================
+
+export async function createPerDiemClaim(formData: FormData): Promise<{
+  success: boolean;
+  message: string;
+  claimId?: string;
+}> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "CREATE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to record per diem claims." };
+    }
+
+    const employeeId = String(formData.get("employeeId") || "").trim();
+    const projectId = String(formData.get("projectId") || "").trim() || null;
+    const month = Number(formData.get("month"));
+    const year = Number(formData.get("year"));
+    const destination = String(formData.get("destination") || "").trim();
+    const purpose = String(formData.get("purpose") || "").trim();
+    const distanceKm = Number(formData.get("distanceKm") || 0);
+    const departureStr = String(formData.get("departureDate") || "");
+    const returnStr = String(formData.get("returnDate") || "");
+    const dailyRate = Number(formData.get("dailyRate") || 0);
+    const accommodationProvided = formData.get("accommodationProvided") === "true";
+    const controlMode = String(formData.get("controlMode") || "ETHIOPIAN_FULL_EXEMPT");
+    const settlementMethod = String(formData.get("settlementMethod") || "PAYROLL");
+
+    if (!employeeId || !destination || !purpose || !departureStr || !returnStr) {
+      return { success: false, message: "Employee, destination, mission purpose, and travel dates are required." };
+    }
+
+    if (isNaN(dailyRate) || dailyRate <= 0) {
+      return { success: false, message: "Daily per diem rate must be greater than 0 ETB." };
+    }
+
+    const departureDate = new Date(departureStr);
+    const returnDate = new Date(returnStr);
+    if (isNaN(departureDate.getTime()) || isNaN(returnDate.getTime()) || returnDate < departureDate) {
+      return { success: false, message: "Return date must be on or after the departure date." };
+    }
+
+    const employee = await prisma.employee.findUnique({
+      where: { id: employeeId },
+      select: { id: true, firstName: true, lastName: true, basicSalary: true, projectId: true },
+    });
+    if (!employee) {
+      return { success: false, message: "Employee not found." };
+    }
+
+    if (employee.projectId && auth.userId) {
+      const hasAccess = await checkUserProjectAccess(auth.userId, employee.projectId, "VIEW_FINANCIALS");
+      if (!hasAccess) {
+        return { success: false, message: "Unauthorized for this project's per diem controlling." };
+      }
+    }
+
+    // Per Diem Controlling Guard 1: Prevent overlapping active travel dates for same employee
+    const overlapping = await prisma.perDiemClaim.findFirst({
+      where: {
+        employeeId,
+        status: { in: ["PENDING", "APPROVED", "SYNCED_TO_PAYROLL"] },
+        AND: [
+          { departureDate: { lte: returnDate } },
+          { returnDate: { gte: departureDate } },
+        ],
+      },
+      select: { claimNumber: true, departureDate: true, returnDate: true },
+    });
+    if (overlapping) {
+      return {
+        success: false,
+        message: `Overlapping Per Diem Control Alert: ${overlapping.claimNumber} already covers travel dates (${overlapping.departureDate.toISOString().slice(0, 10)} to ${overlapping.returnDate.toISOString().slice(0, 10)}) for ${employee.firstName} ${employee.lastName}.`,
+      };
+    }
+
+    const totalDays =
+      Math.max(
+        1,
+        Math.round((returnDate.getTime() - departureDate.getTime()) / (1000 * 3600 * 24)) + 1
+      );
+    const grossAmount = Math.round(totalDays * dailyRate * 100) / 100;
+
+    const evalRes = evaluateEthiopianPerDiem({
+      perDiemAmount: grossAmount,
+      basicSalary: Number(employee.basicSalary) || 0,
+      days: totalDays,
+      distanceKm,
+      accommodationProvided,
+      controlMode,
+    });
+
+    const count = await prisma.perDiemClaim.count();
+    const claimNumber = `PD-${year}-${String(count + 1).padStart(4, "0")}`;
+
+    const created = await prisma.perDiemClaim.create({
+      data: {
+        claimNumber,
+        employeeId,
+        projectId: projectId || employee.projectId,
+        month,
+        year,
+        destination,
+        purpose,
+        distanceKm,
+        departureDate,
+        returnDate,
+        totalDays,
+        dailyRate,
+        grossAmount,
+        accommodationProvided,
+        controlMode: evalRes.controlMode,
+        nonTaxableAmount: evalRes.nonTaxablePerDiem,
+        taxableExcessAmount: evalRes.taxablePerDiemExcess,
+        isTaxExempt: evalRes.isTaxExempt,
+        complianceNote: evalRes.complianceNote,
+        settlementMethod,
+        status: "PENDING",
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_PER_DIEM_CLAIM",
+        entity: "PerDiemClaim",
+        entityId: created.id,
+        userId: auth.userId || null,
+        changes: {
+          claimNumber,
+          employee: `${employee.firstName} ${employee.lastName}`,
+          destination,
+          distanceKm,
+          totalDays,
+          dailyRate,
+          grossAmount,
+          nonTaxableAmount: evalRes.nonTaxablePerDiem,
+          taxableExcessAmount: evalRes.taxablePerDiemExcess,
+        },
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/declarations");
+    return {
+      success: true,
+      message: `Per Diem Claim ${claimNumber} registered (${grossAmount.toLocaleString()} ETB • ${evalRes.nonTaxablePerDiem.toLocaleString()} ETB Non-Taxable).`,
+      claimId: created.id,
+    };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to create per diem claim." };
+  }
+}
+
+export async function approvePerDiemClaim(
+  claimId: string
+): Promise<{ success: boolean; message: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "FIN_APPROVE_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to approve per diem." };
+    }
+
+    const claim = await prisma.perDiemClaim.findUnique({ where: { id: claimId } });
+    if (!claim) return { success: false, message: "Per diem claim not found." };
+
+    await prisma.perDiemClaim.update({
+      where: { id: claimId },
+      data: {
+        status: "APPROVED",
+        approvedBy: auth.username || "Authorized Controller",
+        approvedAt: new Date(),
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    return { success: true, message: `Per Diem ${claim.claimNumber} approved for payroll settlement.` };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to approve per diem." };
+  }
+}
+
+export async function rejectPerDiemClaim(
+  claimId: string,
+  reason: string
+): Promise<{ success: boolean; message: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "APPROVE", "FIN_APPROVE_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized to reject per diem." };
+    }
+
+    await prisma.perDiemClaim.update({
+      where: { id: claimId },
+      data: {
+        status: "REJECTED",
+        remarks: reason || "Declined during Per Diem audit check",
+      },
+    });
+
+    safeRevalidate("/hr/payroll");
+    return { success: true, message: "Per diem claim rejected." };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to reject per diem." };
+  }
+}
+
+export async function deletePerDiemClaim(
+  claimId: string
+): Promise<{ success: boolean; message: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "DELETE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized." };
+    }
+
+    const claim = await prisma.perDiemClaim.findUnique({ where: { id: claimId } });
+    if (!claim) return { success: false, message: "Per diem claim not found." };
+    if (claim.syncedToPayroll) {
+      return { success: false, message: "Cannot delete a Per Diem claim already synced to payroll." };
+    }
+
+    await prisma.perDiemClaim.delete({ where: { id: claimId } });
+    safeRevalidate("/hr/payroll");
+    return { success: true, message: "Per diem claim removed." };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to delete per diem claim." };
+  }
+}
+
+export async function syncApprovedPerDiemsToPayroll(
+  month: number,
+  year: number
+): Promise<{ success: boolean; message: string; count: number; totalNonTaxable: number }> {
+  try {
+    const auth = await requireModulePermission(undefined, "HR", "UPDATE", "FIN_PROCESS_PAYROLL");
+    if (!auth.allowed) {
+      return {
+        success: false,
+        message: auth.message || "Unauthorized.",
+        count: 0,
+        totalNonTaxable: 0,
+      };
+    }
+
+    const claims = await prisma.perDiemClaim.findMany({
+      where: {
+        month,
+        year,
+        status: "APPROVED",
+        syncedToPayroll: false,
+        settlementMethod: "PAYROLL",
+      },
+      include: { employee: true },
+    });
+
+    if (claims.length === 0) {
+      return {
+        success: false,
+        message: "No approved unsynced Per Diem claims found for this period.",
+        count: 0,
+        totalNonTaxable: 0,
+      };
+    }
+
+    // Aggregate per employee in case an employee had multiple field trips this month
+    const byEmp = new Map<string, typeof claims>();
+    for (const c of claims) {
+      const list = byEmp.get(c.employeeId) || [];
+      list.push(c);
+      byEmp.set(c.employeeId, list);
+    }
+
+    let syncedClaims = 0;
+    let totalNonTaxable = 0;
+
+    for (const [employeeId, empClaims] of byEmp.entries()) {
+      const emp = empClaims[0].employee;
+      const basicSalary = Number(emp.basicSalary) || 0;
+
+      const addedGross = empClaims.reduce((s, c) => s + Number(c.grossAmount), 0);
+      const addedNonTaxable = empClaims.reduce((s, c) => s + Number(c.nonTaxableAmount), 0);
+      const addedExcess = empClaims.reduce((s, c) => s + Number(c.taxableExcessAmount), 0);
+      const addedDays = empClaims.reduce((s, c) => s + Number(c.totalDays), 0);
+
+      const existingPayroll = await prisma.payrollRecord.findUnique({
+        where: { employeeId_month_year: { employeeId, month, year } },
+      });
+
+      const currAllow = existingPayroll ? Number(existingPayroll.allowances) : 0;
+      const currPd = existingPayroll ? Number(existingPayroll.perDiemAllowance) : 0;
+      const currNonTax = existingPayroll ? Number(existingPayroll.nonTaxablePerDiem) : 0;
+      const currExcess = existingPayroll ? Number(existingPayroll.taxablePerDiemExcess) : 0;
+      const currDays = existingPayroll ? Number(existingPayroll.perDiemDays) : 0;
+      const loanDeduction = existingPayroll ? Number(existingPayroll.loanDeduction || 0) : 0;
+
+      const newPd = Math.round((currPd + addedGross) * 100) / 100;
+      const newNonTax = Math.round((currNonTax + addedNonTaxable) * 100) / 100;
+      const newExcess = Math.round((currExcess + addedExcess) * 100) / 100;
+      const newDays = currDays + addedDays;
+      const avgDailyRate = newDays > 0 ? Math.round((newPd / newDays) * 100) / 100 : 0;
+
+      // Compute tax adding only taxable excess (non-taxable Per Diem stays 0 tax!)
+      const taxCalc = calculateUnifiedEthiopianPayroll({
+        basicSalary,
+        allowances: currAllow + newExcess,
+        perDiemAllowance: 0,
+        loanDeduction,
+      });
+
+      const netPay =
+        Math.round(
+          (basicSalary + currAllow + newPd - taxCalc.incomeTax - taxCalc.totalStatutoryDeductions) *
+            100
+        ) / 100;
+
+      const record = existingPayroll
+        ? await prisma.payrollRecord.update({
+            where: { id: existingPayroll.id },
+            data: {
+              perDiemAllowance: newPd,
+              nonTaxablePerDiem: newNonTax,
+              taxablePerDiemExcess: newExcess,
+              perDiemDays: newDays,
+              perDiemDailyRate: avgDailyRate,
+              perDiemControlMode: empClaims[0].controlMode,
+              taxAmount: taxCalc.incomeTax,
+              deductions: taxCalc.totalStatutoryDeductions,
+              netPay,
+            },
+          })
+        : await prisma.payrollRecord.create({
+            data: {
+              employeeId,
+              month,
+              year,
+              basicSalary,
+              allowances: 0,
+              perDiemAllowance: newPd,
+              nonTaxablePerDiem: newNonTax,
+              taxablePerDiemExcess: newExcess,
+              perDiemDays: newDays,
+              perDiemDailyRate: avgDailyRate,
+              perDiemControlMode: empClaims[0].controlMode,
+              taxAmount: taxCalc.incomeTax,
+              deductions: taxCalc.totalStatutoryDeductions,
+              loanDeduction: 0,
+              netPay,
+              status: "DRAFT",
+            },
+          });
+
+      await prisma.perDiemClaim.updateMany({
+        where: { id: { in: empClaims.map((c) => c.id) } },
+        data: {
+          payrollRecordId: record.id,
+          syncedToPayroll: true,
+          status: "SYNCED_TO_PAYROLL",
+        },
+      });
+
+      syncedClaims += empClaims.length;
+      totalNonTaxable += addedNonTaxable;
+    }
+
+    safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/declarations");
+    return {
+      success: true,
+      message: `Synchronized ${syncedClaims} approved Per Diem claims (${totalNonTaxable.toLocaleString()} ETB Non-Taxable) into Period ${getEthiopianPayrollMonthName(month)} ${year} ዓ.ም payroll.`,
+      count: syncedClaims,
+      totalNonTaxable,
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error?.message || "Failed to synchronize Per Diem claims.",
+      count: 0,
+      totalNonTaxable: 0,
     };
   }
 }

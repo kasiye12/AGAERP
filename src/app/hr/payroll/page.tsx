@@ -75,7 +75,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
     ? { id: { in: accessibleProjectIds } }
     : undefined;
 
-  const [payrolls, prevPayrolls, employees, projects, workLocations, existingVoucher, pendingTimesheets, companySetting] = await Promise.all([
+  const [payrolls, prevPayrolls, employees, projects, workLocations, existingVoucher, pendingTimesheets, perDiemClaimsRaw, companySetting] = await Promise.all([
     prisma.payrollRecord.findMany({
       where: payrollWhere,
       include: {
@@ -114,7 +114,19 @@ export default async function PayrollPage(props: PayrollPageProps) {
             }
           : {}),
       },
-      select: { department: true, location: true, employmentType: true },
+      select: {
+        id: true,
+        employeeCode: true,
+        firstName: true,
+        lastName: true,
+        basicSalary: true,
+        department: true,
+        position: true,
+        location: true,
+        employmentType: true,
+        projectId: true,
+      },
+      orderBy: { employeeCode: "asc" },
     }),
     prisma.project.findMany({
       where: projectWhere,
@@ -149,6 +161,36 @@ export default async function PayrollPage(props: PayrollPageProps) {
         grossOtPay: true,
         totalOtHours: true,
       },
+    }),
+    prisma.perDiemClaim.findMany({
+      where: {
+        month: currentMonth,
+        year: currentYear,
+        ...(accessibleProjectIds !== null
+          ? {
+              employee: {
+                OR: [
+                  { projectId: null },
+                  { projectId: { in: accessibleProjectIds } },
+                ],
+              },
+            }
+          : {}),
+      },
+      include: {
+        employee: {
+          select: {
+            employeeCode: true,
+            firstName: true,
+            lastName: true,
+            department: true,
+            position: true,
+            basicSalary: true,
+          },
+        },
+        project: { select: { name: true, code: true } },
+      },
+      orderBy: { createdAt: "desc" },
     }),
     getCompanySettings(),
   ]);
@@ -194,7 +236,10 @@ export default async function PayrollPage(props: PayrollPageProps) {
   const serialized: SerializedPayrollRecord[] = payrolls.map((pr) => {
     const basic = Number(pr.basicSalary);
     const allowances = Number(pr.allowances);
-    const grossEarnings = basic + allowances;
+    const perDiemAllowance = Number((pr as any).perDiemAllowance || 0);
+    const nonTaxablePerDiem = Number((pr as any).nonTaxablePerDiem ?? perDiemAllowance);
+    const taxablePerDiemExcess = Number((pr as any).taxablePerDiemExcess || 0);
+    const grossEarnings = basic + allowances + perDiemAllowance;
     const taxAmount = Number(pr.taxAmount);
     const loanDeduction = Number(pr.loanDeduction || 0);
     // pr.deductions stores employeePension + loanDeduction
@@ -215,6 +260,12 @@ export default async function PayrollPage(props: PayrollPageProps) {
       pensionId: pr.employee.pensionId,
       basicSalary: basic,
       allowances,
+      perDiemAllowance,
+      nonTaxablePerDiem,
+      taxablePerDiemExcess,
+      perDiemDays: Number((pr as any).perDiemDays || 0),
+      perDiemDailyRate: Number((pr as any).perDiemDailyRate || 0),
+      perDiemControlMode: (pr as any).perDiemControlMode || "ETHIOPIAN_FULL_EXEMPT",
       grossEarnings,
       taxAmount,
       employeePension,
@@ -234,7 +285,10 @@ export default async function PayrollPage(props: PayrollPageProps) {
   const serializedPrev: SerializedPayrollRecord[] = prevPayrolls.map((pr) => {
     const basic = Number(pr.basicSalary);
     const allowances = Number(pr.allowances);
-    const grossEarnings = basic + allowances;
+    const perDiemAllowance = Number((pr as any).perDiemAllowance || 0);
+    const nonTaxablePerDiem = Number((pr as any).nonTaxablePerDiem ?? perDiemAllowance);
+    const taxablePerDiemExcess = Number((pr as any).taxablePerDiemExcess || 0);
+    const grossEarnings = basic + allowances + perDiemAllowance;
     const taxAmount = Number(pr.taxAmount);
     const loanDeduction = Number(pr.loanDeduction || 0);
     const employeePension = Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
@@ -254,6 +308,12 @@ export default async function PayrollPage(props: PayrollPageProps) {
       pensionId: pr.employee.pensionId,
       basicSalary: basic,
       allowances,
+      perDiemAllowance,
+      nonTaxablePerDiem,
+      taxablePerDiemExcess,
+      perDiemDays: Number((pr as any).perDiemDays || 0),
+      perDiemDailyRate: Number((pr as any).perDiemDailyRate || 0),
+      perDiemControlMode: (pr as any).perDiemControlMode || "ETHIOPIAN_FULL_EXEMPT",
       grossEarnings,
       taxAmount,
       employeePension,
@@ -269,6 +329,48 @@ export default async function PayrollPage(props: PayrollPageProps) {
       pendingTimesheet: null,
     };
   });
+
+  const serializedPerDiemClaims = perDiemClaimsRaw.map((c) => ({
+    id: c.id,
+    claimNumber: c.claimNumber,
+    employeeId: c.employeeId,
+    employeeCode: c.employee.employeeCode,
+    employeeName: `${c.employee.firstName} ${c.employee.lastName}`,
+    department: c.employee.department,
+    position: c.employee.position,
+    basicSalary: Number(c.employee.basicSalary),
+    projectName: c.project?.name || null,
+    month: c.month,
+    year: c.year,
+    destination: c.destination,
+    purpose: c.purpose,
+    distanceKm: Number(c.distanceKm),
+    departureDate: c.departureDate.toISOString(),
+    returnDate: c.returnDate.toISOString(),
+    totalDays: c.totalDays,
+    dailyRate: Number(c.dailyRate),
+    grossAmount: Number(c.grossAmount),
+    accommodationProvided: c.accommodationProvided,
+    controlMode: c.controlMode,
+    nonTaxableAmount: Number(c.nonTaxableAmount),
+    taxableExcessAmount: Number(c.taxableExcessAmount),
+    isTaxExempt: c.isTaxExempt,
+    complianceNote: c.complianceNote,
+    settlementMethod: c.settlementMethod,
+    status: c.status,
+    approvedBy: c.approvedBy,
+    syncedToPayroll: c.syncedToPayroll,
+  }));
+
+  const activeEmployees = employees.map((e) => ({
+    id: e.id,
+    employeeCode: e.employeeCode,
+    name: `${e.firstName} ${e.lastName}`,
+    department: e.department,
+    position: e.position,
+    basicSalary: Number(e.basicSalary),
+    projectId: e.projectId,
+  }));
 
   const companyInfo = {
     nameEn: companySetting.companyNameEn,
@@ -300,6 +402,8 @@ export default async function PayrollPage(props: PayrollPageProps) {
         prevPayrolls={serializedPrev}
         prevMonth={prevMonth}
         prevYear={prevYear}
+        perDiemClaims={serializedPerDiemClaims}
+        activeEmployees={activeEmployees}
         companyInfo={companyInfo}
       />
     </div>

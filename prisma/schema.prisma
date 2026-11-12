@@ -358,6 +358,7 @@ model Project {
   performanceCertificates     PerformanceCertificate[]
   finalPaymentCertificates    FinalPaymentCertificate[]
   disputeAdjudications        DisputeAdjudication[]
+  perDiemClaims               PerDiemClaim[]
   siteInstructions            SiteInstruction[]
   subcontractAgreements       SubcontractAgreement[]
   disposalRecords             DisposalRecord[]
@@ -968,8 +969,9 @@ model Employee {
   reimbursements      ReimbursementRequest[]
   airlineTickets      AirlineTicket[]
 
-  // HR Employee Loans
+  // HR Employee Loans & Per Diem Controlling
   employeeLoans       EmployeeLoan[]
+  perDiemClaims       PerDiemClaim[]
 }
 
 // ==========================================
@@ -2195,16 +2197,71 @@ model PayrollRecord {
   loanDeduction Decimal @default(0) @db.Decimal(15, 2)
   netPay        Decimal @db.Decimal(15, 2)
 
+  // Ethiopian Standard Non-Taxable Per Diem Controlling (ውሎ አበል ቁጥጥር)
+  // Proc. No. 979/2016 Art. 12 & Reg. No. 410/2017 Art. 8
+  perDiemAllowance     Decimal @default(0) @db.Decimal(15, 2)
+  nonTaxablePerDiem    Decimal @default(0) @db.Decimal(15, 2)
+  taxablePerDiemExcess Decimal @default(0) @db.Decimal(15, 2)
+  perDiemDays          Int     @default(0)
+  perDiemDailyRate     Decimal @default(0) @db.Decimal(10, 2)
+  perDiemControlMode   String  @default("ETHIOPIAN_FULL_EXEMPT") // ETHIOPIAN_FULL_EXEMPT | STATUTORY_CAP_STAFF | STATUTORY_CAP_MANAGER | LOCAL_NON_QUALIFYING
+
   status String @default("DRAFT") // DRAFT, APPROVED, PAID
 
-  // Employee Loan Relations
+  // Employee Loan & Per Diem Relations
   loanInstallments EmployeeLoanInstallment[]
   loanRepayments  EmployeeLoanRepayment[]
+  perDiemClaims   PerDiemClaim[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([employeeId, month, year])
+}
+
+// Ethiopian Standard Per Diem Controlling & Field Subsistence Register (ውሎ አበል ቁጥጥር)
+model PerDiemClaim {
+  id                    String         @id @default(uuid())
+  claimNumber           String         @unique // e.g. PD-2026-0001
+  employeeId            String
+  employee              Employee       @relation(fields: [employeeId], references: [id])
+  projectId             String?
+  project               Project?       @relation(fields: [projectId], references: [id])
+  payrollRecordId       String?
+  payrollRecord         PayrollRecord? @relation(fields: [payrollRecordId], references: [id], onDelete: SetNull)
+
+  month                 Int            // Target Ethiopian Payroll Month (1-13)
+  year                  Int            // Target Ethiopian Payroll Year
+  destination           String         // Field station / destination city or project site
+  purpose               String         // Official travel / field supervision mission
+  distanceKm            Decimal        @default(30) @db.Decimal(8, 2) // Must exceed 25 km for Ethiopian statutory exemption
+  departureDate         DateTime
+  returnDate            DateTime
+  totalDays             Int
+  dailyRate             Decimal        @db.Decimal(10, 2)
+  grossAmount           Decimal        @db.Decimal(15, 2)
+  accommodationProvided Boolean        @default(false) // Employer pays hotel/camp lodging separately
+
+  // Statutory Compliance & Controlling Outputs
+  controlMode           String         @default("ETHIOPIAN_FULL_EXEMPT") // ETHIOPIAN_FULL_EXEMPT | STATUTORY_CAP_STAFF | STATUTORY_CAP_MANAGER | LOCAL_NON_QUALIFYING
+  nonTaxableAmount      Decimal        @db.Decimal(15, 2)
+  taxableExcessAmount   Decimal        @default(0) @db.Decimal(15, 2)
+  isTaxExempt           Boolean        @default(true)
+  complianceNote        String?        @db.Text
+
+  settlementMethod      String         @default("PAYROLL") // PAYROLL | DIRECT_VOUCHER
+  status                String         @default("PENDING") // PENDING | APPROVED | SYNCED_TO_PAYROLL | REJECTED | CANCELLED
+  approvedBy            String?
+  approvedAt            DateTime?
+  remarks               String?        @db.Text
+  syncedToPayroll       Boolean        @default(false)
+
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@index([employeeId, month, year])
+  @@index([status])
+  @@index([projectId])
 }
 
 // ==========================================

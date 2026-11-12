@@ -9,6 +9,7 @@ import {
   deletePayrollRecord,
   syncApprovedTimesheetsToPayroll,
   applyBulkAdditionalPayment,
+  createPerDiemClaim,
 } from "./actions";
 import {
   Calculator,
@@ -36,12 +37,20 @@ import {
   CheckSquare,
   Square,
   Users,
+  MapPin,
+  Briefcase,
 } from "lucide-react";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
   ETHIOPIAN_PAYROLL_YEARS,
   getEthiopianPayrollMonthName,
 } from "@/lib/ethiopianCalendar";
+import {
+  calculateUnifiedEthiopianPayroll,
+  evaluateEthiopianPerDiem,
+  PER_DIEM_CONTROL_MODES,
+  PerDiemControlMode,
+} from "@/lib/ethiopianPayrollTax";
 import Link from "next/link";
 
 export function GeneratePayrollModal({
@@ -207,6 +216,12 @@ export function EditPayrollRecordModal({
     department: string;
     basicSalary: number;
     allowances: number;
+    perDiemAllowance?: number;
+    nonTaxablePerDiem?: number;
+    taxablePerDiemExcess?: number;
+    perDiemDays?: number;
+    perDiemDailyRate?: number;
+    perDiemControlMode?: string;
     taxAmount: number;
     deductions: number;
     netPay: number;
@@ -232,41 +247,44 @@ export function EditPayrollRecordModal({
   const [bonusOther, setBonusOther] = useState(0);
   const [lumpSumAllowance, setLumpSumAllowance] = useState(record.allowances);
 
+  // Ethiopian Standard Non-Taxable Per Diem Controlling (ውሎ አበል)
+  const [perDiemAllowance, setPerDiemAllowance] = useState(Number(record.perDiemAllowance || 0));
+  const [perDiemDays, setPerDiemDays] = useState(Number(record.perDiemDays || 0));
+  const [perDiemDailyRate, setPerDiemDailyRate] = useState(Number(record.perDiemDailyRate || 0));
+  const [perDiemControlMode, setPerDiemControlMode] = useState<PerDiemControlMode>(
+    (record.perDiemControlMode as PerDiemControlMode) || "ETHIOPIAN_FULL_EXEMPT"
+  );
+  const [distanceKm, setDistanceKm] = useState(35);
+  const [accommodationProvided, setAccommodationProvided] = useState(false);
+
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
-  // Effective Total Additional Payments
+  // Effective Total Regular Allowances
   const totalAllowances =
     entryMode === "itemized"
       ? Math.round((transportAllowance + overtimePay + siteRespoAllowance + bonusOther) * 100) / 100
       : lumpSumAllowance;
 
-  // Ethiopian Tax & Pension statutory preview calculation
-  // Transport allowance up to 2,200 ETB is statutory tax-exempt per MoUI / MoREV directives
-  const taxableAllowance =
-    entryMode === "itemized"
-      ? Math.max(0, transportAllowance - 2200) + overtimePay + siteRespoAllowance + bonusOther
-      : Math.max(0, lumpSumAllowance - 2200);
-
-  const taxableGross = basicSalary + taxableAllowance;
-  const grossSalary = basicSalary + totalAllowances;
-
-  let previewTax = 0;
-  if (taxableGross <= 600) previewTax = 0;
-  else if (taxableGross <= 1650) previewTax = taxableGross * 0.10 - 60;
-  else if (taxableGross <= 3200) previewTax = taxableGross * 0.15 - 142.5;
-  else if (taxableGross <= 5250) previewTax = taxableGross * 0.20 - 302.5;
-  else if (taxableGross <= 7800) previewTax = taxableGross * 0.25 - 565;
-  else if (taxableGross <= 10900) previewTax = taxableGross * 0.30 - 955;
-  else previewTax = taxableGross * 0.35 - 1500;
-  previewTax = Math.max(0, Math.round(previewTax * 100) / 100);
-
-  const previewEmpPension = Math.round(basicSalary * 0.07 * 100) / 100;
-  const previewEmployerPension = Math.round(basicSalary * 0.11 * 100) / 100;
   const previewLoan = record.loanDeduction || 0;
-  const previewTotalDeductions = Math.round((previewTax + previewEmpPension + previewLoan) * 100) / 100;
-  const previewNet = Math.round((grossSalary - previewTotalDeductions) * 100) / 100;
+  const calc = calculateUnifiedEthiopianPayroll({
+    basicSalary,
+    allowances: totalAllowances,
+    perDiemAllowance,
+    perDiemDays: perDiemDays || 1,
+    distanceKm,
+    accommodationProvided,
+    perDiemControlMode,
+    loanDeduction: previewLoan,
+  });
+
+  const taxableGross = calc.taxableGross;
+  const grossSalary = calc.grossEarnings;
+  const previewTax = calc.incomeTax;
+  const previewEmpPension = calc.employeePension7;
+  const previewEmployerPension = calc.employerPension11;
+  const previewNet = calc.netPay;
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -274,6 +292,12 @@ export function EditPayrollRecordModal({
     const formData = new FormData();
     formData.append("basicSalary", String(basicSalary));
     formData.append("allowances", String(totalAllowances));
+    formData.append("perDiemAllowance", String(perDiemAllowance));
+    formData.append("perDiemDays", String(perDiemDays));
+    formData.append("perDiemDailyRate", String(perDiemDailyRate));
+    formData.append("perDiemControlMode", perDiemControlMode);
+    formData.append("distanceKm", String(distanceKm));
+    formData.append("accommodationProvided", String(accommodationProvided));
 
     startTransition(async () => {
       const res = await updatePayrollRecord(record.id, formData);
@@ -509,6 +533,128 @@ export function EditPayrollRecordModal({
                     </p>
                   </div>
                 )}
+
+                {/* Dedicated Ethiopian Standard Non-Taxable Per Diem (ውሎ አበል) Section */}
+                <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+                      Per Diem (ውሎ አበል) — Ethiopian Non-Taxable Standard
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">
+                      0% Income Tax &amp; Pension Exempt
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-0.5">
+                        Travel Days
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={31}
+                        value={perDiemDays}
+                        onChange={(e) => {
+                          const d = Math.max(0, parseInt(e.target.value, 10) || 0);
+                          setPerDiemDays(d);
+                          if (perDiemDailyRate > 0) {
+                            setPerDiemAllowance(Math.round(d * perDiemDailyRate * 100) / 100);
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 font-mono text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-0.5">
+                        Daily Rate (ETB)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        value={perDiemDailyRate}
+                        onChange={(e) => {
+                          const r = Math.max(0, parseFloat(e.target.value) || 0);
+                          setPerDiemDailyRate(r);
+                          if (perDiemDays > 0) {
+                            setPerDiemAllowance(Math.round(perDiemDays * r * 100) / 100);
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 font-mono text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-0.5">
+                        Total Per Diem (ETB)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        value={perDiemAllowance}
+                        onChange={(e) => setPerDiemAllowance(Math.max(0, parseFloat(e.target.value) || 0))}
+                        className="w-full px-2.5 py-1.5 font-mono font-bold text-xs border border-emerald-400 dark:border-emerald-700 rounded-lg bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-0.5">
+                        Ethiopian Statutory Control Policy
+                      </label>
+                      <select
+                        value={perDiemControlMode}
+                        onChange={(e) => setPerDiemControlMode(e.target.value as PerDiemControlMode)}
+                        className="w-full px-2.5 py-1.5 text-[11px] border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                      >
+                        {PER_DIEM_CONTROL_MODES.map((m) => (
+                          <option key={m.value} value={m.value}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-gray-600 dark:text-gray-400 mb-0.5">
+                          Distance (km)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={distanceKm}
+                          onChange={(e) => setDistanceKm(Math.max(0, parseFloat(e.target.value) || 0))}
+                          className="w-full px-2.5 py-1.5 font-mono text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+                      <label className="flex items-center gap-1.5 text-[11px] font-medium text-gray-700 dark:text-gray-300 pt-4 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={accommodationProvided}
+                          onChange={(e) => setAccommodationProvided(e.target.checked)}
+                          className="rounded border-gray-300 text-emerald-600"
+                        />
+                        Co. Lodging
+                      </label>
+                    </div>
+                  </div>
+
+                  {perDiemAllowance > 0 && (
+                    <div className="text-[11px] flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-emerald-200/70 dark:border-emerald-800/40">
+                      <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                        Non-Taxable Exempt: <strong className="font-mono">{calc.nonTaxablePerDiem.toLocaleString()} ETB</strong>
+                      </span>
+                      {calc.taxablePerDiemExcess > 0 && (
+                        <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                          Taxable Excess: <strong className="font-mono">{calc.taxablePerDiemExcess.toLocaleString()} ETB</strong>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Dynamic Recalculation Preview */}
@@ -525,11 +671,17 @@ export function EditPayrollRecordModal({
 
                 <div className="grid grid-cols-2 gap-2 text-gray-600 dark:text-gray-400">
                   <div className="flex justify-between">
+                    <span>Tax-Exempt Earnings:</span>
+                    <span className="font-mono font-bold text-emerald-600">
+                      {calc.totalExemptEarnings.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
                     <span>Taxable Base:</span>
                     <span className="font-mono font-medium text-gray-900 dark:text-white">{taxableGross.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Income Tax (Procl. 979):</span>
+                    <span>Income Tax (Sched. A):</span>
                     <span className="font-mono text-rose-600 font-bold">-{previewTax.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
@@ -662,7 +814,7 @@ export function BulkAdditionalPaymentModal({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [category, setCategory] = useState<
-    "TRANSPORT" | "OVERTIME" | "SITE_ALLOWANCE" | "BONUS" | "LUMP_SUM"
+    "TRANSPORT" | "OVERTIME" | "SITE_ALLOWANCE" | "BONUS" | "LUMP_SUM" | "PER_DIEM"
   >("SITE_ALLOWANCE");
   const [calcType, setCalcType] = useState<"FIXED" | "PERCENTAGE">("FIXED");
   const [amount, setAmount] = useState<number>(3500);
@@ -818,12 +970,18 @@ export function BulkAdditionalPaymentModal({
                     onChange={(e: any) => setCategory(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
                   >
+                    <option value="PER_DIEM">🌴 Per Diem Allowance (ውሎ አበል — Non-Taxable)</option>
                     <option value="SITE_ALLOWANCE">🏗️ Site Hardship / Responsibility</option>
                     <option value="TRANSPORT">🚚 Transportation Allowance</option>
                     <option value="OVERTIME">⏱️ Overtime Pay (OT)</option>
                     <option value="BONUS">🎁 Performance / Holiday Bonus</option>
                     <option value="LUMP_SUM">💰 General Additional Payment</option>
                   </select>
+                  {category === "PER_DIEM" && (
+                    <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                      ✓ Ethiopian Standard: 100% Income Tax &amp; Pension Exempt (Proc. 979/2016 &amp; Reg. 410/2017)
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -1814,6 +1972,336 @@ export function DeletePayrollRecordButton({
                 {isPending ? "Deleting..." : "Confirm Deletion"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Ethiopian Standard Per Diem Controlling Claim Registration Modal (ውሎ አበል ቁጥጥር)
+ */
+export function CreatePerDiemClaimModal({
+  month,
+  year,
+  employees,
+  projects,
+}: {
+  month: number;
+  year: number;
+  employees: Array<{
+    id: string;
+    employeeCode: string;
+    name: string;
+    department: string;
+    position: string;
+    basicSalary: number;
+    projectId?: string | null;
+  }>;
+  projects: Array<{ id: string; name: string; code: string }>;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [employeeId, setEmployeeId] = useState(employees[0]?.id || "");
+  const [projectId, setProjectId] = useState("");
+  const [destination, setDestination] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [distanceKm, setDistanceKm] = useState(120);
+  const [departureDate, setDepartureDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [returnDate, setReturnDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dailyRate, setDailyRate] = useState(1200);
+  const [accommodationProvided, setAccommodationProvided] = useState(false);
+  const [controlMode, setControlMode] = useState<PerDiemControlMode>("ETHIOPIAN_FULL_EXEMPT");
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const selectedEmp = employees.find((e) => e.id === employeeId);
+  const totalDays = React.useMemo(() => {
+    const d1 = new Date(departureDate);
+    const d2 = new Date(returnDate);
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime()) || d2 < d1) return 1;
+    return Math.max(1, Math.round((d2.getTime() - d1.getTime()) / (1000 * 3600 * 24)) + 1);
+  }, [departureDate, returnDate]);
+
+  const grossAmount = Math.round(totalDays * dailyRate * 100) / 100;
+  const previewEval = evaluateEthiopianPerDiem({
+    perDiemAmount: grossAmount,
+    basicSalary: selectedEmp?.basicSalary || 0,
+    days: totalDays,
+    distanceKm,
+    accommodationProvided,
+    controlMode,
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const fd = new FormData();
+    fd.append("employeeId", employeeId);
+    fd.append("projectId", projectId || selectedEmp?.projectId || "");
+    fd.append("month", String(month));
+    fd.append("year", String(year));
+    fd.append("destination", destination);
+    fd.append("purpose", purpose);
+    fd.append("distanceKm", String(distanceKm));
+    fd.append("departureDate", departureDate);
+    fd.append("returnDate", returnDate);
+    fd.append("dailyRate", String(dailyRate));
+    fd.append("accommodationProvided", String(accommodationProvided));
+    fd.append("controlMode", controlMode);
+    fd.append("settlementMethod", "PAYROLL");
+
+    startTransition(async () => {
+      const res = await createPerDiemClaim(fd);
+      if (res.success) {
+        setIsOpen(false);
+        setDestination("");
+        setPurpose("");
+        router.refresh();
+      } else {
+        setError(res.message);
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
+      >
+        <Plus className="w-3.5 h-3.5" />
+        New Per Diem Claim (ውሎ አበል)
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+                  <Briefcase className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                    Ethiopian Per Diem Controlling Entry (ውሎ አበል መመዝገቢያ)
+                  </h3>
+                  <p className="text-[11px] text-gray-500">
+                    Income Tax Proc. 979/2016 Art. 12 &amp; Reg. 410/2017 Art. 8 (&gt;25 km Non-Taxable Rule)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="mt-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Employee *
+                  </label>
+                  <select
+                    required
+                    value={employeeId}
+                    onChange={(e) => setEmployeeId(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  >
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.employeeCode} • {emp.name} ({emp.position})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Assigned Project Site
+                  </label>
+                  <select
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  >
+                    <option value="">Employee Default / Head Office</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} — {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Destination / Field Location *
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={destination}
+                    onChange={(e) => setDestination(e.target.value)}
+                    placeholder="e.g. Ambo / Hawassa / Adama Site"
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Distance from Base Duty Station (km) *
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={distanceKm}
+                    onChange={(e) => setDistanceKm(parseFloat(e.target.value) || 0)}
+                    className="w-full px-3 py-2 font-mono border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Official Mission / Assignment Purpose *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={purpose}
+                  onChange={(e) => setPurpose(e.target.value)}
+                  placeholder="e.g. Site structural inspection, concrete batch supervision & BOQ verification"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Departure Date *
+                  </label>
+                  <input
+                    required
+                    type="date"
+                    value={departureDate}
+                    onChange={(e) => setDepartureDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Return Date *
+                  </label>
+                  <input
+                    required
+                    type="date"
+                    value={returnDate}
+                    onChange={(e) => setReturnDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Daily Rate (ETB/Day) *
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min={1}
+                    step="0.01"
+                    value={dailyRate}
+                    onChange={(e) => setDailyRate(parseFloat(e.target.value) || 0)}
+                    className="w-full px-3 py-2 font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Ethiopian Standard Control Rule
+                  </label>
+                  <select
+                    value={controlMode}
+                    onChange={(e) => setControlMode(e.target.value as PerDiemControlMode)}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  >
+                    {PER_DIEM_CONTROL_MODES.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <label className="flex items-center gap-2 p-2.5 rounded-lg border border-gray-200 dark:border-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={accommodationProvided}
+                    onChange={(e) => setAccommodationProvided(e.target.checked)}
+                    className="rounded border-gray-300 text-emerald-600"
+                  />
+                  <span className="font-medium text-gray-700 dark:text-gray-300">
+                    Accommodation / Camp Provided by Company
+                  </span>
+                </label>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-1.5">
+                <div className="flex items-center justify-between font-bold text-gray-900 dark:text-white">
+                  <span>
+                    Duration: <span className="font-mono">{totalDays} Days</span> ×{" "}
+                    <span className="font-mono">{dailyRate.toLocaleString()} ETB</span>
+                  </span>
+                  <span className="font-mono text-sm text-emerald-700 dark:text-emerald-300">
+                    Gross: {grossAmount.toLocaleString()} ETB
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-4 text-[11px]">
+                  <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                    Non-Taxable Exempt: {previewEval.nonTaxablePerDiem.toLocaleString()} ETB
+                  </span>
+                  <span className="text-amber-700 dark:text-amber-400 font-bold">
+                    Taxable Excess: {previewEval.taxablePerDiemExcess.toLocaleString()} ETB
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-600 dark:text-gray-400">
+                  {previewEval.complianceNote}
+                </p>
+              </div>
+
+              <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-3.5 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow cursor-pointer disabled:opacity-50"
+                >
+                  {isPending ? "Recording..." : "Submit Per Diem Claim"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

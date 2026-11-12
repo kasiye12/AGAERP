@@ -35,6 +35,11 @@ import {
   ArrowDownRight,
   Smartphone,
   Users,
+  MapPin,
+  RefreshCw,
+  Check,
+  X,
+  Trash2,
 } from "lucide-react";
 import {
   GeneratePayrollModal,
@@ -48,13 +53,22 @@ import {
   DeletePayrollRecordButton,
   SyncApprovedTimesheetsButton,
   BulkAdditionalPaymentModal,
+  CreatePerDiemClaimModal,
 } from "./PayrollModals";
 import {
   OfficialBankLetterModal,
   MoRevPIT01Modal,
   PoepaPEN01Modal,
 } from "./PayrollReportingModals";
-import { updatePayrollStatus, PayrollBatchStatus, postPayrollToGeneralLedger } from "./actions";
+import {
+  updatePayrollStatus,
+  PayrollBatchStatus,
+  postPayrollToGeneralLedger,
+  approvePerDiemClaim,
+  rejectPerDiemClaim,
+  deletePerDiemClaim,
+  syncApprovedPerDiemsToPayroll,
+} from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { StaffPayrollSheet, SheetPayrollRow } from "@/components/common/StaffPayrollSheet";
 import {
@@ -75,6 +89,12 @@ export interface SerializedPayrollRecord {
   pensionId: string | null;
   basicSalary: number;
   allowances: number;
+  perDiemAllowance?: number;
+  nonTaxablePerDiem?: number;
+  taxablePerDiemExcess?: number;
+  perDiemDays?: number;
+  perDiemDailyRate?: number;
+  perDiemControlMode?: string;
   grossEarnings: number;
   taxAmount: number;
   employeePension: number;
@@ -108,6 +128,38 @@ interface CompanyInfo {
   hrSignatoryTitle?: string;
 }
 
+export interface SerializedPerDiemClaim {
+  id: string;
+  claimNumber: string;
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  position: string;
+  basicSalary: number;
+  projectName?: string | null;
+  month: number;
+  year: number;
+  destination: string;
+  purpose: string;
+  distanceKm: number;
+  departureDate: string;
+  returnDate: string;
+  totalDays: number;
+  dailyRate: number;
+  grossAmount: number;
+  accommodationProvided: boolean;
+  controlMode: string;
+  nonTaxableAmount: number;
+  taxableExcessAmount: number;
+  isTaxExempt: boolean;
+  complianceNote?: string | null;
+  settlementMethod: string;
+  status: string;
+  approvedBy?: string | null;
+  syncedToPayroll: boolean;
+}
+
 interface PayrollClientViewProps {
   month: number;
   year: number;
@@ -123,6 +175,16 @@ interface PayrollClientViewProps {
   prevPayrolls?: SerializedPayrollRecord[];
   prevMonth?: number;
   prevYear?: number;
+  perDiemClaims?: SerializedPerDiemClaim[];
+  activeEmployees?: Array<{
+    id: string;
+    employeeCode: string;
+    name: string;
+    department: string;
+    position: string;
+    basicSalary: number;
+    projectId?: string | null;
+  }>;
   companyInfo?: CompanyInfo;
 }
 
@@ -141,10 +203,14 @@ export default function PayrollClientView({
   prevPayrolls = [],
   prevMonth,
   prevYear,
+  perDiemClaims = [],
+  activeEmployees = [],
   companyInfo,
 }: PayrollClientViewProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"register" | "sheet" | "bank" | "statutory" | "reconciliation" | "gl">("register");
+  const [activeTab, setActiveTab] = useState<"register" | "sheet" | "perdiem" | "bank" | "statutory" | "reconciliation" | "gl">("register");
+  const [perDiemBusy, setPerDiemBusy] = useState(false);
+  const [perDiemMessage, setPerDiemMessage] = useState<string | null>(null);
   const [selectedBankFilter, setSelectedBankFilter] = useState<string>("ALL");
   const [adviceDebitAccount, setAdviceDebitAccount] = useState<string>("1000012345678");
   const [adviceBranch, setAdviceBranch] = useState<string>("Finfine Branch, Addis Ababa");
@@ -208,8 +274,11 @@ export default function PayrollClientView({
       const basic = p.basicSalary;
       const transport = Math.min(p.allowances, 2200);
       const respo = Math.max(0, p.allowances - 2200);
-      const taxable = basic + respo;
-      const gross = basic + p.allowances;
+      const perDiem = p.perDiemAllowance || 0;
+      const nonTaxablePerDiem = p.nonTaxablePerDiem ?? perDiem;
+      const taxablePerDiemExcess = p.taxablePerDiemExcess || 0;
+      const taxable = basic + respo + taxablePerDiemExcess;
+      const gross = basic + p.allowances + perDiem;
       const tax = p.taxAmount;
       const empPension = p.employeePension;
       const coPension = p.employerPension;
@@ -229,6 +298,9 @@ export default function PayrollClientView({
         transportationAllowance: transport,
         ot: 0,
         respoAllowance: respo,
+        perDiemAllowance: perDiem,
+        nonTaxablePerDiem,
+        taxablePerDiemExcess,
         taxableEarning: taxable,
         grossSalary: gross,
         incomeTax: tax,
@@ -266,7 +338,9 @@ export default function PayrollClientView({
   const totals = useMemo(() => {
     const totalBasic = payrolls.reduce((acc, p) => acc + p.basicSalary, 0);
     const totalAllowances = payrolls.reduce((acc, p) => acc + p.allowances, 0);
-    const totalGross = totalBasic + totalAllowances;
+    const totalPerDiem = payrolls.reduce((acc, p) => acc + (p.perDiemAllowance || 0), 0);
+    const totalNonTaxablePerDiem = payrolls.reduce((acc, p) => acc + (p.nonTaxablePerDiem ?? (p.perDiemAllowance || 0)), 0);
+    const totalGross = totalBasic + totalAllowances + totalPerDiem;
     const totalTax = payrolls.reduce((acc, p) => acc + p.taxAmount, 0);
     const totalEmpPension = payrolls.reduce((acc, p) => acc + p.employeePension, 0);
     const totalEmployerPension = payrolls.reduce((acc, p) => acc + p.employerPension, 0);
@@ -292,6 +366,8 @@ export default function PayrollClientView({
     return {
       totalBasic,
       totalAllowances,
+      totalPerDiem,
+      totalNonTaxablePerDiem,
       totalGross,
       totalTax,
       totalEmpPension,
@@ -415,7 +491,7 @@ export default function PayrollClientView({
     ];
 
     payrolls.forEach((p) => {
-      const taxable = p.basicSalary + Math.max(0, p.allowances - 2200);
+      const taxable = p.basicSalary + Math.max(0, p.allowances - 2200) + (p.taxablePerDiemExcess || 0);
       if (taxable <= 2000) brackets[0].count++;
       else if (taxable <= 4000) brackets[1].count++;
       else if (taxable <= 7000) brackets[2].count++;
@@ -474,7 +550,7 @@ export default function PayrollClientView({
       "Income Tax Deducted (ETB)",
     ];
     const rows = payrolls.map((p, idx) => {
-      const taxableAllowance = Math.max(0, p.allowances - 2200);
+      const taxableAllowance = Math.max(0, p.allowances - 2200) + (p.taxablePerDiemExcess || 0);
       const taxableGross = p.basicSalary + taxableAllowance;
       return [
         idx + 1,
@@ -1213,6 +1289,7 @@ export default function PayrollClientView({
         {[
           { id: "register", label: "Staff Payroll Register", count: payrolls.length },
           { id: "sheet", label: "STAFF EMPLOYEE PAYROLL FORM (ኦፊሴላዊ የደመወዝ ፎርም)" },
+          { id: "perdiem", label: "Per Diem Controlling (ውሎ አበል ቁጥጥር)", count: perDiemClaims.length },
           { id: "bank", label: "Electronic Bank Advice", count: Object.keys(bankGroups).length },
           { id: "statutory", label: "MoREV & POEPA Declarations" },
           { id: "reconciliation", label: "Reconciliation & Variance (ወርሃዊ ማስታረቂያ)", count: reconciliationData.items.length },
@@ -1491,7 +1568,15 @@ export default function PayrollClientView({
                           {pr.basicSalary.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-3 text-right font-mono text-gray-600 dark:text-gray-400">
-                          {pr.allowances.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          <div>{pr.allowances.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+                          {(pr.perDiemAllowance || 0) > 0 && (
+                            <div
+                              className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[9px] font-bold"
+                              title="Non-Taxable Ethiopian Standard Per Diem (ውሎ አበል)"
+                            >
+                              +PD {pr.perDiemAllowance?.toLocaleString(undefined, { minimumFractionDigits: 2 })} (Exempt)
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-semibold text-gray-900 dark:text-white">
                           {pr.grossEarnings.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1501,7 +1586,8 @@ export default function PayrollClientView({
                           <div className="mt-0.5">
                             <TaxDrilldownModal
                               basicSalary={pr.basicSalary}
-                              allowances={pr.allowances}
+                              allowances={pr.allowances + (pr.perDiemAllowance || 0)}
+                              exemptAllowances={Math.min(pr.allowances, 2200) + (pr.nonTaxablePerDiem ?? (pr.perDiemAllowance || 0))}
                               employeeName={pr.employeeName}
                             />
                           </div>
@@ -1545,6 +1631,12 @@ export default function PayrollClientView({
                                 department: pr.department,
                                 basicSalary: pr.basicSalary,
                                 allowances: pr.allowances,
+                                perDiemAllowance: pr.perDiemAllowance || 0,
+                                nonTaxablePerDiem: pr.nonTaxablePerDiem ?? (pr.perDiemAllowance || 0),
+                                taxablePerDiemExcess: pr.taxablePerDiemExcess || 0,
+                                perDiemDays: pr.perDiemDays || 0,
+                                perDiemDailyRate: pr.perDiemDailyRate || 0,
+                                perDiemControlMode: pr.perDiemControlMode || "ETHIOPIAN_FULL_EXEMPT",
                                 taxAmount: pr.taxAmount,
                                 deductions: pr.employeePension,
                                 netPay: pr.netPay,
@@ -2665,12 +2757,266 @@ export default function PayrollClientView({
         </div>
       )}
 
+      {/* TAB: Ethiopian Standard Non-Taxable Per Diem Controlling */}
+      {activeTab === "perdiem" && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xs">
+            <div>
+              <h3 className="text-sm font-black text-gray-900 dark:text-white flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-emerald-600" />
+                Ethiopian Standard Per Diem Controlling (ውሎ አበል ቁጥጥር ሥርዓት)
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                Federal Income Tax Proc. No. 979/2016 Art. 12 &amp; Reg. No. 410/2017 Art. 8 — Field travel (&gt; 25 km) per diem is 100% Income Tax &amp; Pension Exempt.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <CreatePerDiemClaimModal
+                month={month}
+                year={year}
+                employees={activeEmployees}
+                projects={projects}
+              />
+              <button
+                type="button"
+                disabled={perDiemBusy || !perDiemClaims.some((c) => c.status === "APPROVED" && !c.syncedToPayroll)}
+                onClick={async () => {
+                  setPerDiemBusy(true);
+                  setPerDiemMessage(null);
+                  const res = await syncApprovedPerDiemsToPayroll(month, year);
+                  setPerDiemBusy(false);
+                  setPerDiemMessage(res.message);
+                  if (res.success) router.refresh();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${perDiemBusy ? "animate-spin" : ""}`} />
+                Sync Approved Per Diems to Payroll
+              </button>
+            </div>
+          </div>
+
+          {perDiemMessage && (
+            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-xs font-semibold text-blue-800 dark:text-blue-200">
+              {perDiemMessage}
+            </div>
+          )}
+
+          {/* Per Diem Controlling KPI Summary */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                Total Period Per Diem Claims
+              </span>
+              <div className="text-lg font-black font-mono text-gray-900 dark:text-white mt-1">
+                {perDiemClaims.reduce((s, c) => s + c.grossAmount, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5">
+                {perDiemClaims.length} Mission Claims • {perDiemClaims.reduce((s, c) => s + c.totalDays, 0)} Field Days
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                Verified Non-Taxable Exempt
+              </span>
+              <div className="text-lg font-black font-mono text-emerald-700 dark:text-emerald-300 mt-1">
+                {perDiemClaims.reduce((s, c) => s + c.nonTaxableAmount, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+              </div>
+              <div className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 mt-0.5">
+                0% Schedule &apos;A&apos; Tax &amp; Excluded from Pension
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                Taxable Excess / &le;25km Control
+              </span>
+              <div className="text-lg font-black font-mono text-amber-700 dark:text-amber-300 mt-1">
+                {perDiemClaims.reduce((s, c) => s + c.taxableExcessAmount, 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+              </div>
+              <div className="text-[10px] text-amber-700/80 dark:text-amber-400/80 mt-0.5">
+                Auto-routed to taxable payroll if ceiling/distance violated
+              </div>
+            </div>
+            <div className="p-4 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                Ready for Payroll Sync
+              </span>
+              <div className="text-lg font-black font-mono text-blue-700 dark:text-blue-300 mt-1">
+                {perDiemClaims.filter((c) => c.status === "APPROVED" && !c.syncedToPayroll).length} Approved Claims
+              </div>
+              <div className="text-[10px] text-blue-700/80 dark:text-blue-400/80 mt-0.5">
+                Salary Sheet Active Exempt PD: {totals.totalNonTaxablePerDiem.toLocaleString()} ETB
+              </div>
+            </div>
+          </div>
+
+          {/* Per Diem Claims Table */}
+          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xs border border-gray-200 dark:border-slate-800 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs text-left divide-y divide-gray-100 dark:divide-slate-800">
+                <thead className="bg-gray-50 dark:bg-slate-950 text-gray-600 dark:text-gray-400 font-semibold uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-4">Claim # &amp; Staff</th>
+                    <th className="py-3 px-3">Destination &amp; Purpose</th>
+                    <th className="py-3 px-3 text-center">Distance</th>
+                    <th className="py-3 px-3 text-center">Days × Rate</th>
+                    <th className="py-3 px-3 text-right">Non-Taxable (Exempt)</th>
+                    <th className="py-3 px-3 text-right">Taxable Excess</th>
+                    <th className="py-3 px-3 text-center">Status</th>
+                    <th className="py-3 px-4 text-right">Control Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {perDiemClaims.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-10 text-center text-gray-400 italic">
+                        No Per Diem controlling claims recorded for Period {month}/{year}. Click &quot;New Per Diem Claim&quot; to register field subsistence travel.
+                      </td>
+                    </tr>
+                  ) : (
+                    perDiemClaims.map((c) => (
+                      <tr key={c.id} className="hover:bg-gray-50/60 dark:hover:bg-slate-800/40">
+                        <td className="py-3 px-4">
+                          <div className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                            {c.claimNumber}
+                          </div>
+                          <div className="font-semibold text-gray-900 dark:text-white">
+                            {c.employeeName}
+                          </div>
+                          <div className="text-[10px] text-gray-400">
+                            {c.employeeCode} • {c.department}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 max-w-xs">
+                          <div className="font-bold text-gray-900 dark:text-white">
+                            {c.destination}
+                            {c.projectName && (
+                              <span className="ml-1.5 text-[10px] font-medium text-blue-600">
+                                ({c.projectName})
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-gray-500 truncate" title={c.purpose}>
+                            {c.purpose}
+                          </div>
+                          <div className="text-[10px] font-mono text-gray-400">
+                            {c.departureDate.slice(0, 10)} → {c.returnDate.slice(0, 10)}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              c.distanceKm > 25
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
+                                : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+                            }`}
+                          >
+                            {c.distanceKm} km {c.distanceKm > 25 ? "(>25km OK)" : "(<=25km Tax)"}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono">
+                          <div className="font-bold text-gray-900 dark:text-white">
+                            {c.grossAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                          </div>
+                          <div className="text-[10px] text-gray-500">
+                            {c.totalDays}d × {c.dailyRate.toLocaleString()} ETB
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600">
+                          {c.nonTaxableAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-semibold text-amber-600">
+                          {c.taxableExcessAmount > 0
+                            ? `${c.taxableExcessAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB`
+                            : "0.00"}
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              c.status === "SYNCED_TO_PAYROLL"
+                                ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                                : c.status === "APPROVED"
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                : c.status === "REJECTED"
+                                ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                            }`}
+                          >
+                            {c.status.replace(/_/g, " ")}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {c.status === "PENDING" && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={perDiemBusy}
+                                  onClick={async () => {
+                                    setPerDiemBusy(true);
+                                    const res = await approvePerDiemClaim(c.id);
+                                    setPerDiemBusy(false);
+                                    setPerDiemMessage(res.message);
+                                    if (res.success) router.refresh();
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Check className="w-3 h-3" /> Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={perDiemBusy}
+                                  onClick={async () => {
+                                    const reason = prompt("Rejection / Control finding reason:");
+                                    if (!reason) return;
+                                    setPerDiemBusy(true);
+                                    const res = await rejectPerDiemClaim(c.id, reason);
+                                    setPerDiemBusy(false);
+                                    setPerDiemMessage(res.message);
+                                    if (res.success) router.refresh();
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" /> Reject
+                                </button>
+                              </>
+                            )}
+                            {!c.syncedToPayroll && (
+                              <button
+                                type="button"
+                                disabled={perDiemBusy}
+                                onClick={async () => {
+                                  if (!confirm(`Delete Per Diem claim ${c.claimNumber}?`)) return;
+                                  setPerDiemBusy(true);
+                                  const res = await deletePerDiemClaim(c.id);
+                                  setPerDiemBusy(false);
+                                  setPerDiemMessage(res.message);
+                                  if (res.success) router.refresh();
+                                }}
+                                className="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                                title="Delete Per Diem Claim"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Statutory & Regulatory Framework Matrix */}
       <div className="rounded-xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs">
         <div className="flex items-center gap-2 mb-3">
           <Scale className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           <h4 className="text-xs font-bold uppercase tracking-wider text-gray-900 dark:text-white">
-            Statutory Ethiopian Compensation & Tax Regulations
+            Statutory Ethiopian Compensation &amp; Tax Regulations
           </h4>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-gray-600 dark:text-gray-300">
@@ -2679,7 +3025,7 @@ export default function PayrollClientView({
               Income Tax Proclamation No. 979/2016
             </span>
             <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
-              Employment income tax is deducted at source (PAYE) across 7 progressive tax rates ranging from 0% (up to 600 ETB) to 35% (over 10,900 ETB).
+              Employment income tax is deducted at source (PAYE) across progressive Schedule &apos;A&apos; tax brackets excluding statutory transport and field Per Diem exemptions.
             </p>
           </div>
           <div className="p-3 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800">
@@ -2687,15 +3033,15 @@ export default function PayrollClientView({
               POEPA Pension Proclamation No. 1268/2022
             </span>
             <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
-              Mandatory social security withholding stipulates 7% employee contribution deducted from basic pay and 11% employer contribution (18% aggregate).
+              Mandatory social security withholding stipulates 7% employee contribution deducted strictly from basic pay and 11% employer contribution (18% aggregate).
             </p>
           </div>
-          <div className="p-3 rounded-lg bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-800">
-            <span className="font-bold text-gray-900 dark:text-white block mb-1">
-              Ministry Directives on Allowances
+          <div className="p-3 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50">
+            <span className="font-bold text-emerald-900 dark:text-emerald-300 block mb-1">
+              Non-Taxable Per Diem (Reg. No. 410/2017 Art. 8)
             </span>
-            <p className="text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
-              Site, hard-ship, and transport allowances are computed with non-taxable statutory thresholds up to 2,200 ETB, with excesses fully taxable under Schedule &apos;A&apos;.
+            <p className="text-[11px] leading-relaxed text-emerald-800/80 dark:text-emerald-300/80">
+              Field travel Per Diem (&gt; 25 km) is Non-Taxable &amp; Pension-Exempt under Ethiopian tax standards; transport allowances remain tax-exempt up to 2,200 ETB.
             </p>
           </div>
         </div>

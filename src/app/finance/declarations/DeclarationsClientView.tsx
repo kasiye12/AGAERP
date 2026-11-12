@@ -1223,8 +1223,8 @@ export function DeclarationsClientView({
                     <th className="p-2">TIN Number</th>
                     <th className="p-2">Department</th>
                     <th className="p-2 text-right">Basic Salary</th>
-                    <th className="p-2 text-right">Allowances</th>
-                    <th className="p-2 text-right text-emerald-600">Exempt Transport</th>
+                    <th className="p-2 text-right">Allowances &amp; PD</th>
+                    <th className="p-2 text-right text-emerald-600">Exempt (Trans. &amp; PD)</th>
                     <th className="p-2 text-right">Taxable Income</th>
                     <th className="p-2 text-right text-rose-600 font-bold">Tax Amount</th>
                     <th className="p-2 text-right">Net Pay</th>

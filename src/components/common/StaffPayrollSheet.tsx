@@ -50,6 +50,9 @@ export interface SheetPayrollRow {
   transportationAllowance: number;
   ot: number;
   respoAllowance: number;
+  perDiemAllowance?: number;
+  nonTaxablePerDiem?: number;
+  taxablePerDiemExcess?: number;
   taxableEarning: number;
   grossSalary: number;
   incomeTax: number;
@@ -448,6 +451,7 @@ export function StaffPayrollSheet({
         transportationAllowance: acc.transportationAllowance + r.transportationAllowance,
         ot: acc.ot + r.ot,
         respoAllowance: acc.respoAllowance + r.respoAllowance,
+        perDiemAllowance: acc.perDiemAllowance + (r.perDiemAllowance || 0),
         taxableEarning: acc.taxableEarning + r.taxableEarning,
         grossSalary: acc.grossSalary + r.grossSalary,
         incomeTax: acc.incomeTax + r.incomeTax,
@@ -464,6 +468,7 @@ export function StaffPayrollSheet({
         transportationAllowance: 0,
         ot: 0,
         respoAllowance: 0,
+        perDiemAllowance: 0,
         taxableEarning: 0,
         grossSalary: 0,
         incomeTax: 0,
@@ -1510,6 +1515,7 @@ export function StaffPayrollSheet({
                 <th className="border border-black px-1.5 py-1 text-right min-w-[85px]">Transportation Allowance</th>
                 <th className="border border-black px-1 py-1 text-center w-10">OT</th>
                 <th className="border border-black px-1.5 py-1 text-right min-w-[75px]">Respo. Allowance</th>
+                <th className="border border-black px-1.5 py-1 text-right min-w-[80px] bg-emerald-50/40 text-emerald-950 print:text-black">Per Diem (Exempt)</th>
                 <th className="border border-black px-1.5 py-1 text-right min-w-[80px] bg-blue-50/50">Taxable Earning</th>
                 <th className="border border-black px-1.5 py-1 text-right min-w-[80px] bg-gray-50">Gross Salary</th>
                 <th className="border border-black px-1.5 py-1 text-right min-w-[75px] bg-rose-50/50 text-rose-900 print:text-black">Income Tax</th>
@@ -1568,6 +1574,9 @@ export function StaffPayrollSheet({
                                 (row.transportationAllowance || 0) +
                                 (row.ot || 0) +
                                 (row.respoAllowance || 0),
+                              perDiemAllowance: row.perDiemAllowance || 0,
+                              nonTaxablePerDiem: row.nonTaxablePerDiem ?? (row.perDiemAllowance || 0),
+                              taxablePerDiemExcess: row.taxablePerDiemExcess || 0,
                               taxAmount: row.incomeTax,
                               deductions: row.pensionEmployee7,
                               netPay: row.netPay,
@@ -1624,6 +1633,17 @@ export function StaffPayrollSheet({
                     {row.respoAllowance > 0
                       ? row.respoAllowance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                       : "-"}
+                  </td>
+                  <td className="border border-black px-1.5 py-1 text-right font-mono text-emerald-900 print:text-black bg-emerald-50/20 excel-cell-comment-wrap">
+                    {(row.perDiemAllowance || 0) > 0
+                      ? (row.perDiemAllowance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                      : "-"}
+                    <span className="excel-comment-indicator" />
+                    <span className="excel-comment-box">
+                      <strong>Per Diem (ውሎ አበል):</strong>
+                      <br />
+                      Non-Taxable Ethiopian Standard ({(row.nonTaxablePerDiem ?? (row.perDiemAllowance || 0)).toFixed(2)} ETB exempt per Reg. 410/2017 Art. 8).
+                    </span>
                   </td>
                   <td className="border border-black px-1.5 py-1 text-right font-mono font-semibold bg-blue-50/30 excel-cell-comment-wrap">
                     {row.taxableEarning.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -1737,6 +1757,9 @@ export function StaffPayrollSheet({
                 </td>
                 <td className="border border-black px-1.5 py-1.5 text-right font-mono">
                   {totals.respoAllowance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td className="border border-black px-1.5 py-1.5 text-right font-mono text-emerald-900 print:text-black">
+                  {totals.perDiemAllowance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </td>
                 <td className="border border-black px-1.5 py-1.5 text-right font-mono">
                   {totals.taxableEarning.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

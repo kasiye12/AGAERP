@@ -10,6 +10,7 @@ import {
 import { validateFormData, RecordMonthlyTimesheetSchema, UpdateTimesheetSchema } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 import { requireProjectTaskAccess } from "@/lib/projectAccess";
+import { calculateUnifiedEthiopianPayroll } from "@/lib/ethiopianPayrollTax";
 
 function safeRevalidate(path: string) {
   try {
@@ -246,43 +247,29 @@ export async function syncTimesheetToMonthlyPayroll(
     if (existingPayroll) {
       const currentAllowances = Number(existingPayroll.allowances);
       const updatedAllowances = currentAllowances + otAmount;
-      const totalTaxable = basicSalary + updatedAllowances;
-
-      // Approximate statutory tax calculation
-      let tax = 0;
-      if (totalTaxable > 10900) tax = totalTaxable * 0.35 - 1500;
-      else if (totalTaxable > 7800) tax = totalTaxable * 0.30 - 955;
-      else if (totalTaxable > 5250) tax = totalTaxable * 0.25 - 565;
-      else if (totalTaxable > 3200) tax = totalTaxable * 0.20 - 302.5;
-      else if (totalTaxable > 1650) tax = totalTaxable * 0.15 - 142.5;
-      else if (totalTaxable > 600) tax = totalTaxable * 0.10 - 60;
-
-      const employeePension = basicSalary * 0.07;
-      const totalDeductions = tax + employeePension;
-      const netPay = totalTaxable - totalDeductions;
+      const calc = calculateUnifiedEthiopianPayroll({
+        basicSalary,
+        allowances: updatedAllowances,
+        perDiemAllowance: Number(existingPayroll.perDiemAllowance || 0),
+        perDiemDays: existingPayroll.perDiemDays || 1,
+        perDiemControlMode: existingPayroll.perDiemControlMode,
+        loanDeduction: Number(existingPayroll.loanDeduction || 0),
+      });
 
       await prisma.payrollRecord.update({
         where: { id: existingPayroll.id },
         data: {
           allowances: updatedAllowances,
-          taxAmount: Math.round(tax),
-          deductions: Math.round(totalDeductions),
-          netPay: Math.round(netPay),
+          taxAmount: calc.incomeTax,
+          deductions: calc.totalStatutoryDeductions,
+          netPay: calc.netPay,
         },
       });
     } else {
-      const totalTaxable = basicSalary + otAmount;
-      let tax = 0;
-      if (totalTaxable > 10900) tax = totalTaxable * 0.35 - 1500;
-      else if (totalTaxable > 7800) tax = totalTaxable * 0.30 - 955;
-      else if (totalTaxable > 5250) tax = totalTaxable * 0.25 - 565;
-      else if (totalTaxable > 3200) tax = totalTaxable * 0.20 - 302.5;
-      else if (totalTaxable > 1650) tax = totalTaxable * 0.15 - 142.5;
-      else if (totalTaxable > 600) tax = totalTaxable * 0.10 - 60;
-
-      const employeePension = basicSalary * 0.07;
-      const totalDeductions = tax + employeePension;
-      const netPay = totalTaxable - totalDeductions;
+      const calc = calculateUnifiedEthiopianPayroll({
+        basicSalary,
+        allowances: otAmount,
+      });
 
       await prisma.payrollRecord.create({
         data: {
@@ -291,9 +278,9 @@ export async function syncTimesheetToMonthlyPayroll(
           year,
           basicSalary,
           allowances: otAmount,
-          taxAmount: Math.round(tax),
-          deductions: Math.round(totalDeductions),
-          netPay: Math.round(netPay),
+          taxAmount: calc.incomeTax,
+          deductions: calc.totalStatutoryDeductions,
+          netPay: calc.netPay,
           status: "DRAFT",
         },
       });

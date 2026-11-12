@@ -46,7 +46,9 @@ export default async function PayslipDetailPage({
   }
   const basic = Number(record.basicSalary);
   const allowances = Number(record.allowances);
-  const grossEarnings = basic + allowances;
+  const perDiemAllowance = Number((record as any).perDiemAllowance || 0);
+  const nonTaxablePerDiem = Number((record as any).nonTaxablePerDiem ?? perDiemAllowance);
+  const grossEarnings = basic + allowances + perDiemAllowance;
   const tax = Number(record.taxAmount);
   const loanDeduction = Number(record.loanDeduction || 0); // Employee loan deduction
   // record.deductions stores (employeePension + loanDeduction)
@@ -195,6 +197,16 @@ export default async function PayslipDetailPage({
                       {allowances.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                     </td>
                   </tr>
+                  {perDiemAllowance > 0 && (
+                    <tr>
+                      <td className="py-2 px-4 text-emerald-800">
+                        Per Diem Allowance (ውሎ አበል • Non-Taxable)
+                      </td>
+                      <td className="py-2 px-4 text-right font-mono font-semibold text-emerald-700">
+                        {perDiemAllowance.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
                 <tfoot className="bg-gray-50 border-t border-gray-200 font-bold">
                   <tr>
@@ -283,7 +295,8 @@ export default async function PayslipDetailPage({
             </div>
             <TaxDrilldownView
               basicSalary={basic}
-              allowances={allowances}
+              allowances={allowances + perDiemAllowance}
+              exemptAllowances={Math.min(allowances, 2200) + nonTaxablePerDiem}
               showEmployerPension={true}
             />
           </div>

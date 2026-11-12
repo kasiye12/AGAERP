@@ -379,7 +379,10 @@ export function EmployeeFinanceDossierContent({
     data.payrollRecords.forEach((pr) => {
       const b = Number(pr.basicSalary);
       const a = Number(pr.allowances);
-      const g = b + a;
+      const pd = Number((pr as any).perDiemAllowance || 0);
+      const nonTaxPd = Number((pr as any).nonTaxablePerDiem ?? pd);
+      const pdExcess = Number((pr as any).taxablePerDiemExcess || 0);
+      const g = b + a + pd;
       const t = Number(pr.taxAmount);
       const l = Number(pr.loanDeduction || 0);
       const ep = Math.max(0, Math.round((Number(pr.deductions) - l) * 100) / 100);
@@ -387,7 +390,7 @@ export function EmployeeFinanceDossierContent({
       const n = Number(pr.netPay);
 
       gross += g;
-      taxable += Math.max(0, g - 2200);
+      taxable += b + Math.max(0, a - 2200) + pdExcess + (nonTaxPd > 0 ? 0 : 0);
       taxPaid += t;
       empPension += ep;
       orgPension += op;

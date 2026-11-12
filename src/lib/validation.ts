@@ -1333,6 +1333,12 @@ export const UpdatePayrollRecordSchema = z.object({
   id: stringNonEmpty("Payroll Record ID"),
   basicSalary: positiveNumberCoerce("Basic Salary (ETB)"),
   allowances: numberCoerce("Allowances (ETB)", 0),
+  perDiemAllowance: optionalNumberCoerce("Per Diem (ETB)", 0).default(0),
+  perDiemDays: z.coerce.number().int().min(0).max(31).optional().default(0),
+  perDiemDailyRate: optionalNumberCoerce("Per Diem Daily Rate (ETB)", 0).default(0),
+  perDiemControlMode: z.string().trim().optional().default("ETHIOPIAN_FULL_EXEMPT"),
+  distanceKm: optionalNumberCoerce("Distance (km)", 0).default(30),
+  accommodationProvided: z.coerce.boolean().optional().default(false),
 });
 
 export const UpdatePayrollStatusSchema = z.object({

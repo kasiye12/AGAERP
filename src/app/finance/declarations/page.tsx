@@ -158,9 +158,13 @@ export default async function TaxDeclarationsPage() {
   const serializedPayrollRecords = payrollRecordsRaw.map((pr) => {
     const basic = Number(pr.basicSalary);
     const allow = Number(pr.allowances);
-    // Under MoREV Directive No. 1018/2024, transport allowance is exempt up to 2,200 ETB
-    const taxExemptTransport = Math.min(allow, 2200);
-    const taxableIncome = basic + Math.max(0, allow - taxExemptTransport);
+    const perDiemAllowance = Number((pr as any).perDiemAllowance || 0);
+    const nonTaxablePerDiem = Number((pr as any).nonTaxablePerDiem ?? perDiemAllowance);
+    const taxablePerDiemExcess = Number((pr as any).taxablePerDiemExcess || 0);
+    // Under MoREV Directive No. 1018/2024, transport allowance is exempt up to 2,200 ETB,
+    // and qualifying Per Diem (>25 km) is Non-Taxable under Reg. No. 410/2017 Art. 8
+    const taxExemptTransport = Math.min(allow, 2200) + nonTaxablePerDiem;
+    const taxableIncome = basic + Math.max(0, allow - Math.min(allow, 2200)) + taxablePerDiemExcess;
     const employeePension = Math.round(basic * 0.07 * 100) / 100;
     const employerPension = Math.round(basic * 0.11 * 100) / 100;
     const totalPension = Math.round((employeePension + employerPension) * 100) / 100;
@@ -180,7 +184,7 @@ export default async function TaxDeclarationsPage() {
       employmentType: pr.employee.employmentType,
       bankAccount: pr.employee.bankAccount,
       basicSalary: basic,
-      allowances: allow,
+      allowances: allow + perDiemAllowance,
       taxExemptTransport,
       taxableIncome,
       deductions: Number(pr.deductions),
