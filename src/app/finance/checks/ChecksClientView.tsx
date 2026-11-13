@@ -49,6 +49,7 @@ import {
 } from "@/components/common/ChequePaymentModals";
 import { CheckTemplateEditorModal } from "@/components/common/CheckTemplateEditorModal";
 import { ChequePaymentsMenu } from "@/components/common/ChequePaymentsMenu";
+import { DesktopPrintChequeModal } from "@/components/common/DesktopPrintChequeModal";
 import {
   duplicateCheckTemplate,
   deleteCheckTemplate,
@@ -113,6 +114,8 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
   const [isSecurityChequeModalOpen, setIsSecurityChequeModalOpen] = useState(false);
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
+  const [isDesktopPrintModalOpen, setIsDesktopPrintModalOpen] = useState(false);
+  const [desktopPrintCheckId, setDesktopPrintCheckId] = useState<string | undefined>(undefined);
 
   const [selectedCheckForReprint, setSelectedCheckForReprint] = useState<any | null>(null);
   const [selectedRequestForReview, setSelectedRequestForReview] = useState<any | null>(null);
@@ -151,8 +154,8 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         setIsSecurityChequeModalOpen(true);
         break;
       case "PRINT_CHEQUE":
-        setActiveTab("register");
-        setStatusFilter("ISSUED");
+        setDesktopPrintCheckId(undefined);
+        setIsDesktopPrintModalOpen(true);
         break;
       case "MULTIPLE_PRINT":
         setActiveTab("register");
@@ -220,6 +223,18 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         {/* Action Button & Hierarchical Cheque Payments Menu */}
         <div className="flex items-center gap-2.5">
           <ChequePaymentsMenu onAction={handleMenuAction} />
+
+          <button
+            onClick={() => {
+              setDesktopPrintCheckId(undefined);
+              setIsDesktopPrintModalOpen(true);
+            }}
+            className="px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-50 shadow-xs flex items-center gap-1.5 transition-all"
+            title="Open Desktop Axolon Print Cheque Dialog"
+          >
+            <Printer className="w-4 h-4 text-blue-600" />
+            <span className="hidden sm:inline">Print Cheque (Window)</span>
+          </button>
 
           <button
             onClick={() => setShowDockedDesktopMenu(!showDockedDesktopMenu)}
@@ -716,6 +731,19 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                                   <span>Reprint Req</span>
                                 </button>
                               ) : null}
+
+                              {/* Open Desktop Window button */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDesktopPrintCheckId(check.id);
+                                  setIsDesktopPrintModalOpen(true);
+                                }}
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors"
+                                title="Open in Desktop Print Cheque Window"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
 
                               {/* AUDIT TRAIL BUTTON */}
                               <button
@@ -1321,6 +1349,17 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         isOpen={Boolean(selectedCheckForAudit)}
         onClose={() => setSelectedCheckForAudit(null)}
         check={selectedCheckForAudit}
+      />
+
+      {/* 12. Desktop Axolon-Style Print Cheque & Select Cheque Window */}
+      <DesktopPrintChequeModal
+        isOpen={isDesktopPrintModalOpen}
+        onClose={() => setIsDesktopPrintModalOpen(false)}
+        availableChecks={checks}
+        templates={templates}
+        defaultTemplateId={templates.find((t) => t.isDefault)?.id || templates[0]?.id}
+        initialSelectedCheckId={desktopPrintCheckId}
+        onPrinted={refreshData}
       />
     </div>
   );
