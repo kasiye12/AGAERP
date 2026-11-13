@@ -185,7 +185,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Accounts Receivable (CR-01)', href: '/finance/receivables', icon: TrendingUp, amharic: 'የሚሰበሰቡ ሂሳቦች' },
       { name: 'Accounts Payable (PV-01)', href: '/finance/payables', icon: Receipt, amharic: 'የሚከፈሉ ሂሳቦች' },
       { name: 'Bank Reconciliation (BR-01)', href: '/finance/reconciliation', icon: Landmark, amharic: 'የባንክ ሂሳብ ማስታረቂያ' },
-      { name: 'Check Printing & Security', href: '/finance/checks', icon: Printer, badge: 'Security', amharic: 'የባንክ ቼክ ህትመትና ቁጥጥር' },
+      { name: 'Cheque Payments & Bank Checks', href: '/finance/checks', icon: Printer, badge: 'Banking', amharic: 'የቼክ ክፍያዎችና ባንክ ቼክ' },
       { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign, amharic: 'ፔቲ ካሽና ሳይት ወጪ' },
       { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign, amharic: 'የበጀት ቁጥጥር' },
       { name: 'Staff History & Payroll Profiles', href: '/finance/payroll-profiles', icon: Users, badge: 'Dossier', amharic: 'የሰራተኞች ክፍያና የስራ ታሪክ' },

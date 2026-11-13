@@ -7,6 +7,7 @@ import {
   getCheckTemplates,
   getCheckPrintLogs,
   getCheckSecurityStats,
+  getChequeBooks,
 } from "./actions";
 import { ChecksClientView } from "./ChecksClientView";
 
@@ -35,6 +36,7 @@ export default async function CheckManagementPage() {
     stats,
     bankAccounts,
     paymentVouchers,
+    chequeBooks,
   ] = await Promise.all([
     getBankChecks(),
     getCheckTemplates(),
@@ -82,6 +84,7 @@ export default async function CheckManagementPage() {
       orderBy: { createdAt: "desc" },
       take: 30,
     }),
+    getChequeBooks(),
   ]);
 
   return (
@@ -92,6 +95,7 @@ export default async function CheckManagementPage() {
         initialReprintRequests={reprintRequests}
         initialAuditLogs={auditLogs}
         initialStats={stats}
+        initialChequeBooks={chequeBooks}
         bankAccounts={bankAccounts}
         paymentVouchers={paymentVouchers}
         currentUser={currentUser}

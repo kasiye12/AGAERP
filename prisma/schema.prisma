@@ -4472,6 +4472,7 @@ model BankAccount {
   defaultTemplateId     String?
   defaultTemplate       CheckPrintTemplate? @relation(fields: [defaultTemplateId], references: [id])
   checks                BankCheck[]
+  chequeBooks           ChequeBook[]
 
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
@@ -5793,6 +5794,40 @@ model CheckPrintTemplate {
   @@index([status])
 }
 
+// ============================================================================
+// CHEQUEBOOK REGISTRY & BATCH LEAF INVENTORY
+// ============================================================================
+
+model ChequeBook {
+  id                    String              @id @default(uuid())
+  bookNumber            String              // e.g. "CB-CBE-2026-001"
+  
+  bankAccountId         String
+  bankAccount           BankAccount         @relation(fields: [bankAccountId], references: [id])
+  
+  seriesPrefix          String?             // e.g. "AA", "CHQ"
+  startCheckNo          String              // e.g. "00482901"
+  endCheckNo            String              // e.g. "00482950"
+  totalLeaves           Int                 @default(50) // 25, 50, 100 leaves
+  usedLeaves            Int                 @default(0)
+  voidLeaves            Int                 @default(0)
+  availableLeaves       Int                 @default(50)
+  
+  receivedDate          DateTime            @default(now())
+  status                String              @default("ACTIVE") // ACTIVE, EXHAUSTED, ARCHIVED
+  custodian             String?             // e.g. "Tigist Haile / Finance Treasury"
+  notes                 String?             @db.Text
+
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  checks                BankCheck[]
+
+  @@unique([bankAccountId, bookNumber])
+  @@index([bankAccountId])
+  @@index([status])
+}
+
 model BankCheck {
   id                    String              @id @default(uuid())
   checkNumber           String              // Pre-printed check leaf number e.g. "00482910"
@@ -5800,6 +5835,9 @@ model BankCheck {
   bankAccountId         String
   bankAccount           BankAccount         @relation(fields: [bankAccountId], references: [id])
   
+  chequeBookId          String?
+  chequeBook            ChequeBook?         @relation(fields: [chequeBookId], references: [id])
+
   templateId            String?
   template              CheckPrintTemplate? @relation(fields: [templateId], references: [id])
   
@@ -5820,8 +5858,28 @@ model BankCheck {
   isBearerStruck        Boolean             @default(true)
   signatories           String?             // e.g. "Ato Solomon Tadesse / W/ro Rahel Getachew"
 
+  // Security Cheque (Guarantee / Collateral)
+  isSecurityCheck       Boolean             @default(false)
+  securityBeneficiary   String?
+  securityPurpose       String?             // e.g. "Machinery Rental Guarantee", "Customs Bond", "Bid Guarantee"
+  securityExpiryDate    DateTime?
+  securityReturned      Boolean             @default(false)
+  securityReturnedAt    DateTime?
+
+  // Clearance, Bounce, Cancellation & Void
+  clearanceDate         DateTime?
+  clearanceRef          String?             // Bank debit reference from bank statement
+  bouncedDate           DateTime?
+  bouncedReason         String?             // e.g. "Insufficient funds", "Signature difference"
+  cancelledDate         DateTime?
+  cancelledReason       String?
+  stopPaymentNoticeRef  String?             // Official bank stop payment advice letter ref
+  voidBlankReason       String?             // If blank leaf spoiled before writing
+  voidedAt              DateTime?
+  voidedBy              String?
+
   // Status & One-Time Print Security Enforcements
-  status                String              @default("ISSUED") // ISSUED, PRINTED, REPRINT_REQUESTED, REPRINT_AUTHORIZED, SPOILED, VOIDED, CLEARED, CANCELLED
+  status                String              @default("ISSUED") // AVAILABLE, ISSUED, PRINTED, REPRINT_REQUESTED, REPRINT_AUTHORIZED, CLEARED, BOUNCED, CANCELLED, VOID_BLANK, SECURITY_HELD
   printCount            Int                 @default(0)
   firstPrintedAt        DateTime?
   firstPrintedBy        String?             // User ID
@@ -5843,6 +5901,7 @@ model BankCheck {
   @@index([status])
   @@index([paymentVoucherId])
   @@index([bankAccountId])
+  @@index([chequeBookId])
 }
 
 model CheckReprintRequest {

@@ -28,6 +28,10 @@ import {
   AlertOctagon,
   Trash2,
   KeyRound,
+  BookOpen,
+  Shield,
+  RotateCcw,
+  CheckSquare,
 } from "lucide-react";
 import {
   RequestCheckReprintModal,
@@ -35,13 +39,22 @@ import {
   CheckAuditTrailModal,
   IssueBankCheckModal,
 } from "@/components/common/CheckSecurityModals";
+import {
+  NewChequeBookModal,
+  VoidBlankChequeModal,
+  IssuedChequeClearanceModal,
+  IssuedChequeBounceModal,
+  IssuedChequeCancellationModal,
+  IssueSecurityChequeModal,
+} from "@/components/common/ChequePaymentModals";
 import { CheckTemplateEditorModal } from "@/components/common/CheckTemplateEditorModal";
+import { ChequePaymentsMenu } from "@/components/common/ChequePaymentsMenu";
 import {
   duplicateCheckTemplate,
   deleteCheckTemplate,
   setDefaultCheckTemplate,
-  voidBankCheck,
-  markCheckCleared,
+  registerChequebookLeaves,
+  returnSecurityCheque,
 } from "./actions";
 
 interface ChecksClientViewProps {
@@ -50,6 +63,7 @@ interface ChecksClientViewProps {
   initialReprintRequests: any[];
   initialAuditLogs: any[];
   initialStats: any;
+  initialChequeBooks?: any[];
   bankAccounts: any[];
   paymentVouchers: any[];
   currentUser: {
@@ -65,14 +79,16 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
   initialReprintRequests,
   initialAuditLogs,
   initialStats,
+  initialChequeBooks = [],
   bankAccounts,
   paymentVouchers,
   currentUser,
 }) => {
-  const [activeTab, setActiveTab] = useState<"register" | "templates" | "reprints" | "audit">("register");
+  const [activeTab, setActiveTab] = useState<"register" | "chequebooks" | "security" | "templates" | "reprints" | "audit">("register");
 
   // Data states
   const [checks, setChecks] = useState(initialChecks);
+  const [chequeBooks, setChequeBooks] = useState(initialChequeBooks);
   const [templates, setTemplates] = useState(initialTemplates);
   const [reprintRequests, setReprintRequests] = useState(initialReprintRequests);
   const [auditLogs, setAuditLogs] = useState(initialAuditLogs);
@@ -82,9 +98,19 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [bankFilter, setBankFilter] = useState("ALL");
+  const [showDockedDesktopMenu, setShowDockedDesktopMenu] = useState(false);
+
+  // Selection for Multiple Batch Print
+  const [selectedCheckIds, setSelectedCheckIds] = useState<string[]>([]);
 
   // Modals state
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  const [isNewChequeBookModalOpen, setIsNewChequeBookModalOpen] = useState(false);
+  const [isVoidBlankModalOpen, setIsVoidBlankModalOpen] = useState(false);
+  const [isClearanceModalOpen, setIsClearanceModalOpen] = useState(false);
+  const [isBounceModalOpen, setIsBounceModalOpen] = useState(false);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isSecurityChequeModalOpen, setIsSecurityChequeModalOpen] = useState(false);
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
 
@@ -95,6 +121,63 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
   // Refresh page data
   const refreshData = () => {
     window.location.reload();
+  };
+
+  // Handle actions from the Cheque Payments menu
+  const handleMenuAction = (key: string) => {
+    switch (key) {
+      case "PAYMENT_ENTRY":
+        setIsIssueModalOpen(true);
+        break;
+      case "NEW_CHEQUEBOOK":
+        setIsNewChequeBookModalOpen(true);
+        break;
+      case "REGISTER_CHEQUES":
+        setActiveTab("chequebooks");
+        break;
+      case "VOID_BLANK":
+        setIsVoidBlankModalOpen(true);
+        break;
+      case "CLEARANCE":
+        setIsClearanceModalOpen(true);
+        break;
+      case "BOUNCE":
+        setIsBounceModalOpen(true);
+        break;
+      case "CANCELLATION":
+        setIsCancelModalOpen(true);
+        break;
+      case "ISSUE_SECURITY":
+        setIsSecurityChequeModalOpen(true);
+        break;
+      case "PRINT_CHEQUE":
+        setActiveTab("register");
+        setStatusFilter("ISSUED");
+        break;
+      case "MULTIPLE_PRINT":
+        setActiveTab("register");
+        setStatusFilter("ISSUED");
+        selectAllEligible();
+        break;
+      default:
+        break;
+    }
+  };
+
+  // Toggle selection for batch printing
+  const toggleSelectCheck = (id: string) => {
+    setSelectedCheckIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const selectAllEligible = () => {
+    const eligible = checks.filter((c) => c.status === "ISSUED" && c.printCount === 0).map((c) => c.id);
+    setSelectedCheckIds(eligible);
+  };
+
+  const clearSelection = () => {
+    setSelectedCheckIds([]);
   };
 
   // Filter checks
@@ -113,117 +196,166 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Banner & Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900 shadow-xs">
-              <Printer className="w-6 h-6" />
-            </div>
-            <div>
+      {/* Top Banner & Title with Cheque Payments Hierarchical Menu */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="flex items-center gap-3">
+          <div className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900 shadow-xs">
+            <Printer className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
               <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                Bank Check Printing & Security Management
+                Cheque Payments & Treasury Management
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                የባንክ ቼክ ህትመት፣ የቴምፕሌት ማስተካከያ እና የደህንነት ቁጥጥር ሥርዓት
-              </p>
+              <span className="text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
+                Full Banking Suite
+              </span>
             </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              የቼክ ክፍያዎች፣ የቼክ ደብተር አስተዳደር፣ የዋስትና ቼኮች እና የህትመት ደህንነት ቁጥጥር
+            </p>
           </div>
         </div>
 
+        {/* Action Button & Hierarchical Cheque Payments Menu */}
         <div className="flex items-center gap-2.5">
+          <ChequePaymentsMenu onAction={handleMenuAction} />
+
+          <button
+            onClick={() => setShowDockedDesktopMenu(!showDockedDesktopMenu)}
+            className={`px-3 py-2 rounded-xl text-xs font-bold border shadow-xs flex items-center gap-1.5 transition-all ${
+              showDockedDesktopMenu
+                ? "bg-blue-600 text-white border-blue-700"
+                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
+            }`}
+            title="Toggle Desktop ERP Cascading Menu Bar"
+          >
+            <Layers className="w-4 h-4 text-indigo-500" />
+            <span className="hidden sm:inline">Desktop Menu View</span>
+          </button>
+
           <button
             onClick={() => {
               setEditingTemplate(null);
               setIsTemplateModalOpen(true);
             }}
             className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5 transition-all"
+            title="Configure check template dimensions and positions"
           >
             <Sliders className="w-4 h-4 text-blue-500" />
-            <span>New Template</span>
-          </button>
-
-          <button
-            onClick={() => setIsIssueModalOpen(true)}
-            className="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider text-white bg-blue-600 hover:bg-blue-700 active:scale-95 transition-all shadow-md flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Issue Bank Check</span>
+            <span className="hidden sm:inline">Templates</span>
           </button>
         </div>
       </div>
 
+      {/* Docked Classic Desktop Banking & Cheque Payments Menu (if toggled) */}
+      {showDockedDesktopMenu && (
+        <div className="p-4 bg-slate-50 dark:bg-slate-950/80 rounded-2xl border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col gap-2.5 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-800">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              Classic ERP Desktop Banking & Cheque Payments Ribbon (እንደ ቀድሞው ዴስክቶፕ ሲስተም)
+            </span>
+            <button
+              onClick={() => setShowDockedDesktopMenu(false)}
+              className="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 px-2 py-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800"
+            >
+              Close [✕]
+            </button>
+          </div>
+          <div className="overflow-x-auto py-1">
+            <ChequePaymentsMenu
+              onAction={handleMenuAction}
+              variant="docked"
+              defaultOpen={true}
+            />
+          </div>
+        </div>
+      )}
+
       {/* KPI Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-            Total Issued Checks
+      <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
+        <div className="p-3.5 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Total Cheques
           </span>
           <div className="flex items-center justify-between">
-            <span className="text-xl font-black text-slate-900 dark:text-white font-mono">
+            <span className="text-lg font-black text-slate-900 dark:text-white font-mono">
               {stats.totalChecks}
             </span>
-            <FileCheck className="w-5 h-5 text-blue-500 opacity-60" />
+            <FileCheck className="w-4 h-4 text-blue-500 opacity-60" />
           </div>
         </div>
 
-        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+        <div className="p-3.5 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 block mb-1">
             Printed & Locked
           </span>
           <div className="flex items-center justify-between">
-            <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+            <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono">
               {stats.printedChecks}
             </span>
-            <Lock className="w-5 h-5 text-emerald-500 opacity-60" />
+            <Lock className="w-4 h-4 text-emerald-500 opacity-60" />
           </div>
         </div>
 
-        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+        <div className="p-3.5 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Active Chequebooks
+          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-lg font-black text-blue-600 dark:text-blue-400 font-mono">
+              {chequeBooks.length}
+            </span>
+            <BookOpen className="w-4 h-4 text-blue-500 opacity-60" />
+          </div>
+        </div>
+
+        <div className="p-3.5 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Security Cheques
+          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-lg font-black text-purple-600 dark:text-purple-400 font-mono">
+              {stats.securityChecks || checks.filter((c) => c.isSecurityCheck).length}
+            </span>
+            <Shield className="w-4 h-4 text-purple-500 opacity-60" />
+          </div>
+        </div>
+
+        <div className="p-3.5 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Void / Spoiled
+          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono">
+              {checks.filter((c) => c.status === "VOID_BLANK" || c.status === "VOIDED").length}
+            </span>
+            <Ban className="w-4 h-4 text-rose-500 opacity-60" />
+          </div>
+        </div>
+
+        <div className="p-3.5 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-400 block mb-1">
             Pending Reprints
           </span>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl font-black text-amber-600 dark:text-amber-400 font-mono">
+            <div className="flex items-center gap-1">
+              <span className="text-lg font-black text-amber-600 font-mono">
                 {stats.pendingReprintRequests}
               </span>
               {stats.pendingReprintRequests > 0 && (
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
               )}
             </div>
-            <ShieldAlert className="w-5 h-5 text-amber-500 opacity-60" />
-          </div>
-        </div>
-
-        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-            Authorized Reprints
-          </span>
-          <div className="flex items-center justify-between">
-            <span className="text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
-              {stats.approvedReprints}
-            </span>
-            <ShieldCheck className="w-5 h-5 text-indigo-500 opacity-60" />
-          </div>
-        </div>
-
-        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs col-span-2 sm:col-span-1">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-            Active Templates
-          </span>
-          <div className="flex items-center justify-between">
-            <span className="text-xl font-black text-slate-900 dark:text-white font-mono">
-              {stats.activeTemplates}
-            </span>
-            <Sliders className="w-5 h-5 text-purple-500 opacity-60" />
+            <ShieldAlert className="w-4 h-4 text-amber-500 opacity-60" />
           </div>
         </div>
       </div>
 
       {/* Tab Navigation */}
-      <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between overflow-x-auto">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() => setActiveTab("register")}
             className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
@@ -233,7 +365,31 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
             }`}
           >
             <Printer className="w-4 h-4" />
-            <span>Check Register ({checks.length})</span>
+            <span>Cheque Register ({checks.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("chequebooks")}
+            className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+              activeTab === "chequebooks"
+                ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Chequebooks ({chequeBooks.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("security")}
+            className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+              activeTab === "security"
+                ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <Shield className="w-4 h-4" />
+            <span>Security Cheques ({checks.filter((c) => c.isSecurityCheck).length})</span>
           </button>
 
           <button
@@ -257,9 +413,9 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
             }`}
           >
             <ShieldAlert className="w-4 h-4" />
-            <span>Reprint Authorizations</span>
+            <span>Reprint Queue</span>
             {stats.pendingReprintRequests > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-white">
                 {stats.pendingReprintRequests}
               </span>
             )}
@@ -274,17 +430,17 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
             }`}
           >
             <History className="w-4 h-4" />
-            <span>Security Audit Trail</span>
+            <span>Audit Trail</span>
           </button>
         </div>
       </div>
 
       {/* ========================================================================= */}
-      {/* TAB 1: CHECK REGISTER */}
+      {/* TAB 1: CHEQUE REGISTER */}
       {/* ========================================================================= */}
       {activeTab === "register" && (
         <div className="space-y-4">
-          {/* Filters Bar */}
+          {/* Filters & Batch Controls Bar */}
           <div className="bg-white dark:bg-slate-800/90 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-80">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -297,19 +453,22 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-3 py-2 text-xs border rounded-xl bg-white dark:bg-slate-900 dark:border-slate-700 font-medium"
               >
-                <option value="ALL">All Statuses</option>
+                <option value="ALL">All Cheque Statuses</option>
+                <option value="AVAILABLE">AVAILABLE (Blank Stock)</option>
                 <option value="ISSUED">ISSUED (Ready to Print)</option>
                 <option value="PRINTED">PRINTED (Locked)</option>
+                <option value="CLEARED">CLEARED (Bank Debit)</option>
+                <option value="BOUNCED">BOUNCED (Returned)</option>
+                <option value="CANCELLED">CANCELLED (Stop Payment)</option>
+                <option value="VOID_BLANK">VOID BLANK (Defaced)</option>
+                <option value="SECURITY_HELD">SECURITY CHEQUE</option>
                 <option value="REPRINT_REQUESTED">REPRINT REQUESTED</option>
-                <option value="REPRINT_AUTHORIZED">REPRINT AUTHORIZED</option>
-                <option value="CLEARED">CLEARED (Bank)</option>
-                <option value="VOIDED">VOIDED</option>
               </select>
 
               <select
@@ -324,19 +483,52 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                   </option>
                 ))}
               </select>
+
+              {/* Batch Print Actions */}
+              {selectedCheckIds.length > 0 ? (
+                <div className="flex items-center gap-2 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 px-3 py-1.5 rounded-xl">
+                  <span className="text-xs font-bold text-blue-700 dark:text-blue-300">
+                    {selectedCheckIds.length} Selected
+                  </span>
+                  <Link
+                    href={`/finance/checks/print/${selectedCheckIds[0]}`}
+                    className="px-2.5 py-1 text-xs font-black uppercase tracking-wider text-white bg-blue-600 hover:bg-blue-700 rounded-lg"
+                  >
+                    Batch Print
+                  </Link>
+                  <button
+                    onClick={clearSelection}
+                    className="text-xs text-slate-500 hover:text-slate-800"
+                  >
+                    Clear
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={selectAllEligible}
+                  className="px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+                  title="Select all unprinted issued checks for batch printing"
+                >
+                  <CheckSquare className="w-3.5 h-3.5 text-blue-500" />
+                  <span>Select Unprinted</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Checks Table */}
+          {/* Cheques Table */}
           <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-700">
                   <tr>
+                    <th className="py-3 px-3 w-8 text-center">
+                      <span className="sr-only">Select</span>
+                    </th>
                     <th className="py-3 px-4">Check Leaf №</th>
                     <th className="py-3 px-4">Bank Account</th>
                     <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Payee Name</th>
+                    <th className="py-3 px-4">Payee / Purpose</th>
                     <th className="py-3 px-4 text-right">Amount (ETB)</th>
                     <th className="py-3 px-4 text-center">Status</th>
                     <th className="py-3 px-4 text-center">Prints</th>
@@ -346,8 +538,8 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredChecks.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-10 text-center text-slate-400">
-                        No bank checks found matching your criteria.
+                      <td colSpan={9} className="py-10 text-center text-slate-400">
+                        No cheques found matching your criteria.
                       </td>
                     </tr>
                   ) : (
@@ -356,14 +548,37 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                       const isReprintRequested = check.status === "REPRINT_REQUESTED";
                       const isReprintAuthorized = check.status === "REPRINT_AUTHORIZED";
                       const isCleared = check.status === "CLEARED";
-                      const isVoid = check.status === "VOIDED";
+                      const isBounced = check.status === "BOUNCED";
+                      const isCancelled = check.status === "CANCELLED";
+                      const isVoidBlank = check.status === "VOID_BLANK";
+                      const isSecurity = check.isSecurityCheck;
+                      const isAvailable = check.status === "AVAILABLE";
                       const isFirstPrintReady = check.status === "ISSUED" && check.printCount === 0;
 
                       return (
                         <tr
                           key={check.id}
-                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                          className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors ${
+                            isVoidBlank
+                              ? "opacity-60 bg-rose-50/30"
+                              : isBounced
+                              ? "bg-amber-50/30"
+                              : isSecurity
+                              ? "bg-purple-50/20"
+                              : ""
+                          }`}
                         >
+                          <td className="py-3 px-3 text-center">
+                            {isFirstPrintReady && (
+                              <input
+                                type="checkbox"
+                                checked={selectedCheckIds.includes(check.id)}
+                                onChange={() => toggleSelectCheck(check.id)}
+                                className="rounded text-blue-600 focus:ring-blue-500 w-3.5 h-3.5"
+                              />
+                            )}
+                          </td>
+
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 dark:text-white">
                               <span>№ {check.checkNumber}</span>
@@ -389,42 +604,71 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                           </td>
 
                           <td className="py-3 px-4">
-                            <span className="font-bold text-slate-900 dark:text-white block uppercase max-w-xs truncate">
-                              {check.payeeName}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {isSecurity && (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-purple-100 text-purple-700">
+                                  GUARANTEE
+                                </span>
+                              )}
+                              <span className="font-bold text-slate-900 dark:text-white uppercase truncate max-w-xs block">
+                                {check.payeeName}
+                              </span>
+                            </div>
                             {check.memo && (
                               <span className="text-[10px] text-slate-400 block truncate max-w-xs">
                                 {check.memo}
                               </span>
                             )}
+                            {check.voidBlankReason && (
+                              <span className="text-[10px] text-rose-600 block truncate max-w-xs italic">
+                                Defaced: {check.voidBlankReason}
+                              </span>
+                            )}
+                            {check.bouncedReason && (
+                              <span className="text-[10px] text-amber-700 block truncate max-w-xs font-bold">
+                                Reason: {check.bouncedReason}
+                              </span>
+                            )}
                           </td>
 
                           <td className="py-3 px-4 text-right font-mono font-bold text-blue-600 dark:text-blue-400">
-                            {Number(check.amount).toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                            })}
+                            {Number(check.amount) > 0
+                              ? Number(check.amount).toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                })
+                              : "—"}
                           </td>
 
                           <td className="py-3 px-4 text-center">
                             <span
                               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                isFirstPrintReady
+                                isAvailable
+                                  ? "bg-slate-100 text-slate-600 border border-slate-300"
+                                  : isFirstPrintReady
                                   ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
                                   : isPrinted
                                   ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                                  : isReprintRequested
-                                  ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
-                                  : isReprintAuthorized
-                                  ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800"
                                   : isCleared
                                   ? "bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
-                                  : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                                  : isBounced
+                                  ? "bg-amber-100 text-amber-700 border border-amber-300 font-black"
+                                  : isCancelled
+                                  ? "bg-rose-100 text-rose-700 border border-rose-300"
+                                  : isVoidBlank
+                                  ? "bg-rose-950/20 text-rose-600 border border-rose-200"
+                                  : isSecurity
+                                  ? "bg-purple-100 text-purple-700 border border-purple-300"
+                                  : isReprintRequested
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-slate-100 text-slate-600"
                               }`}
                             >
                               {isPrinted && <Lock className="w-3 h-3" />}
-                              {isReprintRequested && <AlertTriangle className="w-3 h-3" />}
-                              {isReprintAuthorized && <KeyRound className="w-3 h-3" />}
-                              {check.status}
+                              {isCleared && <CheckCircle2 className="w-3 h-3" />}
+                              {isBounced && <AlertTriangle className="w-3 h-3" />}
+                              {isCancelled && <Ban className="w-3 h-3" />}
+                              {isSecurity && <Shield className="w-3 h-3" />}
+                              {check.status.replace("_", " ")}
                             </span>
                           </td>
 
@@ -444,7 +688,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
 
                           <td className="py-3 px-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              {/* PRIMARY PRINT / REPRINT BUTTON */}
+                              {/* Action buttons based on lifecycle status */}
                               {isFirstPrintReady ? (
                                 <Link
                                   href={`/finance/checks/print/${check.id}`}
@@ -465,7 +709,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setSelectedCheckForReprint(check)}
-                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1"
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center gap-1"
                                   title="Locked: Request Reprint Authorization"
                                 >
                                   <Lock className="w-3.5 h-3.5 text-amber-600" />
@@ -496,7 +740,217 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 2: BANK PRINT TEMPLATES */}
+      {/* TAB 2: CHEQUEBOOKS REGISTER */}
+      {/* ========================================================================= */}
+      {activeTab === "chequebooks" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                Chequebook Inventory & Series Allocation
+              </h3>
+              <p className="text-xs text-slate-500">
+                Manage physical chequebook leaf ranges received from bank branches.
+              </p>
+            </div>
+
+            <button
+              onClick={() => setIsNewChequeBookModalOpen(true)}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Register New Chequebook</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {chequeBooks.length === 0 ? (
+              <div className="col-span-3 p-10 bg-white dark:bg-slate-800/90 rounded-2xl border text-center text-slate-400">
+                <BookOpen className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+                <p>No physical chequebooks registered yet.</p>
+                <button
+                  onClick={() => setIsNewChequeBookModalOpen(true)}
+                  className="mt-3 px-3 py-1.5 bg-blue-600 text-white font-bold rounded-xl text-xs inline-flex items-center gap-1"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Register First Chequebook</span>
+                </button>
+              </div>
+            ) : (
+              chequeBooks.map((book) => {
+                const usedPct = Math.round(((book.usedLeaves + book.voidLeaves) / book.totalLeaves) * 100) || 0;
+
+                return (
+                  <div
+                    key={book.id}
+                    className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-xs flex flex-col justify-between hover:border-blue-400 transition-all"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                          <span className="text-[10px] font-mono font-bold uppercase text-blue-600 bg-blue-50 dark:bg-blue-950 px-2 py-0.5 rounded">
+                            {book.bookNumber}
+                          </span>
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white mt-1">
+                            {book.bankAccount?.bankName}
+                          </h4>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            Acc: {book.bankAccount?.accountNumber}
+                          </span>
+                        </div>
+                        <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">
+                          {book.status}
+                        </span>
+                      </div>
+
+                      <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800 text-[11px] space-y-1.5 font-mono mt-3">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Check Range:</span>
+                          <span className="font-bold text-slate-700 dark:text-slate-300">
+                            № {book.startCheckNo} — {book.endCheckNo}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Leaves Stock:</span>
+                          <span className="font-bold text-blue-600">
+                            {book.availableLeaves} / {book.totalLeaves} Available
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Custodian:</span>
+                          <span className="font-sans font-medium text-slate-700 dark:text-slate-300 truncate">
+                            {book.custodian || "Finance Vault"}
+                          </span>
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-2">
+                          <div
+                            className="bg-blue-600 h-1.5 rounded-full"
+                            style={{ width: `${usedPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await registerChequebookLeaves(book.id);
+                          refreshData();
+                        }}
+                        className="text-blue-600 font-bold hover:underline flex items-center gap-1"
+                        title="Ensure all leaves in range are generated"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Generate Leaves</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsIssueModalOpen(true)}
+                        className="px-2.5 py-1 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 font-bold rounded-lg text-[11px]"
+                      >
+                        + Issue Cheque
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 3: SECURITY CHEQUES */}
+      {/* ========================================================================= */}
+      {activeTab === "security" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                Guarantee & Security Cheques Register
+              </h3>
+              <p className="text-xs text-slate-500">
+                Undated or collateral checks issued for machinery rental, customs, or contract guarantees.
+              </p>
+            </div>
+
+            <button
+              onClick={() => setIsSecurityChequeModalOpen(true)}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 flex items-center gap-1.5 shadow-sm"
+            >
+              <Shield className="w-4 h-4" />
+              <span>Issue Security Cheque</span>
+            </button>
+          </div>
+
+          <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b">
+                <tr>
+                  <th className="py-3 px-4">Check №</th>
+                  <th className="py-3 px-4">Beneficiary</th>
+                  <th className="py-3 px-4">Purpose</th>
+                  <th className="py-3 px-4 text-right">Guarantee Amount</th>
+                  <th className="py-3 px-4">Expiry Date</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {checks.filter((c) => c.isSecurityCheck).length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-10 text-center text-slate-400">
+                      No security or guarantee cheques recorded.
+                    </td>
+                  </tr>
+                ) : (
+                  checks.filter((c) => c.isSecurityCheck).map((sc) => (
+                    <tr key={sc.id} className="hover:bg-slate-50/80">
+                      <td className="py-3 px-4 font-mono font-bold">№ {sc.checkNumber}</td>
+                      <td className="py-3 px-4 font-bold uppercase">{sc.securityBeneficiary || sc.payeeName}</td>
+                      <td className="py-3 px-4 text-slate-600">{sc.securityPurpose}</td>
+                      <td className="py-3 px-4 text-right font-mono font-bold text-purple-600">
+                        ETB {Number(sc.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-slate-500">
+                        {sc.securityExpiryDate ? new Date(sc.securityExpiryDate).toLocaleDateString("en-GB") : "Open / Conditional"}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          sc.securityReturned ? "bg-emerald-100 text-emerald-700" : "bg-purple-100 text-purple-700"
+                        }`}>
+                          {sc.securityReturned ? "Returned & Retired" : "Collateral Held"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {!sc.securityReturned && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await returnSecurityCheque(sc.id);
+                              refreshData();
+                            }}
+                            className="px-2.5 py-1 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200"
+                          >
+                            Mark Returned
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 4: BANK PRINT TEMPLATES */}
       {/* ========================================================================= */}
       {activeTab === "templates" && (
         <div className="space-y-4">
@@ -526,12 +980,12 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
             {templates.map((tpl) => (
               <div
                 key={tpl.id}
-                className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-xs flex flex-col justify-between hover:border-blue-400 dark:hover:border-blue-600 transition-all group"
+                className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-xs flex flex-col justify-between hover:border-blue-400 transition-all"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <div>
-                      <span className="text-[10px] font-mono font-bold uppercase text-blue-600 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-400 px-2 py-0.5 rounded">
+                      <span className="text-[10px] font-mono font-bold uppercase text-blue-600 bg-blue-50 dark:bg-blue-950 px-2 py-0.5 rounded">
                         {tpl.code}
                       </span>
                       <h4 className="font-bold text-sm text-slate-900 dark:text-white mt-1">
@@ -539,7 +993,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                       </h4>
                     </div>
                     {tpl.isDefault && (
-                      <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 rounded-full shrink-0">
+                      <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full shrink-0">
                         Default
                       </span>
                     )}
@@ -549,7 +1003,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                     {tpl.description || `Configured layout for ${tpl.bankName} check stock.`}
                   </p>
 
-                  <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800 text-[11px] space-y-1 font-mono">
+                  <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 text-[11px] space-y-1 font-mono">
                     <div className="flex justify-between">
                       <span className="text-slate-400">Dimensions:</span>
                       <span className="font-bold text-slate-700 dark:text-slate-300">
@@ -562,12 +1016,6 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                         {tpl.orientation} ({tpl.feedDirection})
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">A/C Payee Cross:</span>
-                      <span className="font-bold text-emerald-600">
-                        {tpl.accountPayeeCross ? "Enabled" : "Disabled"}
-                      </span>
-                    </div>
                   </div>
                 </div>
 
@@ -578,7 +1026,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                       setEditingTemplate(tpl);
                       setIsTemplateModalOpen(true);
                     }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center gap-1"
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-50 flex items-center gap-1"
                   >
                     <Sliders className="w-3.5 h-3.5" />
                     <span>Calibrate & Edit</span>
@@ -605,7 +1053,6 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                           refreshData();
                         }}
                         className="px-2 py-1 text-[11px] font-bold text-slate-500 hover:text-emerald-600 rounded-lg hover:bg-slate-100"
-                        title="Set as Default for Bank"
                       >
                         Set Default
                       </button>
@@ -619,7 +1066,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 3: REPRINT AUTHORIZATION QUEUE */}
+      {/* TAB 5: REPRINT QUEUE */}
       {/* ========================================================================= */}
       {activeTab === "reprints" && (
         <div className="space-y-4">
@@ -635,100 +1082,90 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
           </div>
 
           <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-700">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b">
+                <tr>
+                  <th className="py-3 px-4">Check №</th>
+                  <th className="py-3 px-4">Payee & Amount</th>
+                  <th className="py-3 px-4">Requested By</th>
+                  <th className="py-3 px-4">Category</th>
+                  <th className="py-3 px-4">Spoiled Leaf</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4">Auth Token</th>
+                  <th className="py-3 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {reprintRequests.length === 0 ? (
                   <tr>
-                    <th className="py-3 px-4">Check №</th>
-                    <th className="py-3 px-4">Payee & Amount</th>
-                    <th className="py-3 px-4">Requested By</th>
-                    <th className="py-3 px-4">Category</th>
-                    <th className="py-3 px-4">Spoiled Leaf</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4">Auth Token</th>
-                    <th className="py-3 px-4 text-right">Action</th>
+                    <td colSpan={8} className="py-10 text-center text-slate-400">
+                      No reprint requests recorded.
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {reprintRequests.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-10 text-center text-slate-400">
-                        No reprint requests recorded.
+                ) : (
+                  reprintRequests.map((req) => (
+                    <tr key={req.id} className="hover:bg-slate-50/80">
+                      <td className="py-3 px-4 font-mono font-bold">№ {req.check?.checkNumber}</td>
+                      <td className="py-3 px-4">
+                        <span className="font-bold text-slate-900 dark:text-white block uppercase">
+                          {req.check?.payeeName}
+                        </span>
+                        <span className="font-mono text-blue-600 block text-[11px]">
+                          ETB {Number(req.check?.amount || 0).toLocaleString()}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="font-bold">{req.requestedByName || req.requestedBy}</span>
+                        <span className="text-[10px] text-slate-400 block">
+                          {new Date(req.requestedAt).toLocaleDateString("en-GB")}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">
+                          {req.reasonCategory}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-rose-600 font-bold">
+                        {req.spoiledCheckLeafNo || "N/A"}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          req.status === "PENDING"
+                            ? "bg-amber-100 text-amber-700 border border-amber-300"
+                            : req.status === "APPROVED"
+                            ? "bg-purple-100 text-purple-700"
+                            : req.status === "CONSUMED"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-rose-100 text-rose-700"
+                        }`}>
+                          {req.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-mono font-bold text-blue-600">{req.authToken || "—"}</td>
+                      <td className="py-3 px-4 text-right">
+                        {req.status === "PENDING" && currentUser.isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedRequestForReview(req)}
+                            className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold"
+                          >
+                            Review & Decide
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 italic">{req.status}</span>
+                        )}
                       </td>
                     </tr>
-                  ) : (
-                    reprintRequests.map((req) => (
-                      <tr key={req.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3 px-4 font-mono font-bold">
-                          № {req.check?.checkNumber}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="font-bold text-slate-900 dark:text-white block uppercase">
-                            {req.check?.payeeName}
-                          </span>
-                          <span className="font-mono text-blue-600 block text-[11px]">
-                            ETB {Number(req.check?.amount || 0).toLocaleString()}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="font-bold">{req.requestedBy}</span>
-                          <span className="text-[10px] text-slate-400 block">
-                            {new Date(req.requestedAt).toLocaleDateString("en-GB")}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">
-                            {req.reasonCategory}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-rose-600 font-bold">
-                          {req.spoiledCheckLeafNo || "N/A"}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                              req.status === "PENDING"
-                                ? "bg-amber-100 text-amber-700 border border-amber-300"
-                                : req.status === "APPROVED"
-                                ? "bg-purple-100 text-purple-700 border border-purple-300"
-                                : req.status === "CONSUMED"
-                                ? "bg-emerald-100 text-emerald-700"
-                                : "bg-rose-100 text-rose-700"
-                            }`}
-                          >
-                            {req.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono font-bold text-blue-600">
-                          {req.authToken || "—"}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          {req.status === "PENDING" && currentUser.isAdmin ? (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedRequestForReview(req)}
-                              className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold"
-                            >
-                              Review & Decide
-                            </button>
-                          ) : (
-                            <span className="text-[11px] text-slate-400 italic">
-                              {req.status}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 4: SECURITY AUDIT LOG */}
+      {/* TAB 6: SECURITY AUDIT TRAIL */}
       {/* ========================================================================= */}
       {activeTab === "audit" && (
         <div className="space-y-4">
@@ -744,69 +1181,56 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
           </div>
 
           <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-700">
-                  <tr>
-                    <th className="py-3 px-4">Timestamp</th>
-                    <th className="py-3 px-4">Event Type</th>
-                    <th className="py-3 px-4">Check №</th>
-                    <th className="py-3 px-4">User</th>
-                    <th className="py-3 px-4">Attempt #</th>
-                    <th className="py-3 px-4">Audit Details & Notes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {auditLogs.map((log) => {
-                    const isBlocked = log.printType === "BLOCKED_ATTEMPT";
-                    const isReprint = log.printType === "AUTHORIZED_REPRINT";
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b">
+                <tr>
+                  <th className="py-3 px-4">Timestamp</th>
+                  <th className="py-3 px-4">Event Type</th>
+                  <th className="py-3 px-4">Check №</th>
+                  <th className="py-3 px-4">User</th>
+                  <th className="py-3 px-4">Attempt #</th>
+                  <th className="py-3 px-4">Audit Details & Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {auditLogs.map((log) => {
+                  const isBlocked = log.printType === "BLOCKED_ATTEMPT";
+                  const isReprint = log.printType === "AUTHORIZED_REPRINT";
 
-                    return (
-                      <tr
-                        key={log.id}
-                        className={`hover:bg-slate-50/80 transition-colors ${
-                          isBlocked ? "bg-rose-50/40" : ""
-                        }`}
-                      >
-                        <td className="py-3 px-4 font-mono text-slate-500">
-                          {new Date(log.printedAt).toLocaleString("en-GB")}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase tracking-wider ${
-                              isBlocked
-                                ? "bg-rose-600 text-white"
-                                : isReprint
-                                ? "bg-amber-600 text-white"
-                                : "bg-slate-100 text-slate-800"
-                            }`}
-                          >
-                            {log.printType}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono font-bold">
-                          № {log.check?.checkNumber || "—"}
-                        </td>
-                        <td className="py-3 px-4 font-mono font-bold">{log.printedBy}</td>
-                        <td className="py-3 px-4 font-mono">{log.printCount}x</td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
-                          {log.notes}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                  return (
+                    <tr key={log.id} className={`hover:bg-slate-50/80 ${isBlocked ? "bg-rose-50/40" : ""}`}>
+                      <td className="py-3 px-4 font-mono text-slate-500">
+                        {new Date(log.printedAt).toLocaleString("en-GB")}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase ${
+                          isBlocked
+                            ? "bg-rose-600 text-white"
+                            : isReprint
+                            ? "bg-amber-600 text-white"
+                            : "bg-slate-100 text-slate-800"
+                        }`}>
+                          {log.printType}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-mono font-bold">№ {log.checkNumber || log.check?.checkNumber || "—"}</td>
+                      <td className="py-3 px-4 font-mono font-bold">{log.printedByName || log.printedBy}</td>
+                      <td className="py-3 px-4 font-mono">{log.attemptNumber}x</td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{log.notes}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* POPUP MODALS */}
+      {/* POPUP MODALS FOR CHEQUE PAYMENTS LIFECYCLE */}
       {/* ========================================================================= */}
 
-      {/* 1. Issue Check Modal */}
+      {/* 1. Cheque Payment Entry Modal */}
       <IssueBankCheckModal
         isOpen={isIssueModalOpen}
         onClose={() => setIsIssueModalOpen(false)}
@@ -816,7 +1240,56 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         onIssued={refreshData}
       />
 
-      {/* 2. Check Template Editor Modal */}
+      {/* 2. New ChequeBook Modal */}
+      <NewChequeBookModal
+        isOpen={isNewChequeBookModalOpen}
+        onClose={() => setIsNewChequeBookModalOpen(false)}
+        bankAccounts={bankAccounts}
+        onCreated={refreshData}
+      />
+
+      {/* 3. Void Blank Cheque Modal */}
+      <VoidBlankChequeModal
+        isOpen={isVoidBlankModalOpen}
+        onClose={() => setIsVoidBlankModalOpen(false)}
+        bankAccounts={bankAccounts}
+        availableChecks={checks.filter((c) => c.status === "AVAILABLE")}
+        onVoided={refreshData}
+      />
+
+      {/* 4. Issued Cheque Clearance Modal */}
+      <IssuedChequeClearanceModal
+        isOpen={isClearanceModalOpen}
+        onClose={() => setIsClearanceModalOpen(false)}
+        issuedChecks={checks}
+        onCleared={refreshData}
+      />
+
+      {/* 5. Issued Cheque Bounce Modal */}
+      <IssuedChequeBounceModal
+        isOpen={isBounceModalOpen}
+        onClose={() => setIsBounceModalOpen(false)}
+        issuedChecks={checks}
+        onBounced={refreshData}
+      />
+
+      {/* 6. Issued Cheque Cancellation Modal */}
+      <IssuedChequeCancellationModal
+        isOpen={isCancelModalOpen}
+        onClose={() => setIsCancelModalOpen(false)}
+        issuedChecks={checks}
+        onCancelled={refreshData}
+      />
+
+      {/* 7. Issue Security Cheque Modal */}
+      <IssueSecurityChequeModal
+        isOpen={isSecurityChequeModalOpen}
+        onClose={() => setIsSecurityChequeModalOpen(false)}
+        bankAccounts={bankAccounts}
+        onIssued={refreshData}
+      />
+
+      {/* 8. Check Template Editor Modal */}
       <CheckTemplateEditorModal
         isOpen={isTemplateModalOpen}
         onClose={() => {
@@ -827,7 +1300,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         onSaved={refreshData}
       />
 
-      {/* 3. Request Check Reprint Modal */}
+      {/* 9. Request Check Reprint Modal */}
       <RequestCheckReprintModal
         isOpen={Boolean(selectedCheckForReprint)}
         onClose={() => setSelectedCheckForReprint(null)}
@@ -835,7 +1308,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         onSubmitted={refreshData}
       />
 
-      {/* 4. Review Reprint Request Modal */}
+      {/* 10. Review Reprint Request Modal */}
       <ReviewReprintRequestModal
         isOpen={Boolean(selectedRequestForReview)}
         onClose={() => setSelectedRequestForReview(null)}
@@ -843,7 +1316,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         onReviewed={refreshData}
       />
 
-      {/* 5. Check Audit Trail Modal */}
+      {/* 11. Check Audit Trail Modal */}
       <CheckAuditTrailModal
         isOpen={Boolean(selectedCheckForAudit)}
         onClose={() => setSelectedCheckForAudit(null)}

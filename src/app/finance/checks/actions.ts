@@ -1104,6 +1104,18 @@ export async function getCheckSecurityStats() {
     const activeTemplates = await prisma.checkPrintTemplate.count({
       where: { status: "ACTIVE" },
     });
+    const activeChequeBooks = await prisma.chequeBook.count({
+      where: { status: "ACTIVE" },
+    });
+    const voidBlankChecks = await prisma.bankCheck.count({
+      where: { status: "VOID_BLANK" },
+    });
+    const securityChecks = await prisma.bankCheck.count({
+      where: { isSecurityCheck: true },
+    });
+    const bouncedChecks = await prisma.bankCheck.count({
+      where: { status: "BOUNCED" },
+    });
 
     return {
       totalChecks,
@@ -1112,6 +1124,10 @@ export async function getCheckSecurityStats() {
       approvedReprints,
       blockedAttempts,
       activeTemplates,
+      activeChequeBooks,
+      voidBlankChecks,
+      securityChecks,
+      bouncedChecks,
     };
   } catch (error: any) {
     console.error("Failed to get check security stats:", error);
@@ -1122,6 +1138,520 @@ export async function getCheckSecurityStats() {
       approvedReprints: 0,
       blockedAttempts: 0,
       activeTemplates: 0,
+      activeChequeBooks: 0,
+      voidBlankChecks: 0,
+      securityChecks: 0,
+      bouncedChecks: 0,
     };
+  }
+}
+
+// ============================================================================
+// 6. CHEQUEBOOK & FULL CHEQUE PAYMENTS LIFECYCLE ACTIONS
+// ============================================================================
+
+export async function getChequeBooks(bankAccountId?: string) {
+  try {
+    const where: any = {};
+    if (bankAccountId && bankAccountId !== "ALL") where.bankAccountId = bankAccountId;
+
+    const books = await prisma.chequeBook.findMany({
+      where,
+      include: {
+        bankAccount: {
+          select: { id: true, bankName: true, accountNumber: true, branchName: true },
+        },
+        _count: {
+          select: { checks: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return books;
+  } catch (error: any) {
+    console.error("Failed to get cheque books:", error);
+    throw new Error(error.message || "Failed to get cheque books");
+  }
+}
+
+export async function createChequeBook(data: {
+  bankAccountId: string;
+  bookNumber: string;
+  seriesPrefix?: string;
+  startCheckNo: string;
+  endCheckNo: string;
+  totalLeaves: number;
+  receivedDate?: string;
+  custodian?: string;
+  notes?: string;
+  autoRegisterLeaves?: boolean;
+}) {
+  try {
+    const user = await getActiveUser();
+
+    // Check duplicate bookNumber for bank account
+    const existing = await prisma.chequeBook.findFirst({
+      where: {
+        bankAccountId: data.bankAccountId,
+        bookNumber: data.bookNumber.trim(),
+      },
+    });
+
+    if (existing) {
+      return { success: false, error: `Chequebook number "${data.bookNumber}" already exists for this bank account.` };
+    }
+
+    const totalLeaves = Number(data.totalLeaves) || 50;
+
+    const book = await prisma.chequeBook.create({
+      data: {
+        bankAccountId: data.bankAccountId,
+        bookNumber: data.bookNumber.trim(),
+        seriesPrefix: data.seriesPrefix?.trim() || null,
+        startCheckNo: data.startCheckNo.trim(),
+        endCheckNo: data.endCheckNo.trim(),
+        totalLeaves,
+        usedLeaves: 0,
+        voidLeaves: 0,
+        availableLeaves: totalLeaves,
+        receivedDate: data.receivedDate ? new Date(data.receivedDate) : new Date(),
+        status: "ACTIVE",
+        custodian: data.custodian?.trim() || user.username,
+        notes: data.notes?.trim() || null,
+      },
+    });
+
+    // Auto-register leaves if selected
+    if (data.autoRegisterLeaves) {
+      await registerChequebookLeaves(book.id);
+    }
+
+    revalidatePath("/finance/checks");
+    return { success: true, book };
+  } catch (error: any) {
+    console.error("Failed to create chequebook:", error);
+    return { success: false, error: error.message || "Failed to create chequebook" };
+  }
+}
+
+export async function registerChequebookLeaves(chequeBookId: string) {
+  try {
+    const book = await prisma.chequeBook.findUnique({
+      where: { id: chequeBookId },
+      include: { bankAccount: true },
+    });
+    if (!book) return { success: false, error: "Chequebook not found" };
+
+    const startNum = parseInt(book.startCheckNo.replace(/\D/g, ""), 10);
+    const endNum = parseInt(book.endCheckNo.replace(/\D/g, ""), 10);
+    const padLength = book.startCheckNo.length;
+
+    if (isNaN(startNum) || isNaN(endNum) || endNum < startNum) {
+      return { success: false, error: "Invalid check number range in chequebook definition." };
+    }
+
+    let createdCount = 0;
+    for (let num = startNum; num <= endNum; num++) {
+      const formattedNum = String(num).padStart(padLength, "0");
+      const checkNumber = book.seriesPrefix ? `${book.seriesPrefix}${formattedNum}` : formattedNum;
+
+      // Check if already registered
+      const existing = await prisma.bankCheck.findFirst({
+        where: {
+          bankAccountId: book.bankAccountId,
+          checkNumber,
+        },
+      });
+
+      if (!existing) {
+        await prisma.bankCheck.create({
+          data: {
+            bankAccountId: book.bankAccountId,
+            chequeBookId: book.id,
+            checkNumber,
+            payeeName: "AVAILABLE BLANK LEAF",
+            amount: 0,
+            currency: "ETB",
+            checkDate: new Date(),
+            status: "AVAILABLE",
+            printCount: 0,
+            isLockedForReprint: false,
+          },
+        });
+        createdCount++;
+      }
+    }
+
+    revalidatePath("/finance/checks");
+    return { success: true, createdCount };
+  } catch (error: any) {
+    console.error("Failed to register chequebook leaves:", error);
+    return { success: false, error: error.message || "Failed to register leaves" };
+  }
+}
+
+export async function voidBlankCheque(data: {
+  bankAccountId: string;
+  checkNumber: string;
+  reason: string;
+  chequeBookId?: string;
+}) {
+  try {
+    const user = await getActiveUser();
+
+    let check = await prisma.bankCheck.findFirst({
+      where: {
+        bankAccountId: data.bankAccountId,
+        checkNumber: data.checkNumber.trim(),
+      },
+    });
+
+    if (check) {
+      if (check.status === "CLEARED") {
+        return { success: false, error: "Cannot void a check that has already cleared the bank." };
+      }
+      await prisma.bankCheck.update({
+        where: { id: check.id },
+        data: {
+          status: "VOID_BLANK",
+          voidBlankReason: data.reason.trim(),
+          voidedAt: new Date(),
+          voidedBy: user.username,
+          isLockedForReprint: true,
+        },
+      });
+    } else {
+      check = await prisma.bankCheck.create({
+        data: {
+          bankAccountId: data.bankAccountId,
+          chequeBookId: data.chequeBookId || null,
+          checkNumber: data.checkNumber.trim(),
+          payeeName: "VOIDED BLANK LEAF",
+          amount: 0,
+          currency: "ETB",
+          checkDate: new Date(),
+          status: "VOID_BLANK",
+          voidBlankReason: data.reason.trim(),
+          voidedAt: new Date(),
+          voidedBy: user.username,
+          printCount: 0,
+          isLockedForReprint: true,
+        },
+      });
+    }
+
+    // Update chequebook void/available counts
+    if (check.chequeBookId || data.chequeBookId) {
+      const bookId = check.chequeBookId || data.chequeBookId!;
+      await prisma.chequeBook.update({
+        where: { id: bookId },
+        data: {
+          voidLeaves: { increment: 1 },
+          availableLeaves: { decrement: 1 },
+        },
+      });
+    }
+
+    // Write audit log
+    await prisma.checkPrintLog.create({
+      data: {
+        checkId: check.id,
+        checkNumber: check.checkNumber,
+        payeeName: check.payeeName,
+        amount: check.amount,
+        printType: "BLANK_CHEQUE_VOIDED",
+        attemptNumber: 0,
+        printedBy: user.userId,
+        printedByName: user.username,
+        status: "SUCCESS",
+        notes: `Blank check leaf spoiled and defaced: ${data.reason.trim()}`,
+      },
+    });
+
+    revalidatePath("/finance/checks");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Failed to void blank check:", error);
+    return { success: false, error: error.message || "Failed to void blank check" };
+  }
+}
+
+export async function clearIssuedCheque(data: {
+  checkId: string;
+  clearanceDate: string;
+  clearanceRef?: string;
+}) {
+  try {
+    const user = await getActiveUser();
+    const check = await prisma.bankCheck.findUnique({ where: { id: data.checkId } });
+    if (!check) return { success: false, error: "Check not found" };
+
+    await prisma.bankCheck.update({
+      where: { id: data.checkId },
+      data: {
+        status: "CLEARED",
+        clearanceDate: new Date(data.clearanceDate),
+        clearanceRef: data.clearanceRef?.trim() || null,
+        isLockedForReprint: true,
+      },
+    });
+
+    await prisma.checkPrintLog.create({
+      data: {
+        checkId: check.id,
+        checkNumber: check.checkNumber,
+        payeeName: check.payeeName,
+        amount: check.amount,
+        printType: "CHEQUE_CLEARED",
+        attemptNumber: check.printCount,
+        printedBy: user.userId,
+        printedByName: user.username,
+        status: "SUCCESS",
+        notes: `Cheque cleared by bank. Debit Ref: ${data.clearanceRef || "Bank Statement"}`,
+      },
+    });
+
+    revalidatePath("/finance/checks");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Failed to clear cheque:", error);
+    return { success: false, error: error.message || "Failed to clear cheque" };
+  }
+}
+
+export async function bounceIssuedCheque(data: {
+  checkId: string;
+  bouncedDate: string;
+  bouncedReason: string;
+}) {
+  try {
+    const user = await getActiveUser();
+    const check = await prisma.bankCheck.findUnique({ where: { id: data.checkId } });
+    if (!check) return { success: false, error: "Check not found" };
+
+    await prisma.bankCheck.update({
+      where: { id: data.checkId },
+      data: {
+        status: "BOUNCED",
+        bouncedDate: new Date(data.bouncedDate),
+        bouncedReason: data.bouncedReason.trim(),
+        isLockedForReprint: true,
+      },
+    });
+
+    await prisma.checkPrintLog.create({
+      data: {
+        checkId: check.id,
+        checkNumber: check.checkNumber,
+        payeeName: check.payeeName,
+        amount: check.amount,
+        printType: "CHEQUE_BOUNCED",
+        attemptNumber: check.printCount,
+        printedBy: user.userId,
+        printedByName: user.username,
+        status: "SUCCESS",
+        notes: `Cheque dishonored / returned by bank: ${data.bouncedReason.trim()}`,
+      },
+    });
+
+    revalidatePath("/finance/checks");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Failed to record bounced cheque:", error);
+    return { success: false, error: error.message || "Failed to record bounced cheque" };
+  }
+}
+
+export async function cancelIssuedCheque(data: {
+  checkId: string;
+  cancelledDate: string;
+  cancelledReason: string;
+  stopPaymentNoticeRef?: string;
+}) {
+  try {
+    const user = await getActiveUser();
+    const check = await prisma.bankCheck.findUnique({ where: { id: data.checkId } });
+    if (!check) return { success: false, error: "Check not found" };
+
+    if (check.status === "CLEARED") {
+      return { success: false, error: "Cannot cancel a check that has already been cleared." };
+    }
+
+    await prisma.bankCheck.update({
+      where: { id: data.checkId },
+      data: {
+        status: "CANCELLED",
+        cancelledDate: new Date(data.cancelledDate),
+        cancelledReason: data.cancelledReason.trim(),
+        stopPaymentNoticeRef: data.stopPaymentNoticeRef?.trim() || null,
+        isLockedForReprint: true,
+      },
+    });
+
+    await prisma.checkPrintLog.create({
+      data: {
+        checkId: check.id,
+        checkNumber: check.checkNumber,
+        payeeName: check.payeeName,
+        amount: check.amount,
+        printType: "CHEQUE_CANCELLED",
+        attemptNumber: check.printCount,
+        printedBy: user.userId,
+        printedByName: user.username,
+        status: "SUCCESS",
+        notes: `Cheque cancelled / stop payment placed: ${data.cancelledReason.trim()} (Notice: ${data.stopPaymentNoticeRef || "N/A"})`,
+      },
+    });
+
+    revalidatePath("/finance/checks");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Failed to cancel cheque:", error);
+    return { success: false, error: error.message || "Failed to cancel cheque" };
+  }
+}
+
+export async function issueSecurityCheque(data: {
+  bankAccountId: string;
+  checkNumber: string;
+  payeeName: string;
+  amount: number;
+  securityPurpose: string;
+  securityBeneficiary?: string;
+  securityExpiryDate?: string;
+  memo?: string;
+}) {
+  try {
+    const user = await getActiveUser();
+
+    const existing = await prisma.bankCheck.findFirst({
+      where: {
+        bankAccountId: data.bankAccountId,
+        checkNumber: data.checkNumber.trim(),
+      },
+    });
+
+    if (existing && existing.status !== "AVAILABLE") {
+      return {
+        success: false,
+        error: `Check number "${data.checkNumber}" is already in use (Status: ${existing.status}).`,
+      };
+    }
+
+    let check;
+    if (existing && existing.status === "AVAILABLE") {
+      check = await prisma.bankCheck.update({
+        where: { id: existing.id },
+        data: {
+          payeeName: data.payeeName.trim(),
+          amount: Number(data.amount),
+          checkDate: new Date(),
+          memo: data.memo?.trim() || null,
+          isSecurityCheck: true,
+          securityPurpose: data.securityPurpose.trim(),
+          securityBeneficiary: data.securityBeneficiary?.trim() || data.payeeName.trim(),
+          securityExpiryDate: data.securityExpiryDate ? new Date(data.securityExpiryDate) : null,
+          status: "SECURITY_HELD",
+        },
+      });
+    } else {
+      check = await prisma.bankCheck.create({
+        data: {
+          bankAccountId: data.bankAccountId,
+          checkNumber: data.checkNumber.trim(),
+          payeeName: data.payeeName.trim(),
+          amount: Number(data.amount),
+          currency: "ETB",
+          checkDate: new Date(),
+          memo: data.memo?.trim() || null,
+          isSecurityCheck: true,
+          securityPurpose: data.securityPurpose.trim(),
+          securityBeneficiary: data.securityBeneficiary?.trim() || data.payeeName.trim(),
+          securityExpiryDate: data.securityExpiryDate ? new Date(data.securityExpiryDate) : null,
+          status: "SECURITY_HELD",
+          printCount: 0,
+          isLockedForReprint: false,
+        },
+      });
+    }
+
+    await prisma.checkPrintLog.create({
+      data: {
+        checkId: check.id,
+        checkNumber: check.checkNumber,
+        payeeName: check.payeeName,
+        amount: check.amount,
+        printType: "SECURITY_CHEQUE_ISSUED",
+        attemptNumber: 0,
+        printedBy: user.userId,
+        printedByName: user.username,
+        status: "SUCCESS",
+        notes: `Security / Guarantee Cheque issued for: ${data.securityPurpose}`,
+      },
+    });
+
+    revalidatePath("/finance/checks");
+    return { success: true, check };
+  } catch (error: any) {
+    console.error("Failed to issue security cheque:", error);
+    return { success: false, error: error.message || "Failed to issue security cheque" };
+  }
+}
+
+export async function returnSecurityCheque(checkId: string, notes?: string) {
+  try {
+    const user = await getActiveUser();
+    const check = await prisma.bankCheck.findUnique({ where: { id: checkId } });
+    if (!check) return { success: false, error: "Check not found" };
+
+    await prisma.bankCheck.update({
+      where: { id: checkId },
+      data: {
+        securityReturned: true,
+        securityReturnedAt: new Date(),
+        status: "SECURITY_RETURNED",
+        isLockedForReprint: true,
+      },
+    });
+
+    await prisma.checkPrintLog.create({
+      data: {
+        checkId: check.id,
+        checkNumber: check.checkNumber,
+        payeeName: check.payeeName,
+        amount: check.amount,
+        printType: "SECURITY_CHEQUE_RETURNED",
+        attemptNumber: check.printCount,
+        printedBy: user.userId,
+        printedByName: user.username,
+        status: "SUCCESS",
+        notes: `Security / Guarantee Cheque safely returned & retired: ${notes || "Contract fulfilled"}`,
+      },
+    });
+
+    revalidatePath("/finance/checks");
+    return { success: true };
+  } catch (error: any) {
+    console.error("Failed to return security cheque:", error);
+    return { success: false, error: error.message || "Failed to return security cheque" };
+  }
+}
+
+export async function getNextAvailableCheque(bankAccountId: string) {
+  try {
+    const available = await prisma.bankCheck.findFirst({
+      where: {
+        bankAccountId,
+        status: "AVAILABLE",
+      },
+      orderBy: { checkNumber: "asc" },
+      include: { chequeBook: true },
+    });
+
+    return available;
+  } catch (error: any) {
+    console.error("Failed to get next available check:", error);
+    return null;
   }
 }
