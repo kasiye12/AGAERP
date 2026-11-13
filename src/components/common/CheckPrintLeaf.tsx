@@ -1,0 +1,415 @@
+"use client";
+
+import React from "react";
+import {
+  CheckTemplateConfig,
+  CheckTemplateFieldPositions,
+  splitAmountInWords,
+  formatDateForCheck,
+} from "@/lib/checkPrinting";
+import { formatAmountInWordsEn } from "@/lib/amountInWords";
+
+export interface CheckPrintData {
+  id?: string;
+  checkNumber: string;
+  payeeName: string;
+  amount: number;
+  checkDate: string | Date;
+  memo?: string | null;
+  voucherRef?: string | null;
+  bankName?: string;
+  accountNumber?: string;
+  signatories?: string | null;
+  isAccountPayee?: boolean;
+  isBearerStruck?: boolean;
+}
+
+interface CheckPrintLeafProps {
+  check: CheckPrintData;
+  template: {
+    name?: string;
+    checkWidthMm: number;
+    checkHeightMm: number;
+    orientation?: string;
+    feedDirection?: string;
+    fontFamily?: string;
+    currency?: string;
+    currencyWords?: string;
+    fractionWords?: string;
+    amountPrefix?: string;
+    amountSuffix?: string;
+    wordsPrefix?: string;
+    wordsSuffix?: string;
+    accountPayeeCross?: boolean;
+    accountPayeeText?: string;
+    strikeBearer?: boolean;
+    printCheckNumber?: boolean;
+    printVoucherRef?: boolean;
+    printSignatoryLabels?: boolean;
+    fieldPositions: CheckTemplateFieldPositions;
+  };
+  isReprint?: boolean;
+  reprintAuthToken?: string | null;
+  printCount?: number;
+  showCalibrationGrid?: boolean;
+  showCheckBorder?: boolean;
+  className?: string;
+}
+
+export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
+  check,
+  template,
+  isReprint = false,
+  reprintAuthToken,
+  printCount = 1,
+  showCalibrationGrid = false,
+  showCheckBorder = true,
+  className = "",
+}) => {
+  const { fieldPositions } = template;
+  const widthMm = template.checkWidthMm || 205;
+  const heightMm = template.checkHeightMm || 85;
+
+  // Format date
+  const dateInfo = formatDateForCheck(
+    check.checkDate,
+    fieldPositions.date.format || "SEPARATED_BOXES"
+  );
+
+  // Format amount in words
+  const fullAmountInWords = formatAmountInWordsEn(
+    Number(check.amount || 0)
+  );
+
+  const { line1: wordsLine1, line2: wordsLine2 } = splitAmountInWords(
+    fullAmountInWords,
+    45
+  );
+
+  // Format numbers
+  const formattedNumber = Number(check.amount || 0).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+  const fontStyle = {
+    fontFamily: template.fontFamily || "'Courier Prime', 'Courier New', Courier, monospace",
+  };
+
+  return (
+    <div
+      className={`check-print-leaf relative select-none bg-white text-slate-900 overflow-hidden ${
+        showCheckBorder ? "border border-slate-300 shadow-lg" : ""
+      } ${className}`}
+      style={{
+        width: `${widthMm}mm`,
+        height: `${heightMm}mm`,
+        minWidth: `${widthMm}mm`,
+        minHeight: `${heightMm}mm`,
+        maxWidth: `${widthMm}mm`,
+        maxHeight: `${heightMm}mm`,
+        ...fontStyle,
+        printColorAdjust: "exact",
+        WebkitPrintColorAdjust: "exact",
+      }}
+    >
+      {/* Dynamic Print CSS for Page Sizing */}
+      <style jsx global>{`
+        @page {
+          size: ${widthMm}mm ${heightMm}mm;
+          margin: 0;
+        }
+        @media print {
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          body * {
+            visibility: hidden;
+          }
+          .check-print-leaf, .check-print-leaf * {
+            visibility: visible;
+          }
+          .check-print-leaf {
+            position: fixed !important;
+            left: 0 !important;
+            top: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+          }
+          .no-print {
+            display: none !important;
+            visibility: hidden !important;
+          }
+        }
+      `}</style>
+
+      {/* Calibration Grid (Visible only when requested for alignment) */}
+      {showCalibrationGrid && (
+        <div className="absolute inset-0 pointer-events-none z-30 opacity-40">
+          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="smallGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+                <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#94a3b8" strokeWidth="0.5" />
+              </pattern>
+              <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+                <rect width="50" height="50" fill="url(#smallGrid)" />
+                <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#64748b" strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#grid)" />
+          </svg>
+          {/* Millimeter Rulers */}
+          <div className="absolute top-0 left-0 bg-blue-600 text-white text-[8px] font-mono px-1">
+            0,0 (mm)
+          </div>
+          <div className="absolute top-0 right-0 bg-blue-600 text-white text-[8px] font-mono px-1">
+            {widthMm}mm
+          </div>
+          <div className="absolute bottom-0 left-0 bg-blue-600 text-white text-[8px] font-mono px-1">
+            {heightMm}mm
+          </div>
+        </div>
+      )}
+
+      {/* AUTHORIZED REPRINT WATERMARK (Security Control) */}
+      {isReprint && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20 overflow-hidden">
+          {/* Diagonal Watermark Banner */}
+          <div
+            className="transform -rotate-25 border-4 border-dashed border-red-500/30 dark:border-red-600/30 px-6 py-2 rounded-xl text-center"
+            style={{ minWidth: "120mm" }}
+          >
+            <span className="block text-2xl font-black tracking-widest text-red-600/25 uppercase">
+              REPRINT COPY
+            </span>
+            <span className="block text-[8px] font-mono font-bold tracking-wider text-red-700/40 uppercase mt-0.5">
+              Print Attempt #{printCount} • Auth: {reprintAuthToken || "AUTHORIZED"}
+            </span>
+            <span className="block text-[7px] font-mono text-red-600/35">
+              Strictly Non-Negotiable Duplicate • Original Spoiled/Reported
+            </span>
+          </div>
+
+          {/* Top-Right Micro Security Header */}
+          <div className="absolute top-1.5 right-2 text-right">
+            <span className="text-[7.5px] font-mono font-black text-red-700 uppercase bg-red-50 border border-red-200 px-1.5 py-0.5 rounded">
+              REPRINT #{printCount} • {reprintAuthToken || "AUTHORIZED"}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* 1. "A/C PAYEE ONLY" CROSSING (Top-Left Parallel Diagonal Lines) */}
+      {(check.isAccountPayee ?? template.accountPayeeCross) &&
+        fieldPositions.accountPayee?.enabled !== false && (
+          <div
+            className="absolute z-10 pointer-events-none"
+            style={{
+              left: `${fieldPositions.accountPayee.xMm}mm`,
+              top: `${fieldPositions.accountPayee.yMm}mm`,
+              transform: `rotate(${fieldPositions.accountPayee.angleDeg ?? -25}deg)`,
+              transformOrigin: "center center",
+            }}
+          >
+            <div className="flex flex-col items-center">
+              <div className="w-14 h-[1.5px] bg-slate-900" />
+              <span className="text-[7.5pt] font-black uppercase tracking-wider text-slate-900 my-[1.5px] whitespace-nowrap">
+                {fieldPositions.accountPayee.text || template.accountPayeeText || "A/C PAYEE ONLY"}
+              </span>
+              <div className="w-14 h-[1.5px] bg-slate-900" />
+            </div>
+          </div>
+        )}
+
+      {/* 2. DATE FIELD */}
+      {fieldPositions.date?.enabled !== false && (
+        <div
+          className="absolute z-10 flex items-center"
+          style={{
+            left: `${fieldPositions.date.xMm}mm`,
+            top: `${fieldPositions.date.yMm}mm`,
+            fontSize: `${fieldPositions.date.fontSizePt || 10}pt`,
+            fontWeight: fieldPositions.date.fontWeight || "bold",
+          }}
+        >
+          {fieldPositions.date.isBoxed ? (
+            <div
+              className="flex items-center"
+              style={{ gap: `${fieldPositions.date.boxGapMm ?? 1.5}mm` }}
+            >
+              {dateInfo.characters.map((char, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-center font-bold font-mono"
+                  style={{
+                    width: `${fieldPositions.date.boxWidthMm ?? 5}mm`,
+                    height: "5.5mm",
+                    lineHeight: "1",
+                  }}
+                >
+                  {char}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <span className="tracking-widest font-mono font-bold">
+              {dateInfo.formattedString}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* 3. PAYEE NAME */}
+      {fieldPositions.payee?.enabled !== false && (
+        <div
+          className="absolute z-10 whitespace-nowrap overflow-hidden text-ellipsis font-bold"
+          style={{
+            left: `${fieldPositions.payee.xMm}mm`,
+            top: `${fieldPositions.payee.yMm}mm`,
+            maxWidth: `${fieldPositions.payee.maxWidthMm ?? 155}mm`,
+            fontSize: `${fieldPositions.payee.fontSizePt || 11}pt`,
+            fontWeight: fieldPositions.payee.fontWeight || "bold",
+          }}
+        >
+          <span>{fieldPositions.payee.prefix ?? template.wordsPrefix ?? "***"}</span>
+          <span className="mx-1 uppercase">{check.payeeName}</span>
+          <span>{fieldPositions.payee.suffix ?? template.wordsSuffix ?? "***"}</span>
+        </div>
+      )}
+
+      {/* 4. "OR BEARER" STRIKE-THROUGH LINE */}
+      {(check.isBearerStruck ?? template.strikeBearer) &&
+        fieldPositions.bearerStrike?.enabled !== false && (
+          <div
+            className="absolute z-10 pointer-events-none"
+            style={{
+              left: `${fieldPositions.bearerStrike.xMm}mm`,
+              top: `${fieldPositions.bearerStrike.yMm}mm`,
+              width: `${fieldPositions.bearerStrike.widthMm ?? 22}mm`,
+              height: "1.5px",
+              backgroundColor: "#0f172a",
+            }}
+          />
+        )}
+
+      {/* 5. AMOUNT IN WORDS - LINE 1 */}
+      {fieldPositions.amountWordsLine1?.enabled !== false && (
+        <div
+          className="absolute z-10 whitespace-nowrap font-bold"
+          style={{
+            left: `${fieldPositions.amountWordsLine1.xMm}mm`,
+            top: `${fieldPositions.amountWordsLine1.yMm}mm`,
+            maxWidth: `${fieldPositions.amountWordsLine1.maxWidthMm ?? 155}mm`,
+            fontSize: `${fieldPositions.amountWordsLine1.fontSizePt || 10}pt`,
+            fontWeight: fieldPositions.amountWordsLine1.fontWeight || "bold",
+          }}
+        >
+          <span>{fieldPositions.amountWordsLine1.prefix ?? template.wordsPrefix ?? "***"}</span>
+          <span className="mx-1">{wordsLine1}</span>
+          {!wordsLine2 && (
+            <span>{fieldPositions.amountWordsLine1.suffix ?? template.wordsSuffix ?? "ONLY ***"}</span>
+          )}
+        </div>
+      )}
+
+      {/* 6. AMOUNT IN WORDS - LINE 2 */}
+      {fieldPositions.amountWordsLine2?.enabled !== false && wordsLine2 && (
+        <div
+          className="absolute z-10 whitespace-nowrap font-bold"
+          style={{
+            left: `${fieldPositions.amountWordsLine2.xMm}mm`,
+            top: `${fieldPositions.amountWordsLine2.yMm}mm`,
+            maxWidth: `${fieldPositions.amountWordsLine2.maxWidthMm ?? 120}mm`,
+            fontSize: `${fieldPositions.amountWordsLine2.fontSizePt || 10}pt`,
+            fontWeight: fieldPositions.amountWordsLine2.fontWeight || "bold",
+          }}
+        >
+          <span>{fieldPositions.amountWordsLine2.prefix ?? ""}</span>
+          <span className="mx-1">{wordsLine2}</span>
+          <span>{fieldPositions.amountWordsLine2.suffix ?? template.wordsSuffix ?? "ONLY ***"}</span>
+        </div>
+      )}
+
+      {/* 7. AMOUNT IN NUMBERS (BOXED / PREFIXED) */}
+      {fieldPositions.amountNumbers?.enabled !== false && (
+        <div
+          className="absolute z-10 flex items-center font-bold tracking-wider"
+          style={{
+            left: `${fieldPositions.amountNumbers.xMm}mm`,
+            top: `${fieldPositions.amountNumbers.yMm}mm`,
+            fontSize: `${fieldPositions.amountNumbers.fontSizePt || 12}pt`,
+            fontWeight: fieldPositions.amountNumbers.fontWeight || "bold",
+          }}
+        >
+          <span className="font-mono">
+            {fieldPositions.amountNumbers.prefix ?? template.amountPrefix ?? "**ETB "}
+          </span>
+          <span className="font-mono">{formattedNumber}</span>
+          <span className="font-mono">
+            {fieldPositions.amountNumbers.suffix ?? template.amountSuffix ?? "**"}
+          </span>
+        </div>
+      )}
+
+      {/* 8. SIGNATORIES AREA */}
+      {fieldPositions.signatories?.enabled !== false && (
+        <div
+          className="absolute z-10 text-center font-medium"
+          style={{
+            left: `${fieldPositions.signatories.xMm}mm`,
+            top: `${fieldPositions.signatories.yMm}mm`,
+            maxWidth: `${fieldPositions.signatories.maxWidthMm ?? 60}mm`,
+            fontSize: `${fieldPositions.signatories.fontSizePt || 8}pt`,
+          }}
+        >
+          {check.signatories && (
+            <span className="block font-bold text-[8pt] leading-tight">
+              {check.signatories}
+            </span>
+          )}
+          {template.printSignatoryLabels && (
+            <span className="block text-[7pt] text-slate-500 uppercase tracking-wider mt-0.5">
+              Authorized Signatory
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* 9. VOUCHER REFERENCE / MEMO (Bottom Left) */}
+      {template.printVoucherRef &&
+        fieldPositions.voucherRef?.enabled !== false &&
+        (check.voucherRef || check.memo) && (
+          <div
+            className="absolute z-10 text-[7.5pt] font-mono text-slate-600 truncate"
+            style={{
+              left: `${fieldPositions.voucherRef.xMm}mm`,
+              top: `${fieldPositions.voucherRef.yMm}mm`,
+              maxWidth: `${fieldPositions.voucherRef.maxWidthMm ?? 80}mm`,
+            }}
+          >
+            {check.voucherRef && <span className="font-bold mr-2">Ref: {check.voucherRef}</span>}
+            {check.memo && <span className="italic">({check.memo})</span>}
+          </div>
+        )}
+
+      {/* 10. CHECK NUMBER (Optional override or top-corner printing) */}
+      {template.printCheckNumber &&
+        fieldPositions.checkNumber &&
+        fieldPositions.checkNumber.enabled !== false && (
+          <div
+            className="absolute z-10 font-mono font-bold"
+            style={{
+              left: `${fieldPositions.checkNumber.xMm}mm`,
+              top: `${fieldPositions.checkNumber.yMm}mm`,
+              fontSize: `${fieldPositions.checkNumber.fontSizePt || 10}pt`,
+            }}
+          >
+            № {check.checkNumber}
+          </div>
+        )}
+    </div>
+  );
+};

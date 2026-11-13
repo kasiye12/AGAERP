@@ -17,6 +17,7 @@ import {
   Landmark,
   FileText,
   User,
+  Printer,
 } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
@@ -383,11 +384,23 @@ export default async function PaymentVoucherReportPage({
                           {v.paymentMethod.replace("_", " ")}
                         </span>
                       </div>
-                      <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
+                      <div className="flex justify-between items-center border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">Check / Transfer Ref No:</span>
-                        <span className="font-mono font-bold text-slate-800">
-                          {v.checkOrReferenceNo || "Pending / Issuance Advice"}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-slate-800">
+                            {v.checkOrReferenceNo || "Pending / Issuance Advice"}
+                          </span>
+                          {v.paymentMethod === "CHECK" && (
+                            <Link
+                              href="/finance/checks"
+                              className="no-print inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 hover:bg-blue-200 border border-blue-300"
+                              title="Issue or print check in Check Management"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>Print Bank Check</span>
+                            </Link>
+                          )}
+                        </div>
                       </div>
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">Source Document Trace:</span>

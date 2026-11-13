@@ -29,9 +29,18 @@ export default function GlobalErrorBoundary({
     }
   }, [error]);
 
-  const handleReload = () => {
+  const handleReload = async () => {
     if (typeof window !== "undefined") {
-      window.location.reload();
+      try {
+        sessionStorage.clear();
+        if ("caches" in window) {
+          const cacheKeys = await caches.keys();
+          await Promise.all(cacheKeys.map((key) => caches.delete(key)));
+        }
+      } catch (e) {
+        console.warn("Failed to clear caches on reload:", e);
+      }
+      window.location.href = window.location.pathname + window.location.search;
     } else {
       reset();
     }

@@ -2860,6 +2860,7 @@ model PaymentVoucher {
   equipmentPaymentCertificates EquipmentPaymentCertificate[]
   subcontractorCertificates    PaymentCertificate[]
   finalAccounts                SubcontractorFinalAccount[]
+  checks                       BankCheck[]
 
   @@index([projectId])
   @@index([supplierId])
@@ -4468,6 +4469,9 @@ model BankAccount {
   project               Project?  @relation(fields: [projectId], references: [id])
 
   reconciliations       BankReconciliation[]
+  defaultTemplateId     String?
+  defaultTemplate       CheckPrintTemplate? @relation(fields: [defaultTemplateId], references: [id])
+  checks                BankCheck[]
 
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
@@ -5733,6 +5737,193 @@ model DailyManpowerReport {
   @@unique([projectId, reportDate, shiftType])
   @@index([projectId])
   @@index([reportDate])
+}
+
+// ============================================================================
+// PHASE 175: DYNAMIC BANK CHECK PRINTING & REPRINT SECURITY CONTROL SYSTEM
+// ============================================================================
+
+model CheckPrintTemplate {
+  id                    String      @id @default(uuid())
+  code                  String      @unique // e.g. "TPL-CBE-STD-01"
+  name                  String      // e.g. "Commercial Bank of Ethiopia (CBE) - Standard Cheque"
+  bankName              String      // e.g. "Commercial Bank of Ethiopia"
+  description           String?
+  isDefault             Boolean     @default(false)
+  status                String      @default("ACTIVE") // ACTIVE, INACTIVE, DRAFT
+
+  // Paper & Feed Dimensions (in millimeters)
+  checkWidthMm          Float       @default(200.0) // Physical check leaf width
+  checkHeightMm         Float       @default(85.0)  // Physical check leaf height
+  orientation           String      @default("LANDSCAPE") // LANDSCAPE, PORTRAIT
+  feedDirection         String      @default("RIGHT_FIRST") // RIGHT_FIRST, LEFT_FIRST, CENTER_SLOT
+  fontFamily            String      @default("Courier Prime, Courier, monospace")
+  
+  // Currency & Text Options
+  currency              String      @default("ETB")
+  currencyWords         String      @default("Birr")
+  fractionWords         String      @default("Cents")
+  amountPrefix          String      @default("**ETB ")
+  amountSuffix          String      @default("**")
+  wordsPrefix           String      @default("***")
+  wordsSuffix           String      @default("ONLY ***")
+  
+  // Security & Legal Markings
+  accountPayeeCross     Boolean     @default(true)
+  accountPayeeText      String      @default("A/C PAYEE ONLY")
+  strikeBearer          Boolean     @default(true)
+  printCheckNumber      Boolean     @default(false) // Whether printer prints the check number or stock has it pre-printed
+  printVoucherRef       Boolean     @default(true)
+  printSignatoryLabels  Boolean     @default(true)
+
+  // Millimeter Field Coordinates & Layout (JSON)
+  // Stores xMm, yMm, widthMm, fontSize, fontWeight, format, isBoxed, etc. for all check fields
+  fieldPositions        Json
+
+  // Preview Artwork Mockup (optional custom check leaf background for visual alignment)
+  previewBgImageUrl     String?
+
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  bankAccounts          BankAccount[]
+  checks                BankCheck[]
+
+  @@index([bankName])
+  @@index([status])
+}
+
+model BankCheck {
+  id                    String              @id @default(uuid())
+  checkNumber           String              // Pre-printed check leaf number e.g. "00482910"
+  
+  bankAccountId         String
+  bankAccount           BankAccount         @relation(fields: [bankAccountId], references: [id])
+  
+  templateId            String?
+  template              CheckPrintTemplate? @relation(fields: [templateId], references: [id])
+  
+  paymentVoucherId      String?
+  paymentVoucher        PaymentVoucher?     @relation(fields: [paymentVoucherId], references: [id])
+  
+  voucherNo             String?             // Reference e.g. "PV-2026-0042"
+  payeeName             String
+  payeeNameAmharic      String?
+  amount                Decimal             @db.Decimal(15, 2)
+  currency              String              @default("ETB")
+  
+  checkDate             DateTime
+  checkDateEth          String?             // e.g. "12/04/2016 ዓ.ም"
+  memo                  String?             // e.g. "Payment for Reinforcement Steel Rebar"
+  
+  isAccountPayee        Boolean             @default(true)
+  isBearerStruck        Boolean             @default(true)
+  signatories           String?             // e.g. "Ato Solomon Tadesse / W/ro Rahel Getachew"
+
+  // Status & One-Time Print Security Enforcements
+  status                String              @default("ISSUED") // ISSUED, PRINTED, REPRINT_REQUESTED, REPRINT_AUTHORIZED, SPOILED, VOIDED, CLEARED, CANCELLED
+  printCount            Int                 @default(0)
+  firstPrintedAt        DateTime?
+  firstPrintedBy        String?             // User ID
+  firstPrintedByName    String?
+  lastPrintedAt         DateTime?
+  lastPrintedBy         String?
+  lastPrintedByName     String?
+
+  isLockedForReprint    Boolean             @default(false)
+
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  printLogs             CheckPrintLog[]
+  reprintRequests       CheckReprintRequest[]
+
+  @@unique([bankAccountId, checkNumber])
+  @@index([checkNumber])
+  @@index([status])
+  @@index([paymentVoucherId])
+  @@index([bankAccountId])
+}
+
+model CheckReprintRequest {
+  id                    String          @id @default(uuid())
+  checkId               String
+  check                 BankCheck       @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  
+  requestedBy           String          // User ID
+  requestedByName       String
+  requestedByEmail      String?
+  requestedAt           DateTime        @default(now())
+  
+  reasonCategory        String          @default("PRINTER_JAM") // PRINTER_JAM, INK_SMUDGE, PAPER_TEAR, ALIGNMENT_ERROR, SPOILED_LEAF, LOST_IN_TRANSIT, OTHER
+  reason                String          @db.Text
+  spoiledCheckLeafNo    String?         // Physical leaf serial number that was spoiled/damaged
+  
+  status                String          @default("PENDING") // PENDING, APPROVED, REJECTED, EXPIRED, CONSUMED
+  
+  reviewedBy            String?         // Admin User ID
+  reviewedByName        String?
+  reviewedAt            DateTime?
+  adminNotes            String?         @db.Text
+  
+  // Single-Use Security Authorization Token
+  authToken             String?         @unique
+  tokenExpiresAt        DateTime?
+  isTokenUsed           Boolean         @default(false)
+  tokenUsedAt           DateTime?
+
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  printLogs             CheckPrintLog[]
+
+  @@index([checkId])
+  @@index([status])
+  @@index([authToken])
+}
+
+model CheckPrintLog {
+  id                    String                @id @default(uuid())
+  checkId               String
+  check                 BankCheck             @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  
+  checkNumber           String
+  voucherRef            String?
+  payeeName             String
+  amount                Decimal               @db.Decimal(15, 2)
+  currency              String                @default("ETB")
+  
+  printType             String                @default("ORIGINAL") // ORIGINAL, AUTHORIZED_REPRINT, TEST_ALIGNMENT, BLOCKED_ATTEMPT
+  attemptNumber         Int                   @default(1)
+  
+  printedBy             String                // User ID
+  printedByName         String
+  printedByEmail        String?
+  printedAt             DateTime              @default(now())
+  
+  reprintRequestId      String?
+  reprintRequest        CheckReprintRequest?  @relation(fields: [reprintRequestId], references: [id])
+  
+  approvedBy            String?               // Admin who authorized reprint
+  reprintReason         String?               @db.Text
+  watermarkText         String?               // Watermark applied if reprint
+  
+  templateId            String?
+  templateName          String?
+  
+  clientIp              String?
+  userAgent             String?
+  
+  status                String                @default("SUCCESS") // SUCCESS, FAILED, UNAUTHORIZED_BLOCKED
+  notes                 String?               @db.Text
+
+  createdAt             DateTime              @default(now())
+
+  @@index([checkId])
+  @@index([checkNumber])
+  @@index([printedBy])
+  @@index([printedAt])
+  @@index([status])
 }
 
 

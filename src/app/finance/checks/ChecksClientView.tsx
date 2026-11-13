@@ -1,0 +1,854 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  Printer,
+  Sliders,
+  ShieldAlert,
+  ShieldCheck,
+  Lock,
+  Unlock,
+  AlertTriangle,
+  History,
+  FileCheck,
+  Plus,
+  Search,
+  Filter,
+  CheckCircle2,
+  Clock,
+  Ban,
+  Building,
+  DollarSign,
+  Copy,
+  ExternalLink,
+  ChevronRight,
+  Layers,
+  FileText,
+  AlertOctagon,
+  Trash2,
+  KeyRound,
+} from "lucide-react";
+import {
+  RequestCheckReprintModal,
+  ReviewReprintRequestModal,
+  CheckAuditTrailModal,
+  IssueBankCheckModal,
+} from "@/components/common/CheckSecurityModals";
+import { CheckTemplateEditorModal } from "@/components/common/CheckTemplateEditorModal";
+import {
+  duplicateCheckTemplate,
+  deleteCheckTemplate,
+  setDefaultCheckTemplate,
+  voidBankCheck,
+  markCheckCleared,
+} from "./actions";
+
+interface ChecksClientViewProps {
+  initialChecks: any[];
+  initialTemplates: any[];
+  initialReprintRequests: any[];
+  initialAuditLogs: any[];
+  initialStats: any;
+  bankAccounts: any[];
+  paymentVouchers: any[];
+  currentUser: {
+    username: string;
+    role: string;
+    isAdmin: boolean;
+  };
+}
+
+export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
+  initialChecks,
+  initialTemplates,
+  initialReprintRequests,
+  initialAuditLogs,
+  initialStats,
+  bankAccounts,
+  paymentVouchers,
+  currentUser,
+}) => {
+  const [activeTab, setActiveTab] = useState<"register" | "templates" | "reprints" | "audit">("register");
+
+  // Data states
+  const [checks, setChecks] = useState(initialChecks);
+  const [templates, setTemplates] = useState(initialTemplates);
+  const [reprintRequests, setReprintRequests] = useState(initialReprintRequests);
+  const [auditLogs, setAuditLogs] = useState(initialAuditLogs);
+  const [stats, setStats] = useState(initialStats);
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [bankFilter, setBankFilter] = useState("ALL");
+
+  // Modals state
+  const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
+
+  const [selectedCheckForReprint, setSelectedCheckForReprint] = useState<any | null>(null);
+  const [selectedRequestForReview, setSelectedRequestForReview] = useState<any | null>(null);
+  const [selectedCheckForAudit, setSelectedCheckForAudit] = useState<any | null>(null);
+
+  // Refresh page data
+  const refreshData = () => {
+    window.location.reload();
+  };
+
+  // Filter checks
+  const filteredChecks = checks.filter((c) => {
+    const matchesSearch =
+      !searchQuery ||
+      c.checkNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.payeeName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.memo?.toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesStatus = statusFilter === "ALL" || c.status === statusFilter;
+    const matchesBank = bankFilter === "ALL" || c.bankAccountId === bankFilter;
+
+    return matchesSearch && matchesStatus && matchesBank;
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner & Title */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900 shadow-xs">
+              <Printer className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                Bank Check Printing & Security Management
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                የባንክ ቼክ ህትመት፣ የቴምፕሌት ማስተካከያ እና የደህንነት ቁጥጥር ሥርዓት
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => {
+              setEditingTemplate(null);
+              setIsTemplateModalOpen(true);
+            }}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5 transition-all"
+          >
+            <Sliders className="w-4 h-4 text-blue-500" />
+            <span>New Template</span>
+          </button>
+
+          <button
+            onClick={() => setIsIssueModalOpen(true)}
+            className="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider text-white bg-blue-600 hover:bg-blue-700 active:scale-95 transition-all shadow-md flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Issue Bank Check</span>
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Stats Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
+        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Total Issued Checks
+          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-xl font-black text-slate-900 dark:text-white font-mono">
+              {stats.totalChecks}
+            </span>
+            <FileCheck className="w-5 h-5 text-blue-500 opacity-60" />
+          </div>
+        </div>
+
+        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Printed & Locked
+          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+              {stats.printedChecks}
+            </span>
+            <Lock className="w-5 h-5 text-emerald-500 opacity-60" />
+          </div>
+        </div>
+
+        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Pending Reprints
+          </span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xl font-black text-amber-600 dark:text-amber-400 font-mono">
+                {stats.pendingReprintRequests}
+              </span>
+              {stats.pendingReprintRequests > 0 && (
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+              )}
+            </div>
+            <ShieldAlert className="w-5 h-5 text-amber-500 opacity-60" />
+          </div>
+        </div>
+
+        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Authorized Reprints
+          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-xl font-black text-indigo-600 dark:text-indigo-400 font-mono">
+              {stats.approvedReprints}
+            </span>
+            <ShieldCheck className="w-5 h-5 text-indigo-500 opacity-60" />
+          </div>
+        </div>
+
+        <div className="p-4 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs col-span-2 sm:col-span-1">
+          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
+            Active Templates
+          </span>
+          <div className="flex items-center justify-between">
+            <span className="text-xl font-black text-slate-900 dark:text-white font-mono">
+              {stats.activeTemplates}
+            </span>
+            <Sliders className="w-5 h-5 text-purple-500 opacity-60" />
+          </div>
+        </div>
+      </div>
+
+      {/* Tab Navigation */}
+      <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setActiveTab("register")}
+            className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+              activeTab === "register"
+                ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <Printer className="w-4 h-4" />
+            <span>Check Register ({checks.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("templates")}
+            className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+              activeTab === "templates"
+                ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <Sliders className="w-4 h-4" />
+            <span>Bank Print Templates ({templates.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("reprints")}
+            className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+              activeTab === "reprints"
+                ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <ShieldAlert className="w-4 h-4" />
+            <span>Reprint Authorizations</span>
+            {stats.pendingReprintRequests > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
+                {stats.pendingReprintRequests}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab("audit")}
+            className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-2 ${
+              activeTab === "audit"
+                ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <History className="w-4 h-4" />
+            <span>Security Audit Trail</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* TAB 1: CHECK REGISTER */}
+      {/* ========================================================================= */}
+      {activeTab === "register" && (
+        <div className="space-y-4">
+          {/* Filters Bar */}
+          <div className="bg-white dark:bg-slate-800/90 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="relative w-full sm:w-80">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search check #, payee, or memo..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 text-xs border rounded-xl bg-slate-50 dark:bg-slate-900 dark:border-slate-700"
+              />
+            </div>
+
+            <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-2 text-xs border rounded-xl bg-white dark:bg-slate-900 dark:border-slate-700 font-medium"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="ISSUED">ISSUED (Ready to Print)</option>
+                <option value="PRINTED">PRINTED (Locked)</option>
+                <option value="REPRINT_REQUESTED">REPRINT REQUESTED</option>
+                <option value="REPRINT_AUTHORIZED">REPRINT AUTHORIZED</option>
+                <option value="CLEARED">CLEARED (Bank)</option>
+                <option value="VOIDED">VOIDED</option>
+              </select>
+
+              <select
+                value={bankFilter}
+                onChange={(e) => setBankFilter(e.target.value)}
+                className="px-3 py-2 text-xs border rounded-xl bg-white dark:bg-slate-900 dark:border-slate-700 font-medium"
+              >
+                <option value="ALL">All Bank Accounts</option>
+                {bankAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.bankName} ({acc.accountNumber})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Checks Table */}
+          <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4">Check Leaf №</th>
+                    <th className="py-3 px-4">Bank Account</th>
+                    <th className="py-3 px-4">Date</th>
+                    <th className="py-3 px-4">Payee Name</th>
+                    <th className="py-3 px-4 text-right">Amount (ETB)</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-center">Prints</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredChecks.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-10 text-center text-slate-400">
+                        No bank checks found matching your criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredChecks.map((check) => {
+                      const isPrinted = check.status === "PRINTED";
+                      const isReprintRequested = check.status === "REPRINT_REQUESTED";
+                      const isReprintAuthorized = check.status === "REPRINT_AUTHORIZED";
+                      const isCleared = check.status === "CLEARED";
+                      const isVoid = check.status === "VOIDED";
+                      const isFirstPrintReady = check.status === "ISSUED" && check.printCount === 0;
+
+                      return (
+                        <tr
+                          key={check.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+                        >
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 dark:text-white">
+                              <span>№ {check.checkNumber}</span>
+                            </div>
+                            {check.paymentVoucher && (
+                              <span className="text-[10px] text-slate-400 font-mono block">
+                                PV: {check.paymentVoucher.voucherNo}
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4">
+                            <span className="font-bold block text-slate-800 dark:text-slate-200">
+                              {check.bankAccount?.bankName}
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-mono block">
+                              Acc: {check.bankAccount?.accountNumber}
+                            </span>
+                          </td>
+
+                          <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">
+                            {new Date(check.checkDate).toLocaleDateString("en-GB")}
+                          </td>
+
+                          <td className="py-3 px-4">
+                            <span className="font-bold text-slate-900 dark:text-white block uppercase max-w-xs truncate">
+                              {check.payeeName}
+                            </span>
+                            {check.memo && (
+                              <span className="text-[10px] text-slate-400 block truncate max-w-xs">
+                                {check.memo}
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4 text-right font-mono font-bold text-blue-600 dark:text-blue-400">
+                            {Number(check.amount).toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                            })}
+                          </td>
+
+                          <td className="py-3 px-4 text-center">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                isFirstPrintReady
+                                  ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                                  : isPrinted
+                                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                                  : isReprintRequested
+                                  ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                                  : isReprintAuthorized
+                                  ? "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800"
+                                  : isCleared
+                                  ? "bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+                                  : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                              }`}
+                            >
+                              {isPrinted && <Lock className="w-3 h-3" />}
+                              {isReprintRequested && <AlertTriangle className="w-3 h-3" />}
+                              {isReprintAuthorized && <KeyRound className="w-3 h-3" />}
+                              {check.status}
+                            </span>
+                          </td>
+
+                          <td className="py-3 px-4 text-center font-mono">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                check.printCount > 1
+                                  ? "bg-amber-100 dark:bg-amber-950 text-amber-700"
+                                  : check.printCount === 1
+                                  ? "bg-slate-100 dark:bg-slate-800 text-slate-700"
+                                  : "bg-blue-50 text-blue-600"
+                              }`}
+                            >
+                              {check.printCount}x
+                            </span>
+                          </td>
+
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {/* PRIMARY PRINT / REPRINT BUTTON */}
+                              {isFirstPrintReady ? (
+                                <Link
+                                  href={`/finance/checks/print/${check.id}`}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs flex items-center gap-1"
+                                >
+                                  <Printer className="w-3.5 h-3.5" />
+                                  <span>Print</span>
+                                </Link>
+                              ) : isReprintAuthorized ? (
+                                <Link
+                                  href={`/finance/checks/print/${check.id}`}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 shadow-xs flex items-center gap-1"
+                                >
+                                  <Printer className="w-3.5 h-3.5" />
+                                  <span>Print Reprint</span>
+                                </Link>
+                              ) : isPrinted ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedCheckForReprint(check)}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1"
+                                  title="Locked: Request Reprint Authorization"
+                                >
+                                  <Lock className="w-3.5 h-3.5 text-amber-600" />
+                                  <span>Reprint Req</span>
+                                </button>
+                              ) : null}
+
+                              {/* AUDIT TRAIL BUTTON */}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedCheckForAudit(check)}
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                title="View Security Audit Trail"
+                              >
+                                <History className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 2: BANK PRINT TEMPLATES */}
+      {/* ========================================================================= */}
+      {activeTab === "templates" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                Bank Check Print Layout Templates
+              </h3>
+              <p className="text-xs text-slate-500">
+                Millimeter-accurate check layouts configured for Ethiopian commercial banks.
+              </p>
+            </div>
+
+            <button
+              onClick={() => {
+                setEditingTemplate(null);
+                setIsTemplateModalOpen(true);
+              }}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 flex items-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Custom Template</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {templates.map((tpl) => (
+              <div
+                key={tpl.id}
+                className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-xs flex flex-col justify-between hover:border-blue-400 dark:hover:border-blue-600 transition-all group"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div>
+                      <span className="text-[10px] font-mono font-bold uppercase text-blue-600 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-400 px-2 py-0.5 rounded">
+                        {tpl.code}
+                      </span>
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white mt-1">
+                        {tpl.name}
+                      </h4>
+                    </div>
+                    {tpl.isDefault && (
+                      <span className="text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 px-2 py-0.5 rounded-full shrink-0">
+                        Default
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-500 line-clamp-2 mb-3">
+                    {tpl.description || `Configured layout for ${tpl.bankName} check stock.`}
+                  </p>
+
+                  <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800 text-[11px] space-y-1 font-mono">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Dimensions:</span>
+                      <span className="font-bold text-slate-700 dark:text-slate-300">
+                        {tpl.checkWidthMm}mm × {tpl.checkHeightMm}mm
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Orientation:</span>
+                      <span className="font-bold text-slate-700 dark:text-slate-300">
+                        {tpl.orientation} ({tpl.feedDirection})
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">A/C Payee Cross:</span>
+                      <span className="font-bold text-emerald-600">
+                        {tpl.accountPayeeCross ? "Enabled" : "Disabled"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTemplate(tpl);
+                      setIsTemplateModalOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center gap-1"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Calibrate & Edit</span>
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await duplicateCheckTemplate(tpl.id);
+                        refreshData();
+                      }}
+                      className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100"
+                      title="Duplicate Template"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+
+                    {!tpl.isDefault && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await setDefaultCheckTemplate(tpl.id);
+                          refreshData();
+                        }}
+                        className="px-2 py-1 text-[11px] font-bold text-slate-500 hover:text-emerald-600 rounded-lg hover:bg-slate-100"
+                        title="Set as Default for Bank"
+                      >
+                        Set Default
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 3: REPRINT AUTHORIZATION QUEUE */}
+      {/* ========================================================================= */}
+      {activeTab === "reprints" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                Check Reprint Requests & Approvals
+              </h3>
+              <p className="text-xs text-slate-500">
+                Authorized administrators review justifications and grant single-use reprint tokens.
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4">Check №</th>
+                    <th className="py-3 px-4">Payee & Amount</th>
+                    <th className="py-3 px-4">Requested By</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Spoiled Leaf</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4">Auth Token</th>
+                    <th className="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {reprintRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-10 text-center text-slate-400">
+                        No reprint requests recorded.
+                      </td>
+                    </tr>
+                  ) : (
+                    reprintRequests.map((req) => (
+                      <tr key={req.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3 px-4 font-mono font-bold">
+                          № {req.check?.checkNumber}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="font-bold text-slate-900 dark:text-white block uppercase">
+                            {req.check?.payeeName}
+                          </span>
+                          <span className="font-mono text-blue-600 block text-[11px]">
+                            ETB {Number(req.check?.amount || 0).toLocaleString()}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="font-bold">{req.requestedBy}</span>
+                          <span className="text-[10px] text-slate-400 block">
+                            {new Date(req.requestedAt).toLocaleDateString("en-GB")}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">
+                            {req.reasonCategory}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-rose-600 font-bold">
+                          {req.spoiledCheckLeafNo || "N/A"}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                              req.status === "PENDING"
+                                ? "bg-amber-100 text-amber-700 border border-amber-300"
+                                : req.status === "APPROVED"
+                                ? "bg-purple-100 text-purple-700 border border-purple-300"
+                                : req.status === "CONSUMED"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-rose-100 text-rose-700"
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold text-blue-600">
+                          {req.authToken || "—"}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          {req.status === "PENDING" && currentUser.isAdmin ? (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedRequestForReview(req)}
+                              className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold"
+                            >
+                              Review & Decide
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic">
+                              {req.status}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 4: SECURITY AUDIT LOG */}
+      {/* ========================================================================= */}
+      {activeTab === "audit" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                Immutable Check Printing Audit Trail
+              </h3>
+              <p className="text-xs text-slate-500">
+                Non-editable record of all check creations, prints, reprint requests, authorizations, and blocked attempts.
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-4">Timestamp</th>
+                    <th className="py-3 px-4">Event Type</th>
+                    <th className="py-3 px-4">Check №</th>
+                    <th className="py-3 px-4">User</th>
+                    <th className="py-3 px-4">Attempt #</th>
+                    <th className="py-3 px-4">Audit Details & Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {auditLogs.map((log) => {
+                    const isBlocked = log.printType === "BLOCKED_ATTEMPT";
+                    const isReprint = log.printType === "AUTHORIZED_REPRINT";
+
+                    return (
+                      <tr
+                        key={log.id}
+                        className={`hover:bg-slate-50/80 transition-colors ${
+                          isBlocked ? "bg-rose-50/40" : ""
+                        }`}
+                      >
+                        <td className="py-3 px-4 font-mono text-slate-500">
+                          {new Date(log.printedAt).toLocaleString("en-GB")}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase tracking-wider ${
+                              isBlocked
+                                ? "bg-rose-600 text-white"
+                                : isReprint
+                                ? "bg-amber-600 text-white"
+                                : "bg-slate-100 text-slate-800"
+                            }`}
+                          >
+                            {log.printType}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold">
+                          № {log.check?.checkNumber || "—"}
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold">{log.printedBy}</td>
+                        <td className="py-3 px-4 font-mono">{log.printCount}x</td>
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                          {log.notes}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* POPUP MODALS */}
+      {/* ========================================================================= */}
+
+      {/* 1. Issue Check Modal */}
+      <IssueBankCheckModal
+        isOpen={isIssueModalOpen}
+        onClose={() => setIsIssueModalOpen(false)}
+        bankAccounts={bankAccounts}
+        templates={templates}
+        paymentVouchers={paymentVouchers}
+        onIssued={refreshData}
+      />
+
+      {/* 2. Check Template Editor Modal */}
+      <CheckTemplateEditorModal
+        isOpen={isTemplateModalOpen}
+        onClose={() => {
+          setIsTemplateModalOpen(false);
+          setEditingTemplate(null);
+        }}
+        template={editingTemplate}
+        onSaved={refreshData}
+      />
+
+      {/* 3. Request Check Reprint Modal */}
+      <RequestCheckReprintModal
+        isOpen={Boolean(selectedCheckForReprint)}
+        onClose={() => setSelectedCheckForReprint(null)}
+        check={selectedCheckForReprint}
+        onSubmitted={refreshData}
+      />
+
+      {/* 4. Review Reprint Request Modal */}
+      <ReviewReprintRequestModal
+        isOpen={Boolean(selectedRequestForReview)}
+        onClose={() => setSelectedRequestForReview(null)}
+        request={selectedRequestForReview}
+        onReviewed={refreshData}
+      />
+
+      {/* 5. Check Audit Trail Modal */}
+      <CheckAuditTrailModal
+        isOpen={Boolean(selectedCheckForAudit)}
+        onClose={() => setSelectedCheckForAudit(null)}
+        check={selectedCheckForAudit}
+      />
+    </div>
+  );
+};
