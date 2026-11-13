@@ -13,6 +13,7 @@ import {
   Package,
   DollarSign,
   Users,
+  UserCheck,
   ShieldCheck,
   Building2,
   HardHat,
@@ -134,6 +135,8 @@ const ROUTE_DIRECTORY: Record<
   "hse/toolbox": { label: "Toolbox Talks & Audits", amharic: "የደህንነት ውይይቶች" },
 
   // System & Admin
+  "settings/profile": { label: "My Profile & Personal Account", amharic: "የግል መለያና መረጃ", parentHref: "/settings", parentLabel: "Settings", icon: UserCheck },
+  "profile": { label: "My Profile & Personal Account", amharic: "የግል መለያና መረጃ", icon: UserCheck },
   "settings/users": { label: "User Accounts Management", amharic: "የተጠቃሚዎች መለያ", icon: Settings },
   "settings/roles": { label: "Roles & Access Control", amharic: "ሚናዎችና ፈቃዶች" },
   "settings/taxes": { label: "Tax Rates & Policies", amharic: "የግብር ተመኖች" },

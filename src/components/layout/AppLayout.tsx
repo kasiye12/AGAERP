@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
@@ -11,6 +11,8 @@ import {
   Package,
   FileText,
   Users,
+  User,
+  LogOut,
   Settings,
   Menu,
   X,
@@ -414,9 +416,33 @@ function SidebarThemeToggle() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarFilter, setSidebarFilter] = useState('');
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const { data: session } = useSession();
   const companySettings = useCompanySettings();
+
+  const isSystemAdmin = useMemo(() => {
+    const roleCode = (session?.user as any)?.roleCode;
+    const roleName = ((session?.user as any)?.role || "").toLowerCase();
+    return roleCode === "ROLE_SYS_ADMIN" || roleName.includes("admin");
+  }, [session?.user]);
+
+  // Close user profile dropdown on click outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Close user dropdown on route change
+  useEffect(() => {
+    setIsUserMenuOpen(false);
+  }, [pathname]);
 
   const userPermittedModules = useMemo(
     () => getUserPermittedModules(session?.user),
@@ -476,16 +502,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        {/* User Persona Profile Card in Sidebar (Matching Screenshot) */}
+        {/* User Persona Profile Card in Sidebar (Links directly to Personal Account) */}
         {session?.user && (
-          <div className="mx-3 mt-3 mb-1 p-2.5 rounded-xl bg-[#172033] border border-slate-800/80 shadow-xs">
+          <Link
+            href="/settings/profile"
+            className="mx-3 mt-3 mb-1 p-2.5 rounded-xl bg-[#172033] hover:bg-[#1e2a42] border border-slate-800/80 hover:border-slate-700 shadow-xs transition-colors block group cursor-pointer"
+            title="Open My Personal Profile & Account Settings"
+          >
             <div className="flex items-center gap-2.5">
               <div className="h-8 w-8 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-bold shrink-0">
                 <ShieldCheck className="w-4 h-4 text-amber-400" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-white truncate leading-tight">
-                  {session.user.name || "Administrator"}
+                <p className="text-xs font-bold text-white group-hover:text-blue-300 truncate leading-tight flex items-center justify-between">
+                  <span>{session.user.name || "Administrator"}</span>
+                  <ChevronRight className="w-3 h-3 text-slate-500 group-hover:text-white shrink-0" />
                 </p>
                 <div className="flex items-center gap-1 mt-0.5">
                   <span className="text-[10px] font-semibold text-amber-400 truncate">
@@ -495,7 +526,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
             </div>
-          </div>
+          </Link>
         )}
 
         {/* User-Friendly Quick Filter Input */}
@@ -586,30 +617,95 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <ThemeToggle />
                   <div className="h-5 w-px bg-slate-200 dark:border-slate-800" />
 
-                  <Link
-                    href="/settings/users"
-                    className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                    title="User Profile & Settings"
-                  >
-                    <div className="h-8 w-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-xs">
-                      {session.user.name?.charAt(0) || 'U'}
-                    </div>
-                    <div className="flex flex-col text-left hidden sm:flex">
-                      <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
-                        {session.user.name}
-                      </span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight">
-                        {(session.user as any).role || 'Admin'}
-                      </span>
-                    </div>
-                  </Link>
+                  {/* Interactive User Profile & Personal Account Dropdown */}
+                  <div className="relative" ref={userMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                      className="flex items-center gap-2 p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group"
+                      title="User Profile & Personal Account"
+                    >
+                      <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs font-black shadow-xs">
+                        {session.user.name?.charAt(0) || 'U'}
+                      </div>
+                      <div className="flex flex-col text-left hidden sm:flex">
+                        <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                          {session.user.name}
+                        </span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight">
+                          {(session.user as any).role || 'Admin'}
+                        </span>
+                      </div>
+                      <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isUserMenuOpen ? "rotate-180" : ""}`} />
+                    </button>
 
-                  <button
-                    onClick={() => signOut()}
-                    className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 px-2 py-1.5 rounded-lg transition-all"
-                  >
-                    Sign out
-                  </button>
+                    {/* Dropdown Menu */}
+                    {isUserMenuOpen && (
+                      <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 py-2 z-50 animate-in fade-in zoom-in-95 duration-100">
+                        {/* Header Identity */}
+                        <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {session.user.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 font-mono truncate">
+                            {session.user.email || session.user.username || "Authorized User"}
+                          </p>
+                          <span className="inline-block mt-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-mono">
+                            {(session.user as any).role || 'Admin'}
+                          </span>
+                        </div>
+
+                        {/* Navigation Options */}
+                        <div className="py-1 text-xs">
+                          <Link
+                            href="/settings/profile"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors"
+                          >
+                            <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                            <span>My Profile &amp; Personal Account</span>
+                          </Link>
+
+                          {isSystemAdmin && (
+                            <>
+                              <Link
+                                href="/settings/users"
+                                onClick={() => setIsUserMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors"
+                              >
+                                <Users className="w-4 h-4 text-slate-500" />
+                                <span>User Accounts Management</span>
+                              </Link>
+
+                              <Link
+                                href="/settings"
+                                onClick={() => setIsUserMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors"
+                              >
+                                <Settings className="w-4 h-4 text-slate-500" />
+                                <span>Enterprise System Settings</span>
+                              </Link>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Sign Out Action */}
+                        <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsUserMenuOpen(false);
+                              signOut();
+                            }}
+                            className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                          >
+                            <LogOut className="w-4 h-4" />
+                            <span>Sign out</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

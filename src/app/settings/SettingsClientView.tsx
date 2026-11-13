@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   Key,
   Users,
+  User,
   Lock,
   CheckCircle2,
   AlertCircle,
@@ -765,6 +766,15 @@ export function SettingsClientView({
           <Palette className="w-3.5 h-3.5 text-indigo-400" />
           Display &amp; Graphics Style Studio
         </button>
+
+        <Link
+          href="/settings/profile"
+          className="flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/70 dark:text-blue-300 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 transition-colors sm:ml-auto shadow-2xs"
+          title="Open My Personal Account & User Profile Management"
+        >
+          <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+          <span>My Personal Account &amp; Profile</span>
+        </Link>
       </div>
 
       {/* Tab 1: Corporate Profile & Logistics Facilities */}
