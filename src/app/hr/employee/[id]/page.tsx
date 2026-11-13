@@ -49,6 +49,7 @@ import { EmployeeClearanceCard } from "./EmployeeClearanceCard";
 import { EmployeeSafetyIncidentCard } from "./EmployeeSafetyIncidentCard";
 import { EmployeeLeaveRosterCard } from "./EmployeeLeaveRosterCard";
 import { EmployeeLoanCard } from "./EmployeeLoanCard";
+import { EmployeePerDiemCard } from "./EmployeePerDiemCard";
 import { EmployeeFinanceProfileCard } from "./EmployeeFinanceProfileCard";
 import { EmployeeFinanceDossierData } from "@/components/finance/EmployeeFinanceDossierModal";
 
@@ -120,6 +121,10 @@ export default async function EmployeeFilePage({
       },
       personnelActions: {
         orderBy: { effectiveDate: "desc" },
+      },
+      perDiemClaims: {
+        include: { project: true },
+        orderBy: [{ year: "desc" }, { month: "desc" }, { departureDate: "desc" }],
       },
     },
   });
@@ -1362,6 +1367,52 @@ export default async function EmployeeFilePage({
           })),
         }))}
         companySetting={companySetting}
+      />
+
+      {/* Field Missions & Non-Taxable Per Diem Controlling (ውሎ አበል ቁጥጥር • ሞዴል ፒዲ-01) */}
+      <EmployeePerDiemCard
+        employee={{
+          id: emp.id,
+          employeeCode: emp.employeeCode,
+          firstName: emp.firstName,
+          lastName: emp.lastName,
+          nameAmharic: emp.nameAmharic,
+          department: emp.department,
+          departmentAmharic: deptRecord?.nameAmharic,
+          position: emp.position,
+          positionAmharic: emp.positionAmharic,
+          basicSalary: basicSalaryNum,
+          location: emp.location,
+        }}
+        claims={((emp as any).perDiemClaims || []).map((c: any) => ({
+          id: c.id,
+          claimNumber: c.claimNumber,
+          projectId: c.projectId,
+          project: c.project ? { name: c.project.name, code: c.project.code } : null,
+          month: c.month,
+          year: c.year,
+          destination: c.destination,
+          purpose: c.purpose,
+          distanceKm: Number(c.distanceKm),
+          departureDate: c.departureDate.toISOString(),
+          returnDate: c.returnDate.toISOString(),
+          totalDays: c.totalDays,
+          dailyRate: Number(c.dailyRate),
+          grossAmount: Number(c.grossAmount),
+          accommodationProvided: c.accommodationProvided,
+          controlMode: c.controlMode,
+          nonTaxableAmount: Number(c.nonTaxableAmount),
+          taxableExcessAmount: Number(c.taxableExcessAmount),
+          isTaxExempt: c.isTaxExempt,
+          complianceNote: c.complianceNote,
+          settlementMethod: c.settlementMethod,
+          status: c.status,
+          approvedBy: c.approvedBy,
+          approvedAt: c.approvedAt ? c.approvedAt.toISOString() : null,
+          remarks: c.remarks,
+          syncedToPayroll: c.syncedToPayroll,
+          dateGenerated: c.createdAt.toISOString(),
+        }))}
       />
 
       {/* Master Payroll & Compensation History */}

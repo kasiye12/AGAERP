@@ -71,6 +71,7 @@ import {
 } from "./actions";
 import { TaxDrilldownModal } from "@/components/common/TaxDrilldownModal";
 import { StaffPayrollSheet, SheetPayrollRow } from "@/components/common/StaffPayrollSheet";
+import { PerDiemVoucherModal } from "@/components/common/PerDiemVoucherModal";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
   ETHIOPIAN_PAYROLL_YEARS,
@@ -134,9 +135,13 @@ export interface SerializedPerDiemClaim {
   employeeId: string;
   employeeCode: string;
   employeeName: string;
+  employeeNameAmharic?: string | null;
   department: string;
+  departmentAmharic?: string | null;
   position: string;
+  positionAmharic?: string | null;
   basicSalary: number;
+  location?: string | null;
   projectName?: string | null;
   month: number;
   year: number;
@@ -157,7 +162,10 @@ export interface SerializedPerDiemClaim {
   settlementMethod: string;
   status: string;
   approvedBy?: string | null;
+  approvedAt?: string | null;
+  remarks?: string | null;
   syncedToPayroll: boolean;
+  dateGenerated?: string;
 }
 
 interface PayrollClientViewProps {
@@ -211,6 +219,7 @@ export default function PayrollClientView({
   const [activeTab, setActiveTab] = useState<"register" | "sheet" | "perdiem" | "bank" | "statutory" | "reconciliation" | "gl">("register");
   const [perDiemBusy, setPerDiemBusy] = useState(false);
   const [perDiemMessage, setPerDiemMessage] = useState<string | null>(null);
+  const [selectedVoucherClaim, setSelectedVoucherClaim] = useState<SerializedPerDiemClaim | null>(null);
   const [selectedBankFilter, setSelectedBankFilter] = useState<string>("ALL");
   const [adviceDebitAccount, setAdviceDebitAccount] = useState<string>("1000012345678");
   const [adviceBranch, setAdviceBranch] = useState<string>("Finfine Branch, Addis Ababa");
@@ -2946,7 +2955,16 @@ export default function PayrollClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedVoucherClaim(c)}
+                              className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                              title="Print / View MODEL PD-01 Field Travel & Per Diem Voucher"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>ሞዴል ፒዲ-01</span>
+                            </button>
                             {c.status === "PENDING" && (
                               <>
                                 <button
@@ -3046,6 +3064,12 @@ export default function PayrollClientView({
           </div>
         </div>
       </div>
+      {/* MODEL PD-01 Field Travel & Per Diem Expense Voucher Modal */}
+      <PerDiemVoucherModal
+        isOpen={!!selectedVoucherClaim}
+        data={selectedVoucherClaim}
+        onClose={() => setSelectedVoucherClaim(null)}
+      />
     </div>
   );
 }

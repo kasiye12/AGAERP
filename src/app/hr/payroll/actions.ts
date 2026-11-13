@@ -16,6 +16,7 @@ import {
   calculateUnifiedEthiopianPayroll,
   evaluateEthiopianPerDiem,
 } from "@/lib/ethiopianPayrollTax";
+import { startWorkflowForEntity } from "@/lib/workflowEngine";
 
 function safeRevalidate(path: string) {
   try {
@@ -1267,7 +1268,7 @@ export async function createPerDiemClaim(formData: FormData): Promise<{
 
     const employee = await prisma.employee.findUnique({
       where: { id: employeeId },
-      select: { id: true, firstName: true, lastName: true, basicSalary: true, projectId: true },
+      select: { id: true, firstName: true, lastName: true, basicSalary: true, projectId: true, department: true },
     });
     if (!employee) {
       return { success: false, message: "Employee not found." };
@@ -1363,6 +1364,25 @@ export async function createPerDiemClaim(formData: FormData): Promise<{
         },
       },
     });
+
+    try {
+      await startWorkflowForEntity({
+        entityType: "PerDiemClaim",
+        entityId: created.id,
+        entityRef: claimNumber,
+        entityTitle: `Per Diem Claim - ${employee.firstName} ${employee.lastName} (${destination})`,
+        amount: grossAmount,
+        projectId: created.projectId,
+        projectName: null,
+        department: employee.department || "Field Operations",
+        documentCategory: distanceKm > 25 ? "FIELD_MISSION" : "IN_CITY_LOCAL",
+        days: totalDays,
+        submittedById: employeeId,
+        submittedByName: `${employee.firstName} ${employee.lastName}`,
+      });
+    } catch (wfErr) {
+      console.warn("Workflow auto-start skipped or not configured for PerDiemClaim:", wfErr);
+    }
 
     safeRevalidate("/hr/payroll");
     safeRevalidate("/finance/declarations");

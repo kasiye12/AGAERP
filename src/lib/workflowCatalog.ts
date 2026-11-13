@@ -120,6 +120,16 @@ export const WORKFLOW_DOCUMENT_TYPES: WorkflowDocumentTypeMeta[] = [
     description: "IT infrastructure provisioning, access request, and hardware asset allocation.",
     categories: ["HARDWARE", "SOFTWARE", "NETWORK", "SECURITY"],
   },
+  {
+    entityType: "PerDiemClaim",
+    defaultCode: "WF_PER_DIEM_CLAIM",
+    module: "HR",
+    shortTab: "PER_DIEM",
+    label: "Per Diem & Field Travel Claims (ሞዴል ፒዲ-01)",
+    amharicLabel: "የውሎ አበልና የመስክ ጉዞ ማረጋገጫ",
+    description: "Field mission subsistence, travel distance (>25km tax exemption test), and payroll settlement.",
+    categories: ["FIELD_MISSION", "SITE_SUPERVISION", "PROJECT_DEPLOYMENT", "TRAINING_WORKSHOP", "IN_CITY_LOCAL"],
+  },
 ];
 
 export const ASSIGNEE_TYPE_OPTIONS = [
@@ -215,6 +225,9 @@ export function normalizeEntityType(input: string): {
   }
   if (upper.includes("LOAN")) {
     return normalizeEntityType("EmployeeLoan");
+  }
+  if (upper.includes("PERDIEM") || upper.includes("PDCLAIM") || upper === "PD") {
+    return normalizeEntityType("PerDiemClaim");
   }
   if (upper.includes("ICT")) {
     return normalizeEntityType("IctTicket");

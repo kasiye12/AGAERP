@@ -1007,6 +1007,25 @@ async function extractEntityMetadata(entityType: string, entityId: string): Prom
         urgency: ticket.priority,
       };
     }
+    case "PerDiemClaim": {
+      const pd = await prisma.perDiemClaim.findUnique({
+        where: { id: entityId },
+        include: { employee: true, project: true },
+      });
+      if (!pd) return null;
+      return {
+        ref: pd.claimNumber,
+        title: `${pd.claimNumber} - ${pd.employee.firstName} ${pd.employee.lastName} (${pd.destination})`,
+        amount: Number(pd.grossAmount),
+        projectId: pd.projectId,
+        projectName: pd.project?.name || null,
+        department: pd.employee.department,
+        category: Number(pd.distanceKm) > 25 ? "FIELD_MISSION" : "IN_CITY_LOCAL",
+        days: pd.totalDays,
+        submittedById: pd.employeeId,
+        submittedByName: `${pd.employee.firstName} ${pd.employee.lastName}`,
+      };
+    }
     default:
       return null;
   }
@@ -1733,6 +1752,31 @@ export async function syncUnderlyingEntityStatus(
         data: {
           status,
           ...(outcome !== "RETURNED" ? { assignedAt: new Date(), assignedToName: actorName } : {}),
+        },
+      });
+      break;
+    }
+
+    case "PerDiemClaim": {
+      const status =
+        outcome === "PENDING" || outcome === "IN_PROGRESS"
+          ? "PENDING"
+          : outcome === "APPROVED"
+          ? "APPROVED"
+          : outcome === "RETURNED"
+          ? "PENDING"
+          : outcome === "CANCELLED"
+          ? "CANCELLED"
+          : "REJECTED";
+
+      await prisma.perDiemClaim.update({
+        where: { id: entityId },
+        data: {
+          status,
+          ...(outcome === "APPROVED"
+            ? { approvedBy: actorName, approvedAt: new Date() }
+            : {}),
+          ...(meta.remarks ? { remarks: meta.remarks } : {}),
         },
       });
       break;
