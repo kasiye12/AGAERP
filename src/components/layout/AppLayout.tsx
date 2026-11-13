@@ -188,7 +188,6 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Cheque Payments & Bank Checks', href: '/finance/checks', icon: Printer, badge: 'Banking', amharic: 'የቼክ ክፍያዎችና ባንክ ቼክ' },
       { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign, amharic: 'ፔቲ ካሽና ሳይት ወጪ' },
       { name: 'Budget Control & Ceilings', href: '/finance/budget', icon: DollarSign, amharic: 'የበጀት ቁጥጥር' },
-      { name: 'Staff History & Payroll Profiles', href: '/finance/payroll-profiles', icon: Users, badge: 'Dossier', amharic: 'የሰራተኞች ክፍያና የስራ ታሪክ' },
       { name: 'Treasury & Bank Accounts', href: '/finance', icon: FileText, amharic: 'የባንክ ሂሳቦች' },
     ]
   },

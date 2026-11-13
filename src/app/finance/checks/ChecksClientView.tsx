@@ -225,34 +225,13 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
           <ChequePaymentsMenu onAction={handleMenuAction} />
 
           <button
-            onClick={() => {
-              setDesktopPrintCheckId(undefined);
-              setIsDesktopPrintModalOpen(true);
-            }}
-            className="px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-50 shadow-xs flex items-center gap-1.5 transition-all"
-            title="Open Desktop Axolon Print Cheque Dialog"
-          >
-            <Printer className="w-4 h-4 text-blue-600" />
-            <span className="hidden sm:inline">Print Cheque (Window)</span>
-          </button>
-
-          <button
-            onClick={() => setIsMultiplePrintModalOpen(true)}
-            className="px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 hover:bg-purple-50 shadow-xs flex items-center gap-1.5 transition-all"
-            title="Open Desktop Axolon Multiple Print Cheque Batch Window"
-          >
-            <Copy className="w-4 h-4 text-purple-600" />
-            <span className="hidden sm:inline">Multiple Print</span>
-          </button>
-
-          <button
             onClick={() => setShowDockedDesktopMenu(!showDockedDesktopMenu)}
-            className={`px-3 py-2 rounded-xl text-xs font-bold border shadow-xs flex items-center gap-1.5 transition-all ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold border shadow-xs flex items-center gap-1.5 transition-all ${
               showDockedDesktopMenu
-                ? "bg-blue-600 text-white border-blue-700"
+                ? "bg-blue-600 text-white border-blue-700 shadow-md"
                 : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
             }`}
-            title="Toggle Desktop ERP Cascading Menu Bar"
+            title="Toggle Classic Desktop ERP Ribbon Menu"
           >
             <Layers className="w-4 h-4 text-indigo-500" />
             <span className="hidden sm:inline">Desktop Menu View</span>
@@ -264,10 +243,10 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
               setIsTemplateModalOpen(true);
             }}
             className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 shadow-xs flex items-center gap-1.5 transition-all"
-            title="Configure check template dimensions and positions"
+            title="Configure and calibrate check template dimensions and field positions"
           >
             <Sliders className="w-4 h-4 text-blue-500" />
-            <span className="hidden sm:inline">Templates</span>
+            <span className="hidden sm:inline">Templates Studio</span>
           </button>
         </div>
       </div>

@@ -270,6 +270,57 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
     }
   };
 
+  // Duplicate as New Layout Handler
+  const handleDuplicateAsNew = async () => {
+    setSaving(true);
+    setErrorMsg(null);
+
+    const randomSuffix = Math.floor(100 + Math.random() * 900);
+    const newCode = `${code.replace(/-COPY-\d+/g, "")}-COPY-${randomSuffix}`;
+    const newName = `${name.replace(/\s*\(Copy.*\)/g, "")} (Copy ${randomSuffix})`;
+
+    const payload = {
+      name: newName,
+      bankName,
+      code: newCode,
+      description: `Duplicated & customized layout from ${name}`,
+      isDefault: false,
+      checkWidthMm,
+      checkHeightMm,
+      orientation,
+      feedDirection,
+      fontFamily,
+      currency,
+      currencyWords,
+      fractionWords,
+      amountPrefix,
+      amountSuffix,
+      wordsPrefix,
+      wordsSuffix,
+      accountPayeeCross,
+      accountPayeeText,
+      strikeBearer,
+      printCheckNumber,
+      printVoucherRef,
+      printSignatoryLabels,
+      fieldPositions: positions,
+    };
+
+    try {
+      const res = await createCheckTemplate(payload);
+      if (res.success) {
+        onSaved();
+        onClose();
+      } else {
+        setErrorMsg(res.error || "Failed to duplicate layout template.");
+      }
+    } catch (e: any) {
+      setErrorMsg(e.message || "An unexpected error occurred while duplicating layout.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // Compile active template configuration for the leaf preview
   const previewTemplate = {
     name,
@@ -347,6 +398,19 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
               <Printer className="w-4 h-4 text-slate-500" />
               <span className="hidden sm:inline">Test Print</span>
             </button>
+
+            {!isNew && (
+              <button
+                type="button"
+                onClick={handleDuplicateAsNew}
+                disabled={saving}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 hover:bg-purple-50 active:scale-95 disabled:opacity-60 transition-all shadow-xs flex items-center gap-1.5"
+                title="Duplicate this layout with current coordinates and save as a new template"
+              >
+                <Copy className="w-3.5 h-3.5 text-purple-600" />
+                <span className="hidden sm:inline">{saving ? "Duplicating..." : "Duplicate Layout"}</span>
+              </button>
+            )}
 
             <button
               onClick={handleSave}
