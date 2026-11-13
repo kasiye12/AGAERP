@@ -10,6 +10,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { checkUserProjectAccess } from "@/lib/projectAccess";
 import { getCompanySettings } from "@/lib/companySettings";
+import { calculateEmployeeAge } from "@/lib/ethiopianPayrollTax";
 
 export default async function PayslipDetailPage({
   params,
@@ -51,13 +52,33 @@ export default async function PayslipDetailPage({
   const grossEarnings = basic + allowances + perDiemAllowance;
   const tax = Number(record.taxAmount);
   const loanDeduction = Number(record.loanDeduction || 0); // Employee loan deduction
-  // record.deductions stores (employeePension + loanDeduction)
-  const pension7 = Math.max(0, Math.round((Number(record.deductions) - loanDeduction) * 100) / 100); // 7% employee pension
+
+  // Evaluate Statutory Pension Exemption Rules (POEPA Proclamation No. 1268/2022)
+  const empAge = calculateEmployeeAge(emp.dateOfBirth);
+  const isOver60 = empAge !== null && empAge >= 60;
+  const isMultiCompany = Boolean(emp.hasOtherCompanyPension);
+
+  const rawPension =
+    record.employeePension !== null && record.employeePension !== undefined
+      ? Number(record.employeePension)
+      : Math.max(0, Math.round((Number(record.deductions) - loanDeduction) * 100) / 100);
+
+  const isPensionExempt =
+    Boolean(record.isPensionExempt) ||
+    Boolean(emp.isPensionExempt) ||
+    isOver60 ||
+    isMultiCompany ||
+    rawPension === 0;
+
+  const pension7 = isPensionExempt ? 0 : rawPension;
+  const employerPension11 = isPensionExempt
+    ? 0
+    : record.employerPension !== null && record.employerPension !== undefined && Number(record.employerPension) > 0
+    ? Number(record.employerPension)
+    : Math.round(basic * 0.11 * 100) / 100;
+
   const totalDeductions = tax + pension7 + loanDeduction;
   const netPay = Number(record.netPay);
-
-  // 11% Employer Pension (Statutory contribution)
-  const employerPension11 = basic * 0.11;
 
   const monthName = getEthiopianPayrollMonthName(record.month);
   const periodInfo = formatBilingualPayrollPeriod(record.month, record.year);
@@ -239,7 +260,11 @@ export default async function PayslipDetailPage({
                       Employee Pension (7% of Basic)
                     </td>
                     <td className="py-2 px-4 text-right font-mono font-medium text-gray-900">
-                      {pension7.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
+                      {isPensionExempt ? (
+                        <span className="text-gray-500 font-semibold">0.00 ETB (Exempt)</span>
+                      ) : (
+                        `${pension7.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB`
+                      )}
                     </td>
                   </tr>
                   {loanDeduction > 0 && (
@@ -298,6 +323,8 @@ export default async function PayslipDetailPage({
               allowances={allowances + perDiemAllowance}
               exemptAllowances={Math.min(allowances, 2200) + nonTaxablePerDiem}
               showEmployerPension={true}
+              isPensionExempt={isPensionExempt}
+              pensionExemptReason={isOver60 ? "OVER_60" : isMultiCompany ? "OTHER_COMPANY_PENSION" : "SALARY_SHEET_EXEMPT"}
             />
           </div>
 

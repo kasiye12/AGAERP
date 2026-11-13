@@ -498,8 +498,9 @@ export function StaffPayrollSheet({
     const grossSalary = taxableEarning + newStaff.transportationAllowance;
     const taxResult = computeEthiopianTax(taxableEarning, 0, 0, taxScale);
     const incomeTax = taxResult.incomeTax;
-    const pensionEmployee7 = Math.round(newStaff.basicSalary * 0.07 * 100) / 100;
-    const pensionCompany11 = Math.round(newStaff.basicSalary * 0.11 * 100) / 100;
+    const isExemptNew = newStaff.employmentType === "DAILY_LABOR" || (newStaff as any).isPensionExempt;
+    const pensionEmployee7 = isExemptNew ? 0 : Math.round(newStaff.basicSalary * 0.07 * 100) / 100;
+    const pensionCompany11 = isExemptNew ? 0 : Math.round(newStaff.basicSalary * 0.11 * 100) / 100;
     const totalDeduction = Math.round((incomeTax + pensionEmployee7 + newStaff.loan) * 100) / 100;
     const netPay = Math.round((grossSalary - totalDeduction) * 100) / 100;
 
@@ -569,8 +570,9 @@ export function StaffPayrollSheet({
     const grossSalary = Math.round((monthlyPay + trans + ot + respo) * 100) / 100;
     const taxResult = computeEthiopianTax(taxableEarning, 0, 0, taxScale);
     const incomeTax = taxResult.incomeTax;
-    const pensionEmp = Math.round(monthlyPay * 0.07 * 100) / 100;
-    const pensionCo = Math.round(monthlyPay * 0.11 * 100) / 100;
+    const isExemptRow = editingSampleRow.pensionEmployee7 === 0 || editingSampleRow.employmentType === "DAILY_LABOR";
+    const pensionEmp = isExemptRow ? 0 : Math.round(monthlyPay * 0.07 * 100) / 100;
+    const pensionCo = isExemptRow ? 0 : Math.round(monthlyPay * 0.11 * 100) / 100;
     const loan = editingSampleRow.loan || 0;
     const totalDeduction = Math.round((incomeTax + pensionEmp + loan) * 100) / 100;
     const netPay = Math.round((grossSalary - totalDeduction) * 100) / 100;
@@ -2229,7 +2231,8 @@ export function StaffPayrollSheet({
                 const grossSalary = taxableEarning + newStaff.transportationAllowance;
                 const taxResult = computeEthiopianTax(taxableEarning, 0, 0, taxScale);
                 const incomeTax = taxResult.incomeTax;
-                const pension7 = Math.round(newStaff.basicSalary * 0.07 * 100) / 100;
+                const isExempt = newStaff.employmentType === "DAILY_LABOR" || (newStaff as any).isPensionExempt;
+                const pension7 = isExempt ? 0 : Math.round(newStaff.basicSalary * 0.07 * 100) / 100;
                 const totalDed = Math.round((incomeTax + pension7 + newStaff.loan) * 100) / 100;
                 const net = Math.round((grossSalary - totalDed) * 100) / 100;
 

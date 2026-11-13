@@ -13,7 +13,29 @@ export default function GlobalErrorBoundary({
 }) {
   useEffect(() => {
     console.error("Global app error boundary caught:", error);
+    // Auto-reload on chunk load failures if not already retried
+    const isChunkError =
+      error?.message?.includes("Failed to load chunk") ||
+      error?.name === "ChunkLoadError" ||
+      error?.message?.includes("Loading chunk") ||
+      error?.message?.includes("undefined is not an object (evaluating 'e.call')");
+
+    if (isChunkError && typeof window !== "undefined") {
+      const retryKey = "chunk_error_retry_" + (error.digest || error.message);
+      if (!sessionStorage.getItem(retryKey)) {
+        sessionStorage.setItem(retryKey, "true");
+        window.location.reload();
+      }
+    }
   }, [error]);
+
+  const handleReload = () => {
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    } else {
+      reset();
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-900 flex flex-col items-center justify-center p-4 text-slate-800 dark:text-slate-200">
@@ -38,8 +60,8 @@ export default function GlobalErrorBoundary({
 
         <div className="pt-2 flex items-center justify-center gap-3">
           <button
-            onClick={() => reset()}
-            className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 shadow-md flex items-center gap-1.5 transition-all"
+            onClick={handleReload}
+            className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 shadow-md flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reload Page</span>

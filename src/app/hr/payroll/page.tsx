@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { getCompanySettings } from "@/lib/companySettings";
+import { calculateEmployeeAge } from "@/lib/ethiopianPayrollTax";
 
 export const dynamic = "force-dynamic";
 
@@ -246,57 +247,40 @@ export default async function PayrollPage(props: PayrollPageProps) {
     const grossEarnings = basic + allowances + perDiemAllowance;
     const taxAmount = Number(pr.taxAmount);
     const loanDeduction = Number(pr.loanDeduction || 0);
-    // pr.deductions stores employeePension + loanDeduction
-    const employeePension = Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
-    const employerPension = Math.round(basic * 0.11 * 100) / 100; // 11%
-    const totalPension = Math.round((employeePension + employerPension) * 100) / 100; // 18%
-    const netPay = Number(pr.netPay);
 
-    return {
-      id: pr.id,
-      employeeId: pr.employeeId,
-      employeeCode: pr.employee.employeeCode,
-      employeeName: `${pr.employee.firstName} ${pr.employee.lastName}`,
-      department: pr.employee.department,
-      position: pr.employee.position,
-      bankAccount: pr.employee.bankAccount,
-      tinNumber: pr.employee.tinNumber,
-      pensionId: pr.employee.pensionId,
-      basicSalary: basic,
-      allowances,
-      perDiemAllowance,
-      nonTaxablePerDiem,
-      taxablePerDiemExcess,
-      perDiemDays: Number((pr as any).perDiemDays || 0),
-      perDiemDailyRate: Number((pr as any).perDiemDailyRate || 0),
-      perDiemControlMode: (pr as any).perDiemControlMode || "ETHIOPIAN_FULL_EXEMPT",
-      grossEarnings,
-      taxAmount,
-      employeePension,
-      employerPension,
-      totalPension,
-      loanDeduction: Number(pr.loanDeduction || 0),
-      netPay,
-      status: pr.status,
-      employmentType: pr.employee.employmentType || "PERMANENT",
-      location: pr.employee.location || "Head Office - Addis Ababa",
-      projectId: pr.employee.projectId,
-      projectName: pr.employee.project?.name || null,
-      pendingTimesheet: timesheetOtByEmployeeId[pr.employeeId] || null,
-    };
-  });
+    // Evaluate Employee Age under Ethiopian statutory retirement age (60)
+    const employeeAge = calculateEmployeeAge(pr.employee.dateOfBirth);
+    const isOver60 = employeeAge !== null && employeeAge >= 60;
+    const hasOtherCompanyPension = Boolean(pr.employee.hasOtherCompanyPension);
 
-  const serializedPrev: SerializedPayrollRecord[] = prevPayrolls.map((pr) => {
-    const basic = Number(pr.basicSalary);
-    const allowances = Number(pr.allowances);
-    const perDiemAllowance = Number((pr as any).perDiemAllowance || 0);
-    const nonTaxablePerDiem = Number((pr as any).nonTaxablePerDiem ?? perDiemAllowance);
-    const taxablePerDiemExcess = Number((pr as any).taxablePerDiemExcess || 0);
-    const grossEarnings = basic + allowances + perDiemAllowance;
-    const taxAmount = Number(pr.taxAmount);
-    const loanDeduction = Number(pr.loanDeduction || 0);
-    const employeePension = Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
-    const employerPension = Math.round(basic * 0.11 * 100) / 100;
+    // Rule 1: Age >= 60 -> Exempt (0 + 0)
+    // Rule 3: 2+ Companies -> Exempt (0 + 0)
+    // Rule 2: Salary sheet pension is 0 or marked exempt -> Exempt (0 + 0)
+    const rawEmpPension =
+      pr.employeePension !== null && pr.employeePension !== undefined
+        ? Number(pr.employeePension)
+        : Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
+
+    const isPensionExempt =
+      Boolean(pr.isPensionExempt) ||
+      Boolean(pr.employee.isPensionExempt) ||
+      isOver60 ||
+      hasOtherCompanyPension ||
+      rawEmpPension === 0;
+
+    const pensionExemptReason = isOver60
+      ? "OVER_60"
+      : hasOtherCompanyPension
+      ? "OTHER_COMPANY_PENSION"
+      : pr.pensionExemptReason || pr.employee.pensionExemptReason || (isPensionExempt ? "SALARY_SHEET_EXEMPT" : null);
+
+    const employeePension = isPensionExempt ? 0 : rawEmpPension;
+    const employerPension = isPensionExempt
+      ? 0
+      : pr.employerPension !== null && pr.employerPension !== undefined && Number(pr.employerPension) > 0
+      ? Number(pr.employerPension)
+      : Math.round(basic * 0.11 * 100) / 100;
+
     const totalPension = Math.round((employeePension + employerPension) * 100) / 100;
     const netPay = Number(pr.netPay);
 
@@ -323,6 +307,92 @@ export default async function PayrollPage(props: PayrollPageProps) {
       employeePension,
       employerPension,
       totalPension,
+      isPensionExempt,
+      pensionExemptReason,
+      employeeAge,
+      dateOfBirth: pr.employee.dateOfBirth ? pr.employee.dateOfBirth.toISOString() : null,
+      hasOtherCompanyPension,
+      loanDeduction: Number(pr.loanDeduction || 0),
+      netPay,
+      status: pr.status,
+      employmentType: pr.employee.employmentType || "PERMANENT",
+      location: pr.employee.location || "Head Office - Addis Ababa",
+      projectId: pr.employee.projectId,
+      projectName: pr.employee.project?.name || null,
+      pendingTimesheet: timesheetOtByEmployeeId[pr.employeeId] || null,
+    };
+  });
+
+  const serializedPrev: SerializedPayrollRecord[] = prevPayrolls.map((pr) => {
+    const basic = Number(pr.basicSalary);
+    const allowances = Number(pr.allowances);
+    const perDiemAllowance = Number((pr as any).perDiemAllowance || 0);
+    const nonTaxablePerDiem = Number((pr as any).nonTaxablePerDiem ?? perDiemAllowance);
+    const taxablePerDiemExcess = Number((pr as any).taxablePerDiemExcess || 0);
+    const grossEarnings = basic + allowances + perDiemAllowance;
+    const taxAmount = Number(pr.taxAmount);
+    const loanDeduction = Number(pr.loanDeduction || 0);
+
+    const employeeAge = calculateEmployeeAge(pr.employee.dateOfBirth);
+    const isOver60 = employeeAge !== null && employeeAge >= 60;
+    const hasOtherCompanyPension = Boolean(pr.employee.hasOtherCompanyPension);
+
+    const rawEmpPension =
+      pr.employeePension !== null && pr.employeePension !== undefined
+        ? Number(pr.employeePension)
+        : Math.max(0, Math.round((Number(pr.deductions) - loanDeduction) * 100) / 100);
+
+    const isPensionExempt =
+      Boolean(pr.isPensionExempt) ||
+      Boolean(pr.employee.isPensionExempt) ||
+      isOver60 ||
+      hasOtherCompanyPension ||
+      rawEmpPension === 0;
+
+    const pensionExemptReason = isOver60
+      ? "OVER_60"
+      : hasOtherCompanyPension
+      ? "OTHER_COMPANY_PENSION"
+      : pr.pensionExemptReason || pr.employee.pensionExemptReason || (isPensionExempt ? "SALARY_SHEET_EXEMPT" : null);
+
+    const employeePension = isPensionExempt ? 0 : rawEmpPension;
+    const employerPension = isPensionExempt
+      ? 0
+      : pr.employerPension !== null && pr.employerPension !== undefined && Number(pr.employerPension) > 0
+      ? Number(pr.employerPension)
+      : Math.round(basic * 0.11 * 100) / 100;
+
+    const totalPension = Math.round((employeePension + employerPension) * 100) / 100;
+    const netPay = Number(pr.netPay);
+
+    return {
+      id: pr.id,
+      employeeId: pr.employeeId,
+      employeeCode: pr.employee.employeeCode,
+      employeeName: `${pr.employee.firstName} ${pr.employee.lastName}`,
+      department: pr.employee.department,
+      position: pr.employee.position,
+      bankAccount: pr.employee.bankAccount,
+      tinNumber: pr.employee.tinNumber,
+      pensionId: pr.employee.pensionId,
+      basicSalary: basic,
+      allowances,
+      perDiemAllowance,
+      nonTaxablePerDiem,
+      taxablePerDiemExcess,
+      perDiemDays: Number((pr as any).perDiemDays || 0),
+      perDiemDailyRate: Number((pr as any).perDiemDailyRate || 0),
+      perDiemControlMode: (pr as any).perDiemControlMode || "ETHIOPIAN_FULL_EXEMPT",
+      grossEarnings,
+      taxAmount,
+      employeePension,
+      employerPension,
+      totalPension,
+      isPensionExempt,
+      pensionExemptReason,
+      employeeAge,
+      dateOfBirth: pr.employee.dateOfBirth ? pr.employee.dateOfBirth.toISOString() : null,
+      hasOtherCompanyPension,
       loanDeduction,
       netPay,
       status: pr.status,
@@ -330,7 +400,7 @@ export default async function PayrollPage(props: PayrollPageProps) {
       location: pr.employee.location || "Head Office - Addis Ababa",
       projectId: pr.employee.projectId,
       projectName: pr.employee.project?.name || null,
-      pendingTimesheet: null,
+      pendingTimesheet: timesheetOtByEmployeeId[pr.employeeId] || null,
     };
   });
 

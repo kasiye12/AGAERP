@@ -108,6 +108,12 @@ export interface SerializedPayrollRecord {
   location?: string | null;
   projectId?: string | null;
   projectName?: string | null;
+  // POEPA Pension Exemption Controls (Age >60, Salary Sheet, Multi-Company)
+  isPensionExempt?: boolean;
+  pensionExemptReason?: string | null;
+  employeeAge?: number | null;
+  dateOfBirth?: string | null;
+  hasOtherCompanyPension?: boolean;
   pendingTimesheet?: {
     timesheetId: string;
     timesheetNo: string;
@@ -1602,7 +1608,25 @@ export default function PayrollClientView({
                           </div>
                         </td>
                         <td className="py-3 px-3 text-right font-mono text-amber-600 dark:text-amber-400 font-semibold">
-                          {pr.employeePension.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          {pr.employeePension > 0 ? (
+                            pr.employeePension.toLocaleString(undefined, { minimumFractionDigits: 2 })
+                          ) : (
+                            <div className="flex flex-col items-end">
+                              <span className="text-gray-400 dark:text-gray-500 font-mono text-xs">0.00</span>
+                              <span
+                                className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/40 inline-block mt-0.5"
+                                title="Pension Exemption under POEPA Proclamation No. 1268/2022"
+                              >
+                                {pr.pensionExemptReason === "OVER_60"
+                                  ? "Exempt (>60)"
+                                  : pr.pensionExemptReason === "OTHER_COMPANY_PENSION"
+                                  ? "Exempt (2nd Co.)"
+                                  : pr.pensionExemptReason === "SALARY_SHEET_EXEMPT"
+                                  ? "Exempt (Sheet)"
+                                  : "Exempt (0%)"}
+                              </span>
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
                           {pr.netPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1650,6 +1674,11 @@ export default function PayrollClientView({
                                 deductions: pr.employeePension,
                                 netPay: pr.netPay,
                                 loanDeduction: pr.loanDeduction || 0,
+                                isPensionExempt: pr.isPensionExempt,
+                                pensionExemptReason: pr.pensionExemptReason,
+                                employeeAge: pr.employeeAge,
+                                dateOfBirth: pr.dateOfBirth,
+                                hasOtherCompanyPension: pr.hasOtherCompanyPension,
                                 pendingTimesheet: pr.pendingTimesheet,
                               }}
                             />

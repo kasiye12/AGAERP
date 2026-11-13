@@ -244,6 +244,15 @@ export async function syncTimesheetToMonthlyPayroll(
       },
     });
 
+    const isExemptTs =
+      existingPayroll?.isPensionExempt ??
+      timesheet.employee.isPensionExempt ??
+      (existingPayroll && existingPayroll.employeePension !== null && Number(existingPayroll.employeePension) === 0);
+
+    const exemptReasonTs =
+      existingPayroll?.pensionExemptReason ??
+      timesheet.employee.pensionExemptReason;
+
     if (existingPayroll) {
       const currentAllowances = Number(existingPayroll.allowances);
       const updatedAllowances = currentAllowances + otAmount;
@@ -254,6 +263,11 @@ export async function syncTimesheetToMonthlyPayroll(
         perDiemDays: existingPayroll.perDiemDays || 1,
         perDiemControlMode: existingPayroll.perDiemControlMode,
         loanDeduction: Number(existingPayroll.loanDeduction || 0),
+        dateOfBirth: timesheet.employee.dateOfBirth,
+        isPensionExempt: isExemptTs,
+        pensionExemptReason: exemptReasonTs,
+        hasOtherCompanyPension: timesheet.employee.hasOtherCompanyPension,
+        salarySheetPensionZero: existingPayroll ? Number(existingPayroll.employeePension) === 0 : false,
       });
 
       await prisma.payrollRecord.update({
@@ -262,6 +276,10 @@ export async function syncTimesheetToMonthlyPayroll(
           allowances: updatedAllowances,
           taxAmount: calc.incomeTax,
           deductions: calc.totalStatutoryDeductions,
+          employeePension: calc.employeePension7,
+          employerPension: calc.employerPension11,
+          isPensionExempt: calc.isPensionExempt,
+          pensionExemptReason: calc.pensionExemptReason,
           netPay: calc.netPay,
         },
       });
@@ -269,6 +287,10 @@ export async function syncTimesheetToMonthlyPayroll(
       const calc = calculateUnifiedEthiopianPayroll({
         basicSalary,
         allowances: otAmount,
+        dateOfBirth: timesheet.employee.dateOfBirth,
+        isPensionExempt: isExemptTs,
+        pensionExemptReason: exemptReasonTs,
+        hasOtherCompanyPension: timesheet.employee.hasOtherCompanyPension,
       });
 
       await prisma.payrollRecord.create({
@@ -280,6 +302,11 @@ export async function syncTimesheetToMonthlyPayroll(
           allowances: otAmount,
           taxAmount: calc.incomeTax,
           deductions: calc.totalStatutoryDeductions,
+          employeePension: calc.employeePension7,
+          employerPension: calc.employerPension11,
+          isPensionExempt: calc.isPensionExempt,
+          pensionExemptReason: calc.pensionExemptReason,
+          loanDeduction: 0,
           netPay: calc.netPay,
           status: "DRAFT",
         },

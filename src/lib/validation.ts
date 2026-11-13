@@ -1339,6 +1339,12 @@ export const UpdatePayrollRecordSchema = z.object({
   perDiemControlMode: z.string().trim().optional().default("ETHIOPIAN_FULL_EXEMPT"),
   distanceKm: optionalNumberCoerce("Distance (km)", 0).default(30),
   accommodationProvided: z.coerce.boolean().optional().default(false),
+  // POEPA Pension Controlling (Age >60, Salary Sheet Exemption, Multi-Company)
+  isPensionExempt: z.coerce.boolean().optional().default(false),
+  pensionExemptReason: z.string().trim().optional().nullable(),
+  hasOtherCompanyPension: z.coerce.boolean().optional().default(false),
+  salarySheetPensionZero: z.coerce.boolean().optional().default(false),
+  forcePensionZero: z.coerce.boolean().optional().default(false),
 });
 
 export const UpdatePayrollStatusSchema = z.object({

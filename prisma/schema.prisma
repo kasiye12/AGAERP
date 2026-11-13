@@ -936,6 +936,10 @@ model Employee {
   scale              String?
   tinNumber          String?
   pensionId          String?
+  // Pension Contribution & Exemption Settings (POEPA Proclamation No. 1268/2022)
+  isPensionExempt        Boolean             @default(false)
+  pensionExemptReason    String?             // OVER_60, OTHER_COMPANY_PENSION, SALARY_SHEET_EXEMPT, FOREIGN_NATIONAL
+  hasOtherCompanyPension Boolean             @default(false)
   employmentType     String              @default("PERMANENT") // PERMANENT, TEMPORARY, APPRENTICE
   maritalStatus      String?
   emergencyContact   String?
@@ -2205,6 +2209,12 @@ model PayrollRecord {
   perDiemDays          Int     @default(0)
   perDiemDailyRate     Decimal @default(0) @db.Decimal(10, 2)
   perDiemControlMode   String  @default("ETHIOPIAN_FULL_EXEMPT") // ETHIOPIAN_FULL_EXEMPT | STATUTORY_CAP_STAFF | STATUTORY_CAP_MANAGER | LOCAL_NON_QUALIFYING
+
+  // POEPA Pension Controlling (Proclamation No. 1268/2022)
+  isPensionExempt      Boolean @default(false)
+  pensionExemptReason  String? // OVER_60 | OTHER_COMPANY_PENSION | SALARY_SHEET_EXEMPT | NOT_APPLICABLE
+  employeePension      Decimal @default(0) @db.Decimal(15, 2)
+  employerPension      Decimal @default(0) @db.Decimal(15, 2)
 
   status String @default("DRAFT") // DRAFT, APPROVED, PAID
 

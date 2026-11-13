@@ -161,7 +161,13 @@ export async function generateMonthlyPayroll(
         0
       );
 
+      const isExistingPensionZero = existingRec && (
+        existingRec.isPensionExempt ||
+        (existingRec.employeePension !== null && Number(existingRec.employeePension) === 0)
+      );
+
       // 7% Employee Pension & Non-Taxable Per Diem (Proc. 1268/2022 & Reg. 410/2017)
+      // Pension Rules: >60 yrs exempt (0% + 0%), Multi-company exempt (0% + 0%), Salary sheet exempt (0% + 0%)
       const calc = calculateUnifiedEthiopianPayroll({
         basicSalary: basic,
         allowances: allowance,
@@ -169,6 +175,11 @@ export async function generateMonthlyPayroll(
         perDiemDays: perDiemDays || 1,
         perDiemControlMode,
         loanDeduction: totalLoanDeduction,
+        dateOfBirth: emp.dateOfBirth,
+        isPensionExempt: emp.isPensionExempt || Boolean(isExistingPensionZero),
+        pensionExemptReason: emp.pensionExemptReason || existingRec?.pensionExemptReason,
+        hasOtherCompanyPension: emp.hasOtherCompanyPension,
+        salarySheetPensionZero: Boolean(isExistingPensionZero),
       });
 
       const finalNonTaxablePd =
@@ -182,6 +193,10 @@ export async function generateMonthlyPayroll(
               allowances: allowance + finalExcessPd,
               perDiemAllowance: 0,
               loanDeduction: totalLoanDeduction,
+              dateOfBirth: emp.dateOfBirth,
+              isPensionExempt: calc.isPensionExempt,
+              pensionExemptReason: calc.pensionExemptReason,
+              hasOtherCompanyPension: emp.hasOtherCompanyPension,
             }).incomeTax
           : calc.incomeTax;
 
@@ -207,6 +222,10 @@ export async function generateMonthlyPayroll(
           taxablePerDiemExcess: finalExcessPd,
           perDiemDays,
           perDiemControlMode,
+          isPensionExempt: calc.isPensionExempt,
+          pensionExemptReason: calc.pensionExemptReason,
+          employeePension: calc.employeePension7,
+          employerPension: calc.employerPension11,
           deductions: totalDeductions,
           taxAmount: finalTax,
           loanDeduction: totalLoanDeduction,
@@ -223,6 +242,10 @@ export async function generateMonthlyPayroll(
           taxablePerDiemExcess: finalExcessPd,
           perDiemDays,
           perDiemControlMode,
+          isPensionExempt: calc.isPensionExempt,
+          pensionExemptReason: calc.pensionExemptReason,
+          employeePension: calc.employeePension7,
+          employerPension: calc.employerPension11,
           deductions: totalDeductions,
           taxAmount: finalTax,
           loanDeduction: totalLoanDeduction,
@@ -331,9 +354,28 @@ export async function updatePayrollRecord(
       perDiemControlMode,
       distanceKm,
       accommodationProvided,
+      isPensionExempt,
+      pensionExemptReason,
+      hasOtherCompanyPension,
+      salarySheetPensionZero,
+      forcePensionZero,
     } = validation.data;
 
     const loanDeduction = Number(existingRecord.loanDeduction) || 0;
+
+    const isExemptFlag =
+      isPensionExempt ||
+      salarySheetPensionZero ||
+      forcePensionZero ||
+      existingRecord.employee.isPensionExempt ||
+      existingRecord.employee.hasOtherCompanyPension;
+
+    const exemptReason =
+      pensionExemptReason ||
+      (hasOtherCompanyPension ? "OTHER_COMPANY_PENSION" : null) ||
+      existingRecord.pensionExemptReason ||
+      existingRecord.employee.pensionExemptReason;
+
     const calc = calculateUnifiedEthiopianPayroll({
       basicSalary,
       allowances,
@@ -343,6 +385,11 @@ export async function updatePayrollRecord(
       accommodationProvided,
       perDiemControlMode,
       loanDeduction,
+      dateOfBirth: existingRecord.employee.dateOfBirth,
+      isPensionExempt: isExemptFlag,
+      pensionExemptReason: exemptReason,
+      hasOtherCompanyPension: hasOtherCompanyPension || existingRecord.employee.hasOtherCompanyPension,
+      salarySheetPensionZero: Boolean(salarySheetPensionZero || forcePensionZero),
     });
 
     const updated = await prisma.payrollRecord.update({
@@ -358,12 +405,28 @@ export async function updatePayrollRecord(
           (perDiemDailyRate ?? 0) ||
           (perDiemDays > 0 ? Math.round((calc.perDiemAllowance / perDiemDays) * 100) / 100 : 0),
         perDiemControlMode: calc.perDiemEvaluation.controlMode,
+        isPensionExempt: calc.isPensionExempt,
+        pensionExemptReason: calc.pensionExemptReason,
+        employeePension: calc.employeePension7,
+        employerPension: calc.employerPension11,
         deductions: calc.totalStatutoryDeductions,
         taxAmount: calc.incomeTax,
         loanDeduction,
         netPay: calc.netPay,
       },
     });
+
+    // Update Employee profile if multi-company or exemption settings were adjusted
+    if (hasOtherCompanyPension || isPensionExempt) {
+      await prisma.employee.update({
+        where: { id: existingRecord.employeeId },
+        data: {
+          isPensionExempt: calc.isPensionExempt,
+          pensionExemptReason: calc.pensionExemptReason,
+          hasOtherCompanyPension: Boolean(hasOtherCompanyPension),
+        },
+      });
+    }
 
     await prisma.auditLog.create({
       data: {
@@ -376,6 +439,9 @@ export async function updatePayrollRecord(
           perDiemAllowance: calc.perDiemAllowance,
           nonTaxablePerDiem: calc.nonTaxablePerDiem,
           taxablePerDiemExcess: calc.taxablePerDiemExcess,
+          isPensionExempt: calc.isPensionExempt,
+          employeePension: calc.employeePension7,
+          employerPension: calc.employerPension11,
           taxAmount: calc.incomeTax,
           deductions: calc.totalStatutoryDeductions,
           loanDeduction,
@@ -513,8 +579,27 @@ export async function batchUpdatePayrollStatus(
       const totalPerDiem = records.reduce((acc, r) => acc + Number(r.perDiemAllowance || 0), 0);
       const totalGross = Math.round((totalBasic + totalAllowances + totalPerDiem) * 100) / 100;
       const totalTax = Math.round(records.reduce((acc, r) => acc + Number(r.taxAmount), 0) * 100) / 100;
-      const totalEmpPension7 = Math.round(records.reduce((acc, r) => acc + Number(r.deductions), 0) * 100) / 100;
-      const totalEmployerPension11 = Math.round(totalBasic * 0.11 * 100) / 100;
+      const totalEmpPension7 = Math.round(
+        records.reduce((acc, r) => {
+          const raw =
+            r.employeePension !== null && r.employeePension !== undefined
+              ? Number(r.employeePension)
+              : Math.max(0, Number(r.deductions) - Number(r.loanDeduction || 0));
+          return acc + (r.isPensionExempt ? 0 : raw);
+        }, 0) * 100
+      ) / 100;
+      const totalEmployerPension11 = Math.round(
+        records.reduce((acc, r) => {
+          if (r.isPensionExempt) return acc;
+          const raw =
+            r.employerPension !== null && r.employerPension !== undefined && Number(r.employerPension) > 0
+              ? Number(r.employerPension)
+              : r.employeePension !== null && Number(r.employeePension) === 0
+              ? 0
+              : Number(r.basicSalary) * 0.11;
+          return acc + raw;
+        }, 0) * 100
+      ) / 100;
       const totalPension18 = Math.round((totalEmpPension7 + totalEmployerPension11) * 100) / 100;
       const totalDebits = Math.round((totalGross + totalEmployerPension11) * 100) / 100;
 
@@ -1038,6 +1123,16 @@ export async function syncApprovedTimesheetsToPayroll(
 
       const loanDeduction = existingPayroll ? Number(existingPayroll.loanDeduction || 0) : 0;
       const currentPerDiem = existingPayroll ? Number(existingPayroll.perDiemAllowance || 0) : 0;
+
+      const isExemptTs =
+        existingPayroll?.isPensionExempt ??
+        ts.employee.isPensionExempt ??
+        (existingPayroll && existingPayroll.employeePension !== null && Number(existingPayroll.employeePension) === 0);
+
+      const exemptReasonTs =
+        existingPayroll?.pensionExemptReason ??
+        ts.employee.pensionExemptReason;
+
       const calc = calculateUnifiedEthiopianPayroll({
         basicSalary,
         allowances: newAllowance,
@@ -1045,6 +1140,11 @@ export async function syncApprovedTimesheetsToPayroll(
         perDiemDays: existingPayroll?.perDiemDays || 1,
         perDiemControlMode: existingPayroll?.perDiemControlMode,
         loanDeduction,
+        dateOfBirth: ts.employee.dateOfBirth,
+        isPensionExempt: isExemptTs,
+        pensionExemptReason: exemptReasonTs,
+        hasOtherCompanyPension: ts.employee.hasOtherCompanyPension,
+        salarySheetPensionZero: existingPayroll ? Number(existingPayroll.employeePension) === 0 : false,
       });
 
       if (existingPayroll) {
@@ -1053,6 +1153,10 @@ export async function syncApprovedTimesheetsToPayroll(
           data: {
             allowances: newAllowance,
             deductions: calc.totalStatutoryDeductions,
+            employeePension: calc.employeePension7,
+            employerPension: calc.employerPension11,
+            isPensionExempt: calc.isPensionExempt,
+            pensionExemptReason: calc.pensionExemptReason,
             taxAmount: calc.incomeTax,
             netPay: calc.netPay,
           },
@@ -1066,6 +1170,10 @@ export async function syncApprovedTimesheetsToPayroll(
             basicSalary,
             allowances: newAllowance,
             deductions: calc.totalStatutoryDeductions,
+            employeePension: calc.employeePension7,
+            employerPension: calc.employerPension11,
+            isPensionExempt: calc.isPensionExempt,
+            pensionExemptReason: calc.pensionExemptReason,
             taxAmount: calc.incomeTax,
             loanDeduction: 0,
             netPay: calc.netPay,
@@ -1165,6 +1273,16 @@ export async function applyBulkAdditionalPayment(
         : currentPerDiem;
 
       const loanDeduction = Number(rec.loanDeduction || 0);
+
+      const isExemptRec =
+        rec.isPensionExempt ||
+        rec.employee.isPensionExempt ||
+        (rec.employeePension !== null && Number(rec.employeePension) === 0);
+
+      const exemptReasonRec =
+        rec.pensionExemptReason ||
+        rec.employee.pensionExemptReason;
+
       const calc = calculateUnifiedEthiopianPayroll({
         basicSalary: basic,
         allowances: newAllowances,
@@ -1172,6 +1290,11 @@ export async function applyBulkAdditionalPayment(
         perDiemDays: rec.perDiemDays || 1,
         perDiemControlMode: isPerDiem ? "ETHIOPIAN_FULL_EXEMPT" : rec.perDiemControlMode,
         loanDeduction,
+        dateOfBirth: rec.employee.dateOfBirth,
+        isPensionExempt: isExemptRec,
+        pensionExemptReason: exemptReasonRec,
+        hasOtherCompanyPension: rec.employee.hasOtherCompanyPension,
+        salarySheetPensionZero: rec.employeePension !== null ? Number(rec.employeePension) === 0 : false,
       });
 
       await prisma.payrollRecord.update({
@@ -1183,6 +1306,10 @@ export async function applyBulkAdditionalPayment(
           taxablePerDiemExcess: calc.taxablePerDiemExcess,
           perDiemControlMode: calc.perDiemEvaluation.controlMode,
           deductions: calc.totalStatutoryDeductions,
+          employeePension: calc.employeePension7,
+          employerPension: calc.employerPension11,
+          isPensionExempt: calc.isPensionExempt,
+          pensionExemptReason: calc.pensionExemptReason,
           taxAmount: calc.incomeTax,
           netPay: calc.netPay,
         },
@@ -1545,11 +1672,25 @@ export async function syncApprovedPerDiemsToPayroll(
       const avgDailyRate = newDays > 0 ? Math.round((newPd / newDays) * 100) / 100 : 0;
 
       // Compute tax adding only taxable excess (non-taxable Per Diem stays 0 tax!)
+      const isExemptPd =
+        existingPayroll?.isPensionExempt ??
+        emp.isPensionExempt ??
+        (existingPayroll && existingPayroll.employeePension !== null && Number(existingPayroll.employeePension) === 0);
+
+      const exemptReasonPd =
+        existingPayroll?.pensionExemptReason ??
+        emp.pensionExemptReason;
+
       const taxCalc = calculateUnifiedEthiopianPayroll({
         basicSalary,
         allowances: currAllow + newExcess,
         perDiemAllowance: 0,
         loanDeduction,
+        dateOfBirth: emp.dateOfBirth,
+        isPensionExempt: isExemptPd,
+        pensionExemptReason: exemptReasonPd,
+        hasOtherCompanyPension: emp.hasOtherCompanyPension,
+        salarySheetPensionZero: existingPayroll ? Number(existingPayroll.employeePension) === 0 : false,
       });
 
       const netPay =
@@ -1570,6 +1711,10 @@ export async function syncApprovedPerDiemsToPayroll(
               perDiemControlMode: empClaims[0].controlMode,
               taxAmount: taxCalc.incomeTax,
               deductions: taxCalc.totalStatutoryDeductions,
+              employeePension: taxCalc.employeePension7,
+              employerPension: taxCalc.employerPension11,
+              isPensionExempt: taxCalc.isPensionExempt,
+              pensionExemptReason: taxCalc.pensionExemptReason,
               netPay,
             },
           })
@@ -1588,6 +1733,10 @@ export async function syncApprovedPerDiemsToPayroll(
               perDiemControlMode: empClaims[0].controlMode,
               taxAmount: taxCalc.incomeTax,
               deductions: taxCalc.totalStatutoryDeductions,
+              employeePension: taxCalc.employeePension7,
+              employerPension: taxCalc.employerPension11,
+              isPensionExempt: taxCalc.isPensionExempt,
+              pensionExemptReason: taxCalc.pensionExemptReason,
               loanDeduction: 0,
               netPay,
               status: "DRAFT",

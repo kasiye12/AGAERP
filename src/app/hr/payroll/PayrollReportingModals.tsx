@@ -801,6 +801,8 @@ export function PoepaPEN01Modal({
   const [isOpen, setIsOpen] = useState(false);
 
   const monthNameAm = getEthiopianPayrollMonthName(month);
+  const activeContributors = payrolls.filter((p) => p.employeePension > 0);
+  const exemptStaff = payrolls.filter((p) => p.employeePension === 0);
   const totalBasic = payrolls.reduce((sum, p) => sum + p.basicSalary, 0);
   const totalEmpPension = payrolls.reduce((sum, p) => sum + p.employeePension, 0);
   const totalEmployerPension = payrolls.reduce((sum, p) => sum + p.employerPension, 0);
@@ -908,9 +910,11 @@ export function PoepaPEN01Modal({
                 <div className="p-3 bg-gray-50 dark:bg-slate-950/60 rounded-xl border border-gray-200 dark:border-slate-800">
                   <span className="text-[10px] text-gray-400 font-bold uppercase block">Total Insured Staff</span>
                   <span className="text-lg font-black font-mono text-gray-900 dark:text-white mt-1 block">
-                    {payrolls.length} Employees
+                    {activeContributors.length} Contributors
                   </span>
-                  <span className="text-[10px] text-gray-500">Permanent &amp; Contracted</span>
+                  <span className="text-[10px] text-gray-500">
+                    {exemptStaff.length > 0 ? `${exemptStaff.length} Exempt (Age >60 / Other Co.)` : "All Active Contributors"}
+                  </span>
                 </div>
 
                 <div className="p-3 bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-200 dark:border-amber-900/40">

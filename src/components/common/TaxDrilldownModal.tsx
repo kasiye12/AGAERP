@@ -136,6 +136,8 @@ export interface TaxDrilldownViewProps {
   showEmployerPension?: boolean;
   className?: string;
   initialScale?: TaxScaleVersion;
+  isPensionExempt?: boolean;
+  pensionExemptReason?: string;
 }
 
 export function TaxDrilldownView({
@@ -146,9 +148,16 @@ export function TaxDrilldownView({
   showEmployerPension = true,
   className = "",
   initialScale = "CURRENT_2023",
+  isPensionExempt = false,
+  pensionExemptReason,
 }: TaxDrilldownViewProps) {
   const [scale, setScale] = useState<TaxScaleVersion>(initialScale);
   const tax = computeEthiopianTax(basicSalary, allowances, exemptAllowances, scale);
+
+  const effEmpPension = isPensionExempt ? 0 : tax.employeePension7;
+  const effEmployerPension = isPensionExempt ? 0 : tax.employerPension11;
+  const effTotalPension = isPensionExempt ? 0 : tax.totalPension18;
+  const effNetPay = Math.round((tax.grossEarnings - tax.incomeTax - effEmpPension) * 100) / 100;
 
   return (
     <div className={`space-y-4 text-xs ${className}`}>
@@ -221,14 +230,14 @@ export function TaxDrilldownView({
             Employee Pension (7%)
           </span>
           <span className="text-sm font-bold text-blue-700 dark:text-blue-300">
-            {tax.employeePension7.toLocaleString(undefined, {
+            {effEmpPension.toLocaleString(undefined, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}{" "}
             ETB
           </span>
           <div className="text-[10px] text-blue-500 mt-0.5">
-            On Basic Salary
+            {isPensionExempt ? "Statutory Exempt (0%)" : "On Basic Salary"}
           </div>
         </div>
         <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg border border-emerald-200 dark:border-emerald-900/50">
@@ -236,7 +245,7 @@ export function TaxDrilldownView({
             Net Take-Home Pay
           </span>
           <span className="text-sm font-bold text-emerald-700 dark:text-emerald-300">
-            {tax.netPay.toLocaleString(undefined, {
+            {effNetPay.toLocaleString(undefined, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}{" "}
@@ -325,16 +334,22 @@ export function TaxDrilldownView({
       {showEmployerPension && (
         <div className="p-3 bg-purple-50 dark:bg-purple-950/30 rounded-lg border border-purple-200 dark:border-purple-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div>
-            <span className="font-bold text-purple-900 dark:text-purple-300">
-              POEPA Pension Proclamation No. 1268/2022 (18% Total)
+            <span className="font-bold text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
+              POEPA Pension Proclamation No. 1268/2022
+              {isPensionExempt && (
+                <span className="px-1.5 py-0.2 rounded text-[10px] bg-purple-200 dark:bg-purple-900 text-purple-900 dark:text-purple-100 font-bold">
+                  EXEMPT (0%)
+                </span>
+              )}
             </span>
             <p className="text-[11px] text-purple-700 dark:text-purple-400">
-              Employee 7% ({tax.employeePension7.toFixed(2)} ETB) + Employer 11% (
-              {tax.employerPension11.toFixed(2)} ETB)
+              {isPensionExempt
+                ? "Statutory Exemption: Both Employee Pension (0.00 ETB) and Pension From Company (0.00 ETB) are zero."
+                : `Employee 7% (${effEmpPension.toFixed(2)} ETB) + Employer 11% (${effEmployerPension.toFixed(2)} ETB)`}
             </p>
           </div>
           <span className="font-mono font-bold text-purple-900 dark:text-purple-200 text-sm">
-            Total Fund: {tax.totalPension18.toFixed(2)} ETB
+            Total Fund: {effTotalPension.toFixed(2)} ETB
           </span>
         </div>
       )}
@@ -348,12 +363,16 @@ export function TaxDrilldownModal({
   exemptAllowances = 0,
   employeeName = "Employee",
   initialScale = "CURRENT_2023",
+  isPensionExempt = false,
+  pensionExemptReason,
 }: {
   basicSalary: number;
   allowances?: number;
   exemptAllowances?: number;
   employeeName?: string;
   initialScale?: TaxScaleVersion;
+  isPensionExempt?: boolean;
+  pensionExemptReason?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -398,6 +417,8 @@ export function TaxDrilldownModal({
               allowances={allowances}
               exemptAllowances={exemptAllowances}
               initialScale={initialScale}
+              isPensionExempt={isPensionExempt}
+              pensionExemptReason={pensionExemptReason}
             />
 
             <div className="pt-3 border-t border-gray-200 dark:border-slate-800 flex justify-end">
