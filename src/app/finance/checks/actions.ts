@@ -12,7 +12,12 @@ import {
 
 // Helper to get active user
 async function getActiveUser() {
-  const session = await getServerSession(authOptions);
+  let session = null;
+  try {
+    session = await getServerSession(authOptions);
+  } catch (e) {
+    // Graceful fallback for non-request contexts
+  }
   const username = session?.user?.username || (session?.user as any)?.name || "system_user";
   const role = (session?.user as any)?.role || "User";
   const isAdmin =
