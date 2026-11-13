@@ -187,12 +187,12 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 font-sans select-none overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 font-sans select-none overflow-y-auto printable-modal print-isolate-target print:p-0 print:m-0 print:bg-transparent print:static">
       {/* ========================================================================= */}
       {/* MAIN DIALOG: PRINT CHEQUE (Classic Axolon/ERP Window) */}
       {/* ========================================================================= */}
       <div
-        className="w-full max-w-[620px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden"
+        className="w-full max-w-[620px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden print:hidden"
         style={{ minHeight: "340px" }}
       >
         {/* WINDOW TITLE BAR */}
@@ -514,7 +514,7 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
       {/* FLOATING LOOKUP DIALOG: SELECT CHEQUE (Matches screenshot 100%) */}
       {/* ========================================================================= */}
       {isLookupOpen && (
-        <div className="fixed inset-0 z-60 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-3">
+        <div className="fixed inset-0 z-60 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-3 print:hidden">
           <div
             className="w-full max-w-[520px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-100"
             style={{ height: "380px" }}
@@ -680,6 +680,37 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
             setSuccessNotice("Reprint authorization request submitted for Admin review.");
           }}
         />
+      )}
+
+      {/* ========================================================================= */}
+      {/* DEDICATED PRINT CONTAINER: ALWAYS ACTIVE FOR PHYSICAL PRINTING */}
+      {/* ========================================================================= */}
+      {currentCheck && (
+        <div
+          className="hidden print:block print:fixed print:top-0 print:left-0 print-isolate-target print-leaf-container"
+          style={{ margin: 0, padding: 0 }}
+        >
+          <CheckPrintLeaf
+            check={{
+              id: currentCheck.id,
+              checkNumber: chqNumber || currentCheck.checkNumber,
+              payeeName: printName || payeeName || currentCheck.payeeName,
+              amount: Number(amount || currentCheck.amount || 0),
+              checkDate: checkDate || currentCheck.checkDate,
+              memo: currentCheck.memo,
+              voucherRef: currentCheck.paymentVoucher?.voucherNo,
+              bankName: currentCheck.bankAccount?.bankName,
+              accountNumber: currentCheck.bankAccount?.accountNumber,
+              signatories: currentCheck.bankAccount?.signatories,
+              isAccountPayee: isAcPayeeOnly,
+              isBearerStruck: isBearerCrossed,
+            }}
+            template={activeTemplate}
+            showCheckBorder={false}
+            isReprint={currentCheck.printCount > 0}
+            printCount={currentCheck.printCount}
+          />
+        </div>
       )}
     </div>
   );

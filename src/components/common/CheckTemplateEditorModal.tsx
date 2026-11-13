@@ -348,10 +348,10 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
   const selectedFieldObj = (positions[selectedFieldKey] as any) || {};
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-7xl max-h-[94vh] flex flex-col overflow-hidden text-slate-800 dark:text-slate-100">
+    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto printable-modal print-isolate-target print:p-0 print:m-0 print:bg-transparent print:static">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-7xl max-h-[94vh] flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 print:max-h-none print:border-none print:shadow-none print:p-0 print:m-0 print:w-auto">
         {/* Top Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-950/40">
+        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-950/40 print:hidden">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900 shadow-xs">
               <Sliders className="w-5 h-5" />
@@ -442,9 +442,9 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
         {/* Studio Workspace: Split Layout */}
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
           {/* LEFT 7 COLS: Visual Interactive Check Canvas */}
-          <div className="lg:col-span-7 bg-slate-100 dark:bg-slate-950/80 p-4 sm:p-6 overflow-auto flex flex-col items-center justify-center border-r border-slate-200 dark:border-slate-800 relative">
+          <div className="lg:col-span-7 bg-slate-100 dark:bg-slate-950/80 p-4 sm:p-6 overflow-auto flex flex-col items-center justify-center border-r border-slate-200 dark:border-slate-800 relative print:col-span-12 print:w-full print:p-0 print:m-0 print:border-none print:bg-transparent">
             {/* Zoom / Scale bar */}
-            <div className="absolute top-3 left-4 flex items-center gap-2 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs z-30 text-xs">
+            <div className="absolute top-3 left-4 flex items-center gap-2 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs z-30 text-xs print:hidden">
               <span className="text-[11px] font-bold text-slate-500">Zoom:</span>
               <button
                 onClick={() => setPreviewScale((s) => Math.max(0.8, s - 0.1))}
@@ -470,13 +470,13 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
             </div>
 
             {/* Check Dimensions Info Pill */}
-            <div className="absolute top-3 right-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs z-30 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+            <div className="absolute top-3 right-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs z-30 text-[11px] font-mono text-slate-600 dark:text-slate-300 print:hidden">
               <span className="font-bold text-slate-900 dark:text-white">{bankName}</span>: {checkWidthMm}mm × {checkHeightMm}mm
             </div>
 
             {/* Scaled Preview Wrapper */}
             <div
-              className="my-auto transition-transform origin-center flex items-center justify-center p-4"
+              className="my-auto transition-transform origin-center flex items-center justify-center p-4 print:p-0 print:m-0 print:scale-100!"
               style={{
                 transform: `scale(${previewScale})`,
               }}
@@ -492,7 +492,7 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
                 {/* Highlight Selected Field Overlay */}
                 {selectedFieldObj && selectedFieldObj.enabled !== false && (
                   <div
-                    className="absolute pointer-events-none border-2 border-dashed border-blue-500 bg-blue-500/10 rounded transition-all z-20"
+                    className="absolute pointer-events-none border-2 border-dashed border-blue-500 bg-blue-500/10 rounded transition-all z-20 print:hidden"
                     style={{
                       left: `${selectedFieldObj.xMm}mm`,
                       top: `${selectedFieldObj.yMm}mm`,
@@ -509,13 +509,13 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
             </div>
 
             {/* Canvas Bottom Tips */}
-            <div className="mt-auto pt-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-auto pt-3 text-center text-[11px] text-slate-500 dark:text-slate-400 print:hidden">
               💡 Use the <span className="font-bold text-blue-600 dark:text-blue-400">Step Adjustment</span> controls on the right panel to shift coordinates by ±0.5mm, ±1mm, or ±5mm.
             </div>
           </div>
 
           {/* RIGHT 5 COLS: Controls, Dimensions & Precision Calibrator */}
-          <div className="lg:col-span-5 flex flex-col bg-white dark:bg-slate-900 overflow-y-auto">
+          <div className="lg:col-span-5 flex flex-col bg-white dark:bg-slate-900 overflow-y-auto print:hidden">
             {/* Tabs */}
             <div className="grid grid-cols-4 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-center">
               <button

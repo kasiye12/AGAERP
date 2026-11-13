@@ -98,7 +98,7 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
 
   return (
     <div
-      className={`check-print-leaf relative select-none bg-white text-slate-900 overflow-hidden ${
+      className={`check-print-leaf relative select-none bg-white text-slate-900 overflow-hidden print:border-none! print:shadow-none! print:bg-transparent! print:text-black! ${
         showCheckBorder ? "border border-slate-300 shadow-lg" : ""
       } ${className}`}
       style={{
@@ -113,36 +113,11 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
         WebkitPrintColorAdjust: "exact",
       }}
     >
-      {/* Dynamic Print CSS for Page Sizing */}
-      <style jsx global>{`
+      {/* Dynamic Page Sizing for Bank Check Leaf */}
+      <style>{`
         @page {
           size: ${widthMm}mm ${heightMm}mm;
           margin: 0;
-        }
-        @media print {
-          html, body {
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-          }
-          body * {
-            visibility: hidden;
-          }
-          .check-print-leaf, .check-print-leaf * {
-            visibility: visible;
-          }
-          .check-print-leaf {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
-            border: none !important;
-            box-shadow: none !important;
-            margin: 0 !important;
-          }
-          .no-print {
-            display: none !important;
-            visibility: hidden !important;
-          }
         }
       `}</style>
 

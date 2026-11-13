@@ -77,7 +77,7 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 print:min-h-0 print:h-auto print:bg-transparent print:p-0 print:m-0 print-isolate-target">
       {/* Top Navigation & Controls (Hidden when physical printing) */}
       <div className="no-print max-w-5xl mx-auto space-y-4 mb-6">
         <div className="flex items-center justify-between">
@@ -222,7 +222,7 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
       </div>
 
       {/* Main Check Leaf Render Area */}
-      <div className="flex items-center justify-center py-6 sm:py-10 overflow-x-auto">
+      <div className="flex items-center justify-center py-6 sm:py-10 overflow-x-auto print:p-0 print:m-0 print:overflow-visible">
         <CheckPrintLeaf
           check={{
             id: check.id,

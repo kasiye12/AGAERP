@@ -252,7 +252,7 @@ export function TakingOverCertificateModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto printable-modal print-isolate-target print:p-0 print:static print:bg-white print:z-auto">
       <div className="relative w-full max-w-5xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 my-auto flex flex-col max-h-[96vh] overflow-hidden print:m-0 print:border-none print:shadow-none print:max-h-none print:w-full print:bg-white print:rounded-none">
         {/* Top Floating Control Bar (Hidden on Print) */}
         <div className="flex items-center justify-between p-3.5 sm:p-4 border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 print:hidden z-10">

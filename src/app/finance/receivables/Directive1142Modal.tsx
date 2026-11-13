@@ -92,7 +92,7 @@ export function Directive1142Modal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto print:p-0 print:bg-white print:static">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto printable-modal print-isolate-target print:p-0 print:bg-white print:static">
       <div className="bg-white text-black rounded-2xl shadow-2xl max-w-4xl w-full border border-gray-300 my-4 sm:my-8 overflow-hidden print:shadow-none print:border-none print:m-0 print:max-w-none print:rounded-none">
         {/* Top Control Bar (Hidden during print) */}
         <div className="flex items-center justify-between p-4 bg-slate-900 text-white print:hidden">

@@ -50,8 +50,8 @@ export function GoodsReceivingNoteModal({ grn, onClose }: GoodsReceivingNoteModa
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto printable-modal print-isolate-target print:p-0 print:bg-white print:static print:overflow-visible">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl print:max-h-none print:border-none print:shadow-none print:bg-white print:overflow-visible print:w-full print:max-w-none">
         {/* Top Control Bar */}
         <div className="px-6 py-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between no-print">
           <div className="flex items-center gap-2">

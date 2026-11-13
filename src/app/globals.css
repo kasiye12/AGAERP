@@ -287,6 +287,125 @@ body {
     display: none !important;
   }
 
+  /* ========================================================================= */
+  /* PRINT ISOLATION ARCHITECTURE: Suppress background page during modal / check print */
+  /* ========================================================================= */
+
+  /* When any print-isolate target or printable modal is present on the page, hide ALL headers, sidebars, navs, breadcrumbs */
+  body:has(.print-isolate-target) header,
+  body:has(.print-isolate-target) aside,
+  body:has(.print-isolate-target) nav,
+  body:has(.print-isolate-target) [role="navigation"],
+  body:has(.printable-modal) header,
+  body:has(.printable-modal) aside,
+  body:has(.printable-modal) nav,
+  body:has(.printable-modal) [role="navigation"],
+  body:has(.check-print-leaf) header,
+  body:has(.check-print-leaf) aside,
+  body:has(.check-print-leaf) nav,
+  body:has(.check-print-leaf) [role="navigation"] {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* When printing an isolated target or printable modal, HIDE all background page sibling content */
+  body:has(.print-isolate-target) main > div > *:not(:has(.print-isolate-target)):not(.print-isolate-target),
+  body:has(.printable-modal) main > div > *:not(:has(.printable-modal)):not(.printable-modal),
+  body:has(.check-print-leaf) main > div > *:not(:has(.check-print-leaf)):not(.check-print-leaf),
+  body:has(.print-isolate-target) [class*="space-y"] > *:not(:has(.print-isolate-target)):not(.print-isolate-target),
+  body:has(.printable-modal) [class*="space-y"] > *:not(:has(.printable-modal)):not(.printable-modal),
+  body:has(.check-print-leaf) [class*="space-y"] > *:not(:has(.check-print-leaf)):not(.check-print-leaf),
+  body:has(.print-isolate-target) [data-page-content],
+  body:has(.printable-modal) [data-page-content] {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* Reset fixed backdrop overlay wrappers during print so they become transparent, static document flows */
+  .fixed.inset-0:has(.print-isolate-target),
+  .fixed.inset-0:has(.check-print-leaf),
+  .fixed.inset-0:has(.printable-modal),
+  .printable-modal-backdrop,
+  .printable-modal {
+    position: static !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    inset: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Suppress all modal dialog window frames, controls, inputs, and close buttons on paper */
+  .modal-dialog-chrome,
+  .desktop-modal-ui,
+  .no-print,
+  .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* ========================================================================= */
+  /* BANK CHECK PRINTING SPECIFIC RULES */
+  /* ========================================================================= */
+  .check-print-leaf {
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .check-print-leaf * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Multi-page batch check printing */
+  .check-print-leaf-page {
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .check-print-leaf-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
   /* Remove screen containers, fixed viewports and horizontal scrolls */
   body > div,
   main,

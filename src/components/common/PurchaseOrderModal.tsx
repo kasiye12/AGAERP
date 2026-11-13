@@ -59,8 +59,8 @@ export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
   const fulfillmentPct = totalOrdered > 0 ? Math.min(100, Math.round((totalReceived / totalOrdered) * 100)) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto printable-modal print-isolate-target print:p-0 print:bg-white print:static print:overflow-visible">
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl print:max-h-none print:border-none print:shadow-none print:bg-white print:overflow-visible print:w-full print:max-w-none">
         {/* Top Control Bar */}
         <div className="px-6 py-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between no-print">
           <div className="flex items-center gap-2">
@@ -87,8 +87,8 @@ export function PurchaseOrderModal({ po, onClose }: PurchaseOrderModalProps) {
         </div>
 
         {/* Paper Document Body */}
-        <div className="p-8 overflow-y-auto bg-slate-950/40 text-slate-200" ref={printRef}>
-          <div className="bg-white text-slate-900 p-8 rounded-xl shadow-lg border border-slate-300 max-w-3xl mx-auto printable-voucher">
+        <div className="p-8 overflow-y-auto bg-slate-950/40 text-slate-200 print:p-0 print:bg-white print:overflow-visible print:w-full" ref={printRef}>
+          <div className="bg-white text-slate-900 p-8 rounded-xl shadow-lg border border-slate-300 max-w-3xl mx-auto printable-voucher print:p-0 print:shadow-none print:border-none print:max-w-none print:w-full">
             {/* Header */}
             <div className="border-b-2 border-slate-800 pb-4 text-center">
               <CompanyLogo size={52} className="mx-auto mb-2 shadow-xs" />

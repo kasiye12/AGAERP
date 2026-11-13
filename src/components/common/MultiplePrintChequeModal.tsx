@@ -136,12 +136,12 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 font-sans select-none overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 font-sans select-none overflow-y-auto printable-modal print-isolate-target print:p-0 print:m-0 print:bg-transparent print:static">
       {/* ========================================================================= */}
       {/* MULTIPLE PRINT CHEQUE WINDOW (Desktop ERP Style) */}
       {/* ========================================================================= */}
       <div
-        className="w-full max-w-[760px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden"
+        className="w-full max-w-[760px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden print:hidden"
         style={{ minHeight: "440px" }}
       >
         {/* TITLE BAR */}
@@ -431,6 +431,50 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
           </div>
         </div>
       </div>
+
+      {/* ========================================================================= */}
+      {/* DEDICATED BATCH PRINT CONTAINER: SEQUENTIAL LEAF PAGES FOR PHYSICAL PRINTING */}
+      {/* ========================================================================= */}
+      {selectedChecks.length > 0 && (
+        <div
+          className="hidden print:block print-isolate-target"
+          style={{ margin: 0, padding: 0 }}
+        >
+          {selectedChecks.map((chk, idx) => (
+            <div
+              key={chk.id}
+              className="check-print-leaf-page"
+              style={{
+                pageBreakAfter: idx < selectedChecks.length - 1 ? "always" : "auto",
+                breakAfter: idx < selectedChecks.length - 1 ? "page" : "auto",
+                margin: 0,
+                padding: 0,
+              }}
+            >
+              <CheckPrintLeaf
+                check={{
+                  id: chk.id,
+                  checkNumber: chk.checkNumber,
+                  payeeName: chk.payeeName,
+                  amount: Number(chk.amount),
+                  checkDate: chk.checkDate,
+                  memo: chk.memo,
+                  voucherRef: chk.paymentVoucher?.voucherNo,
+                  bankName: chk.bankAccount?.bankName,
+                  accountNumber: chk.bankAccount?.accountNumber,
+                  signatories: chk.bankAccount?.signatories,
+                  isAccountPayee: isAcPayeeOnly,
+                  isBearerStruck: isBearerCrossed,
+                }}
+                template={activeTemplate}
+                showCheckBorder={false}
+                isReprint={chk.printCount > 0}
+                printCount={chk.printCount}
+              />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

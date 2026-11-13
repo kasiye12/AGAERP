@@ -284,7 +284,7 @@ export function StoreVoucherModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-start justify-center p-2 sm:p-4 md:p-6 print:p-0 print:bg-white print:static print:inset-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm flex items-start justify-center p-2 sm:p-4 md:p-6 printable-modal print-isolate-target print:p-0 print:bg-white print:static print:inset-auto">
       {/* Top Floating Action Toolbar - Hidden during print */}
       <div className="w-full max-w-4xl flex flex-col items-center">
         <div className="w-full mb-3 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-2.5 shadow-lg flex flex-wrap items-center justify-between gap-2.5 print:hidden">
