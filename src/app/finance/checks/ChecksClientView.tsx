@@ -50,6 +50,7 @@ import {
 import { CheckTemplateEditorModal } from "@/components/common/CheckTemplateEditorModal";
 import { ChequePaymentsMenu } from "@/components/common/ChequePaymentsMenu";
 import { DesktopPrintChequeModal } from "@/components/common/DesktopPrintChequeModal";
+import { MultiplePrintChequeModal } from "@/components/common/MultiplePrintChequeModal";
 import {
   duplicateCheckTemplate,
   deleteCheckTemplate,
@@ -116,6 +117,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
   const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
   const [isDesktopPrintModalOpen, setIsDesktopPrintModalOpen] = useState(false);
   const [desktopPrintCheckId, setDesktopPrintCheckId] = useState<string | undefined>(undefined);
+  const [isMultiplePrintModalOpen, setIsMultiplePrintModalOpen] = useState(false);
 
   const [selectedCheckForReprint, setSelectedCheckForReprint] = useState<any | null>(null);
   const [selectedRequestForReview, setSelectedRequestForReview] = useState<any | null>(null);
@@ -158,9 +160,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         setIsDesktopPrintModalOpen(true);
         break;
       case "MULTIPLE_PRINT":
-        setActiveTab("register");
-        setStatusFilter("ISSUED");
-        selectAllEligible();
+        setIsMultiplePrintModalOpen(true);
         break;
       default:
         break;
@@ -234,6 +234,15 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
           >
             <Printer className="w-4 h-4 text-blue-600" />
             <span className="hidden sm:inline">Print Cheque (Window)</span>
+          </button>
+
+          <button
+            onClick={() => setIsMultiplePrintModalOpen(true)}
+            className="px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 hover:bg-purple-50 shadow-xs flex items-center gap-1.5 transition-all"
+            title="Open Desktop Axolon Multiple Print Cheque Batch Window"
+          >
+            <Copy className="w-4 h-4 text-purple-600" />
+            <span className="hidden sm:inline">Multiple Print</span>
           </button>
 
           <button
@@ -1359,6 +1368,18 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         templates={templates}
         defaultTemplateId={templates.find((t) => t.isDefault)?.id || templates[0]?.id}
         initialSelectedCheckId={desktopPrintCheckId}
+        onPrinted={refreshData}
+      />
+
+      {/* 13. Desktop Multiple Print Cheque Modal */}
+      <MultiplePrintChequeModal
+        isOpen={isMultiplePrintModalOpen}
+        onClose={() => setIsMultiplePrintModalOpen(false)}
+        availableChecks={checks}
+        templates={templates}
+        bankAccounts={bankAccounts}
+        chequeBooks={chequeBooks}
+        defaultTemplateId={templates.find((t) => t.isDefault)?.id || templates[0]?.id}
         onPrinted={refreshData}
       />
     </div>

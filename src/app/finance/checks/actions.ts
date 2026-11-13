@@ -450,7 +450,7 @@ export async function createBankCheck(data: {
       },
     });
 
-    if (existing) {
+    if (existing && existing.status !== "AVAILABLE") {
       return {
         success: false,
         error: `Check number "${data.checkNumber}" has already been registered for this bank account (Status: ${existing.status}).`,
@@ -478,24 +478,53 @@ export async function createBankCheck(data: {
       }
     }
 
-    const check = await prisma.bankCheck.create({
-      data: {
-        checkNumber: data.checkNumber.trim(),
-        bankAccountId: data.bankAccountId,
-        templateId: templateId || null,
-        paymentVoucherId: data.paymentVoucherId || null,
-        payeeName: data.payeeName.trim(),
-        amount: Number(data.amount),
-        currency: "ETB",
-        checkDate: data.checkDate ? new Date(data.checkDate) : new Date(),
-        memo: data.memo?.trim() || null,
-        status: "ISSUED",
-        isAccountPayee: data.isAccountPayee ?? true,
-        isBearerStruck: data.isBearerStruck ?? true,
-        printCount: 0,
-        isLockedForReprint: false,
-      },
-    });
+    let check;
+    if (existing && existing.status === "AVAILABLE") {
+      check = await prisma.bankCheck.update({
+        where: { id: existing.id },
+        data: {
+          templateId: templateId || existing.templateId || null,
+          paymentVoucherId: data.paymentVoucherId || null,
+          payeeName: data.payeeName.trim(),
+          amount: Number(data.amount),
+          currency: "ETB",
+          checkDate: data.checkDate ? new Date(data.checkDate) : new Date(),
+          memo: data.memo?.trim() || null,
+          status: "ISSUED",
+          isAccountPayee: data.isAccountPayee ?? true,
+          isBearerStruck: data.isBearerStruck ?? true,
+        },
+      });
+
+      if (existing.chequeBookId) {
+        await prisma.chequeBook.update({
+          where: { id: existing.chequeBookId },
+          data: {
+            usedLeaves: { increment: 1 },
+            availableLeaves: { decrement: 1 },
+          },
+        });
+      }
+    } else {
+      check = await prisma.bankCheck.create({
+        data: {
+          checkNumber: data.checkNumber.trim(),
+          bankAccountId: data.bankAccountId,
+          templateId: templateId || null,
+          paymentVoucherId: data.paymentVoucherId || null,
+          payeeName: data.payeeName.trim(),
+          amount: Number(data.amount),
+          currency: "ETB",
+          checkDate: data.checkDate ? new Date(data.checkDate) : new Date(),
+          memo: data.memo?.trim() || null,
+          status: "ISSUED",
+          isAccountPayee: data.isAccountPayee ?? true,
+          isBearerStruck: data.isBearerStruck ?? true,
+          printCount: 0,
+          isLockedForReprint: false,
+        },
+      });
+    }
 
     // Create initial audit log
     await prisma.checkPrintLog.create({
@@ -1653,5 +1682,34 @@ export async function getNextAvailableCheque(bankAccountId: string) {
   } catch (error: any) {
     console.error("Failed to get next available check:", error);
     return null;
+  }
+}
+
+export async function executeBatchCheckPrint(
+  checkIds: string[],
+  options?: {
+    templateId?: string;
+  }
+) {
+  try {
+    const user = await getActiveUser();
+    const results = [];
+
+    for (const id of checkIds) {
+      const res = await executeCheckPrint(id, {
+        templateId: options?.templateId,
+      });
+      results.push({ id, ...res });
+    }
+
+    revalidatePath("/finance/checks");
+    return {
+      success: true,
+      results,
+      printedCount: results.filter((r) => r.success).length,
+    };
+  } catch (error: any) {
+    console.error("Batch print failed:", error);
+    return { success: false, error: error.message || "Failed to execute batch print" };
   }
 }
