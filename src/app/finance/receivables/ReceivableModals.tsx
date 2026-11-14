@@ -690,7 +690,7 @@ export function OfficialInvoicePrintModal({
   if (!isOpen || !invoice) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto print:p-0 print:bg-white print:static">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto printable-modal print-isolate-target print:p-0 print:bg-white print:static">
       <div className="bg-white text-black rounded-2xl shadow-2xl max-w-4xl w-full border border-gray-300 my-4 sm:my-8 overflow-hidden print:shadow-none print:border-none print:m-0 print:max-w-none print:rounded-none">
         <div className="flex items-center justify-between p-4 bg-slate-900 text-white print:hidden">
           <div className="flex items-center gap-2">
@@ -713,7 +713,7 @@ export function OfficialInvoicePrintModal({
           </div>
         </div>
 
-        <div className="p-8 sm:p-12 space-y-6 text-black bg-white print:p-4">
+        <div className="p-8 sm:p-12 space-y-6 text-black bg-white print:p-2 print:space-y-3 print-receipt-sheet">
           {/* Header Box */}
           <div className="border-2 border-black flex">
             <div className="w-40 sm:w-48 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
@@ -877,7 +877,7 @@ export function OfficialCashReceiptPrintModal({
   if (!isOpen || !receipt) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto print:p-0 print:bg-white print:static">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto printable-modal print-isolate-target print:p-0 print:bg-white print:static">
       <div className="bg-white text-black rounded-2xl shadow-2xl max-w-3xl w-full border border-gray-300 my-4 sm:my-8 overflow-hidden print:shadow-none print:border-none print:m-0 print:max-w-none print:rounded-none">
         <div className="flex items-center justify-between p-4 bg-slate-900 text-white print:hidden">
           <div className="flex items-center gap-2">
@@ -900,7 +900,7 @@ export function OfficialCashReceiptPrintModal({
           </div>
         </div>
 
-        <div className="p-8 sm:p-10 space-y-5 text-black bg-white print:p-4">
+        <div className="p-8 sm:p-10 space-y-5 text-black bg-white print:p-2 print:space-y-3 print-receipt-sheet">
           <div className="border-2 border-black flex">
             <div className="w-36 border-r-2 border-black p-3 flex flex-col items-center justify-center text-center shrink-0">
               <CompanyLogo size={56} />

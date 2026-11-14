@@ -241,7 +241,7 @@ body {
 /* Enterprise Print Specific Rules for Construction ISO Forms & Financial Reports */
 @media print {
   @page {
-    size: auto;
+    size: portrait;
     margin: 8mm 8mm 8mm 8mm;
   }
 
@@ -288,18 +288,42 @@ body {
   }
 
   /* ========================================================================= */
-  /* PRINT ISOLATION ARCHITECTURE: Suppress background page during modal / check print */
+  /* UNIVERSAL MODAL PRINT ISOLATION: Hides entire background page during modal print */
   /* ========================================================================= */
 
-  /* When any print-isolate target or printable modal is present on the page, hide ALL headers, sidebars, navs, breadcrumbs */
-  body:has(.print-isolate-target) header,
-  body:has(.print-isolate-target) aside,
-  body:has(.print-isolate-target) nav,
-  body:has(.print-isolate-target) [role="navigation"],
+  /* When ANY modal, dialog, or print target is open: */
+  body:has(.fixed.inset-0) header,
+  body:has(.fixed.inset-0) aside,
+  body:has(.fixed.inset-0) nav,
+  body:has(.fixed.inset-0) [role="navigation"],
+  body:has(.fixed.inset-0) [data-sidebar],
+  body:has(.fixed.inset-0) .sidebar,
+  body:has(.fixed.inset-0) [aria-label="Breadcrumb"],
+  body:has(.fixed.inset-0) .breadcrumbs,
+  body:has([role="dialog"]) header,
+  body:has([role="dialog"]) aside,
+  body:has([role="dialog"]) nav,
+  body:has([role="dialog"]) [role="navigation"],
+  body:has([role="dialog"]) [data-sidebar],
+  body:has([role="dialog"]) .sidebar,
+  body:has([role="dialog"]) [aria-label="Breadcrumb"],
+  body:has([role="dialog"]) .breadcrumbs,
   body:has(.printable-modal) header,
   body:has(.printable-modal) aside,
   body:has(.printable-modal) nav,
   body:has(.printable-modal) [role="navigation"],
+  body:has(.printable-modal) [data-sidebar],
+  body:has(.printable-modal) .sidebar,
+  body:has(.printable-modal) [aria-label="Breadcrumb"],
+  body:has(.printable-modal) .breadcrumbs,
+  body:has(.print-isolate-target) header,
+  body:has(.print-isolate-target) aside,
+  body:has(.print-isolate-target) nav,
+  body:has(.print-isolate-target) [role="navigation"],
+  body:has(.print-isolate-target) [data-sidebar],
+  body:has(.print-isolate-target) .sidebar,
+  body:has(.print-isolate-target) [aria-label="Breadcrumb"],
+  body:has(.print-isolate-target) .breadcrumbs,
   body:has(.check-print-leaf) header,
   body:has(.check-print-leaf) aside,
   body:has(.check-print-leaf) nav,
@@ -313,15 +337,13 @@ body {
     overflow: hidden !important;
   }
 
-  /* When printing an isolated target or printable modal, HIDE all background page sibling content */
-  body:has(.print-isolate-target) main > div > *:not(:has(.print-isolate-target)):not(.print-isolate-target),
-  body:has(.printable-modal) main > div > *:not(:has(.printable-modal)):not(.printable-modal),
-  body:has(.check-print-leaf) main > div > *:not(:has(.check-print-leaf)):not(.check-print-leaf),
-  body:has(.print-isolate-target) [class*="space-y"] > *:not(:has(.print-isolate-target)):not(.print-isolate-target),
-  body:has(.printable-modal) [class*="space-y"] > *:not(:has(.printable-modal)):not(.printable-modal),
-  body:has(.check-print-leaf) [class*="space-y"] > *:not(:has(.check-print-leaf)):not(.check-print-leaf),
-  body:has(.print-isolate-target) [data-page-content],
-  body:has(.printable-modal) [data-page-content] {
+  /* Universal Background Content Hiding:
+     Hides all elements inside main that do not contain the active modal, are not the modal, and are not inside the modal */
+  body:has(.fixed.inset-0) main *:not(:has(.fixed.inset-0)):not(.fixed.inset-0):not(.fixed.inset-0 *),
+  body:has([role="dialog"]) main *:not(:has([role="dialog"])):not([role="dialog"]):not([role="dialog"] *),
+  body:has(.printable-modal) main *:not(:has(.printable-modal)):not(.printable-modal):not(.printable-modal *),
+  body:has(.print-isolate-target) main *:not(:has(.print-isolate-target)):not(.print-isolate-target):not(.print-isolate-target *),
+  body:has(.check-print-leaf) main *:not(:has(.check-print-leaf)):not(.check-print-leaf):not(.check-print-leaf *) {
     display: none !important;
     visibility: hidden !important;
     height: 0 !important;
@@ -331,7 +353,22 @@ body {
     overflow: hidden !important;
   }
 
+  /* Explicitly suppress background page tables, KPIs, and card grids when a modal is active */
+  body:has(.fixed.inset-0) table:not(.fixed.inset-0 table),
+  body:has([role="dialog"]) table:not([role="dialog"] table),
+  body:has(.printable-modal) table:not(.printable-modal table),
+  body:has(.print-isolate-target) table:not(.print-isolate-target table),
+  body:has(.check-print-leaf) table:not(.check-print-leaf table),
+  body:has(.fixed.inset-0) [data-page-content],
+  body:has([role="dialog"]) [data-page-content],
+  body:has(.printable-modal) [data-page-content],
+  body:has(.print-isolate-target) [data-page-content] {
+    display: none !important;
+  }
+
   /* Reset fixed backdrop overlay wrappers during print so they become transparent, static document flows */
+  .fixed.inset-0,
+  [role="dialog"],
   .fixed.inset-0:has(.print-isolate-target),
   .fixed.inset-0:has(.check-print-leaf),
   .fixed.inset-0:has(.printable-modal),
@@ -353,9 +390,37 @@ body {
     inset: auto !important;
     border: none !important;
     box-shadow: none !important;
+    float: none !important;
+  }
+
+  /* Remove screen containers, fixed viewports and horizontal scrolls from modal content */
+  .fixed.inset-0 > div,
+  [role="dialog"] > div,
+  .printable-modal > div,
+  .print-isolate-target,
+  .print-isolate-target > div {
+    position: static !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
   }
 
   /* Suppress all modal dialog window frames, controls, inputs, and close buttons on paper */
+  .fixed.inset-0 .print\:hidden,
+  .fixed.inset-0 button,
+  [role="dialog"] .print\:hidden,
+  [role="dialog"] button,
+  .printable-modal .print\:hidden,
+  .printable-modal button,
   .modal-dialog-chrome,
   .desktop-modal-ui,
   .no-print,
@@ -367,6 +432,16 @@ body {
     margin: 0 !important;
     padding: 0 !important;
     overflow: hidden !important;
+  }
+
+  /* Prevent awkward page breaks inside the printable sheet / voucher card */
+  .fixed.inset-0 .border-2,
+  .printable-modal .border-2,
+  .printable-sheet,
+  .print-receipt-sheet,
+  [data-printable-sheet] {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 
   /* ========================================================================= */

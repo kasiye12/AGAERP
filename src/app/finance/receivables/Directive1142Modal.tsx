@@ -123,7 +123,7 @@ export function Directive1142Modal({
         </div>
 
         {/* Printable Official Document */}
-        <div className="p-8 sm:p-12 space-y-5 text-black bg-white print:p-4">
+        <div className="p-8 sm:p-12 space-y-5 text-black bg-white print:p-2 print:space-y-3 print-receipt-sheet">
           {/* Official Ministry of Revenues Directive 1142 Header */}
           <div className="border-b-2 border-black pb-4 text-center relative">
             <div className="flex items-center justify-between mb-2">
