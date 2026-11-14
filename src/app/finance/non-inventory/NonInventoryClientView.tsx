@@ -44,7 +44,7 @@ import {
   ProjectOption,
   BankAccountOption,
 } from "./NonInventoryModals";
-import { NON_INVENTORY_CATEGORIES } from "./actions";
+import { NON_INVENTORY_CATEGORIES } from "./constants";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
 export interface SerializedNonInventoryPayment {
@@ -228,13 +228,13 @@ export default function NonInventoryClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handlePrint}
+          <Link
+            href="/finance/non-inventory/reports/payment-voucher"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold text-xs transition"
           >
             <Printer className="w-4 h-4" />
-            Print Report
-          </button>
+            Print Vouchers (NIP-01)
+          </Link>
           <NewNonInventoryPaymentModal projects={projects} bankAccounts={bankAccounts} />
         </div>
       </div>

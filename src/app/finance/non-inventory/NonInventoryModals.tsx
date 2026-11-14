@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition, useMemo } from "react";
+import Link from "next/link";
 import {
   CreditCard,
   Plus,
@@ -40,8 +41,8 @@ import {
   disburseNonInventoryPayment,
   settleWorkAdvance,
   cancelNonInventoryPayment,
-  NON_INVENTORY_CATEGORIES,
 } from "./actions";
+import { NON_INVENTORY_CATEGORIES } from "./constants";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
 
@@ -1139,8 +1140,8 @@ export function ViewNonInventoryVoucherModal({
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs text-left">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-2xl w-full p-6 relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs text-left printable-modal">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-2xl w-full p-6 relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto print-isolate-target">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-blue-600" />
@@ -1149,12 +1150,20 @@ export function ViewNonInventoryVoucherModal({
                 </h3>
               </div>
               <div className="flex items-center gap-2">
+                <Link
+                  href={`/finance/non-inventory/reports/payment-voucher?id=${payment.id}`}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 transition"
+                  target="_blank"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print Official Form NIP-01
+                </Link>
                 <button
                   onClick={handlePrint}
                   className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 text-gray-700 dark:text-gray-200 flex items-center gap-1"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  Print
+                  Quick Print
                 </button>
                 <button onClick={() => setIsOpen(false)} className="text-gray-400 hover:text-gray-600">
                   <X className="w-5 h-5" />

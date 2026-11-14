@@ -373,19 +373,33 @@ export default async function PaymentVoucherReportPage({
                         </strong>
                       </div>
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
-                        <span className="text-slate-600">Bank &amp; Account Number:</span>
+                        <span className="text-slate-600">Disbursement Channel:</span>
                         <span className="font-mono font-bold text-slate-900">
-                          {v.bankName || "Commercial Bank of Ethiopia"} — {v.bankAccountNo || "N/A"}
+                          {v.paymentMethod === "CASH"
+                            ? "Cash On Hand / Site Petty Cash Float (GL 1000)"
+                            : `${v.bankName || "Commercial Bank of Ethiopia"} — ${v.bankAccountNo || "N/A"}`}
                         </span>
                       </div>
                       <div className="flex justify-between border-b border-dotted border-slate-300 pb-1">
                         <span className="text-slate-600">Payment Instrument:</span>
                         <span className="font-bold text-emerald-900 uppercase">
-                          {v.paymentMethod.replace("_", " ")}
+                          {v.paymentMethod === "CHECK"
+                            ? "Cheque Payment (Commercial Bank Check)"
+                            : v.paymentMethod === "CASH"
+                            ? "Cash Payment (Petty Cash Voucher)"
+                            : v.paymentMethod === "BANK_TRANSFER"
+                            ? "Bank Transfer Payment (Electronic Advice)"
+                            : v.paymentMethod.replace("_", " ")}
                         </span>
                       </div>
                       <div className="flex justify-between items-center border-b border-dotted border-slate-300 pb-1">
-                        <span className="text-slate-600">Check / Transfer Ref No:</span>
+                        <span className="text-slate-600">
+                          {v.paymentMethod === "CHECK"
+                            ? "Cheque Leaf Number:"
+                            : v.paymentMethod === "CASH"
+                            ? "Cash Receipt / Voucher Ref:"
+                            : "Transfer Advice Ref (FT):"}
+                        </span>
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-slate-800">
                             {v.checkOrReferenceNo || "Pending / Issuance Advice"}

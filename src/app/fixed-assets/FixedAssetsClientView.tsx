@@ -303,10 +303,6 @@ export default function FixedAssetsClientView({
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
     <div className="space-y-6">
       {/* Header with Title and Global Action Buttons */}
@@ -331,13 +327,14 @@ export default function FixedAssetsClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handlePrint}
+          <Link
+            href="/fixed-assets/reports/asset-card"
+            target="_blank"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold text-xs transition"
           >
             <Printer className="w-4 h-4" />
-            Print Report
-          </button>
+            Print Asset Cards (FAC-01)
+          </Link>
           <TransferAssetModal allAssets={initialAssets} />
           <LogMaintenanceModal allAssets={initialAssets} />
           <AssetDisposalModal allAssets={initialAssets} />
@@ -705,6 +702,14 @@ export default function FixedAssetsClientView({
                           <td className="py-3.5 px-4 text-right">
                             <div className="flex items-center justify-end gap-1">
                               <ViewFixedAssetModal asset={asset} triggerVariant="icon" />
+                              <Link
+                                href={`/fixed-assets/reports/asset-card?id=${asset.id}`}
+                                target="_blank"
+                                title="Print Asset Card (FAC-01)"
+                                className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-gray-400 hover:text-blue-600 rounded-lg transition"
+                              >
+                                <Printer className="w-4 h-4" />
+                              </Link>
                               <EditFixedAssetModal asset={asset} />
                               <TransferAssetModal asset={asset} triggerVariant="icon" />
                               <LogMaintenanceModal asset={asset} triggerVariant="icon" />
@@ -812,6 +817,14 @@ export default function FixedAssetsClientView({
                     </div>
                     <div className="flex items-center gap-1">
                       <ViewFixedAssetModal asset={asset} triggerVariant="icon" />
+                      <Link
+                        href={`/fixed-assets/reports/asset-card?id=${asset.id}`}
+                        target="_blank"
+                        title="Print Asset Card (FAC-01)"
+                        className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-gray-400 hover:text-blue-600 rounded-lg transition"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </Link>
                       <EditFixedAssetModal asset={asset} />
                       <DeleteFixedAssetButton
                         assetId={asset.id}
@@ -841,7 +854,17 @@ export default function FixedAssetsClientView({
                 Formal transfer log between construction projects, central yards, and site custodians.
               </p>
             </div>
-            <TransferAssetModal allAssets={initialAssets} />
+            <div className="flex items-center gap-2">
+              <Link
+                href="/fixed-assets/reports/transfer-form"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold text-xs transition"
+              >
+                <Printer className="w-4 h-4" />
+                Print Transfer Forms (FAT-01)
+              </Link>
+              <TransferAssetModal allAssets={initialAssets} />
+            </div>
           </div>
 
           <div className="bg-white dark:bg-slate-900 shadow-xs rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
@@ -856,12 +879,13 @@ export default function FixedAssetsClientView({
                     <th className="py-3 px-4">Transfer Date</th>
                     <th className="py-3 px-4">Authorized By</th>
                     <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                   {initialTransfers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-gray-400">
+                      <td colSpan={8} className="py-12 text-center text-gray-400">
                         No asset transfers logged yet. Use &ldquo;Transfer Asset&rdquo; to initiate a relocation.
                       </td>
                     </tr>
@@ -900,6 +924,16 @@ export default function FixedAssetsClientView({
                             {t.status}
                           </span>
                         </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <Link
+                            href={`/fixed-assets/reports/transfer-form?id=${t.id}`}
+                            target="_blank"
+                            title="Print Handover Form (FAT-01)"
+                            className="inline-flex p-1.5 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-gray-400 hover:text-indigo-600 rounded-lg transition"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </Link>
+                        </td>
                       </tr>
                     ))
                   )}
@@ -923,7 +957,17 @@ export default function FixedAssetsClientView({
                 Routine periodic servicing, major overhauls, component replacements, calibration certifications, and workshop expenses.
               </p>
             </div>
-            <LogMaintenanceModal allAssets={initialAssets} />
+            <div className="flex items-center gap-2">
+              <Link
+                href="/fixed-assets/reports/maintenance-log"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold text-xs transition"
+              >
+                <Printer className="w-4 h-4" />
+                Print Work Orders (MD-01)
+              </Link>
+              <LogMaintenanceModal allAssets={initialAssets} />
+            </div>
           </div>
 
           <div className="bg-white dark:bg-slate-900 shadow-xs rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
@@ -940,12 +984,13 @@ export default function FixedAssetsClientView({
                     <th className="py-3 px-4 text-right">Cost (ETB)</th>
                     <th className="py-3 px-4">Next Due Date</th>
                     <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                   {initialMaintenances.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-12 text-center text-gray-400">
+                      <td colSpan={10} className="py-12 text-center text-gray-400">
                         No maintenance jobs recorded. Use &ldquo;Log Maintenance&rdquo; to add service history.
                       </td>
                     </tr>
@@ -983,6 +1028,16 @@ export default function FixedAssetsClientView({
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
                             {m.status}
                           </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <Link
+                            href={`/fixed-assets/reports/maintenance-log?id=${m.id}`}
+                            target="_blank"
+                            title="Print Work Order (MD-01)"
+                            className="inline-flex p-1.5 hover:bg-amber-50 dark:hover:bg-amber-950/50 text-gray-400 hover:text-amber-600 rounded-lg transition"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </Link>
                         </td>
                       </tr>
                     ))
