@@ -2503,7 +2503,7 @@ export function CreateIpcPaymentVoucherModal({
 }) {
   const [bankName, setBankName] = useState("Commercial Bank of Ethiopia");
   const [bankAccountNo, setBankAccountNo] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"BANK_TRANSFER" | "CHECK" | "CPO" | "CASH" | "TELEBIRR">("BANK_TRANSFER");
+  const [paymentMethod, setPaymentMethod] = useState<"BANK_TRANSFER" | "CHECK" | "CASH">("BANK_TRANSFER");
   const [checkOrReferenceNo, setCheckOrReferenceNo] = useState("");
   const [voucherDateEth, setVoucherDateEth] = useState("12/04/2016 ዓ.ም");
   const [preparedBy, setPreparedBy] = useState("Senior Quantity Surveyor & AP Accountant");
@@ -2512,7 +2512,7 @@ export function CreateIpcPaymentVoucherModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleIpcPaymentMethodSelect = (method: "BANK_TRANSFER" | "CHECK" | "CPO" | "CASH" | "TELEBIRR") => {
+  const handleIpcPaymentMethodSelect = (method: "BANK_TRANSFER" | "CHECK" | "CASH") => {
     setPaymentMethod(method);
     if (method === "CASH") {
       setBankAccountNo("");

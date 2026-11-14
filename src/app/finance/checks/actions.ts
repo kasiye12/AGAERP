@@ -78,6 +78,28 @@ export async function getCheckTemplates() {
       templates = await prisma.checkPrintTemplate.findMany({
         orderBy: [{ isDefault: "desc" }, { name: "asc" }],
       });
+    } else {
+      // Ensure default CBE template has latest branch and CBE standards
+      const cbe = templates.find((t) => t.code === "TPL-CBE-STD-01");
+      if (cbe) {
+        const parsed = JSON.parse(cbe.fieldPositions as string);
+        if (!parsed.branch) {
+          const defaultCbe = STANDARD_ETHIOPIAN_CHECK_TEMPLATES[0];
+          await prisma.checkPrintTemplate.update({
+            where: { id: cbe.id },
+            data: {
+              amountPrefix: defaultCbe.amountPrefix,
+              amountSuffix: defaultCbe.amountSuffix,
+              wordsPrefix: defaultCbe.wordsPrefix,
+              wordsSuffix: defaultCbe.wordsSuffix,
+              fieldPositions: JSON.stringify(defaultCbe.fieldPositions),
+            },
+          });
+          templates = await prisma.checkPrintTemplate.findMany({
+            orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+          });
+        }
+      }
     }
 
     return templates.map((t) => ({

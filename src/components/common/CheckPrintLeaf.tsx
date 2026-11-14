@@ -18,6 +18,7 @@ export interface CheckPrintData {
   memo?: string | null;
   voucherRef?: string | null;
   bankName?: string;
+  branchName?: string;
   accountNumber?: string;
   signatories?: string | null;
   isAccountPayee?: boolean;
@@ -237,6 +238,21 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
         </div>
       )}
 
+      {/* 2b. BRANCH NAME (e.g. "BOLE" under Commercial Bank of Ethiopia) */}
+      {fieldPositions.branch?.enabled !== false && (check.branchName || check.bankName) && (
+        <div
+          className="absolute z-10 whitespace-nowrap font-serif font-black uppercase text-slate-900 select-none tracking-wider leading-none"
+          style={{
+            left: `${fieldPositions.branch?.xMm || 108}mm`,
+            top: `${fieldPositions.branch?.yMm || 22}mm`,
+            fontSize: `${fieldPositions.branch?.fontSizePt || 13}pt`,
+            fontWeight: fieldPositions.branch?.fontWeight || "bold",
+          }}
+        >
+          {(check.branchName || "BOLE").replace(/\s+branch$/i, "")}
+        </div>
+      )}
+
       {/* 3. PAYEE NAME */}
       {fieldPositions.payee?.enabled !== false && (
         <div
@@ -255,19 +271,19 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
         </div>
       )}
 
-      {/* 4. "OR BEARER" STRIKE-THROUGH LINE */}
+      {/* 4. "OR BEARER" STRIKE-THROUGH (ወይም ላመጣው) */}
       {(check.isBearerStruck ?? template.strikeBearer) &&
         fieldPositions.bearerStrike?.enabled !== false && (
           <div
-            className="absolute z-10 pointer-events-none"
+            className="absolute z-10 pointer-events-none select-none font-mono font-bold tracking-widest text-slate-900 leading-none"
             style={{
               left: `${fieldPositions.bearerStrike.xMm}mm`,
               top: `${fieldPositions.bearerStrike.yMm}mm`,
-              width: `${fieldPositions.bearerStrike.widthMm ?? 22}mm`,
-              height: "1.5px",
-              backgroundColor: "#0f172a",
+              fontSize: `${fieldPositions.bearerStrike.fontSizePt || 9.5}pt`,
             }}
-          />
+          >
+            {fieldPositions.bearerStrike.text || "XXXXXXX"}
+          </div>
         )}
 
       {/* 5. AMOUNT IN WORDS - LINE 1 */}

@@ -700,6 +700,7 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
               memo: currentCheck.memo,
               voucherRef: currentCheck.paymentVoucher?.voucherNo,
               bankName: currentCheck.bankAccount?.bankName,
+              branchName: currentCheck.bankAccount?.branchName || "BOLE Branch",
               accountNumber: currentCheck.bankAccount?.accountNumber,
               signatories: currentCheck.bankAccount?.signatories,
               isAccountPayee: isAcPayeeOnly,

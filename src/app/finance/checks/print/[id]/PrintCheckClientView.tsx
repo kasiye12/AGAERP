@@ -233,6 +233,7 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
             memo: check.memo,
             voucherRef: check.paymentVoucher?.voucherNo,
             bankName: check.bankAccount?.bankName,
+            branchName: check.bankAccount?.branchName || "BOLE Branch",
             accountNumber: check.bankAccount?.accountNumber,
             signatories: check.bankAccount?.signatories,
             isAccountPayee: check.isAccountPayee,

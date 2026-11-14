@@ -523,6 +523,15 @@ export async function disbursePaymentVoucher(formData: FormData) {
             type: "ASSET",
           },
         }),
+        prisma.account.upsert({
+          where: { accountCode: "1010" },
+          update: {},
+          create: {
+            accountCode: "1010",
+            accountName: "Cash on Hand / Main Cash Float",
+            type: "ASSET",
+          },
+        }),
       ]);
 
       const costAccount = await prisma.account.findUnique({ where: { accountCode: costCode } });
@@ -532,6 +541,7 @@ export async function disbursePaymentVoucher(formData: FormData) {
       const retentionAccount = await prisma.account.findUnique({ where: { accountCode: "2130" } });
       const contraAccount = await prisma.account.findUnique({ where: { accountCode: "5050" } });
       const bankAccount = await prisma.account.findUnique({ where: { accountCode: "1000" } });
+      const cashAccount = await prisma.account.findUnique({ where: { accountCode: "1010" } });
 
       glJournalRef = `JV-${voucher.voucherNo}`;
 
@@ -644,17 +654,18 @@ export async function disbursePaymentVoucher(formData: FormData) {
         );
       }
 
-      // CR: Bank Disbursement (Net Payable Disbursed from CBE)
-      if (bankAccount && netPayable > 0) {
+      // CR: Disbursement based on payment method (GL 1010 Cash / GL 1000 Bank)
+      const creditAccount = paymentMethod === "CASH" ? cashAccount : bankAccount;
+      if (creditAccount && netPayable > 0) {
         journalTransactions.push(
           prisma.transaction.create({
             data: {
-              accountId: bankAccount.id,
+              accountId: creditAccount.id,
               projectId: voucher.projectId || undefined,
               transactionDate: disbursedAt,
               type: "CREDIT",
               amount: netPayable,
-              description: `Payment Disbursement for ${voucher.voucherNo} (${voucher.payeeName})`,
+              description: `${paymentMethod === "CASH" ? "Cash" : paymentMethod === "CHECK" ? "Cheque" : "Bank Transfer"} Payment for ${voucher.voucherNo} (${voucher.payeeName})`,
               reference: glJournalRef,
             },
           })
@@ -663,6 +674,42 @@ export async function disbursePaymentVoucher(formData: FormData) {
 
       if (journalTransactions.length > 0) {
         await prisma.$transaction(journalTransactions);
+      }
+    }
+
+    // Automatically link or register BankCheck if paid by Cheque
+    if (paymentMethod === "CHECK" && (checkOrReferenceNo || voucher.checkOrReferenceNo)) {
+      const chkNum = (checkOrReferenceNo || voucher.checkOrReferenceNo)!.trim();
+      try {
+        const defaultBank = await prisma.bankAccount.findFirst({
+          where: { status: "ACTIVE" },
+        });
+        if (defaultBank) {
+          const existingChk = await prisma.bankCheck.findFirst({
+            where: {
+              bankAccountId: defaultBank.id,
+              checkNumber: chkNum,
+            },
+          });
+          if (!existingChk) {
+            await prisma.bankCheck.create({
+              data: {
+                bankAccountId: defaultBank.id,
+                checkNumber: chkNum,
+                paymentVoucherId: voucher.id,
+                voucherNo: voucher.voucherNo,
+                payeeName: voucher.payeeName,
+                payeeNameAmharic: voucher.payeeNameAmharic,
+                amount: voucher.netPayable,
+                checkDate: disbursedAt,
+                memo: `Payment Voucher ${voucher.voucherNo}: ${voucher.description.slice(0, 100)}`,
+                status: "ISSUED",
+              },
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("Could not auto-register BankCheck:", err);
       }
     }
 

@@ -32,10 +32,12 @@ export interface AccountPayeePosition extends CheckFieldPosition {
 
 export interface BearerStrikePosition extends CheckFieldPosition {
   widthMm?: number;
+  text?: string;
 }
 
 export interface CheckTemplateFieldPositions {
   date: DateFieldPosition;
+  branch?: CheckFieldPosition;
   payee: CheckFieldPosition;
   amountWordsLine1: CheckFieldPosition;
   amountWordsLine2: CheckFieldPosition;
@@ -94,10 +96,10 @@ export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
     currency: "ETB",
     currencyWords: "Birr",
     fractionWords: "Cents",
-    amountPrefix: "**ETB ",
+    amountPrefix: "**",
     amountSuffix: "**",
-    wordsPrefix: "***",
-    wordsSuffix: "ONLY ***",
+    wordsPrefix: "**",
+    wordsSuffix: " Only**",
     accountPayeeCross: true,
     accountPayeeText: "A/C PAYEE ONLY",
     strikeBearer: true,
@@ -106,7 +108,7 @@ export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
     printSignatoryLabels: true,
     fieldPositions: {
       date: {
-        xMm: 152,
+        xMm: 142,
         yMm: 15,
         fontSizePt: 10,
         fontWeight: "bold",
@@ -117,57 +119,66 @@ export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
         boxCount: 8,
         enabled: true,
       },
+      branch: {
+        xMm: 108,
+        yMm: 22,
+        fontSizePt: 13,
+        fontWeight: "bold",
+        enabled: true,
+      },
       payee: {
-        xMm: 34,
-        yMm: 27,
-        maxWidthMm: 155,
+        xMm: 28,
+        yMm: 28,
+        maxWidthMm: 135,
         fontSizePt: 11,
         fontWeight: "bold",
-        prefix: "***",
-        suffix: "***",
+        prefix: "**",
+        suffix: "**",
         enabled: true,
       },
       amountWordsLine1: {
-        xMm: 34,
-        yMm: 36,
-        maxWidthMm: 155,
+        xMm: 28,
+        yMm: 38,
+        maxWidthMm: 140,
         fontSizePt: 10,
         fontWeight: "bold",
-        prefix: "***",
+        prefix: "**",
         suffix: "",
         enabled: true,
       },
       amountWordsLine2: {
-        xMm: 22,
-        yMm: 43,
-        maxWidthMm: 120,
+        xMm: 16,
+        yMm: 46,
+        maxWidthMm: 125,
         fontSizePt: 10,
         fontWeight: "bold",
         prefix: "",
-        suffix: " ONLY ***",
+        suffix: " Only**",
         enabled: true,
       },
       amountNumbers: {
         xMm: 150,
-        yMm: 41,
+        yMm: 44,
         maxWidthMm: 45,
         fontSizePt: 12,
         fontWeight: "bold",
-        prefix: "**ETB ",
+        prefix: "**",
         suffix: "**",
         enabled: true,
       },
       accountPayee: {
-        xMm: 14,
-        yMm: 12,
-        angleDeg: -45,
+        xMm: 12,
+        yMm: 10,
+        angleDeg: -35,
         text: "A/C PAYEE ONLY",
         enabled: true,
       },
       bearerStrike: {
-        xMm: 172,
-        yMm: 28,
+        xMm: 165,
+        yMm: 30,
         widthMm: 20,
+        text: "XXXXXXX",
+        fontSizePt: 9,
         enabled: true,
       },
       signatories: {
@@ -957,7 +968,7 @@ export function formatDateForCheck(
   if (format === "SEPARATED_BOXES") {
     const chars = `${day}${month}${year}`.split("");
     return {
-      formattedString: `${day}/${month}/${year}`,
+      formattedString: `${day} - ${month} - ${year}`,
       characters: chars, // 8 characters
     };
   }

@@ -204,13 +204,25 @@ export function PaymentVoucherModal({
             {/* Col 2: Bilingual Titles */}
             <div className="col-span-6 text-center px-2">
               <h1 className="text-lg font-black tracking-wider text-slate-900 dark:text-white print:text-black font-serif uppercase">
-                የክፍያ ማዘዣ እና ማረጋገጫ ሰነድ
+                {data.paymentMethod === "CASH"
+                  ? "የጥሬ ገንዘብ ክፍያ ማዘዣ እና ማረጋገጫ ሰነድ"
+                  : data.paymentMethod === "CHECK" || data.paymentMethod === "CHEQUE"
+                  ? "የቼክ ክፍያ ማዘዣ እና ማረጋገጫ ሰነድ"
+                  : "የባንክ ማስተላለፊያ እና የክፍያ ማዘዣ ሰነድ"}
               </h1>
               <h2 className="text-xs font-bold tracking-widest text-slate-800 dark:text-slate-200 print:text-black uppercase mt-0.5">
-                PAYMENT VOUCHER &amp; DISBURSEMENT AUTHORIZATION
+                {data.paymentMethod === "CASH"
+                  ? "CASH PAYMENT VOUCHER (MODEL CPV-01)"
+                  : data.paymentMethod === "CHECK" || data.paymentMethod === "CHEQUE"
+                  ? "CHEQUE DISBURSEMENT VOUCHER (MODEL PV-01 / CHQ)"
+                  : "BANK TRANSFER PAYMENT VOUCHER (MODEL BTV-01)"}
               </h2>
               <div className="inline-block mt-1 px-2.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded bg-slate-100 dark:bg-slate-800 print:bg-gray-100 border border-slate-300 dark:border-slate-600 print:border-gray-400">
-                MODEL PV-01 / ሞዴል ፒቪ 01 • PROCLAMATION NO. 979/2016
+                {data.paymentMethod === "CASH"
+                  ? "MODEL CPV-01 / ሞዴል ሲፒቪ 01 • CASH DISBURSEMENT"
+                  : data.paymentMethod === "CHECK" || data.paymentMethod === "CHEQUE"
+                  ? "MODEL PV-01 (CHEQUE) • COMMERCIAL BANK CHECK"
+                  : "MODEL BTV-01 • ELECTRONIC FUNDS TRANSFER ADVICE"}
               </div>
             </div>
 
@@ -295,7 +307,12 @@ export function PaymentVoucherModal({
                 <div className="flex justify-between border-b border-dotted border-slate-200 dark:border-slate-800 pb-1">
                   <span className="text-slate-500">Payment Instrument:</span>
                   <span className="font-semibold text-emerald-800 dark:text-emerald-400">
-                    {data.paymentMethod.replace("_", " ")} {data.checkOrReferenceNo ? `(Ref: ${data.checkOrReferenceNo})` : ""}
+                    {data.paymentMethod === "CHECK" || data.paymentMethod === "CHEQUE"
+                      ? "Cheque Payment"
+                      : data.paymentMethod === "CASH"
+                      ? "Cash Payment"
+                      : "Bank Transfer Payment"}
+                    {data.checkOrReferenceNo ? ` (Ref: ${data.checkOrReferenceNo})` : ""}
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-dotted border-slate-200 dark:border-slate-800 pb-1">
@@ -536,8 +553,22 @@ export function PaymentVoucherModal({
               {/* 4. Disbursed / Received By */}
               <div className="border border-slate-300 dark:border-slate-700 rounded-md p-2 flex flex-col justify-between h-28 bg-white dark:bg-slate-900">
                 <div className="font-bold text-slate-700 dark:text-slate-300">
-                  Disbursed / Paid<br />
-                  <span className="font-serif font-normal text-[9px]">የከፈለው / ተከፋይ</span>
+                  {data.paymentMethod === "CASH" ? (
+                    <>
+                      Received By (Payee)<br />
+                      <span className="font-serif font-normal text-[9px]">ተቀባይ / ተከፋይ ፊርማ</span>
+                    </>
+                  ) : data.paymentMethod === "CHECK" || data.paymentMethod === "CHEQUE" ? (
+                    <>
+                      Cheque Disbursed &amp; Handed<br />
+                      <span className="font-serif font-normal text-[9px]">ቼክ ያስረከበው / ተቀባይ</span>
+                    </>
+                  ) : (
+                    <>
+                      Transfer Executed / Verified<br />
+                      <span className="font-serif font-normal text-[9px]">የከፈለው / ማረጋገጫ</span>
+                    </>
+                  )}
                 </div>
                 <div className="font-mono text-[10px] font-semibold text-slate-900 dark:text-white">
                   {data.disbursedBy || "Disbursing Cashier"}

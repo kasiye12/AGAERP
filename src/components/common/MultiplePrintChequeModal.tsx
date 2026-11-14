@@ -461,6 +461,7 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
                   memo: chk.memo,
                   voucherRef: chk.paymentVoucher?.voucherNo,
                   bankName: chk.bankAccount?.bankName,
+                  branchName: chk.bankAccount?.branchName || "BOLE Branch",
                   accountNumber: chk.bankAccount?.accountNumber,
                   signatories: chk.bankAccount?.signatories,
                   isAccountPayee: isAcPayeeOnly,

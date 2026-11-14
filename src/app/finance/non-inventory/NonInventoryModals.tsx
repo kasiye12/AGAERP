@@ -1181,9 +1181,35 @@ export function ViewNonInventoryVoucherModal({
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 block font-bold">PAYMENT METHOD</span>
-                  <span className="font-bold text-blue-600 dark:text-blue-400 text-sm">
-                    {payment.paymentMethod.replace("_", " ")}
-                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="font-bold text-blue-600 dark:text-blue-400 text-sm">
+                      {payment.paymentMethod === "CHEQUE"
+                        ? "Cheque Payment"
+                        : payment.paymentMethod === "CASH"
+                        ? "Cash Payment"
+                        : "Bank Transfer Payment"}
+                    </span>
+                    {payment.paymentMethod === "CHEQUE" && (
+                      <Link
+                        href="/finance/checks"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-300"
+                        title="Open Check Register"
+                      >
+                        <Printer className="w-3 h-3" />
+                        <span>Cheque Leaf</span>
+                      </Link>
+                    )}
+                  </div>
+                  {payment.paymentMethod === "CHEQUE" && payment.chequeNo && (
+                    <span className="text-[10px] text-gray-500 font-mono block">
+                      Cheque №: {payment.chequeNo} ({payment.bankName || "CBE"})
+                    </span>
+                  )}
+                  {payment.paymentMethod === "BANK_TRANSFER" && payment.bankAccountNo && (
+                    <span className="text-[10px] text-gray-500 font-mono block">
+                      A/C: {payment.bankAccountNo} ({payment.bankName || "CBE"})
+                    </span>
+                  )}
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 block font-bold">BENEFICIARY / PAYEE</span>

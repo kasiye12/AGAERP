@@ -752,8 +752,22 @@ export default async function PaymentVoucherReportPage({
                     {/* 4. Disbursed / Settled By */}
                     <div className="border border-black rounded p-2 flex flex-col justify-between h-28 bg-white">
                       <div className="font-bold text-slate-800">
-                        Disbursed / Paid<br />
-                        <span className="font-serif font-normal text-[9px]">የከፈለው ካሸር / ተከፋይ</span>
+                        {v.paymentMethod === "CASH" ? (
+                          <>
+                            Received By (Payee)<br />
+                            <span className="font-serif font-normal text-[9px]">ተቀባይ / ተከፋይ ፊርማ</span>
+                          </>
+                        ) : v.paymentMethod === "CHECK" ? (
+                          <>
+                            Cheque Handed &amp; Received<br />
+                            <span className="font-serif font-normal text-[9px]">ቼክ ያስረከበው / ተቀባይ</span>
+                          </>
+                        ) : (
+                          <>
+                            Disbursed / Settled<br />
+                            <span className="font-serif font-normal text-[9px]">የከፈለው ካሸር / ማረጋገጫ</span>
+                          </>
+                        )}
                       </div>
                       <div className="font-mono text-[10px] font-semibold text-black">
                         {v.disbursedBy || "Disbursing Cashier"}
