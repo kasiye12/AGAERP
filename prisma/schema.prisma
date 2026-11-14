@@ -376,6 +376,9 @@ model Project {
 
   // HR Employee Loans
   employeeLoans               EmployeeLoan[]
+
+  // Non-Inventory Payments
+  nonInventoryPayments        NonInventoryPayment[]
 }
 
 model ProjectAssignment {
@@ -1132,7 +1135,65 @@ model FixedAsset {
 
   equipmentId String?    @unique
   equipment   Equipment? @relation(fields: [equipmentId], references: [id])
+  department  String?
+  serialNumber String?
+  modelNumber  String?
   disposalRecords DisposalRecord[]
+  transfers       FixedAssetTransfer[]
+  maintenances    FixedAssetMaintenance[]
+}
+
+model FixedAssetTransfer {
+  id              String      @id @default(uuid())
+  transferNo      String      @unique // e.g. "FAT-2026-0001"
+  fixedAssetId    String
+  fixedAsset      FixedAsset  @relation(fields: [fixedAssetId], references: [id], onDelete: Cascade)
+
+  fromProject     String?
+  toProject       String?
+  fromDepartment  String?
+  toDepartment    String?
+  fromLocation    String?
+  toLocation      String?
+  fromCustodian   String?
+  toCustodian     String
+
+  transferDate    DateTime    @default(now())
+  transferReason  String?
+  authorizedBy    String
+  handoverNotes   String?     @db.Text
+  status          String      @default("COMPLETED") // PENDING, APPROVED, COMPLETED, CANCELLED
+
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([fixedAssetId])
+  @@index([transferDate])
+}
+
+model FixedAssetMaintenance {
+  id              String      @id @default(uuid())
+  maintenanceNo   String      @unique // e.g. "FAM-2026-0001"
+  fixedAssetId    String
+  fixedAsset      FixedAsset  @relation(fields: [fixedAssetId], references: [id], onDelete: Cascade)
+
+  serviceType     String      // PREVENTIVE, ROUTINE_SERVICE, MAJOR_OVERHAUL, BREAKDOWN_REPAIR, CALIBRATION, INSPECTION
+  serviceDate     DateTime    @default(now())
+  cost            Decimal     @default(0.00) @db.Decimal(15, 2)
+  provider        String      // Internal Workshop or Third-Party Vendor (e.g. MOENCO, Ries Engineering, Nyala Motors)
+  meterReading    String?     // Odometer (km) or Engine Hours (hrs)
+  nextServiceDue  DateTime?
+  performedBy     String?
+  workOrderRef    String?
+  description     String      @db.Text
+  partsReplaced   String?     @db.Text
+  status          String      @default("COMPLETED") // SCHEDULED, IN_PROGRESS, COMPLETED
+
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([fixedAssetId])
+  @@index([serviceDate])
 }
 
 // ==========================================
@@ -2861,6 +2922,7 @@ model PaymentVoucher {
   subcontractorCertificates    PaymentCertificate[]
   finalAccounts                SubcontractorFinalAccount[]
   checks                       BankCheck[]
+  nonInventoryPayments         NonInventoryPayment[]
 
   @@index([projectId])
   @@index([supplierId])
@@ -2902,6 +2964,102 @@ model WithholdingTaxReceipt {
 
   @@index([receiptDate])
   @@index([remittedToMoREV])
+}
+
+// ==========================================
+// MODULE: NON-INVENTORY PAYMENT & WORK ADVANCE MANAGEMENT
+// ==========================================
+model NonInventoryPayment {
+  id                    String    @id @default(uuid())
+  requestNo             String    @unique // e.g. "NIP-2026-0001"
+  requestDate           DateTime  @default(now())
+  requestDateEth        String?   // e.g. "06/03/2017 ዓ.ም"
+
+  // 9 Dedicated Non-Inventory Payment Categories:
+  // WORK_ADVANCE, TRANSPORTATION, FUEL_LUBRICANT, TRAVEL_ACCOMMODATION, PER_DIEM, OFFICE_ADMIN, UTILITY, MAINTENANCE_REPAIR, OTHER_OPERATIONAL
+  category              String
+  title                 String
+  description           String    @db.Text
+
+  // Payee / Beneficiary
+  payeeType             String    @default("EMPLOYEE") // EMPLOYEE, SERVICE_PROVIDER, UTILITY_CORP, OTHER
+  payeeName             String
+  payeePhone            String?
+  payeeDepartment       String?
+
+  projectId             String?
+  project               Project?  @relation(fields: [projectId], references: [id])
+  department            String?   // Engineering, Operations, Site Office, Logistics, Administration, Finance
+
+  // Financial Breakdown
+  amount                Decimal   @db.Decimal(15, 2)
+  vatAmount             Decimal   @default(0.00) @db.Decimal(15, 2)
+  whtAmount             Decimal   @default(0.00) @db.Decimal(15, 2)
+  netPayable            Decimal   @db.Decimal(15, 2)
+  currency              String    @default("ETB")
+
+  // Payment Method Selection: CHEQUE, CASH, BANK_TRANSFER
+  paymentMethod         String    @default("BANK_TRANSFER") // CHEQUE, CASH, BANK_TRANSFER
+  bankName              String?
+  bankAccountNo         String?
+  chequeNo              String?
+  chequeDate            DateTime?
+  referenceNo           String?
+
+  // Approval Workflow
+  status                String    @default("PENDING_AUDIT") // DRAFT, PENDING_APPROVAL, APPROVED, DISBURSED, REJECTED, CANCELLED
+  approvalLevel         String    @default("LEVEL_1") // LEVEL_1 (Up to 50k ETB), LEVEL_2 (50k - 250k ETB), LEVEL_3 (> 250k ETB)
+  requestedBy           String
+  auditedBy             String?
+  auditedAt             DateTime?
+  approvedBy            String?
+  approvedAt            DateTime?
+  disbursedBy           String?
+  disbursedAt           DateTime?
+
+  // Work Advance Tracking & Settlement
+  isWorkAdvance         Boolean   @default(false)
+  advanceSettledAmount  Decimal   @default(0.00) @db.Decimal(15, 2)
+  advanceBalance        Decimal   @default(0.00) @db.Decimal(15, 2)
+  settlementStatus      String    @default("NOT_APPLICABLE") // NOT_APPLICABLE, UNSETTLED, PARTIALLY_SETTLED, FULLY_SETTLED
+  settlementDueDate     DateTime?
+
+  // General Ledger & Linking
+  glJournalPosted       Boolean   @default(false)
+  glJournalRef          String?
+  paymentVoucherId      String?
+  paymentVoucher        PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id])
+
+  settlements           WorkAdvanceSettlement[]
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([category])
+  @@index([status])
+  @@index([projectId])
+  @@index([paymentMethod])
+  @@index([requestDate])
+}
+
+model WorkAdvanceSettlement {
+  id                    String    @id @default(uuid())
+  settlementNo          String    @unique // e.g. "WAS-2026-0001"
+  nonInventoryPaymentId String
+  nonInventoryPayment   NonInventoryPayment @relation(fields: [nonInventoryPaymentId], references: [id], onDelete: Cascade)
+
+  settlementDate        DateTime  @default(now())
+  spentAmount           Decimal   @db.Decimal(15, 2)
+  returnedAmount        Decimal   @default(0.00) @db.Decimal(15, 2)
+  receiptNumbers        String?
+  expenseDetails        String    @db.Text
+  verifiedBy            String
+  status                String    @default("VERIFIED") // PENDING, VERIFIED, REJECTED
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([nonInventoryPaymentId])
 }
 
 // ==========================================

@@ -1034,6 +1034,76 @@ export const UpdateFixedAssetSchema = z.object({
   status: z.enum(["IN_USE", "UNDER_MAINTENANCE", "DISPOSED", "RETIRED", "IDLE", "MAINTENANCE", "SOLD"]).optional(),
 });
 
+export const TransferFixedAssetSchema = z.object({
+  assetId: stringNonEmpty("Asset ID"),
+  toProject: optionalString,
+  toDepartment: optionalString,
+  toLocation: optionalString,
+  toCustodian: stringNonEmpty("New Custodian Name"),
+  transferDate: validDateString("Transfer Date"),
+  transferReason: optionalString,
+  authorizedBy: stringNonEmpty("Authorizing Official"),
+  handoverNotes: optionalString,
+});
+
+export const RecordFixedAssetMaintenanceSchema = z.object({
+  assetId: stringNonEmpty("Asset ID"),
+  serviceType: z.enum(["ROUTINE_SERVICE", "PREVENTIVE", "MAJOR_OVERHAUL", "BREAKDOWN_REPAIR", "CALIBRATION", "INSPECTION"]),
+  serviceDate: validDateString("Service Date"),
+  cost: optionalNumberCoerce("Service Cost (ETB)", 0).default(0),
+  provider: stringNonEmpty("Service Provider / Workshop"),
+  meterReading: optionalString,
+  nextServiceDue: optionalDateString("Next Service Due Date"),
+  performedBy: optionalString,
+  workOrderRef: optionalString,
+  description: stringNonEmpty("Maintenance Description"),
+  partsReplaced: optionalString,
+});
+
+export const CreateNonInventoryPaymentSchema = z.object({
+  category: z.enum([
+    "WORK_ADVANCE",
+    "TRANSPORTATION",
+    "FUEL_LUBRICANT",
+    "TRAVEL_ACCOMMODATION",
+    "PER_DIEM",
+    "OFFICE_ADMIN",
+    "UTILITY",
+    "MAINTENANCE_REPAIR",
+    "OTHER_OPERATIONAL",
+  ]),
+  title: stringNonEmpty("Payment Title / Purpose"),
+  description: stringNonEmpty("Detailed Explanation"),
+  payeeType: z.enum(["EMPLOYEE", "SERVICE_PROVIDER", "UTILITY_CORP", "OTHER"]).default("EMPLOYEE"),
+  payeeName: stringNonEmpty("Payee / Beneficiary Name"),
+  payeePhone: optionalString,
+  payeeDepartment: optionalString,
+  projectId: optionalString,
+  department: optionalString,
+  amount: positiveNumberCoerce("Requested Amount (ETB)"),
+  vatAmount: optionalNumberCoerce("VAT Amount (ETB)", 0).default(0),
+  whtAmount: optionalNumberCoerce("Withholding Tax Amount (ETB)", 0).default(0),
+  netPayable: positiveNumberCoerce("Net Payable Amount (ETB)"),
+  paymentMethod: z.enum(["CHEQUE", "CASH", "BANK_TRANSFER"]).default("BANK_TRANSFER"),
+  bankName: optionalString,
+  bankAccountNo: optionalString,
+  chequeNo: optionalString,
+  chequeDate: optionalDateString("Cheque Date"),
+  referenceNo: optionalString,
+  isWorkAdvance: z.preprocess((val) => val === "true" || val === true || val === "1" || val === 1, z.boolean()).default(false),
+  settlementDueDate: optionalDateString("Settlement Due Date"),
+});
+
+export const CreateWorkAdvanceSettlementSchema = z.object({
+  paymentId: stringNonEmpty("Work Advance Payment ID"),
+  settlementDate: validDateString("Settlement Date"),
+  spentAmount: positiveNumberCoerce("Total Spent Amount (ETB)"),
+  returnedAmount: optionalNumberCoerce("Returned Unused Cash (ETB)", 0).default(0),
+  receiptNumbers: optionalString,
+  expenseDetails: stringNonEmpty("Expense Breakdown & Notes"),
+  verifiedBy: stringNonEmpty("Verifying Finance Officer"),
+});
+
 export const LogFuelTransactionSchema = z.object({
   vehicleId: stringNonEmpty("Vehicle"),
   driverId: stringNonEmpty("Driver"),

@@ -25,12 +25,20 @@ import {
   Check,
   FileText,
   AlertTriangle,
+  ArrowRightLeft,
+  Wrench,
+  Archive,
+  Printer,
+  Sparkles,
 } from "lucide-react";
 import {
   createFixedAsset,
   updateAssetStatus,
   updateFixedAsset,
   deleteFixedAsset,
+  transferFixedAsset,
+  recordFixedAssetMaintenance,
+  recordFixedAssetDisposal,
 } from "./actions";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -48,13 +56,31 @@ export function RegisterAssetModal() {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  const generateCode = (cat: string) => {
+    const prefixes: Record<string, string> = {
+      MOVABLE: "EQP",
+      IMMOVABLE: "BLD",
+      PLANT: "PLT",
+      VEHICLE: "VEH",
+      "IT Equipment": "IT",
+      "QA Equipment": "LAB",
+      "Office Furniture": "FUR",
+    };
+    const prefix = prefixes[cat] || "AST";
+    const year = new Date().getFullYear();
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    return `FA-${prefix}-${year}-${rand}`;
+  };
+
   const [category, setCategory] = useState("MOVABLE");
+  const [assetCode, setAssetCode] = useState(() => generateCode("MOVABLE"));
   const [deprRate, setDeprRate] = useState(20.0);
   const [usefulLife, setUsefulLife] = useState(10);
   const [subCategory, setSubCategory] = useState("Heavy Earthmoving Plant");
 
   const handleCategoryChange = (newCat: string) => {
     setCategory(newCat);
+    setAssetCode(generateCode(newCat));
     const defaults = CATEGORY_DEFAULTS[newCat];
     if (defaults) {
       setDeprRate(defaults.rate);
@@ -117,14 +143,25 @@ export function RegisterAssetModal() {
               {/* Asset Code & Name */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Asset Tag / Code *
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-semibold text-gray-700 dark:text-gray-300">
+                      Asset Code / Tag *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setAssetCode(generateCode(category))}
+                      className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5"
+                    >
+                      <Sparkles className="w-3 h-3" /> Auto
+                    </button>
+                  </div>
                   <input
                     type="text"
                     name="assetCode"
                     required
-                    placeholder="e.g. EQ-008"
+                    value={assetCode}
+                    onChange={(e) => setAssetCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. FA-EQP-2026-001"
                     className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white uppercase font-mono"
                   />
                 </div>
@@ -1344,6 +1381,791 @@ export function DeleteFixedAssetButton({
                 Confirm Deletion
               </button>
             </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function TransferAssetModal({
+  asset,
+  allAssets = [],
+  triggerVariant = "button",
+}: {
+  asset?: { id: string; assetCode: string; name: string; location: string | null; custodian: string | null };
+  allAssets?: { id: string; assetCode: string; name: string; location: string | null; custodian: string | null }[];
+  triggerVariant?: "button" | "icon" | "menu";
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [selectedAssetId, setSelectedAssetId] = useState(asset?.id || (allAssets[0]?.id || ""));
+
+  const targetAsset = asset || allAssets.find((a) => a.id === selectedAssetId) || allAssets[0];
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    if (!formData.get("assetId") && targetAsset) {
+      formData.set("assetId", targetAsset.id);
+    }
+
+    startTransition(async () => {
+      const res = await transferFixedAsset(formData);
+      if (res.success) {
+        setIsOpen(false);
+      } else {
+        alert(res.message || "Failed to execute transfer.");
+      }
+    });
+  };
+
+  return (
+    <>
+      {triggerVariant === "icon" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="p-1.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          title="Transfer Asset"
+        >
+          <ArrowRightLeft className="w-4 h-4" />
+        </button>
+      ) : triggerVariant === "menu" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="w-full text-left px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-2"
+        >
+          <ArrowRightLeft className="w-3.5 h-3.5 text-blue-500" />
+          <span>Transfer Custody / Project</span>
+        </button>
+      ) : (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center gap-2 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs font-semibold text-xs transition-all"
+        >
+          <ArrowRightLeft className="w-4 h-4" />
+          <span>Transfer Asset</span>
+        </button>
+      )}
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-xl w-full p-6 relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600">
+                  <ArrowRightLeft className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Fixed Asset Transfer Authorization
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Inter-Departmental &amp; Project Site Re-allocation (Model FAT-01)
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setIsOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
+              {!asset && allAssets.length > 0 && (
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Select Capital Asset to Transfer *
+                  </label>
+                  <select
+                    name="assetId"
+                    value={selectedAssetId}
+                    onChange={(e) => setSelectedAssetId(e.target.value)}
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
+                    required
+                  >
+                    {allAssets.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.assetCode} • {a.name} (Current: {a.location || "Unallocated"} / {a.custodian || "No custodian"})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {asset && (
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700 flex justify-between items-center">
+                  <div>
+                    <span className="text-[10px] text-gray-500 uppercase tracking-wider block font-bold">Selected Asset</span>
+                    <span className="font-bold text-gray-900 dark:text-white text-sm font-mono">{asset.assetCode}</span>
+                    <span className="text-gray-600 dark:text-gray-300 ml-2">{asset.name}</span>
+                  </div>
+                  <div className="text-right text-[11px] text-gray-500">
+                    <div>Location: <strong className="text-gray-700 dark:text-gray-300">{asset.location || "N/A"}</strong></div>
+                    <div>Custodian: <strong className="text-gray-700 dark:text-gray-300">{asset.custodian || "N/A"}</strong></div>
+                  </div>
+                  <input type="hidden" name="assetId" value={asset.id} />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Destination Project / Site *
+                  </label>
+                  <input
+                    type="text"
+                    name="toProject"
+                    required
+                    placeholder="e.g. Modjo-Hawassa Lot 3 Expressway"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Destination Department
+                  </label>
+                  <input
+                    type="text"
+                    name="toDepartment"
+                    placeholder="e.g. Earthworks & Pavement Section"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Physical Location / Yard
+                  </label>
+                  <input
+                    type="text"
+                    name="toLocation"
+                    placeholder="e.g. Section 2 Main Yard, Ch. 45+200"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Receiving Custodian Name *
+                  </label>
+                  <input
+                    type="text"
+                    name="toCustodian"
+                    required
+                    placeholder="e.g. Eng. Yohannes Haile (Site Chief)"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Transfer Date *
+                  </label>
+                  <input
+                    type="date"
+                    name="transferDate"
+                    required
+                    defaultValue={new Date().toISOString().split("T")[0]}
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Authorized Official / Approved By *
+                  </label>
+                  <input
+                    type="text"
+                    name="authorizedBy"
+                    required
+                    defaultValue="Project Director"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Reason for Transfer
+                </label>
+                <input
+                  type="text"
+                  name="transferReason"
+                  placeholder="e.g. Critical earthmoving phase deployment, project completion reallocation"
+                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Handover Condition &amp; Technical Notes
+                </label>
+                <textarea
+                  name="handoverNotes"
+                  rows={2}
+                  placeholder="e.g. Unit inspected with logbook, tools, fire extinguisher, spare tyre in good condition."
+                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-5 py-2 font-medium rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Execute Transfer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function LogMaintenanceModal({
+  asset,
+  allAssets = [],
+  triggerVariant = "button",
+}: {
+  asset?: { id: string; assetCode: string; name: string };
+  allAssets?: { id: string; assetCode: string; name: string }[];
+  triggerVariant?: "button" | "icon" | "menu";
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [selectedAssetId, setSelectedAssetId] = useState(asset?.id || (allAssets[0]?.id || ""));
+
+  const targetAsset = asset || allAssets.find((a) => a.id === selectedAssetId) || allAssets[0];
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    if (!formData.get("assetId") && targetAsset) {
+      formData.set("assetId", targetAsset.id);
+    }
+
+    startTransition(async () => {
+      const res = await recordFixedAssetMaintenance(formData);
+      if (res.success) {
+        setIsOpen(false);
+      } else {
+        alert(res.message || "Failed to record maintenance.");
+      }
+    });
+  };
+
+  return (
+    <>
+      {triggerVariant === "icon" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="p-1.5 text-gray-400 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          title="Log Maintenance"
+        >
+          <Wrench className="w-4 h-4" />
+        </button>
+      ) : triggerVariant === "menu" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="w-full text-left px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-2"
+        >
+          <Wrench className="w-3.5 h-3.5 text-amber-500" />
+          <span>Log Service &amp; Maintenance</span>
+        </button>
+      ) : (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center gap-2 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs font-semibold text-xs transition-all"
+        >
+          <Wrench className="w-4 h-4" />
+          <span>Log Maintenance</span>
+        </button>
+      )}
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-xl w-full p-6 relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600">
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Record Asset Maintenance &amp; Service
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Track servicing costs, repairs, workshop logs, and meter intervals
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setIsOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
+              {!asset && allAssets.length > 0 && (
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Select Capital Asset *
+                  </label>
+                  <select
+                    name="assetId"
+                    value={selectedAssetId}
+                    onChange={(e) => setSelectedAssetId(e.target.value)}
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
+                    required
+                  >
+                    {allAssets.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.assetCode} • {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {asset && (
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700 flex justify-between items-center">
+                  <div>
+                    <span className="text-[10px] text-gray-500 uppercase tracking-wider block font-bold">Asset Under Service</span>
+                    <span className="font-bold text-gray-900 dark:text-white text-sm font-mono">{asset.assetCode}</span>
+                    <span className="text-gray-600 dark:text-gray-300 ml-2">{asset.name}</span>
+                  </div>
+                  <input type="hidden" name="assetId" value={asset.id} />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Service / Maintenance Type *
+                  </label>
+                  <select
+                    name="serviceType"
+                    defaultValue="ROUTINE_SERVICE"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
+                    required
+                  >
+                    <option value="ROUTINE_SERVICE">Routine Periodic Service (250h / 500h / 5,000 km)</option>
+                    <option value="PREVENTIVE">Preventive Maintenance Inspection (PMI)</option>
+                    <option value="MAJOR_OVERHAUL">Major Engine / Hydraulic Overhaul</option>
+                    <option value="BREAKDOWN_REPAIR">Breakdown &amp; Unscheduled Repair</option>
+                    <option value="CALIBRATION">Calibration &amp; Metrology Certification</option>
+                    <option value="INSPECTION">Statutory Safety Inspection</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Service Date *
+                  </label>
+                  <input
+                    type="date"
+                    name="serviceDate"
+                    required
+                    defaultValue={new Date().toISOString().split("T")[0]}
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Total Cost (ETB) *
+                  </label>
+                  <input
+                    type="number"
+                    name="cost"
+                    required
+                    min="0"
+                    step="1"
+                    placeholder="e.g. 45000"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Service Provider / Workshop *
+                  </label>
+                  <input
+                    type="text"
+                    name="provider"
+                    required
+                    placeholder="e.g. MOENCO / TNT Central Workshop"
+                    defaultValue="TNT Central Mechanical Workshop"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Meter Reading (km / hrs)
+                  </label>
+                  <input
+                    type="text"
+                    name="meterReading"
+                    placeholder="e.g. 4,250 hrs or 85,200 km"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Next Service Due Date
+                  </label>
+                  <input
+                    type="date"
+                    name="nextServiceDue"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Performed By / Mechanic
+                  </label>
+                  <input
+                    type="text"
+                    name="performedBy"
+                    placeholder="e.g. Chief Mechanic Tsegaye"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Work Order / Invoice Ref
+                  </label>
+                  <input
+                    type="text"
+                    name="workOrderRef"
+                    placeholder="e.g. WO-2026-081"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Maintenance Description &amp; Scope of Work *
+                </label>
+                <textarea
+                  name="description"
+                  required
+                  rows={2}
+                  placeholder="e.g. Engine oil and filters replaced, hydraulic system flushed, valve clearance calibrated."
+                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Parts &amp; Consumables Replaced
+                </label>
+                <input
+                  type="text"
+                  name="partsReplaced"
+                  placeholder="e.g. 2x Oil Filter (Cat P/N 1R-0716), 40L 15W-40 Lubricant, O-rings"
+                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-5 py-2 font-medium rounded-xl bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Save Maintenance Record
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AssetDisposalModal({
+  asset,
+  allAssets = [],
+  triggerVariant = "button",
+}: {
+  asset?: { id: string; assetCode: string; name: string; purchaseValue: number; salvageValue: number | null; depreciationRate: number; purchaseDate: string };
+  allAssets?: { id: string; assetCode: string; name: string; purchaseValue: number; salvageValue: number | null; depreciationRate: number; purchaseDate: string }[];
+  triggerVariant?: "button" | "icon" | "menu";
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [selectedAssetId, setSelectedAssetId] = useState(asset?.id || (allAssets[0]?.id || ""));
+  const [salePrice, setSalePrice] = useState<number>(0);
+
+  const targetAsset = asset || allAssets.find((a) => a.id === selectedAssetId) || allAssets[0];
+
+  const estimatedNBV = targetAsset ? Math.max(
+    Number(targetAsset.salvageValue || 0),
+    Number(targetAsset.purchaseValue) - (Number(targetAsset.purchaseValue) * (Number(targetAsset.depreciationRate) / 100) * 2)
+  ) : 0;
+
+  const gainLoss = salePrice - estimatedNBV;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    if (!formData.get("assetId") && targetAsset) {
+      formData.set("assetId", targetAsset.id);
+    }
+
+    startTransition(async () => {
+      const res = await recordFixedAssetDisposal(formData);
+      if (res.success) {
+        setIsOpen(false);
+      } else {
+        alert(res.message || "Failed to record disposal.");
+      }
+    });
+  };
+
+  return (
+    <>
+      {triggerVariant === "icon" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="p-1.5 text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
+          title="Dispose / Condemn Asset"
+        >
+          <Archive className="w-4 h-4" />
+        </button>
+      ) : triggerVariant === "menu" ? (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="w-full text-left px-3 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2"
+        >
+          <Archive className="w-3.5 h-3.5" />
+          <span>Statutory Asset Disposal (MD-01)</span>
+        </button>
+      ) : (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="inline-flex items-center gap-2 px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-xs font-semibold text-xs transition-all"
+        >
+          <Archive className="w-4 h-4" />
+          <span>Statutory Disposal</span>
+        </button>
+      )}
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs text-left">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-xl w-full p-6 relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-4 border-b border-gray-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600">
+                  <Archive className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                    Capital Asset Condemnation &amp; Disposal
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    FDRE Income Tax Proclamation No. 979/2016 Art. 25 &amp; Model MD-01
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setIsOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 mt-4 text-xs">
+              {!asset && allAssets.length > 0 && (
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Select Capital Asset to Condemn / Dispose *
+                  </label>
+                  <select
+                    name="assetId"
+                    value={selectedAssetId}
+                    onChange={(e) => setSelectedAssetId(e.target.value)}
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
+                    required
+                  >
+                    {allAssets.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.assetCode} • {a.name} (Cost: {Number(a.purchaseValue).toLocaleString()} ETB)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {targetAsset && (
+                <div className="p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700 grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <span className="text-[10px] text-gray-500 uppercase tracking-wider block font-bold">Historical Cost</span>
+                    <span className="font-bold text-gray-900 dark:text-white text-xs font-mono">
+                      {Number(targetAsset.purchaseValue).toLocaleString()} ETB
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-gray-500 uppercase tracking-wider block font-bold">Estimated NBV</span>
+                    <span className="font-bold text-blue-600 dark:text-blue-400 text-xs font-mono">
+                      {Math.round(estimatedNBV).toLocaleString()} ETB
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-gray-500 uppercase tracking-wider block font-bold">Statutory Gain / Loss</span>
+                    <span className={`font-bold text-xs font-mono ${gainLoss >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                      {gainLoss >= 0 ? "+" : ""}{Math.round(gainLoss).toLocaleString()} ETB
+                    </span>
+                  </div>
+                  <input type="hidden" name="assetId" value={targetAsset.id} />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Disposal Method *
+                  </label>
+                  <select
+                    name="disposalMethod"
+                    defaultValue="PUBLIC_AUCTION_SALE"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
+                    required
+                  >
+                    <option value="PUBLIC_AUCTION_SALE">Public Auction &amp; Tender Sale (ጨረታ ሽያጭ)</option>
+                    <option value="DISCARD_SCRAP_DESTRUCTION">Discard, Scrap &amp; Demolition (ስክራፕ/ማስወገድ)</option>
+                    <option value="PROJECT_TRANSFER">Transferred to Government / Client</option>
+                    <option value="DONATION">Statutory Donation to Public Entity</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Condemnation Reason *
+                  </label>
+                  <select
+                    name="conditionReason"
+                    defaultValue="OBSOLETE_SURPLUS"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
+                    required
+                  >
+                    <option value="OBSOLETE_SURPLUS">Obsolete / Surplus Beyond Economic Life</option>
+                    <option value="DAMAGED_BEYOND_REPAIR">Total Structural Damage Beyond Economical Repair</option>
+                    <option value="UNECONOMICAL_OPERATION">Uneconomical Operating &amp; Fuel Consumption</option>
+                    <option value="FAILED_INSPECTION">Failed Statutory Roadworthiness / Quality Inspection</option>
+                    <option value="STOLEN_LOST">Total Loss / Force Majeure</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Realized Sale / Scrap Price (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    name="realizedSalePrice"
+                    min="0"
+                    step="1"
+                    value={salePrice}
+                    onChange={(e) => setSalePrice(Number(e.target.value) || 0)}
+                    placeholder="0"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Buyer / Winning Bidder Name
+                  </label>
+                  <input
+                    type="text"
+                    name="buyerName"
+                    placeholder="e.g. Al-Habesha Metal Scrap Trading"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Buyer TIN Number
+                  </label>
+                  <input
+                    type="text"
+                    name="buyerTin"
+                    placeholder="0012345678"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Disposal Board / Committee Recommendation *
+                </label>
+                <textarea
+                  name="committeeRecommendation"
+                  required
+                  rows={2}
+                  defaultValue="Asset surveyed by technical inspection board. Certified unserviceable; approved for public disposal under FDRE Income Tax Proclamation No. 979/2016."
+                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4 border-t border-gray-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2 font-medium rounded-xl border border-gray-300 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-5 py-2 font-medium rounded-xl bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Execute Statutory Disposal
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

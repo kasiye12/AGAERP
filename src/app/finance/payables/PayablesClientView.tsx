@@ -169,6 +169,7 @@ export default function PayablesClientView({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState("ALL");
   const [whtSearchQuery, setWhtSearchQuery] = useState("");
   const [whtStatusFilter, setWhtStatusFilter] = useState("ALL");
 
@@ -212,10 +213,14 @@ export default function PayablesClientView({
 
       const matchesStatus = statusFilter === "ALL" || v.status === statusFilter;
       const matchesCategory = categoryFilter === "ALL" || v.category === categoryFilter;
+      const matchesPaymentMethod =
+        paymentMethodFilter === "ALL" ||
+        v.paymentMethod === paymentMethodFilter ||
+        (paymentMethodFilter === "CHECK" && v.paymentMethod === "CHEQUE");
 
-      return matchesSearch && matchesStatus && matchesCategory;
+      return matchesSearch && matchesStatus && matchesCategory && matchesPaymentMethod;
     });
-  }, [vouchers, searchQuery, statusFilter, categoryFilter]);
+  }, [vouchers, searchQuery, statusFilter, categoryFilter, paymentMethodFilter]);
 
   // Withholding Receipts List
   const withholdingReceipts = useMemo(() => {
@@ -655,6 +660,21 @@ export default function PayablesClientView({
                   allowCustom={false}
                 />
               </div>
+
+              <div className="w-full sm:w-56">
+                <SearchableSelect
+                  options={[
+                    { value: "ALL", label: "All Payment Methods", badge: "ALL", badgeColor: "slate" },
+                    { value: "CHECK", label: "Cheque Payment", subLabel: "Bank Crossed Check", badge: "CHEQUE", badgeColor: "amber" },
+                    { value: "CASH", label: "Cash Payment", subLabel: "Petty / Imprest Cash", badge: "CASH", badgeColor: "emerald" },
+                    { value: "BANK_TRANSFER", label: "Bank Transfer Payment", subLabel: "Direct Account Transfer", badge: "TRANSFER", badgeColor: "blue" },
+                  ]}
+                  value={paymentMethodFilter}
+                  onChange={(val) => setPaymentMethodFilter(val)}
+                  placeholder="Filter Payment Method..."
+                  allowCustom={false}
+                />
+              </div>
             </div>
           </div>
 
@@ -776,9 +796,21 @@ export default function PayablesClientView({
                             <div className="font-black text-emerald-800 dark:text-emerald-300 text-xs">
                               {v.netPayable.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                             </div>
-                            <span className="text-[9px] text-slate-500 font-sans">
-                              {v.paymentMethod.replace("_", " ")}
-                            </span>
+                            <div className="mt-0.5">
+                              {v.paymentMethod === "CHECK" || v.paymentMethod === "CHEQUE" ? (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                  Cheque Payment
+                                </span>
+                              ) : v.paymentMethod === "CASH" ? (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                  Cash Payment
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                  Bank Transfer Payment
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="py-3 px-3 text-center font-sans">
                             <StatusBadge

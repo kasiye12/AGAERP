@@ -792,18 +792,25 @@ export function NewPaymentVoucherModal({
                   <SearchableSelect
                     options={[
                       {
-                        value: "BANK_TRANSFER",
-                        label: "Electronic Bank Transfer Advice (CBE / Awash / Dashen)",
-                        subLabel: "Direct Commercial Account-to-Account Transfer",
-                        badge: "TRANSFER",
-                        badgeColor: "blue",
+                        value: "CHECK",
+                        label: "Cheque Payment",
+                        subLabel: "Commercial Bank Crossed Check Leaf (Printable)",
+                        badge: "CHEQUE",
+                        badgeColor: "amber",
                       },
                       {
-                        value: "CHECK",
-                        label: "Commercial Bank Check",
-                        subLabel: "Crossed Account Payee Only Check",
-                        badge: "CHECK",
-                        badgeColor: "amber",
+                        value: "CASH",
+                        label: "Cash Payment",
+                        subLabel: "Petty Cash Voucher / Authorized Imprest Cash",
+                        badge: "CASH",
+                        badgeColor: "slate",
+                      },
+                      {
+                        value: "BANK_TRANSFER",
+                        label: "Bank Transfer Payment",
+                        subLabel: "Electronic Direct Transfer (CBE / Awash / Dashen)",
+                        badge: "TRANSFER",
+                        badgeColor: "blue",
                       },
                       {
                         value: "CPO",
@@ -811,13 +818,6 @@ export function NewPaymentVoucherModal({
                         subLabel: "Certified Bank Guarantee Draft",
                         badge: "CPO",
                         badgeColor: "purple",
-                      },
-                      {
-                        value: "CASH",
-                        label: "Petty Cash Voucher",
-                        subLabel: "Authorized Imprest Float / Site Petty Cash",
-                        badge: "CASH",
-                        badgeColor: "slate",
                       },
                     ]}
                     value={paymentMethod}
@@ -1055,18 +1055,25 @@ export function DisburseVoucherButton({
                 <SearchableSelect
                   options={[
                     {
+                      value: "CHECK",
+                      label: "Cheque Payment",
+                      subLabel: "Signed Commercial Bank Cheque Leaf",
+                      badge: "CHEQUE",
+                      badgeColor: "amber",
+                    },
+                    {
+                      value: "CASH",
+                      label: "Cash Payment",
+                      subLabel: "Authorized Imprest Float / Site Petty Cash",
+                      badge: "CASH",
+                      badgeColor: "slate",
+                    },
+                    {
                       value: "BANK_TRANSFER",
-                      label: "Electronic Bank Transfer Advice (CBE / Awash / Dashen)",
+                      label: "Bank Transfer Payment",
                       subLabel: "Electronic Transfer Advice with Reference",
                       badge: "TRANSFER",
                       badgeColor: "blue",
-                    },
-                    {
-                      value: "CHECK",
-                      label: "Commercial Bank Check",
-                      subLabel: "Signed Commercial Bank Cheque",
-                      badge: "CHECK",
-                      badgeColor: "amber",
                     },
                     {
                       value: "CPO",
@@ -1074,13 +1081,6 @@ export function DisburseVoucherButton({
                       subLabel: "Bank Guaranteed Instrument",
                       badge: "CPO",
                       badgeColor: "purple",
-                    },
-                    {
-                      value: "CASH",
-                      label: "Petty Cash Voucher",
-                      subLabel: "Authorized Imprest Float / Site Petty Cash",
-                      badge: "CASH",
-                      badgeColor: "slate",
                     },
                   ]}
                   value={paymentMethod}
@@ -2359,10 +2359,10 @@ export function CreateIpcPaymentVoucherModal({
                 onChange={(e: any) => setPaymentMethod(e.target.value)}
                 className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
               >
-                <option value="BANK_TRANSFER">Bank Transfer (CBE / Awash)</option>
-                <option value="CHECK">Commercial Bank Check</option>
-                <option value="CPO">Certified Payment Order (CPO)</option>
-                <option value="CASH">Direct Cash (Site Cashier)</option>
+                <option value="CHECK">Cheque Payment (Commercial Bank Check)</option>
+                <option value="CASH">Cash Payment (Site Petty Cash)</option>
+                <option value="BANK_TRANSFER">Bank Transfer Payment (CBE / Awash / Dashen)</option>
+                <option value="CPO">CPO Payment (Certified Payment Order)</option>
                 <option value="TELEBIRR">Telebirr Corporate Payment</option>
               </select>
             </div>

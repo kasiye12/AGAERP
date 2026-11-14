@@ -34,6 +34,12 @@ import {
   FileSpreadsheet,
   Check,
   RotateCcw,
+  ArrowRightLeft,
+  Wrench,
+  Archive,
+  Clock,
+  ChevronRight,
+  TrendingUp,
 } from "lucide-react";
 import {
   RegisterAssetModal,
@@ -42,6 +48,9 @@ import {
   ViewFixedAssetModal,
   EditFixedAssetModal,
   DeleteFixedAssetButton,
+  TransferAssetModal,
+  LogMaintenanceModal,
+  AssetDisposalModal,
 } from "./FixedAssetModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 
@@ -64,6 +73,63 @@ export interface SerializedFixedAsset {
   equipmentId: string | null;
 }
 
+export interface SerializedAssetTransfer {
+  id: string;
+  transferNo: string;
+  fixedAssetId: string;
+  assetCode: string;
+  assetName: string;
+  fromProject: string | null;
+  toProject: string | null;
+  fromDepartment: string | null;
+  toDepartment: string | null;
+  fromLocation: string | null;
+  toLocation: string | null;
+  fromCustodian: string | null;
+  toCustodian: string;
+  transferDate: string;
+  transferReason: string | null;
+  authorizedBy: string;
+  handoverNotes: string | null;
+  status: string;
+}
+
+export interface SerializedAssetMaintenance {
+  id: string;
+  maintenanceNo: string;
+  fixedAssetId: string;
+  assetCode: string;
+  assetName: string;
+  serviceType: string;
+  serviceDate: string;
+  cost: number;
+  provider: string;
+  meterReading: string | null;
+  nextServiceDue: string | null;
+  performedBy: string | null;
+  workOrderRef: string | null;
+  description: string;
+  partsReplaced: string | null;
+  status: string;
+}
+
+export interface SerializedAssetDisposal {
+  id: string;
+  disposalNo: string;
+  fixedAssetId: string | null;
+  itemName: string;
+  acquisitionCost: number;
+  bookValue: number;
+  disposalMethod: string;
+  conditionReason: string;
+  realizedSalePrice: number | null;
+  netDisposalProfitLoss: number | null;
+  disposalDate: string;
+  buyerName: string | null;
+  buyerTin: string | null;
+  committeeRecommendation: string;
+}
+
 export interface ProcessedFixedAsset extends SerializedFixedAsset {
   cost: number;
   salvage: number;
@@ -79,10 +145,18 @@ export interface ProcessedFixedAsset extends SerializedFixedAsset {
 
 export interface FixedAssetsClientViewProps {
   initialAssets: SerializedFixedAsset[];
+  initialTransfers?: SerializedAssetTransfer[];
+  initialMaintenances?: SerializedAssetMaintenance[];
+  initialDisposals?: SerializedAssetDisposal[];
+  projects?: { id: string; name: string; code: string }[];
 }
 
 export default function FixedAssetsClientView({
   initialAssets,
+  initialTransfers = [],
+  initialMaintenances = [],
+  initialDisposals = [],
+  projects = [],
 }: FixedAssetsClientViewProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -90,7 +164,7 @@ export default function FixedAssetsClientView({
   const [ownershipFilter, setOwnershipFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [activeTab, setActiveTab] = useState<
-    "register" | "taxradar" | "custody" | "impairment"
+    "register" | "transfers" | "maintenance" | "taxradar" | "custody" | "disposal"
   >("register");
 
   // Compute live straight-line depreciation for each asset
@@ -99,18 +173,29 @@ export default function FixedAssetsClientView({
       const cost = Number(asset.purchaseValue);
       const salvage = Number(asset.salvageValue || 0);
       const rate = Number(asset.depreciationRate);
-      const life = asset.usefulLifeYears || (rate > 0 ? Math.round(100 / rate) : 10);
-      const startDate = asset.serviceStart || asset.purchaseDate;
-      const elapsedMs = Math.max(Date.now() - new Date(startDate).getTime(), 0);
-      const elapsedYears = elapsedMs / (1000 * 60 * 60 * 24 * 365.25);
+      const life = asset.usefulLifeYears || 10;
 
-      const depreciableBase = Math.max(cost - salvage, 0);
-      const annualDepreciation = life > 0 ? depreciableBase / life : 0;
-      const accumulatedDepreciation = Math.min(annualDepreciation * elapsedYears, depreciableBase);
-      const netBookValue = Math.max(cost - accumulatedDepreciation, salvage);
+      const pDate = new Date(asset.purchaseDate);
+      const now = new Date();
+      const elapsedYears = Math.max(
+        0,
+        (now.getTime() - pDate.getTime()) / (365.25 * 24 * 3600 * 1000)
+      );
+
+      const annualDepreciation = (cost - salvage) * (rate / 100);
+      const accumulatedDepreciation = Math.min(
+        cost - salvage,
+        annualDepreciation * elapsedYears
+      );
+      const netBookValue = Math.max(salvage, cost - accumulatedDepreciation);
+
+      const depreciableAmount = cost - salvage;
       const depreciatedPercent =
-        depreciableBase > 0 ? Math.min((accumulatedDepreciation / depreciableBase) * 100, 100) : 0;
-      const remainingLife = Math.max(life - elapsedYears, 0);
+        depreciableAmount > 0
+          ? Math.min(100, (accumulatedDepreciation / depreciableAmount) * 100)
+          : 0;
+
+      const remainingLife = Math.max(0, life - elapsedYears);
 
       return {
         ...asset,
@@ -128,180 +213,142 @@ export default function FixedAssetsClientView({
     });
   }, [initialAssets]);
 
-  // Filtering
+  // Filtered Assets
   const filteredAssets = useMemo(() => {
-    return processedAssets.filter((a) => {
+    return processedAssets.filter((asset) => {
       const matchesSearch =
-        a.assetCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        a.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (a.subCategory || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (a.location || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (a.custodian || "").toLowerCase().includes(searchTerm.toLowerCase());
+        asset.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        asset.assetCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (asset.location && asset.location.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (asset.custodian && asset.custodian.toLowerCase().includes(searchTerm.toLowerCase()));
 
-      const matchesStatus =
-        statusFilter === "ALL" ||
-        (statusFilter === "ACTIVE" && (a.status === "IN_USE" || a.status === "ACTIVE")) ||
-        a.status === statusFilter;
-
-      const matchesCategory =
-        categoryFilter === "ALL" || a.category === categoryFilter;
-
-      const matchesOwnership =
-        ownershipFilter === "ALL" || a.ownershipType === ownershipFilter;
+      const matchesStatus = statusFilter === "ALL" || asset.status === statusFilter;
+      const matchesCategory = categoryFilter === "ALL" || asset.category === categoryFilter;
+      const matchesOwnership = ownershipFilter === "ALL" || asset.ownershipType === ownershipFilter;
 
       return matchesSearch && matchesStatus && matchesCategory && matchesOwnership;
     });
-  }, [
-    processedAssets,
-    searchTerm,
-    statusFilter,
-    categoryFilter,
-    ownershipFilter,
-  ]);
+  }, [processedAssets, searchTerm, statusFilter, categoryFilter, ownershipFilter]);
 
-  // Portfolio Totals
-  const totalCost = useMemo(
-    () => processedAssets.reduce((sum, a) => sum + a.cost, 0),
-    [processedAssets]
-  );
-  const totalAccumDepr = useMemo(
-    () => processedAssets.reduce((sum, a) => sum + a.accumulatedDepreciation, 0),
-    [processedAssets]
-  );
-  const totalNBV = useMemo(
-    () => processedAssets.reduce((sum, a) => sum + a.netBookValue, 0),
-    [processedAssets]
-  );
-  const activeCount = useMemo(
-    () => processedAssets.filter((a) => a.status === "IN_USE" || a.status === "ACTIVE").length,
-    [processedAssets]
-  );
+  // Portfolio aggregates
+  const totalCost = useMemo(() => processedAssets.reduce((sum, a) => sum + a.cost, 0), [processedAssets]);
+  const totalAccumDepr = useMemo(() => processedAssets.reduce((sum, a) => sum + a.accumulatedDepreciation, 0), [processedAssets]);
+  const totalNBV = useMemo(() => processedAssets.reduce((sum, a) => sum + a.netBookValue, 0), [processedAssets]);
+  const activeCount = useMemo(() => processedAssets.filter((a) => a.status === "IN_USE").length, [processedAssets]);
   const overallDeprRate = totalCost > 0 ? Math.round((totalAccumDepr / totalCost) * 100) : 0;
+  const totalMaintenanceCost = useMemo(() => initialMaintenances.reduce((sum, m) => sum + m.cost, 0), [initialMaintenances]);
 
-  // Categories list
-  const categories = useMemo(() => {
-    const set = new Set<string>();
-    processedAssets.forEach((a) => set.add(a.category));
-    return Array.from(set);
-  }, [processedAssets]);
-
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
+  // Category Icon Map
+  const getCategoryIcon = (cat: string) => {
+    switch (cat) {
       case "IMMOVABLE":
-        return <Building className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />;
+        return <Building className="w-4 h-4 text-blue-500" />;
       case "MOVABLE":
-      case "VEHICLE":
-        return <Truck className="w-4 h-4 text-blue-600 dark:text-blue-400" />;
+        return <Truck className="w-4 h-4 text-emerald-500" />;
       case "PLANT":
-        return <Factory className="w-4 h-4 text-amber-600 dark:text-amber-400" />;
+        return <Factory className="w-4 h-4 text-indigo-500" />;
+      case "VEHICLE":
+        return <Truck className="w-4 h-4 text-amber-500" />;
       case "IT Equipment":
-        return <Cpu className="w-4 h-4 text-purple-600 dark:text-purple-400" />;
+        return <Cpu className="w-4 h-4 text-purple-500" />;
       case "QA Equipment":
-        return <FlaskConical className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />;
+        return <FlaskConical className="w-4 h-4 text-cyan-500" />;
+      case "Office Furniture":
+        return <Armchair className="w-4 h-4 text-rose-500" />;
       default:
-        return <Armchair className="w-4 h-4 text-gray-600 dark:text-gray-400" />;
+        return <Layers className="w-4 h-4 text-gray-500" />;
     }
   };
 
-  // Export CSV
-  const handleExportCSV = () => {
-    const headers = [
-      "Asset Code",
-      "Asset Description",
-      "Category",
-      "Sub-Category",
-      "Purchase Date",
-      "Service Start",
-      "Historical Cost (ETB)",
-      "Salvage Value (ETB)",
-      "Depreciation Rate (%)",
-      "Useful Life (Years)",
-      "Annual Depreciation (ETB)",
-      "Accumulated Depreciation (ETB)",
-      "Net Book Value (ETB)",
-      "Carrying % Remaining",
-      "Physical Location",
-      "Designated Custodian",
-      "Ownership",
-      "Status",
-    ];
+  // Status Badge Helper
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "IN_USE":
+        return (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+            IN_USE
+          </span>
+        );
+      case "MAINTENANCE":
+      case "UNDER_MAINTENANCE":
+        return (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+            MAINTENANCE
+          </span>
+        );
+      case "IDLE":
+        return (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+            IDLE / STANDBY
+          </span>
+        );
+      case "RETIRED":
+        return (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
+            RETIRED
+          </span>
+        );
+      case "SOLD":
+        return (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-400 border border-purple-200 dark:border-purple-800">
+            SOLD / DISPOSED
+          </span>
+        );
+      default:
+        return (
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400">
+            {status}
+          </span>
+        );
+    }
+  };
 
-    const rows = filteredAssets.map((a) => [
-      a.assetCode,
-      `"${a.name}"`,
-      a.category,
-      `"${a.subCategory || "General"}"`,
-      formatDeterministicDate(a.purchaseDate),
-      a.serviceStart ? formatDeterministicDate(a.serviceStart) : "",
-      a.cost,
-      a.salvage,
-      a.rate,
-      a.life,
-      Math.round(a.annualDepreciation),
-      Math.round(a.accumulatedDepreciation),
-      Math.round(a.netBookValue),
-      Math.round(100 - a.depreciatedPercent),
-      `"${a.location || "Central Yard"}"`,
-      `"${a.custodian || "Unassigned"}"`,
-      a.ownershipType,
-      a.status,
-    ]);
-
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    const today = new Date().toISOString().split("T")[0].replace(/-/g, "");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `AGA_FIXED_ASSETS_REGISTER_${today}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const handlePrint = () => {
+    window.print();
   };
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
+      {/* Header with Title and Global Action Buttons */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
-              FA-AA &bull; IFRS IAS 16 &amp; Ethiopian Tax Proclamation No. 979/2016 Engine
+          <div className="flex items-center gap-2 mb-1">
+            <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900">
+              Module 13 &bull; Fixed Assets (FA)
+            </span>
+            <span className="text-gray-300 dark:text-slate-700">&bull;</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+              FDRE Income Tax Proclamation No. 979/2016 &bull; IFRS IAS 16
             </span>
           </div>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white mt-1">
-            Capital Asset Register &amp; Depreciation Engine
+          <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2.5">
+            <Building className="w-7 h-7 text-blue-600" />
+            Fixed Asset Management &amp; Capital Valuation
           </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Automated straight-line capital amortization, Net Book Value (NBV) carrying amounts, asset custodianship, and MoR statutory tax depreciation pooling.
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">
+            Capital asset registration, inter-project transfers, routine maintenance history, statutory tax depreciation radar, and asset disposal controls.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handlePrint}
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold text-xs transition"
+          >
+            <Printer className="w-4 h-4" />
+            Print Report
+          </button>
+          <TransferAssetModal allAssets={initialAssets} />
+          <LogMaintenanceModal allAssets={initialAssets} />
+          <AssetDisposalModal allAssets={initialAssets} />
           <RegisterAssetModal />
-          <button
-            onClick={() => window.print()}
-            className="p-3 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl transition border border-gray-200 dark:border-slate-700"
-            title="Print Asset Portfolio Report"
-          >
-            <Printer className="w-5 h-5" />
-          </button>
-          <button
-            onClick={handleExportCSV}
-            className="p-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition"
-            title="Export CSV Asset Register"
-          >
-            <Download className="w-5 h-5" />
-          </button>
         </div>
       </div>
 
       {/* 4 Executive Portfolio KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: Total Historical Capital Cost */}
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               Total Capital Cost
@@ -325,7 +372,7 @@ export default function FixedAssetsClientView({
         </div>
 
         {/* KPI 2: Accumulated Depreciation */}
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
               Accumulated Depreciation
@@ -350,7 +397,7 @@ export default function FixedAssetsClientView({
         </div>
 
         {/* KPI 3: Net Book Value (NBV) */}
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
               Net Book Value (NBV)
@@ -373,27 +420,27 @@ export default function FixedAssetsClientView({
           </div>
         </div>
 
-        {/* KPI 4: Active Utilization Rate */}
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+        {/* KPI 4: Servicing & Maintenance Expense */}
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Capital Utilization
+              Maintenance Incurred
             </span>
             <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900">
-              <Building className="w-5 h-5" />
+              <Wrench className="w-5 h-5" />
             </div>
           </div>
           <div className="mt-3 text-3xl font-black text-indigo-600 dark:text-indigo-400">
-            {activeCount} <span className="text-sm font-semibold text-gray-500">/ {processedAssets.length} In Use</span>
+            {(totalMaintenanceCost / 1000).toFixed(0)} <span className="text-sm font-semibold text-gray-500">k ETB</span>
           </div>
           <div className="mt-2 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
-            <span>Operational Rate:</span>
+            <span>Logged Service Jobs:</span>
             <span className="font-bold text-gray-900 dark:text-white font-mono">
-              {processedAssets.length > 0 ? Math.round((activeCount / processedAssets.length) * 100) : 100}%
+              {initialMaintenances.length} records
             </span>
           </div>
           <div className="mt-2 text-[11px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Generating operating cash flows
+            <CheckCircle2 className="w-3.5 h-3.5" /> Fleet &amp; plant workshop logs
           </div>
         </div>
       </div>
@@ -405,48 +452,72 @@ export default function FixedAssetsClientView({
             onClick={() => setActiveTab("register")}
             className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
               activeTab === "register"
-                ? "bg-blue-600 text-white shadow-sm"
+                ? "bg-blue-600 text-white shadow-xs"
                 : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
             }`}
           >
             <Layers className="w-4 h-4" />
-            <span>Capital Asset Register ({processedAssets.length})</span>
+            <span>Asset Register ({processedAssets.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("transfers")}
+            className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "transfers"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+            }`}
+          >
+            <ArrowRightLeft className="w-4 h-4" />
+            <span>Transfers &amp; Reallocations ({initialTransfers.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("maintenance")}
+            className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
+              activeTab === "maintenance"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+            }`}
+          >
+            <Wrench className="w-4 h-4" />
+            <span>Maintenance History ({initialMaintenances.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab("taxradar")}
             className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
               activeTab === "taxradar"
-                ? "bg-blue-600 text-white shadow-sm"
+                ? "bg-blue-600 text-white shadow-xs"
                 : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
             }`}
           >
             <Calculator className="w-4 h-4" />
-            <span>Ethiopian Tax Proclamation No. 979/2016 Radar</span>
+            <span>Ethiopian Tax Proclamation No. 979/2016</span>
           </button>
 
           <button
             onClick={() => setActiveTab("custody")}
             className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
               activeTab === "custody"
-                ? "bg-blue-600 text-white shadow-sm"
+                ? "bg-blue-600 text-white shadow-xs"
                 : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
             }`}
           >
             <MapPin className="w-4 h-4" />
-            <span>Asset Custodianship &amp; Site Allocation</span>
+            <span>Custody &amp; Site Allocation</span>
           </button>
 
           <button
-            onClick={() => setActiveTab("impairment")}
+            onClick={() => setActiveTab("disposal")}
             className={`px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition flex items-center gap-2 whitespace-nowrap ${
-              activeTab === "impairment"
-                ? "bg-blue-600 text-white shadow-sm"
+              activeTab === "disposal"
+                ? "bg-blue-600 text-white shadow-xs"
                 : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
             }`}
           >
-            <ShieldAlert className="w-4 h-4" />
-            <span>IFRS IAS 36 Impairment &amp; Disposals</span>
+            <Archive className="w-4 h-4" />
+            <span>Disposals &amp; Condemnation ({initialDisposals.length})</span>
           </button>
         </div>
 
@@ -479,107 +550,90 @@ export default function FixedAssetsClientView({
         )}
       </div>
 
-      {/* Filter and Search Bar (Active for Register Tab) */}
+      {/* TAB 1: CAPITAL ASSET REGISTER */}
       {activeTab === "register" && (
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search asset code, name, location, custodian..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+        <div className="space-y-4">
+          {/* Filters Bar */}
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="w-4 h-4 absolute left-3 top-3 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search asset code, name, custodian, or location..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 rounded-xl text-xs bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white"
+              />
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            {/* Status Filter */}
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">Active &amp; In-Use</option>
-              <option value="MAINTENANCE">Under Maintenance</option>
-              <option value="IDLE">Idle / Standby</option>
-              <option value="RETIRED">Retired / Scrapped</option>
-            </select>
-
-            {/* Category Filter */}
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              className="px-3 py-2 rounded-xl text-xs bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white"
             >
-              <option value="ALL">All Asset Categories</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
+              <option value="ALL">All Categories</option>
+              <option value="MOVABLE">Heavy Machinery &amp; Plant</option>
+              <option value="IMMOVABLE">Buildings &amp; Immovable</option>
+              <option value="PLANT">Industrial Plant</option>
+              <option value="VEHICLE">Fleet Vehicles</option>
+              <option value="IT Equipment">IT Equipment</option>
+              <option value="QA Equipment">QA &amp; Lab Equipment</option>
+              <option value="Office Furniture">Office Furniture</option>
             </select>
 
-            {/* Ownership Filter */}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl text-xs bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="IN_USE">IN_USE</option>
+              <option value="MAINTENANCE">MAINTENANCE</option>
+              <option value="IDLE">IDLE</option>
+              <option value="RETIRED">RETIRED</option>
+              <option value="SOLD">SOLD</option>
+            </select>
+
             <select
               value={ownershipFilter}
               onChange={(e) => setOwnershipFilter(e.target.value)}
-              className="px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              className="px-3 py-2 rounded-xl text-xs bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-white"
             >
-              <option value="ALL">All Ownership Types</option>
+              <option value="ALL">All Ownership</option>
               <option value="TNT">Company Owned</option>
-              <option value="LEASED">Capital Leased</option>
+              <option value="LEASED">Leased</option>
               <option value="CONTRACT">Contract Specific</option>
             </select>
 
-            {(searchTerm || statusFilter !== "ALL" || categoryFilter !== "ALL" || ownershipFilter !== "ALL") && (
+            {(searchTerm || categoryFilter !== "ALL" || statusFilter !== "ALL" || ownershipFilter !== "ALL") && (
               <button
                 onClick={() => {
                   setSearchTerm("");
-                  setStatusFilter("ALL");
                   setCategoryFilter("ALL");
+                  setStatusFilter("ALL");
                   setOwnershipFilter("ALL");
                 }}
-                className="px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline"
+                className="px-3 py-2 rounded-xl text-xs bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 font-medium hover:bg-rose-100 transition"
               >
-                Reset
+                Reset Filters
               </button>
             )}
           </div>
-        </div>
-      )}
 
-      {/* TAB 1: CAPITAL ASSET REGISTER & NET BOOK VALUE LEDGER */}
-      {activeTab === "register" && (
-        <>
+          {/* Table View */}
           {viewMode === "table" ? (
-            <div className="bg-white dark:bg-slate-900 shadow-sm rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
-              <div className="p-5 border-b border-gray-100 dark:border-slate-800 flex justify-between items-center">
-                <div>
-                  <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <Building className="w-5 h-5 text-blue-600" />
-                    Capital Asset Register &amp; IFRS IAS 16 Carrying Values
-                  </h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    Historical acquisition cost, straight-line annual amortization, accumulated depreciation, and current Net Book Value (NBV)
-                  </p>
-                </div>
-                <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-3 py-1 rounded-full border border-blue-200 dark:border-blue-800">
-                  {filteredAssets.length} Assets Registered
-                </span>
-              </div>
-
+            <div className="bg-white dark:bg-slate-900 shadow-xs rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="min-w-full text-xs text-left">
                   <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
                     <tr>
-                      <th className="py-3 px-4">Asset Code &amp; Description</th>
-                      <th className="py-3 px-4">Category &amp; Location</th>
+                      <th className="py-3 px-4">Asset Code &amp; Class</th>
+                      <th className="py-3 px-4">Asset Name &amp; Description</th>
                       <th className="py-3 px-4 text-right">Historical Cost</th>
-                      <th className="py-3 px-4 text-center">Rate / Life</th>
-                      <th className="py-3 px-4 text-right">Accum. Depr.</th>
-                      <th className="py-3 px-4 text-right">Net Book Value</th>
+                      <th className="py-3 px-4 text-center">MoR Depr Rate</th>
+                      <th className="py-3 px-4 text-right">Accumulated Depr</th>
+                      <th className="py-3 px-4 text-right">Net Book Value (NBV)</th>
+                      <th className="py-3 px-4">Location / Custodian</th>
                       <th className="py-3 px-4 text-center">Status</th>
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
@@ -587,103 +641,74 @@ export default function FixedAssetsClientView({
                   <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                     {filteredAssets.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-8 text-center text-gray-500 dark:text-gray-400 italic">
-                          No fixed assets matching your search criteria.
+                        <td colSpan={9} className="py-12 text-center text-gray-400">
+                          No fixed assets match the current filter criteria.
                         </td>
                       </tr>
                     ) : (
                       filteredAssets.map((asset) => (
                         <tr
                           key={asset.id}
-                          className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition"
+                          className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition group"
                         >
-                          {/* Code & Name */}
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-2">
-                              <span className="p-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 shrink-0">
-                                {getCategoryIcon(asset.category)}
-                              </span>
+                              {getCategoryIcon(asset.category)}
                               <div>
-                                <div className="font-bold text-gray-900 dark:text-white text-sm">
-                                  {asset.name}
-                                </div>
-                                <div className="text-[10px] text-gray-500 dark:text-gray-400 font-mono mt-0.5">
-                                  {asset.assetCode} &bull; Acquired:{" "}
-                                  {formatDeterministicDate(asset.purchaseDate)}
-                                </div>
+                                <span className="font-mono font-bold text-blue-600 dark:text-blue-400 block">
+                                  {asset.assetCode}
+                                </span>
+                                <span className="text-[10px] text-gray-400">
+                                  {asset.subCategory || asset.category}
+                                </span>
                               </div>
                             </div>
                           </td>
 
-                          {/* Category & Location */}
+                          <td className="py-3.5 px-4 font-bold text-gray-900 dark:text-white max-w-[220px] truncate">
+                            {asset.name}
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right font-mono font-bold text-gray-900 dark:text-white">
+                            {asset.cost.toLocaleString()} <span className="text-[10px] text-gray-400">ETB</span>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900">
+                              {asset.rate}% p.a.
+                            </span>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right font-mono text-amber-600 dark:text-amber-400">
+                            {Math.round(asset.accumulatedDepreciation).toLocaleString()} ETB
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
+                            {Math.round(asset.netBookValue).toLocaleString()} ETB
+                          </td>
+
                           <td className="py-3.5 px-4">
-                            <div className="font-medium text-gray-900 dark:text-white">
-                              {asset.subCategory || asset.category}
+                            <div className="text-[11px] text-gray-700 dark:text-gray-300 flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-orange-500 shrink-0" />
+                              <span className="truncate max-w-[120px]">{asset.location || "Addis Ababa"}</span>
                             </div>
-                            <div className="text-[10px] text-gray-500 dark:text-gray-400 flex items-center gap-1 mt-0.5">
-                              <MapPin className="w-3 h-3 text-blue-500 shrink-0" />
-                              <span>{asset.location || "Central Yard"}</span>
-                            </div>
-                          </td>
-
-                          {/* Historical Cost */}
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono font-bold text-gray-900 dark:text-white">
-                            {asset.cost.toLocaleString()} <span className="text-[10px] font-normal text-gray-500">ETB</span>
-                          </td>
-
-                          {/* Rate & Life */}
-                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                            <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
-                              {asset.rate}%
-                            </span>
-                            <div className="text-[10px] text-gray-500 dark:text-gray-400">
-                              {asset.life} yrs ({asset.remainingLife.toFixed(1)} left)
+                            <div className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5">
+                              <UserCheck className="w-3 h-3 text-blue-500 shrink-0" />
+                              <span className="truncate max-w-[120px]">{asset.custodian || "Admin"}</span>
                             </div>
                           </td>
 
-                          {/* Accumulated Depreciation */}
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                              {Math.round(asset.accumulatedDepreciation).toLocaleString()} ETB
-                            </div>
-                            <div className="text-[10px] text-gray-500 dark:text-gray-400">
-                              {asset.depreciatedPercent.toFixed(1)}% amortized
-                            </div>
+                          <td className="py-3.5 px-4 text-center">
+                            {getStatusBadge(asset.status)}
                           </td>
 
-                          {/* Net Book Value */}
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-sm">
-                              {Math.round(asset.netBookValue).toLocaleString()} ETB
-                            </div>
-                            <div className="w-24 ml-auto bg-gray-100 dark:bg-slate-800 rounded-full h-1 mt-1 overflow-hidden">
-                              <div
-                                className="bg-emerald-500 h-1 rounded-full"
-                                style={{ width: `${Math.max(100 - asset.depreciatedPercent, 0)}%` }}
-                              />
-                            </div>
-                          </td>
-
-                          {/* Status */}
-                          <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                                asset.status === "IN_USE" || asset.status === "ACTIVE"
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                                  : asset.status === "MAINTENANCE"
-                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                                  : "bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-gray-300 border border-gray-200 dark:border-slate-700"
-                              }`}
-                            >
-                              {asset.status}
-                            </span>
-                          </td>
-
-                          {/* Actions */}
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
                               <ViewFixedAssetModal asset={asset} triggerVariant="icon" />
-                              <EditFixedAssetModal asset={asset} triggerVariant="icon" />
+                              <EditFixedAssetModal asset={asset} />
+                              <TransferAssetModal asset={asset} triggerVariant="icon" />
+                              <LogMaintenanceModal asset={asset} triggerVariant="icon" />
+                              <AssetDisposalModal asset={asset} triggerVariant="icon" />
                               <DepreciationScheduleModal
                                 assetCode={asset.assetCode}
                                 name={asset.name}
@@ -720,99 +745,74 @@ export default function FixedAssetsClientView({
           ) : (
             /* Cards View */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredAssets.length === 0 ? (
-                <div className="col-span-full py-12 text-center text-gray-500 dark:text-gray-400 italic bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800">
-                  No capital assets matching your criteria.
-                </div>
-              ) : (
-                filteredAssets.map((asset) => (
-                  <div
-                    key={asset.id}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-5 shadow-xs flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-800 transition"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="p-2 rounded-xl bg-gray-100 dark:bg-slate-800">
-                            {getCategoryIcon(asset.category)}
-                          </span>
-                          <div>
-                            <span className="text-[10px] font-mono font-bold bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded">
-                              {asset.assetCode}
-                            </span>
-                            <h4 className="text-base font-black text-gray-900 dark:text-white mt-0.5 line-clamp-1">
-                              {asset.name}
-                            </h4>
-                          </div>
-                        </div>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                            asset.status === "IN_USE" || asset.status === "ACTIVE"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
-                              : "bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-gray-300"
-                          }`}
-                        >
-                          {asset.status}
-                        </span>
+              {filteredAssets.map((asset) => (
+                <div
+                  key={asset.id}
+                  className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-gray-200 dark:border-slate-800 shadow-xs space-y-4 hover:border-blue-300 dark:hover:border-blue-700 transition"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="p-2 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
+                        {getCategoryIcon(asset.category)}
                       </div>
-
-                      <div className="mt-4 p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-2 border border-gray-100 dark:border-slate-800 text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-gray-500 dark:text-gray-400">Historical Cost:</span>
-                          <span className="font-mono font-bold text-gray-900 dark:text-white">
-                            {asset.cost.toLocaleString()} ETB
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-500 dark:text-gray-400">Net Book Value:</span>
-                          <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">
-                            {Math.round(asset.netBookValue).toLocaleString()} ETB
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-500 dark:text-gray-400">Annual Amortization:</span>
-                          <span className="font-mono text-gray-700 dark:text-gray-300">
-                            {Math.round(asset.annualDepreciation).toLocaleString()} ETB/yr
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-500 dark:text-gray-400">Location:</span>
-                          <span className="font-medium text-gray-900 dark:text-white truncate max-w-[170px]">
-                            {asset.location || "Central Yard"}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-500 dark:text-gray-400">Custodian:</span>
-                          <span className="font-medium text-gray-900 dark:text-white truncate max-w-[170px]">
-                            {asset.custodian || "Unassigned"}
-                          </span>
-                        </div>
+                      <div>
+                        <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400 block">
+                          {asset.assetCode}
+                        </span>
+                        <h4 className="font-bold text-sm text-gray-900 dark:text-white line-clamp-1">
+                          {asset.name}
+                        </h4>
                       </div>
                     </div>
+                    {getStatusBadge(asset.status)}
+                  </div>
 
-                    <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <ViewFixedAssetModal asset={asset} triggerVariant="icon" />
-                        <EditFixedAssetModal asset={asset} triggerVariant="icon" />
-                        <DepreciationScheduleModal
-                          assetCode={asset.assetCode}
-                          name={asset.name}
-                          purchaseValue={asset.cost}
-                          salvageValue={asset.salvage}
-                          depreciationRate={asset.rate}
-                          usefulLifeYears={asset.life}
-                          purchaseDate={asset.purchaseDate}
-                          serviceStart={asset.serviceStart || asset.purchaseDate}
-                        />
-                        <ManageLifecycleModal
-                          assetId={asset.id}
-                          assetCode={asset.assetCode}
-                          name={asset.name}
-                          currentStatus={asset.status}
-                          currentLocation={asset.location}
-                          currentCustodian={asset.custodian}
-                        />
-                      </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs bg-gray-50 dark:bg-slate-800/50 p-3 rounded-xl">
+                    <div>
+                      <span className="text-[10px] text-gray-400 block">Historical Cost</span>
+                      <span className="font-mono font-bold text-gray-900 dark:text-white">
+                        {asset.cost.toLocaleString()} ETB
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-400 block">Net Book Value</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {Math.round(asset.netBookValue).toLocaleString()} ETB
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-400 block">Location</span>
+                      <span className="text-gray-700 dark:text-gray-300 truncate block">
+                        {asset.location || "Central Depot"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-400 block">Custodian</span>
+                      <span className="text-gray-700 dark:text-gray-300 truncate block">
+                        {asset.custodian || "Site Admin"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-slate-800">
+                    <div className="flex items-center gap-1">
+                      <TransferAssetModal asset={asset} triggerVariant="icon" />
+                      <LogMaintenanceModal asset={asset} triggerVariant="icon" />
+                      <AssetDisposalModal asset={asset} triggerVariant="icon" />
+                      <DepreciationScheduleModal
+                        assetCode={asset.assetCode}
+                        name={asset.name}
+                        purchaseValue={asset.cost}
+                        salvageValue={asset.salvage}
+                        depreciationRate={asset.rate}
+                        usefulLifeYears={asset.life}
+                        purchaseDate={asset.purchaseDate}
+                        serviceStart={asset.serviceStart || asset.purchaseDate}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <ViewFixedAssetModal asset={asset} triggerVariant="icon" />
+                      <EditFixedAssetModal asset={asset} />
                       <DeleteFixedAssetButton
                         assetId={asset.id}
                         assetCode={asset.assetCode}
@@ -821,17 +821,183 @@ export default function FixedAssetsClientView({
                       />
                     </div>
                   </div>
-                ))
-              )}
+                </div>
+              ))}
             </div>
           )}
-        </>
+        </div>
       )}
 
-      {/* TAB 2: ETHIOPIAN TAX PROCLAMATION NO. 979/2016 RADAR */}
+      {/* TAB 2: ASSET TRANSFERS & REALLOCATIONS */}
+      {activeTab === "transfers" && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex justify-between items-center">
+            <div>
+              <h3 className="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                <ArrowRightLeft className="w-5 h-5 text-indigo-600" />
+                Inter-Departmental &amp; Project Site Re-allocations (Model FAT-01)
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Formal transfer log between construction projects, central yards, and site custodians.
+              </p>
+            </div>
+            <TransferAssetModal allAssets={initialAssets} />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 shadow-xs rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-4">Transfer Ref</th>
+                    <th className="py-3 px-4">Capital Asset</th>
+                    <th className="py-3 px-4">Origin &rarr; Destination Site</th>
+                    <th className="py-3 px-4">Handover &rarr; Receiving Custodian</th>
+                    <th className="py-3 px-4">Transfer Date</th>
+                    <th className="py-3 px-4">Authorized By</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {initialTransfers.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-gray-400">
+                        No asset transfers logged yet. Use &ldquo;Transfer Asset&rdquo; to initiate a relocation.
+                      </td>
+                    </tr>
+                  ) : (
+                    initialTransfers.map((t) => (
+                      <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                        <td className="py-3.5 px-4 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                          {t.transferNo}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="font-bold text-gray-900 dark:text-white block">{t.assetName}</span>
+                          <span className="font-mono text-[10px] text-gray-400">{t.assetCode}</span>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-1.5 text-gray-700 dark:text-gray-300">
+                            <span className="text-gray-400">{t.fromProject || "Origin Yard"}</span>
+                            <ArrowRightLeft className="w-3 h-3 text-indigo-500 shrink-0" />
+                            <span className="font-bold text-gray-900 dark:text-white">{t.toProject || t.toLocation || "N/A"}</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-1.5 text-gray-700 dark:text-gray-300">
+                            <span className="text-gray-400">{t.fromCustodian || "Prior"}</span>
+                            <span>&rarr;</span>
+                            <span className="font-bold text-gray-900 dark:text-white">{t.toCustodian}</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-gray-600 dark:text-gray-300">
+                          {formatDeterministicDate(t.transferDate)}
+                        </td>
+                        <td className="py-3.5 px-4 font-medium text-gray-800 dark:text-gray-200">
+                          {t.authorizedBy}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                            {t.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: MAINTENANCE & SERVICE HISTORY */}
+      {activeTab === "maintenance" && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex justify-between items-center">
+            <div>
+              <h3 className="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                <Wrench className="w-5 h-5 text-amber-600" />
+                Capital Asset Maintenance &amp; Servicing Log
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Routine periodic servicing, major overhauls, component replacements, calibration certifications, and workshop expenses.
+              </p>
+            </div>
+            <LogMaintenanceModal allAssets={initialAssets} />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 shadow-xs rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-4">Job No</th>
+                    <th className="py-3 px-4">Capital Asset</th>
+                    <th className="py-3 px-4">Service Type</th>
+                    <th className="py-3 px-4">Service Date</th>
+                    <th className="py-3 px-4">Provider / Workshop</th>
+                    <th className="py-3 px-4">Meter Reading</th>
+                    <th className="py-3 px-4 text-right">Cost (ETB)</th>
+                    <th className="py-3 px-4">Next Due Date</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {initialMaintenances.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-12 text-center text-gray-400">
+                        No maintenance jobs recorded. Use &ldquo;Log Maintenance&rdquo; to add service history.
+                      </td>
+                    </tr>
+                  ) : (
+                    initialMaintenances.map((m) => (
+                      <tr key={m.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                        <td className="py-3.5 px-4 font-mono font-bold text-amber-600 dark:text-amber-400">
+                          {m.maintenanceNo}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="font-bold text-gray-900 dark:text-white block">{m.assetName}</span>
+                          <span className="font-mono text-[10px] text-gray-400">{m.assetCode}</span>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-gray-200">
+                            {m.serviceType.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-gray-600 dark:text-gray-300">
+                          {formatDeterministicDate(m.serviceDate)}
+                        </td>
+                        <td className="py-3.5 px-4 font-medium text-gray-800 dark:text-gray-200">
+                          {m.provider}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-gray-500">
+                          {m.meterReading || "N/A"}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-mono font-bold text-gray-900 dark:text-white">
+                          {m.cost.toLocaleString()} ETB
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-gray-500">
+                          {m.nextServiceDue ? formatDeterministicDate(m.nextServiceDue) : "—"}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
+                            {m.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: ETHIOPIAN TAX PROCLAMATION NO. 979/2016 RADAR */}
       {activeTab === "taxradar" && (
         <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-xs">
             <h3 className="text-base font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
               <Calculator className="w-5 h-5 text-blue-600" />
               Ethiopian Income Tax Proclamation No. 979/2016 &bull; Article 25 Capital Depreciation Framework
@@ -853,7 +1019,7 @@ export default function FixedAssetsClientView({
                   Buildings &amp; Structural Real Estate
                 </h4>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Applies to industrial facilities, batching plant sheds, corporate headquarters, and permanent structural improvements.
+                  Applies to industrial facilities, batching plant sheds, corporate headquarters, and permanent structural improvements under Proc. 979/2016 Art. 25(2).
                 </p>
                 <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200/60 dark:border-slate-800 text-[11px] font-semibold text-gray-700 dark:text-gray-300">
                   Useful Life: 20–50 Years
@@ -872,7 +1038,7 @@ export default function FixedAssetsClientView({
                   Heavy Construction Machinery &amp; Fleet
                 </h4>
                 <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Excavators, bulldozers, tipper trucks, concrete pumps, and IT computer hardware/servers pooled under Article 25(3).
+                  Excavators, bulldozers, tipper trucks, concrete batching plants, and IT computer hardware/servers pooled under Article 25(3).
                 </p>
                 <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-gray-200/60 dark:border-slate-800 text-[11px] font-semibold text-gray-700 dark:text-gray-300">
                   Useful Life: 5–8 Years
@@ -921,9 +1087,9 @@ export default function FixedAssetsClientView({
         </div>
       )}
 
-      {/* TAB 3: CUSTODIANSHIP & PHYSICAL SITE ALLOCATION LEDGER */}
+      {/* TAB 5: CUSTODIANSHIP & PHYSICAL SITE ALLOCATION LEDGER */}
       {activeTab === "custody" && (
-        <div className="bg-white dark:bg-slate-900 shadow-sm rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 shadow-xs rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
           <div className="p-5 border-b border-gray-100 dark:border-slate-800 flex justify-between items-center">
             <div>
               <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -998,48 +1164,88 @@ export default function FixedAssetsClientView({
         </div>
       )}
 
-      {/* TAB 4: IFRS IAS 36 IMPAIRMENT & DISPOSALS */}
-      {activeTab === "impairment" && (
-        <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-gray-200 dark:border-slate-800 shadow-sm">
-            <h3 className="text-base font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-purple-600" />
-              Capital Asset Impairment Testing &amp; Disposal Safeguards (IFRS IAS 36 &amp; IAS 16)
-            </h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-6">
-              Mandatory annual impairment review of carrying amounts. An asset is impaired when its recoverable amount (higher of fair value less costs of disposal and value in use) falls below carrying Net Book Value.
-            </p>
+      {/* TAB 6: STATUTORY DISPOSALS & CONDEMNATION (MD-01) */}
+      {activeTab === "disposal" && (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-xs flex justify-between items-center">
+            <div>
+              <h3 className="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                <Archive className="w-5 h-5 text-rose-600" />
+                Capital Asset Condemnation &amp; Disposals (Model MD-01)
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Permanent write-offs, public auction tenders, scrap salvage realization, and FDRE Proclamation No. 979/2016 statutory gain/loss calculations.
+              </p>
+            </div>
+            <AssetDisposalModal allAssets={initialAssets} />
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="p-5 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 space-y-2">
-                <div className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-purple-600" />
-                  Impairment Indicators
-                </div>
-                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Obsolescence, severe physical damage during quarry operations, engine seizure requiring replacement exceeding 50% of machine NBV, or cancellation of major infrastructure concessions.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 space-y-2">
-                <div className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
-                  <TrendingDown className="w-4 h-4 text-amber-600" />
-                  Salvage Value Realization
-                </div>
-                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  Upon reaching zero remaining useful life, assets are evaluated for secondary market disposal via sealed competitive auction in accordance with Corporate Asset Disposal Policies.
-                </p>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 space-y-2">
-                <div className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  Disposal Audit Logging
-                </div>
-                <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                  All asset de-recognitions, retirement write-offs, and salvage auction proceeds require Board Audit Committee endorsement and generate cryptographic audit entries in `prisma.auditLog`.
-                </p>
-              </div>
+          <div className="bg-white dark:bg-slate-900 shadow-xs rounded-2xl border border-gray-200 dark:border-slate-800 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-xs text-left">
+                <thead className="bg-gray-50 dark:bg-slate-800/70 text-gray-600 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-slate-700 uppercase tracking-wider">
+                  <tr>
+                    <th className="py-3 px-4">Disposal No</th>
+                    <th className="py-3 px-4">Item Name / Asset</th>
+                    <th className="py-3 px-4">Method &amp; Reason</th>
+                    <th className="py-3 px-4 text-right">Carrying Book Value</th>
+                    <th className="py-3 px-4 text-right">Realized Sale Price</th>
+                    <th className="py-3 px-4 text-right">Statutory Gain / Loss</th>
+                    <th className="py-3 px-4">Buyer / Winning Bidder</th>
+                    <th className="py-3 px-4">Disposal Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  {initialDisposals.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-gray-400">
+                        No statutory disposal records archived. Use &ldquo;Statutory Disposal&rdquo; to condemn retired assets.
+                      </td>
+                    </tr>
+                  ) : (
+                    initialDisposals.map((d) => (
+                      <tr key={d.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition">
+                        <td className="py-3.5 px-4 font-mono font-bold text-rose-600 dark:text-rose-400">
+                          {d.disposalNo}
+                        </td>
+                        <td className="py-3.5 px-4 font-bold text-gray-900 dark:text-white">
+                          {d.itemName}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="font-semibold text-gray-800 dark:text-gray-200 block">
+                            {d.disposalMethod.replace("_", " ")}
+                          </span>
+                          <span className="text-[10px] text-gray-400">
+                            {d.conditionReason.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-mono text-gray-600 dark:text-gray-300">
+                          {d.bookValue.toLocaleString()} ETB
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-mono font-bold text-gray-900 dark:text-white">
+                          {d.realizedSalePrice ? `${d.realizedSalePrice.toLocaleString()} ETB` : "—"}
+                        </td>
+                        <td className="py-3.5 px-4 text-right font-mono font-bold">
+                          {d.netDisposalProfitLoss !== null ? (
+                            <span className={d.netDisposalProfitLoss >= 0 ? "text-emerald-600" : "text-rose-600"}>
+                              {d.netDisposalProfitLoss >= 0 ? "+" : ""}{d.netDisposalProfitLoss.toLocaleString()} ETB
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-gray-700 dark:text-gray-300">
+                          {d.buyerName || "Scrap Discard"}
+                          {d.buyerTin && <span className="block text-[10px] text-gray-400 font-mono">TIN: {d.buyerTin}</span>}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-gray-500">
+                          {formatDeterministicDate(d.disposalDate)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

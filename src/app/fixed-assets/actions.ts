@@ -7,6 +7,8 @@ import {
   CreateFixedAssetSchema,
   UpdateAssetStatusSchema,
   UpdateFixedAssetSchema,
+  TransferFixedAssetSchema,
+  RecordFixedAssetMaintenanceSchema,
 } from "@/lib/validation";
 import { requireModulePermission } from "@/lib/permissions";
 
@@ -288,5 +290,275 @@ export async function deleteFixedAsset(assetId: string): Promise<{ success: bool
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to delete fixed asset." };
+  }
+}
+
+export async function transferFixedAsset(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "UPDATE", "FIN_MANAGE_ASSETS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to transfer asset." };
+    }
+
+    const validation = validateFormData(TransferFixedAssetSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const {
+      assetId,
+      toProject,
+      toDepartment,
+      toLocation,
+      toCustodian,
+      transferDate: transferDateStr,
+      transferReason,
+      authorizedBy,
+      handoverNotes,
+    } = validation.data;
+
+    const existing = await prisma.fixedAsset.findUnique({
+      where: { id: assetId },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Fixed asset not found." };
+    }
+
+    const transferDate = new Date(transferDateStr);
+    const count = await prisma.fixedAssetTransfer.count();
+    const year = new Date().getFullYear();
+    const transferNo = `FAT-${year}-${String(count + 1).padStart(4, "0")}`;
+
+    await prisma.$transaction([
+      prisma.fixedAssetTransfer.create({
+        data: {
+          transferNo,
+          fixedAssetId: assetId,
+          fromProject: existing.location || null,
+          toProject: toProject || null,
+          fromDepartment: existing.department || null,
+          toDepartment: toDepartment || null,
+          fromLocation: existing.location || null,
+          toLocation: toLocation || null,
+          fromCustodian: existing.custodian || null,
+          toCustodian,
+          transferDate,
+          transferReason,
+          authorizedBy,
+          handoverNotes,
+          status: "COMPLETED",
+        },
+      }),
+      prisma.fixedAsset.update({
+        where: { id: assetId },
+        data: {
+          custodian: toCustodian,
+          location: toLocation || toProject || existing.location,
+          department: toDepartment || existing.department,
+        },
+      }),
+      prisma.auditLog.create({
+        data: {
+          action: "TRANSFER_FIXED_ASSET",
+          entity: "FixedAsset",
+          entityId: assetId,
+          changes: {
+            transferNo,
+            fromCustodian: existing.custodian,
+            toCustodian,
+            toLocation,
+            toDepartment,
+            transferredBy: auth.username || "System",
+          },
+        },
+      }),
+    ]);
+
+    revalidatePath("/fixed-assets");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to execute asset transfer." };
+  }
+}
+
+export async function recordFixedAssetMaintenance(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "UPDATE", "FIN_MANAGE_ASSETS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to record maintenance." };
+    }
+
+    const validation = validateFormData(RecordFixedAssetMaintenanceSchema, formData);
+    if (!validation.success) {
+      return { success: false, message: validation.error };
+    }
+
+    const {
+      assetId,
+      serviceType,
+      serviceDate: serviceDateStr,
+      cost = 0,
+      provider,
+      meterReading,
+      nextServiceDue: nextServiceDueStr,
+      performedBy,
+      workOrderRef,
+      description,
+      partsReplaced,
+    } = validation.data;
+
+    const existing = await prisma.fixedAsset.findUnique({
+      where: { id: assetId },
+    });
+
+    if (!existing) {
+      return { success: false, message: "Fixed asset not found." };
+    }
+
+    const serviceDate = new Date(serviceDateStr);
+    const nextServiceDue = nextServiceDueStr ? new Date(nextServiceDueStr) : null;
+    const count = await prisma.fixedAssetMaintenance.count();
+    const year = new Date().getFullYear();
+    const maintenanceNo = `FAM-${year}-${String(count + 1).padStart(4, "0")}`;
+
+    await prisma.fixedAssetMaintenance.create({
+      data: {
+        maintenanceNo,
+        fixedAssetId: assetId,
+        serviceType,
+        serviceDate,
+        cost: cost ?? 0,
+        provider,
+        meterReading,
+        nextServiceDue,
+        performedBy,
+        workOrderRef,
+        description,
+        partsReplaced,
+        status: "COMPLETED",
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: "RECORD_ASSET_MAINTENANCE",
+        entity: "FixedAsset",
+        entityId: assetId,
+        changes: {
+          maintenanceNo,
+          serviceType,
+          cost,
+          provider,
+          recordedBy: auth.username || "System",
+        },
+      },
+    });
+
+    revalidatePath("/fixed-assets");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to record asset maintenance." };
+  }
+}
+
+export async function recordFixedAssetDisposal(formData: FormData): Promise<{ success: boolean; message?: string }> {
+  try {
+    const auth = await requireModulePermission(undefined, "FINANCE", "DELETE", "FIN_MANAGE_ASSETS");
+    if (!auth.allowed) {
+      return { success: false, message: auth.message || "Unauthorized: Permission denied to record asset disposal." };
+    }
+
+    const assetId = formData.get("assetId") as string;
+    const disposalMethod = (formData.get("disposalMethod") as string) || "PUBLIC_AUCTION_SALE";
+    const conditionReason = (formData.get("conditionReason") as string) || "OBSOLETE_SURPLUS";
+    const committeeRecommendation = (formData.get("committeeRecommendation") as string) || "Approved for statutory disposal";
+    const realizedSalePrice = Number(formData.get("realizedSalePrice") || 0);
+    const buyerName = (formData.get("buyerName") as string) || null;
+    const buyerTin = (formData.get("buyerTin") as string) || null;
+    const remarks = (formData.get("remarks") as string) || null;
+
+    if (!assetId) {
+      return { success: false, message: "Asset ID is required." };
+    }
+
+    const asset = await prisma.fixedAsset.findUnique({
+      where: { id: assetId },
+    });
+
+    if (!asset) {
+      return { success: false, message: "Fixed asset not found." };
+    }
+
+    const cost = Number(asset.purchaseValue);
+    const salvage = Number(asset.salvageValue || 0);
+    const rate = Number(asset.depreciationRate);
+    const purchaseDate = new Date(asset.purchaseDate);
+    const now = new Date();
+    const elapsedYears = Math.max(0, (now.getTime() - purchaseDate.getTime()) / (365.25 * 24 * 3600 * 1000));
+    const annualDepr = (cost - salvage) * (rate / 100);
+    const accumDepr = Math.min(cost - salvage, annualDepr * elapsedYears);
+    const netBookValue = Math.max(salvage, cost - accumDepr);
+
+    const netProfitLoss = realizedSalePrice - netBookValue;
+
+    const count = await prisma.disposalRecord.count();
+    const year = new Date().getFullYear();
+    const disposalNo = `DISP-${year}-FA-${String(count + 1).padStart(4, "0")}`;
+
+    await prisma.$transaction([
+      prisma.disposalRecord.create({
+        data: {
+          disposalNo,
+          formCode: "MODEL MD-01",
+          docRef: "OF/TNT/MAT/035",
+          issueNo: "01 • 2026",
+          itemCategory: "FIXED_ASSET",
+          itemName: asset.name,
+          fixedAssetId: asset.id,
+          quantity: 1,
+          uom: "unit",
+          acquisitionCost: cost,
+          bookValue: netBookValue,
+          conditionReason,
+          disposalMethod,
+          committeeRecommendation,
+          boardApprovalStatus: "DIRECTOR_APPROVED",
+          reservePrice: netBookValue,
+          realizedSalePrice,
+          buyerName,
+          buyerTin,
+          netDisposalProfitLoss: netProfitLoss,
+          disposalDate: now,
+          executedDate: now,
+          remarks,
+        },
+      }),
+      prisma.fixedAsset.update({
+        where: { id: assetId },
+        data: {
+          status: disposalMethod === "PUBLIC_AUCTION_SALE" ? "SOLD" : "RETIRED",
+        },
+      }),
+      prisma.auditLog.create({
+        data: {
+          action: "DISPOSE_FIXED_ASSET",
+          entity: "FixedAsset",
+          entityId: assetId,
+          changes: {
+            disposalNo,
+            realizedSalePrice,
+            netBookValue,
+            netProfitLoss,
+            disposedBy: auth.username || "System",
+          },
+        },
+      }),
+    ]);
+
+    revalidatePath("/fixed-assets");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, message: error?.message || "Failed to record asset disposal." };
   }
 }

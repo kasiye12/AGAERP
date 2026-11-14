@@ -186,6 +186,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Fiscal & Inventory Closing', href: '/finance/closing', icon: Lock, badge: 'Admin', amharic: 'የሒሳብና ክምችት ዝግት' },
       { name: 'Accounts Receivable (CR-01)', href: '/finance/receivables', icon: TrendingUp, amharic: 'የሚሰበሰቡ ሂሳቦች' },
       { name: 'Accounts Payable (PV-01)', href: '/finance/payables', icon: Receipt, amharic: 'የሚከፈሉ ሂሳቦች' },
+      { name: 'Non-Inventory Payments & Advances', href: '/finance/non-inventory', icon: CreditCard, badge: 'NIP', amharic: 'የስራ ማስኬጃና አበል ክፍያዎች' },
       { name: 'Bank Reconciliation (BR-01)', href: '/finance/reconciliation', icon: Landmark, amharic: 'የባንክ ሂሳብ ማስታረቂያ' },
       { name: 'Cheque Payments & Bank Checks', href: '/finance/checks', icon: Printer, badge: 'Banking', amharic: 'የቼክ ክፍያዎችና ባንክ ቼክ' },
       { name: 'Site Imprest & Petty Cash', href: '/finance/petty-cash', icon: DollarSign, amharic: 'ፔቲ ካሽና ሳይት ወጪ' },
