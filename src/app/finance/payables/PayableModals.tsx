@@ -21,6 +21,7 @@ import {
   Send,
   Truck,
   Edit3,
+  Printer,
 } from "lucide-react";
 import {
   createPaymentVoucher,
@@ -196,6 +197,21 @@ export function NewPaymentVoucherModal({
   const [voucherDateEth, setVoucherDateEth] = useState("12/04/2016 ዓ.ም");
   const [preparedBy, setPreparedBy] = useState("Cost Accountant");
 
+  // Payment method selection & clean field resetting
+  const handlePaymentMethodSelect = (method: string) => {
+    setPaymentMethod(method);
+    if (method === "CASH") {
+      setBankAccountNo("");
+      setCheckOrReferenceNo("");
+    } else if (method === "CHECK") {
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+      setCheckOrReferenceNo("");
+    } else if (method === "BANK_TRANSFER") {
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+      setCheckOrReferenceNo("");
+    }
+  };
+
   // Handle supplier select
   const handleSupplierChange = (supId: string) => {
     setSelectedSupplierId(supId);
@@ -301,8 +317,8 @@ export function NewPaymentVoucherModal({
     formData.append("payeeNameAmharic", payeeNameAmharic);
     formData.append("payeeTin", payeeTin);
     formData.append("payeeVatNo", payeeVatNo);
-    formData.append("bankName", bankName);
-    formData.append("bankAccountNo", bankAccountNo);
+    formData.append("bankName", paymentMethod === "CASH" ? "Cash on Hand" : bankName);
+    formData.append("bankAccountNo", paymentMethod === "CASH" ? "" : bankAccountNo);
     formData.append("paymentMethod", paymentMethod);
     formData.append("checkOrReferenceNo", checkOrReferenceNo);
     if (projectId) formData.append("projectId", projectId);
@@ -783,73 +799,211 @@ export function NewPaymentVoucherModal({
                 </div>
               </div>
 
-              {/* Payment Details */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Disbursement Instrument
-                  </label>
-                  <SearchableSelect
-                    options={[
-                      {
-                        value: "CHECK",
-                        label: "Cheque Payment",
-                        subLabel: "Commercial Bank Crossed Check Leaf (Printable)",
-                        badge: "CHEQUE",
-                        badgeColor: "amber",
-                      },
-                      {
-                        value: "CASH",
-                        label: "Cash Payment",
-                        subLabel: "Petty Cash Voucher / Authorized Imprest Cash",
-                        badge: "CASH",
-                        badgeColor: "slate",
-                      },
-                      {
-                        value: "BANK_TRANSFER",
-                        label: "Bank Transfer Payment",
-                        subLabel: "Electronic Direct Transfer (CBE / Awash / Dashen)",
-                        badge: "TRANSFER",
-                        badgeColor: "blue",
-                      },
-                      {
-                        value: "CPO",
-                        label: "Cashier's Payment Order (CPO)",
-                        subLabel: "Certified Bank Guarantee Draft",
-                        badge: "CPO",
-                        badgeColor: "purple",
-                      },
-                    ]}
-                    value={paymentMethod}
-                    onChange={(val) => setPaymentMethod(val)}
-                    placeholder="Select Disbursement Instrument..."
-                    allowCustom={false}
-                  />
+              {/* Payment Details & Disbursement Channel */}
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                      Disbursement Instrument &amp; Payment Method *
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-medium">
+                    Ethiopian Banking &amp; Cash Standards
+                  </span>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Bank Account / IBAN
-                  </label>
-                  <input
-                    type="text"
-                    value={bankAccountNo}
-                    onChange={(e) => setBankAccountNo(e.target.value)}
-                    placeholder="1000123456789"
-                    className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
-                  />
+
+                {/* 3 Selectable Payment Method Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handlePaymentMethodSelect("CHECK")}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "CHECK"
+                        ? "bg-amber-50/80 dark:bg-amber-950/40 border-amber-500 dark:border-amber-500 ring-2 ring-amber-500/20 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                          paymentMethod === "CHECK" ? "border-amber-600 bg-amber-600" : "border-slate-300 dark:border-slate-600"
+                        }`} />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          Cheque Payment
+                        </span>
+                      </div>
+                      <Printer className={`w-4 h-4 ${paymentMethod === "CHECK" ? "text-amber-600" : "text-slate-400"}`} />
+                    </div>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 pl-4.5">
+                      Commercial bank crossed cheque leaf printable on cheque template
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePaymentMethodSelect("CASH")}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "CASH"
+                        ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-500 dark:border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                          paymentMethod === "CASH" ? "border-emerald-600 bg-emerald-600" : "border-slate-300 dark:border-slate-600"
+                        }`} />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          Cash Payment
+                        </span>
+                      </div>
+                      <DollarSign className={`w-4 h-4 ${paymentMethod === "CASH" ? "text-emerald-600" : "text-slate-400"}`} />
+                    </div>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 pl-4.5">
+                      Site petty cash float &amp; authorized imprest cash disbursement
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePaymentMethodSelect("BANK_TRANSFER")}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "BANK_TRANSFER"
+                        ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 dark:border-blue-500 ring-2 ring-blue-500/20 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                          paymentMethod === "BANK_TRANSFER" ? "border-blue-600 bg-blue-600" : "border-slate-300 dark:border-slate-600"
+                        }`} />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          Bank Transfer
+                        </span>
+                      </div>
+                      <Landmark className={`w-4 h-4 ${paymentMethod === "BANK_TRANSFER" ? "text-blue-600" : "text-slate-400"}`} />
+                    </div>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 pl-4.5">
+                      Electronic direct transfer advice (CBE, Awash, Dashen, etc.)
+                    </p>
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Check / Transfer Ref No
-                  </label>
-                  <input
-                    type="text"
-                    value={checkOrReferenceNo}
-                    onChange={(e) => setCheckOrReferenceNo(e.target.value)}
-                    placeholder="FT-2024-99120"
-                    className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
-                  />
-                </div>
+
+                {/* Conditional Fields based on Selected Payment Method */}
+                {paymentMethod === "CHECK" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Issuing Bank Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={bankName}
+                        onChange={(e) => setBankName(e.target.value)}
+                        placeholder="Commercial Bank of Ethiopia"
+                        className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Issuing Bank Account Number
+                      </label>
+                      <input
+                        type="text"
+                        value={bankAccountNo}
+                        onChange={(e) => setBankAccountNo(e.target.value)}
+                        placeholder="1000123456789"
+                        className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Cheque Leaf Number (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={checkOrReferenceNo}
+                        onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                        placeholder="e.g. CHK-004812"
+                        className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {paymentMethod === "CASH" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Disbursing Cash Custodian / Office
+                      </label>
+                      <input
+                        type="text"
+                        defaultValue="Main Site Petty Cash Float"
+                        className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Petty Cash Voucher / CRV Reference
+                      </label>
+                      <input
+                        type="text"
+                        value={checkOrReferenceNo}
+                        onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                        placeholder="e.g. CPV-2026-0081"
+                        className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                      ℹ Cash Payment Mode: No bank account required. Disbursement directly debits expenditure and credits Petty Cash Float (GL Account 1000).
+                    </div>
+                  </div>
+                )}
+
+                {paymentMethod === "BANK_TRANSFER" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Beneficiary Bank Name
+                      </label>
+                      <input
+                        type="text"
+                        value={bankName}
+                        onChange={(e) => setBankName(e.target.value)}
+                        placeholder="Commercial Bank of Ethiopia"
+                        className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Beneficiary Account Number *
+                      </label>
+                      <input
+                        type="text"
+                        value={bankAccountNo}
+                        onChange={(e) => setBankAccountNo(e.target.value)}
+                        placeholder="1000123456789"
+                        className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Transfer Advice / FT Reference
+                      </label>
+                      <input
+                        type="text"
+                        value={checkOrReferenceNo}
+                        onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                        placeholder="e.g. FT-2024-99120"
+                        className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -1010,6 +1164,11 @@ export function DisburseVoucherButton({
   const [checkOrReferenceNo, setCheckOrReferenceNo] = useState("");
   const [disbursedBy, setDisbursedBy] = useState("Disbursing Cashier");
 
+  const handleDisburseMethodChange = (m: string) => {
+    setPaymentMethod(m);
+    setCheckOrReferenceNo("");
+  };
+
   const handleDisburse = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -1048,60 +1207,92 @@ export function DisburseVoucherButton({
             </div>
 
             <form onSubmit={handleDisburse} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Payment Instrument
+              {/* Payment Method Selector Cards */}
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Select Disbursement Method *
                 </label>
-                <SearchableSelect
-                  options={[
-                    {
-                      value: "CHECK",
-                      label: "Cheque Payment",
-                      subLabel: "Signed Commercial Bank Cheque Leaf",
-                      badge: "CHEQUE",
-                      badgeColor: "amber",
-                    },
-                    {
-                      value: "CASH",
-                      label: "Cash Payment",
-                      subLabel: "Authorized Imprest Float / Site Petty Cash",
-                      badge: "CASH",
-                      badgeColor: "slate",
-                    },
-                    {
-                      value: "BANK_TRANSFER",
-                      label: "Bank Transfer Payment",
-                      subLabel: "Electronic Transfer Advice with Reference",
-                      badge: "TRANSFER",
-                      badgeColor: "blue",
-                    },
-                    {
-                      value: "CPO",
-                      label: "Cashier's Payment Order (CPO)",
-                      subLabel: "Bank Guaranteed Instrument",
-                      badge: "CPO",
-                      badgeColor: "purple",
-                    },
-                  ]}
-                  value={paymentMethod}
-                  onChange={(val) => setPaymentMethod(val)}
-                  placeholder="Select Payment Instrument..."
-                  allowCustom={false}
-                />
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDisburseMethodChange("CHECK")}
+                    className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "CHECK"
+                        ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-1 ring-amber-500 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">Cheque</span>
+                      <Printer className={`w-3.5 h-3.5 ${paymentMethod === "CHECK" ? "text-amber-600" : "text-slate-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-slate-500">Bank Leaf</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDisburseMethodChange("CASH")}
+                    className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "CASH"
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">Cash</span>
+                      <DollarSign className={`w-3.5 h-3.5 ${paymentMethod === "CASH" ? "text-emerald-600" : "text-slate-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-slate-500">Petty Cash</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDisburseMethodChange("BANK_TRANSFER")}
+                    className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "BANK_TRANSFER"
+                        ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 ring-1 ring-blue-500 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">Transfer</span>
+                      <Landmark className={`w-3.5 h-3.5 ${paymentMethod === "BANK_TRANSFER" ? "text-blue-600" : "text-slate-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-slate-500">Electronic</span>
+                  </button>
+                </div>
               </div>
 
+              {/* Contextual Reference Input */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Check / Transfer Reference No *
+                  {paymentMethod === "CHECK"
+                    ? "Cheque Leaf Number *"
+                    : paymentMethod === "CASH"
+                    ? "Cash Payment Voucher / CRV Reference *"
+                    : "Transfer Advice Reference / FT No *"}
                 </label>
                 <input
                   type="text"
                   required
                   value={checkOrReferenceNo}
                   onChange={(e) => setCheckOrReferenceNo(e.target.value)}
-                  placeholder="e.g. CBE-FT-9912048 or Check #44901"
-                  className="w-full text-xs p-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                  placeholder={
+                    paymentMethod === "CHECK"
+                      ? "e.g. CHK-004812"
+                      : paymentMethod === "CASH"
+                      ? "e.g. CRV-2026-0042"
+                      : "e.g. FT-2026-99120"
+                  }
+                  className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
                 />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  {paymentMethod === "CHECK"
+                    ? "Numbered cheque leaf drawn from authorized bank chequebook."
+                    : paymentMethod === "CASH"
+                    ? "Signed internal petty cash receipt / disbursement voucher reference."
+                    : "Electronic wire confirmation number from commercial bank portal."}
+                </p>
               </div>
 
               <div>
@@ -1686,6 +1877,20 @@ export function EditPaymentVoucherModal({
   const [voucherDate, setVoucherDate] = useState(initDate);
   const [remarks, setRemarks] = useState(voucher.remarks || "");
 
+  const handleEditPaymentMethodSelect = (method: string) => {
+    setPaymentMethod(method);
+    if (method === "CASH") {
+      setBankAccountNo("");
+      setCheckOrReferenceNo("");
+    } else if (method === "CHECK") {
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+      setCheckOrReferenceNo("");
+    } else if (method === "BANK_TRANSFER") {
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+      setCheckOrReferenceNo("");
+    }
+  };
+
   // Live financial computation
   const liveCalc = useMemo(() => {
     return calculatePaymentVoucherFinancials({
@@ -1713,8 +1918,8 @@ export function EditPaymentVoucherModal({
       if (payeeNameAmharic) formData.set("payeeNameAmharic", payeeNameAmharic);
       formData.set("payeeTin", payeeTin);
       if (payeeVatNo) formData.set("payeeVatNo", payeeVatNo);
-      formData.set("bankName", bankName);
-      if (bankAccountNo) formData.set("bankAccountNo", bankAccountNo);
+      formData.set("bankName", paymentMethod === "CASH" ? "Cash on Hand" : bankName);
+      formData.set("bankAccountNo", paymentMethod === "CASH" ? "" : (bankAccountNo || ""));
       formData.set("paymentMethod", paymentMethod);
       if (checkOrReferenceNo) formData.set("checkOrReferenceNo", checkOrReferenceNo);
       if (projectId) formData.set("projectId", projectId);
@@ -1879,66 +2084,191 @@ export function EditPaymentVoucherModal({
 
           {/* Section 2: Banking & Disbursement Channel */}
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+            <div className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5 text-xs">
               <Landmark className="w-4 h-4 text-emerald-600" />
-              <span>2. Banking &amp; Disbursement Channel</span>
+              <span>2. Banking &amp; Disbursement Channel *</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
-                  Payment Method *
-                </label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
-                >
-                  <option value="BANK_TRANSFER">Bank Direct Transfer</option>
-                  <option value="CHECK">Commercial Check</option>
-                  <option value="CPO">Certified Payment Order (CPO)</option>
-                  <option value="TELEBIRR">Telebirr Merchant</option>
-                  <option value="CASH">Cash Petty Disbursement</option>
-                </select>
-              </div>
+            {/* 3 Selectable Payment Method Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleEditPaymentMethodSelect("CHECK")}
+                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                  paymentMethod === "CHECK"
+                    ? "bg-amber-50/80 dark:bg-amber-950/40 border-amber-500 ring-1 ring-amber-500 shadow-xs"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                      paymentMethod === "CHECK" ? "border-amber-600 bg-amber-600" : "border-slate-300 dark:border-slate-600"
+                    }`} />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">Cheque Payment</span>
+                  </div>
+                  <Printer className={`w-3.5 h-3.5 ${paymentMethod === "CHECK" ? "text-amber-600" : "text-slate-400"}`} />
+                </div>
+                <span className="text-[10px] text-slate-500 pl-4.5">Commercial bank check leaf</span>
+              </button>
 
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
-                  Bank Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => handleEditPaymentMethodSelect("CASH")}
+                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                  paymentMethod === "CASH"
+                    ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500 shadow-xs"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                      paymentMethod === "CASH" ? "border-emerald-600 bg-emerald-600" : "border-slate-300 dark:border-slate-600"
+                    }`} />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">Cash Payment</span>
+                  </div>
+                  <DollarSign className={`w-3.5 h-3.5 ${paymentMethod === "CASH" ? "text-emerald-600" : "text-slate-400"}`} />
+                </div>
+                <span className="text-[10px] text-slate-500 pl-4.5">Petty cash float disbursement</span>
+              </button>
 
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
-                  Bank Account Number
-                </label>
-                <input
-                  type="text"
-                  value={bankAccountNo}
-                  onChange={(e) => setBankAccountNo(e.target.value)}
-                  className="w-full p-2 font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">
-                  Check / Ref Number
-                </label>
-                <input
-                  type="text"
-                  value={checkOrReferenceNo}
-                  onChange={(e) => setCheckOrReferenceNo(e.target.value)}
-                  className="w-full p-2 font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => handleEditPaymentMethodSelect("BANK_TRANSFER")}
+                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                  paymentMethod === "BANK_TRANSFER"
+                    ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 ring-1 ring-blue-500 shadow-xs"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                      paymentMethod === "BANK_TRANSFER" ? "border-blue-600 bg-blue-600" : "border-slate-300 dark:border-slate-600"
+                    }`} />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">Bank Transfer</span>
+                  </div>
+                  <Landmark className={`w-3.5 h-3.5 ${paymentMethod === "BANK_TRANSFER" ? "text-blue-600" : "text-slate-400"}`} />
+                </div>
+                <span className="text-[10px] text-slate-500 pl-4.5">Direct electronic wire transfer</span>
+              </button>
             </div>
+
+            {/* Contextual Dynamic Fields */}
+            {paymentMethod === "CHECK" && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Issuing Bank Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="Commercial Bank of Ethiopia"
+                    className="w-full p-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Issuing Bank Account Number
+                  </label>
+                  <input
+                    type="text"
+                    value={bankAccountNo}
+                    onChange={(e) => setBankAccountNo(e.target.value)}
+                    className="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Cheque Leaf Number
+                  </label>
+                  <input
+                    type="text"
+                    value={checkOrReferenceNo}
+                    onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                    placeholder="e.g. CHK-004812"
+                    className="w-full p-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold"
+                  />
+                </div>
+              </div>
+            )}
+
+            {paymentMethod === "CASH" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Cash Custodian / Imprest Office
+                  </label>
+                  <input
+                    type="text"
+                    defaultValue="Main Site Petty Cash Float"
+                    className="w-full p-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Petty Cash Voucher / CRV Reference
+                  </label>
+                  <input
+                    type="text"
+                    value={checkOrReferenceNo}
+                    onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                    placeholder="e.g. CPV-2026-0042"
+                    className="w-full p-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div className="sm:col-span-2 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                  ℹ Cash Payment Mode: No bank account required. Disbursement directly debits expenditure and credits Petty Cash Float (GL Account 1000).
+                </div>
+              </div>
+            )}
+
+            {paymentMethod === "BANK_TRANSFER" && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Beneficiary Bank Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="Commercial Bank of Ethiopia"
+                    className="w-full p-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Beneficiary Account Number *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bankAccountNo}
+                    onChange={(e) => setBankAccountNo(e.target.value)}
+                    placeholder="1000123456789"
+                    className="w-full p-2 text-xs font-mono font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Transfer Advice / Reference No
+                  </label>
+                  <input
+                    type="text"
+                    value={checkOrReferenceNo}
+                    onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                    placeholder="e.g. FT-2024-99120"
+                    className="w-full p-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Section 3: Expenditure Scope & Description */}
@@ -2182,6 +2512,20 @@ export function CreateIpcPaymentVoucherModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const handleIpcPaymentMethodSelect = (method: "BANK_TRANSFER" | "CHECK" | "CPO" | "CASH" | "TELEBIRR") => {
+    setPaymentMethod(method);
+    if (method === "CASH") {
+      setBankAccountNo("");
+      setCheckOrReferenceNo("");
+    } else if (method === "CHECK") {
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+      setCheckOrReferenceNo("");
+    } else if (method === "BANK_TRANSFER") {
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+      setCheckOrReferenceNo("");
+    }
+  };
+
   if (!isOpen || !ipc) return null;
 
   const totalInvoice = ipc.grossAmount + ipc.vatAmount;
@@ -2199,8 +2543,8 @@ export function CreateIpcPaymentVoucherModal({
 
     const formData = new FormData();
     formData.append("paymentCertificateId", ipc.id);
-    formData.append("bankName", bankName);
-    formData.append("bankAccountNo", bankAccountNo);
+    formData.append("bankName", paymentMethod === "CASH" ? "Cash on Hand" : bankName);
+    formData.append("bankAccountNo", paymentMethod === "CASH" ? "" : bankAccountNo);
     formData.append("paymentMethod", paymentMethod);
     formData.append("checkOrReferenceNo", checkOrReferenceNo);
     formData.append("voucherDateEth", voucherDateEth);
@@ -2324,60 +2668,181 @@ export function CreateIpcPaymentVoucherModal({
           </div>
 
           {/* Banking & Disbursement Options */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Disbursement Bank
-              </label>
-              <input
-                type="text"
-                value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
-                placeholder="Commercial Bank of Ethiopia"
-                required
-              />
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-xs text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                <Landmark className="w-4 h-4 text-blue-600" />
+                <span>Disbursement Payment Method *</span>
+              </span>
+              <span className="text-[10px] text-slate-500 font-medium">Ethiopian Banking Standards</span>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Bank Account / IBAN
-              </label>
-              <input
-                type="text"
-                value={bankAccountNo}
-                onChange={(e) => setBankAccountNo(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"
-                placeholder="10000XXXXXXXX"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Payment Method
-              </label>
-              <select
-                value={paymentMethod}
-                onChange={(e: any) => setPaymentMethod(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+
+            {/* 3 Selectable Payment Method Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => handleIpcPaymentMethodSelect("CHECK")}
+                className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
+                  paymentMethod === "CHECK"
+                    ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-1 ring-amber-500 shadow-xs"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                }`}
               >
-                <option value="CHECK">Cheque Payment (Commercial Bank Check)</option>
-                <option value="CASH">Cash Payment (Site Petty Cash)</option>
-                <option value="BANK_TRANSFER">Bank Transfer Payment (CBE / Awash / Dashen)</option>
-                <option value="CPO">CPO Payment (Certified Payment Order)</option>
-                <option value="TELEBIRR">Telebirr Corporate Payment</option>
-              </select>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white">Cheque Payment</span>
+                  <Printer className={`w-3.5 h-3.5 ${paymentMethod === "CHECK" ? "text-amber-600" : "text-slate-400"}`} />
+                </div>
+                <span className="text-[10px] text-slate-500">Crossed cheque leaf</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleIpcPaymentMethodSelect("CASH")}
+                className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
+                  paymentMethod === "CASH"
+                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500 shadow-xs"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white">Cash Payment</span>
+                  <DollarSign className={`w-3.5 h-3.5 ${paymentMethod === "CASH" ? "text-emerald-600" : "text-slate-400"}`} />
+                </div>
+                <span className="text-[10px] text-slate-500">Petty cash disbursement</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleIpcPaymentMethodSelect("BANK_TRANSFER")}
+                className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
+                  paymentMethod === "BANK_TRANSFER"
+                    ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 ring-1 ring-blue-500 shadow-xs"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white">Bank Transfer</span>
+                  <Landmark className={`w-3.5 h-3.5 ${paymentMethod === "BANK_TRANSFER" ? "text-blue-600" : "text-slate-400"}`} />
+                </div>
+                <span className="text-[10px] text-slate-500">Direct wire transfer</span>
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Check / Reference Number
-              </label>
-              <input
-                type="text"
-                value={checkOrReferenceNo}
-                onChange={(e) => setCheckOrReferenceNo(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"
-                placeholder="FT-2601099238 / CHK-0012"
-              />
-            </div>
+
+            {/* Contextual Dynamic Fields */}
+            {paymentMethod === "CHECK" && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Issuing Bank *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                    placeholder="Commercial Bank of Ethiopia"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Company Bank Account No
+                  </label>
+                  <input
+                    type="text"
+                    value={bankAccountNo}
+                    onChange={(e) => setBankAccountNo(e.target.value)}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"
+                    placeholder="10000XXXXXXXX"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Cheque Leaf Number
+                  </label>
+                  <input
+                    type="text"
+                    value={checkOrReferenceNo}
+                    onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono font-bold"
+                    placeholder="CHK-0012"
+                  />
+                </div>
+              </div>
+            )}
+
+            {paymentMethod === "CASH" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Cash Custodian / Site Imprest
+                  </label>
+                  <input
+                    type="text"
+                    defaultValue="Main Site Petty Cash Float"
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Cash Receipt / Voucher Ref
+                  </label>
+                  <input
+                    type="text"
+                    value={checkOrReferenceNo}
+                    onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"
+                    placeholder="CRV-2026-0042"
+                  />
+                </div>
+                <div className="sm:col-span-2 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                  ℹ Cash Payment Mode: No bank account required. Disbursement directly debits subcontract work and credits Petty Cash Float.
+                </div>
+              </div>
+            )}
+
+            {paymentMethod === "BANK_TRANSFER" && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Beneficiary Bank Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                    placeholder="Commercial Bank of Ethiopia"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Beneficiary Account No *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={bankAccountNo}
+                    onChange={(e) => setBankAccountNo(e.target.value)}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"
+                    placeholder="10000XXXXXXXX"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Transfer Advice / Reference No
+                  </label>
+                  <input
+                    type="text"
+                    value={checkOrReferenceNo}
+                    onChange={(e) => setCheckOrReferenceNo(e.target.value)}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-mono"
+                    placeholder="FT-2601099238"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

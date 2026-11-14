@@ -90,6 +90,24 @@ export function NewNonInventoryPaymentModal({
   const [chequeDate, setChequeDate] = useState("");
   const [referenceNo, setReferenceNo] = useState("");
 
+  const handlePaymentMethodChange = (method: "CHEQUE" | "CASH" | "BANK_TRANSFER") => {
+    setPaymentMethod(method);
+    if (method === "CASH") {
+      setBankName("");
+      setBankAccountNo("");
+      setChequeNo("");
+      setChequeDate("");
+      setReferenceNo("");
+    } else if (method === "CHEQUE") {
+      setReferenceNo("");
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+    } else if (method === "BANK_TRANSFER") {
+      setChequeNo("");
+      setChequeDate("");
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+    }
+  };
+
   const [isWorkAdvance, setIsWorkAdvance] = useState(true);
   const [settlementDueDate, setSettlementDueDate] = useState(() => {
     const d = new Date(Date.now() + 14 * 24 * 3600 * 1000);
@@ -128,10 +146,10 @@ export function NewNonInventoryPaymentModal({
     formData.append("netPayable", String(netPayable));
 
     formData.append("paymentMethod", paymentMethod);
-    if (bankName) formData.append("bankName", bankName);
-    if (bankAccountNo) formData.append("bankAccountNo", bankAccountNo);
-    if (chequeNo) formData.append("chequeNo", chequeNo);
-    if (chequeDate) formData.append("chequeDate", chequeDate);
+    if (paymentMethod !== "CASH" && bankName) formData.append("bankName", bankName);
+    if (paymentMethod !== "CASH" && bankAccountNo) formData.append("bankAccountNo", bankAccountNo);
+    if (paymentMethod === "CHEQUE" && chequeNo) formData.append("chequeNo", chequeNo);
+    if (paymentMethod === "CHEQUE" && chequeDate) formData.append("chequeDate", chequeDate);
     if (referenceNo) formData.append("referenceNo", referenceNo);
 
     formData.append("isWorkAdvance", isWorkAdvance ? "true" : "false");
@@ -399,83 +417,74 @@ export function NewNonInventoryPaymentModal({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label
-                    className={`p-3 rounded-xl border cursor-pointer flex flex-col justify-between transition ${
+                  <button
+                    type="button"
+                    onClick={() => handlePaymentMethodChange("CHEQUE")}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
                       paymentMethod === "CHEQUE"
-                        ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500 dark:border-amber-600 shadow-xs"
+                        ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500 dark:border-amber-600 ring-2 ring-amber-500/20 shadow-xs"
                         : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value="CHEQUE"
-                          checked={paymentMethod === "CHEQUE"}
-                          onChange={() => setPaymentMethod("CHEQUE")}
-                          className="text-amber-600"
-                        />
-                        <span className="font-bold text-gray-900 dark:text-white">Cheque Payment</span>
+                        <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                          paymentMethod === "CHEQUE" ? "border-amber-600 bg-amber-600" : "border-slate-300 dark:border-slate-600"
+                        }`} />
+                        <span className="font-bold text-gray-900 dark:text-white text-xs">Cheque Payment</span>
                       </div>
                       <Printer className="w-4 h-4 text-amber-500" />
                     </div>
-                    <span className="text-[10px] text-gray-500 mt-1">
+                    <span className="text-[10px] text-gray-500 pl-4.5">
                       Commercial bank check leaf printed on cheque template
                     </span>
-                  </label>
+                  </button>
 
-                  <label
-                    className={`p-3 rounded-xl border cursor-pointer flex flex-col justify-between transition ${
+                  <button
+                    type="button"
+                    onClick={() => handlePaymentMethodChange("CASH")}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
                       paymentMethod === "CASH"
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 dark:border-emerald-600 shadow-xs"
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 dark:border-emerald-600 ring-2 ring-emerald-500/20 shadow-xs"
                         : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value="CASH"
-                          checked={paymentMethod === "CASH"}
-                          onChange={() => setPaymentMethod("CASH")}
-                          className="text-emerald-600"
-                        />
-                        <span className="font-bold text-gray-900 dark:text-white">Cash Payment</span>
+                        <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                          paymentMethod === "CASH" ? "border-emerald-600 bg-emerald-600" : "border-slate-300 dark:border-slate-600"
+                        }`} />
+                        <span className="font-bold text-gray-900 dark:text-white text-xs">Cash Payment</span>
                       </div>
                       <DollarSign className="w-4 h-4 text-emerald-500" />
                     </div>
-                    <span className="text-[10px] text-gray-500 mt-1">
+                    <span className="text-[10px] text-gray-500 pl-4.5">
                       Petty cash voucher / Site imprest cash disbursement
                     </span>
-                  </label>
+                  </button>
 
-                  <label
-                    className={`p-3 rounded-xl border cursor-pointer flex flex-col justify-between transition ${
+                  <button
+                    type="button"
+                    onClick={() => handlePaymentMethodChange("BANK_TRANSFER")}
+                    className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
                       paymentMethod === "BANK_TRANSFER"
-                        ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 dark:border-blue-600 shadow-xs"
+                        ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 dark:border-blue-600 ring-2 ring-blue-500/20 shadow-xs"
                         : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value="BANK_TRANSFER"
-                          checked={paymentMethod === "BANK_TRANSFER"}
-                          onChange={() => setPaymentMethod("BANK_TRANSFER")}
-                          className="text-blue-600"
-                        />
-                        <span className="font-bold text-gray-900 dark:text-white">Bank Transfer</span>
+                        <span className={`w-2.5 h-2.5 rounded-full border-2 ${
+                          paymentMethod === "BANK_TRANSFER" ? "border-blue-600 bg-blue-600" : "border-slate-300 dark:border-slate-600"
+                        }`} />
+                        <span className="font-bold text-gray-900 dark:text-white text-xs">Bank Transfer</span>
                       </div>
                       <Landmark className="w-4 h-4 text-blue-500" />
                     </div>
-                    <span className="text-[10px] text-gray-500 mt-1">
+                    <span className="text-[10px] text-gray-500 pl-4.5">
                       Direct electronic transfer advice (CBE / Awash / Dashen)
                     </span>
-                  </label>
+                  </button>
                 </div>
 
                 {/* Conditional Fields based on Payment Method */}
@@ -584,6 +593,9 @@ export function NewNonInventoryPaymentModal({
                         placeholder="CRV-2026-088"
                         className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-gray-900 dark:text-white font-mono"
                       />
+                    </div>
+                    <div className="sm:col-span-2 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                      ℹ Cash Payment Mode: No bank account required. Disbursement debits the expenditure and credits Petty Cash Float (GL Account 1000).
                     </div>
                   </div>
                 )}
@@ -872,14 +884,30 @@ export function DisburseNonInventoryModal({
   const [referenceNo, setReferenceNo] = useState("");
   const [disbursedBy, setDisbursedBy] = useState("Disbursing Cashier");
 
+  const handleDisburseMethodChange = (m: string) => {
+    setPaymentMethod(m);
+    if (m === "CASH") {
+      setBankName("");
+      setBankAccountNo("");
+      setChequeNo("");
+      setReferenceNo("");
+    } else if (m === "CHEQUE") {
+      setReferenceNo("");
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+    } else if (m === "BANK_TRANSFER") {
+      setChequeNo("");
+      if (!bankName) setBankName("Commercial Bank of Ethiopia");
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData();
     formData.append("paymentId", payment.id);
     formData.append("paymentMethod", paymentMethod);
-    formData.append("bankName", bankName);
-    formData.append("bankAccountNo", bankAccountNo);
-    formData.append("chequeNo", chequeNo);
+    formData.append("bankName", paymentMethod === "CASH" ? "Cash on Hand" : bankName);
+    formData.append("bankAccountNo", paymentMethod === "CASH" ? "" : bankAccountNo);
+    formData.append("chequeNo", paymentMethod === "CHEQUE" ? chequeNo : "");
     formData.append("referenceNo", referenceNo);
     formData.append("disbursedBy", disbursedBy);
 
@@ -921,19 +949,59 @@ export function DisburseNonInventoryModal({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3 mt-4 text-xs">
-              <div>
-                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  Disbursement Payment Method *
+              <div className="space-y-2">
+                <label className="block font-semibold text-gray-700 dark:text-gray-300">
+                  Select Disbursement Instrument *
                 </label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-medium"
-                >
-                  <option value="CHEQUE">Cheque Payment (Commercial Bank Check)</option>
-                  <option value="CASH">Cash Payment (Site Petty Cash / Imprest)</option>
-                  <option value="BANK_TRANSFER">Bank Transfer Payment (Direct Advice)</option>
-                </select>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDisburseMethodChange("CHEQUE")}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "CHEQUE"
+                        ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-1 ring-amber-500 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-bold text-gray-900 dark:text-white text-xs">Cheque</span>
+                      <Printer className={`w-3.5 h-3.5 ${paymentMethod === "CHEQUE" ? "text-amber-500" : "text-gray-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-gray-500">Bank Leaf</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDisburseMethodChange("CASH")}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "CASH"
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-bold text-gray-900 dark:text-white text-xs">Cash</span>
+                      <DollarSign className={`w-3.5 h-3.5 ${paymentMethod === "CASH" ? "text-emerald-500" : "text-gray-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-gray-500">Petty Cash</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDisburseMethodChange("BANK_TRANSFER")}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "BANK_TRANSFER"
+                        ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 ring-1 ring-blue-500 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-bold text-gray-900 dark:text-white text-xs">Transfer</span>
+                      <Landmark className={`w-3.5 h-3.5 ${paymentMethod === "BANK_TRANSFER" ? "text-blue-500" : "text-gray-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-gray-500">Direct Wire</span>
+                  </button>
+                </div>
               </div>
 
               {paymentMethod === "CHEQUE" && (
