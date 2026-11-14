@@ -556,6 +556,150 @@ export async function recordFixedAssetDisposal(formData: FormData): Promise<{ su
       }),
     ]);
 
+    // Automated Balanced General Ledger Posting for Capital Asset Disposal
+    try {
+      const glDisposalRef = `GL-DISP-${disposalNo}`;
+
+      await Promise.all([
+        prisma.account.upsert({
+          where: { accountCode: "1000" },
+          update: {},
+          create: {
+            accountCode: "1000",
+            accountName: "Cash in Bank (Commercial Bank of Ethiopia)",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1700" },
+          update: {},
+          create: {
+            accountCode: "1700",
+            accountName: "Fixed Assets & Capital Equipment at Cost",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1750" },
+          update: {},
+          create: {
+            accountCode: "1750",
+            accountName: "Accumulated Depreciation - Fixed Assets",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "7100" },
+          update: {},
+          create: {
+            accountCode: "7100",
+            accountName: "Statutory Gain on Disposal of Capital Assets",
+            type: "REVENUE",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "8100" },
+          update: {},
+          create: {
+            accountCode: "8100",
+            accountName: "Statutory Loss on Disposal of Capital Assets",
+            type: "EXPENSE",
+          },
+        }),
+      ]);
+
+      const [bankAcc, assetCostAcc, accumDeprAcc, gainAcc, lossAcc] = await Promise.all([
+        prisma.account.findUnique({ where: { accountCode: "1000" } }),
+        prisma.account.findUnique({ where: { accountCode: "1700" } }),
+        prisma.account.findUnique({ where: { accountCode: "1750" } }),
+        prisma.account.findUnique({ where: { accountCode: "7100" } }),
+        prisma.account.findUnique({ where: { accountCode: "8100" } }),
+      ]);
+
+      const dispTxns: any[] = [];
+
+      // DR: Cash/Bank for Realized Sale Proceeds
+      if (bankAcc && realizedSalePrice > 0) {
+        dispTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: bankAcc.id,
+              transactionDate: now,
+              type: "DEBIT",
+              amount: realizedSalePrice,
+              description: `Disposal ${disposalNo}: Auction Proceeds for ${asset.name} (${asset.assetCode})`,
+              reference: glDisposalRef,
+            },
+          })
+        );
+      }
+
+      // DR: Remove Accumulated Depreciation
+      if (accumDeprAcc && accumDepr > 0) {
+        dispTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: accumDeprAcc.id,
+              transactionDate: now,
+              type: "DEBIT",
+              amount: accumDepr,
+              description: `Disposal ${disposalNo}: Clear Accum. Depreciation for ${asset.assetCode}`,
+              reference: glDisposalRef,
+            },
+          })
+        );
+      }
+
+      // CR: Remove Historical Asset Cost
+      if (assetCostAcc && cost > 0) {
+        dispTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: assetCostAcc.id,
+              transactionDate: now,
+              type: "CREDIT",
+              amount: cost,
+              description: `Disposal ${disposalNo}: Deregister Asset Cost for ${asset.name}`,
+              reference: glDisposalRef,
+            },
+          })
+        );
+      }
+
+      // Gain or Loss
+      if (netProfitLoss > 0 && gainAcc) {
+        dispTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: gainAcc.id,
+              transactionDate: now,
+              type: "CREDIT",
+              amount: netProfitLoss,
+              description: `Disposal ${disposalNo}: Net Statutory Gain on Sale`,
+              reference: glDisposalRef,
+            },
+          })
+        );
+      } else if (netProfitLoss < 0 && lossAcc) {
+        dispTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: lossAcc.id,
+              transactionDate: now,
+              type: "DEBIT",
+              amount: Math.abs(netProfitLoss),
+              description: `Disposal ${disposalNo}: Net Statutory Loss on Disposal / Scrap`,
+              reference: glDisposalRef,
+            },
+          })
+        );
+      }
+
+      await Promise.all(dispTxns);
+    } catch (dispGlErr) {
+      console.warn("Could not post GL transactions for asset disposal:", dispGlErr);
+    }
+
     revalidatePath("/fixed-assets");
     return { success: true };
   } catch (error: any) {

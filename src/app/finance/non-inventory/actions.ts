@@ -304,6 +304,157 @@ export async function disburseNonInventoryPayment(formData: FormData): Promise<{
       }
     }
 
+    // Automated Balanced General Ledger Posting
+    try {
+      const gross = Number(existing.amount);
+      const vat = Number(existing.vatAmount || 0);
+      const wht = Number(existing.whtAmount || 0);
+      const netPayable = Number(existing.netPayable);
+
+      const categoryAccountMap: Record<string, { code: string; name: string; type: "EXPENSE" | "ASSET" }> = {
+        WORK_ADVANCE: { code: "1310", name: "Staff Operational & Site Work Advances Receivable", type: "ASSET" },
+        TRANSPORTATION: { code: "5150", name: "Freight, Haulage & Site Transportation Expenses", type: "EXPENSE" },
+        FUEL_LUBRICANT: { code: "5050", name: "Site Equipment Fuel & Lubricant Expenses", type: "EXPENSE" },
+        TRAVEL_ACCOMMODATION: { code: "6100", name: "Staff Lodging, Travel & Mission Accommodation", type: "EXPENSE" },
+        PER_DIEM: { code: "6110", name: "Field Mission Subsistence & Per Diem Allowances", type: "EXPENSE" },
+        OFFICE_ADMIN: { code: "6200", name: "Office Stationery, Consumables & Admin Expenses", type: "EXPENSE" },
+        UTILITY: { code: "6300", name: "Utility Payments (EEU Power, Ethio Telecom, Water)", type: "EXPENSE" },
+        MAINTENANCE_REPAIR: { code: "5300", name: "Site Camp Facilities & Minor Tool Repairs", type: "EXPENSE" },
+        OTHER_OPERATIONAL: { code: "6900", name: "Sundry Operating Levies, Permits & Project Incidentals", type: "EXPENSE" },
+      };
+
+      const catDef = categoryAccountMap[existing.category] || categoryAccountMap.OTHER_OPERATIONAL;
+      const paymentAccountCode = paymentMethod === "CASH" ? "1010" : "1000";
+      const paymentAccountName = paymentMethod === "CASH"
+        ? "Cash on Hand / Site Petty Cash Float"
+        : "Cash in Bank (Commercial Bank of Ethiopia)";
+
+      await Promise.all([
+        prisma.account.upsert({
+          where: { accountCode: catDef.code },
+          update: {},
+          create: {
+            accountCode: catDef.code,
+            accountName: catDef.name,
+            type: catDef.type,
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: paymentAccountCode },
+          update: {},
+          create: {
+            accountCode: paymentAccountCode,
+            accountName: paymentAccountName,
+            type: "ASSET",
+          },
+        }),
+        vat > 0 ? prisma.account.upsert({
+          where: { accountCode: "1150" },
+          update: {},
+          create: {
+            accountCode: "1150",
+            accountName: "Input Value Added Tax (VAT 15%) Recoverable",
+            type: "ASSET",
+          },
+        }) : Promise.resolve(),
+        wht > 0 ? prisma.account.upsert({
+          where: { accountCode: "2120" },
+          update: {},
+          create: {
+            accountCode: "2120",
+            accountName: "Statutory Withholding Tax Payable (MoREV)",
+            type: "LIABILITY",
+          },
+        }) : Promise.resolve(),
+      ]);
+
+      const [catAcc, payAcc, vatAcc, whtAcc] = await Promise.all([
+        prisma.account.findUnique({ where: { accountCode: catDef.code } }),
+        prisma.account.findUnique({ where: { accountCode: paymentAccountCode } }),
+        prisma.account.findUnique({ where: { accountCode: "1150" } }),
+        prisma.account.findUnique({ where: { accountCode: "2120" } }),
+      ]);
+
+      // Idempotency: clear previous entries with this reference
+      await prisma.transaction.deleteMany({
+        where: { reference: glJournalRef },
+      });
+
+      const journalTxns: any[] = [];
+
+      // DR: Expense or Work Advance Asset (Gross)
+      if (catAcc && gross > 0) {
+        journalTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: catAcc.id,
+              projectId: existing.projectId || undefined,
+              transactionDate: new Date(),
+              type: "DEBIT",
+              amount: gross,
+              description: `NIP ${existing.requestNo}: ${existing.payeeName} - ${existing.title}`,
+              reference: glJournalRef,
+            },
+          })
+        );
+      }
+
+      // DR: Input VAT Recoverable (if VAT > 0)
+      if (vatAcc && vat > 0) {
+        journalTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: vatAcc.id,
+              projectId: existing.projectId || undefined,
+              transactionDate: new Date(),
+              type: "DEBIT",
+              amount: vat,
+              description: `NIP ${existing.requestNo} - VAT 15% Recoverable`,
+              reference: glJournalRef,
+            },
+          })
+        );
+      }
+
+      // CR: Withholding Tax Payable (if WHT > 0)
+      if (whtAcc && wht > 0) {
+        journalTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: whtAcc.id,
+              projectId: existing.projectId || undefined,
+              transactionDate: new Date(),
+              type: "CREDIT",
+              amount: wht,
+              description: `NIP ${existing.requestNo} - Statutory MoREV 2% WHT Deducted`,
+              reference: glJournalRef,
+            },
+          })
+        );
+      }
+
+      // CR: Cash on Hand or Bank Account (Net Payable)
+      if (payAcc && netPayable > 0) {
+        journalTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: payAcc.id,
+              projectId: existing.projectId || undefined,
+              transactionDate: new Date(),
+              type: "CREDIT",
+              amount: netPayable,
+              description: `NIP ${existing.requestNo} Disbursed via ${paymentMethod} to ${existing.payeeName}`,
+              reference: glJournalRef,
+            },
+          })
+        );
+      }
+
+      await Promise.all(journalTxns);
+    } catch (glErr) {
+      console.warn("Could not post GL transactions for non-inventory payment:", glErr);
+    }
+
     await prisma.auditLog.create({
       data: {
         action: "DISBURSE_NON_INVENTORY_PAYMENT",
@@ -412,6 +563,105 @@ export async function settleWorkAdvance(formData: FormData): Promise<{ success: 
         },
       }),
     ]);
+
+    // Automated General Ledger Posting for Settlement
+    try {
+      const glSettleRef = `GL-SETTLE-${settlementNo}`;
+
+      await Promise.all([
+        prisma.account.upsert({
+          where: { accountCode: "6900" },
+          update: {},
+          create: {
+            accountCode: "6900",
+            accountName: "Sundry Operating Levies, Permits & Project Incidentals",
+            type: "EXPENSE",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1010" },
+          update: {},
+          create: {
+            accountCode: "1010",
+            accountName: "Cash on Hand / Site Petty Cash Float",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1310" },
+          update: {},
+          create: {
+            accountCode: "1310",
+            accountName: "Staff Operational & Site Work Advances Receivable",
+            type: "ASSET",
+          },
+        }),
+      ]);
+
+      const [expAcc, cashAcc, advAcc] = await Promise.all([
+        prisma.account.findUnique({ where: { accountCode: "6900" } }),
+        prisma.account.findUnique({ where: { accountCode: "1010" } }),
+        prisma.account.findUnique({ where: { accountCode: "1310" } }),
+      ]);
+
+      const settleTxns: any[] = [];
+
+      // DR: Expense for actual spent amount
+      if (expAcc && spentAmount > 0) {
+        settleTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: expAcc.id,
+              projectId: payment.projectId || undefined,
+              transactionDate: new Date(settlementDateStr),
+              type: "DEBIT",
+              amount: spentAmount,
+              description: `Settlement ${settlementNo} on ${payment.requestNo}: Audited Site Expenses`,
+              reference: glSettleRef,
+            },
+          })
+        );
+      }
+
+      // DR: Cash refund to float (if any)
+      if (cashAcc && ret > 0) {
+        settleTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: cashAcc.id,
+              projectId: payment.projectId || undefined,
+              transactionDate: new Date(settlementDateStr),
+              type: "DEBIT",
+              amount: ret,
+              description: `Settlement ${settlementNo} on ${payment.requestNo}: Cash Balance Refunded`,
+              reference: glSettleRef,
+            },
+          })
+        );
+      }
+
+      // CR: Work Advance Receivable
+      const totalSettledInBatch = spentAmount + ret;
+      if (advAcc && totalSettledInBatch > 0) {
+        settleTxns.push(
+          prisma.transaction.create({
+            data: {
+              accountId: advAcc.id,
+              projectId: payment.projectId || undefined,
+              transactionDate: new Date(settlementDateStr),
+              type: "CREDIT",
+              amount: totalSettledInBatch,
+              description: `Settlement ${settlementNo} on ${payment.requestNo}: Advance Cleared`,
+              reference: glSettleRef,
+            },
+          })
+        );
+      }
+
+      await Promise.all(settleTxns);
+    } catch (settleGlErr) {
+      console.warn("Could not post GL transactions for work advance settlement:", settleGlErr);
+    }
 
     revalidatePath("/finance/non-inventory");
     return { success: true };
