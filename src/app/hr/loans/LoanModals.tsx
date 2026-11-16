@@ -42,6 +42,7 @@ import {
 } from "./actions";
 import { CompanyLetterhead, LetterheadSettings } from "@/components/common/CompanyLetterhead";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
+import { getNextAvailableCheckNumber } from "@/app/finance/payables/actions";
 
 export const LOAN_TYPE_LABELS: Record<LoanType, { en: string; am: string }> = {
   PERSONAL_LOAN: { en: "Personal Loan", am: "የግል ብድር" },
@@ -599,6 +600,39 @@ export function DisburseLoanModal({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  React.useEffect(() => {
+    if (loan && !disbursementRef) {
+      setDisbursementRef(`FT-${loan.loanNo.replace(/^LN-/, "")}`);
+    }
+  }, [loan]);
+
+  const handleSelectPaymentMethod = async (method: "BANK_TRANSFER" | "CHECK" | "CASH") => {
+    setPaymentMethod(method);
+    setError(null);
+    if (method === "CHECK") {
+      try {
+        const nextChk = await getNextAvailableCheckNumber();
+        if (nextChk.success && nextChk.checkNumber) {
+          setDisbursementRef(nextChk.checkNumber);
+          if (nextChk.bankAccount?.bankName) {
+            setBankName(nextChk.bankAccount.bankName);
+            setSourceAccount(
+              `${nextChk.bankAccount.bankName} - ${nextChk.bankAccount.accountNumber || "Cheque A/C"}`
+            );
+          }
+        } else {
+          setDisbursementRef(`CHK-${loan.loanNo.replace(/^LN-/, "")}`);
+        }
+      } catch {
+        setDisbursementRef(`CHK-${loan.loanNo.replace(/^LN-/, "")}`);
+      }
+    } else if (method === "CASH") {
+      setDisbursementRef(`CPV-${loan.loanNo.replace(/^LN-/, "")}`);
+    } else if (method === "BANK_TRANSFER") {
+      setDisbursementRef(`FT-${loan.loanNo.replace(/^LN-/, "")}`);
+    }
+  };
+
   if (!loan) return null;
 
   const principal = Number(loan.principalAmount || 0);
@@ -699,7 +733,7 @@ export function DisburseLoanModal({
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={() => setPaymentMethod("CHECK")}
+                onClick={() => handleSelectPaymentMethod("CHECK")}
                 className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between ${
                   paymentMethod === "CHECK"
                     ? "bg-amber-50 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20 shadow-xs"
@@ -715,7 +749,7 @@ export function DisburseLoanModal({
 
               <button
                 type="button"
-                onClick={() => setPaymentMethod("CASH")}
+                onClick={() => handleSelectPaymentMethod("CASH")}
                 className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between ${
                   paymentMethod === "CASH"
                     ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs"
@@ -731,7 +765,7 @@ export function DisburseLoanModal({
 
               <button
                 type="button"
-                onClick={() => setPaymentMethod("BANK_TRANSFER")}
+                onClick={() => handleSelectPaymentMethod("BANK_TRANSFER")}
                 className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between ${
                   paymentMethod === "BANK_TRANSFER"
                     ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/20 shadow-xs"

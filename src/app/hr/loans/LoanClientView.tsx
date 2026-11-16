@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useTransition } from "react";
+import Link from "next/link";
 import {
   DollarSign,
   Plus,
@@ -696,6 +697,24 @@ export function LoanClientView({
                           <span className="text-[10px] text-gray-400 block">
                             {new Date(loan.requestedAt).toLocaleDateString()}
                           </span>
+                          {loan.disbursementRef && (
+                            <div className="mt-1">
+                              {loan.disbursementMode === "CHECK" ? (
+                                <Link
+                                  href={`/finance/checks?search=${encodeURIComponent(loan.disbursementRef)}`}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:underline"
+                                  title="View Linked Cheque Leaf in Cheque Management"
+                                >
+                                  <Printer className="w-2.5 h-2.5 text-amber-600" />
+                                  <span>№ {loan.disbursementRef}</span>
+                                </Link>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-gray-300">
+                                  Ref: {loan.disbursementRef}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5 px-3.5">
                           <span className="font-bold text-gray-900 dark:text-white block">
@@ -812,6 +831,17 @@ export function LoanClientView({
                             >
                               Resume
                             </button>
+                          )}
+
+                          {loan.disbursementMode === "CHECK" && loan.disbursementRef && (
+                            <Link
+                              href={`/finance/checks?search=${encodeURIComponent(loan.disbursementRef)}`}
+                              className="px-2 py-1 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded text-[10px] font-bold inline-flex items-center gap-1"
+                              title="Print / View Cheque Leaf in Cheque Management"
+                            >
+                              <Printer className="w-2.5 h-2.5 text-amber-600" />
+                              <span>Cheque</span>
+                            </Link>
                           )}
 
                           <button

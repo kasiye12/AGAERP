@@ -684,8 +684,114 @@ export async function getPaymentVoucherDetails(voucherIdOrNo: string) {
         subContractor: { select: { id: true, name: true } },
       },
     });
-    if (!voucher) return { success: false, error: "Payment Requisition not found." };
-    return { success: true, voucher };
+    if (voucher) {
+      return { success: true, voucher };
+    }
+
+    // Fallback 1: Check NonInventoryPayment
+    const nip = await prisma.nonInventoryPayment.findFirst({
+      where: {
+        OR: [{ id: voucherIdOrNo }, { requestNo: voucherIdOrNo }],
+      },
+      include: { project: true },
+    });
+    if (nip) {
+      return {
+        success: true,
+        voucher: {
+          id: nip.id,
+          voucherNo: nip.requestNo,
+          voucherDate: nip.requestDate,
+          voucherDateEth: nip.requestDateEth || "—",
+          payeeType: nip.payeeType || "EMPLOYEE",
+          payeeName: nip.payeeName,
+          payeeNameAmharic: null,
+          bankName: nip.bankName,
+          bankAccountNo: nip.bankAccountNo,
+          paymentMethod: nip.paymentMethod,
+          checkOrReferenceNo: nip.chequeNo || nip.referenceNo,
+          projectName: nip.project?.name || null,
+          projectCode: nip.project?.code || null,
+          description: `${nip.category}: ${nip.title} - ${nip.description}`,
+          category: nip.category,
+          grossAmount: Number(nip.amount),
+          vatRate: 0,
+          vatAmount: Number(nip.vatAmount || 0),
+          totalInvoiceAmount: Number(nip.amount),
+          whtRate: 2,
+          whtAmount: Number(nip.whtAmount || 0),
+          retentionRate: 0,
+          retentionAmount: 0,
+          advanceRecovery: 0,
+          otherDeductions: 0,
+          netPayable: Number(nip.netPayable),
+          status: nip.status,
+          preparedBy: nip.requestedBy,
+          auditedBy: nip.auditedBy,
+          approvedBy: nip.approvedBy,
+          disbursedBy: nip.disbursedBy,
+          disbursedAt: nip.disbursedAt,
+          glJournalPosted: nip.glJournalPosted,
+          glJournalRef: nip.glJournalRef,
+          createdAt: nip.createdAt,
+        },
+      };
+    }
+
+    // Fallback 2: Check EmployeeLoan
+    const loan = await prisma.employeeLoan.findFirst({
+      where: {
+        OR: [{ id: voucherIdOrNo }, { loanNo: voucherIdOrNo }],
+      },
+      include: { employee: true, project: true },
+    });
+    if (loan) {
+      const empName = loan.employee
+        ? loan.employee.nameAmharic || `${loan.employee.firstName} ${loan.employee.lastName}`
+        : "Employee";
+      return {
+        success: true,
+        voucher: {
+          id: loan.id,
+          voucherNo: loan.loanNo,
+          voucherDate: loan.requestedAt,
+          voucherDateEth: "—",
+          payeeType: "EMPLOYEE",
+          payeeName: empName,
+          payeeNameAmharic: loan.employee?.nameAmharic || null,
+          bankName: loan.disbursementAccount || "Commercial Bank of Ethiopia",
+          bankAccountNo: null,
+          paymentMethod: loan.disbursementMode || "CHECK",
+          checkOrReferenceNo: loan.disbursementRef,
+          projectName: loan.project?.name || null,
+          projectCode: loan.project?.code || null,
+          description: `Staff Loan / Salary Advance (${loan.loanType}): ${loan.purpose} - Repayment over ${loan.repaymentPeriod} months`,
+          category: "PROFESSIONAL_FEES",
+          grossAmount: Number(loan.principalAmount),
+          vatRate: 0,
+          vatAmount: 0,
+          totalInvoiceAmount: Number(loan.principalAmount),
+          whtRate: 0,
+          whtAmount: 0,
+          retentionRate: 0,
+          retentionAmount: 0,
+          advanceRecovery: 0,
+          otherDeductions: 0,
+          netPayable: Number(loan.principalAmount),
+          status: loan.status === "ACTIVE" ? "DISBURSED" : loan.status,
+          preparedBy: "HR Loan Administrator",
+          auditedBy: loan.reviewedBy,
+          approvedBy: loan.approvedBy,
+          disbursedBy: loan.disbursedBy,
+          disbursedAt: loan.disbursedAt,
+          glJournalPosted: true,
+          glJournalRef: `JV-LN-${loan.loanNo}`,
+          createdAt: loan.createdAt,
+        },
+      };
+    }
+
+    return { success: false, error: "Payment Requisition not found." };
   } catch (error: any) {
     return { success: false, error: error.message };
   }
@@ -761,6 +867,10 @@ export async function markCheckCleared(checkId: string) {
         where: { requestNo: check.voucherNo, status: { not: "DISBURSED" } },
         data: { status: "DISBURSED" },
       }).catch(() => null);
+      await prisma.employeeLoan.updateMany({
+        where: { loanNo: check.voucherNo, status: { not: "ACTIVE" } },
+        data: { status: "ACTIVE" },
+      }).catch(() => null);
     }
 
     await prisma.checkPrintLog.create({
@@ -781,6 +891,7 @@ export async function markCheckCleared(checkId: string) {
     revalidatePath("/finance/checks");
     revalidatePath("/finance/payables");
     revalidatePath("/finance/non-inventory");
+    revalidatePath("/hr/loans");
     revalidatePath("/finance/statements");
     return { success: true };
   } catch (error: any) {
@@ -1264,11 +1375,106 @@ export async function executeCheckPrint(
           },
         });
       }
+
+      // Automatically update linked Employee Loan to ACTIVE (Disbursed)
+      const linkedLoan = check.voucherNo
+        ? await tx.employeeLoan.findFirst({
+            where: { loanNo: check.voucherNo },
+            include: { employee: true, installments: true },
+          })
+        : null;
+
+      if (linkedLoan) {
+        const principal = Number(linkedLoan.principalAmount || 0);
+        const glJournalRef = `JV-LN-${linkedLoan.loanNo}`;
+
+        await Promise.all([
+          tx.account.upsert({
+            where: { accountCode: "1250" },
+            update: {},
+            create: {
+              accountCode: "1250",
+              accountName: "Staff Salary Advances & Employee Loans Recoverable",
+              type: "ASSET",
+            },
+          }),
+          tx.account.upsert({
+            where: { accountCode: "1000" },
+            update: {},
+            create: {
+              accountCode: "1000",
+              accountName: "Cash in Bank (Commercial Bank of Ethiopia)",
+              type: "ASSET",
+            },
+          }),
+        ]);
+
+        const loanAccount = await tx.account.findUnique({ where: { accountCode: "1250" } });
+        const bankAccount = await tx.account.findUnique({ where: { accountCode: "1000" } });
+
+        await tx.transaction.deleteMany({ where: { reference: glJournalRef } });
+
+        if (loanAccount && principal > 0) {
+          await tx.transaction.create({
+            data: {
+              accountId: loanAccount.id,
+              projectId: linkedLoan.projectId || undefined,
+              transactionDate: new Date(),
+              type: "DEBIT",
+              amount: principal,
+              reference: glJournalRef,
+              description: `Staff Loan Disbursement ${linkedLoan.loanNo} for ${
+                linkedLoan.employee ? `${linkedLoan.employee.firstName} ${linkedLoan.employee.lastName}` : "Staff"
+              } - Cheque № ${check.checkNumber}`,
+            },
+          });
+        }
+
+        if (bankAccount && principal > 0) {
+          await tx.transaction.create({
+            data: {
+              accountId: bankAccount.id,
+              projectId: linkedLoan.projectId || undefined,
+              transactionDate: new Date(),
+              type: "CREDIT",
+              amount: principal,
+              reference: glJournalRef,
+              description: `Cheque Disbursement № ${check.checkNumber} for Loan ${linkedLoan.loanNo}`,
+            },
+          });
+        }
+
+        await tx.employeeLoan.update({
+          where: { id: linkedLoan.id },
+          data: {
+            status: "ACTIVE",
+            disbursedAt: new Date(),
+            disbursedBy: user.username || check.firstPrintedByName || "Finance Cashier",
+            disbursementMode: "CHECK",
+            disbursementRef: check.checkNumber,
+          },
+        });
+
+        // Also update matching payment voucher
+        await tx.paymentVoucher.updateMany({
+          where: { voucherNo: linkedLoan.loanNo },
+          data: {
+            status: "DISBURSED",
+            paymentMethod: "CHECK",
+            checkOrReferenceNo: check.checkNumber,
+            disbursedBy: user.username || check.firstPrintedByName || "Finance Cashier",
+            disbursedAt: new Date(),
+            glJournalPosted: true,
+            glJournalRef,
+          },
+        });
+      }
     });
 
     safeRevalidate("/finance/checks");
     safeRevalidate("/finance/payables");
     safeRevalidate("/finance/non-inventory");
+    safeRevalidate("/hr/loans");
     safeRevalidate(`/finance/checks/print/${checkId}`);
 
     return {

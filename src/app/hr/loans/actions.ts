@@ -287,7 +287,49 @@ export async function disburseEmployeeLoan(
     const principal = Number(loan.principalAmount || 0);
     const mode = disbursementMode.toUpperCase();
 
-    // 1. Auto-register BankCheck if Cheque Payment is selected
+    // 1. Auto-register PaymentVoucher & BankCheck if Cheque Payment is selected
+    const payee =
+      loan.employee?.nameAmharic ||
+      (loan.employee ? `${loan.employee.firstName} ${loan.employee.lastName}` : "Employee");
+
+    let linkedPvId: string | null = null;
+    try {
+      const existingPv = await prisma.paymentVoucher.findUnique({
+        where: { voucherNo: loan.loanNo },
+      });
+      const pv =
+        existingPv ||
+        (await prisma.paymentVoucher.create({
+          data: {
+            voucherNo: loan.loanNo,
+            voucherDate: new Date(),
+            voucherDateEth: "—",
+            payeeType: "EMPLOYEE",
+            payeeName: payee,
+            payeeNameAmharic: loan.employee?.nameAmharic || null,
+            paymentMethod:
+              mode === "CASH" ? "CASH" : mode === "CHECK" || mode === "CHEQUE" ? "CHECK" : "BANK_TRANSFER",
+            checkOrReferenceNo: disbursementRef.trim(),
+            projectId: loan.projectId,
+            description: `Staff Loan / Advance: ${loan.purpose} (${loan.repaymentPeriod} months)`,
+            category: "PROFESSIONAL_FEES",
+            grossAmount: principal,
+            totalInvoiceAmount: principal,
+            netPayable: principal,
+            status: "DISBURSED",
+            preparedBy: "HR Loan Officer",
+            approvedBy: loan.approvedBy || "Executive Committee",
+            disbursedBy: disbursedBy || "Treasury Disbursing Officer",
+            disbursedAt: new Date(),
+            glJournalPosted: true,
+            glJournalRef: `JV-LN-${loan.loanNo}`,
+          },
+        }));
+      linkedPvId = pv.id;
+    } catch (pvErr) {
+      console.warn("Could not upsert PaymentVoucher for employee loan:", pvErr);
+    }
+
     if ((mode === "CHECK" || mode === "CHEQUE") && disbursementRef) {
       try {
         const defaultBank = await prisma.bankAccount.findFirst({
@@ -301,19 +343,18 @@ export async function disburseEmployeeLoan(
               checkNumber: chkNum,
             },
           });
-          const payee =
-            loan.employee?.nameAmharic ||
-            (loan.employee ? `${loan.employee.firstName} ${loan.employee.lastName}` : "Employee");
 
           if (existingChk) {
             await prisma.bankCheck.update({
               where: { id: existingChk.id },
               data: {
+                voucherNo: loan.loanNo,
+                paymentVoucherId: linkedPvId || existingChk.paymentVoucherId,
                 payeeName: payee,
                 payeeNameAmharic: loan.employee?.nameAmharic || null,
                 amount: principal,
                 checkDate: new Date(),
-                memo: `Staff Loan ${loan.loanNo} Disbursement`,
+                memo: `Staff Loan ${loan.loanNo} Disbursement: ${loan.purpose.slice(0, 60)}`,
                 status: "ISSUED",
               },
             });
@@ -322,11 +363,13 @@ export async function disburseEmployeeLoan(
               data: {
                 bankAccountId: defaultBank.id,
                 checkNumber: chkNum,
+                voucherNo: loan.loanNo,
+                paymentVoucherId: linkedPvId,
                 payeeName: payee,
                 payeeNameAmharic: loan.employee?.nameAmharic || null,
                 amount: principal,
                 checkDate: new Date(),
-                memo: `Staff Loan ${loan.loanNo} Disbursement`,
+                memo: `Staff Loan ${loan.loanNo} Disbursement: ${loan.purpose.slice(0, 60)}`,
                 status: "ISSUED",
               },
             });
@@ -454,6 +497,9 @@ export async function disburseEmployeeLoan(
 
     safeRevalidate("/hr/loans");
     safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
+    safeRevalidate("/finance/ledger");
     return {
       success: true,
       message: `Loan ${loan.loanNo} disbursed successfully. ${loan.repaymentPeriod}-month repayment schedule activated.`,
@@ -509,6 +555,9 @@ export async function suspendLoanAction(
 
     safeRevalidate("/hr/loans");
     safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
+    safeRevalidate("/finance/ledger");
     return { success: true, message: "Loan deductions temporarily suspended." };
   } catch (error: any) {
     console.error("Error suspending loan:", error);
@@ -540,6 +589,9 @@ export async function resumeLoanAction(
 
     safeRevalidate("/hr/loans");
     safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
+    safeRevalidate("/finance/ledger");
     return { success: true, message: "Loan deductions resumed to active repayment schedule." };
   } catch (error: any) {
     console.error("Error resuming loan:", error);
@@ -694,6 +746,9 @@ export async function recordManualRepaymentAction(
 
     safeRevalidate("/hr/loans");
     safeRevalidate("/hr/payroll");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
+    safeRevalidate("/finance/ledger");
     return {
       success: true,
       message: `Manual repayment of ETB ${amount.toLocaleString()} recorded (${repaymentNo}). Outstanding balance: ETB ${newOutstanding.toLocaleString()}.${isCompleted ? " Loan marked as COMPLETED!" : ""}`,
