@@ -279,8 +279,8 @@ export function EquipmentRentalPaymentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-xs flex justify-center p-2 sm:p-4 print:p-0 print:bg-white print:static print:inset-auto">
-      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl flex flex-col my-auto print:shadow-none print:w-full print:max-w-none print:rounded-none">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-xs flex justify-center p-2 sm:p-4 print:p-0 print:bg-white print:static print:inset-auto printable-modal">
+      <div className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl flex flex-col my-auto print:shadow-none print:w-full print:max-w-none print:rounded-none print-isolate-target">
         {/* HEADER CONTROLS (Screen Only) */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-gray-200 dark:border-slate-800 print:hidden bg-slate-50 dark:bg-slate-950 rounded-t-2xl">
           {/* Document Switcher */}

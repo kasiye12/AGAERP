@@ -959,7 +959,7 @@ export function NewPaymentVoucherModal({
                       />
                     </div>
                     <div className="sm:col-span-2 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                      ℹ Cash Payment Mode: No bank account required. Disbursement directly debits expenditure and credits Petty Cash Float (GL Account 1000).
+                      ℹ Cash Payment Mode: No bank account required. Disbursement directly debits expenditure and credits Petty Cash Float (GL Account 1010).
                     </div>
                   </div>
                 )}
@@ -2222,7 +2222,7 @@ export function EditPaymentVoucherModal({
                   />
                 </div>
                 <div className="sm:col-span-2 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                  ℹ Cash Payment Mode: No bank account required. Disbursement directly debits expenditure and credits Petty Cash Float (GL Account 1000).
+                  ℹ Cash Payment Mode: No bank account required. Disbursement directly debits expenditure and credits Petty Cash Float (GL Account 1010).
                 </div>
               </div>
             )}

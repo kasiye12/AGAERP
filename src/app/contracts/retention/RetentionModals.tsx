@@ -592,9 +592,9 @@ export function IssueRetentionReleaseModal({
                 onChange={(e) => setDisbursementMethod(e.target.value)}
                 className="w-full text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-emerald-500 font-medium"
               >
-                <option value="BANK_TRANSFER">Electronic Bank Transfer (CBE / Awash)</option>
-                <option value="CPO">Cashier's Payment Order (CPO)</option>
-                <option value="CHECK">Company Commercial Cheque</option>
+                <option value="BANK_TRANSFER">Bank Transfer Payment (CBE Direct / Electronic Advice)</option>
+                <option value="CHECK">Cheque Payment (Commercial Bank of Ethiopia)</option>
+                <option value="CASH">Cash Payment (Model CPV-01 Cash Voucher)</option>
               </select>
             </div>
           </div>
@@ -900,8 +900,8 @@ export function OfficialRetentionReleasePrintModal({
     RETENTION_RELEASE_TYPES.TRANCHE_1_TOC;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto printable-modal">
+      <div className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8 print-isolate-target">
         {/* Top Control Bar (Screen only) */}
         <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-3">

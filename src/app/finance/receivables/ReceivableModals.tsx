@@ -592,10 +592,9 @@ export function RecordCashReceiptModal({
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="w-full px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
               >
-                <option value="BANK_TRANSFER">Bank Transfer (RTGS)</option>
-                <option value="CPO">Cashier Payment Order (CPO)</option>
-                <option value="CHECK">Bank Check</option>
-                <option value="CASH">Cash Deposit</option>
+                <option value="BANK_TRANSFER">Bank Transfer (RTGS / Electronic Advice)</option>
+                <option value="CHECK">Cheque Payment (Bank Cheque)</option>
+                <option value="CASH">Cash Payment (Cash Receipt Voucher)</option>
               </select>
             </div>
 

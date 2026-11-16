@@ -273,7 +273,7 @@ export async function disburseEmployeeLoan(
 
     const loan = await prisma.employeeLoan.findUnique({
       where: { id: loanId },
-      include: { installments: true },
+      include: { employee: true, installments: true },
     });
 
     if (!loan) {
@@ -282,6 +282,137 @@ export async function disburseEmployeeLoan(
 
     if (loan.status !== LoanStatus.APPROVED) {
       return { success: false, message: "Only approved loans can be disbursed." };
+    }
+
+    const principal = Number(loan.principalAmount || 0);
+    const mode = disbursementMode.toUpperCase();
+
+    // 1. Auto-register BankCheck if Cheque Payment is selected
+    if ((mode === "CHECK" || mode === "CHEQUE") && disbursementRef) {
+      try {
+        const defaultBank = await prisma.bankAccount.findFirst({
+          where: { status: "ACTIVE" },
+        });
+        if (defaultBank) {
+          const chkNum = disbursementRef.trim();
+          const existingChk = await prisma.bankCheck.findFirst({
+            where: {
+              bankAccountId: defaultBank.id,
+              checkNumber: chkNum,
+            },
+          });
+          const payee =
+            loan.employee?.nameAmharic ||
+            (loan.employee ? `${loan.employee.firstName} ${loan.employee.lastName}` : "Employee");
+
+          if (existingChk) {
+            await prisma.bankCheck.update({
+              where: { id: existingChk.id },
+              data: {
+                payeeName: payee,
+                payeeNameAmharic: loan.employee?.nameAmharic || null,
+                amount: principal,
+                checkDate: new Date(),
+                memo: `Staff Loan ${loan.loanNo} Disbursement`,
+                status: "ISSUED",
+              },
+            });
+          } else {
+            await prisma.bankCheck.create({
+              data: {
+                bankAccountId: defaultBank.id,
+                checkNumber: chkNum,
+                payeeName: payee,
+                payeeNameAmharic: loan.employee?.nameAmharic || null,
+                amount: principal,
+                checkDate: new Date(),
+                memo: `Staff Loan ${loan.loanNo} Disbursement`,
+                status: "ISSUED",
+              },
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("Could not auto-register BankCheck for employee loan:", err);
+      }
+    }
+
+    // 2. Automated Balanced General Ledger Journal Posting
+    try {
+      const glJournalRef = `JV-LN-${loan.loanNo}`;
+      const [loanAccount, cashAccount, bankAccount] = await Promise.all([
+        prisma.account.upsert({
+          where: { accountCode: "1250" },
+          update: {},
+          create: {
+            accountCode: "1250",
+            accountName: "Staff Salary Advances & Employee Loans Recoverable",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1010" },
+          update: {},
+          create: {
+            accountCode: "1010",
+            accountName: "Cash on Hand / Main Cash Float",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1000" },
+          update: {},
+          create: {
+            accountCode: "1000",
+            accountName: "Cash in Bank (Commercial Bank of Ethiopia)",
+            type: "ASSET",
+          },
+        }),
+      ]);
+
+      // Remove existing journal entries for idempotency
+      await prisma.transaction.deleteMany({
+        where: { reference: glJournalRef },
+      });
+
+      const creditAccount = mode === "CASH" ? cashAccount : bankAccount;
+      const paymentLabel =
+        mode === "CASH"
+          ? "Cash Office"
+          : mode === "CHECK" || mode === "CHEQUE"
+          ? "Cheque"
+          : "Bank Transfer";
+
+      await prisma.$transaction([
+        // DR 1250: Staff Loans Recoverable
+        prisma.transaction.create({
+          data: {
+            accountId: loanAccount.id,
+            projectId: loan.projectId || undefined,
+            transactionDate: new Date(),
+            type: "DEBIT",
+            amount: principal,
+            reference: glJournalRef,
+            description: `Staff Loan Disbursement ${loan.loanNo} for ${
+              loan.employee ? `${loan.employee.firstName} ${loan.employee.lastName}` : "Staff"
+            }`,
+          },
+        }),
+        // CR 1010/1000: Cash on Hand or Cash in Bank
+        prisma.transaction.create({
+          data: {
+            accountId: creditAccount.id,
+            projectId: loan.projectId || undefined,
+            transactionDate: new Date(),
+            type: "CREDIT",
+            amount: principal,
+            reference: glJournalRef,
+            description: `${paymentLabel} Disbursement for Loan ${loan.loanNo} (Ref: ${disbursementRef})`,
+          },
+        }),
+      ]);
+    } catch (glErr) {
+      console.warn("Could not post GL transaction for loan disbursement:", glErr);
     }
 
     await prisma.employeeLoan.update({
@@ -483,6 +614,83 @@ export async function recordManualRepaymentAction(
         },
       }),
     ]);
+
+    // Automated Balanced General Ledger Journal Posting for Loan Repayment
+    try {
+      const pMode = repaymentType.toUpperCase();
+      const isCashRepayment = pMode === "CASH" || pMode === "EARLY_CASH";
+      const glJournalRef = `CRV-${repaymentNo}`;
+
+      const [loanAccount, cashAccount, bankAccount] = await Promise.all([
+        prisma.account.upsert({
+          where: { accountCode: "1250" },
+          update: {},
+          create: {
+            accountCode: "1250",
+            accountName: "Staff Salary Advances & Employee Loans Recoverable",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1010" },
+          update: {},
+          create: {
+            accountCode: "1010",
+            accountName: "Cash on Hand / Main Cash Float",
+            type: "ASSET",
+          },
+        }),
+        prisma.account.upsert({
+          where: { accountCode: "1000" },
+          update: {},
+          create: {
+            accountCode: "1000",
+            accountName: "Cash in Bank (Commercial Bank of Ethiopia)",
+            type: "ASSET",
+          },
+        }),
+      ]);
+
+      await prisma.transaction.deleteMany({
+        where: { reference: glJournalRef },
+      });
+
+      const debitAccount = isCashRepayment ? cashAccount : bankAccount;
+      const paymentChannelLabel = isCashRepayment
+        ? "Cash Receipt"
+        : pMode === "CHECK" || pMode === "CHEQUE"
+        ? "Cheque Receipt"
+        : "Bank Transfer Deposit";
+
+      await prisma.$transaction([
+        // DR 1010 (Cash) or DR 1000 (Bank)
+        prisma.transaction.create({
+          data: {
+            accountId: debitAccount.id,
+            projectId: loan.projectId || undefined,
+            transactionDate: new Date(),
+            type: "DEBIT",
+            amount,
+            reference: glJournalRef,
+            description: `${paymentChannelLabel} on Loan ${loan.loanNo} (${repaymentNo})`,
+          },
+        }),
+        // CR 1250 (Staff Loans Recoverable)
+        prisma.transaction.create({
+          data: {
+            accountId: loanAccount.id,
+            projectId: loan.projectId || undefined,
+            transactionDate: new Date(),
+            type: "CREDIT",
+            amount,
+            reference: glJournalRef,
+            description: `Early / Manual Repayment on Loan ${loan.loanNo} (${repaymentNo})`,
+          },
+        }),
+      ]);
+    } catch (glErr) {
+      console.warn("Could not post GL transaction for loan repayment:", glErr);
+    }
 
     safeRevalidate("/hr/loans");
     safeRevalidate("/hr/payroll");
