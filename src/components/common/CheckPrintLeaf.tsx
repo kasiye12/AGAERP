@@ -25,6 +25,7 @@ export interface CheckPrintData {
   isAccountPayee?: boolean;
   isNonNegotiable?: boolean;
   isBearerStruck?: boolean;
+  printBranchName?: boolean;
 }
 
 interface CheckPrintLeafProps {
@@ -272,8 +273,8 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
         </div>
       )}
 
-      {/* 2b. BRANCH NAME (e.g. "BOLE" under Commercial Bank of Ethiopia) */}
-      {fieldPositions.branch?.enabled !== false && (check.branchName || check.bankName) && (
+      {/* 2b. BRANCH NAME (Optional & Editable - No hardcoded fallback) */}
+      {(check.printBranchName ?? (fieldPositions.branch?.enabled && !!check.branchName?.trim())) && check.branchName?.trim() && (
         <div
           className="absolute z-10 whitespace-nowrap font-serif font-black uppercase text-slate-900 select-none tracking-wider leading-none"
           style={{
@@ -283,7 +284,7 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
             fontWeight: fieldPositions.branch?.fontWeight || "bold",
           }}
         >
-          {(check.branchName || "BOLE").replace(/\s+branch$/i, "")}
+          {check.branchName.trim().replace(/\s+branch$/i, "")}
         </div>
       )}
 

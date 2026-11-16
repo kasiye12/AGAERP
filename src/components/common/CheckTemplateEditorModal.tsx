@@ -18,6 +18,7 @@ import {
   Calendar,
   User,
   Hash,
+  Landmark,
 } from "lucide-react";
 import {
   CheckTemplateFieldPositions,
@@ -79,6 +80,13 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
 
   // Field Positions
   const defaultPositions: CheckTemplateFieldPositions = {
+    branch: {
+      xMm: 108,
+      yMm: 22,
+      fontSizePt: 13,
+      fontWeight: "bold",
+      enabled: false,
+    },
     date: {
       xMm: 152,
       yMm: 15,
@@ -585,6 +593,7 @@ export const CheckTemplateEditorModal: React.FC<CheckTemplateEditorModalProps> =
                       { key: "accountPayee", label: "A/C Payee Cross", icon: Layers },
                       { key: "bearerStrike", label: "Strike Bearer", icon: Sliders },
                       { key: "signatories", label: "Signatures", icon: User },
+                      { key: "branch", label: "Branch Name (Optional)", icon: Landmark },
                       { key: "voucherRef", label: "Voucher Ref", icon: Hash },
                       { key: "memo", label: "Memo Note", icon: FileText },
                     ].map(({ key, label, icon: Icon }) => {

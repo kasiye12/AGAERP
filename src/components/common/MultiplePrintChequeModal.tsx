@@ -48,10 +48,12 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
   const [templateId, setTemplateId] = useState(defaultTemplateId || templates[0]?.id || "");
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Stamps
+  // Stamps & Branch
   const [isAcPayeeOnly, setIsAcPayeeOnly] = useState(true);
   const [isNonNegotiable, setIsNonNegotiable] = useState(true);
   const [isBearerCrossed, setIsBearerCrossed] = useState(true);
+  const [printBranchName, setPrintBranchName] = useState(false);
+  const [customBranchName, setCustomBranchName] = useState("");
 
   // Selection
   const [selectedCheckIds, setSelectedCheckIds] = useState<string[]>([]);
@@ -303,6 +305,28 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
                 />
                 <span>Cross &quot;Or Bearer&quot;</span>
               </label>
+
+              <span className="text-slate-300 dark:text-slate-700">|</span>
+
+              <label className="inline-flex items-center gap-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={printBranchName}
+                  onChange={(e) => setPrintBranchName(e.target.checked)}
+                  className="rounded-[2px] text-blue-600 w-3.5 h-3.5"
+                />
+                <span>Print Branch (Optional)</span>
+              </label>
+
+              {printBranchName && (
+                <input
+                  type="text"
+                  value={customBranchName}
+                  onChange={(e) => setCustomBranchName(e.target.value)}
+                  placeholder="Override branch name..."
+                  className="h-5 px-1.5 text-[10.5px] border border-[#7f9db9] rounded-[2px] w-36 bg-white dark:bg-slate-900"
+                />
+              )}
             </div>
           </fieldset>
 
@@ -570,7 +594,8 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
                   memo: chk.memo,
                   voucherRef: chk.paymentVoucher?.voucherNo,
                   bankName: chk.bankAccount?.bankName,
-                  branchName: chk.bankAccount?.branchName || "BOLE Branch",
+                  branchName: customBranchName || chk.bankAccount?.branchName || "",
+                  printBranchName: printBranchName && !!(customBranchName || chk.bankAccount?.branchName)?.trim(),
                   accountNumber: chk.bankAccount?.accountNumber,
                   signatories: chk.bankAccount?.signatories,
                   isAccountPayee: isAcPayeeOnly,

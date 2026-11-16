@@ -38,6 +38,8 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
   watermarkText,
 }) => {
   const [selectedTemplateId, setSelectedTemplateId] = useState(defaultTemplate?.id || "");
+  const [branchName, setBranchName] = useState(check.bankAccount?.branchName || "");
+  const [printBranchName, setPrintBranchName] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [hasPrinted, setHasPrinted] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -239,6 +241,32 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Branch Name & Print Options Card (Editable & Optional) */}
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5 flex-1 max-w-md">
+            <span className="font-bold text-slate-700 dark:text-slate-300 shrink-0">
+              Branch Name:
+            </span>
+            <input
+              type="text"
+              value={branchName}
+              onChange={(e) => setBranchName(e.target.value)}
+              placeholder="e.g. Meri Branch, Bole Branch, Finfine"
+              className="flex-1 px-3 py-1.5 font-medium border rounded-xl bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={printBranchName}
+              onChange={(e) => setPrintBranchName(e.target.checked)}
+              className="rounded text-blue-600 w-4 h-4 border-slate-300"
+            />
+            <span>Print Branch Name on Cheque (Optional)</span>
+          </label>
+        </div>
       </div>
 
       {/* Main Check Leaf Render Area */}
@@ -253,7 +281,8 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
             memo: check.memo,
             voucherRef: check.paymentVoucher?.voucherNo,
             bankName: check.bankAccount?.bankName,
-            branchName: check.bankAccount?.branchName || "BOLE Branch",
+            branchName: branchName,
+            printBranchName: printBranchName && !!branchName.trim(),
             accountNumber: check.bankAccount?.accountNumber,
             signatories: check.bankAccount?.signatories,
             isAccountPayee: check.isAccountPayee,

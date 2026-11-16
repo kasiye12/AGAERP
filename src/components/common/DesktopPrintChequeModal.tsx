@@ -68,6 +68,8 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
   const [isAcPayeeOnly, setIsAcPayeeOnly] = useState(false);
   const [isNonNegotiable, setIsNonNegotiable] = useState(false);
   const [isBearerCrossed, setIsBearerCrossed] = useState(false);
+  const [branchName, setBranchName] = useState("");
+  const [printBranchName, setPrintBranchName] = useState(false);
 
   // Lookup modal state
   const [isLookupOpen, setIsLookupOpen] = useState(false);
@@ -112,6 +114,8 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
       }
       setIsAcPayeeOnly(currentCheck.isAccountPayee ?? false);
       setIsBearerCrossed(currentCheck.isBearerStruck ?? false);
+      setBranchName(currentCheck.bankAccount?.branchName || "");
+      setPrintBranchName(false);
     }
   }, [currentCheck]);
 
@@ -430,7 +434,34 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
                 </div>
               </div>
 
-              {/* ROW 6: Stamps Checkboxes (Matches Image 1) */}
+              {/* ROW 6: Branch Name (Editable & Optional on Cheque) */}
+              <div className="grid grid-cols-12 gap-2 items-center">
+                <label className="col-span-2 text-right text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
+                  Branch Name:
+                </label>
+                <div className="col-span-5">
+                  <input
+                    type="text"
+                    value={branchName}
+                    onChange={(e) => setBranchName(e.target.value)}
+                    placeholder="e.g. Meri Branch, Bole Branch"
+                    className="w-full h-6 px-1.5 text-[12px] bg-white dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px] text-slate-900 dark:text-white focus:outline-hidden focus:border-blue-500 font-sans"
+                  />
+                </div>
+                <div className="col-span-5 flex items-center gap-1.5">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={printBranchName}
+                      onChange={(e) => setPrintBranchName(e.target.checked)}
+                      className="rounded-[2px] text-blue-600 w-3.5 h-3.5 border-slate-400"
+                    />
+                    <span>Print Branch on Cheque (Optional)</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* ROW 7: Stamps Checkboxes (Matches Image 1) */}
               <div className="grid grid-cols-12 gap-2 items-center pt-1">
                 <label className="col-span-2 text-right text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
                   Stamps:
@@ -703,7 +734,8 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
                     memo: currentCheck.memo,
                     voucherRef: currentCheck.paymentVoucher?.voucherNo,
                     bankName: currentCheck.bankAccount?.bankName,
-                    branchName: currentCheck.bankAccount?.branchName || "BOLE Branch",
+                    branchName: branchName,
+                    printBranchName: printBranchName && !!branchName.trim(),
                     accountNumber: currentCheck.bankAccount?.accountNumber,
                     signatories: currentCheck.bankAccount?.signatories,
                     isAccountPayee: isAcPayeeOnly,
@@ -973,7 +1005,8 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
               memo: currentCheck.memo,
               voucherRef: currentCheck.paymentVoucher?.voucherNo,
               bankName: currentCheck.bankAccount?.bankName,
-              branchName: currentCheck.bankAccount?.branchName || "BOLE Branch",
+              branchName: branchName,
+              printBranchName: printBranchName && !!branchName.trim(),
               accountNumber: currentCheck.bankAccount?.accountNumber,
               signatories: currentCheck.bankAccount?.signatories,
               isAccountPayee: isAcPayeeOnly,
