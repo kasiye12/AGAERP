@@ -13,6 +13,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Grid,
+  Minus,
+  X,
 } from "lucide-react";
 import { CheckPrintLeaf } from "@/components/common/CheckPrintLeaf";
 import { executeCheckPrint } from "@/app/finance/checks/actions";
@@ -40,40 +42,58 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
   const [hasPrinted, setHasPrinted] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isReprintModalOpen, setIsReprintModalOpen] = useState(false);
+  const [isValidationPromptOpen, setIsValidationPromptOpen] = useState(false);
+  const [isCommittingPrint, setIsCommittingPrint] = useState(false);
 
   // Active template
   const activeTemplate =
     templates.find((t) => t.id === selectedTemplateId) || defaultTemplate || templates[0];
 
   const handlePrint = async () => {
-    setPrinting(true);
     setErrorMsg(null);
+    setSuccessMsg(null);
 
+    // 1. Trigger browser native print dialog
+    window.print();
+
+    // 2. Open the Axolon validation modal after sending to printer
+    setTimeout(() => {
+      setIsValidationPromptOpen(true);
+    }, 400);
+  };
+
+  const handleConfirmPrintSuccess = async () => {
+    setIsCommittingPrint(true);
     try {
-      // 1. Execute on server: atomically increments count, locks check, consumes token, logs audit
       const res = await executeCheckPrint(check.id, {
         templateId: selectedTemplateId,
         authToken: authToken || undefined,
       });
 
+      setIsCommittingPrint(false);
+      setIsValidationPromptOpen(false);
+
       if (!res.success) {
         setErrorMsg(res.error || "Server blocked check print execution.");
-        setPrinting(false);
         return;
       }
 
       setHasPrinted(true);
-      setPrinting(false);
-
-      // 2. Trigger browser native print dialog
-      setTimeout(() => {
-        window.print();
-      }, 300);
+      setSuccessMsg(`Cheque № ${check.checkNumber} printed successfully and marked as PRINTED.`);
     } catch (e: any) {
+      setIsCommittingPrint(false);
+      setIsValidationPromptOpen(false);
       setErrorMsg(e.message || "An unexpected error occurred during print execution.");
-      setPrinting(false);
     }
+  };
+
+  const handleCancelPrintMarking = () => {
+    setIsValidationPromptOpen(false);
+    setSuccessMsg(
+      "Cheque was NOT marked as printed. Status remains ISSUED. You may adjust paper alignment or printer settings and print again."
+    );
   };
 
   return (
@@ -264,6 +284,68 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
           window.location.href = "/finance/checks";
         }}
       />
+
+      {/* ========================================================================= */}
+      {/* AXOLON POST-PRINT VALIDATION MODAL (Matches user screenshot Image 2 100%) */}
+      {/* ========================================================================= */}
+      {isValidationPromptOpen && (
+        <div className="fixed inset-0 z-70 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-3 print:hidden">
+          <div className="w-full max-w-[390px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+            {/* WINDOW TITLE BAR */}
+            <div className="bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 dark:from-slate-800 dark:via-slate-850 dark:to-slate-800 px-3 py-1.5 border-b border-[#c0c0c0] dark:border-slate-700 flex items-center justify-between">
+              <span className="font-bold text-[12px] text-slate-800 dark:text-slate-100 tracking-wide">
+                Axolon
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="w-5 h-4 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px]"
+                >
+                  <Minus className="w-2.5 h-2.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancelPrintMarking}
+                  className="w-5 h-4 bg-slate-200 hover:bg-rose-500 hover:text-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px] transition-colors"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* MESSAGE BODY */}
+            <div className="p-5 flex items-center gap-4 bg-white dark:bg-slate-850">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#2b72d5] to-[#1c54a8] flex items-center justify-center text-white shrink-0 shadow-sm border border-[#1b4f9e]">
+                <span className="font-serif font-black text-xl leading-none">?</span>
+              </div>
+              <p className="text-[12.5px] font-medium text-slate-800 dark:text-slate-200 leading-snug">
+                Is your cheque printed successfully and mark it as printed?
+              </p>
+            </div>
+
+            {/* BUTTONS BAR */}
+            <div className="p-3 bg-[#f0f0f0] dark:bg-slate-900 border-t border-[#d8d8d8] dark:border-slate-800 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleConfirmPrintSuccess}
+                disabled={isCommittingPrint}
+                className="min-w-[76px] px-4 py-1 text-[12px] font-medium border border-[#0055ea] dark:border-blue-500 bg-gradient-to-b from-white to-[#e5e5e5] dark:from-slate-700 dark:to-slate-800 hover:from-blue-50 hover:to-blue-100 active:from-[#d0d0d0] text-slate-900 dark:text-white rounded-[2px] shadow-2xs cursor-pointer focus:outline-hidden ring-1 ring-[#0055ea]/60"
+                style={{ outline: "1px dotted #333", outlineOffset: "-3px" }}
+              >
+                {isCommittingPrint ? "Saving..." : "Yes"}
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelPrintMarking}
+                disabled={isCommittingPrint}
+                className="min-w-[76px] px-4 py-1 text-[12px] font-medium border border-[#7f9db9] dark:border-slate-600 bg-gradient-to-b from-white to-[#e5e5e5] dark:from-slate-700 dark:to-slate-800 hover:from-slate-50 hover:to-slate-200 active:from-[#d0d0d0] text-slate-900 dark:text-white rounded-[2px] shadow-2xs cursor-pointer"
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

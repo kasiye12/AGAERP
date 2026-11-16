@@ -6,6 +6,7 @@ import {
   CheckTemplateFieldPositions,
   splitAmountInWords,
   formatDateForCheck,
+  formatAmountInWordsForCheque,
 } from "@/lib/checkPrinting";
 import { formatAmountInWordsEn } from "@/lib/amountInWords";
 
@@ -22,6 +23,7 @@ export interface CheckPrintData {
   accountNumber?: string;
   signatories?: string | null;
   isAccountPayee?: boolean;
+  isNonNegotiable?: boolean;
   isBearerStruck?: boolean;
 }
 
@@ -78,14 +80,29 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
   );
 
   // Format amount in words
-  const fullAmountInWords = formatAmountInWordsEn(
-    Number(check.amount || 0)
-  );
+  const isCbeStyle =
+    template.name?.includes("CBE") ||
+    (template as any).code?.includes("CBE") ||
+    fieldPositions.amountWordsLine1?.prefix === "";
 
-  const { line1: wordsLine1, line2: wordsLine2 } = splitAmountInWords(
-    fullAmountInWords,
-    45
-  );
+  let wordsLine1 = "";
+  let wordsLine2 = "";
+
+  if (isCbeStyle) {
+    const splitWords = formatAmountInWordsForCheque(
+      Number(check.amount || 0),
+      42
+    );
+    wordsLine1 = splitWords.line1;
+    wordsLine2 = splitWords.line2;
+  } else {
+    const fullAmountInWords = formatAmountInWordsEn(
+      Number(check.amount || 0)
+    );
+    const splitWords = splitAmountInWords(fullAmountInWords, 45);
+    wordsLine1 = splitWords.line1;
+    wordsLine2 = splitWords.line2;
+  }
 
   // Format numbers
   const formattedNumber = Number(check.amount || 0).toLocaleString("en-US", {
@@ -199,6 +216,23 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
             </div>
           </div>
         )}
+
+      {/* 1b. "NON NEGOTIABLE" STAMP */}
+      {check.isNonNegotiable && (
+        <div
+          className="absolute z-10 pointer-events-none"
+          style={{
+            left: `${fieldPositions.accountPayee?.xMm || 22}mm`,
+            top: `${(fieldPositions.accountPayee?.yMm || 12) + 10}mm`,
+            transform: `rotate(${fieldPositions.accountPayee?.angleDeg ?? -25}deg)`,
+            transformOrigin: "center center",
+          }}
+        >
+          <span className="text-[7pt] font-black uppercase tracking-wider text-slate-900 border-y border-slate-900 px-1 py-0.5 whitespace-nowrap">
+            NON NEGOTIABLE
+          </span>
+        </div>
+      )}
 
       {/* 2. DATE FIELD */}
       {fieldPositions.date?.enabled !== false && (
@@ -327,7 +361,7 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
       {/* 7. AMOUNT IN NUMBERS (BOXED / PREFIXED) */}
       {fieldPositions.amountNumbers?.enabled !== false && (
         <div
-          className="absolute z-10 flex items-center font-bold tracking-wider"
+          className="absolute z-10 flex flex-col items-end font-bold tracking-wider text-right font-mono"
           style={{
             left: `${fieldPositions.amountNumbers.xMm}mm`,
             top: `${fieldPositions.amountNumbers.yMm}mm`,
@@ -335,13 +369,15 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
             fontWeight: fieldPositions.amountNumbers.fontWeight || "bold",
           }}
         >
-          <span className="font-mono">
-            {fieldPositions.amountNumbers.prefix ?? template.amountPrefix ?? "**ETB "}
-          </span>
-          <span className="font-mono">{formattedNumber}</span>
-          <span className="font-mono">
-            {fieldPositions.amountNumbers.suffix ?? template.amountSuffix ?? "**"}
-          </span>
+          <div>
+            {fieldPositions.amountNumbers.prefix ?? template.amountPrefix ?? ""}
+            {formattedNumber}
+          </div>
+          {(fieldPositions.amountNumbers.suffix ?? template.amountSuffix) && (
+            <div className="w-full text-right tracking-widest leading-none">
+              {fieldPositions.amountNumbers.suffix ?? template.amountSuffix}
+            </div>
+          )}
         </div>
       )}
 

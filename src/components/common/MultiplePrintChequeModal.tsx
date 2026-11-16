@@ -58,6 +58,11 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
   const [showPreview, setShowPreview] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
   const [printSuccessMsg, setPrintSuccessMsg] = useState<string | null>(null);
+  const [validationNotice, setValidationNotice] = useState<string | null>(null);
+
+  // Axolon post-print validation modal state (Matches user screenshot Image 2 100%)
+  const [isValidationPromptOpen, setIsValidationPromptOpen] = useState(false);
+  const [isCommittingPrint, setIsCommittingPrint] = useState(false);
 
   // Eligible checks for batch print (Status ISSUED or AVAILABLE, printCount === 0)
   const eligibleChecks = useMemo(() => {
@@ -111,28 +116,55 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
     }
   };
 
-  // Batch Print Action
-  const handleBatchPrint = async () => {
+  // Batch Print Action: triggers physical leaves print, then opens Axolon validation modal
+  const handleBatchPrint = () => {
     if (selectedCheckIds.length === 0) {
       alert("Please select at least one cheque to batch print.");
       return;
     }
 
-    setIsPrinting(true);
     setPrintSuccessMsg(null);
+    setValidationNotice(null);
 
-    const res = await executeBatchCheckPrint(selectedCheckIds, { templateId });
-    setIsPrinting(false);
+    // 1. Trigger browser native print dialog for the physical leaves
+    window.print();
 
-    if (res.success) {
-      setPrintSuccessMsg(`Successfully executed batch print for ${res.printedCount} cheques.`);
-      setTimeout(() => {
-        window.print();
+    // 2. Open Axolon confirmation modal after sending to printer
+    setTimeout(() => {
+      setIsValidationPromptOpen(true);
+    }, 400);
+  };
+
+  // User clicked "Yes" in Axolon dialog - commit batch print status to database
+  const handleConfirmBatchSuccess = async () => {
+    setIsCommittingPrint(true);
+    try {
+      const res = await executeBatchCheckPrint(selectedCheckIds, { templateId });
+      setIsCommittingPrint(false);
+      setIsValidationPromptOpen(false);
+
+      if (res.success) {
+        setPrintSuccessMsg(
+          `Successfully executed batch print for ${res.printedCount} cheques and marked as PRINTED.`
+        );
+        setSelectedCheckIds([]);
         if (onPrinted) onPrinted();
-      }, 400);
-    } else {
-      alert(res.error || "Batch print failed on the server.");
+      } else {
+        alert(res.error || "Batch print confirmation failed on the server.");
+      }
+    } catch (e: any) {
+      setIsCommittingPrint(false);
+      setIsValidationPromptOpen(false);
+      alert(e.message || "An unexpected error occurred while marking cheques as printed.");
     }
+  };
+
+  // User clicked "No" in Axolon dialog - leave checks in ISSUED status
+  const handleCancelBatchMarking = () => {
+    setIsValidationPromptOpen(false);
+    setValidationNotice(
+      "Cheques were NOT marked as printed. Status remains ISSUED. You may adjust paper alignment or printer tray and print again."
+    );
   };
 
   return (
@@ -211,13 +243,18 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
                 <select
                   value={templateId}
                   onChange={(e) => setTemplateId(e.target.value)}
-                  className="w-full h-6 px-1.5 text-[11px] bg-white dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px]"
+                  className="w-full h-6 px-1.5 text-[11px] font-mono bg-white dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px]"
                 >
-                  {templates.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {tpl.name} ({tpl.checkWidthMm}×{tpl.checkHeightMm}mm) {tpl.isDefault ? "[Default]" : ""}
-                    </option>
-                  ))}
+                  {templates.map((tpl) => {
+                    const repxName = tpl.name?.includes("repx")
+                      ? tpl.name
+                      : `Print Templates\\Cheques\\${tpl.code === "TPL-CBE-STD-01" ? "CBE" : tpl.code || "CBE"}.repx`;
+                    return (
+                      <option key={tpl.id || tpl.code} value={tpl.id || tpl.code}>
+                        {repxName}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -359,6 +396,14 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
             </div>
           )}
 
+          {/* VALIDATION NOTICE (WHEN USER CLICKS NO) */}
+          {validationNotice && (
+            <div className="p-2.5 rounded-[3px] border border-amber-300 bg-amber-50 dark:bg-amber-950/50 text-[11.5px] text-amber-800 dark:text-amber-200 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{validationNotice}</span>
+            </div>
+          )}
+
           {/* PREVIEW OF MULTI-PAGE LEAVES */}
           {showPreview && selectedChecks.length > 0 && (
             <div className="p-3 bg-slate-200 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-[3px] max-h-64 overflow-y-auto space-y-3 shadow-inner">
@@ -431,6 +476,70 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
           </div>
         </div>
       </div>
+
+      {/* ========================================================================= */}
+      {/* AXOLON POST-PRINT VALIDATION MODAL (Matches user screenshot Image 2 100%) */}
+      {/* ========================================================================= */}
+      {isValidationPromptOpen && (
+        <div className="fixed inset-0 z-70 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-3 print:hidden">
+          <div className="w-full max-w-[390px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+            {/* WINDOW TITLE BAR */}
+            <div className="bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 dark:from-slate-800 dark:via-slate-850 dark:to-slate-800 px-3 py-1.5 border-b border-[#c0c0c0] dark:border-slate-700 flex items-center justify-between">
+              <span className="font-bold text-[12px] text-slate-800 dark:text-slate-100 tracking-wide">
+                Axolon
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="w-5 h-4 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px]"
+                >
+                  <Minus className="w-2.5 h-2.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancelBatchMarking}
+                  className="w-5 h-4 bg-slate-200 hover:bg-rose-500 hover:text-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px] transition-colors"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* MESSAGE BODY */}
+            <div className="p-5 flex items-center gap-4 bg-white dark:bg-slate-850">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#2b72d5] to-[#1c54a8] flex items-center justify-center text-white shrink-0 shadow-sm border border-[#1b4f9e]">
+                <span className="font-serif font-black text-xl leading-none">?</span>
+              </div>
+              <p className="text-[12.5px] font-medium text-slate-800 dark:text-slate-200 leading-snug">
+                {selectedCheckIds.length > 1
+                  ? `Are your ${selectedCheckIds.length} cheques printed successfully and mark them as printed?`
+                  : "Is your cheque printed successfully and mark it as printed?"}
+              </p>
+            </div>
+
+            {/* BUTTONS BAR */}
+            <div className="p-3 bg-[#f0f0f0] dark:bg-slate-900 border-t border-[#d8d8d8] dark:border-slate-800 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleConfirmBatchSuccess}
+                disabled={isCommittingPrint}
+                className="min-w-[76px] px-4 py-1 text-[12px] font-medium border border-[#0055ea] dark:border-blue-500 bg-gradient-to-b from-white to-[#e5e5e5] dark:from-slate-700 dark:to-slate-800 hover:from-blue-50 hover:to-blue-100 active:from-[#d0d0d0] text-slate-900 dark:text-white rounded-[2px] shadow-2xs cursor-pointer focus:outline-hidden ring-1 ring-[#0055ea]/60"
+                style={{ outline: "1px dotted #333", outlineOffset: "-3px" }}
+              >
+                {isCommittingPrint ? "Saving..." : "Yes"}
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelBatchMarking}
+                disabled={isCommittingPrint}
+                className="min-w-[76px] px-4 py-1 text-[12px] font-medium border border-[#7f9db9] dark:border-slate-600 bg-gradient-to-b from-white to-[#e5e5e5] dark:from-slate-700 dark:to-slate-800 hover:from-slate-50 hover:to-slate-200 active:from-[#d0d0d0] text-slate-900 dark:text-white rounded-[2px] shadow-2xs cursor-pointer"
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* DEDICATED BATCH PRINT CONTAINER: SEQUENTIAL LEAF PAGES FOR PHYSICAL PRINTING */}

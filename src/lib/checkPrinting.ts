@@ -83,6 +83,128 @@ export interface CheckTemplateConfig {
  */
 export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
   {
+    code: "CBE",
+    name: "Print Templates\\Cheques\\CBE.repx",
+    bankName: "Commercial Bank of Ethiopia",
+    description: "Axolon ERP CBE Check Layout - Pre-printed corporate stock (205mm × 85mm).",
+    isDefault: true,
+    checkWidthMm: 205,
+    checkHeightMm: 85,
+    orientation: "LANDSCAPE",
+    feedDirection: "RIGHT_FIRST",
+    fontFamily: "'Courier Prime', 'Courier New', Courier, monospace",
+    currency: "ETB",
+    currencyWords: "",
+    fractionWords: "100",
+    amountPrefix: "",
+    amountSuffix: "**",
+    wordsPrefix: "",
+    wordsSuffix: "",
+    accountPayeeCross: false,
+    accountPayeeText: "A/C PAYEE ONLY",
+    strikeBearer: false,
+    printCheckNumber: false,
+    printVoucherRef: false,
+    printSignatoryLabels: false,
+    fieldPositions: {
+      date: {
+        xMm: 160,
+        yMm: 36,
+        fontSizePt: 10,
+        fontWeight: "bold",
+        format: "MMM DD,YYYY" as any,
+        isBoxed: false,
+        enabled: true,
+      },
+      branch: {
+        xMm: 108,
+        yMm: 22,
+        fontSizePt: 13,
+        fontWeight: "bold",
+        enabled: false,
+      },
+      payee: {
+        xMm: 78,
+        yMm: 46,
+        maxWidthMm: 125,
+        fontSizePt: 11,
+        fontWeight: "bold",
+        prefix: "",
+        suffix: "",
+        enabled: true,
+      },
+      amountWordsLine1: {
+        xMm: 75,
+        yMm: 54,
+        maxWidthMm: 135,
+        fontSizePt: 10,
+        fontWeight: "bold",
+        prefix: "",
+        suffix: "",
+        enabled: true,
+      },
+      amountWordsLine2: {
+        xMm: 75,
+        yMm: 62,
+        maxWidthMm: 125,
+        fontSizePt: 10,
+        fontWeight: "bold",
+        prefix: "",
+        suffix: "",
+        enabled: true,
+      },
+      amountNumbers: {
+        xMm: 155,
+        yMm: 54,
+        maxWidthMm: 45,
+        fontSizePt: 12,
+        fontWeight: "bold",
+        prefix: "",
+        suffix: "**",
+        enabled: true,
+      },
+      accountPayee: {
+        xMm: 12,
+        yMm: 10,
+        angleDeg: -35,
+        text: "A/C PAYEE ONLY",
+        enabled: true,
+      },
+      bearerStrike: {
+        xMm: 165,
+        yMm: 30,
+        widthMm: 20,
+        text: "XXXXXXX",
+        fontSizePt: 9,
+        enabled: false,
+      },
+      signatories: {
+        xMm: 130,
+        yMm: 68,
+        maxWidthMm: 65,
+        fontSizePt: 8,
+        fontWeight: "normal",
+        enabled: false,
+      },
+      voucherRef: {
+        xMm: 22,
+        yMm: 72,
+        maxWidthMm: 60,
+        fontSizePt: 8,
+        fontWeight: "normal",
+        enabled: false,
+      },
+      memo: {
+        xMm: 22,
+        yMm: 66,
+        maxWidthMm: 80,
+        fontSizePt: 8,
+        fontWeight: "normal",
+        enabled: false,
+      },
+    },
+  },
+  {
     code: "TPL-CBE-STD-01",
     name: "Commercial Bank of Ethiopia (CBE) - Standard Cheque",
     bankName: "Commercial Bank of Ethiopia",
@@ -954,6 +1076,30 @@ export function splitAmountInWords(
 }
 
 /**
+ * Formats amount in words for bank cheque leaves (Axolon & Ethiopian banking standard)
+ * Example: 509120.00 ->
+ *   Line 1: "Five Hundred Nine Thousand One Hundred"
+ *   Line 2: "Twenty and 00/ 100"
+ */
+export function formatAmountInWordsForCheque(
+  amount: number,
+  maxCharsLine1: number = 42
+): { line1: string; line2: string } {
+  const absAmount = Math.abs(amount || 0);
+  const integerPart = Math.floor(absAmount);
+  const cents = Math.round((absAmount - integerPart) * 100);
+
+  const rawWords = formatAmountInWordsEn(integerPart)
+    .replace(/\s+Birr\s+Only$/i, "")
+    .trim();
+
+  const centsText = `${String(cents).padStart(2, "0")}/ 100`;
+  const fullWords = `${rawWords} and ${centsText}`;
+
+  return splitAmountInWords(fullWords, maxCharsLine1);
+}
+
+/**
  * Formats date into individual characters for pre-printed boxes (e.g. [D][D][M][M][Y][Y][Y][Y])
  */
 export function formatDateForCheck(
@@ -977,6 +1123,15 @@ export function formatDateForCheck(
     return {
       formattedString: `${year}-${month}-${day}`,
       characters: `${year}${month}${day}`.split(""),
+    };
+  }
+
+  const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (format === "DD-MMM-YYYY" || (format as any) === "MMM DD,YYYY") {
+    const formatted = `${MONTHS_SHORT[d.getMonth()]} ${day},${year}`;
+    return {
+      formattedString: formatted,
+      characters: formatted.split(""),
     };
   }
 

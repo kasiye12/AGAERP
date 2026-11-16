@@ -14,6 +14,18 @@ import {
   ShieldAlert,
   Sliders,
   ExternalLink,
+  Save,
+  Download,
+  ZoomIn,
+  ZoomOut,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Mail,
+  Palette,
+  Move,
+  FileText,
 } from "lucide-react";
 import { CheckPrintLeaf } from "@/components/common/CheckPrintLeaf";
 import { executeCheckPrint, verifyCheckPrintEligibility } from "@/app/finance/checks/actions";
@@ -53,9 +65,9 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
   const [checkDate, setCheckDate] = useState(new Date().toISOString().slice(0, 10));
   const [amount, setAmount] = useState<number | string>(0);
   const [selectedTemplateId, setSelectedTemplateId] = useState(defaultTemplateId || templates[0]?.id || "");
-  const [isAcPayeeOnly, setIsAcPayeeOnly] = useState(true);
-  const [isNonNegotiable, setIsNonNegotiable] = useState(true);
-  const [isBearerCrossed, setIsBearerCrossed] = useState(true);
+  const [isAcPayeeOnly, setIsAcPayeeOnly] = useState(false);
+  const [isNonNegotiable, setIsNonNegotiable] = useState(false);
+  const [isBearerCrossed, setIsBearerCrossed] = useState(false);
 
   // Lookup modal state
   const [isLookupOpen, setIsLookupOpen] = useState(false);
@@ -69,6 +81,11 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
   const [securityBlockReason, setSecurityBlockReason] = useState<string | null>(null);
   const [isReprintModalOpen, setIsReprintModalOpen] = useState(false);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+
+  // Axolon post-print confirmation modal state (Matches screenshot 100%)
+  const [isValidationPromptOpen, setIsValidationPromptOpen] = useState(false);
+  const [isCommittingPrint, setIsCommittingPrint] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(100);
 
   const lookupInputRef = useRef<HTMLInputElement>(null);
 
@@ -93,8 +110,8 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
       if (currentCheck.templateId) {
         setSelectedTemplateId(currentCheck.templateId);
       }
-      setIsAcPayeeOnly(currentCheck.isAccountPayee ?? true);
-      setIsBearerCrossed(currentCheck.isBearerStruck ?? true);
+      setIsAcPayeeOnly(currentCheck.isAccountPayee ?? false);
+      setIsBearerCrossed(currentCheck.isBearerStruck ?? false);
     }
   }, [currentCheck]);
 
@@ -148,7 +165,7 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
     setSecurityBlockReason(null);
   };
 
-  // Handle Print Action
+  // Handle Print Action: triggers physical leaf print, then opens Axolon validation modal
   const handlePrintClick = async () => {
     if (!currentCheck) {
       alert("Please select a valid cheque first.");
@@ -167,23 +184,52 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
       return;
     }
 
-    // 2. Execute print on server
-    const res = await executeCheckPrint(currentCheck.id, {
-      templateId: selectedTemplateId,
-    });
-
     setIsPrinting(false);
 
-    if (res.success) {
-      setSuccessNotice(`Cheque № ${currentCheck.checkNumber} printed and locked successfully.`);
-      // Launch native print for the leaf
+    // 2. Trigger browser native print for the leaf
+    setTimeout(() => {
+      window.print();
+      // 3. Immediately prompt the Axolon validation modal after sending to printer!
       setTimeout(() => {
-        window.print();
+        setIsValidationPromptOpen(true);
+      }, 350);
+    }, 200);
+  };
+
+  // User clicked "Yes" in Axolon dialog - commit print status to database
+  const handleConfirmPrintSuccess = async () => {
+    if (!currentCheck) return;
+    setIsCommittingPrint(true);
+    try {
+      const res = await executeCheckPrint(currentCheck.id, {
+        templateId: selectedTemplateId,
+      });
+
+      setIsCommittingPrint(false);
+      setIsValidationPromptOpen(false);
+
+      if (res.success) {
+        setSuccessNotice(`Cheque № ${currentCheck.checkNumber} printed successfully and marked as PRINTED.`);
+        currentCheck.status = "PRINTED";
+        currentCheck.printCount = (currentCheck.printCount || 0) + 1;
+        currentCheck.isLockedForReprint = true;
         if (onPrinted) onPrinted();
-      }, 300);
-    } else {
-      setSecurityBlockReason(res.error || "Server blocked check print execution.");
+      } else {
+        setSecurityBlockReason(res.error || "Server blocked marking check as printed.");
+      }
+    } catch (e: any) {
+      setIsCommittingPrint(false);
+      setIsValidationPromptOpen(false);
+      setSecurityBlockReason(e.message || "An unexpected error occurred while marking as printed.");
     }
+  };
+
+  // User clicked "No" in Axolon dialog - leave check in Issued status
+  const handleCancelPrintMarking = () => {
+    setIsValidationPromptOpen(false);
+    setSuccessNotice(
+      "Cheque was NOT marked as printed. Status remains ISSUED. You may adjust paper alignment or printer settings and print again."
+    );
   };
 
   return (
@@ -309,17 +355,17 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
                 </div>
               </div>
 
-              {/* ROW 4: Date + Amount */}
+              {/* ROW 4: Date + Amount + Status (Matches Image 1) */}
               <div className="grid grid-cols-12 gap-2 items-center">
-                <label className="col-span-3 text-right text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
+                <label className="col-span-2 text-right text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
                   Date:
                 </label>
-                <div className="col-span-4">
+                <div className="col-span-3">
                   <input
                     type="date"
                     value={checkDate}
                     onChange={(e) => setCheckDate(e.target.value)}
-                    className="w-full h-6 px-1.5 text-[12px] bg-white dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px] text-slate-900 dark:text-white focus:outline-hidden focus:border-blue-500"
+                    className="w-full h-6 px-1.5 text-[11px] bg-white dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px] text-slate-900 dark:text-white focus:outline-hidden focus:border-blue-500"
                   />
                 </div>
 
@@ -334,37 +380,62 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
                       maximumFractionDigits: 2,
                     })}
                     readOnly
-                    className="w-full h-6 px-1.5 text-[12px] font-mono font-bold text-right bg-slate-50 dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px] text-slate-900 dark:text-white"
+                    className="w-full h-6 px-1.5 text-[11.5px] font-mono font-bold text-right bg-slate-50 dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px] text-slate-900 dark:text-white"
                   />
+                </div>
+
+                <div className="col-span-2 flex items-center gap-1 text-[11px]">
+                  <span className="text-slate-600 dark:text-slate-400">Status:</span>
+                  <span
+                    className={`font-semibold ${
+                      currentCheck?.status === "PRINTED"
+                        ? "text-emerald-700 dark:text-emerald-400 font-bold"
+                        : "text-slate-800 dark:text-slate-200"
+                    }`}
+                  >
+                    {currentCheck?.status === "PRINTED" ? "Printed" : "Issued"}
+                  </span>
                 </div>
               </div>
 
-              {/* ROW 5: Template */}
+              {/* ROW 5: Template + [...] (Matches Image 1) */}
               <div className="grid grid-cols-12 gap-2 items-center">
-                <label className="col-span-3 text-right text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
+                <label className="col-span-2 text-right text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
                   Template:
                 </label>
-                <div className="col-span-9">
+                <div className="col-span-10 flex items-center gap-1">
                   <select
                     value={selectedTemplateId}
                     onChange={(e) => setSelectedTemplateId(e.target.value)}
-                    className="w-full h-6 px-1.5 text-[11.5px] bg-white dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px] text-slate-900 dark:text-white focus:outline-hidden focus:border-blue-500"
+                    className="w-full h-6 px-1.5 text-[11.5px] font-mono bg-white dark:bg-slate-900 border border-[#7f9db9] dark:border-slate-600 rounded-[2px] text-slate-900 dark:text-white focus:outline-hidden focus:border-blue-500"
                   >
-                    {templates.map((tpl) => (
-                      <option key={tpl.id} value={tpl.id}>
-                        {tpl.name} ({tpl.checkWidthMm}×{tpl.checkHeightMm}mm) {tpl.isDefault ? "[Default]" : ""}
-                      </option>
-                    ))}
+                    {templates.map((tpl) => {
+                      const repxName = tpl.name?.includes("repx")
+                        ? tpl.name
+                        : `Print Templates\\Cheques\\${tpl.code === "TPL-CBE-STD-01" ? "CBE" : tpl.code || "CBE"}.repx`;
+                      return (
+                        <option key={tpl.id || tpl.code} value={tpl.id || tpl.code}>
+                          {repxName}
+                        </option>
+                      );
+                    })}
                   </select>
+                  <button
+                    type="button"
+                    className="h-6 px-2 text-[11px] font-bold border border-[#7f9db9] dark:border-slate-600 bg-gradient-to-b from-slate-50 to-slate-200 dark:from-slate-700 dark:to-slate-800 rounded-[2px] shadow-2xs cursor-pointer shrink-0"
+                    title="Template settings"
+                  >
+                    ...
+                  </button>
                 </div>
               </div>
 
-              {/* ROW 6: Stamps Checkboxes */}
+              {/* ROW 6: Stamps Checkboxes (Matches Image 1) */}
               <div className="grid grid-cols-12 gap-2 items-center pt-1">
-                <label className="col-span-3 text-right text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
+                <label className="col-span-2 text-right text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
                   Stamps:
                 </label>
-                <div className="col-span-9 flex items-center gap-4 text-[11.5px]">
+                <div className="col-span-10 flex items-center gap-4 text-[11.5px]">
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
@@ -437,36 +508,6 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
             </div>
           )}
 
-          {/* EMBEDDED LEAF PREVIEW PANE (When [Preview] is active) */}
-          {showPreview && currentCheck && (
-            <div className="p-3 bg-slate-200 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-[3px] overflow-x-auto shadow-inner">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                  Interactive Calibrated Check Preview ({activeTemplate.name})
-                </span>
-                <span className="text-[10px] text-slate-500 font-mono">
-                  {activeTemplate.checkWidthMm}mm × {activeTemplate.checkHeightMm}mm
-                </span>
-              </div>
-              <div className="flex justify-center bg-white dark:bg-slate-900 p-2 border border-slate-300 dark:border-slate-800 rounded-sm overflow-hidden">
-                <CheckPrintLeaf
-                  check={{
-                    checkNumber: chqNumber,
-                    payeeName: printName || payeeName,
-                    amount: Number(amount),
-                    checkDate: checkDate,
-                    isAccountPayee: isAcPayeeOnly,
-                    isBearerStruck: isBearerCrossed,
-                  }}
-                  template={activeTemplate}
-                  showCheckBorder={true}
-                  isReprint={currentCheck.printCount > 0}
-                  printCount={currentCheck.printCount}
-                />
-              </div>
-            </div>
-          )}
-
           {/* ACTION BUTTONS (Classic Desktop Style with mnemonic underlines) */}
           <div className="flex items-center justify-between pt-1">
             <div className="flex items-center gap-2">
@@ -509,6 +550,238 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
           </div>
         </div>
       </div>
+
+      {/* ========================================================================= */}
+      {/* PRINT PREVIEW WINDOW (Matches Axolon Print Preview - Image 1 100%) */}
+      {/* ========================================================================= */}
+      {showPreview && currentCheck && (
+        <div className="w-full max-w-[860px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden animate-in fade-in duration-150 print:hidden mt-3">
+          {/* PREVIEW TITLE BAR */}
+          <div className="bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 dark:from-slate-800 dark:via-slate-850 dark:to-slate-800 px-3 py-1.5 border-b border-[#c0c0c0] dark:border-slate-700 flex items-center justify-between">
+            <span className="font-bold text-[12px] text-slate-800 dark:text-slate-100 tracking-wide">
+              Print Preview
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                className="w-5 h-4 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px]"
+              >
+                <Minus className="w-2.5 h-2.5" />
+              </button>
+              <button
+                type="button"
+                className="w-5 h-4 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px]"
+              >
+                <Square className="w-2.5 h-2.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPreview(false)}
+                className="w-5 h-4 bg-slate-200 hover:bg-rose-500 hover:text-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px]"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+
+          {/* MENU BAR */}
+          <div className="bg-[#f0f0f0] dark:bg-slate-850 px-2 py-0.5 border-b border-[#d0d0d0] dark:border-slate-700 flex items-center gap-4 text-[11px] text-slate-700 dark:text-slate-300">
+            <span className="hover:bg-slate-200 dark:hover:bg-slate-700 px-1.5 py-0.5 rounded-xs cursor-pointer">File</span>
+            <span className="hover:bg-slate-200 dark:hover:bg-slate-700 px-1.5 py-0.5 rounded-xs cursor-pointer">View</span>
+            <span className="hover:bg-slate-200 dark:hover:bg-slate-700 px-1.5 py-0.5 rounded-xs cursor-pointer">Background</span>
+          </div>
+
+          {/* TOOLBAR */}
+          <div className="bg-gradient-to-b from-[#fafafa] to-[#ededed] dark:from-slate-800 dark:to-slate-900 px-2 py-1 border-b border-[#c8c8c8] dark:border-slate-700 flex flex-wrap items-center gap-1 text-slate-600 dark:text-slate-300">
+            <button
+              type="button"
+              onClick={handlePrintClick}
+              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs border border-transparent hover:border-slate-300 cursor-pointer"
+              title="Print Cheque"
+            >
+              <Printer className="w-3.5 h-3.5 text-blue-600" />
+            </button>
+            <button
+              type="button"
+              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs border border-transparent hover:border-slate-300 cursor-pointer"
+              title="Save / Export"
+            >
+              <Save className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-0.5" />
+            <button
+              type="button"
+              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs border border-transparent hover:border-slate-300 cursor-pointer"
+              title="Page Setup"
+            >
+              <Sliders className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <button
+              type="button"
+              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs border border-transparent hover:border-slate-300 cursor-pointer"
+              title="Hand Tool (Pan)"
+            >
+              <Move className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <button
+              type="button"
+              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs border border-transparent hover:border-slate-300 cursor-pointer"
+              title="Zoom In"
+              onClick={() => setZoomLevel((z) => Math.min(150, z + 25))}
+            >
+              <ZoomIn className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <button
+              type="button"
+              className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs border border-transparent hover:border-slate-300 cursor-pointer"
+              title="Zoom Out"
+              onClick={() => setZoomLevel((z) => Math.max(50, z - 25))}
+            >
+              <ZoomOut className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <select
+              value={zoomLevel}
+              onChange={(e) => setZoomLevel(Number(e.target.value))}
+              className="h-5 px-1 text-[11px] bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xs text-slate-800 dark:text-slate-200 cursor-pointer"
+            >
+              <option value={50}>50%</option>
+              <option value={75}>75%</option>
+              <option value={100}>100%</option>
+              <option value={125}>125%</option>
+              <option value={150}>150%</option>
+            </select>
+            <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-0.5" />
+            <button type="button" className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs" title="First Page">
+              <ChevronsLeft className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <button type="button" className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs" title="Previous Page">
+              <ChevronLeft className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <button type="button" className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs" title="Next Page">
+              <ChevronRight className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <button type="button" className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs" title="Last Page">
+              <ChevronsRight className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-0.5" />
+            <button type="button" className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs" title="Background Color">
+              <Palette className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <button type="button" className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xs" title="Send by Email">
+              <Mail className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPreview(false)}
+              className="p-1 hover:bg-rose-100 hover:text-rose-600 rounded-xs ml-auto text-rose-500 cursor-pointer"
+              title="Close Preview"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* CANVAS VIEWPORT */}
+          <div
+            className="p-8 bg-[#9ca3af] dark:bg-slate-950 flex items-center justify-center overflow-auto shadow-inner"
+            style={{ minHeight: "260px", maxHeight: "420px" }}
+          >
+            <div
+              className="relative transition-transform duration-150 origin-center"
+              style={{
+                transform: `scale(${zoomLevel / 100})`,
+              }}
+            >
+              {/* Dashed outer margin boundary box (Matches Image 1) */}
+              <div className="p-4 border border-dashed border-slate-400 bg-transparent">
+                <CheckPrintLeaf
+                  check={{
+                    id: currentCheck.id,
+                    checkNumber: chqNumber || currentCheck.checkNumber,
+                    payeeName: printName || payeeName || currentCheck.payeeName,
+                    amount: Number(amount || currentCheck.amount || 0),
+                    checkDate: checkDate || currentCheck.checkDate,
+                    memo: currentCheck.memo,
+                    voucherRef: currentCheck.paymentVoucher?.voucherNo,
+                    bankName: currentCheck.bankAccount?.bankName,
+                    branchName: currentCheck.bankAccount?.branchName || "BOLE Branch",
+                    accountNumber: currentCheck.bankAccount?.accountNumber,
+                    signatories: currentCheck.bankAccount?.signatories,
+                    isAccountPayee: isAcPayeeOnly,
+                    isNonNegotiable: isNonNegotiable,
+                    isBearerStruck: isBearerCrossed,
+                  }}
+                  template={activeTemplate}
+                  showCheckBorder={true}
+                  isReprint={currentCheck.printCount > 0}
+                  printCount={currentCheck.printCount}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* AXOLON POST-PRINT VALIDATION MODAL (Matches user screenshot Image 2 100%) */}
+      {/* ========================================================================= */}
+      {isValidationPromptOpen && (
+        <div className="fixed inset-0 z-70 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-3 print:hidden">
+          <div className="w-full max-w-[390px] bg-[#f0f0f0] dark:bg-slate-900 border border-[#718096] dark:border-slate-700 rounded-[5px] shadow-2xl flex flex-col text-[12px] text-slate-800 dark:text-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+            {/* WINDOW TITLE BAR */}
+            <div className="bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 dark:from-slate-800 dark:via-slate-850 dark:to-slate-800 px-3 py-1.5 border-b border-[#c0c0c0] dark:border-slate-700 flex items-center justify-between">
+              <span className="font-bold text-[12px] text-slate-800 dark:text-slate-100 tracking-wide">
+                Axolon
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="w-5 h-4 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px]"
+                >
+                  <Minus className="w-2.5 h-2.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancelPrintMarking}
+                  className="w-5 h-4 bg-slate-200 hover:bg-rose-500 hover:text-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center rounded-[2px] border border-slate-300 dark:border-slate-600 text-[10px] transition-colors"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* MESSAGE BODY */}
+            <div className="p-5 flex items-center gap-4 bg-white dark:bg-slate-850">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-b from-[#2b72d5] to-[#1c54a8] flex items-center justify-center text-white shrink-0 shadow-sm border border-[#1b4f9e]">
+                <span className="font-serif font-black text-xl leading-none">?</span>
+              </div>
+              <p className="text-[12.5px] font-medium text-slate-800 dark:text-slate-200 leading-snug">
+                Is your cheque printed successfully and mark it as printed?
+              </p>
+            </div>
+
+            {/* BUTTONS BAR */}
+            <div className="p-3 bg-[#f0f0f0] dark:bg-slate-900 border-t border-[#d8d8d8] dark:border-slate-800 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleConfirmPrintSuccess}
+                disabled={isCommittingPrint}
+                className="min-w-[76px] px-4 py-1 text-[12px] font-medium border border-[#0055ea] dark:border-blue-500 bg-gradient-to-b from-white to-[#e5e5e5] dark:from-slate-700 dark:to-slate-800 hover:from-blue-50 hover:to-blue-100 active:from-[#d0d0d0] text-slate-900 dark:text-white rounded-[2px] shadow-2xs cursor-pointer focus:outline-hidden ring-1 ring-[#0055ea]/60"
+                style={{ outline: "1px dotted #333", outlineOffset: "-3px" }}
+              >
+                {isCommittingPrint ? "Saving..." : "Yes"}
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelPrintMarking}
+                disabled={isCommittingPrint}
+                className="min-w-[76px] px-4 py-1 text-[12px] font-medium border border-[#7f9db9] dark:border-slate-600 bg-gradient-to-b from-white to-[#e5e5e5] dark:from-slate-700 dark:to-slate-800 hover:from-slate-50 hover:to-slate-200 active:from-[#d0d0d0] text-slate-900 dark:text-white rounded-[2px] shadow-2xs cursor-pointer"
+              >
+                No
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* FLOATING LOOKUP DIALOG: SELECT CHEQUE (Matches screenshot 100%) */}
