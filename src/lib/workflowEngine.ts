@@ -902,6 +902,23 @@ async function extractEntityMetadata(entityType: string, entityId: string): Prom
         submittedByName: pv.preparedBy,
       };
     }
+    case "NonInventoryPayment": {
+      const nip = await prisma.nonInventoryPayment.findUnique({
+        where: { id: entityId },
+        include: { project: true },
+      });
+      if (!nip) return null;
+      return {
+        ref: nip.requestNo,
+        title: `${nip.requestNo} - ${nip.title}`,
+        amount: Number(nip.netPayable || nip.amount),
+        projectId: nip.projectId,
+        projectName: nip.project?.name || null,
+        department: nip.department || nip.payeeDepartment || "General",
+        category: nip.category,
+        submittedByName: nip.requestedBy,
+      };
+    }
     case "PersonnelAction": {
       const pa = await prisma.personnelAction.findUnique({
         where: { id: entityId },
@@ -1586,6 +1603,30 @@ export async function syncUnderlyingEntityStatus(
           status,
           ...(outcome === "IN_PROGRESS" ? { auditedBy: actorName } : {}),
           ...(outcome === "APPROVED" ? { approvedBy: actorName } : {}),
+        },
+      });
+      break;
+    }
+
+    case "NonInventoryPayment": {
+      const status =
+        outcome === "PENDING"
+          ? "PENDING_AUDIT"
+          : outcome === "IN_PROGRESS"
+          ? "PENDING_APPROVAL"
+          : outcome === "APPROVED"
+          ? "APPROVED"
+          : outcome === "RETURNED"
+          ? "DRAFT"
+          : outcome === "REJECTED"
+          ? "REJECTED"
+          : "CANCELLED";
+      await prisma.nonInventoryPayment.update({
+        where: { id: entityId },
+        data: {
+          status,
+          ...(outcome === "IN_PROGRESS" ? { auditedBy: actorName, auditedAt: new Date() } : {}),
+          ...(outcome === "APPROVED" ? { approvedBy: actorName, approvedAt: new Date() } : {}),
         },
       });
       break;

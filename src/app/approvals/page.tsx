@@ -100,6 +100,14 @@ export default async function ApprovalsPage({
         }
       : { status: { in: ["NEW", "ASSIGNED", "IN_PROGRESS", "PENDING"] } };
 
+  const nipWhere =
+    accessibleProjectIds !== null
+      ? {
+          status: { in: ["PENDING_AUDIT", "PENDING_APPROVAL"] },
+          OR: [{ projectId: { in: accessibleProjectIds } }, { projectId: null }],
+        }
+      : { status: { in: ["PENDING_AUDIT", "PENDING_APPROVAL"] } };
+
   const [
     certCount,
     voucherCount,
@@ -112,6 +120,7 @@ export default async function ApprovalsPage({
     jobCount,
     loanCount,
     ictCount,
+    nipCount,
     activeWorkflow,
     recentApprovalActions,
   ] = await Promise.all([
@@ -126,6 +135,7 @@ export default async function ApprovalsPage({
     prisma.jobCard.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
     prisma.employeeLoan.count({ where: loanWhere }),
     prisma.ictTicket.count({ where: ictWhere }),
+    prisma.nonInventoryPayment.count({ where: nipWhere }),
     prisma.approvalWorkflowDefinition.findFirst({
       where: {
         OR: [{ code: norm.defaultCode }, { entityType: norm.entityType }],
@@ -153,7 +163,8 @@ export default async function ApprovalsPage({
     leaveCount +
     jobCount +
     loanCount +
-    ictCount;
+    ictCount +
+    nipCount;
 
   let data: any[] = [];
   let currentCount = 0;
@@ -239,6 +250,13 @@ export default async function ApprovalsPage({
       include: { asset: true, project: true, requester: true },
       orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
     });
+  } else if (type === "NON_INVENTORY") {
+    currentCount = nipCount;
+    data = await prisma.nonInventoryPayment.findMany({
+      where: nipWhere,
+      include: { project: true },
+      orderBy: { requestDate: "desc" },
+    });
   }
 
   // Fetch pinned workflow instances for all displayed documents in batch
@@ -313,6 +331,7 @@ export default async function ApprovalsPage({
     { key: "CLAIM", label: "Medical & OSH Claims", count: claimCount, icon: HeartPulse },
     { key: "JOB_CARD", label: "Machinery Job Cards", count: jobCount, icon: Wrench },
     { key: "LOAN", label: "Employee Loans", count: loanCount, icon: DollarSign },
+    { key: "NON_INVENTORY", label: "Non-Inventory Payments", count: nipCount, icon: DollarSign },
     { key: "ICT", label: "ICT Requests", count: ictCount, icon: Laptop },
   ];
 
@@ -641,6 +660,14 @@ export default async function ApprovalsPage({
                     date = formatDeterministicDate(item.createdAt);
                     details = `${item.category} • ${item.title}`;
                     amountDisplay = item.priority;
+                  } else if (type === "NON_INVENTORY") {
+                    ref = item.requestNo;
+                    entity = item.payeeName;
+                    proj = item.project?.name || item.department || "Operations";
+                    date = formatDeterministicDate(item.requestDate);
+                    details = `${item.category.replace(/_/g, " ")} • ${item.title}`;
+                    amountNum = Number(item.netPayable || item.amount);
+                    amountDisplay = `${amountNum.toLocaleString()} ETB`;
                   }
 
                   const doaInfo = getRequiredDoaLevel(amountNum);

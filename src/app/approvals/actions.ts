@@ -29,6 +29,8 @@ function revalidateAllApprovalTargets() {
     "/hr/actions",
     "/hr/leave",
     "/hr/loans",
+    "/finance/non-inventory",
+    "/finance/checks",
     "/ict",
     "/settings/workflows",
   ];
@@ -344,6 +346,8 @@ export async function batchApproveCategory(
       ids = (await prisma.employeeLoan.findMany({ where: { status: { in: ["PENDING", "REVIEWED"] } }, select: { id: true } })).map((x) => x.id);
     } else if (type === "ICT") {
       ids = (await prisma.ictTicket.findMany({ where: { status: { in: ["NEW", "ASSIGNED", "PENDING"] } }, select: { id: true } })).map((x) => x.id);
+    } else if (type === "NON_INVENTORY") {
+      ids = (await prisma.nonInventoryPayment.findMany({ where: { status: { in: ["PENDING_AUDIT", "PENDING_APPROVAL"] } }, select: { id: true } })).map((x) => x.id);
     }
 
     let approvedCount = 0;

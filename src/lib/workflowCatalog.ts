@@ -130,6 +130,26 @@ export const WORKFLOW_DOCUMENT_TYPES: WorkflowDocumentTypeMeta[] = [
     description: "Field mission subsistence, travel distance (>25km tax exemption test), and payroll settlement.",
     categories: ["FIELD_MISSION", "SITE_SUPERVISION", "PROJECT_DEPLOYMENT", "TRAINING_WORKSHOP", "IN_CITY_LOCAL"],
   },
+  {
+    entityType: "NonInventoryPayment",
+    defaultCode: "WF_NON_INVENTORY",
+    module: "FINANCE",
+    shortTab: "NON_INVENTORY",
+    label: "Non-Inventory Payment Requests (NIP-01)",
+    amharicLabel: "ቀጥተኛ ያልሆኑ የክፍያ ጥያቄዎች (ነዳጅ፣ ትራንስፖርት፣ አበል)",
+    description: "Operational expenditure approval for fuel, haulage transport, site per diem, utilities, and work advances.",
+    categories: [
+      "WORK_ADVANCE",
+      "TRANSPORTATION",
+      "FUEL_LUBRICANT",
+      "TRAVEL_ACCOMMODATION",
+      "PER_DIEM",
+      "OFFICE_ADMIN",
+      "UTILITY",
+      "MAINTENANCE_REPAIR",
+      "OTHER_OPERATIONAL",
+    ],
+  },
 ];
 
 export const ASSIGNEE_TYPE_OPTIONS = [
@@ -231,6 +251,15 @@ export function normalizeEntityType(input: string): {
   }
   if (upper.includes("ICT")) {
     return normalizeEntityType("IctTicket");
+  }
+  if (
+    upper.includes("NONINVENTORY") ||
+    upper === "NIP" ||
+    upper.includes("WORKADVANCE") ||
+    upper.includes("FUEL") ||
+    upper === "NON_INVENTORY"
+  ) {
+    return normalizeEntityType("NonInventoryPayment");
   }
 
   return {
