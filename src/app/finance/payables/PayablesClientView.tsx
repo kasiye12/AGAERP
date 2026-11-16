@@ -832,20 +832,34 @@ export default function PayablesClientView({
                                   )}
                                 </div>
                               ) : v.paymentMethod === "CASH" ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                  Cash Payment
-                                </span>
+                                <div className="flex flex-col items-end gap-0.5">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                    Cash Payment
+                                  </span>
+                                  {v.checkOrReferenceNo && (
+                                    <span className="text-[9px] font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                      Ref: {v.checkOrReferenceNo}
+                                    </span>
+                                  )}
+                                </div>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                                  Bank Transfer Payment
-                                </span>
+                                <div className="flex flex-col items-end gap-0.5">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                    Bank Transfer Payment
+                                  </span>
+                                  {v.checkOrReferenceNo && (
+                                    <span className="text-[9px] font-mono font-bold text-blue-700 dark:text-blue-400">
+                                      FT: {v.checkOrReferenceNo}
+                                    </span>
+                                  )}
+                                </div>
                               )}
                             </div>
                           </td>
                           <td className="py-3 px-3 text-center font-sans">
                             <StatusBadge
                               status={
-                                v.status === "DISBURSED"
+                                v.status === "DISBURSED" || v.status === "PAID"
                                   ? "Paid"
                                   : v.status === "APPROVED"
                                   ? "Approved"
@@ -866,6 +880,12 @@ export default function PayablesClientView({
                                   initialPaymentMethod={v.paymentMethod}
                                   initialReferenceNo={v.checkOrReferenceNo}
                                 />
+                              )}
+                              {(v.status === "DISBURSED" || v.status === "PAID") && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold text-emerald-800 bg-emerald-100 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  <span>Paid</span>
+                                </span>
                               )}
 
                               {/* Direct ISO Report Print Link (OF/AGA/FIN/001) */}

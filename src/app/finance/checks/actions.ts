@@ -969,9 +969,188 @@ export async function executeCheckPrint(
             : "Original physical check printed successfully.",
         },
       });
+
+      // Automatically update linked Payment Requisition / Accounts Payable voucher to PAID (DISBURSED)
+      const linkedVoucher = check.paymentVoucherId
+        ? await tx.paymentVoucher.findUnique({ where: { id: check.paymentVoucherId } })
+        : check.voucherNo
+        ? await tx.paymentVoucher.findFirst({ where: { voucherNo: check.voucherNo } })
+        : null;
+
+      if (linkedVoucher) {
+        const disbursedAt = new Date();
+        const glJournalRef = linkedVoucher.glJournalRef || `JV-${linkedVoucher.voucherNo}`;
+
+        // Ensure GL accounts exist and post balanced journal if not already posted
+        if (!linkedVoucher.glJournalPosted) {
+          const gross = Number(linkedVoucher.grossAmount);
+          const vat = Number(linkedVoucher.vatAmount);
+          const wht = Number(linkedVoucher.whtAmount);
+          const advance = Number(linkedVoucher.advanceRecovery);
+          const otherDeductions = Number(linkedVoucher.otherDeductions);
+          const retention = Number(linkedVoucher.retentionAmount);
+          const netPayable = Number(linkedVoucher.netPayable);
+
+          const isEquipmentRental = linkedVoucher.category === "EQUIPMENT_RENTAL";
+          const costCode = isEquipmentRental ? "5200" : "5000";
+          const costName = isEquipmentRental
+            ? "Heavy Plant & Equipment Commercial Rental Charges"
+            : "Direct Construction Materials & Subcontract Cost";
+
+          await Promise.all([
+            tx.account.upsert({
+              where: { accountCode: costCode },
+              update: {},
+              create: { accountCode: costCode, accountName: costName, type: "EXPENSE" },
+            }),
+            tx.account.upsert({
+              where: { accountCode: "1150" },
+              update: {},
+              create: { accountCode: "1150", accountName: "Input Value Added Tax (VAT 15%) Recoverable", type: "ASSET" },
+            }),
+            tx.account.upsert({
+              where: { accountCode: "1300" },
+              update: {},
+              create: { accountCode: "1300", accountName: "Advance Payments to Suppliers, Lessors & Subcontractors", type: "ASSET" },
+            }),
+            tx.account.upsert({
+              where: { accountCode: "2120" },
+              update: {},
+              create: { accountCode: "2120", accountName: "Statutory Withholding Tax Payable (MoREV)", type: "LIABILITY" },
+            }),
+            tx.account.upsert({
+              where: { accountCode: "2130" },
+              update: {},
+              create: { accountCode: "2130", accountName: "Contractual Defect Retention Payable", type: "LIABILITY" },
+            }),
+            tx.account.upsert({
+              where: { accountCode: "1000" },
+              update: {},
+              create: { accountCode: "1000", accountName: "Cash in Bank (Commercial Bank of Ethiopia)", type: "ASSET" },
+            }),
+          ]);
+
+          const costAccount = await tx.account.findUnique({ where: { accountCode: costCode } });
+          const vatAccount = await tx.account.findUnique({ where: { accountCode: "1150" } });
+          const advanceAccount = await tx.account.findUnique({ where: { accountCode: "1300" } });
+          const whtAccount = await tx.account.findUnique({ where: { accountCode: "2120" } });
+          const retentionAccount = await tx.account.findUnique({ where: { accountCode: "2130" } });
+          const bankAccount = await tx.account.findUnique({ where: { accountCode: "1000" } });
+
+          await tx.transaction.deleteMany({ where: { reference: glJournalRef } });
+
+          if (costAccount && gross > 0) {
+            await tx.transaction.create({
+              data: {
+                accountId: costAccount.id,
+                projectId: linkedVoucher.projectId || undefined,
+                transactionDate: disbursedAt,
+                type: "DEBIT",
+                amount: gross,
+                description: `Voucher ${linkedVoucher.voucherNo}: ${linkedVoucher.payeeName} - Cheque № ${check.checkNumber}`,
+                reference: glJournalRef,
+              },
+            });
+          }
+
+          if (vatAccount && vat > 0) {
+            await tx.transaction.create({
+              data: {
+                accountId: vatAccount.id,
+                projectId: linkedVoucher.projectId || undefined,
+                transactionDate: disbursedAt,
+                type: "DEBIT",
+                amount: vat,
+                description: `VAT 15% on ${linkedVoucher.voucherNo} (${linkedVoucher.payeeName})`,
+                reference: glJournalRef,
+              },
+            });
+          }
+
+          if (advanceAccount && advance > 0) {
+            await tx.transaction.create({
+              data: {
+                accountId: advanceAccount.id,
+                projectId: linkedVoucher.projectId || undefined,
+                transactionDate: disbursedAt,
+                type: "CREDIT",
+                amount: advance,
+                description: `Advance Recovery on ${linkedVoucher.voucherNo}`,
+                reference: glJournalRef,
+              },
+            });
+          }
+
+          if (whtAccount && wht > 0) {
+            await tx.transaction.create({
+              data: {
+                accountId: whtAccount.id,
+                projectId: linkedVoucher.projectId || undefined,
+                transactionDate: disbursedAt,
+                type: "CREDIT",
+                amount: wht,
+                description: `Withholding Tax on ${linkedVoucher.voucherNo}`,
+                reference: glJournalRef,
+              },
+            });
+          }
+
+          if (retentionAccount && retention > 0) {
+            await tx.transaction.create({
+              data: {
+                accountId: retentionAccount.id,
+                projectId: linkedVoucher.projectId || undefined,
+                transactionDate: disbursedAt,
+                type: "CREDIT",
+                amount: retention,
+                description: `Contract Retention on ${linkedVoucher.voucherNo}`,
+                reference: glJournalRef,
+              },
+            });
+          }
+
+          if (bankAccount && netPayable > 0) {
+            await tx.transaction.create({
+              data: {
+                accountId: bankAccount.id,
+                projectId: linkedVoucher.projectId || undefined,
+                transactionDate: disbursedAt,
+                type: "CREDIT",
+                amount: netPayable,
+                description: `Cheque Payment № ${check.checkNumber} for ${linkedVoucher.voucherNo} (${linkedVoucher.payeeName})`,
+                reference: glJournalRef,
+              },
+            });
+          }
+        }
+
+        await tx.paymentVoucher.update({
+          where: { id: linkedVoucher.id },
+          data: {
+            status: "DISBURSED",
+            paymentMethod: "CHECK",
+            checkOrReferenceNo: check.checkNumber,
+            disbursedBy: user.username || check.firstPrintedByName || "Treasury Cashier",
+            disbursedAt,
+            glJournalPosted: true,
+            glJournalRef,
+          },
+        });
+
+        await tx.equipmentPaymentCertificate.updateMany({
+          where: { paymentVoucherId: linkedVoucher.id },
+          data: { status: "PAID" },
+        });
+
+        await tx.paymentCertificate.updateMany({
+          where: { paymentVoucherId: linkedVoucher.id },
+          data: { status: "PAID" },
+        });
+      }
     });
 
     revalidatePath("/finance/checks");
+    revalidatePath("/finance/payables");
     revalidatePath(`/finance/checks/print/${checkId}`);
 
     return {

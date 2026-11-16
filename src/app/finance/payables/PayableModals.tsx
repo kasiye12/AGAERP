@@ -33,6 +33,7 @@ import {
   disbursePaymentVoucher,
   markWithholdingRemitted,
   deletePaymentVoucher,
+  getNextAvailableCheckNumber,
 } from "./actions";
 import {
   calculatePaymentVoucherFinancials,
@@ -1169,21 +1170,53 @@ export function DisburseVoucherButton({
   );
   const [checkOrReferenceNo, setCheckOrReferenceNo] = useState(initialReferenceNo || "");
   const [disbursedBy, setDisbursedBy] = useState("Disbursing Cashier");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleOpenModal = () => {
-    setPaymentMethod(initialPaymentMethod === "CHEQUE" ? "CHECK" : initialPaymentMethod || "BANK_TRANSFER");
-    setCheckOrReferenceNo(initialReferenceNo || "");
+  const handleOpenModal = async () => {
+    const meth = initialPaymentMethod === "CHEQUE" ? "CHECK" : initialPaymentMethod || "BANK_TRANSFER";
+    setPaymentMethod(meth);
+    setErrorMsg(null);
     setIsOpen(true);
+
+    if (initialReferenceNo) {
+      setCheckOrReferenceNo(initialReferenceNo);
+    } else if (meth === "CASH") {
+      setCheckOrReferenceNo(`CPV-${voucherNo.replace(/^PV-/, "")}`);
+    } else if (meth === "BANK_TRANSFER") {
+      setCheckOrReferenceNo(`FT-${voucherNo.replace(/^PV-/, "")}`);
+    } else if (meth === "CHECK") {
+      const res = await getNextAvailableCheckNumber();
+      if (res.success && res.checkNumber) {
+        setCheckOrReferenceNo(res.checkNumber);
+      }
+    }
   };
 
-  const handleDisburseMethodChange = (m: string) => {
+  const handleDisburseMethodChange = async (m: string) => {
     setPaymentMethod(m);
-    setCheckOrReferenceNo("");
+    setErrorMsg(null);
+    if (m === "CASH") {
+      setCheckOrReferenceNo(`CPV-${voucherNo.replace(/^PV-/, "")}`);
+    } else if (m === "BANK_TRANSFER") {
+      setCheckOrReferenceNo(`FT-${voucherNo.replace(/^PV-/, "")}`);
+    } else if (m === "CHECK") {
+      if (initialReferenceNo) {
+        setCheckOrReferenceNo(initialReferenceNo);
+      } else {
+        const res = await getNextAvailableCheckNumber();
+        if (res.success && res.checkNumber) {
+          setCheckOrReferenceNo(res.checkNumber);
+        } else {
+          setCheckOrReferenceNo("");
+        }
+      }
+    }
   };
 
   const handleDisburse = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setErrorMsg(null);
     const formData = new FormData();
     formData.append("voucherId", voucherId);
     formData.append("disbursedBy", disbursedBy);
@@ -1191,9 +1224,14 @@ export function DisburseVoucherButton({
     formData.append("checkOrReferenceNo", checkOrReferenceNo);
     formData.append("postGeneralLedger", "true");
 
-    await disbursePaymentVoucher(formData);
+    const res = await disbursePaymentVoucher(formData);
     setLoading(false);
-    setIsOpen(false);
+    if (res.success) {
+      setIsOpen(false);
+      window.location.reload();
+    } else {
+      setErrorMsg(res.error || "Disbursement failed.");
+    }
   };
 
   return (
@@ -1219,6 +1257,12 @@ export function DisburseVoucherButton({
             </div>
 
             <form onSubmit={handleDisburse} className="space-y-3">
+              {errorMsg && (
+                <div className="p-2.5 text-xs text-rose-700 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
               {/* Payment Method Selector Cards */}
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">

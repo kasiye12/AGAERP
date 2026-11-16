@@ -677,9 +677,28 @@ export async function disbursePaymentVoucher(formData: FormData) {
       }
     }
 
+    // Determine resolved reference number automatically if missing
+    let resolvedRef = (checkOrReferenceNo || "").trim();
+    if (!resolvedRef) {
+      if (paymentMethod === "CASH") {
+        resolvedRef = voucher.checkOrReferenceNo || `CPV-${voucher.voucherNo.replace(/^PV-/, "")}`;
+      } else if (paymentMethod === "BANK_TRANSFER") {
+        resolvedRef = voucher.checkOrReferenceNo || `FT-${voucher.voucherNo.replace(/^PV-/, "")}`;
+      } else if (paymentMethod === "CHECK") {
+        resolvedRef = voucher.checkOrReferenceNo || "";
+        if (!resolvedRef) {
+          const availCheck = await prisma.bankCheck.findFirst({
+            where: { status: "AVAILABLE" },
+            orderBy: { checkNumber: "asc" },
+          });
+          if (availCheck) resolvedRef = availCheck.checkNumber;
+        }
+      }
+    }
+
     // Automatically link or register BankCheck if paid by Cheque
-    if (paymentMethod === "CHECK" && (checkOrReferenceNo || voucher.checkOrReferenceNo)) {
-      const chkNum = (checkOrReferenceNo || voucher.checkOrReferenceNo)!.trim();
+    if (paymentMethod === "CHECK" && (resolvedRef || voucher.checkOrReferenceNo)) {
+      const chkNum = (resolvedRef || voucher.checkOrReferenceNo)!.trim();
       try {
         const defaultBank = await prisma.bankAccount.findFirst({
           where: { status: "ACTIVE" },
@@ -691,7 +710,21 @@ export async function disbursePaymentVoucher(formData: FormData) {
               checkNumber: chkNum,
             },
           });
-          if (!existingChk) {
+          if (existingChk) {
+            await prisma.bankCheck.update({
+              where: { id: existingChk.id },
+              data: {
+                paymentVoucherId: voucher.id,
+                voucherNo: voucher.voucherNo,
+                payeeName: voucher.payeeName,
+                payeeNameAmharic: voucher.payeeNameAmharic || existingChk.payeeNameAmharic,
+                amount: voucher.netPayable,
+                checkDate: disbursedAt,
+                memo: `Payment Voucher ${voucher.voucherNo}: ${voucher.description.slice(0, 100)}`,
+                status: existingChk.status === "AVAILABLE" ? "ISSUED" : existingChk.status,
+              },
+            });
+          } else {
             await prisma.bankCheck.create({
               data: {
                 bankAccountId: defaultBank.id,
@@ -720,7 +753,7 @@ export async function disbursePaymentVoucher(formData: FormData) {
         disbursedBy,
         disbursedAt,
         paymentMethod,
-        checkOrReferenceNo: checkOrReferenceNo || voucher.checkOrReferenceNo,
+        checkOrReferenceNo: resolvedRef || voucher.checkOrReferenceNo,
         glJournalPosted: Boolean(glJournalRef),
         glJournalRef,
       },
@@ -736,6 +769,7 @@ export async function disbursePaymentVoucher(formData: FormData) {
           disbursedBy,
           disbursedAt,
           glJournalRef,
+          checkOrReferenceNo: resolvedRef,
         },
       },
     });
@@ -753,6 +787,8 @@ export async function disbursePaymentVoucher(formData: FormData) {
     });
 
     safeRevalidate("/finance/payables");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/ledger");
     safeRevalidate("/finance/ledger");
     safeRevalidate("/finance/statements");
     safeRevalidate("/finance");
@@ -1475,4 +1511,31 @@ export async function createPaymentVoucherFromIPC(formData: FormData): Promise<{
     return { success: false, message: err.message || "Failed to create payment voucher from IPC." };
   }
 }
+
+/**
+ * Retrieves the next available check leaf serial number from the bank chequebook
+ */
+export async function getNextAvailableCheckNumber(bankAccountId?: string) {
+  try {
+    const where: any = { status: "AVAILABLE" };
+    if (bankAccountId) where.bankAccountId = bankAccountId;
+    const check = await prisma.bankCheck.findFirst({
+      where,
+      orderBy: { checkNumber: "asc" },
+      select: {
+        id: true,
+        checkNumber: true,
+        bankAccount: { select: { id: true, bankName: true, accountNumber: true } },
+      },
+    });
+    return {
+      success: true,
+      checkNumber: check?.checkNumber || null,
+      bankAccount: check?.bankAccount || null,
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
 
