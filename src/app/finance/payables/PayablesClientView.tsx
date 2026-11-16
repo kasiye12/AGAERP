@@ -152,6 +152,8 @@ interface PayablesClientViewProps {
   purchaseOrders?: PayablePOOption[];
   equipmentPaymentCertificates?: PayableEPCOption[];
   subcontractorPaymentCertificates?: PayableIPCOption[];
+  initialPaymentMethod?: string;
+  initialSearch?: string;
 }
 
 export default function PayablesClientView({
@@ -162,15 +164,17 @@ export default function PayablesClientView({
   purchaseOrders = [],
   equipmentPaymentCertificates = [],
   subcontractorPaymentCertificates = [],
+  initialPaymentMethod,
+  initialSearch,
 }: PayablesClientViewProps) {
   const settings = useCompanySettings();
   const [activeTab, setActiveTab] = useState<
     "vouchers" | "threeway" | "subcontractor" | "withholding" | "aging" | "legal"
   >("vouchers");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearch || "");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
-  const [paymentMethodFilter, setPaymentMethodFilter] = useState("ALL");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState(initialPaymentMethod || "ALL");
   const [whtSearchQuery, setWhtSearchQuery] = useState("");
   const [whtStatusFilter, setWhtStatusFilter] = useState("ALL");
 
@@ -710,9 +714,14 @@ export default function PayablesClientView({
                       return (
                         <tr key={v.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                           <td className="py-3 px-3">
-                            <span className="font-bold text-emerald-900 dark:text-emerald-300">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenVoucherModal(v)}
+                              className="font-bold text-emerald-900 dark:text-emerald-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline text-left cursor-pointer"
+                              title="Click to view payment voucher certificate"
+                            >
                               {v.voucherNo}
-                            </span>
+                            </button>
                             {v.glJournalRef && (
                               <span className="block text-[9px] text-slate-400">
                                 GL: {v.glJournalRef}
@@ -870,11 +879,29 @@ export default function PayablesClientView({
                               {/* Official Voucher Print Modal Button */}
                               <button
                                 onClick={() => handleOpenVoucherModal(v)}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 rounded transition-colors shadow-xs"
-                                title="Print Model PV-01 Voucher"
+                                className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-bold text-white rounded transition-colors shadow-xs ${
+                                  v.paymentMethod === "CASH"
+                                    ? "bg-emerald-700 hover:bg-emerald-800"
+                                    : v.paymentMethod === "BANK_TRANSFER"
+                                    ? "bg-blue-700 hover:bg-blue-800"
+                                    : "bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
+                                }`}
+                                title={
+                                  v.paymentMethod === "CASH"
+                                    ? "View / Print Cash Payment Voucher (Model CPV-01)"
+                                    : v.paymentMethod === "BANK_TRANSFER"
+                                    ? "View / Print Bank Transfer Voucher (Model BTV-01)"
+                                    : "View / Print Cheque Payment Voucher (Model PV-01)"
+                                }
                               >
                                 <Printer className="w-3 h-3" />
-                                <span>PV-01</span>
+                                <span>
+                                  {v.paymentMethod === "CASH"
+                                    ? "CPV-01"
+                                    : v.paymentMethod === "BANK_TRANSFER"
+                                    ? "BTV-01"
+                                    : "PV-01"}
+                                </span>
                               </button>
 
                               {/* Withholding Receipt Print Buttons */}

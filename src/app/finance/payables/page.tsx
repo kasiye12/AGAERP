@@ -15,11 +15,17 @@ import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 
 export const dynamic = "force-dynamic";
 
-export default async function AccountsPayablePage() {
+interface AccountsPayablePageProps {
+  searchParams: Promise<{ method?: string; q?: string; search?: string; tab?: string }>;
+}
+
+export default async function AccountsPayablePage({ searchParams }: AccountsPayablePageProps) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     redirect("/login");
   }
+
+  const params = await searchParams;
 
   const userId = (session.user as any)?.id;
   const accessibleProjectIds = userId
@@ -319,6 +325,8 @@ export default async function AccountsPayablePage() {
         purchaseOrders={payablePOs}
         equipmentPaymentCertificates={payableEPCs}
         subcontractorPaymentCertificates={payableIPCs}
+        initialPaymentMethod={params.method}
+        initialSearch={params.search || params.q}
       />
     </div>
   );

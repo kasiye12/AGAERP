@@ -299,20 +299,27 @@ export function PaymentVoucherModal({
                   </strong>
                 </div>
                 <div className="flex justify-between border-b border-dotted border-slate-200 dark:border-slate-800 pb-1">
-                  <span className="text-slate-500">Bank &amp; Account No:</span>
+                  <span className="text-slate-500">
+                    {data.paymentMethod === "CASH"
+                      ? "Disbursing Cash Custodian:"
+                      : data.paymentMethod === "BANK_TRANSFER"
+                      ? "Beneficiary Bank & Account:"
+                      : "Issuing Bank & Account:"}
+                  </span>
                   <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    {data.bankName || "Commercial Bank of Ethiopia"} - {data.bankAccountNo || "N/A"}
+                    {data.paymentMethod === "CASH"
+                      ? "Cash on Hand / Main Petty Cash Float (GL 1010)"
+                      : `${data.bankName || "Commercial Bank of Ethiopia"} - ${data.bankAccountNo || "N/A"}`}
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-dotted border-slate-200 dark:border-slate-800 pb-1">
                   <span className="text-slate-500">Payment Instrument:</span>
                   <span className="font-semibold text-emerald-800 dark:text-emerald-400">
                     {data.paymentMethod === "CHECK" || data.paymentMethod === "CHEQUE"
-                      ? "Cheque Payment"
+                      ? `Cheque Payment ${data.checkOrReferenceNo ? `(№ ${data.checkOrReferenceNo})` : ""}`
                       : data.paymentMethod === "CASH"
-                      ? "Cash Payment"
-                      : "Bank Transfer Payment"}
-                    {data.checkOrReferenceNo ? ` (Ref: ${data.checkOrReferenceNo})` : ""}
+                      ? `Cash Payment (Model CPV-01)${data.checkOrReferenceNo ? ` (Ref: ${data.checkOrReferenceNo})` : ""}`
+                      : `Bank Transfer Payment (Model BTV-01)${data.checkOrReferenceNo ? ` (Advice/FT: ${data.checkOrReferenceNo})` : ""}`}
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-dotted border-slate-200 dark:border-slate-800 pb-1">
