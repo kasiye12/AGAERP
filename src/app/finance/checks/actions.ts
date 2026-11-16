@@ -613,9 +613,17 @@ export async function linkCheckToPaymentVoucher(checkId: string, paymentVoucherI
       data: {
         paymentVoucherId: voucher.id,
         voucherNo: voucher.voucherNo,
-        payeeName: check.payeeName || voucher.payeeName,
-        amount: Number(check.amount) > 0 ? check.amount : voucher.netPayable,
-        memo: check.memo || `Payment Requisition ${voucher.voucherNo}: ${voucher.description.slice(0, 80)}`,
+        payeeName:
+          check.payeeName && check.payeeName !== "AVAILABLE BLANK LEAF"
+            ? check.payeeName
+            : voucher.payeeName,
+        payeeNameAmharic: voucher.payeeNameAmharic || check.payeeNameAmharic || null,
+        amount: Number(voucher.netPayable) > 0 ? voucher.netPayable : check.amount,
+        status: check.status === "AVAILABLE" ? "ISSUED" : check.status,
+        memo:
+          check.memo && !check.memo.startsWith("Blank leaf")
+            ? check.memo
+            : `Payment Requisition ${voucher.voucherNo}: ${voucher.description.slice(0, 80)}`,
       },
     });
 

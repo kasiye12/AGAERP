@@ -863,6 +863,8 @@ export default function PayablesClientView({
                                   voucherId={v.id}
                                   voucherNo={v.voucherNo}
                                   netPayable={v.netPayable}
+                                  initialPaymentMethod={v.paymentMethod}
+                                  initialReferenceNo={v.checkOrReferenceNo}
                                 />
                               )}
 

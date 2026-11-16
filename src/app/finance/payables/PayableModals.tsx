@@ -1153,16 +1153,28 @@ export function DisburseVoucherButton({
   voucherId,
   voucherNo,
   netPayable,
+  initialPaymentMethod = "BANK_TRANSFER",
+  initialReferenceNo = "",
 }: {
   voucherId: string;
   voucherNo: string;
   netPayable: number;
+  initialPaymentMethod?: string;
+  initialReferenceNo?: string | null;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER");
-  const [checkOrReferenceNo, setCheckOrReferenceNo] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState(
+    initialPaymentMethod === "CHEQUE" ? "CHECK" : initialPaymentMethod || "BANK_TRANSFER"
+  );
+  const [checkOrReferenceNo, setCheckOrReferenceNo] = useState(initialReferenceNo || "");
   const [disbursedBy, setDisbursedBy] = useState("Disbursing Cashier");
+
+  const handleOpenModal = () => {
+    setPaymentMethod(initialPaymentMethod === "CHEQUE" ? "CHECK" : initialPaymentMethod || "BANK_TRANSFER");
+    setCheckOrReferenceNo(initialReferenceNo || "");
+    setIsOpen(true);
+  };
 
   const handleDisburseMethodChange = (m: string) => {
     setPaymentMethod(m);
@@ -1187,7 +1199,7 @@ export function DisburseVoucherButton({
   return (
     <>
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={handleOpenModal}
         className="px-2.5 py-1 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded transition-colors shadow-xs flex items-center gap-1"
       >
         <DollarSign className="w-3.5 h-3.5" />
