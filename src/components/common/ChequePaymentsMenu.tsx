@@ -64,50 +64,27 @@ export const ChequePaymentsMenu: React.FC<ChequePaymentsMenuProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  // Left column menu structure replicating desktop ERP screenshot
+  // Left column: Unified Ethiopian Payment Channels & Payment Requisitions
   const leftMenuItems = [
-    { key: "LPO_RECEIPT", label: "LPO Receipt", route: "/procurement/orders", dividerBelow: true },
-    { key: "PAYMENT_REQUEST", label: "Payment Request", route: "/finance/payables" },
-    { key: "PETTY_CASH_REQUEST", label: "Petty Cash Request", route: "/finance/petty-cash" },
-    { key: "CASH_PAYMENT_ENTRY", label: "Cash Payment Entry", route: "/finance/ledger/new?type=CASH_PAYMENT", dividerBelow: true },
-    { key: "CHEQUE_PAYMENTS", label: "Cheque Payments", hasSubmenu: true },
-    { key: "BANK_TRANSFER_PAYMENT", label: "Bank Transfer Payment", route: "/finance/ledger/new?type=BANK_TRANSFER" },
-    { key: "TRUST_RECEIPT", label: "Trust Receipt (TR)", hasSubmenu: true },
-    { key: "LETTER_OF_CREDIT", label: "Letter of Credit (LC)", hasSubmenu: true, dividerBelow: true },
+    { key: "PAYMENT_REQUEST", label: "Payment Requisitions (PV-01)", route: "/finance/payables", dividerBelow: true },
+    { key: "CHEQUE_PAYMENTS", label: "Cheque Payment System", hasSubmenu: true, dividerBelow: true },
+    { key: "CASH_PAYMENT", label: "Cash Payment (Model CPV-01)", route: "/finance/payables?method=CASH" },
+    { key: "BANK_TRANSFER", label: "Bank Transfer (Model BTV-01)", route: "/finance/payables?method=BANK_TRANSFER", dividerBelow: true },
     { key: "BANK_RECONCILIATION", label: "Bank Reconciliation", route: "/finance/reconciliation" },
-    { key: "FUND_TRANSFER", label: "Fund Transfer", route: "/finance/ledger/new?type=FUND_TRANSFER", dividerBelow: true },
-    { key: "MANAGE_COLLATERALS", label: "Manage Collaterals", route: "/contracts/guarantees" },
-    { key: "LOAN_ENTRY", label: "Loan Entry", route: "/hr/loans", dividerBelow: true },
-    { key: "BANK_CHARGES", label: "Bank Charges", route: "/finance/ledger/new?type=BANK_CHARGES" },
   ];
 
-  // Right column: Cheque Payments Submenu matching screenshot
+  // Right column: Cheque Operations Submenu
   const chequeSubmenuItems = [
-    { key: "PAYMENT_ENTRY", label: "Cheque Payment Entry", dividerBelow: true },
+    { key: "PAYMENT_ENTRY", label: "Cheque Payment Entry (Link Requisition)", dividerBelow: true },
     { key: "NEW_CHEQUEBOOK", label: "New/Edit Chequebooks" },
     { key: "REGISTER_CHEQUES", label: "Register Chequebook Cheques", dividerBelow: true },
     { key: "VOID_BLANK", label: "Void Blank Cheque", dividerBelow: true },
-    { key: "CLEARANCE", label: "Issued Cheque Clearance" },
+    { key: "CLEARANCE", label: "Issued Cheque Clearance (Bank Debit)" },
     { key: "BOUNCE", label: "Issued Cheque Bounce" },
     { key: "CANCELLATION", label: "Issued Cheque Cancellation", dividerBelow: true },
     { key: "ISSUE_SECURITY", label: "Issue Security Cheque", dividerBelow: true },
-    { key: "PRINT_CHEQUE", label: "Print Cheque" },
+    { key: "PRINT_CHEQUE", label: "Print Cheque (Axolon Desktop Preview)" },
     { key: "MULTIPLE_PRINT", label: "Multiple Print Cheque" },
-  ];
-
-  // Trust Receipt Submenu
-  const trSubmenuItems = [
-    { key: "NEW_TR", label: "New TR Application", route: "/procurement/orders" },
-    { key: "SETTLE_TR", label: "TR Settlement Entry", route: "/finance/payables", dividerBelow: true },
-    { key: "TR_REGISTER", label: "Outstanding TR Register", route: "/finance/ledger" },
-  ];
-
-  // Letter of Credit Submenu
-  const lcSubmenuItems = [
-    { key: "NEW_LC", label: "New LC Application", route: "/procurement/orders" },
-    { key: "AMEND_LC", label: "LC Amendment", route: "/contracts/guarantees" },
-    { key: "SETTLE_LC", label: "LC Settlement / Retirement", route: "/finance/payables", dividerBelow: true },
-    { key: "LC_REGISTER", label: "LC Margin Register", route: "/contracts/guarantees" },
   ];
 
   const handleMenuHover = (key: string, hasSubmenu?: boolean) => {
@@ -251,64 +228,6 @@ export const ChequePaymentsMenu: React.FC<ChequePaymentsMenuProps> = ({
               {activeMainMenu === "CHEQUE_PAYMENTS" && (
                 <div>
                   {chequeSubmenuItems.map((sub) => {
-                    const isSubSelected = activeSubItem === sub.key;
-                    return (
-                      <React.Fragment key={sub.key}>
-                        <div
-                          role="menuitem"
-                          tabIndex={0}
-                          onClick={() => handleSubItemClick(sub)}
-                          onMouseEnter={() => setActiveSubItem(sub.key)}
-                          className={`mx-1 px-3 py-1 text-[12px] leading-snug cursor-pointer transition-none flex items-center justify-between ${
-                            isSubSelected
-                              ? "bg-[#e5f1fb] dark:bg-blue-950/70 text-black dark:text-blue-100 border border-[#70b0ec] dark:border-blue-500 rounded-[2px]"
-                              : "text-[#1f2937] dark:text-slate-200 border border-transparent hover:bg-[#e5f1fb] dark:hover:bg-blue-950/40 hover:border-[#70b0ec]/70 dark:hover:border-blue-500/70 hover:text-black dark:hover:text-white rounded-[2px]"
-                          }`}
-                        >
-                          <span className="truncate">{sub.label}</span>
-                        </div>
-                        {sub.dividerBelow && (
-                          <div className="my-1 border-t border-[#e2e2e2] dark:border-slate-800 mx-1" />
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* TRUST RECEIPT (TR) SUBMENU */}
-              {activeMainMenu === "TRUST_RECEIPT" && (
-                <div>
-                  {trSubmenuItems.map((sub) => {
-                    const isSubSelected = activeSubItem === sub.key;
-                    return (
-                      <React.Fragment key={sub.key}>
-                        <div
-                          role="menuitem"
-                          tabIndex={0}
-                          onClick={() => handleSubItemClick(sub)}
-                          onMouseEnter={() => setActiveSubItem(sub.key)}
-                          className={`mx-1 px-3 py-1 text-[12px] leading-snug cursor-pointer transition-none flex items-center justify-between ${
-                            isSubSelected
-                              ? "bg-[#e5f1fb] dark:bg-blue-950/70 text-black dark:text-blue-100 border border-[#70b0ec] dark:border-blue-500 rounded-[2px]"
-                              : "text-[#1f2937] dark:text-slate-200 border border-transparent hover:bg-[#e5f1fb] dark:hover:bg-blue-950/40 hover:border-[#70b0ec]/70 dark:hover:border-blue-500/70 hover:text-black dark:hover:text-white rounded-[2px]"
-                          }`}
-                        >
-                          <span className="truncate">{sub.label}</span>
-                        </div>
-                        {sub.dividerBelow && (
-                          <div className="my-1 border-t border-[#e2e2e2] dark:border-slate-800 mx-1" />
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* LETTER OF CREDIT (LC) SUBMENU */}
-              {activeMainMenu === "LETTER_OF_CREDIT" && (
-                <div>
-                  {lcSubmenuItems.map((sub) => {
                     const isSubSelected = activeSubItem === sub.key;
                     return (
                       <React.Fragment key={sub.key}>

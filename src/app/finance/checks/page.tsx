@@ -71,18 +71,15 @@ export default async function CheckManagementPage() {
     }),
     prisma.paymentVoucher.findMany({
       where: {
-        status: { in: ["APPROVED", "VERIFIED", "POSTED"] },
+        status: { in: ["APPROVED", "VERIFIED", "POSTED", "DISBURSED"] },
       },
-      select: {
-        id: true,
-        voucherNo: true,
-        payeeName: true,
-        netPayable: true,
-        checkOrReferenceNo: true,
-        status: true,
+      include: {
+        project: { select: { id: true, code: true, name: true } },
+        supplier: { select: { id: true, name: true } },
+        subContractor: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: "desc" },
-      take: 30,
+      take: 100,
     }),
     getChequeBooks(),
   ]);

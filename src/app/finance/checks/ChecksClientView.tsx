@@ -32,6 +32,8 @@ import {
   Shield,
   RotateCcw,
   CheckSquare,
+  Eye,
+  X,
 } from "lucide-react";
 import {
   RequestCheckReprintModal,
@@ -52,11 +54,17 @@ import { ChequePaymentsMenu } from "@/components/common/ChequePaymentsMenu";
 import { DesktopPrintChequeModal } from "@/components/common/DesktopPrintChequeModal";
 import { MultiplePrintChequeModal } from "@/components/common/MultiplePrintChequeModal";
 import {
+  PaymentVoucherModal,
+  PaymentVoucherCertificateData,
+} from "@/components/common/PaymentVoucherModal";
+import {
   duplicateCheckTemplate,
   deleteCheckTemplate,
   setDefaultCheckTemplate,
   registerChequebookLeaves,
   returnSecurityCheque,
+  linkCheckToPaymentVoucher,
+  getPaymentVoucherDetails,
 } from "./actions";
 
 interface ChecksClientViewProps {
@@ -100,10 +108,15 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [bankFilter, setBankFilter] = useState("ALL");
-  const [showDockedDesktopMenu, setShowDockedDesktopMenu] = useState(false);
 
   // Selection for Multiple Batch Print
   const [selectedCheckIds, setSelectedCheckIds] = useState<string[]>([]);
+
+  // Payment Requisition & Voucher Modal State (Model PV-01)
+  const [selectedVoucherForModal, setSelectedVoucherForModal] = useState<PaymentVoucherCertificateData | null>(null);
+  const [linkingCheck, setLinkingCheck] = useState<any | null>(null);
+  const [linkingSearch, setLinkingSearch] = useState("");
+  const [isLinkingSubmitting, setIsLinkingSubmitting] = useState(false);
 
   // Modals state
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
@@ -126,6 +139,142 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
   // Refresh page data
   const refreshData = () => {
     window.location.reload();
+  };
+
+  // Open Payment Requisition Modal (Model PV-01) for this cheque
+  const handleOpenVoucher = async (check: any) => {
+    if (check.paymentVoucher) {
+      const pv = check.paymentVoucher;
+      setSelectedVoucherForModal({
+        id: pv.id,
+        voucherNo: pv.voucherNo,
+        voucherDate: pv.voucherDate ? new Date(pv.voucherDate).toISOString() : new Date().toISOString(),
+        voucherDateEth: pv.voucherDateEth || "—",
+        payeeType: pv.payeeType || "SUPPLIER",
+        payeeName: pv.payeeName,
+        payeeNameAmharic: pv.payeeNameAmharic,
+        payeeTin: pv.payeeTin,
+        payeeVatNo: pv.payeeVatNo,
+        bankName: pv.bankName || check.bankAccount?.bankName,
+        bankAccountNo: pv.bankAccountNo || check.bankAccount?.accountNumber,
+        paymentMethod: pv.paymentMethod || "CHECK",
+        checkOrReferenceNo: pv.checkOrReferenceNo || check.checkNumber,
+        projectName: pv.project?.name,
+        projectCode: pv.project?.code,
+        supplierName: pv.supplier?.name,
+        subContractorName: pv.subContractor?.name,
+        invoiceRef: pv.invoiceRef,
+        poNumber: pv.poNumber,
+        ipcNumber: pv.ipcNumber,
+        description: pv.description || check.memo || `Payment Requisition for ${pv.payeeName}`,
+        category: pv.category || "MATERIAL_SUPPLY",
+        grossAmount: Number(pv.grossAmount || pv.netPayable || check.amount || 0),
+        vatRate: Number(pv.vatRate || 15),
+        vatAmount: Number(pv.vatAmount || 0),
+        totalInvoiceAmount: Number(pv.totalInvoiceAmount || pv.netPayable || check.amount || 0),
+        whtRate: Number(pv.whtRate || 2),
+        whtAmount: Number(pv.whtAmount || 0),
+        whtReceiptNo: pv.whtReceiptNo,
+        retentionRate: Number(pv.retentionRate || 0),
+        retentionAmount: Number(pv.retentionAmount || 0),
+        advanceRecovery: Number(pv.advanceRecovery || 0),
+        otherDeductions: Number(pv.otherDeductions || 0),
+        netPayable: Number(pv.netPayable || check.amount || 0),
+        currency: pv.currency || "ETB",
+        status: pv.status || "APPROVED",
+        preparedBy: pv.preparedBy || "Finance Officer",
+        auditedBy: pv.auditedBy,
+        approvedBy: pv.approvedBy,
+        disbursedBy: pv.disbursedBy,
+        disbursedAt: pv.disbursedAt ? new Date(pv.disbursedAt).toISOString() : null,
+        glJournalPosted: pv.glJournalPosted ?? false,
+        glJournalRef: pv.glJournalRef,
+        remarks: pv.remarks,
+        createdAt: pv.createdAt ? new Date(pv.createdAt).toISOString() : new Date().toISOString(),
+      });
+      return;
+    }
+
+    if (check.voucherNo || check.paymentVoucherId) {
+      const ref = check.paymentVoucherId || check.voucherNo;
+      const res = await getPaymentVoucherDetails(ref);
+      if (res.success && res.voucher) {
+        const pv = res.voucher;
+        setSelectedVoucherForModal({
+          id: pv.id,
+          voucherNo: pv.voucherNo,
+          voucherDate: pv.voucherDate ? new Date(pv.voucherDate).toISOString() : new Date().toISOString(),
+          voucherDateEth: pv.voucherDateEth || "—",
+          payeeType: pv.payeeType || "SUPPLIER",
+          payeeName: pv.payeeName,
+          payeeNameAmharic: pv.payeeNameAmharic,
+          payeeTin: pv.payeeTin,
+          payeeVatNo: pv.payeeVatNo,
+          bankName: pv.bankName || check.bankAccount?.bankName,
+          bankAccountNo: pv.bankAccountNo || check.bankAccount?.accountNumber,
+          paymentMethod: pv.paymentMethod || "CHECK",
+          checkOrReferenceNo: pv.checkOrReferenceNo || check.checkNumber,
+          projectName: pv.project?.name,
+          projectCode: pv.project?.code,
+          supplierName: pv.supplier?.name,
+          subContractorName: pv.subContractor?.name,
+          invoiceRef: pv.invoiceRef,
+          poNumber: pv.poNumber,
+          ipcNumber: pv.ipcNumber,
+          description: pv.description || check.memo || `Payment Requisition for ${pv.payeeName}`,
+          category: pv.category || "MATERIAL_SUPPLY",
+          grossAmount: Number(pv.grossAmount || pv.netPayable || check.amount || 0),
+          vatRate: Number(pv.vatRate || 15),
+          vatAmount: Number(pv.vatAmount || 0),
+          totalInvoiceAmount: Number(pv.totalInvoiceAmount || pv.netPayable || check.amount || 0),
+          whtRate: Number(pv.whtRate || 2),
+          whtAmount: Number(pv.whtAmount || 0),
+          whtReceiptNo: pv.whtReceiptNo,
+          retentionRate: Number(pv.retentionRate || 0),
+          retentionAmount: Number(pv.retentionAmount || 0),
+          advanceRecovery: Number(pv.advanceRecovery || 0),
+          otherDeductions: Number(pv.otherDeductions || 0),
+          netPayable: Number(pv.netPayable || check.amount || 0),
+          currency: pv.currency || "ETB",
+          status: pv.status || "APPROVED",
+          preparedBy: pv.preparedBy || "Finance Officer",
+          auditedBy: pv.auditedBy,
+          approvedBy: pv.approvedBy,
+          disbursedBy: pv.disbursedBy,
+          disbursedAt: pv.disbursedAt ? new Date(pv.disbursedAt).toISOString() : null,
+          glJournalPosted: pv.glJournalPosted ?? false,
+          glJournalRef: pv.glJournalRef,
+          remarks: pv.remarks,
+          createdAt: pv.createdAt ? new Date(pv.createdAt).toISOString() : new Date().toISOString(),
+        });
+      } else {
+        alert("Payment Requisition record could not be loaded.");
+      }
+    }
+  };
+
+  // Link cheque to an existing approved payment requisition
+  const handleLinkRequisition = async (voucherId: string) => {
+    if (!linkingCheck) return;
+    setIsLinkingSubmitting(true);
+    const res = await linkCheckToPaymentVoucher(linkingCheck.id, voucherId);
+    setIsLinkingSubmitting(false);
+    if (res.success && res.check) {
+      setChecks((prev) =>
+        prev.map((c) =>
+          c.id === linkingCheck.id
+            ? {
+                ...c,
+                ...res.check,
+                paymentVoucher: paymentVouchers.find((pv) => pv.id === voucherId) || c.paymentVoucher,
+              }
+            : c
+        )
+      );
+      setLinkingCheck(null);
+    } else {
+      alert(res.error || "Failed to link payment requisition.");
+    }
   };
 
   // Handle actions from the Cheque Payments menu
@@ -220,22 +369,18 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
           </div>
         </div>
 
-        {/* Action Button & Hierarchical Cheque Payments Menu */}
+        {/* Action Buttons & Clean Cheque Payments Menu */}
         <div className="flex items-center gap-2.5">
-          <ChequePaymentsMenu onAction={handleMenuAction} />
-
           <button
-            onClick={() => setShowDockedDesktopMenu(!showDockedDesktopMenu)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold border shadow-xs flex items-center gap-1.5 transition-all ${
-              showDockedDesktopMenu
-                ? "bg-blue-600 text-white border-blue-700 shadow-md"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
-            }`}
-            title="Toggle Classic Desktop ERP Ribbon Menu"
+            onClick={() => setIsIssueModalOpen(true)}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-1.5 transition-all"
+            title="Issue and register a new cheque leaf"
           >
-            <Layers className="w-4 h-4 text-indigo-500" />
-            <span className="hidden sm:inline">Desktop Menu View</span>
+            <Plus className="w-4 h-4" />
+            <span>Issue Cheque</span>
           </button>
+
+          <ChequePaymentsMenu onAction={handleMenuAction} />
 
           <button
             onClick={() => {
@@ -250,31 +395,6 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
           </button>
         </div>
       </div>
-
-      {/* Docked Classic Desktop Banking & Cheque Payments Menu (if toggled) */}
-      {showDockedDesktopMenu && (
-        <div className="p-4 bg-slate-50 dark:bg-slate-950/80 rounded-2xl border border-slate-300 dark:border-slate-800 shadow-sm flex flex-col gap-2.5 animate-in fade-in duration-150">
-          <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-800">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              Classic ERP Desktop Banking & Cheque Payments Ribbon (እንደ ቀድሞው ዴስክቶፕ ሲስተም)
-            </span>
-            <button
-              onClick={() => setShowDockedDesktopMenu(false)}
-              className="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 px-2 py-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800"
-            >
-              Close [✕]
-            </button>
-          </div>
-          <div className="overflow-x-auto py-1">
-            <ChequePaymentsMenu
-              onAction={handleMenuAction}
-              variant="docked"
-              defaultOpen={true}
-            />
-          </div>
-        </div>
-      )}
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
@@ -493,23 +613,26 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                   <span className="text-xs font-bold text-blue-700 dark:text-blue-300">
                     {selectedCheckIds.length} Selected
                   </span>
-                  <Link
-                    href={`/finance/checks/print/${selectedCheckIds[0]}`}
-                    className="px-2.5 py-1 text-xs font-black uppercase tracking-wider text-white bg-blue-600 hover:bg-blue-700 rounded-lg"
-                  >
-                    Batch Print
-                  </Link>
                   <button
+                    type="button"
+                    onClick={() => setIsMultiplePrintModalOpen(true)}
+                    className="px-2.5 py-1 text-xs font-black uppercase tracking-wider text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer"
+                  >
+                    Batch Print ({selectedCheckIds.length})
+                  </button>
+                  <button
+                    type="button"
                     onClick={clearSelection}
-                    className="text-xs text-slate-500 hover:text-slate-800"
+                    className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
                   >
                     Clear
                   </button>
                 </div>
               ) : (
                 <button
+                  type="button"
                   onClick={selectAllEligible}
-                  className="px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5"
+                  className="px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
                   title="Select all unprinted issued checks for batch printing"
                 >
                   <CheckSquare className="w-3.5 h-3.5 text-blue-500" />
@@ -529,6 +652,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                       <span className="sr-only">Select</span>
                     </th>
                     <th className="py-3 px-4">Check Leaf №</th>
+                    <th className="py-3 px-4">Payment Requisition (PV-01)</th>
                     <th className="py-3 px-4">Bank Account</th>
                     <th className="py-3 px-4">Date</th>
                     <th className="py-3 px-4">Payee / Purpose</th>
@@ -541,7 +665,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredChecks.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-10 text-center text-slate-400">
+                      <td colSpan={10} className="py-10 text-center text-slate-400">
                         No cheques found matching your criteria.
                       </td>
                     </tr>
@@ -577,19 +701,64 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                                 type="checkbox"
                                 checked={selectedCheckIds.includes(check.id)}
                                 onChange={() => toggleSelectCheck(check.id)}
-                                className="rounded text-blue-600 focus:ring-blue-500 w-3.5 h-3.5"
+                                className="rounded text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer"
                               />
                             )}
                           </td>
 
                           <td className="py-3 px-4">
-                            <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 dark:text-white">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDesktopPrintCheckId(check.id);
+                                setIsDesktopPrintModalOpen(true);
+                              }}
+                              className="flex items-center gap-1.5 font-mono font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 group transition-colors cursor-pointer text-left"
+                              title="Click to open Cheque Preview & Print Window"
+                            >
                               <span>№ {check.checkNumber}</span>
-                            </div>
-                            {check.paymentVoucher && (
-                              <span className="text-[10px] text-slate-400 font-mono block">
-                                PV: {check.paymentVoucher.voucherNo}
-                              </span>
+                              <ExternalLink className="w-2.5 h-2.5 opacity-40 group-hover:opacity-100" />
+                            </button>
+                            <span className="text-[10px] text-slate-400 font-mono block">
+                              ID: {check.id.slice(0, 8)}
+                            </span>
+                          </td>
+
+                          {/* Dedicated Payment Requisition (PV-01) Column */}
+                          <td className="py-3 px-4">
+                            {check.paymentVoucher || check.voucherNo ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenVoucher(check)}
+                                className="group text-left p-1 rounded-lg hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors block cursor-pointer"
+                                title="Click to view official Payment Requisition (Model PV-01)"
+                              >
+                                <div className="flex items-center gap-1 font-mono font-bold text-xs text-blue-600 dark:text-blue-400 group-hover:underline">
+                                  <FileText className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                  <span>{check.paymentVoucher?.voucherNo || check.voucherNo}</span>
+                                </div>
+                                {check.paymentVoucher?.project && (
+                                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate max-w-[140px]">
+                                    {check.paymentVoucher.project.code || check.paymentVoucher.project.name}
+                                  </span>
+                                )}
+                                <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[8.5px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                  {check.paymentVoucher?.status || "APPROVED"}
+                                </span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setLinkingCheck(check);
+                                  setLinkingSearch("");
+                                }}
+                                className="px-2 py-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 rounded-md border border-amber-200 dark:border-amber-800 flex items-center gap-1 transition-colors cursor-pointer"
+                                title="Link this cheque to an approved payment requisition"
+                              >
+                                <Plus className="w-3 h-3" />
+                                <span>Link Requisition</span>
+                              </button>
                             )}
                           </td>
 
@@ -691,28 +860,62 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
 
                           <td className="py-3 px-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              {/* Action buttons based on lifecycle status */}
+                              {/* View Linked Payment Requisition Button */}
+                              {check.paymentVoucher || check.voucherNo ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenVoucher(check)}
+                                  className="p-1.5 rounded-lg text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 border border-blue-200 dark:border-blue-900 shadow-2xs transition-colors cursor-pointer"
+                                  title="View Linked Payment Requisition (Model PV-01)"
+                                >
+                                  <FileText className="w-3.5 h-3.5" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setLinkingCheck(check);
+                                    setLinkingSearch("");
+                                  }}
+                                  className="p-1.5 rounded-lg text-amber-600 hover:text-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/50 border border-amber-200 dark:border-amber-900 shadow-2xs transition-colors cursor-pointer"
+                                  title="Link Cheque to Payment Requisition"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
+                              {/* Print Cheque via Desktop Alignment Window */}
                               {isFirstPrintReady ? (
-                                <Link
-                                  href={`/finance/checks/print/${check.id}`}
-                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs flex items-center gap-1"
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDesktopPrintCheckId(check.id);
+                                    setIsDesktopPrintModalOpen(true);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs flex items-center gap-1 cursor-pointer"
+                                  title="Print Cheque via Ethiopian Pre-printed Alignment"
                                 >
                                   <Printer className="w-3.5 h-3.5" />
                                   <span>Print</span>
-                                </Link>
+                                </button>
                               ) : isReprintAuthorized ? (
-                                <Link
-                                  href={`/finance/checks/print/${check.id}`}
-                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 shadow-xs flex items-center gap-1"
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDesktopPrintCheckId(check.id);
+                                    setIsDesktopPrintModalOpen(true);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 shadow-xs flex items-center gap-1 cursor-pointer"
+                                  title="Authorized Reprint via Alignment Window"
                                 >
                                   <Printer className="w-3.5 h-3.5" />
                                   <span>Print Reprint</span>
-                                </Link>
+                                </button>
                               ) : isPrinted ? (
                                 <button
                                   type="button"
                                   onClick={() => setSelectedCheckForReprint(check)}
-                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center gap-1"
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center gap-1 cursor-pointer"
                                   title="Locked: Request Reprint Authorization"
                                 >
                                   <Lock className="w-3.5 h-3.5 text-amber-600" />
@@ -720,24 +923,24 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
                                 </button>
                               ) : null}
 
-                              {/* Open Desktop Window button */}
+                              {/* Cheque Preview / Alignment Window button */}
                               <button
                                 type="button"
                                 onClick={() => {
                                   setDesktopPrintCheckId(check.id);
                                   setIsDesktopPrintModalOpen(true);
                                 }}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors"
-                                title="Open in Desktop Print Cheque Window"
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer"
+                                title="Open Cheque Live Preview & Alignment Window"
                               >
-                                <Printer className="w-3.5 h-3.5" />
+                                <Eye className="w-3.5 h-3.5" />
                               </button>
 
                               {/* AUDIT TRAIL BUTTON */}
                               <button
                                 type="button"
                                 onClick={() => setSelectedCheckForAudit(check)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                                 title="View Security Audit Trail"
                               >
                                 <History className="w-4 h-4" />
@@ -1360,6 +1563,123 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
         chequeBooks={chequeBooks}
         defaultTemplateId={templates.find((t) => t.isDefault)?.id || templates[0]?.id}
         onPrinted={refreshData}
+      />
+
+      {/* 14. Payment Requisition Link Modal */}
+      {linkingCheck && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-blue-50 dark:bg-blue-950/60 rounded-xl text-blue-600">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Link Cheque № {linkingCheck.checkNumber} to Payment Requisition
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Cheque ID: {linkingCheck.id.slice(0, 10)} • Payee: {linkingCheck.payeeName} • Amount: ETB {Number(linkingCheck.amount || 0).toLocaleString()}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLinkingCheck(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search requisitions by PV number, payee, or project..."
+                  value={linkingSearch}
+                  onChange={(e) => setLinkingSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
+                {paymentVouchers
+                  .filter((pv) => {
+                    if (!linkingSearch) return true;
+                    const q = linkingSearch.toLowerCase();
+                    return (
+                      pv.voucherNo?.toLowerCase().includes(q) ||
+                      pv.payeeName?.toLowerCase().includes(q) ||
+                      pv.project?.name?.toLowerCase().includes(q) ||
+                      pv.project?.code?.toLowerCase().includes(q)
+                    );
+                  })
+                  .map((pv) => (
+                    <div
+                      key={pv.id}
+                      className="p-3 hover:bg-blue-50/50 dark:hover:bg-slate-800/60 flex items-center justify-between transition-colors"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-blue-600 dark:text-blue-400">
+                            {pv.voucherNo}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            {pv.status}
+                          </span>
+                        </div>
+                        <p className="text-xs font-medium text-slate-900 dark:text-white mt-0.5">
+                          {pv.payeeName}
+                        </p>
+                        {pv.project && (
+                          <p className="text-[10px] text-slate-500">
+                            Project: {pv.project.code || pv.project.name}
+                          </p>
+                        )}
+                        <p className="text-[10px] font-mono text-emerald-600 font-bold">
+                          Net: ETB {Number(pv.netPayable || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isLinkingSubmitting}
+                        onClick={() => handleLinkRequisition(pv.id)}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-lg text-xs transition-colors flex items-center gap-1 shadow-xs cursor-pointer"
+                      >
+                        <FileCheck className="w-3.5 h-3.5" />
+                        <span>{isLinkingSubmitting ? "Linking..." : "Select & Link"}</span>
+                      </button>
+                    </div>
+                  ))}
+                {paymentVouchers.length === 0 && (
+                  <div className="p-4 text-center text-xs text-slate-400">
+                    No approved payment requisitions available to link.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setLinkingCheck(null)}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 15. Payment Requisition & Voucher Modal (Model PV-01) */}
+      <PaymentVoucherModal
+        data={selectedVoucherForModal}
+        isOpen={Boolean(selectedVoucherForModal)}
+        onClose={() => setSelectedVoucherForModal(null)}
       />
     </div>
   );

@@ -393,7 +393,11 @@ export async function getBankChecks(filter?: {
           select: { id: true, code: true, name: true, checkWidthMm: true, checkHeightMm: true },
         },
         paymentVoucher: {
-          select: { id: true, voucherNo: true, payeeName: true, netPayable: true, status: true },
+          include: {
+            project: { select: { id: true, code: true, name: true } },
+            supplier: { select: { id: true, name: true } },
+            subContractor: { select: { id: true, name: true } },
+          },
         },
         reprintRequests: {
           orderBy: { requestedAt: "desc" },
@@ -500,6 +504,23 @@ export async function createBankCheck(data: {
       }
     }
 
+    let voucherNo: string | null = null;
+    if (data.paymentVoucherId) {
+      const pv = await prisma.paymentVoucher.findUnique({
+        where: { id: data.paymentVoucherId },
+      });
+      if (pv) {
+        voucherNo = pv.voucherNo;
+        await prisma.paymentVoucher.update({
+          where: { id: pv.id },
+          data: {
+            checkOrReferenceNo: data.checkNumber.trim(),
+            paymentMethod: "CHECK",
+          },
+        });
+      }
+    }
+
     let check;
     if (existing && existing.status === "AVAILABLE") {
       check = await prisma.bankCheck.update({
@@ -507,6 +528,7 @@ export async function createBankCheck(data: {
         data: {
           templateId: templateId || existing.templateId || null,
           paymentVoucherId: data.paymentVoucherId || null,
+          voucherNo: voucherNo || existing.voucherNo || null,
           payeeName: data.payeeName.trim(),
           amount: Number(data.amount),
           currency: "ETB",
@@ -534,6 +556,7 @@ export async function createBankCheck(data: {
           bankAccountId: data.bankAccountId,
           templateId: templateId || null,
           paymentVoucherId: data.paymentVoucherId || null,
+          voucherNo: voucherNo || null,
           payeeName: data.payeeName.trim(),
           amount: Number(data.amount),
           currency: "ETB",
@@ -569,6 +592,86 @@ export async function createBankCheck(data: {
   } catch (error: any) {
     console.error("Failed to create bank check:", error);
     return { success: false, error: error.message || "Failed to create bank check" };
+  }
+}
+
+/**
+ * Explicitly links a Cheque ID to a Payment Requisition (PaymentVoucher)
+ */
+export async function linkCheckToPaymentVoucher(checkId: string, paymentVoucherId: string) {
+  try {
+    const user = await getActiveUser();
+    const check = await prisma.bankCheck.findUnique({ where: { id: checkId } });
+    if (!check) return { success: false, error: "Cheque not found." };
+
+    const voucher = await prisma.paymentVoucher.findUnique({ where: { id: paymentVoucherId } });
+    if (!voucher) return { success: false, error: "Payment Requisition / Voucher not found." };
+
+    // Update cheque with voucher reference
+    const updatedCheck = await prisma.bankCheck.update({
+      where: { id: checkId },
+      data: {
+        paymentVoucherId: voucher.id,
+        voucherNo: voucher.voucherNo,
+        payeeName: check.payeeName || voucher.payeeName,
+        amount: Number(check.amount) > 0 ? check.amount : voucher.netPayable,
+        memo: check.memo || `Payment Requisition ${voucher.voucherNo}: ${voucher.description.slice(0, 80)}`,
+      },
+    });
+
+    // Update voucher with cheque reference and paymentMethod
+    await prisma.paymentVoucher.update({
+      where: { id: voucher.id },
+      data: {
+        checkOrReferenceNo: check.checkNumber,
+        paymentMethod: "CHECK",
+      },
+    });
+
+    // Audit log
+    await prisma.checkPrintLog.create({
+      data: {
+        checkId: check.id,
+        checkNumber: check.checkNumber,
+        payeeName: updatedCheck.payeeName,
+        amount: updatedCheck.amount,
+        printType: "CHECK_REQUISITION_LINKED",
+        attemptNumber: check.printCount,
+        printedBy: user.userId,
+        printedByName: user.username,
+        status: "SUCCESS",
+        notes: `Cheque № ${check.checkNumber} linked to Payment Requisition ${voucher.voucherNo} (${voucher.payeeName} - ETB ${Number(voucher.netPayable).toLocaleString()}).`,
+      },
+    });
+
+    revalidatePath("/finance/checks");
+    revalidatePath("/finance/payables");
+    return { success: true, check: updatedCheck };
+  } catch (error: any) {
+    console.error("Failed to link cheque to payment requisition:", error);
+    return { success: false, error: error.message || "Failed to link cheque to requisition" };
+  }
+}
+
+/**
+ * Retrieves full Payment Requisition details by voucher ID or Voucher No for the modal certificate
+ */
+export async function getPaymentVoucherDetails(voucherIdOrNo: string) {
+  try {
+    const voucher = await prisma.paymentVoucher.findFirst({
+      where: {
+        OR: [{ id: voucherIdOrNo }, { voucherNo: voucherIdOrNo }],
+      },
+      include: {
+        project: { select: { id: true, code: true, name: true } },
+        supplier: { select: { id: true, name: true } },
+        subContractor: { select: { id: true, name: true } },
+      },
+    });
+    if (!voucher) return { success: false, error: "Payment Requisition not found." };
+    return { success: true, voucher };
+  } catch (error: any) {
+    return { success: false, error: error.message };
   }
 }
 

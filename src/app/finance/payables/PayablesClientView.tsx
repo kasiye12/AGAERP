@@ -29,6 +29,7 @@ import {
   Truck,
   Edit3,
   Building2,
+  ExternalLink,
 } from "lucide-react";
 import {
   NewPaymentVoucherModal,
@@ -798,9 +799,29 @@ export default function PayablesClientView({
                             </div>
                             <div className="mt-0.5">
                               {v.paymentMethod === "CHECK" || v.paymentMethod === "CHEQUE" ? (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                                  Cheque Payment
-                                </span>
+                                <div className="flex flex-col items-end gap-0.5">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                    Cheque Payment
+                                  </span>
+                                  {v.checkOrReferenceNo ? (
+                                    <Link
+                                      href={`/finance/checks?search=${encodeURIComponent(v.checkOrReferenceNo)}`}
+                                      className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold text-blue-600 hover:text-blue-800 dark:text-blue-400 hover:underline"
+                                      title="View Linked Cheque in Cheque Management"
+                                    >
+                                      <span>№ {v.checkOrReferenceNo}</span>
+                                      <ExternalLink className="w-2.5 h-2.5" />
+                                    </Link>
+                                  ) : (
+                                    <Link
+                                      href={`/finance/checks`}
+                                      className="text-[8.5px] text-slate-400 hover:text-blue-600 italic"
+                                      title="Issue or Link Cheque in Cheque Management"
+                                    >
+                                      + Assign Cheque
+                                    </Link>
+                                  )}
+                                </div>
                               ) : v.paymentMethod === "CASH" ? (
                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                                   Cash Payment
