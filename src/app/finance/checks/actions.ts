@@ -10,6 +10,14 @@ import {
   CheckTemplateFieldPositions,
 } from "@/lib/checkPrinting";
 
+function safeRevalidate(path: string) {
+  try {
+    revalidatePath(path);
+  } catch (err) {
+    // Graceful fallback for non-request contexts
+  }
+}
+
 // Helper to get active user
 async function getActiveUser() {
   let session = null;
@@ -1149,9 +1157,9 @@ export async function executeCheckPrint(
       }
     });
 
-    revalidatePath("/finance/checks");
-    revalidatePath("/finance/payables");
-    revalidatePath(`/finance/checks/print/${checkId}`);
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
+    safeRevalidate(`/finance/checks/print/${checkId}`);
 
     return {
       success: true,
