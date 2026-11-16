@@ -801,7 +801,7 @@ export async function verifyCheckPrintEligibility(checkId: string, authToken?: s
     }
 
     // ORIGINAL FIRST PRINT:
-    if (check.printCount === 0 && check.status === "ISSUED") {
+    if (check.printCount === 0 && (check.status === "ISSUED" || check.status === "AVAILABLE")) {
       return {
         eligible: true,
         isReprint: false,
@@ -1155,10 +1155,100 @@ export async function executeCheckPrint(
           data: { status: "PAID" },
         });
       }
+
+      // Automatically update linked Non-Inventory Payment request to PAID (DISBURSED)
+      const linkedNip = check.voucherNo
+        ? await tx.nonInventoryPayment.findFirst({ where: { requestNo: check.voucherNo } })
+        : null;
+
+      if (linkedNip) {
+        const disbursedAt = new Date();
+        const year = new Date().getFullYear();
+        const glJournalRef = linkedNip.glJournalRef || `GL-NIP-${year}-${linkedNip.requestNo.split("-")[2] || "0001"}`;
+
+        if (!linkedNip.glJournalPosted) {
+          const gross = Number(linkedNip.amount);
+          const netPayable = Number(linkedNip.netPayable);
+
+          const categoryAccountMap: Record<string, { code: string; name: string; type: "EXPENSE" | "ASSET" }> = {
+            WORK_ADVANCE: { code: "1310", name: "Staff Operational & Site Work Advances Receivable", type: "ASSET" },
+            TRANSPORTATION: { code: "5150", name: "Freight, Haulage & Site Transportation Expenses", type: "EXPENSE" },
+            FUEL_LUBRICANT: { code: "5050", name: "Site Equipment Fuel & Lubricant Expenses", type: "EXPENSE" },
+            TRAVEL_ACCOMMODATION: { code: "6100", name: "Staff Lodging, Travel & Mission Accommodation", type: "EXPENSE" },
+            PER_DIEM: { code: "6110", name: "Field Mission Subsistence & Per Diem Allowances", type: "EXPENSE" },
+            OFFICE_ADMIN: { code: "6200", name: "Office Stationery, Consumables & Admin Expenses", type: "EXPENSE" },
+            UTILITY: { code: "6300", name: "Utility Payments (EEU Power, Ethio Telecom, Water)", type: "EXPENSE" },
+            MAINTENANCE_REPAIR: { code: "5300", name: "Site Camp Facilities & Minor Tool Repairs", type: "EXPENSE" },
+            OTHER_OPERATIONAL: { code: "6900", name: "Sundry Operating Levies, Permits & Project Incidentals", type: "EXPENSE" },
+          };
+
+          const catDef = categoryAccountMap[linkedNip.category] || categoryAccountMap.OTHER_OPERATIONAL;
+
+          await Promise.all([
+            tx.account.upsert({
+              where: { accountCode: catDef.code },
+              update: {},
+              create: { accountCode: catDef.code, accountName: catDef.name, type: catDef.type },
+            }),
+            tx.account.upsert({
+              where: { accountCode: "1000" },
+              update: {},
+              create: { accountCode: "1000", accountName: "Cash in Bank (Commercial Bank of Ethiopia)", type: "ASSET" },
+            }),
+          ]);
+
+          const expenseAccount = await tx.account.findUnique({ where: { accountCode: catDef.code } });
+          const bankAccount = await tx.account.findUnique({ where: { accountCode: "1000" } });
+
+          await tx.transaction.deleteMany({ where: { reference: glJournalRef } });
+
+          if (expenseAccount && gross > 0) {
+            await tx.transaction.create({
+              data: {
+                accountId: expenseAccount.id,
+                projectId: linkedNip.projectId || undefined,
+                transactionDate: disbursedAt,
+                type: "DEBIT",
+                amount: gross,
+                description: `${linkedNip.requestNo}: ${linkedNip.title} (${linkedNip.payeeName}) - Cheque № ${check.checkNumber}`,
+                reference: glJournalRef,
+              },
+            });
+          }
+
+          if (bankAccount && netPayable > 0) {
+            await tx.transaction.create({
+              data: {
+                accountId: bankAccount.id,
+                projectId: linkedNip.projectId || undefined,
+                transactionDate: disbursedAt,
+                type: "CREDIT",
+                amount: netPayable,
+                description: `Cheque Payment № ${check.checkNumber} for ${linkedNip.requestNo} (${linkedNip.payeeName})`,
+                reference: glJournalRef,
+              },
+            });
+          }
+        }
+
+        await tx.nonInventoryPayment.update({
+          where: { id: linkedNip.id },
+          data: {
+            status: "DISBURSED",
+            paymentMethod: "CHEQUE",
+            chequeNo: check.checkNumber,
+            disbursedBy: user.username || check.firstPrintedByName || "Treasury Cashier",
+            disbursedAt,
+            glJournalPosted: true,
+            glJournalRef,
+          },
+        });
+      }
     });
 
     safeRevalidate("/finance/checks");
     safeRevalidate("/finance/payables");
+    safeRevalidate("/finance/non-inventory");
     safeRevalidate(`/finance/checks/print/${checkId}`);
 
     return {

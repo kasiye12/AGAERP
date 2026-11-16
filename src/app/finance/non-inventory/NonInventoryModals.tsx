@@ -42,6 +42,7 @@ import {
   settleWorkAdvance,
   cancelNonInventoryPayment,
 } from "./actions";
+import { getNextAvailableCheckNumber } from "../payables/actions";
 import { NON_INVENTORY_CATEGORIES } from "./constants";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
@@ -62,14 +63,16 @@ export interface BankAccountOption {
 export function NewNonInventoryPaymentModal({
   projects = [],
   bankAccounts = [],
+  defaultCategory = "WORK_ADVANCE",
 }: {
   projects?: ProjectOption[];
   bankAccounts?: BankAccountOption[];
+  defaultCategory?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const [category, setCategory] = useState<string>("WORK_ADVANCE");
+  const [category, setCategory] = useState<string>(defaultCategory || "WORK_ADVANCE");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [payeeType, setPayeeType] = useState("EMPLOYEE");
@@ -873,6 +876,8 @@ export function DisburseNonInventoryModal({
     paymentMethod: string;
     bankName?: string | null;
     bankAccountNo?: string | null;
+    chequeNo?: string | null;
+    referenceNo?: string | null;
   };
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -881,9 +886,38 @@ export function DisburseNonInventoryModal({
   const [paymentMethod, setPaymentMethod] = useState<string>(payment.paymentMethod || "BANK_TRANSFER");
   const [bankName, setBankName] = useState(payment.bankName || "Commercial Bank of Ethiopia");
   const [bankAccountNo, setBankAccountNo] = useState(payment.bankAccountNo || "");
-  const [chequeNo, setChequeNo] = useState("");
-  const [referenceNo, setReferenceNo] = useState("");
+  const [chequeNo, setChequeNo] = useState(payment.chequeNo || "");
+  const [referenceNo, setReferenceNo] = useState(payment.referenceNo || "");
   const [disbursedBy, setDisbursedBy] = useState("Disbursing Cashier");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const autoFillReference = async (m: string) => {
+    if (m === "CASH") {
+      setReferenceNo(`CPV-${payment.requestNo.replace(/^NIP-/, "")}`);
+    } else if (m === "BANK_TRANSFER") {
+      setReferenceNo(`FT-${payment.requestNo.replace(/^NIP-/, "")}`);
+    } else if (m === "CHEQUE") {
+      try {
+        const nextCheck = await getNextAvailableCheckNumber();
+        if (nextCheck.success && nextCheck.checkNumber) {
+          setChequeNo(nextCheck.checkNumber);
+          if (nextCheck.bankAccount?.bankName) {
+            setBankName(nextCheck.bankAccount.bankName);
+          }
+        } else {
+          setChequeNo(`CHK-${payment.requestNo.replace(/^NIP-/, "")}`);
+        }
+      } catch {
+        setChequeNo(`CHK-${payment.requestNo.replace(/^NIP-/, "")}`);
+      }
+    }
+  };
+
+  const handleOpen = () => {
+    setIsOpen(true);
+    setErrorMsg(null);
+    autoFillReference(paymentMethod);
+  };
 
   const handleDisburseMethodChange = (m: string) => {
     setPaymentMethod(m);
@@ -891,18 +925,21 @@ export function DisburseNonInventoryModal({
       setBankName("");
       setBankAccountNo("");
       setChequeNo("");
-      setReferenceNo("");
+      autoFillReference("CASH");
     } else if (m === "CHEQUE") {
       setReferenceNo("");
       if (!bankName) setBankName("Commercial Bank of Ethiopia");
+      autoFillReference("CHEQUE");
     } else if (m === "BANK_TRANSFER") {
       setChequeNo("");
       if (!bankName) setBankName("Commercial Bank of Ethiopia");
+      autoFillReference("BANK_TRANSFER");
     }
   };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setErrorMsg(null);
     const formData = new FormData();
     formData.append("paymentId", payment.id);
     formData.append("paymentMethod", paymentMethod);
@@ -916,8 +953,9 @@ export function DisburseNonInventoryModal({
       const res = await disburseNonInventoryPayment(formData);
       if (res.success) {
         setIsOpen(false);
+        window.location.reload();
       } else {
-        alert(res.message || "Failed to disburse payment.");
+        setErrorMsg(res.message || "Failed to disburse payment.");
       }
     });
   };
@@ -925,7 +963,7 @@ export function DisburseNonInventoryModal({
   return (
     <>
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={handleOpen}
         className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition-colors"
       >
         <DollarSign className="w-3.5 h-3.5" />
@@ -948,6 +986,13 @@ export function DisburseNonInventoryModal({
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {errorMsg && (
+              <div className="mt-3 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-3 mt-4 text-xs">
               <div className="space-y-2">

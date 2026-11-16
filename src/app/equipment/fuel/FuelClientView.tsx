@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Fuel,
   Gauge,
@@ -29,6 +30,7 @@ import {
   TrendingDown,
   TrendingUp,
   Warehouse,
+  CreditCard,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -226,6 +228,13 @@ export function FuelClientView({
             >
               <Truck className="w-4 h-4" /> + Bowser
             </button>
+            <Link
+              href="/finance/non-inventory?category=FUEL_LUBRICANT"
+              className="px-3 py-2 bg-purple-600/90 hover:bg-purple-600 text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow-xs"
+              title="Request Fuel & Lubricant Payment Requisition (NIP-01)"
+            >
+              <CreditCard className="w-4 h-4" /> Request Fuel Payment (NIP)
+            </Link>
           </div>
         </div>
 

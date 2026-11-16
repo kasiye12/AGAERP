@@ -10,6 +10,14 @@ import {
 import { requireModulePermission } from "@/lib/permissions";
 import { NON_INVENTORY_CATEGORIES } from "./constants";
 
+function safeRevalidate(path: string) {
+  try {
+    revalidatePath(path);
+  } catch (err) {
+    // Graceful fallback for non-request contexts
+  }
+}
+
 export async function createNonInventoryPayment(formData: FormData): Promise<{ success: boolean; message?: string }> {
   try {
     const auth = await requireModulePermission(undefined, "FINANCE", "CREATE");
@@ -120,7 +128,9 @@ export async function createNonInventoryPayment(formData: FormData): Promise<{ s
       },
     });
 
-    revalidatePath("/finance/non-inventory");
+    safeRevalidate("/finance/non-inventory");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to create non-inventory payment." };
@@ -171,7 +181,9 @@ export async function auditNonInventoryPayment(
       },
     });
 
-    revalidatePath("/finance/non-inventory");
+    safeRevalidate("/finance/non-inventory");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to audit non-inventory payment." };
@@ -222,7 +234,9 @@ export async function approveNonInventoryPayment(
       },
     });
 
-    revalidatePath("/finance/non-inventory");
+    safeRevalidate("/finance/non-inventory");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to approve non-inventory payment." };
@@ -237,11 +251,11 @@ export async function disburseNonInventoryPayment(formData: FormData): Promise<{
     }
 
     const paymentId = formData.get("paymentId") as string;
-    const paymentMethod = (formData.get("paymentMethod") as string) || "BANK_TRANSFER";
-    const bankName = (formData.get("bankName") as string) || null;
-    const bankAccountNo = (formData.get("bankAccountNo") as string) || null;
-    const chequeNo = (formData.get("chequeNo") as string) || null;
-    const referenceNo = (formData.get("referenceNo") as string) || null;
+    let paymentMethod = (formData.get("paymentMethod") as string) || "BANK_TRANSFER";
+    let bankName = (formData.get("bankName") as string) || null;
+    let bankAccountNo = (formData.get("bankAccountNo") as string) || null;
+    let chequeNo = (formData.get("chequeNo") as string) || null;
+    let referenceNo = (formData.get("referenceNo") as string) || null;
     const disbursedBy = (formData.get("disbursedBy") as string) || auth.username || "Disbursing Cashier";
 
     if (!paymentId) {
@@ -258,6 +272,29 @@ export async function disburseNonInventoryPayment(formData: FormData): Promise<{
 
     if (existing.status !== "APPROVED") {
       return { success: false, message: `Payment must be APPROVED before disbursement. Current status: ${existing.status}` };
+    }
+
+    // Auto-generate missing references
+    if (paymentMethod === "CASH") {
+      if (!referenceNo) {
+        referenceNo = `CPV-${existing.requestNo.replace(/^NIP-/, "")}`;
+      }
+    } else if (paymentMethod === "BANK_TRANSFER" || paymentMethod === "TRANSFER") {
+      if (!referenceNo) {
+        referenceNo = `FT-${existing.requestNo.replace(/^NIP-/, "")}`;
+      }
+    } else if (paymentMethod === "CHEQUE" || paymentMethod === "CHECK") {
+      if (!chequeNo) {
+        const nextCheck = await prisma.bankCheck.findFirst({
+          where: { status: "AVAILABLE" },
+          orderBy: { checkNumber: "asc" },
+        });
+        if (nextCheck) {
+          chequeNo = nextCheck.checkNumber;
+        } else {
+          chequeNo = `CHK-${existing.requestNo.replace(/^NIP-/, "")}`;
+        }
+      }
     }
 
     const year = new Date().getFullYear();
@@ -279,28 +316,49 @@ export async function disburseNonInventoryPayment(formData: FormData): Promise<{
       },
     });
 
-    // If Cheque Payment and chequeNo provided, check if a matching BankAccount exists to register a BankCheck
-    if (paymentMethod === "CHEQUE" && chequeNo && bankName) {
+    // If Cheque Payment and chequeNo provided, check if a matching BankAccount exists to register or update BankCheck
+    if (paymentMethod === "CHEQUE" && chequeNo) {
       try {
-        const bankAccount = await prisma.bankAccount.findFirst({
-          where: { bankName: { contains: bankName, mode: "insensitive" } },
+        const existingCheck = await prisma.bankCheck.findFirst({
+          where: { checkNumber: chequeNo },
         });
 
-        if (bankAccount) {
-          await prisma.bankCheck.create({
+        if (existingCheck) {
+          await prisma.bankCheck.update({
+            where: { id: existingCheck.id },
             data: {
-              checkNumber: chequeNo,
-              amount: existing.netPayable,
-              payeeName: existing.payeeName,
-              checkDate: new Date(),
-              bankAccountId: bankAccount.id,
-              memo: `${existing.category}: ${existing.title}`,
+              status: "ISSUED",
               voucherNo: existing.requestNo,
+              payeeName: existing.payeeName,
+              amount: existing.netPayable,
+              checkDate: new Date(),
+              memo: `${existing.category}: ${existing.title}`,
             },
           });
+        } else {
+          const bankAccount = bankName
+            ? await prisma.bankAccount.findFirst({
+                where: { bankName: { contains: bankName, mode: "insensitive" } },
+              })
+            : await prisma.bankAccount.findFirst();
+
+          if (bankAccount) {
+            await prisma.bankCheck.create({
+              data: {
+                checkNumber: chequeNo,
+                amount: existing.netPayable,
+                payeeName: existing.payeeName,
+                checkDate: new Date(),
+                bankAccountId: bankAccount.id,
+                memo: `${existing.category}: ${existing.title}`,
+                voucherNo: existing.requestNo,
+                status: "ISSUED",
+              },
+            });
+          }
         }
       } catch (checkErr) {
-        console.warn("Could not auto-register BankCheck record:", checkErr);
+        console.warn("Could not register or update BankCheck record:", checkErr);
       }
     }
 
@@ -471,7 +529,9 @@ export async function disburseNonInventoryPayment(formData: FormData): Promise<{
       },
     });
 
-    revalidatePath("/finance/non-inventory");
+    safeRevalidate("/finance/non-inventory");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to disburse non-inventory payment." };
@@ -663,7 +723,9 @@ export async function settleWorkAdvance(formData: FormData): Promise<{ success: 
       console.warn("Could not post GL transactions for work advance settlement:", settleGlErr);
     }
 
-    revalidatePath("/finance/non-inventory");
+    safeRevalidate("/finance/non-inventory");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to settle work advance." };
@@ -712,7 +774,9 @@ export async function cancelNonInventoryPayment(
       },
     });
 
-    revalidatePath("/finance/non-inventory");
+    safeRevalidate("/finance/non-inventory");
+    safeRevalidate("/finance/checks");
+    safeRevalidate("/finance/payables");
     return { success: true };
   } catch (error: any) {
     return { success: false, message: error?.message || "Failed to cancel non-inventory payment." };

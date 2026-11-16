@@ -8,11 +8,18 @@ import NonInventoryClientView, {
 
 export const dynamic = "force-dynamic";
 
-export default async function NonInventoryPaymentsPage() {
+export default async function NonInventoryPaymentsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ category?: string }> | { category?: string };
+}) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     redirect("/login");
   }
+
+  const resolvedParams = searchParams ? await Promise.resolve(searchParams) : undefined;
+  const initialCategory = resolvedParams?.category;
 
   const [payments, projects, bankAccounts] = await Promise.all([
     prisma.nonInventoryPayment.findMany({
@@ -94,6 +101,7 @@ export default async function NonInventoryPaymentsPage() {
       initialPayments={serializedPayments}
       projects={projects}
       bankAccounts={bankAccounts}
+      initialCategory={initialCategory}
     />
   );
 }

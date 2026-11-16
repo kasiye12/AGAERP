@@ -37,6 +37,7 @@ import {
   Building2,
   Radio,
   FileSpreadsheet,
+  CreditCard,
 } from "lucide-react";
 import {
   NewDispatchButton,
@@ -447,6 +448,13 @@ export default function FleetDispatchClientView({
             drivers={driverOptions}
             projects={projectOptions}
           />
+          <Link
+            href="/finance/non-inventory?category=TRANSPORTATION"
+            className="px-3.5 py-2.5 bg-purple-600/90 hover:bg-purple-600 text-white font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow-xs"
+            title="Request Transport & Freight Payment Requisition (NIP-01)"
+          >
+            <CreditCard className="w-4 h-4" /> Request Transport Payment (NIP)
+          </Link>
         </div>
       </div>
 
