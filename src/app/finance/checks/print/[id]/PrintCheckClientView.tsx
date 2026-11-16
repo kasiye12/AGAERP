@@ -286,6 +286,7 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
             accountNumber: check.bankAccount?.accountNumber,
             signatories: check.bankAccount?.signatories,
             isAccountPayee: check.isAccountPayee,
+            isNonNegotiable: check.isNonNegotiable,
             isBearerStruck: check.isBearerStruck,
           }}
           template={activeTemplate}

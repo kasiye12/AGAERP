@@ -786,9 +786,27 @@ export async function disbursePaymentVoucher(formData: FormData) {
       data: { status: "PAID" },
     });
 
+    // Mark any linked Non-Inventory Payment Requisitions as DISBURSED / PAID
+    await prisma.nonInventoryPayment.updateMany({
+      where: {
+        OR: [
+          { paymentVoucherId: voucherId },
+          { requestNo: voucher.voucherNo },
+          { referenceNo: voucher.voucherNo },
+        ],
+      },
+      data: {
+        status: "DISBURSED",
+        disbursedBy,
+        disbursedAt,
+        chequeNo: paymentMethod === "CHECK" ? (resolvedRef || voucher.checkOrReferenceNo) : undefined,
+        referenceNo: resolvedRef || voucher.checkOrReferenceNo,
+      },
+    });
+
     safeRevalidate("/finance/payables");
     safeRevalidate("/finance/checks");
-    safeRevalidate("/finance/ledger");
+    safeRevalidate("/finance/non-inventory");
     safeRevalidate("/finance/ledger");
     safeRevalidate("/finance/statements");
     safeRevalidate("/finance");

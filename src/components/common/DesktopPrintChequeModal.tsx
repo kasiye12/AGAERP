@@ -1010,6 +1010,7 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
               accountNumber: currentCheck.bankAccount?.accountNumber,
               signatories: currentCheck.bankAccount?.signatories,
               isAccountPayee: isAcPayeeOnly,
+              isNonNegotiable: isNonNegotiable,
               isBearerStruck: isBearerCrossed,
             }}
             template={activeTemplate}

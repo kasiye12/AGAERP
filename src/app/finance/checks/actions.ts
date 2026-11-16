@@ -746,6 +746,23 @@ export async function markCheckCleared(checkId: string) {
       },
     });
 
+    if (check.paymentVoucherId) {
+      await prisma.paymentVoucher.update({
+        where: { id: check.paymentVoucherId },
+        data: { status: "DISBURSED" },
+      }).catch(() => null);
+    }
+    if (check.voucherNo) {
+      await prisma.paymentVoucher.updateMany({
+        where: { voucherNo: check.voucherNo, status: { not: "DISBURSED" } },
+        data: { status: "DISBURSED" },
+      }).catch(() => null);
+      await prisma.nonInventoryPayment.updateMany({
+        where: { requestNo: check.voucherNo, status: { not: "DISBURSED" } },
+        data: { status: "DISBURSED" },
+      }).catch(() => null);
+    }
+
     await prisma.checkPrintLog.create({
       data: {
         checkId,
@@ -762,6 +779,9 @@ export async function markCheckCleared(checkId: string) {
     });
 
     revalidatePath("/finance/checks");
+    revalidatePath("/finance/payables");
+    revalidatePath("/finance/non-inventory");
+    revalidatePath("/finance/statements");
     return { success: true };
   } catch (error: any) {
     console.error("Failed to clear check:", error);

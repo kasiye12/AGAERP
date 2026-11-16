@@ -599,6 +599,7 @@ export const MultiplePrintChequeModal: React.FC<MultiplePrintChequeModalProps> =
                   accountNumber: chk.bankAccount?.accountNumber,
                   signatories: chk.bankAccount?.signatories,
                   isAccountPayee: isAcPayeeOnly,
+                  isNonNegotiable: isNonNegotiable,
                   isBearerStruck: isBearerCrossed,
                 }}
                 template={activeTemplate}
