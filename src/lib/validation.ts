@@ -1008,6 +1008,13 @@ export const CreateFixedAssetSchema = z.object({
   location: optionalString,
   custodian: optionalString,
   ownershipType: optionalString.default("TNT"),
+  serialNumber: optionalString,
+  modelNumber: optionalString,
+  department: optionalString,
+  paymentMethod: optionalString.default("BANK_TRANSFER"),
+  vendorSupplier: optionalString,
+  referenceNo: optionalString,
+  postGlJournal: z.preprocess((val) => val === "true" || val === true || val === "on" || val === 1, z.boolean()).optional().default(true),
 });
 
 export const UpdateAssetStatusSchema = z.object({
@@ -1032,6 +1039,9 @@ export const UpdateFixedAssetSchema = z.object({
   custodian: optionalString,
   ownershipType: optionalString.default("TNT"),
   status: z.enum(["IN_USE", "UNDER_MAINTENANCE", "DISPOSED", "RETIRED", "IDLE", "MAINTENANCE", "SOLD"]).optional(),
+  serialNumber: optionalString,
+  modelNumber: optionalString,
+  department: optionalString,
 });
 
 export const TransferFixedAssetSchema = z.object({

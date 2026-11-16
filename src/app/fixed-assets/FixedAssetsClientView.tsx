@@ -71,6 +71,9 @@ export interface SerializedFixedAsset {
   ownershipType: string;
   status: string;
   equipmentId: string | null;
+  serialNumber?: string | null;
+  modelNumber?: string | null;
+  department?: string | null;
 }
 
 export interface SerializedAssetTransfer {

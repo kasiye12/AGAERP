@@ -78,6 +78,7 @@ export function RegisterAssetModal() {
   const [deprRate, setDeprRate] = useState(20.0);
   const [usefulLife, setUsefulLife] = useState(10);
   const [subCategory, setSubCategory] = useState("Heavy Earthmoving Plant");
+  const [paymentMethod, setPaymentMethod] = useState<"BANK_TRANSFER" | "CHEQUE" | "CASH">("BANK_TRANSFER");
 
   const handleCategoryChange = (newCat: string) => {
     setCategory(newCat);
@@ -348,6 +349,153 @@ export function RegisterAssetModal() {
                     <option value="LEASED">Capital Leased</option>
                     <option value="CONTRACT">Contract Specific</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Technical Identification & Department */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Serial / VIN Number
+                  </label>
+                  <input
+                    type="text"
+                    name="serialNumber"
+                    placeholder="e.g. CAT0330D009281"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Model / Machine Spec
+                  </label>
+                  <input
+                    type="text"
+                    name="modelNumber"
+                    placeholder="e.g. 330D L Excavator"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Operating Department
+                  </label>
+                  <input
+                    type="text"
+                    name="department"
+                    placeholder="e.g. Plant & Equipment Fleet"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Centralized Payment Method & GL Capitalization */}
+              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                      Acquisition Settlement &amp; Payment Method *
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-medium">
+                    Ethiopian Banking &amp; GL Integration
+                  </span>
+                </div>
+
+                <input type="hidden" name="paymentMethod" value={paymentMethod} />
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("CHEQUE")}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "CHEQUE"
+                        ? "bg-amber-50/80 dark:bg-amber-950/40 border-amber-500 ring-2 ring-amber-500/20 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">Cheque Payment</span>
+                      <Printer className={`w-3.5 h-3.5 ${paymentMethod === "CHEQUE" ? "text-amber-600" : "text-slate-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-slate-500">Commercial bank cheque leaf</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("CASH")}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "CASH"
+                        ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">Cash Payment</span>
+                      <DollarSign className={`w-3.5 h-3.5 ${paymentMethod === "CASH" ? "text-emerald-600" : "text-slate-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-slate-500">Cash office / petty float (GL 1010)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("BANK_TRANSFER")}
+                    className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                      paymentMethod === "BANK_TRANSFER"
+                        ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/20 shadow-xs"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">Bank Transfer</span>
+                      <FileText className={`w-3.5 h-3.5 ${paymentMethod === "BANK_TRANSFER" ? "text-blue-600" : "text-slate-400"}`} />
+                    </div>
+                    <span className="text-[10px] text-slate-500">Direct wire advice (GL 1000)</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Vendor / Supplier Name
+                    </label>
+                    <input
+                      type="text"
+                      name="vendorSupplier"
+                      placeholder="e.g. MOENCO, Ries Engineering, Nyala Motors"
+                      className="w-full text-xs p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      {paymentMethod === "CHEQUE"
+                        ? "Cheque Number (Optional)"
+                        : paymentMethod === "CASH"
+                        ? "Cash Receipt Voucher Ref"
+                        : "Bank Transfer Reference (FT)"}
+                    </label>
+                    <input
+                      type="text"
+                      name="referenceNo"
+                      placeholder={paymentMethod === "CHEQUE" ? "e.g. 00482910" : "e.g. FT260481920"}
+                      className="w-full text-xs p-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1 text-xs text-slate-600 dark:text-slate-400">
+                  <input
+                    type="checkbox"
+                    id="postGlJournal"
+                    name="postGlJournal"
+                    defaultChecked
+                    value="true"
+                    className="rounded border-slate-300 text-blue-600"
+                  />
+                  <label htmlFor="postGlJournal" className="font-medium cursor-pointer">
+                    Automatically book balanced General Ledger capitalization entry (DR 1700 Fixed Assets / CR 1000 Bank or 1010 Cash)
+                  </label>
                 </div>
               </div>
 
@@ -699,6 +847,9 @@ export function ViewFixedAssetModal({
     custodian?: string | null;
     ownershipType: string;
     status: string;
+    serialNumber?: string | null;
+    modelNumber?: string | null;
+    department?: string | null;
     cost?: number;
     salvage?: number;
     rate?: number;
@@ -920,6 +1071,24 @@ export function ViewFixedAssetModal({
                 </div>
               </div>
 
+              {/* Technical Specifications */}
+              {(asset.serialNumber || asset.modelNumber || asset.department) && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-200 dark:border-slate-800 text-[11px]">
+                  <div>
+                    <span className="text-gray-400 block font-semibold">Serial / VIN:</span>
+                    <strong className="font-mono text-gray-900 dark:text-white">{asset.serialNumber || "N/A"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 block font-semibold">Model / Specification:</span>
+                    <strong className="text-gray-900 dark:text-white">{asset.modelNumber || "N/A"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 block font-semibold">Department:</span>
+                    <strong className="text-gray-900 dark:text-white">{asset.department || "General"}</strong>
+                  </div>
+                </div>
+              )}
+
               {/* Statutory MoR Proclamation Note */}
               <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-300 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
@@ -968,6 +1137,9 @@ export function EditFixedAssetModal({
     custodian?: string | null;
     ownershipType: string;
     status: string;
+    serialNumber?: string | null;
+    modelNumber?: string | null;
+    department?: string | null;
   };
   triggerVariant?: "icon" | "button";
 }) {
@@ -1272,6 +1444,46 @@ export function EditFixedAssetModal({
                     <option value="RETIRED">RETIRED (Scrapped)</option>
                     <option value="SOLD">SOLD (Disposed)</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Technical Identification & Department */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Serial / VIN Number
+                  </label>
+                  <input
+                    type="text"
+                    name="serialNumber"
+                    defaultValue={asset.serialNumber || ""}
+                    placeholder="e.g. CAT0330D009281"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Model / Machine Spec
+                  </label>
+                  <input
+                    type="text"
+                    name="modelNumber"
+                    defaultValue={asset.modelNumber || ""}
+                    placeholder="e.g. 330D L Excavator"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                    Operating Department
+                  </label>
+                  <input
+                    type="text"
+                    name="department"
+                    defaultValue={asset.department || ""}
+                    placeholder="e.g. Plant & Equipment Fleet"
+                    className="w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2.5 text-gray-900 dark:text-white"
+                  />
                 </div>
               </div>
 

@@ -75,6 +75,9 @@ export default async function FixedAssetsPage() {
     ownershipType: a.ownershipType,
     status: a.status,
     equipmentId: a.equipmentId,
+    serialNumber: a.serialNumber || null,
+    modelNumber: a.modelNumber || null,
+    department: a.department || null,
   }));
 
   const serializedTransfers: SerializedAssetTransfer[] = transfers.map((t) => ({

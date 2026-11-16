@@ -38,6 +38,13 @@ export async function createFixedAsset(formData: FormData): Promise<{ success: b
       location,
       custodian,
       ownershipType = "TNT",
+      serialNumber,
+      modelNumber,
+      department,
+      paymentMethod = "BANK_TRANSFER",
+      vendorSupplier,
+      referenceNo,
+      postGlJournal = true,
     } = validation.data;
 
     const purchaseDate = new Date(purchaseDateStr);
@@ -58,9 +65,105 @@ export async function createFixedAsset(formData: FormData): Promise<{ success: b
         location,
         custodian,
         ownershipType: ownershipType || "TNT",
+        serialNumber: serialNumber || null,
+        modelNumber: modelNumber || null,
+        department: department || null,
         status: "IN_USE",
       },
     });
+
+    // Automated Balanced General Ledger Posting for Capital Asset Acquisition
+    if (postGlJournal && Number(purchaseValue) > 0) {
+      try {
+        const glRef = `GL-CAP-${asset.assetCode}`;
+        const isCash = paymentMethod === "CASH";
+        const creditCode = isCash ? "1010" : "1000";
+        const creditName = isCash
+          ? "Cash on Hand / Main Cash Float"
+          : "Cash in Bank (Commercial Bank of Ethiopia)";
+
+        await Promise.all([
+          prisma.account.upsert({
+            where: { accountCode: "1700" },
+            update: {},
+            create: {
+              accountCode: "1700",
+              accountName: "Fixed Assets & Capital Equipment at Cost",
+              type: "ASSET",
+            },
+          }),
+          prisma.account.upsert({
+            where: { accountCode: creditCode },
+            update: {},
+            create: {
+              accountCode: creditCode,
+              accountName: creditName,
+              type: "ASSET",
+            },
+          }),
+        ]);
+
+        const [assetCostAcc, creditAcc] = await Promise.all([
+          prisma.account.findUnique({ where: { accountCode: "1700" } }),
+          prisma.account.findUnique({ where: { accountCode: creditCode } }),
+        ]);
+
+        if (assetCostAcc && creditAcc) {
+          await prisma.$transaction([
+            prisma.transaction.create({
+              data: {
+                accountId: assetCostAcc.id,
+                transactionDate: purchaseDate,
+                type: "DEBIT",
+                amount: purchaseValue,
+                description: `Capitalization of Asset: ${asset.name} (${asset.assetCode})`,
+                reference: glRef,
+              },
+            }),
+            prisma.transaction.create({
+              data: {
+                accountId: creditAcc.id,
+                transactionDate: purchaseDate,
+                type: "CREDIT",
+                amount: purchaseValue,
+                description: `Acquisition Payment via ${isCash ? "Cash" : paymentMethod === "CHEQUE" ? "Cheque" : "Bank Transfer"} for ${asset.name} (${asset.assetCode})`,
+                reference: glRef,
+              },
+            }),
+          ]);
+        }
+
+        // Link / Register Cheque in Bank Checks module if paid by Cheque
+        if (paymentMethod === "CHEQUE" && referenceNo) {
+          const defaultBank = await prisma.bankAccount.findFirst({
+            where: { status: "ACTIVE" },
+          });
+          if (defaultBank) {
+            const existingChk = await prisma.bankCheck.findFirst({
+              where: {
+                bankAccountId: defaultBank.id,
+                checkNumber: referenceNo.trim(),
+              },
+            });
+            if (!existingChk) {
+              await prisma.bankCheck.create({
+                data: {
+                  bankAccountId: defaultBank.id,
+                  checkNumber: referenceNo.trim(),
+                  payeeName: vendorSupplier || "Capital Asset Vendor",
+                  amount: purchaseValue,
+                  checkDate: purchaseDate,
+                  memo: `Capital Acquisition: ${asset.name} (${asset.assetCode})`,
+                  status: "ISSUED",
+                },
+              });
+            }
+          }
+        }
+      } catch (glErr) {
+        console.warn("Failed to post GL capitalization entry:", glErr);
+      }
+    }
 
     await prisma.auditLog.create({
       data: {
@@ -112,6 +215,9 @@ export async function updateFixedAsset(formData: FormData): Promise<{ success: b
       custodian,
       ownershipType = "TNT",
       status,
+      serialNumber,
+      modelNumber,
+      department,
     } = validation.data;
 
     const existing = await prisma.fixedAsset.findUnique({
@@ -140,6 +246,9 @@ export async function updateFixedAsset(formData: FormData): Promise<{ success: b
         location: location !== undefined ? location : existing.location,
         custodian: custodian !== undefined ? custodian : existing.custodian,
         ownershipType: ownershipType || existing.ownershipType,
+        serialNumber: serialNumber !== undefined ? serialNumber : existing.serialNumber,
+        modelNumber: modelNumber !== undefined ? modelNumber : existing.modelNumber,
+        department: department !== undefined ? department : existing.department,
         ...(status ? { status } : {}),
       },
     });
