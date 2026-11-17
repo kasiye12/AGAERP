@@ -24,12 +24,14 @@ import {
   FileCheck2,
   Sparkles,
   Mail,
+  Gavel,
 } from "lucide-react";
 import {
   CadReportEditorModal,
   PrintCadReportModal,
   SignCadReportModal,
   DeleteCadReportModal,
+  EscalateToClaimModal,
   ProjectOption,
   ContractOption,
 } from "./CadFollowUpModals";
@@ -57,6 +59,9 @@ export function CadFollowUpClientView({
   const [isSignOpen, setIsSignOpen] = useState(false);
   const [signingReport, setSigningReport] = useState<any | null>(null);
   const [targetStatus, setTargetStatus] = useState<"SUBMITTED" | "CHECKED" | "APPROVED">("SUBMITTED");
+
+  const [isEscalateOpen, setIsEscalateOpen] = useState(false);
+  const [escalatingReport, setEscalatingReport] = useState<any | null>(null);
 
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingReport, setDeletingReport] = useState<any | null>(null);
@@ -467,6 +472,29 @@ export function CadFollowUpClientView({
                             <Edit className="w-4 h-4" />
                           </button>
 
+                          {Array.isArray(report.claimEvents) && report.claimEvents.length > 0 && (
+                            report.claimId ? (
+                              <Link
+                                href="/contracts/claims"
+                                title="Linked to Formal FIDIC Claim Notice (Cl. 20.1)"
+                                className="p-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors"
+                              >
+                                <Gavel className="w-4 h-4" />
+                              </Link>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setEscalatingReport(report);
+                                  setIsEscalateOpen(true);
+                                }}
+                                title="Escalate Event to Formal Notice of Claim (FIDIC Cl. 20.1)"
+                                className="p-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 hover:border-amber-300 transition-colors"
+                              >
+                                <Gavel className="w-4 h-4" />
+                              </button>
+                            )
+                          )}
+
                           {report.status === "DRAFT" && (
                             <button
                               onClick={() => handleOpenSign(report, "SUBMITTED")}
@@ -553,6 +581,15 @@ export function CadFollowUpClientView({
           isOpen={isDeleteOpen}
           onClose={() => setIsDeleteOpen(false)}
           report={deletingReport}
+        />
+      )}
+
+      {/* Escalate to Formal Notice of Claim (Cl. 20.1) Modal */}
+      {isEscalateOpen && (
+        <EscalateToClaimModal
+          isOpen={isEscalateOpen}
+          onClose={() => setIsEscalateOpen(false)}
+          report={escalatingReport}
         />
       )}
     </div>

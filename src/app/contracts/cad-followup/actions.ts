@@ -273,3 +273,102 @@ export async function linkCadReportToClaim(reportId: string, claimId: string | n
     return { success: false, error: err.message || "Failed to link report" };
   }
 }
+
+export async function escalateCadEventToClaim({
+  reportId,
+  eventIndex,
+  claimTitle,
+  claimCategory,
+  eotDaysClaimed,
+  financialAmountClaimed,
+  justification,
+  noticeRef,
+}: {
+  reportId: string;
+  eventIndex: number;
+  claimTitle: string;
+  claimCategory: string;
+  eotDaysClaimed: number;
+  financialAmountClaimed: number;
+  justification: string;
+  noticeRef?: string;
+}) {
+  try {
+    const perm = await requireModulePermission(undefined, "CONTRACTS", "CREATE", "CON_MANAGE_VARIATIONS");
+    if (!perm.allowed) {
+      return { success: false, error: perm.message };
+    }
+
+    const report = await prisma.cadWeeklyReport.findUnique({
+      where: { id: reportId },
+      include: {
+        project: {
+          include: {
+            contracts: { select: { id: true, contractNo: true, title: true } },
+          },
+        },
+      },
+    });
+
+    if (!report) {
+      return { success: false, error: "Weekly report not found" };
+    }
+
+    const contractId = report.contractId || report.project.contracts[0]?.id;
+    if (!contractId) {
+      return {
+        success: false,
+        error: "No contract linked to this project. Please create or link a prime contract first.",
+      };
+    }
+
+    const events = (report.claimEvents as any[]) || [];
+    const event = events[eventIndex];
+    if (!event) {
+      return { success: false, error: "Selected claim event not found in report" };
+    }
+
+    const currentYear = new Date().getFullYear();
+    const count = await prisma.contractClaim.count();
+    const claimNo = `CLM-${currentYear}-${String(count + 1).padStart(4, "0")}`;
+
+    const contemporaryCitation = `Official Form Model OF/TNT/CAD/01 (Report No: ${report.reportNo}, Issue No: 1, Page 02 Event #${event.issueNo}) recorded on ${event.date}. Description: ${event.description} | Impact on Progress: ${event.effect} | Site Mitigation/Action: ${event.actionTaken}${event.remark ? ` | Contemporary Remark: ${event.remark}` : ""}`;
+
+    const newClaim = await prisma.contractClaim.create({
+      data: {
+        claimNo,
+        formCode: "MODEL CL-01",
+        docRef: "OF/TNT/CONT/025",
+        issueNo: "01 • 2026",
+        contractId,
+        projectId: report.projectId,
+        claimTitle: claimTitle.trim(),
+        clauseReference: "FIDIC Red Book 1999 Cl. 20.1 & 8.4",
+        claimCategory,
+        eventStartDate: new Date(event.date || report.weekStartDate),
+        noticeDate: new Date(),
+        noticeRef: noticeRef?.trim() || null,
+        eotDaysClaimed: Number(eotDaysClaimed) || 0,
+        financialAmountClaimed: Number(financialAmountClaimed) || 0,
+        status: "NOTICE_SUBMITTED",
+        justification: justification.trim(),
+        contemporaryRecords: contemporaryCitation,
+        leadClaimEngineer: report.preparedBy || "Senior Claims Specialist",
+        approvedBy: "Project Director & Legal Counsel",
+      },
+    });
+
+    await prisma.cadWeeklyReport.update({
+      where: { id: reportId },
+      data: { claimId: newClaim.id },
+    });
+
+    revalidatePath("/contracts/claims");
+    revalidatePath("/contracts/cad-followup");
+
+    return { success: true, claim: newClaim };
+  } catch (err: any) {
+    console.error("Error escalating event to claim:", err);
+    return { success: false, error: err.message || "Failed to escalate claim" };
+  }
+}

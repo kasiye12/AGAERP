@@ -507,6 +507,18 @@ export function ClaimsClientView({
                         <div className="text-xs text-slate-500">
                           {c.contract?.contractNo} • {c.project?.name}
                         </div>
+                        {c.cadWeeklyReports && c.cadWeeklyReports.length > 0 && (
+                          <div className="mt-1 flex items-center gap-1">
+                            <Link
+                              href={`/contracts/cad-followup?search=${encodeURIComponent(c.cadWeeklyReports[0].reportNo)}`}
+                              className="inline-flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-mono hover:bg-emerald-100 transition-colors"
+                              title="View Linked Weekly Contemporary Records Form (OF/TNT/CAD/01)"
+                            >
+                              <ClipboardList className="w-3 h-3 text-emerald-600" />
+                              <span>{c.cadWeeklyReports[0].reportNo}</span>
+                            </Link>
+                          </div>
+                        )}
                       </td>
 
                       {/* Category & Clause */}

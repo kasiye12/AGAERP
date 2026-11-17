@@ -21,6 +21,7 @@ import {
   Mail,
   Send,
   Download,
+  Gavel,
 } from "lucide-react";
 import {
   CadWeeklyReportPayload,
@@ -30,6 +31,7 @@ import {
   updateCadWeeklyReport,
   transitionCadReportStatus,
   deleteCadWeeklyReport,
+  escalateCadEventToClaim,
 } from "./actions";
 
 export interface ProjectOption {
@@ -1727,6 +1729,297 @@ export function DeleteCadReportModal({
             </button>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// =========================================================================
+// MODAL 5: ESCALATE WEEKLY EVENT TO FORMAL NOTICE OF CLAIM (FIDIC 20.1)
+// =========================================================================
+export function EscalateToClaimModal({
+  isOpen,
+  onClose,
+  report,
+  onSuccess,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  report: any;
+  onSuccess?: (claim: any) => void;
+}) {
+  const events: ClaimEventItem[] = Array.isArray(report?.claimEvents) ? report.claimEvents : [];
+  const [selectedEventIndex, setSelectedEventIndex] = useState(0);
+
+  const [claimTitle, setClaimTitle] = useState("");
+  const [claimCategory, setClaimCategory] = useState("LATE_DRAWINGS_INSTRUCTIONS");
+  const [eotDaysClaimed, setEotDaysClaimed] = useState<number>(0);
+  const [financialAmountClaimed, setFinancialAmountClaimed] = useState<number>(0);
+  const [noticeRef, setNoticeRef] = useState("");
+  const [justification, setJustification] = useState("");
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const mapIssueCategory = (issueNo: string) => {
+    if (issueNo.startsWith("1.")) return "LATE_DRAWINGS_INSTRUCTIONS";
+    if (issueNo.startsWith("2.")) return "VARIATION_IMPACT";
+    if (issueNo === "3.1") return "ADVERSE_WEATHER";
+    if (issueNo === "3.2") return "LATE_DRAWINGS_INSTRUCTIONS";
+    if (issueNo === "3.3") return "FORCE_MAJEURE";
+    if (issueNo === "3.4") return "RIGHT_OF_WAY_DELAY";
+    return "EMPLOYER_SUSPENSION";
+  };
+
+  useEffect(() => {
+    if (events.length > 0 && events[selectedEventIndex]) {
+      const evt = events[selectedEventIndex];
+      setClaimTitle(`EOT & Standby Cost Claim - ${evt.description.slice(0, 70)}...`);
+      setClaimCategory(mapIssueCategory(evt.issueNo));
+      setNoticeRef(evt.remark || "");
+      setJustification(
+        `Pursuant to FIDIC Red Book 1999 Sub-Clause 20.1 and 8.4, the Contractor hereby gives formal notice of claim for event encountered on ${evt.date}. Cause: ${evt.description}. Site Impact: ${evt.effect}. Mitigation: ${evt.actionTaken}.`
+      );
+    }
+  }, [selectedEventIndex, report]);
+
+  if (!isOpen || !report) return null;
+
+  const currentEvent = events[selectedEventIndex];
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!claimTitle.trim() || !justification.trim()) {
+      setErrorMsg("Claim Title and Justification are required.");
+      return;
+    }
+    setErrorMsg("");
+    setIsSubmitting(true);
+
+    try {
+      const res = await escalateCadEventToClaim({
+        reportId: report.id,
+        eventIndex: selectedEventIndex,
+        claimTitle: claimTitle.trim(),
+        claimCategory,
+        eotDaysClaimed: Number(eotDaysClaimed) || 0,
+        financialAmountClaimed: Number(financialAmountClaimed) || 0,
+        justification: justification.trim(),
+        noticeRef: noticeRef.trim() || undefined,
+      });
+
+      if (!res.success) {
+        setErrorMsg(res.error || "Failed to escalate claim");
+      } else {
+        onSuccess?.(res.claim);
+        onClose();
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || "Failed to escalate claim");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-6 flex flex-col max-h-[92vh]">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-amber-700 via-amber-800 to-slate-900 text-white px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-white/10 ring-1 ring-white/20">
+              <Gavel className="w-5 h-5 text-amber-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono tracking-widest bg-amber-500/30 text-amber-200 px-2 py-0.5 rounded font-bold uppercase">
+                  FIDIC Red Book Sub-Clause 20.1 & 8.4
+                </span>
+                <span className="text-[11px] text-amber-200/80">Statutory Notice of Claim</span>
+              </div>
+              <h2 className="text-base font-bold">
+                Escalate Weekly Event to Formal Notice of Claim
+              </h2>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-white/10 text-white/80 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Body Form */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto text-xs flex-1">
+          {events.length === 0 ? (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-center">
+              <AlertTriangle className="w-6 h-6 mx-auto mb-1 text-amber-600" />
+              <p className="font-bold">No Claim Events Logged on Page 02</p>
+              <p className="text-[11px] text-amber-700 mt-1">
+                Please edit this weekly report and add at least one detailed event row on Page 02 before escalating to a formal claim.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-700">Select Event to Escalate:</span>
+                  <span className="text-[11px] text-slate-500">
+                    Source: {report.reportNo} (Issue 1)
+                  </span>
+                </div>
+                <select
+                  value={selectedEventIndex}
+                  onChange={(e) => setSelectedEventIndex(Number(e.target.value))}
+                  className="w-full text-xs rounded-lg border border-slate-300 p-2 bg-white text-slate-900 font-semibold"
+                >
+                  {events.map((evt, idx) => (
+                    <option key={idx} value={idx}>
+                      Event #{idx + 1} ({evt.issueNo}) • {evt.date} • {evt.description.slice(0, 60)}...
+                    </option>
+                  ))}
+                </select>
+
+                {currentEvent && (
+                  <div className="text-[11px] bg-white p-2.5 rounded border border-slate-200 space-y-1 text-slate-700">
+                    <div><strong>Cause:</strong> {currentEvent.description}</div>
+                    <div><strong>Effect on Progress:</strong> {currentEvent.effect}</div>
+                    <div><strong>Site Action Taken:</strong> {currentEvent.actionTaken}</div>
+                  </div>
+                )}
+              </div>
+
+              {errorMsg && (
+                <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="md:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Formal Claim Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={claimTitle}
+                    onChange={(e) => setClaimTitle(e.target.value)}
+                    required
+                    className="w-full rounded-lg border border-slate-300 p-2 text-slate-900 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Claim Category *
+                  </label>
+                  <select
+                    value={claimCategory}
+                    onChange={(e) => setClaimCategory(e.target.value)}
+                    required
+                    className="w-full rounded-lg border border-slate-300 p-2 text-slate-900 focus:ring-amber-500 font-semibold"
+                  >
+                    <option value="LATE_DRAWINGS_INSTRUCTIONS">Late Drawings / Instructions (Cl. 1.9 / 3.3)</option>
+                    <option value="VARIATION_IMPACT">Variation Order / Scope Change (Cl. 13)</option>
+                    <option value="ADVERSE_WEATHER">Exceptionally Adverse Weather (Cl. 8.4(d))</option>
+                    <option value="RIGHT_OF_WAY_DELAY">Delayed Site Possession / RoW Obstruction (Cl. 2.1)</option>
+                    <option value="EMPLOYER_SUSPENSION">Suspension of Works by Employer (Cl. 8.8)</option>
+                    <option value="FORCE_MAJEURE">Force Majeure Event (Cl. 19)</option>
+                    <option value="PRICE_ADJUSTMENT">Price Escalation / Market Shock (Cl. 13.8)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Formal Notice Ref (Letter №)
+                  </label>
+                  <input
+                    type="text"
+                    value={noticeRef}
+                    onChange={(e) => setNoticeRef(e.target.value)}
+                    placeholder="e.g. TNT/ERA/MOD/2026/089"
+                    className="w-full rounded-lg border border-slate-300 p-2 text-slate-900 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Estimated EOT Days Claimed
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={eotDaysClaimed}
+                    onChange={(e) => setEotDaysClaimed(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 p-2 text-slate-900 focus:ring-amber-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Estimated Financial Quantum (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={financialAmountClaimed}
+                    onChange={(e) => setFinancialAmountClaimed(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 p-2 text-slate-900 focus:ring-amber-500 font-mono"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Contractual Justification & Substantive Grounds *
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={justification}
+                    onChange={(e) => setJustification(e.target.value)}
+                    required
+                    className="w-full rounded-lg border border-slate-300 p-2 text-slate-900 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+
+              {/* Contemporary Proof Citation Banner */}
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-1 text-[11px] text-amber-900">
+                <span className="font-bold flex items-center gap-1 text-amber-950">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
+                  Automatic Contemporary Records Citation (FIDIC 20.1):
+                </span>
+                <p className="italic text-slate-700 bg-white/70 p-2 rounded border border-amber-200/60 font-mono text-[10px]">
+                  Official Form Model OF/TNT/CAD/01 ({report.reportNo}, Issue 1, Page 02 Event #{currentEvent?.issueNo || "1.1"}) recorded on {currentEvent?.date || report.weekStartDate}.
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* Footer buttons */}
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg font-semibold hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting || events.length === 0}
+              className="px-5 py-2 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white rounded-lg font-bold shadow disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {isSubmitting ? (
+                "Submitting Notice..."
+              ) : (
+                <>
+                  <Gavel className="w-4 h-4" />
+                  File Notice of Claim (Cl. 20.1)
+                </>
+              )}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

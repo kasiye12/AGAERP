@@ -39,6 +39,16 @@ export default async function ContractClaimsPage() {
         costs: {
           orderBy: { createdAt: "asc" },
         },
+        cadWeeklyReports: {
+          select: {
+            id: true,
+            reportNo: true,
+            weekStartDate: true,
+            weekEndDate: true,
+            weekNo: true,
+            status: true,
+          },
+        },
       },
       orderBy: { noticeDate: "desc" },
     }),
