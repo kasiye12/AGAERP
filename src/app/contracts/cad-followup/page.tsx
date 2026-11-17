@@ -40,8 +40,6 @@ export default async function CadFollowUpPage() {
         code: true,
         name: true,
         location: true,
-        client: true,
-        consultant: true,
       },
       orderBy: { name: "asc" },
     }),
@@ -67,14 +65,17 @@ export default async function CadFollowUpPage() {
     }),
   ]);
 
-  const projects: ProjectOption[] = projectsRaw.map((p) => ({
-    id: p.id,
-    name: p.name,
-    code: p.code,
-    location: p.location,
-    clientName: p.client,
-    consultantName: p.consultant,
-  }));
+  const projects: ProjectOption[] = projectsRaw.map((p) => {
+    const matchedContract = contractsRaw.find((c) => c.projectId === p.id);
+    return {
+      id: p.id,
+      name: p.name,
+      code: p.code,
+      location: p.location,
+      clientName: matchedContract?.clientName || null,
+      consultantName: matchedContract?.consultantName || null,
+    };
+  });
 
   const contracts: ContractOption[] = contractsRaw
     .filter((c) => c.projectId !== null)
