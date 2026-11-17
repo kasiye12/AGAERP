@@ -358,6 +358,7 @@ model Project {
   performanceCertificates     PerformanceCertificate[]
   finalPaymentCertificates    FinalPaymentCertificate[]
   disputeAdjudications        DisputeAdjudication[]
+  cadWeeklyReports            CadWeeklyReport[]
   perDiemClaims               PerDiemClaim[]
   siteInstructions            SiteInstruction[]
   subcontractAgreements       SubcontractAgreement[]
@@ -568,6 +569,7 @@ model Contract {
   performanceCertificates PerformanceCertificate[]
   finalPaymentCertificates FinalPaymentCertificate[]
   disputeAdjudications  DisputeAdjudication[]
+  cadWeeklyReports      CadWeeklyReport[]
   siteInstructions      SiteInstruction[]
   subcontractAgreements SubcontractAgreement[]
 }
@@ -4771,6 +4773,7 @@ model ContractClaim {
 
   costs                       ContractClaimCostItem[]
   disputeAdjudications        DisputeAdjudication[]
+  cadWeeklyReports            CadWeeklyReport[]
 
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -6142,6 +6145,70 @@ model CheckPrintLog {
   @@index([printedAt])
   @@index([status])
 }
+
+// ==========================================
+// MODULE: WEEKLY CONTRACTUAL FOLLOW-UP (OF/TNT/CAD/01)
+// ==========================================
+model CadWeeklyReport {
+  id                    String        @id @default(uuid())
+  reportNo              String        @unique // e.g. "OF/TNT/CAD/01-2026-W46-001"
+  formCode              String        @default("OF/TNT/CAD/01")
+  docRef                String        @default("OF/TNT/CAD/01")
+  issueNo               String        @default("1")
+  pageTotal             Int           @default(3)
+
+  projectId             String
+  project               Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  contractId            String?
+  contract              Contract?     @relation(fields: [contractId], references: [id], onDelete: SetNull)
+
+  // Header & Project Information
+  projectName           String
+  projectLocation       String
+  clientName            String
+  consultantName        String
+  contractorName        String        @default("TNT Construction & Trading")
+
+  weekStartDate         DateTime
+  weekEndDate           DateTime
+  weekNo                Int?
+
+  // Page 1: Causes of Claim - Follow up Form (Yes/No flags per day)
+  causesMatrix          Json
+
+  // Page 2: Detailed Information of the Claim Event
+  claimEvents           Json
+  claimEventsRemark     String?       @db.Text
+
+  // Page 3: Site Correspondence - Follow up Form (Yes/No flags per day)
+  correspondenceMatrix  Json
+  correspondenceRemark  String?       @db.Text
+
+  // Review & Approval Workflow
+  status                String        @default("DRAFT") // DRAFT, SUBMITTED, CHECKED, APPROVED
+  preparedBy            String
+  preparedDate          DateTime?     @default(now())
+
+  checkedBy             String?
+  checkedDate           DateTime?
+
+  approvedBy            String?
+  approvedDate          DateTime?
+
+  // Contemporary Records link to formal Claim (Cl. 20.1)
+  claimId               String?
+  claim                 ContractClaim? @relation(fields: [claimId], references: [id], onDelete: SetNull)
+
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@index([projectId])
+  @@index([contractId])
+  @@index([status])
+  @@index([weekStartDate])
+}
+
 
 
 

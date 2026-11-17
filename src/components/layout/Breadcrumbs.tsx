@@ -63,6 +63,7 @@ const ROUTE_DIRECTORY: Record<
   "contracts/subcontracts": { label: "Subcontract Agreements (SUB-01)", amharic: "የንዑስ ተቋራጮች ውል", parentHref: "/contracts", parentLabel: "Contracts" },
   "contracts/guarantees": { label: "Bank Guarantees & Bonds (BG-01)", amharic: "የባንክ ዋስትናዎች", parentHref: "/contracts", parentLabel: "Contracts" },
   "contracts/claims": { label: "Contractor Claims & EOT (Cl. 20.1)", amharic: "የተጨማሪ ጊዜና ክፍያ ጥያቄዎች", parentHref: "/contracts", parentLabel: "Contracts" },
+  "contracts/cad-followup": { label: "Weekly Contractual Follow-up (OF/TNT/CAD/01)", amharic: "ሳምንታዊ የኮንትራት ክትትል (OF/TNT/CAD/01)", parentHref: "/contracts", parentLabel: "Contracts" },
   "contracts/disputes": { label: "Disputes & DAB (Cl. 20.4)", amharic: "የሙግትና ዳኝነት ቦርድ (DAB-01)", parentHref: "/contracts", parentLabel: "Contracts" },
   "contracts/certificates": { label: "Interim Payment Certificates (IPC)", amharic: "ጊዜያዊ ክፍያ ማረጋገጫ (OF-060)", parentHref: "/contracts", parentLabel: "Contracts" },
   "contracts/retention": { label: "Subcontractor Retention (FIDIC)", amharic: "የንዑስ ተቋራጮች ዋስትና", parentHref: "/contracts", parentLabel: "Contracts" },

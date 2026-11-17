@@ -24,6 +24,7 @@ import {
   TrendingUp,
   Plus,
   Edit,
+  ClipboardList,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -234,6 +235,14 @@ export function ClaimsClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/contracts/cad-followup"
+            className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-xl text-xs font-semibold transition-colors shadow-xs"
+          >
+            <ClipboardList className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Weekly Follow-up (OF/TNT/CAD/01)</span>
+          </Link>
+
           <button
             onClick={handleExportCSV}
             className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors shadow-xs"

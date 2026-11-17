@@ -33,6 +33,7 @@ import {
   HelpCircle,
   FileSpreadsheet,
   Landmark,
+  ClipboardList,
 } from "lucide-react";
 import {
   NewContractModal,
@@ -339,6 +340,14 @@ export function ContractsClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+          <Link
+            href="/contracts/cad-followup"
+            className="inline-flex items-center justify-center rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 transition-colors shadow-2xs"
+          >
+            <ClipboardList className="w-3.5 h-3.5 mr-1.5 text-emerald-600 dark:text-emerald-400" />
+            Weekly Follow-up (OF/TNT/CAD/01)
+          </Link>
+
           <Link
             href="/contracts/bids"
             className="inline-flex items-center justify-center rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-bold text-amber-800 dark:text-amber-200 hover:bg-amber-100 transition-colors shadow-2xs"

@@ -118,6 +118,7 @@ const navigationGroups: NavGroupDef[] = [
       { name: 'Subcontract Agreements', href: '/contracts/subcontracts', icon: FileCheck2, badge: 'SUB-01', amharic: 'የንዑስ ተቋራጮች ውል' },
       { name: 'Bank Guarantees & Bonds', href: '/contracts/guarantees', icon: Landmark, badge: 'BG-01', amharic: 'የባንክ ዋስትናዎች' },
       { name: 'Contractor Claims & EOT', href: '/contracts/claims', icon: Gavel, badge: 'Cl. 20.1', amharic: 'የተጨማሪ ጊዜና ክፍያ ጥያቄ' },
+      { name: 'Weekly Contractual Follow-up', href: '/contracts/cad-followup', icon: Calendar, badge: 'CAD-01', amharic: 'ሳምንታዊ የኮንትራት ክትትል' },
       { name: 'Disputes & DAB Adjudication', href: '/contracts/disputes', icon: Scale, badge: 'DAB-01', amharic: 'የሙግትና ዳኝነት ቦርድ' },
       { name: 'Interim Certificates (IPC)', href: '/contracts/certificates', icon: Award, badge: 'OF-060', amharic: 'ጊዜያዊ ክፍያ ማረጋገጫ' },
       { name: 'Advance Recovery & APG', href: '/contracts/advance', icon: DollarSign, badge: '14.2', amharic: 'የቅድሚያ ክፍያ ማካካሻ' },
