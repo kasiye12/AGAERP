@@ -25,6 +25,8 @@ import {
   Sparkles,
   Mail,
   Gavel,
+  Download,
+  BarChart3,
 } from "lucide-react";
 import {
   CadReportEditorModal,
@@ -34,6 +36,8 @@ import {
   EscalateToClaimModal,
   ProjectOption,
   ContractOption,
+  CAUSE_GROUPS,
+  CORRESPONDENCE_GROUPS,
 } from "./CadFollowUpModals";
 
 export function CadFollowUpClientView({
@@ -48,6 +52,7 @@ export function CadFollowUpClientView({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const [activeViewTab, setActiveViewTab] = useState<"reports" | "heatmap">("reports");
 
   // Modal States
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -109,6 +114,103 @@ export function CadFollowUpClientView({
 
     return { totalReports, totalEventsLogged, totalFlaggedCauses, approvedCount };
   }, [reports]);
+
+  // Aggregate stats per cause across all reports
+  const causeAggregates = useMemo(() => {
+    const map: Record<string, { days: number; projects: Set<string>; eventsCount: number }> = {};
+    CAUSE_GROUPS.forEach((g) => {
+      g.items.forEach((it) => {
+        map[it.code] = { days: 0, projects: new Set<string>(), eventsCount: 0 };
+      });
+    });
+
+    reports.forEach((r) => {
+      if (r.causesMatrix && typeof r.causesMatrix === "object") {
+        Object.entries(r.causesMatrix).forEach(([code, dayMap]: [string, any]) => {
+          if (map[code] && dayMap && typeof dayMap === "object") {
+            let flaggedInThisReport = false;
+            Object.values(dayMap).forEach((val) => {
+              if (val === true) {
+                map[code].days++;
+                flaggedInThisReport = true;
+              }
+            });
+            if (flaggedInThisReport && r.projectName) {
+              map[code].projects.add(r.projectName);
+            }
+          }
+        });
+      }
+
+      if (Array.isArray(r.claimEvents)) {
+        r.claimEvents.forEach((evt: any) => {
+          if (evt.issueNo && map[evt.issueNo]) {
+            map[evt.issueNo].eventsCount++;
+          }
+        });
+      }
+    });
+
+    return map;
+  }, [reports]);
+
+  // CSV Schedule Export
+  const handleExportCSV = () => {
+    const headers = [
+      "Report No",
+      "Document Ref",
+      "Issue No",
+      "Week No",
+      "Week Start Date",
+      "Week End Date",
+      "Project Code/Name",
+      "Location",
+      "Client",
+      "Consultant",
+      "Contractor",
+      "Events Count",
+      "Status",
+      "Prepared By",
+      "Checked By",
+      "Approved By",
+      "Linked Claim ID",
+    ];
+
+    const rows = filteredReports.map((r) => [
+      `"${r.reportNo}"`,
+      `"${r.docRef || "OF/TNT/CAD/01"}"`,
+      `"${r.issueNo || "1"}"`,
+      r.weekNo || "",
+      new Date(r.weekStartDate).toISOString().split("T")[0],
+      new Date(r.weekEndDate).toISOString().split("T")[0],
+      `"${(r.projectName || "").replace(/"/g, '""')}"`,
+      `"${(r.projectLocation || "").replace(/"/g, '""')}"`,
+      `"${(r.clientName || "").replace(/"/g, '""')}"`,
+      `"${(r.consultantName || "").replace(/"/g, '""')}"`,
+      `"${(r.contractorName || "").replace(/"/g, '""')}"`,
+      Array.isArray(r.claimEvents) ? r.claimEvents.length : 0,
+      r.status,
+      `"${(r.preparedBy || "").replace(/"/g, '""')}"`,
+      `"${(r.checkedBy || "").replace(/"/g, '""')}"`,
+      `"${(r.approvedBy || "").replace(/"/g, '""')}"`,
+      `"${r.claimId || ""}"`,
+    ]);
+
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute(
+      "download",
+      `TNT_Weekly_CAD_FollowUp_Register_${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   const handleOpenNew = () => {
     setEditingReport(null);
@@ -229,7 +331,16 @@ export function CadFollowUpClientView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleExportCSV}
+            className="px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors shadow-xs"
+            title="Export CSV Register"
+          >
+            <Download className="w-4 h-4 text-slate-500" />
+            <span>Export CSV</span>
+          </button>
+
           <Link
             href="/contracts/claims"
             className="px-3.5 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors shadow-sm"
@@ -318,232 +429,383 @@ export function CadFollowUpClientView({
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search report №, project, client, location..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-          />
-        </div>
+      {/* View Switcher Tabs */}
+      <div className="flex border-b border-slate-200 gap-2 text-xs font-semibold">
+        <button
+          type="button"
+          onClick={() => setActiveViewTab("reports")}
+          className={`pb-2.5 px-4 border-b-2 flex items-center gap-1.5 transition-colors ${
+            activeViewTab === "reports"
+              ? "border-emerald-600 text-emerald-800 font-bold"
+              : "border-transparent text-slate-500 hover:text-slate-900"
+          }`}
+        >
+          <ClipboardList className="w-4 h-4" />
+          <span>Weekly Follow-up Dossiers (OF/TNT/CAD/01)</span>
+          <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded-full text-[10px]">
+            {filteredReports.length}
+          </span>
+        </button>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-          <div className="flex items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="rounded-xl border border-slate-200 py-1.5 px-3 text-xs bg-white text-slate-700 font-medium"
-            >
-              <option value="ALL">All Project Sites</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  [{p.code}] {p.name}
-                </option>
-              ))}
-            </select>
+        <button
+          type="button"
+          onClick={() => setActiveViewTab("heatmap")}
+          className={`pb-2.5 px-4 border-b-2 flex items-center gap-1.5 transition-colors ${
+            activeViewTab === "heatmap"
+              ? "border-emerald-600 text-emerald-800 font-bold"
+              : "border-transparent text-slate-500 hover:text-slate-900"
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>Claim Causes Risk Heatmap & Trend Summary</span>
+        </button>
+      </div>
+
+      {activeViewTab === "reports" ? (
+        <>
+          {/* Filter and Search Bar */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+            <div className="relative w-full md:w-80">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search report №, project, client, location..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+              <div className="flex items-center gap-1.5">
+                <Filter className="w-3.5 h-3.5 text-slate-400" />
+                <select
+                  value={selectedProjectId}
+                  onChange={(e) => setSelectedProjectId(e.target.value)}
+                  className="rounded-xl border border-slate-200 py-1.5 px-3 text-xs bg-white text-slate-700 font-medium"
+                >
+                  <option value="ALL">All Project Sites</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      [{p.code}] {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="rounded-xl border border-slate-200 py-1.5 px-3 text-xs bg-white text-slate-700 font-medium"
+              >
+                <option value="ALL">All Workflow Statuses</option>
+                <option value="DRAFT">Draft</option>
+                <option value="SUBMITTED">Submitted</option>
+                <option value="CHECKED">Checked</option>
+                <option value="APPROVED">Approved</option>
+              </select>
+            </div>
           </div>
 
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="rounded-xl border border-slate-200 py-1.5 px-3 text-xs bg-white text-slate-700 font-medium"
-          >
-            <option value="ALL">All Workflow Statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="SUBMITTED">Submitted</option>
-            <option value="CHECKED">Checked</option>
-            <option value="APPROVED">Approved</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Reports Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[10px]">
-              <tr>
-                <th className="py-3 px-4">Document / Report №</th>
-                <th className="py-3 px-4">Week Period</th>
-                <th className="py-3 px-4">Project & Location</th>
-                <th className="py-3 px-4">Causes of Claim (P1)</th>
-                <th className="py-3 px-4 text-center">Events Logged (P2)</th>
-                <th className="py-3 px-4">Status & Signatures</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {filteredReports.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <ClipboardList className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    <p className="font-bold text-slate-600">No weekly follow-up reports found</p>
-                    <p className="text-[11px] mt-0.5">
-                      Create your first weekly report using the button above.
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                filteredReports.map((report) => {
-                  const eventCount = Array.isArray(report.claimEvents) ? report.claimEvents.length : 0;
-                  const startStr = new Date(report.weekStartDate).toLocaleDateString("en-GB", {
-                    day: "2-digit",
-                    month: "short",
-                  });
-                  const endStr = new Date(report.weekEndDate).toLocaleDateString("en-GB", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  });
-
-                  return (
-                    <tr key={report.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4 font-medium">
-                        <div className="font-mono font-bold text-slate-900 flex items-center gap-1.5">
-                          <span>{report.reportNo}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5">
-                          {report.docRef || "OF/TNT/CAD/01"} • Issue {report.issueNo || "1"}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-800 flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{startStr} – {endStr}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5">
-                          {report.weekNo ? `Week ${report.weekNo}` : "Standard Week"}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{report.projectName}</div>
-                        <div className="text-[10px] text-slate-500 truncate max-w-xs">
-                          {report.projectLocation}
-                        </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          Client: {report.clientName}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        {getCausesSummary(report.causesMatrix)}
-                      </td>
-
-                      <td className="py-3.5 px-4 text-center">
-                        {eventCount > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                            {eventCount} {eventCount === 1 ? "Event" : "Events"}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-[11px]">None</span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <div>{getStatusBadge(report.status)}</div>
-                        <div className="text-[10px] text-slate-500 mt-1">
-                          Prep: {report.preparedBy}
-                          {report.checkedBy && ` • Chk: ${report.checkedBy}`}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => handleOpenPrint(report)}
-                            title="Print Official 3-Page Dossier (OF/TNT/CAD/01)"
-                            className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
-                          >
-                            <Printer className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleOpenEdit(report)}
-                            title="Edit Report"
-                            className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:text-sky-700 hover:bg-sky-50 transition-colors"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-
-                          {Array.isArray(report.claimEvents) && report.claimEvents.length > 0 && (
-                            report.claimId ? (
-                              <Link
-                                href="/contracts/claims"
-                                title="Linked to Formal FIDIC Claim Notice (Cl. 20.1)"
-                                className="p-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors"
-                              >
-                                <Gavel className="w-4 h-4" />
-                              </Link>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  setEscalatingReport(report);
-                                  setIsEscalateOpen(true);
-                                }}
-                                title="Escalate Event to Formal Notice of Claim (FIDIC Cl. 20.1)"
-                                className="p-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 hover:border-amber-300 transition-colors"
-                              >
-                                <Gavel className="w-4 h-4" />
-                              </button>
-                            )
-                          )}
-
-                          {report.status === "DRAFT" && (
-                            <button
-                              onClick={() => handleOpenSign(report, "SUBMITTED")}
-                              title="Submit for Checking"
-                              className="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg text-[10px] font-bold transition-colors"
-                            >
-                              Submit
-                            </button>
-                          )}
-
-                          {report.status === "SUBMITTED" && (
-                            <button
-                              onClick={() => handleOpenSign(report, "CHECKED")}
-                              title="Check & Endorse"
-                              className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-bold transition-colors"
-                            >
-                              Check
-                            </button>
-                          )}
-
-                          {report.status === "CHECKED" && (
-                            <button
-                              onClick={() => handleOpenSign(report, "APPROVED")}
-                              title="Final Department Approval"
-                              className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-bold transition-colors"
-                            >
-                              Approve
-                            </button>
-                          )}
-
-                          {report.status !== "APPROVED" && (
-                            <button
-                              onClick={() => handleOpenDelete(report)}
-                              title="Delete Report"
-                              className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
+          {/* Reports Table */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[10px]">
+                  <tr>
+                    <th className="py-3 px-4">Document / Report №</th>
+                    <th className="py-3 px-4">Week Period</th>
+                    <th className="py-3 px-4">Project & Location</th>
+                    <th className="py-3 px-4">Causes of Claim (P1)</th>
+                    <th className="py-3 px-4 text-center">Events Logged (P2)</th>
+                    <th className="py-3 px-4">Status & Signatures</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredReports.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-slate-400">
+                        <ClipboardList className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                        <p className="font-bold text-slate-600">No weekly follow-up reports found</p>
+                        <p className="text-[11px] mt-0.5">
+                          Create your first weekly report using the button above.
+                        </p>
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                  ) : (
+                    filteredReports.map((report) => {
+                      const eventCount = Array.isArray(report.claimEvents) ? report.claimEvents.length : 0;
+                      const startStr = new Date(report.weekStartDate).toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "short",
+                      });
+                      const endStr = new Date(report.weekEndDate).toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      });
+
+                      return (
+                        <tr key={report.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3.5 px-4 font-medium">
+                            <div className="font-mono font-bold text-slate-900 flex items-center gap-1.5">
+                              <span>{report.reportNo}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                              {report.docRef || "OF/TNT/CAD/01"} • Issue {report.issueNo || "1"}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="font-semibold text-slate-800 flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{startStr} – {endStr}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                              {report.weekNo ? `Week ${report.weekNo}` : "Standard Week"}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-slate-900">{report.projectName}</div>
+                            <div className="text-[10px] text-slate-500 truncate max-w-xs">
+                              {report.projectLocation}
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-0.5">
+                              Client: {report.clientName}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            {getCausesSummary(report.causesMatrix)}
+                          </td>
+
+                          <td className="py-3.5 px-4 text-center">
+                            {eventCount > 0 ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                {eventCount} {eventCount === 1 ? "Event" : "Events"}
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 text-[11px]">None</span>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div>{getStatusBadge(report.status)}</div>
+                            <div className="text-[10px] text-slate-500 mt-1">
+                              Prep: {report.preparedBy}
+                              {report.checkedBy && ` • Chk: ${report.checkedBy}`}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => handleOpenPrint(report)}
+                                title="Print Official 3-Page Dossier (OF/TNT/CAD/01)"
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
+                              >
+                                <Printer className="w-4 h-4" />
+                              </button>
+
+                              <button
+                                onClick={() => handleOpenEdit(report)}
+                                title="Edit Report"
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:text-sky-700 hover:bg-sky-50 transition-colors"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+
+                              {Array.isArray(report.claimEvents) && report.claimEvents.length > 0 && (
+                                report.claimId ? (
+                                  <Link
+                                    href="/contracts/claims"
+                                    title="Linked to Formal FIDIC Claim Notice (Cl. 20.1)"
+                                    className="p-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors"
+                                  >
+                                    <Gavel className="w-4 h-4" />
+                                  </Link>
+                                ) : (
+                                  <button
+                                    onClick={() => {
+                                      setEscalatingReport(report);
+                                      setIsEscalateOpen(true);
+                                    }}
+                                    title="Escalate Event to Formal Notice of Claim (FIDIC Cl. 20.1)"
+                                    className="p-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 hover:border-amber-300 transition-colors"
+                                  >
+                                    <Gavel className="w-4 h-4" />
+                                  </button>
+                                )
+                              )}
+
+                              {report.status === "DRAFT" && (
+                                <button
+                                  onClick={() => handleOpenSign(report, "SUBMITTED")}
+                                  title="Submit for Checking"
+                                  className="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg text-[10px] font-bold transition-colors"
+                                >
+                                  Submit
+                                </button>
+                              )}
+
+                              {report.status === "SUBMITTED" && (
+                                <button
+                                  onClick={() => handleOpenSign(report, "CHECKED")}
+                                  title="Check & Endorse"
+                                  className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-bold transition-colors"
+                                >
+                                  Check
+                                </button>
+                              )}
+
+                              {report.status === "CHECKED" && (
+                                <button
+                                  onClick={() => handleOpenSign(report, "APPROVED")}
+                                  title="Final Department Approval"
+                                  className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-bold transition-colors"
+                                >
+                                  Approve
+                                </button>
+                              )}
+
+                              {report.status !== "APPROVED" && (
+                                <button
+                                  onClick={() => handleOpenDelete(report)}
+                                  title="Delete Report"
+                                  className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      ) : (
+        /* HEATMAP / EXECUTIVE MONTHLY SUMMARY VIEW */
+        <div className="space-y-6">
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Departmental Claim Causes Trend Matrix
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Aggregated contemporary cause occurrences tracked across all project sites from Form OF/TNT/CAD/01.
+                </p>
+              </div>
+              <span className="px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-xs font-bold text-emerald-800">
+                Active Projects Tracked: {projects.length}
+              </span>
+            </div>
+
+            <div className="border border-slate-200 rounded-xl overflow-hidden">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[10px]">
+                  <tr>
+                    <th className="py-3 px-4">Claim Cause Category & Code</th>
+                    <th className="py-3 px-4 text-center">Total Incident Days</th>
+                    <th className="py-3 px-4">Projects Affected</th>
+                    <th className="py-3 px-4 text-center">Events Logged (P2)</th>
+                    <th className="py-3 px-4 text-center">Risk Assessment</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {CAUSE_GROUPS.map((grp) => (
+                    <React.Fragment key={grp.category}>
+                      <tr className="bg-slate-100/80 font-bold text-slate-900">
+                        <td colSpan={5} className="py-2 px-4">
+                          {grp.category} • <span className="font-normal text-slate-600">{grp.categoryAm}</span>
+                        </td>
+                      </tr>
+                      {grp.items.map((item) => {
+                        const agg = causeAggregates[item.code] || { days: 0, projects: new Set(), eventsCount: 0 };
+                        const projectList = Array.from(agg.projects);
+                        const isHigh = agg.days >= 5;
+                        const isMed = agg.days >= 1 && agg.days < 5;
+
+                        return (
+                          <tr key={item.code} className="hover:bg-slate-50/80">
+                            <td className="py-3 px-4">
+                              <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                                <span className="font-mono text-emerald-700">{item.code}</span>
+                                <span>{item.label}</span>
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-0.5">{item.labelAm}</div>
+                            </td>
+
+                            <td className="py-3 px-4 text-center font-bold font-mono text-sm">
+                              {agg.days > 0 ? (
+                                <span className={isHigh ? "text-rose-600" : "text-amber-600"}>
+                                  {agg.days} {agg.days === 1 ? "day" : "days"}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 font-normal">0</span>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-4">
+                              {projectList.length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {projectList.map((pName) => (
+                                    <span
+                                      key={pName}
+                                      className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px]"
+                                    >
+                                      {pName}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-slate-400 italic text-[11px]">No active impact</span>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-4 text-center">
+                              {agg.eventsCount > 0 ? (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">
+                                  {agg.eventsCount}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">0</span>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-4 text-center">
+                              {isHigh ? (
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                  High Risk (FIDIC Notice Needed)
+                                </span>
+                              ) : isMed ? (
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                  Moderate (Monitor Closely)
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  Normal
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Editor Modal */}
       {isEditorOpen && (
