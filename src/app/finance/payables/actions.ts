@@ -804,6 +804,21 @@ export async function disbursePaymentVoucher(formData: FormData) {
       },
     });
 
+    // Mark any linked Employee Loan as ACTIVE / DISBURSED
+    const loanMatch = voucher.description?.match(/LN-[A-Z0-9-]+/i) || voucher.voucherNo?.match(/LN-[A-Z0-9-]+/i);
+    if (loanMatch) {
+      await prisma.employeeLoan.updateMany({
+        where: { loanNo: loanMatch[0] },
+        data: {
+          status: "ACTIVE",
+          disbursedBy,
+          disbursedAt,
+          disbursementMode: paymentMethod,
+          disbursementRef: resolvedRef || voucher.checkOrReferenceNo,
+        },
+      });
+    }
+
     safeRevalidate("/finance/payables");
     safeRevalidate("/finance/checks");
     safeRevalidate("/finance/non-inventory");
@@ -813,6 +828,7 @@ export async function disbursePaymentVoucher(formData: FormData) {
     safeRevalidate("/approvals");
     safeRevalidate("/equipment/rentals");
     safeRevalidate("/contracts/certificates");
+    safeRevalidate("/hr/loans");
 
     return {
       success: true,
