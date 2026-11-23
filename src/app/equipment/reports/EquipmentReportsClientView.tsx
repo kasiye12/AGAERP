@@ -48,6 +48,7 @@ import {
   logEquipmentBreakdown,
   updatePMSchedule,
 } from "./actions";
+import { registerEquipment } from "@/app/equipment/actions";
 
 interface Props {
   initialData: {
@@ -2584,6 +2585,365 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
                 <button type="button" onClick={() => setActiveModal(null)} className="px-3 py-1.5 text-xs text-slate-600">Cancel</button>
                 <button type="submit" disabled={isPending} className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-rose-600 hover:bg-rose-700">
                   {isPending ? "Saving..." : "Log Breakdown"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Quick Register Equipment (Full Technical Data) */}
+      {activeModal === "ADD_EQUIPMENT_QUICK" && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Truck className="w-5 h-5 text-blue-600" />
+                Register Equipment Asset (Full Technical Specification)
+              </h3>
+              <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {modalError && (
+              <div className="mt-3 p-3 bg-rose-50 text-rose-700 text-xs rounded-lg flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
+            <form onSubmit={(e) => handleFormAction(registerEquipment, e)} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Equipment Code *</label>
+                  <input type="text" name="equipmentCode" required placeholder="e.g. EQ-EXC-005" className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Category *</label>
+                  <select name="category" required defaultValue="Heavy Earthmoving" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                    <option value="Heavy Earthmoving">Heavy Earthmoving (Excavator, Dozer)</option>
+                    <option value="Compaction & Roadwork">Compaction & Roadwork (Roller, Grader)</option>
+                    <option value="Lifting & Cranes">Lifting & Cranes (Crane, Hoist)</option>
+                    <option value="Haulage & Transport">Haulage & Transport (Tipper, Lowbed)</option>
+                    <option value="Concrete & Batching">Concrete & Batching (Mixer, Pump)</option>
+                    <option value="Light & Auxiliary">Light & Auxiliary (Generator, Compressor)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Machine Name & Model Title *</label>
+                <input type="text" name="name" required placeholder="e.g. Caterpillar 336D Hydraulic Excavator" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-medium" />
+              </div>
+              <div className="grid grid-cols-3 gap-2.5 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Brand / Make</label>
+                  <input type="text" name="brand" placeholder="Caterpillar" className="w-full px-2 py-1.5 text-xs border rounded bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Model</label>
+                  <input type="text" name="model" placeholder="336D2L" className="w-full px-2 py-1.5 text-xs border rounded bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Serial No. (S/No)</label>
+                  <input type="text" name="serialNumber" placeholder="CAT0336D..." className="w-full px-2 py-1.5 text-xs font-mono border rounded bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Engine Number</label>
+                  <input type="text" name="engineNumber" placeholder="ENG-9102" className="w-full px-2 py-1.5 text-xs font-mono border rounded bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Chassis Number</label>
+                  <input type="text" name="chassisNumber" placeholder="CHS-8491" className="w-full px-2 py-1.5 text-xs font-mono border rounded bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Manufacturing Year</label>
+                  <input type="number" name="manufacturingYear" placeholder="2022" className="w-full px-2 py-1.5 text-xs border rounded bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Plate Number</label>
+                  <input type="text" name="plateNumber" placeholder="3-84192 ET" className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Ownership</label>
+                  <select name="ownership" defaultValue="OWNED" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                    <option value="OWNED">TNT Owned Asset</option>
+                    <option value="RENTED">Hired-In Lease</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Fuel Type</label>
+                  <select name="fuelType" defaultValue="DIESEL" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                    <option value="DIESEL">Diesel (Gas Oil)</option>
+                    <option value="BENZENE">Benzene / Gasoline</option>
+                    <option value="ELECTRIC">Electric</option>
+                  </select>
+                </div>
+              </div>
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end space-x-2">
+                <button type="button" onClick={() => setActiveModal(null)} className="px-3 py-1.5 text-xs text-slate-600">Cancel</button>
+                <button type="submit" disabled={isPending} className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700">
+                  {isPending ? "Registering..." : "Save Equipment"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Update / Close Work Order */}
+      {activeModal === "UPDATE_WORK_ORDER" && selectedRecordForEdit && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Wrench className="w-5 h-5 text-blue-600" />
+                Update / Close Work Order: {selectedRecordForEdit.jobNumber}
+              </h3>
+              <button onClick={() => { setActiveModal(null); setSelectedRecordForEdit(null); }} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={(e) => handleFormAction((fd) => updateMaintenanceWorkOrder(selectedRecordForEdit.id, fd), e)} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                  <select name="status" defaultValue={selectedRecordForEdit.status || "CLOSED"} className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                    <option value="OPEN">Open (Pending)</option>
+                    <option value="IN_PROGRESS">In Progress (Under Repair)</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="CLOSED">Closed & Verified</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Lead Mechanic</label>
+                  <input type="text" name="mechanicName" defaultValue={selectedRecordForEdit.mechanicName || ""} className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Labor Cost (ETB)</label>
+                  <input type="number" step="0.01" name="laborCost" defaultValue={selectedRecordForEdit.laborCost || 0} className="w-full px-3 py-2 text-xs font-mono border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Parts Cost (ETB)</label>
+                  <input type="number" step="0.01" name="partsCost" defaultValue={selectedRecordForEdit.partsCost || 0} className="w-full px-3 py-2 text-xs font-mono border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Outsource (ETB)</label>
+                  <input type="number" step="0.01" name="outsourcedCost" defaultValue={selectedRecordForEdit.outsourcedCost || 0} className="w-full px-3 py-2 text-xs font-mono border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Payment Settlement Status</label>
+                <select name="paymentStatus" defaultValue={selectedRecordForEdit.paymentStatus || "APPROVED"} className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                  <option value="PENDING">Pending Store / Finance Verification</option>
+                  <option value="APPROVED">Approved & Disbursed</option>
+                  <option value="PAID">Paid / Fully Settled</option>
+                </select>
+              </div>
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end space-x-2">
+                <button type="button" onClick={() => { setActiveModal(null); setSelectedRecordForEdit(null); }} className="px-3 py-1.5 text-xs text-slate-600">Cancel</button>
+                <button type="submit" disabled={isPending} className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700">
+                  {isPending ? "Updating..." : "Save Work Order"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Update PM Schedule */}
+      {activeModal === "UPDATE_PM_MODAL" && selectedRecordForEdit && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Clock className="w-5 h-5 text-blue-600" />
+                Log PM Service Execution: {selectedRecordForEdit.plateOrSerialNo}
+              </h3>
+              <button onClick={() => { setActiveModal(null); setSelectedRecordForEdit(null); }} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={(e) => handleFormAction((fd) => updatePMSchedule(selectedRecordForEdit.id, fd), e)} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Completed Service Type</label>
+                  <select name="lastServiceType" defaultValue="A" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-bold">
+                    <option value="A">Service A (250 Hours Interval)</option>
+                    <option value="B">Service B (500 Hours Interval)</option>
+                    <option value="C">Service C (1,000 Hours Interval)</option>
+                    <option value="D">Service D (2,000 Hours Major)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Service Meter Unit (SMU)</label>
+                  <input type="number" step="0.1" name="currentReading" required defaultValue={selectedRecordForEdit.currentReading || 0} className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Next Service Target (SMU)</label>
+                  <input type="number" step="0.1" name="nextServiceReading" required defaultValue={Number(selectedRecordForEdit.currentReading || 0) + 250} className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Schedule Status</label>
+                  <select name="serviceStatus" defaultValue="ON_SCHEDULE" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                    <option value="ON_SCHEDULE">On Schedule (Normal)</option>
+                    <option value="DUE_SOON">Due Soon (Warning)</option>
+                    <option value="UNDER_SERVICE">Currently Under Service</option>
+                  </select>
+                </div>
+              </div>
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end space-x-2">
+                <button type="button" onClick={() => { setActiveModal(null); setSelectedRecordForEdit(null); }} className="px-3 py-1.5 text-xs text-slate-600">Cancel</button>
+                <button type="submit" disabled={isPending} className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700">
+                  {isPending ? "Updating..." : "Update PM Schedule"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Update Accident & Insurance Claim */}
+      {activeModal === "UPDATE_ACCIDENT_MODAL" && selectedRecordForEdit && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-rose-600" />
+                Update Accident & Insurance Claim: {selectedRecordForEdit.accidentNo}
+              </h3>
+              <button onClick={() => { setActiveModal(null); setSelectedRecordForEdit(null); }} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={(e) => handleFormAction((fd) => updateEquipmentAccident(selectedRecordForEdit.id, fd), e)} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Insurance Claim Status</label>
+                  <select name="insuranceStatus" defaultValue={selectedRecordForEdit.insuranceStatus || "SURVEYED"} className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                    <option value="UNDER_INVESTIGATION">Under Investigation</option>
+                    <option value="CLAIM_FILED">Claim Formally Filed</option>
+                    <option value="SURVEYED">Surveyed by Adjuster</option>
+                    <option value="APPROVED">Claim Approved by Insurer</option>
+                    <option value="REIMBURSED">Settlement Reimbursed</option>
+                    <option value="REJECTED">Claim Rejected</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Incident Workflow Status</label>
+                  <select name="status" defaultValue={selectedRecordForEdit.status || "REPAIRING"} className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                    <option value="REPORTED">Reported</option>
+                    <option value="REPAIRING">Under Repair in Garage</option>
+                    <option value="RESOLVED">Resolved & Back to Fleet</option>
+                    <option value="CLOSED">Closed File</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Actual Repair Cost (ETB)</label>
+                  <input type="number" step="0.01" name="actualRepairCost" defaultValue={selectedRecordForEdit.actualRepairCost || 0} className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Insurance Settlement (ETB)</label>
+                  <input type="number" step="0.01" name="insuranceSettlement" defaultValue={selectedRecordForEdit.insuranceSettlement || 0} className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Surveyor & Settlement Remarks</label>
+                <textarea name="remarks" rows={2} defaultValue={selectedRecordForEdit.remarks || ""} placeholder="Notes from insurance adjuster inspection..." className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800" />
+              </div>
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end space-x-2">
+                <button type="button" onClick={() => { setActiveModal(null); setSelectedRecordForEdit(null); }} className="px-3 py-1.5 text-xs text-slate-600">Cancel</button>
+                <button type="submit" disabled={isPending} className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700">
+                  {isPending ? "Saving..." : "Update Accident File"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Add Auxiliary Rental Equipment */}
+      {activeModal === "ADD_AUXILIARY" && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Cpu className="w-5 h-5 text-blue-600" />
+                Register Rented Auxiliary Equipment
+              </h3>
+              <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={(e) => handleFormAction(logAuxiliaryRental, e)} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Equipment Name *</label>
+                  <input type="text" name="equipmentName" required placeholder="e.g. Atlas Copco 500 CFM Compressor" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-medium" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Type *</label>
+                  <select name="equipmentType" defaultValue="COMPRESSOR" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800 font-semibold">
+                    <option value="COMPRESSOR">Air Compressor</option>
+                    <option value="GENERATOR">Diesel Generator</option>
+                    <option value="DEWATERING_PUMP">Dewatering Pump</option>
+                    <option value="WELDING_GENERATOR">Welding Generator</option>
+                    <option value="LIGHT_TOWER">Mobile Light Tower</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Serial / Plate Tag *</label>
+                  <input type="text" name="serialOrPlateNo" required placeholder="e.g. SN-84912 / AUX-01" className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Lessor / Supplier *</label>
+                  <input type="text" name="supplierName" required placeholder="Supplier Name" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Daily Rate (ETB)</label>
+                  <input type="number" step="0.01" name="dailyRate" defaultValue="0" className="w-full px-2 py-1.5 text-xs font-mono border rounded bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Monthly Rate (ETB)</label>
+                  <input type="number" step="0.01" name="monthlyRate" defaultValue="0" className="w-full px-2 py-1.5 text-xs font-mono border rounded bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Fuel Mode</label>
+                  <select name="fuelMode" defaultValue="DRY_LEASE" className="w-full px-2 py-1.5 text-xs border rounded bg-white dark:bg-slate-800 font-semibold">
+                    <option value="DRY_LEASE">Dry Lease</option>
+                    <option value="WET_LEASE">Wet Lease</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Project Assignment</label>
+                  <select name="projectId" className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800">
+                    <option value="">Central Depot / Unassigned</option>
+                    {initialData.projects.map((p) => (
+                      <option key={p.id} value={p.id}>{p.code} - {p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Initial Opening Hours</label>
+                  <input type="number" step="0.1" name="openingHours" defaultValue="0" className="w-full px-3 py-2 text-xs font-mono border rounded-lg bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end space-x-2">
+                <button type="button" onClick={() => setActiveModal(null)} className="px-3 py-1.5 text-xs text-slate-600">Cancel</button>
+                <button type="submit" disabled={isPending} className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700">
+                  {isPending ? "Registering..." : "Save Auxiliary Equipment"}
                 </button>
               </div>
             </form>
