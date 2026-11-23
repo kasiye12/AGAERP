@@ -146,7 +146,7 @@ export default async function EquipmentReportsPage() {
       orderBy: { orderDate: "desc" },
       include: {
         supplier: { select: { id: true, name: true } },
-        pr: { select: { id: true, prNumber: true, requisitionType: true } },
+        pr: { select: { id: true, prNumber: true, purpose: true, department: true } },
         project: { select: { id: true, name: true, code: true } },
       },
       take: 50,
