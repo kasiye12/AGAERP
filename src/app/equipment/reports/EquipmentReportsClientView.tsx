@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useTransition } from "react";
+import Link from "next/link";
 import {
   Wrench,
   Truck,
@@ -304,13 +305,14 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
 
             {/* Quick Actions & Print */}
             <div className="flex flex-wrap items-center gap-2 self-end lg:self-center">
-              <button
-                onClick={() => window.print()}
+              <Link
+                href={`/equipment/reports/print?period=${reportingPeriod.toLowerCase()}${selectedProject !== "ALL" ? `&projectId=${selectedProject}` : ""}`}
+                target="_blank"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Print Official Dossier</span>
-              </button>
+                <span>Print Official Dossier (A4)</span>
+              </Link>
               <button
                 onClick={() => handleExportCSV(filteredEquipments, "TNT_EAMD_Master_Register")}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
