@@ -380,6 +380,10 @@ model Project {
 
   // Non-Inventory Payments
   nonInventoryPayments        NonInventoryPayment[]
+
+  // Equipment Administration & Maintenance
+  equipmentAccidents          EquipmentAccident[]
+  auxiliaryRentals            EquipmentAuxiliaryRental[]
 }
 
 model ProjectAssignment {
@@ -995,18 +999,31 @@ model Equipment {
   purchaseDate  DateTime?
   status        String    @default("AVAILABLE") // AVAILABLE, DEPLOYED, MAINTENANCE, DISPOSED
 
-  maintenanceLogs MaintenanceLog[]
-  deployments     EquipmentDeployment[]
-  shiftLogs       EquipmentShiftLog[]
-  jobCards        JobCard[]
-  fixedAsset      FixedAsset?
-  rentalAgreements EquipmentRentalAgreement[]
-  breakdownReports   EquipmentBreakdownReport[]
-  sparePartExpenses  SparePartDailyExpense[]
-  maintenanceReqs    MaintenanceRequisition[]
-  externalOrders     ExternalRepairOrder[]
-  fuelDispenseLogs   FuelDispenseLog[]
-  disposalRecords    DisposalRecord[]
+  // Technical Specifications & Registration
+  model             String?
+  serialNumber      String?
+  engineNumber      String?
+  chassisNumber     String?
+  manufacturingYear Int?
+  brand             String?
+  capacity          String?
+  fuelType          String?   @default("DIESEL") // DIESEL, BENZENE, HYBRID, ELECTRIC
+  ownership         String?   @default("OWNED")  // OWNED, RENTED
+
+  maintenanceLogs   MaintenanceLog[]
+  deployments       EquipmentDeployment[]
+  shiftLogs         EquipmentShiftLog[]
+  jobCards          JobCard[]
+  fixedAsset        FixedAsset?
+  rentalAgreements  EquipmentRentalAgreement[]
+  breakdownReports  EquipmentBreakdownReport[]
+  sparePartExpenses SparePartDailyExpense[]
+  maintenanceReqs   MaintenanceRequisition[]
+  externalOrders    ExternalRepairOrder[]
+  fuelDispenseLogs  FuelDispenseLog[]
+  disposalRecords   DisposalRecord[]
+  accidents         EquipmentAccident[]
+  tireLogs          EquipmentTireLog[]
 }
 
 model EquipmentDeployment {
@@ -1076,6 +1093,13 @@ model EquipmentShiftLog {
   fuelLiters       Decimal   @default(0.00) @db.Decimal(10, 2) // Liters of Gas Oil (Diesel) received
   dispenserRef     String?   // Mobile bowser truck / Central fuel depot pump
   fuelBurnRate     Decimal?  @db.Decimal(10, 2) // Liters per working hour
+
+  // Engine Hour Telemetry & Force Majeure
+  engineHrStart      Decimal?  @db.Decimal(10, 2)
+  engineHrEnd        Decimal?  @db.Decimal(10, 2)
+  forceMajeureHours  Decimal?  @default(0.00) @db.Decimal(10, 2)
+  forceMajeureReason String?
+  typeOfWork         String?   // Earthwork, Excavation, Sub-base, Hauling, Lifting, Concrete pouring, Compaction
 
   // Trips & Haulage (for tippers & dump trucks)
   tripsCount       Int       @default(0)
@@ -1325,6 +1349,8 @@ model Vehicle {
   trips    TripLog[]
   jobCards JobCard[]
   disposalRecords DisposalRecord[]
+  accidents EquipmentAccident[]
+  tireLogs EquipmentTireLog[]
 }
 
 model Driver {
@@ -3410,6 +3436,129 @@ model PreventiveMaintenanceSchedule {
   @@index([scheduleCategory])
   @@index([plateOrSerialNo])
   @@index([serviceStatus])
+}
+
+// Document OF/TNT/EAMD/ACC-01: Equipment & Vehicle Accident Record & Insurance Follow-up
+model EquipmentAccident {
+  id                   String    @id @default(uuid())
+  accidentNo           String    @unique // ACC-YYYY-XXXX
+  accidentDate         DateTime  @default(now())
+  accidentDateEth      String?
+  equipmentId          String?
+  equipment            Equipment? @relation(fields: [equipmentId], references: [id])
+  vehicleId            String?
+  vehicle              Vehicle?   @relation(fields: [vehicleId], references: [id])
+  projectId            String?
+  project              Project?   @relation(fields: [projectId], references: [id])
+  plateOrCode          String
+  equipmentType        String
+  driverOperatorName   String
+  location             String
+  accidentTime         String?
+  description          String    @db.Text
+  damageSeverity       String    @default("MINOR") // MINOR, MODERATE, SEVERE, TOTAL_LOSS
+  policeReportNo       String?
+  policeStation        String?
+  insuranceClaimNo     String?
+  insuranceCompany     String?
+  insuranceStatus      String    @default("UNDER_INVESTIGATION") // UNDER_INVESTIGATION, CLAIM_FILED, SURVEYED, APPROVED, REIMBURSED, REJECTED
+  estimatedRepairCost  Decimal?  @default(0.00) @db.Decimal(15, 2)
+  actualRepairCost     Decimal?  @default(0.00) @db.Decimal(15, 2)
+  insuranceSettlement  Decimal?  @default(0.00) @db.Decimal(15, 2)
+  investigatedBy       String?
+  status               String    @default("REPORTED") // REPORTED, REPAIRING, RESOLVED, CLOSED
+  remarks              String?   @db.Text
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([accidentNo])
+  @@index([plateOrCode])
+  @@index([status])
+}
+
+// Document OF/TNT/EAMD/042: Tire Utilization, Movement & Disposition Log
+model EquipmentTireLog {
+  id                   String    @id @default(uuid())
+  recordNo             String    @unique // TIRE-YYYY-XXXX
+  equipmentId          String?
+  equipment            Equipment? @relation(fields: [equipmentId], references: [id])
+  vehicleId            String?
+  vehicle              Vehicle?   @relation(fields: [vehicleId], references: [id])
+  plateOrCode          String
+  equipmentType        String
+  tireBrand            String    // Michelin, Bridgestone, Double Coin, Triangle, etc.
+  tireSize             String    // 315/80R22.5, 12.00R20, 23.5R25, 29.5R25, etc.
+  serialNumber         String?   // DOT or tire carcass serial
+  wheelPosition        String    // FL, FR, RL1, RR1, RL2, RR2, SPARE, etc.
+  installedDate        DateTime  @default(now())
+  installedHoursKm     Decimal?  @default(0.00) @db.Decimal(12, 2)
+  removedDate          DateTime?
+  removedHoursKm       Decimal?  @default(0.00) @db.Decimal(12, 2)
+  totalServiceHoursKm  Decimal?  @default(0.00) @db.Decimal(12, 2)
+  removalReason        String?   // NORMAL_WEAR, PUNCTURE, SIDEWALL_CUT, BLOWOUT, UNEVEN_WEAR
+  disposition          String    @default("IN_USE") // IN_USE, RETREADABLE, SCRAPPED, STORE_RESERVE
+  cost                 Decimal?  @default(0.00) @db.Decimal(15, 2)
+  status               String    @default("ACTIVE") // ACTIVE, REMOVED, DISPOSED
+  remarks              String?   @db.Text
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([recordNo])
+  @@index([plateOrCode])
+  @@index([status])
+}
+
+// Rental Auxiliary Equipment Tracking Register (Generators, Compressors, Pumps, Welders, Light Towers)
+model EquipmentAuxiliaryRental {
+  id                   String    @id @default(uuid())
+  trackingNo           String    @unique // AUX-YYYY-XXXX
+  equipmentName        String    // e.g. "Atlas Copco 500 CFM Compressor"
+  equipmentType        String    // GENERATOR, COMPRESSOR, DEWATERING_PUMP, WELDING_GENERATOR, LIGHT_TOWER
+  serialOrPlateNo      String
+  supplierName         String
+  supplierPhone        String?
+  projectId            String?
+  project              Project?  @relation(fields: [projectId], references: [id])
+  dailyRate            Decimal?  @default(0.00) @db.Decimal(15, 2)
+  monthlyRate          Decimal?  @default(0.00) @db.Decimal(15, 2)
+  fuelMode             String    @default("DRY_LEASE") // DRY_LEASE, WET_LEASE
+  startDate            DateTime
+  endDate              DateTime?
+  openingHours         Decimal?  @default(0.00) @db.Decimal(10, 2)
+  closingHours         Decimal?  @default(0.00) @db.Decimal(10, 2)
+  status               String    @default("ACTIVE") // ACTIVE, STANDBY, RETURNED, TERMINATED
+  remarks              String?   @db.Text
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([trackingNo])
+  @@index([equipmentType])
+  @@index([status])
+}
+
+// Service Vehicle Daily Dispatch Roster (Morning & Evening Staff Transit Routes)
+model ServiceVehicleRoster {
+  id                   String    @id @default(uuid())
+  rosterNo             String    @unique // SVR-YYYY-XXXX
+  date                 DateTime  @default(now())
+  dateEth              String?
+  route                String    // Route description
+  serviceType          String    // MORNING, EVENING, SPECIAL_SHIFT
+  plateNumber          String
+  driverName           String
+  departureTime        String    // e.g. "06:30 AM"
+  arrivalTime          String?   // e.g. "07:45 AM"
+  passengerCount       Int       @default(0)
+  fuelIssuedLiters     Decimal?  @default(0.00) @db.Decimal(10, 2)
+  startingKm           Decimal?  @default(0.00) @db.Decimal(10, 2)
+  closingKm            Decimal?  @default(0.00) @db.Decimal(10, 2)
+  status               String    @default("COMPLETED") // SCHEDULED, IN_TRANSIT, COMPLETED, CANCELLED
+  remarks              String?   @db.Text
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([date])
+  @@index([plateNumber])
 }
 
 // ==========================================

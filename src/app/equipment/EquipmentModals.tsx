@@ -41,6 +41,15 @@ interface EquipmentData {
   plateNumber: string | null;
   purchaseDate: Date | string | null;
   status: string;
+  model?: string | null;
+  serialNumber?: string | null;
+  engineNumber?: string | null;
+  chassisNumber?: string | null;
+  manufacturingYear?: number | null;
+  brand?: string | null;
+  capacity?: string | null;
+  fuelType?: string | null;
+  ownership?: string | null;
 }
 
 export function AddEquipmentModal() {
@@ -77,7 +86,7 @@ export function AddEquipmentModal() {
 
       {isOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center space-x-2.5">
                 <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
@@ -85,10 +94,10 @@ export function AddEquipmentModal() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                    Register Heavy Machinery Asset
+                    Register Heavy Machinery & Equipment Asset
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Enterprise Plant, Heavy Equipment & Construction Fleet
+                    Comprehensive Technical Registration (OF/TNT/EAMD/REG)
                   </p>
                 </div>
               </div>
@@ -111,7 +120,7 @@ export function AddEquipmentModal() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                    Equipment Code *
+                    Equipment Asset Code *
                   </label>
                   <input
                     type="text"
@@ -132,40 +141,157 @@ export function AddEquipmentModal() {
                     defaultValue="Heavy Earthmoving"
                     className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
                   >
-                    <option value="Heavy Earthmoving">Heavy Earthmoving (Excavator, Dozer)</option>
+                    <option value="Heavy Earthmoving">Heavy Earthmoving (Excavator, Dozer, Loader)</option>
                     <option value="Compaction & Roadwork">Compaction & Roadwork (Roller, Grader)</option>
                     <option value="Lifting & Cranes">Lifting & Cranes (Mobile Crane, Tower Crane)</option>
                     <option value="Haulage & Transport">Haulage & Transport (Heavy Tipper, Lowbed)</option>
                     <option value="Concrete & Batching">Concrete & Batching (Mixer, Concrete Pump)</option>
-                    <option value="Light & Surveying">Light & Surveying (Total Station, Generator)</option>
+                    <option value="Light & Auxiliary">Light & Auxiliary (Generator, Compressor, Pump)</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                  Equipment Make & Model Name *
+                  Equipment Description / Title *
                 </label>
                 <input
                   type="text"
                   name="name"
                   required
                   placeholder="e.g. Komatsu PC210-10M0 Hydraulic Excavator"
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-medium"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              {/* Technical Specifications Block */}
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-2.5">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  Technical Specifications & Nameplate Data
+                </span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Brand / Make
+                    </label>
+                    <input
+                      type="text"
+                      name="brand"
+                      placeholder="e.g. Caterpillar, Komatsu, Sinotruk"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Model
+                    </label>
+                    <input
+                      type="text"
+                      name="model"
+                      placeholder="e.g. 336D2L, PC210, HOWO 371"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Serial Number (S/No.)
+                    </label>
+                    <input
+                      type="text"
+                      name="serialNumber"
+                      placeholder="e.g. CAT0336DKMP0192"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Engine Number
+                    </label>
+                    <input
+                      type="text"
+                      name="engineNumber"
+                      placeholder="e.g. C9-8491290"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Chassis / Frame Number
+                    </label>
+                    <input
+                      type="text"
+                      name="chassisNumber"
+                      placeholder="e.g. LZZ5CGNC2FB09..."
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Manufacturing Year
+                    </label>
+                    <input
+                      type="number"
+                      name="manufacturingYear"
+                      min="1980"
+                      max="2030"
+                      placeholder="e.g. 2021"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Rated Capacity / Power
+                    </label>
+                    <input
+                      type="text"
+                      name="capacity"
+                      placeholder="e.g. 1.8 m³ / 20 Ton / 250 kVA"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Fuel Type
+                    </label>
+                    <select
+                      name="fuelType"
+                      defaultValue="DIESEL"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                    >
+                      <option value="DIESEL">Diesel (Gas Oil)</option>
+                      <option value="BENZENE">Benzene / Gasoline</option>
+                      <option value="ELECTRIC">Electric / Battery</option>
+                      <option value="HYBRID">Hybrid</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                    Plate / Serial Chassis No.
+                    Plate Number
                   </label>
                   <input
                     type="text"
                     name="plateNumber"
-                    placeholder="e.g. 3-84192 ET / SN-4891"
+                    placeholder="e.g. 3-84192 ET"
                     className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Ownership
+                  </label>
+                  <select
+                    name="ownership"
+                    defaultValue="OWNED"
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                  >
+                    <option value="OWNED">TNT Owned Asset</option>
+                    <option value="RENTED">Hired-In / Rented</option>
+                  </select>
                 </div>
 
                 <div>
@@ -179,7 +305,7 @@ export function AddEquipmentModal() {
                   >
                     <option value="AVAILABLE">Available in Depot</option>
                     <option value="DEPLOYED">Deployed on Site</option>
-                    <option value="MAINTENANCE">In Workshop / Maintenance</option>
+                    <option value="MAINTENANCE">In Workshop</option>
                   </select>
                 </div>
               </div>
@@ -276,7 +402,7 @@ export function EditEquipmentModal({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150">
+          <div className="relative bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center space-x-2.5">
                 <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
@@ -287,7 +413,7 @@ export function EditEquipmentModal({
                     Edit Equipment: {equipment.equipmentCode}
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Update machinery specifications and registration
+                    Update machinery specifications, serials and registration
                   </p>
                 </div>
               </div>
@@ -309,14 +435,14 @@ export function EditEquipmentModal({
             <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                  Machinery Name *
+                  Machinery Name / Description *
                 </label>
                 <input
                   type="text"
                   name="name"
                   required
                   defaultValue={equipment.name}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-medium"
                 />
               </div>
 
@@ -335,14 +461,140 @@ export function EditEquipmentModal({
                     <option value="Lifting & Cranes">Lifting & Cranes</option>
                     <option value="Haulage & Transport">Haulage & Transport</option>
                     <option value="Concrete & Batching">Concrete & Batching</option>
-                    <option value="Light & Surveying">Light & Surveying</option>
+                    <option value="Light & Auxiliary">Light & Auxiliary</option>
                     <option value="Heavy">Heavy (General)</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                    Plate / Serial No.
+                    Ownership
+                  </label>
+                  <select
+                    name="ownership"
+                    defaultValue={equipment.ownership || "OWNED"}
+                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold"
+                  >
+                    <option value="OWNED">TNT Owned Asset</option>
+                    <option value="RENTED">Hired-In / Rented</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Technical Specifications Block */}
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-2.5">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
+                  Technical Specifications & Nameplate Data
+                </span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Brand / Make
+                    </label>
+                    <input
+                      type="text"
+                      name="brand"
+                      defaultValue={equipment.brand || ""}
+                      placeholder="e.g. Caterpillar"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Model
+                    </label>
+                    <input
+                      type="text"
+                      name="model"
+                      defaultValue={equipment.model || ""}
+                      placeholder="e.g. 336D2L"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Serial Number (S/No.)
+                    </label>
+                    <input
+                      type="text"
+                      name="serialNumber"
+                      defaultValue={equipment.serialNumber || ""}
+                      placeholder="e.g. CAT0336DKMP0192"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Engine Number
+                    </label>
+                    <input
+                      type="text"
+                      name="engineNumber"
+                      defaultValue={equipment.engineNumber || ""}
+                      placeholder="e.g. C9-8491290"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Chassis / Frame Number
+                    </label>
+                    <input
+                      type="text"
+                      name="chassisNumber"
+                      defaultValue={equipment.chassisNumber || ""}
+                      placeholder="e.g. LZZ5CGNC2FB09..."
+                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Manufacturing Year
+                    </label>
+                    <input
+                      type="number"
+                      name="manufacturingYear"
+                      min="1980"
+                      max="2030"
+                      defaultValue={equipment.manufacturingYear || ""}
+                      placeholder="e.g. 2021"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Rated Capacity / Power
+                    </label>
+                    <input
+                      type="text"
+                      name="capacity"
+                      defaultValue={equipment.capacity || ""}
+                      placeholder="e.g. 1.8 m³ / 20 Ton"
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400 uppercase mb-0.5">
+                      Fuel Type
+                    </label>
+                    <select
+                      name="fuelType"
+                      defaultValue={equipment.fuelType || "DIESEL"}
+                      className="w-full px-2.5 py-1.5 text-xs border border-gray-300 dark:border-slate-600 rounded-md bg-white dark:bg-slate-800 text-gray-900 dark:text-white font-medium"
+                    >
+                      <option value="DIESEL">Diesel (Gas Oil)</option>
+                      <option value="BENZENE">Benzene / Gasoline</option>
+                      <option value="ELECTRIC">Electric / Battery</option>
+                      <option value="HYBRID">Hybrid</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Plate / Tag No.
                   </label>
                   <input
                     type="text"
@@ -351,9 +603,7 @@ export function EditEquipmentModal({
                     className="w-full px-3 py-2 text-xs font-mono font-bold border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Operating Status
@@ -365,8 +615,8 @@ export function EditEquipmentModal({
                   >
                     <option value="AVAILABLE">Available in Depot</option>
                     <option value="DEPLOYED">Deployed on Site</option>
-                    <option value="MAINTENANCE">In Workshop / Maintenance</option>
-                    <option value="DISPOSED">Decommissioned / Disposed</option>
+                    <option value="MAINTENANCE">In Workshop</option>
+                    <option value="DISPOSED">Decommissioned</option>
                   </select>
                 </div>
 
@@ -676,6 +926,57 @@ export function ViewEquipmentModal({
                     {equipment.category}
                   </span>
                   <span className="text-[10px] text-gray-500 block mt-0.5">Heavy Plant Class</span>
+                </div>
+              </div>
+
+              {/* Machinery Master Registration & Technical Specifications */}
+              <div className="rounded-xl border border-gray-200 dark:border-slate-800 p-4 bg-slate-50/50 dark:bg-slate-800/40">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    Technical Registration & Nameplate Specifications
+                  </span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                    OF/TNT/EAMD/REG
+                  </span>
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Brand / Make</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{equipment.brand || "—"}</span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Model</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{equipment.model || "—"}</span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Serial No. (S/No.)</span>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white truncate block">{equipment.serialNumber || "—"}</span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Engine Number</span>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white truncate block">{equipment.engineNumber || "—"}</span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Chassis / Frame</span>
+                    <span className="font-mono font-bold text-gray-900 dark:text-white truncate block">{equipment.chassisNumber || "—"}</span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Manufacturing Year</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{equipment.manufacturingYear || "—"}</span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Rated Capacity / Power</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{equipment.capacity || "—"}</span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Fuel Type</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{equipment.fuelType || "DIESEL"}</span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-semibold text-gray-400 block">Ownership Status</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{equipment.ownership || "OWNED"}</span>
+                  </div>
                 </div>
               </div>
 

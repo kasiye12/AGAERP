@@ -22,7 +22,23 @@ export async function registerEquipment(
     if (!validation.success) {
       return { success: false, message: validation.error };
     }
-    const { equipmentCode, name, category, plateNumber, purchaseDate: purchaseDateStr, status } = validation.data;
+    const {
+      equipmentCode,
+      name,
+      category,
+      plateNumber,
+      purchaseDate: purchaseDateStr,
+      status,
+      model,
+      serialNumber,
+      engineNumber,
+      chassisNumber,
+      manufacturingYear,
+      brand,
+      capacity,
+      fuelType,
+      ownership,
+    } = validation.data;
 
     const existing = await prisma.equipment.findUnique({
       where: { equipmentCode },
@@ -45,6 +61,15 @@ export async function registerEquipment(
         plateNumber: plateNumber || null,
         purchaseDate,
         status,
+        model: model || null,
+        serialNumber: serialNumber || null,
+        engineNumber: engineNumber || null,
+        chassisNumber: chassisNumber || null,
+        manufacturingYear: manufacturingYear ? Number(manufacturingYear) : null,
+        brand: brand || null,
+        capacity: capacity || null,
+        fuelType: fuelType || "DIESEL",
+        ownership: ownership || "OWNED",
       },
     });
 
@@ -59,6 +84,15 @@ export async function registerEquipment(
           category,
           plateNumber,
           status,
+          model,
+          serialNumber,
+          engineNumber,
+          chassisNumber,
+          manufacturingYear,
+          brand,
+          capacity,
+          fuelType,
+          ownership,
         },
       },
     });
@@ -66,6 +100,7 @@ export async function registerEquipment(
     revalidatePath("/equipment");
     revalidatePath("/equipment/deployment");
     revalidatePath("/equipment/maintenance");
+    revalidatePath("/equipment/reports");
     return {
       success: true,
       message: `Equipment "${equipmentCode} - ${name}" registered successfully.`,
@@ -97,7 +132,22 @@ export async function updateEquipment(
     if (!validation.success) {
       return { success: false, message: validation.error };
     }
-    const { name, category, plateNumber, purchaseDate: purchaseDateStr, status } = validation.data;
+    const {
+      name,
+      category,
+      plateNumber,
+      purchaseDate: purchaseDateStr,
+      status,
+      model,
+      serialNumber,
+      engineNumber,
+      chassisNumber,
+      manufacturingYear,
+      brand,
+      capacity,
+      fuelType,
+      ownership,
+    } = validation.data;
 
     const purchaseDate = purchaseDateStr ? new Date(purchaseDateStr) : null;
 
@@ -109,6 +159,15 @@ export async function updateEquipment(
         plateNumber: plateNumber || null,
         purchaseDate,
         status,
+        model: model || null,
+        serialNumber: serialNumber || null,
+        engineNumber: engineNumber || null,
+        chassisNumber: chassisNumber || null,
+        manufacturingYear: manufacturingYear ? Number(manufacturingYear) : null,
+        brand: brand || null,
+        capacity: capacity || null,
+        fuelType: fuelType || "DIESEL",
+        ownership: ownership || "OWNED",
       },
     });
 
@@ -122,6 +181,15 @@ export async function updateEquipment(
           category,
           plateNumber,
           status,
+          model,
+          serialNumber,
+          engineNumber,
+          chassisNumber,
+          manufacturingYear,
+          brand,
+          capacity,
+          fuelType,
+          ownership,
         },
       },
     });
@@ -129,6 +197,7 @@ export async function updateEquipment(
     revalidatePath("/equipment");
     revalidatePath("/equipment/deployment");
     revalidatePath("/equipment/maintenance");
+    revalidatePath("/equipment/reports");
     return {
       success: true,
       message: `Equipment "${updated.equipmentCode}" updated successfully.`,

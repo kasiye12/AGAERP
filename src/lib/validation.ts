@@ -223,6 +223,15 @@ export const RegisterEquipmentSchema = z.object({
   plateNumber: optionalString,
   purchaseDate: optionalDateString("Purchase date"),
   status: z.enum(["AVAILABLE", "DEPLOYED", "MAINTENANCE", "RETIRED", "IDLE"]).default("AVAILABLE"),
+  model: optionalString,
+  serialNumber: optionalString,
+  engineNumber: optionalString,
+  chassisNumber: optionalString,
+  manufacturingYear: optionalNumberCoerce("Manufacturing Year", 1900),
+  brand: optionalString,
+  capacity: optionalString,
+  fuelType: optionalString.default("DIESEL"),
+  ownership: optionalString.default("OWNED"),
 });
 
 export const DispatchEquipmentSchema = z.object({
@@ -652,6 +661,15 @@ export const UpdateEquipmentSchema = z.object({
   plateNumber: optionalString,
   purchaseDate: optionalDateString("Purchase Date"),
   status: z.enum(["AVAILABLE", "DEPLOYED", "MAINTENANCE", "RETIRED", "IDLE"]).default("AVAILABLE"),
+  model: optionalString,
+  serialNumber: optionalString,
+  engineNumber: optionalString,
+  chassisNumber: optionalString,
+  manufacturingYear: optionalNumberCoerce("Manufacturing Year", 1900),
+  brand: optionalString,
+  capacity: optionalString,
+  fuelType: optionalString.default("DIESEL"),
+  ownership: optionalString.default("OWNED"),
 });
 
 export const DemobilizeEquipmentSchema = z.object({

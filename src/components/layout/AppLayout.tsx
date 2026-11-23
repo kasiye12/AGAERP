@@ -65,6 +65,7 @@ import {
   Monitor,
   CreditCard,
   GitMerge,
+  BarChart3,
 } from 'lucide-react';
 import { CompanyLogo } from '@/components/common/CompanyLogo';
 import { useCompanySettings } from '@/components/common/useCompanySettings';
@@ -147,6 +148,7 @@ const navigationGroups: NavGroupDef[] = [
     icon: Wrench,
     items: [
       { name: 'Equipment Master Register', href: '/equipment', icon: Wrench, amharic: 'የማሽነሪዎች መዝገብ' },
+      { name: 'Division Reports & Command', href: '/equipment/reports', icon: BarChart3, badge: 'EAMD', amharic: 'የመምሪያ ሪፖርቶችና ኮማንድ' },
       { name: 'Deployment & Hours Tracking', href: '/equipment/deployment', icon: Layers, amharic: 'የማሽነሪ ስምሪትና ሰዓት' },
       { name: 'Equipment Rentals & EPCs', href: '/equipment/rentals', icon: FileText, badge: 'EPC', amharic: 'የኪራይ ውሎችና ክፍያዎች' },
       { name: 'Maintenance & Job Cards', href: '/equipment/maintenance', icon: Wrench, badge: 'JC', amharic: 'የጥገና ስራ ካርዶች' },
