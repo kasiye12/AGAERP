@@ -1,5 +1,12 @@
 import { PrismaClient } from '@prisma/client'
 
+// Self-healing environment loader for standalone builds and container runtimes
+if (!process.env.DATABASE_URL && typeof process !== 'undefined' && typeof process.loadEnvFile === 'function') {
+  try {
+    process.loadEnvFile()
+  } catch {}
+}
+
 function stripMode(obj: any): any {
   if (!obj || typeof obj !== 'object') return obj
   if (obj instanceof Date) return obj

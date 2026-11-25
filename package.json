@@ -6,8 +6,8 @@
     "dev": "next dev",
     "prebuild": "node scripts/patch-prisma-client.js",
     "build": "next build",
-    "postbuild": "cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/",
-    "start": "next start",
+    "postbuild": "cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/ && cp .env .next/standalone/.env",
+    "start": "node --env-file=.env .next/standalone/server.js",
     "lint": "eslint",
     "postinstall": "prisma skills sync || exit 0"
   },

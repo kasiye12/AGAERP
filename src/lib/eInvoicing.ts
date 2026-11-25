@@ -18,7 +18,7 @@ import {
   formatEthiopianDate,
   ETHIOPIAN_MONTHS,
 } from "./ethiopianCalendar";
-import { DEFAULT_COMPANY_SETTINGS } from "./companySettings";
+import { DEFAULT_COMPANY_SETTINGS } from "./companySettingsConstants";
 
 export interface FiscalEInvoiceMetadata {
   id: string;

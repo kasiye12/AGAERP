@@ -37,6 +37,10 @@ export default function GlobalErrorBoundary({
           const cacheKeys = await caches.keys();
           await Promise.all(cacheKeys.map((key) => caches.delete(key)));
         }
+        if ("serviceWorker" in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map((r) => r.unregister()));
+        }
       } catch (e) {
         console.warn("Failed to clear caches on reload:", e);
       }

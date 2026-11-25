@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { CompanySettingsData, DEFAULT_COMPANY_SETTINGS } from "@/lib/companySettings";
+import { CompanySettingsData, DEFAULT_COMPANY_SETTINGS } from "@/lib/companySettingsConstants";
 
 export type { CompanySettingsData };
 

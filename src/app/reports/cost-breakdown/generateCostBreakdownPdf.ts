@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { CategoryGroup, CostBreakdownSummary } from "./types";
-import { DEFAULT_COMPANY_SETTINGS } from "@/lib/companySettings";
+import { DEFAULT_COMPANY_SETTINGS } from "@/lib/companySettingsConstants";
 
 export interface PdfExportOptions {
   groups: CategoryGroup[];
