@@ -38,7 +38,7 @@ import {
   ICT_MAINTENANCE_TYPES,
   ICT_INVENTORY_CATEGORIES,
   ICT_INSTALLATION_TYPES,
-} from "@/lib/ictManager";
+} from "@/lib/ictConstants";
 import {
   NewTicketModal,
   ManageTicketModal,

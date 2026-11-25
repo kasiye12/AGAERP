@@ -43,7 +43,7 @@ import {
   assignUserProjectsWithPermissions,
   getUserProjectAssignmentConfigs,
 } from "./actions";
-import { PROJECT_ROLES, TASK_PERMISSION_DEFS, ProjectAssignmentConfig } from "@/lib/projectAccess";
+import { PROJECT_ROLES, TASK_PERMISSION_DEFS, ProjectAssignmentConfig } from "@/lib/projectAccessConstants";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
 

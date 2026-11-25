@@ -24,7 +24,7 @@ import {
   List,
   Table,
 } from "lucide-react";
-import { TASK_PERMISSION_DEFS } from "@/lib/projectAccess";
+import { TASK_PERMISSION_DEFS } from "@/lib/projectAccessConstants";
 
 interface ProjectAssignmentMatrixViewProps {
   users: any[];

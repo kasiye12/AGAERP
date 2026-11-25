@@ -35,7 +35,7 @@ import {
   DocumentRecordData,
 } from "./DocumentModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
-import type { UserDocumentPermissions } from "@/lib/permissions";
+import type { UserDocumentPermissions } from "@/types/permissions";
 
 interface Props {
   documents: DocumentRecordData[];

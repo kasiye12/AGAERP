@@ -12,7 +12,7 @@ import {
   assignProjectTeamMember,
   removeProjectTeamMember,
 } from "./actions";
-import { PROJECT_ROLES, TASK_PERMISSION_DEFS } from "@/lib/projectAccess";
+import { PROJECT_ROLES, TASK_PERMISSION_DEFS } from "@/lib/projectAccessConstants";
 import {
   Plus,
   Briefcase,

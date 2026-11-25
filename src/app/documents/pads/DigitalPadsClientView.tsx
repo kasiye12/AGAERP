@@ -41,7 +41,7 @@ import {
 import { voidDigitalVoucher } from "./actions";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
-import type { UserDocumentPermissions } from "@/lib/permissions";
+import type { UserDocumentPermissions } from "@/types/permissions";
 
 interface MaterialItem {
   id: string;

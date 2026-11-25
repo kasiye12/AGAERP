@@ -14,7 +14,7 @@ import {
   X,
   ExternalLink
 } from "lucide-react";
-import { NotificationItem } from "@/lib/notifications";
+import type { NotificationItem } from "@/lib/notificationsTypes";
 import {
   fetchLiveNotifications,
   dismissSystemAlert,

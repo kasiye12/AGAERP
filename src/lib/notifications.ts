@@ -1,15 +1,6 @@
 import { prisma } from "@/lib/prisma";
-
-export interface NotificationItem {
-  id: string;
-  type: "INVENTORY" | "APPROVAL" | "TASK" | "ASSET" | "SYSTEM";
-  title: string;
-  message: string;
-  severity: "CRITICAL" | "WARNING" | "INFO";
-  href: string;
-  timestamp: string;
-  isRead?: boolean;
-}
+import { NotificationItem } from "./notificationsTypes";
+export type { NotificationItem };
 
 export async function getLiveNotifications(): Promise<NotificationItem[]> {
   const notifications: NotificationItem[] = [];

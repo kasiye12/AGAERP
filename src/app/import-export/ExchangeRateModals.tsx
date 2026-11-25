@@ -20,7 +20,7 @@ import {
   SUPPORTED_CURRENCIES,
   computeForexVariance,
   computeLCLandedCost,
-} from "@/lib/multiCurrency";
+} from "@/lib/multiCurrencyCalculations";
 
 export function RecordExchangeRateModal() {
   const [isOpen, setIsOpen] = useState(false);
