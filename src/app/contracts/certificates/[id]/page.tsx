@@ -205,7 +205,7 @@ export default async function CertificateDetailPage({
         const amt = Number(c.amount);
         return {
           no: idx + 1,
-          date: formatDeterministicDate(new Date()),
+          date: formatDeterministicDate(c.createdAt || new Date()),
           withoutVat: amt,
           withVat: amt * 1.15,
         };

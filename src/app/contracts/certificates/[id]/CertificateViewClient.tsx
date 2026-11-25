@@ -19,6 +19,7 @@ import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { WorkflowApprovalAction } from "@/components/common/WorkflowApprovalAction";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 
 export interface CertificateItemView {
   id: string;
@@ -113,17 +114,48 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
   const totalCurrent = data.items.reduce((sum, it) => sum + it.currentAmount, 0);
   const totalTodate = data.items.reduce((sum, it) => sum + it.todateAmount, 0);
 
+  // Valuation Mode: "cumulative" (FIDIC Standard) vs "current"
+  const [valuationMode, setValuationMode] = useState<"cumulative" | "current">("cumulative");
+
+  // Table A Prior Payments Totals
+  const priorTotalWithoutVat = (data.priorPaymentHistory || []).reduce(
+    (sum, r) => sum + (Number(r.withoutVat) || 0),
+    0
+  );
+  const priorTotalWithVat = (data.priorPaymentHistory || []).reduce(
+    (sum, r) => sum + (Number(r.withVat) || 0),
+    0
+  );
+
+  // Fallback prior amounts from BOQ items if Table A is empty
+  const fallbackPriorWithoutVat = totalPrevious > 0 ? totalPrevious : 0;
+  const fallbackPriorWithVat = totalPrevious > 0 ? totalPrevious * (1 + (data.vatRate || 15) / 100) : 0;
+
+  const effectivePriorWithoutVat = priorTotalWithoutVat > 0 ? priorTotalWithoutVat : fallbackPriorWithoutVat;
+  const effectivePriorWithVat = priorTotalWithVat > 0 ? priorTotalWithVat : fallbackPriorWithVat;
+
+  const isCumulative = valuationMode === "cumulative" && effectivePriorWithVat > 0;
+
   // Financial calculations for Certificate of Payment (Tab 2)
-  const executedAmount = totalCurrent > 0 ? totalCurrent : data.amount;
-  const vat15Pct = data.vatAmount > 0 ? data.vatAmount : executedAmount * 0.15;
+  const currentWork = totalCurrent > 0 ? totalCurrent : data.amount;
+  const executedAmount = isCumulative ? effectivePriorWithoutVat + currentWork : currentWork;
+  const vat15Pct = isCumulative
+    ? Math.round(executedAmount * ((data.vatRate || 15.0) / 100) * 100) / 100
+    : (data.vatAmount > 0 ? data.vatAmount : Math.round(currentWork * ((data.vatRate || 15.0) / 100) * 100) / 100);
   const totalGrossWithVat = executedAmount + vat15Pct;
+
+  const previousPaymentDeduction = isCumulative ? effectivePriorWithVat : 0.0;
   const retentionDeduction =
-    data.retentionDeduction > 0 ? data.retentionDeduction : executedAmount * 0.05;
+    data.retentionDeduction > 0 ? data.retentionDeduction : Math.round(currentWork * 0.05 * 100) / 100;
   const advanceRepayment = data.advanceDeduction || 0;
   const otherDeductionAmt = (data.materialFuelDeduction || 0) + (data.otherDeductions || 0);
-  const previousPaymentDeduction = 0.0;
+
   const totalDeductions =
-    retentionDeduction + previousPaymentDeduction + advanceRepayment + otherDeductionAmt;
+    previousPaymentDeduction +
+    retentionDeduction +
+    advanceRepayment +
+    otherDeductionAmt;
+
   const netSumDue = data.netPayable
     ? Number(data.netPayable)
     : totalGrossWithVat - totalDeductions;
@@ -199,19 +231,14 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             requiredTier={3}
           />
 
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
-              data.status === "APPROVED"
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                : data.status === "PAID"
-                ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                : data.status === "REVISION_REQUESTED"
-                ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 ring-1 ring-amber-400"
-                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-            }`}
-          >
-            {data.status.replace("_", " ")}
-          </span>
+          <ApprovalStatusBadge
+            entityType="PaymentCertificate"
+            entityId={data.id}
+            entityTitle={data.certificateNo}
+            currentStatus={data.status}
+            amount={netSumDue}
+            size="sm"
+          />
 
           <PrintButton
             label="Print"
@@ -474,7 +501,46 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
       {/* VIEW 2: FIDIC CERTIFICATE OF PAYMENT (STATUTORY DEDUCTIONS & SIGN-OFFS)  */}
       {/* ========================================================================= */}
       {activeTab === "certificate" && (
-        <div className="bg-white text-black p-6 sm:p-10 shadow-xl rounded-xl border border-gray-300 print:shadow-none print:border-none print:p-0 print:m-0 print:max-w-none print:text-black">
+        <div className="space-y-3">
+          {/* Valuation Mode Control (Interactive & print:hidden) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs print:hidden">
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                Valuation Mode:
+              </span>
+              <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setValuationMode("cumulative")}
+                  className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
+                    valuationMode === "cumulative"
+                      ? "bg-blue-600 text-white font-semibold shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Cumulative To-Date (FIDIC Standard)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setValuationMode("current")}
+                  className={`px-3 py-1 rounded-md transition-all cursor-pointer ${
+                    valuationMode === "current"
+                      ? "bg-blue-600 text-white font-semibold shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Current Period Only
+                </button>
+              </div>
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              {valuationMode === "cumulative"
+                ? "Form OF/AGA/CON/008 FIDIC standard: Executed Amount is cumulative to date, with Previous Payments deducted."
+                : "Single period mode: Current period executed work without prior payment deductions."}
+            </div>
+          </div>
+
+          <div className="bg-white text-black p-6 sm:p-10 shadow-xl rounded-xl border border-gray-300 print:shadow-none print:border-none print:p-0 print:m-0 print:max-w-none print:text-black">
           {/* Top ISO Header Box: 3 Columns with solid black border */}
           <div className="border-2 border-black flex mb-3">
             {/* Column 1: Logo & Company Name */}
@@ -816,6 +882,7 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             </div>
             <div>Form Ref: OF/AGA/CON/060 • Issue № 1 • Official Interim Payment Certificate</div>
           </div>
+        </div>
         </div>
       )}
     </div>
