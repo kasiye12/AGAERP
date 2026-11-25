@@ -46,6 +46,7 @@ import {
 } from "./NonInventoryModals";
 import { NON_INVENTORY_CATEGORIES } from "./constants";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 
 export interface SerializedNonInventoryPayment {
   id: string;
@@ -544,21 +545,29 @@ export default function NonInventoryClientView({
                           </span>
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              p.status === "DISBURSED" || p.status === "PAID"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
-                                : p.status === "APPROVED"
-                                ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-400"
-                                : p.status === "PENDING_APPROVAL"
-                                ? "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
-                                : p.status === "CANCELLED"
-                                ? "bg-rose-100 text-rose-800"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
-                            }`}
+                          <ApprovalStatusBadge
+                            entityType="NON_INVENTORY"
+                            entityId={p.id}
+                            entityTitle={p.requestNo}
+                            currentStatus={p.status}
+                            amount={Number(p.netPayable || p.amount)}
                           >
-                            {p.status === "DISBURSED" ? "Paid" : p.status}
-                          </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                p.status === "DISBURSED" || p.status === "PAID"
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                  : p.status === "APPROVED"
+                                  ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-400"
+                                  : p.status === "PENDING_APPROVAL"
+                                  ? "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                  : p.status === "CANCELLED"
+                                  ? "bg-rose-100 text-rose-800"
+                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
+                              }`}
+                            >
+                              {p.status === "DISBURSED" ? "Paid" : p.status}
+                            </span>
+                          </ApprovalStatusBadge>
                         </td>
                         <td className="py-3 px-3 text-right">
                           <div className="flex items-center justify-end gap-1">
@@ -779,9 +788,17 @@ export default function NonInventoryClientView({
                             </span>
                           </td>
                           <td className="py-3 px-3 text-center">
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                              {p.status}
-                            </span>
+                            <ApprovalStatusBadge
+                              entityType="NON_INVENTORY"
+                              entityId={p.id}
+                              entityTitle={p.requestNo}
+                              currentStatus={p.status}
+                              amount={Number(p.netPayable || p.amount)}
+                            >
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                {p.status}
+                              </span>
+                            </ApprovalStatusBadge>
                           </td>
                           <td className="py-3 px-3 text-right">
                             <div className="flex items-center justify-end gap-1.5">

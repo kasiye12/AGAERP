@@ -48,6 +48,7 @@ import { formatDeterministicDate } from "@/lib/dateUtils";
 import { PurchaseOrderModal, PODetail } from "@/components/common/PurchaseOrderModal";
 import { formatETB } from "@/lib/statutoryTaxes";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 
 export interface SerializedPOLine {
   id: string;
@@ -761,17 +762,25 @@ export function PurchaseOrdersClientView({
                           </span>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <StatusBadge
-                            status={
-                              po.status === "APPROVED"
-                                ? "Approved"
-                                : po.status === "RECEIVED"
-                                ? "Received"
-                                : po.status === "RFQ"
-                                ? "Pending"
-                                : po.status
-                            }
-                          />
+                          <ApprovalStatusBadge
+                            entityType="PO"
+                            entityId={po.id}
+                            entityTitle={po.poNumber}
+                            currentStatus={po.status}
+                            amount={po.totalAmount}
+                          >
+                            <StatusBadge
+                              status={
+                                po.status === "APPROVED"
+                                  ? "Approved"
+                                  : po.status === "RECEIVED"
+                                  ? "Received"
+                                  : po.status === "RFQ"
+                                  ? "Pending"
+                                  : po.status
+                              }
+                            />
+                          </ApprovalStatusBadge>
                           {po.paymentVoucherCount && po.paymentVoucherCount > 0 ? (
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-mono block mt-1">
                               PV-01 Issued
@@ -863,19 +872,27 @@ export function PurchaseOrdersClientView({
                           {po.supplierCode} {po.tinNumber ? `• TIN: ${po.tinNumber}` : ""}
                         </span>
                       </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          po.status === "APPROVED"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
-                            : po.status === "RECEIVED"
-                            ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300"
-                            : po.status === "RFQ"
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
-                            : "bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-gray-300"
-                        }`}
+                      <ApprovalStatusBadge
+                        entityType="PO"
+                        entityId={po.id}
+                        entityTitle={po.poNumber}
+                        currentStatus={po.status}
+                        amount={po.totalAmount}
                       >
-                        {po.status}
-                      </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            po.status === "APPROVED"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
+                              : po.status === "RECEIVED"
+                              ? "bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300"
+                              : po.status === "RFQ"
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+                              : "bg-gray-100 text-gray-800 dark:bg-slate-800 dark:text-gray-300"
+                          }`}
+                        >
+                          {po.status}
+                        </span>
+                      </ApprovalStatusBadge>
                     </div>
 
                     <div className="p-3 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-100 dark:border-slate-800 text-xs space-y-1.5">

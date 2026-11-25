@@ -13,6 +13,7 @@ import {
   PRDetailModalData,
 } from "./PRModals";
 import { Eye, Edit3, Trash2 } from "lucide-react";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 
 interface PRRowData {
   id: string;
@@ -301,7 +302,15 @@ export function RequisitionsClientView({
                       {formatETB(pr.totalEstimatedCost)}
                     </td>
                     <td className="px-4 py-3 text-center whitespace-nowrap">
-                      {getStatusBadge(pr.status)}
+                      <ApprovalStatusBadge
+                        entityType="PURCHASE_REQ"
+                        entityId={pr.id}
+                        entityTitle={pr.prNumber}
+                        currentStatus={pr.status}
+                        amount={pr.totalEstimatedCost}
+                      >
+                        {getStatusBadge(pr.status)}
+                      </ApprovalStatusBadge>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">

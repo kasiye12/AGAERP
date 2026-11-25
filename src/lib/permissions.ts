@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import type { UserDocumentPermissions, UserModulePermissions } from "@/types/permissions";
 export type { UserDocumentPermissions, UserModulePermissions } from "@/types/permissions";
 
 /**

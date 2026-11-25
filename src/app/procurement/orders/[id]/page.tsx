@@ -30,6 +30,7 @@ import {
   PoSupplierEvaluationButton,
   PoSupplierEvaluationDossier,
 } from "./PoSupplierEvaluationModal";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 
 export default async function PurchaseOrderDetailPage({
   params,
@@ -147,6 +148,14 @@ export default async function PurchaseOrderDetailPage({
             buttonLabel="Supplier Rating &amp; VE-01 ⭐️"
           />
           <PrintButton label="Print Official PO (ትዕዛዝ አትም)" />
+          <ApprovalStatusBadge
+            entityType="PO"
+            entityId={po.id}
+            entityTitle={po.poNumber}
+            currentStatus={po.status}
+            amount={subtotal}
+            size="sm"
+          />
         </div>
       </div>
 
@@ -160,9 +169,13 @@ export default async function PurchaseOrderDetailPage({
                 <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-400/30 font-mono">
                   360° P2P SUPPLY CHAIN TRAIL
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  {po.status}
-                </span>
+                <ApprovalStatusBadge
+                  entityType="PO"
+                  entityId={po.id}
+                  entityTitle={po.poNumber}
+                  currentStatus={po.status}
+                  amount={subtotal}
+                />
                 {po.paymentVouchers.length > 0 && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/30">
                     VOUCHERED ({po.paymentVouchers.length} PV-01)

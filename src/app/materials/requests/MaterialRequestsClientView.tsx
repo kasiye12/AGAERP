@@ -41,6 +41,7 @@ import {
   DeleteMaterialRequestButton,
 } from "./RequestModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 
 export interface SerializedMaterialRequestItem {
   id: string;
@@ -766,19 +767,26 @@ export default function MaterialRequestsClientView({
 
                             {/* Status */}
                             <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                                  isIssued
-                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                                    : isApproved
-                                    ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200 dark:border-blue-800"
-                                    : isPending
-                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                                    : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
-                                }`}
+                              <ApprovalStatusBadge
+                                entityType="MATERIAL"
+                                entityId={req.id}
+                                entityTitle={req.requestNo}
+                                currentStatus={req.status}
                               >
-                                {req.status}
-                              </span>
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                                    isIssued
+                                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+                                      : isApproved
+                                      ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200 dark:border-blue-800"
+                                      : isPending
+                                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
+                                      : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
+                                  }`}
+                                >
+                                  {req.status}
+                                </span>
+                              </ApprovalStatusBadge>
                             </td>
 
                             {/* Actions */}
@@ -893,17 +901,24 @@ export default function MaterialRequestsClientView({
                               </div>
                             )}
                           </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                              isIssued
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
-                                : isApproved
-                                ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
-                            }`}
+                          <ApprovalStatusBadge
+                            entityType="MATERIAL"
+                            entityId={req.id}
+                            entityTitle={req.requestNo}
+                            currentStatus={req.status}
                           >
-                            {req.status}
-                          </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                                isIssued
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                  : isApproved
+                                  ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400"
+                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
+                              }`}
+                            >
+                              {req.status}
+                            </span>
+                          </ApprovalStatusBadge>
                         </div>
 
                         <div className="mt-4 p-3 bg-gray-50 dark:bg-slate-800/60 rounded-xl space-y-2 border border-gray-100 dark:border-slate-800 text-xs">

@@ -28,6 +28,7 @@ import {
 import { ApprovalButtons, BatchApproveButton } from "./ApprovalButtons";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAssigneeLabel, normalizeEntityType } from "@/lib/workflowCatalog";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -703,35 +704,44 @@ export default async function ApprovalsPage({
                       </td>
 
                       <td className="py-3 px-4">
-                        {inst && firstPending ? (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[10px] font-bold">
-                                Stage {inst.currentStage}
-                              </span>
-                              {pendingSteps.length > 1 && (
-                                <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-bold">
-                                  {pendingSteps.length} Parallel
+                        <ApprovalStatusBadge
+                          entityType={type}
+                          entityId={item.id}
+                          entityTitle={ref}
+                          currentStatus={item.status || "PENDING"}
+                          amount={amountNum}
+                          className="text-left block w-full p-1.5 rounded-lg border border-transparent hover:border-blue-200 dark:hover:border-slate-700 hover:bg-blue-50/50 dark:hover:bg-slate-800/40 transition group cursor-pointer"
+                        >
+                          {inst && firstPending ? (
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[10px] font-bold group-hover:bg-amber-200">
+                                  Stage {inst.currentStage}
                                 </span>
-                              )}
-                              {firstPending.isOptional && (
-                                <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[9px] font-bold">
-                                  Optional
-                                </span>
-                              )}
+                                {pendingSteps.length > 1 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-bold">
+                                    {pendingSteps.length} Parallel
+                                  </span>
+                                )}
+                                {firstPending.isOptional && (
+                                  <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[9px] font-bold">
+                                    Optional
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] font-semibold text-gray-800 dark:text-gray-200 group-hover:text-blue-600 transition-colors">
+                                {firstPending.stepName}
+                              </div>
+                              <div className="text-[10px] font-mono text-gray-400">
+                                {formatAssigneeLabel(firstPending)}
+                              </div>
                             </div>
-                            <div className="text-[11px] font-semibold text-gray-800 dark:text-gray-200">
-                              {firstPending.stepName}
-                            </div>
-                            <div className="text-[10px] font-mono text-gray-400">
-                              {formatAssigneeLabel(firstPending)}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${doaInfo.badge}`}>
-                            {activeWorkflow?.steps[0]?.stepName || doaInfo.label}
-                          </span>
-                        )}
+                          ) : (
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${doaInfo.badge}`}>
+                              {activeWorkflow?.steps[0]?.stepName || doaInfo.label}
+                            </span>
+                          )}
+                        </ApprovalStatusBadge>
                       </td>
 
                       <td className="py-3 px-4 text-right whitespace-nowrap">
