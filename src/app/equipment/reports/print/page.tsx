@@ -4,6 +4,7 @@ import { ArrowLeft, Wrench, Truck, ShieldCheck, Gauge, Clock, Layers, Fuel, Doll
 import { PrintButton } from "@/components/common/PrintButton";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
+import { formatPartsListSummary } from "@/lib/cannibalizationUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -312,7 +313,9 @@ export default async function EquipmentPrintDossierPage({ searchParams }: Props)
               {cannibalizations.slice(0, 4).map((c) => (
                 <div key={c.id} className="flex justify-between border-b border-dashed border-slate-200 pb-0.5">
                   <span className="font-bold text-rose-800">{c.fromPlateNo} &rarr; {c.toPlateNo}</span>
-                  <span className="truncate max-w-40">{c.partsListJson}</span>
+                  <span className="truncate max-w-48" title={formatPartsListSummary(c.partsListJson)}>
+                    {formatPartsListSummary(c.partsListJson)}
+                  </span>
                   <span className="font-mono text-emerald-800">{c.status}</span>
                 </div>
               ))}

@@ -49,6 +49,7 @@ import {
   updatePMSchedule,
 } from "./actions";
 import { registerEquipment } from "@/app/equipment/actions";
+import { formatPartsListSummary } from "@/lib/cannibalizationUtils";
 
 interface Props {
   initialData: {
@@ -1195,7 +1196,9 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
                         <td className="py-2.5 px-3 font-mono font-bold text-rose-600">{c.fromPlateNo}</td>
                         <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white">{c.toEquipmentType}</td>
                         <td className="py-2.5 px-3 font-mono font-bold text-emerald-600">{c.toPlateNo}</td>
-                        <td className="py-2.5 px-3 max-w-48 truncate">{c.partsListJson}</td>
+                        <td className="py-2.5 px-3 max-w-64 truncate" title={formatPartsListSummary(c.partsListJson)}>
+                          {formatPartsListSummary(c.partsListJson)}
+                        </td>
                         <td className="py-2.5 px-3 max-w-48 truncate">{c.reasonOfCannibalization}</td>
                         <td className="py-2.5 px-3 font-semibold">{c.approvedByName || "Division Head"}</td>
                         <td className="py-2.5 px-3 text-center">

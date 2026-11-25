@@ -5,6 +5,7 @@ import { PrintButton } from "@/components/common/PrintButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
+import { parsePartsList, computeTotalPartsQty, computeTotalEstPrice } from "@/lib/cannibalizationUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -106,11 +107,16 @@ export default async function OfficialOF027ReportPage() {
         </div>
 
         {/* Individual Printable Cannibalization Vouchers */}
-        {records.map((rec) => (
-          <div
-            key={rec.id}
-            className="border-2 border-black p-5 rounded bg-white text-xs space-y-4 break-inside-avoid shadow-xs print:shadow-none"
-          >
+        {records.map((rec) => {
+          const parts = parsePartsList(rec.partsListJson);
+          const totalPartsQty = computeTotalPartsQty(parts);
+          const totalPartsEstPrice = computeTotalEstPrice(parts);
+
+          return (
+            <div
+              key={rec.id}
+              className="border-2 border-black p-5 rounded bg-white text-xs space-y-4 break-inside-avoid shadow-xs print:shadow-none"
+            >
             {/* Header Ribbon */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-2 border-b-2 border-black gap-2">
               <div>
@@ -185,13 +191,112 @@ export default async function OfficialOF027ReportPage() {
             </div>
 
             {/* Extracted Spare Parts Specification */}
-            <div className="border border-black p-3 bg-white">
-              <span className="text-[10px] font-bold text-slate-700 block uppercase tracking-wider mb-1">
-                የተፈታው መለዋወጫ ዝርዝር / Extracted Spare Parts &amp; Components:
-              </span>
-              <p className="text-xs font-mono font-bold text-black whitespace-pre-wrap leading-relaxed">
-                {rec.partsListJson}
-              </p>
+            <div className="border border-black overflow-hidden bg-white">
+              <div className="bg-slate-100 border-b border-black px-3 py-1.5 flex flex-wrap justify-between items-center gap-2">
+                <span className="text-[10px] font-black text-black uppercase tracking-wider">
+                  የተፈቱ ዕቃዎች ዝርዝር / Extracted Spare Parts &amp; Components:
+                </span>
+                <span className="text-[10px] font-mono font-bold text-slate-700">
+                  {parts.length} Line Item{parts.length === 1 ? "" : "s"} &bull; Total Qty: {totalPartsQty}
+                </span>
+              </div>
+
+              {parts.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-black text-[10px] font-bold uppercase text-slate-800">
+                        <th className="border-r border-black p-1.5 text-center w-8">№</th>
+                        <th className="border-r border-black p-1.5 text-left">የዕቃው ዓይነት / Description</th>
+                        <th className="border-r border-black p-1.5 text-left font-mono">Part Number / OEM</th>
+                        <th className="border-r border-black p-1.5 text-center w-12">Unit</th>
+                        <th className="border-r border-black p-1.5 text-center w-12">Qty</th>
+                        <th className="border-r border-black p-1.5 text-left">Replenishment MR № / Date</th>
+                        <th className="border-r border-black p-1.5 text-right font-mono">Est. Price (ETB)</th>
+                        <th className="border-r border-black p-1.5 text-left">Target Supplier / Vendor</th>
+                        <th className="border-r border-black p-1.5 text-center">Lead Time</th>
+                        <th className="p-1.5 text-left">Remark / Justification</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-black/30">
+                      {parts.map((pt, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50/70">
+                          <td className="border-r border-black p-1.5 text-center font-mono font-bold text-[11px] bg-slate-50">
+                            {pt.itemNo ?? idx + 1}
+                          </td>
+                          <td className="border-r border-black p-1.5 font-bold text-black text-[11px]">
+                            {pt.description}
+                          </td>
+                          <td className="border-r border-black p-1.5 font-mono font-semibold text-blue-900 text-[11px]">
+                            {pt.partNumber || "-"}
+                          </td>
+                          <td className="border-r border-black p-1.5 text-center uppercase text-[10px] font-semibold text-slate-700">
+                            {pt.unit || "PCS"}
+                          </td>
+                          <td className="border-r border-black p-1.5 text-center font-mono font-black text-rose-950 text-[11px]">
+                            {pt.qty}
+                          </td>
+                          <td className="border-r border-black p-1.5 text-[10px] font-mono">
+                            {pt.mrNo ? (
+                              <div>
+                                <span className="font-bold text-slate-900">{pt.mrNo}</span>
+                                {pt.mrDate && <div className="text-slate-500">{pt.mrDate}</div>}
+                              </div>
+                            ) : (
+                              "-"
+                            )}
+                          </td>
+                          <td className="border-r border-black p-1.5 text-right font-mono font-bold text-[11px]">
+                            {pt.estPrice
+                              ? Number(pt.estPrice).toLocaleString("en-US", {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })
+                              : "-"}
+                          </td>
+                          <td className="border-r border-black p-1.5 text-[10px] text-slate-800">
+                            {pt.supplier || "-"}
+                          </td>
+                          <td className="border-r border-black p-1.5 text-center text-[10px] font-semibold text-amber-900">
+                            {pt.estDeliveryTime || "-"}
+                          </td>
+                          <td className="p-1.5 text-[10px] text-slate-700 italic">
+                            {pt.remark || "-"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-100 border-t-2 border-black font-bold text-[10px]">
+                        <td colSpan={4} className="border-r border-black p-1.5 text-right uppercase">
+                          Total Cannibalized Items:
+                        </td>
+                        <td className="border-r border-black p-1.5 text-center font-mono text-rose-950 text-[11px]">
+                          {totalPartsQty}
+                        </td>
+                        <td className="border-r border-black p-1.5 text-right uppercase">
+                          Total Estimated Value:
+                        </td>
+                        <td className="border-r border-black p-1.5 text-right font-mono text-emerald-950 text-[11px]">
+                          {totalPartsEstPrice > 0
+                            ? totalPartsEstPrice.toLocaleString("en-US", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              }) + " ETB"
+                            : "-"}
+                        </td>
+                        <td colSpan={3} className="p-1.5 text-[9px] text-slate-600 italic">
+                          * Material requisition issued for donor machine replenishment.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-3 text-xs font-mono text-slate-600 italic">
+                  {rec.partsListJson || "No components specified."}
+                </div>
+              )}
             </div>
 
             {/* Operational Reason & Production Justification */}
@@ -250,8 +355,9 @@ export default async function OfficialOF027ReportPage() {
                 </div>
               </div>
             </div>
-          </div>
-        ))}
+            </div>
+          );
+        })}
 
         {/* Footer Audit Notice */}
         <div className="border-t border-black/40 pt-3 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-600">

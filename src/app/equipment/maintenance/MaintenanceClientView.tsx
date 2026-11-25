@@ -52,6 +52,7 @@ import {
   CreatePMScheduleEntryButton,
 } from "./EAMDModals";
 import { formatDeterministicDate } from "@/lib/dateUtils";
+import { parsePartsList, formatPartsListSummary } from "@/lib/cannibalizationUtils";
 import { JobCardModal, JobCardData } from "@/components/common/JobCardModal";
 
 export interface SerializedJobCard {
@@ -2306,8 +2307,34 @@ export default function MaintenanceClientView({
                           {rec.toEquipmentType} ({rec.toAssignedSite || "Project"})
                         </div>
                       </td>
-                      <td className="py-3 px-3 font-medium text-gray-800 dark:text-gray-200">
-                        {rec.partsListJson}
+                      <td className="py-3 px-3">
+                        <div className="space-y-1 max-w-xs">
+                          {parsePartsList(rec.partsListJson).slice(0, 3).map((pt, pIdx) => (
+                            <div key={pIdx} className="text-xs flex items-baseline gap-1 flex-wrap">
+                              <span className="font-semibold text-gray-900 dark:text-white">
+                                {pt.description}
+                              </span>
+                              {pt.partNumber && (
+                                <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400">
+                                  [{pt.partNumber}]
+                                </span>
+                              )}
+                              <span className="text-[10px] text-gray-500 font-medium">
+                                &bull; {pt.qty} {pt.unit || "PCS"}
+                              </span>
+                            </div>
+                          ))}
+                          {parsePartsList(rec.partsListJson).length > 3 && (
+                            <div className="text-[10px] text-blue-600 font-semibold italic">
+                              +{parsePartsList(rec.partsListJson).length - 3} more parts
+                            </div>
+                          )}
+                          {parsePartsList(rec.partsListJson).length === 0 && (
+                            <span className="text-gray-400 italic text-xs">
+                              {rec.partsListJson || "No components listed"}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-gray-600 dark:text-gray-400 max-w-xs truncate">
                         {rec.reasonOfCannibalization}
