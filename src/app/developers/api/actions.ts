@@ -270,7 +270,7 @@ export async function testWebhookDelivery(
       data: {
         endpointId,
         event,
-        payload,
+        payload: typeof payload === "string" ? payload : JSON.stringify(payload),
         statusCode,
         response: responseBody,
         durationMs,

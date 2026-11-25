@@ -46,13 +46,13 @@ async function main() {
           create: [
             {
               event: "inventory.low_stock",
-              payload: {
+              payload: JSON.stringify({
                 material: "Rebar Grade 60 (16mm)",
                 store: "Kality Central Yard",
                 currentStock: 8.5,
                 reorderLevel: 25.0,
                 uom: "TON",
-              },
+              }),
               statusCode: 200,
               response: '{"status":"delivered","channel":"#procurement-alerts"}',
               durationMs: 142,
@@ -60,11 +60,11 @@ async function main() {
             },
             {
               event: "project.milestone_reached",
-              payload: {
+              payload: JSON.stringify({
                 projectCode: "PRJ-MOD-001",
                 phase: "Substructure & Foundation Pours",
                 completion: 100,
-              },
+              }),
               statusCode: 200,
               response: '{"status":"delivered","channel":"#executive-updates"}',
               durationMs: 188,
@@ -86,11 +86,11 @@ async function main() {
           create: [
             {
               event: "contract.certificate_issued",
-              payload: {
+              payload: JSON.stringify({
                 certificateNo: "IPC-MOD-004",
                 amountETB: 4850000.0,
                 contractor: "TNT Construction GC-1",
-              },
+              }),
               statusCode: 200,
               response: '{"acknowledged":true,"ref":"MOUI-IPC-2026-9901"}',
               durationMs: 310,

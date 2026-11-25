@@ -99,10 +99,10 @@ export async function createCadWeeklyReport(payload: CadWeeklyReportPayload) {
         weekStartDate: startDate,
         weekEndDate: endDate,
         weekNo,
-        causesMatrix: payload.causesMatrix || {},
-        claimEvents: payload.claimEvents || [],
+        causesMatrix: typeof payload.causesMatrix === "string" ? payload.causesMatrix : JSON.stringify(payload.causesMatrix || {}),
+        claimEvents: typeof payload.claimEvents === "string" ? payload.claimEvents : JSON.stringify(payload.claimEvents || []),
         claimEventsRemark: payload.claimEventsRemark || null,
-        correspondenceMatrix: payload.correspondenceMatrix || {},
+        correspondenceMatrix: typeof payload.correspondenceMatrix === "string" ? payload.correspondenceMatrix : JSON.stringify(payload.correspondenceMatrix || {}),
         correspondenceRemark: payload.correspondenceRemark || null,
         preparedBy: payload.preparedBy || "Site Contract Engineer",
         preparedDate: new Date(),
@@ -322,7 +322,7 @@ export async function escalateCadEventToClaim({
       };
     }
 
-    const events = (report.claimEvents as any[]) || [];
+    const events = typeof report.claimEvents === "string" ? JSON.parse(report.claimEvents || "[]") : ((report.claimEvents as any[]) || []);
     const event = events[eventIndex];
     if (!event) {
       return { success: false, error: "Selected claim event not found in report" };

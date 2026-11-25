@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlserver"
   url      = env("DATABASE_URL")
 }
 
@@ -123,7 +123,7 @@ model ApprovalWorkflowVersion {
   changeSummary String?  @db.Text
   createdById   String?
   createdByName String?
-  snapshotJson  Json     // Immutable snapshot of workflow metadata, steps, assignments, and conditions
+  snapshotJson  String   @db.NVarChar(Max) // Immutable snapshot of workflow metadata, steps, assignments, and conditions
   createdAt     DateTime @default(now())
 
   @@unique([workflowId, versionNumber])
@@ -286,7 +286,7 @@ model AuditLog {
   action    String // CREATE, UPDATE, DELETE, LOGIN
   entity    String // Table name or module
   entityId  String? // ID of the affected record
-  changes   Json? // JSON delta of changes
+  changes   String? @db.NVarChar(Max) // JSON delta of changes
   timestamp DateTime @default(now())
 
   userId String?
@@ -389,9 +389,9 @@ model Project {
 model ProjectAssignment {
   id        String   @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId String
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   // Project-specific role/designation
   projectRole String @default("PROJECT_COORDINATOR")
@@ -408,7 +408,7 @@ model ProjectAssignment {
   canSubcontractors    Boolean @default(false) // Subcontractor supervision & IPCs
   canViewFinancials    Boolean @default(false) // Project Budget, BOQ & Cost Breakdown
 
-  permissions Json? // Granular extensible permission tags
+  permissions String? @db.NVarChar(Max) // Granular extensible permission tags
 
   isPrimary  Boolean  @default(false) // Primary/lead assignment flag
   isActive   Boolean  @default(true)
@@ -508,13 +508,13 @@ model MaterialRequest {
   purposeDescription String?
 
   projectId String?
-  project   Project? @relation(fields: [projectId], references: [id])
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   requestorId String
-  requestor   User   @relation("Requestor", fields: [requestorId], references: [id])
+  requestor   User   @relation("Requestor", fields: [requestorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   approverId String?
-  approver   User?   @relation("Approver", fields: [approverId], references: [id])
+  approver   User?   @relation("Approver", fields: [approverId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   items MaterialRequestItem[]
   purchaseRequisitions PurchaseRequisition[]
@@ -684,9 +684,9 @@ model PriceAdjustmentCertificate {
   updatedAt             DateTime  @updatedAt
 
   contractId            String
-  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([contractId])
   @@index([projectId])
@@ -754,9 +754,9 @@ model TakingOverCertificate {
   updatedAt             DateTime  @updatedAt
 
   contractId            String
-  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   snagListItems         SnagListItem[]
   performanceCertificate PerformanceCertificate?
@@ -832,11 +832,11 @@ model PerformanceCertificate {
   updatedAt             DateTime  @updatedAt
 
   contractId            String
-  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   takingOverCertificateId String? @unique
-  takingOverCertificate TakingOverCertificate? @relation(fields: [takingOverCertificateId], references: [id])
+  takingOverCertificate TakingOverCertificate? @relation(fields: [takingOverCertificateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   finalPaymentCertificate FinalPaymentCertificate?
 
   @@index([contractId])
@@ -912,11 +912,11 @@ model FinalPaymentCertificate {
   updatedAt             DateTime  @updatedAt
 
   contractId            String
-  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   performanceCertificateId String? @unique
-  performanceCertificate PerformanceCertificate? @relation(fields: [performanceCertificateId], references: [id])
+  performanceCertificate PerformanceCertificate? @relation(fields: [performanceCertificateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([contractId])
   @@index([projectId])
@@ -1014,7 +1014,7 @@ model Equipment {
   deployments       EquipmentDeployment[]
   shiftLogs         EquipmentShiftLog[]
   jobCards          JobCard[]
-  fixedAsset        FixedAsset?
+  fixedAssets       FixedAsset[]
   rentalAgreements  EquipmentRentalAgreement[]
   breakdownReports  EquipmentBreakdownReport[]
   sparePartExpenses SparePartDailyExpense[]
@@ -1114,11 +1114,11 @@ model EquipmentShiftLog {
 
   // Relations
   equipmentId      String
-  equipment        Equipment @relation(fields: [equipmentId], references: [id])
+  equipment        Equipment @relation(fields: [equipmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   deploymentId     String?
-  deployment       EquipmentDeployment? @relation(fields: [deploymentId], references: [id])
+  deployment       EquipmentDeployment? @relation(fields: [deploymentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId        String?
-  project          Project?  @relation(fields: [projectId], references: [id])
+  project          Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 // ==========================================
@@ -1159,7 +1159,7 @@ model FixedAsset {
 
   status String @default("IN_USE") // IN_USE, RETIRED, SOLD, IDLE, MAINTENANCE
 
-  equipmentId String?    @unique
+  equipmentId String?
   equipment   Equipment? @relation(fields: [equipmentId], references: [id])
   department  String?
   serialNumber String?
@@ -1263,11 +1263,11 @@ model FiscalPeriod {
 
   closedAt     DateTime?
   closedById   String?
-  closedBy     User?     @relation("PeriodClosedBy", fields: [closedById], references: [id])
+  closedBy     User?     @relation("PeriodClosedBy", fields: [closedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   reopenedAt   DateTime?
   reopenedById String?
-  reopenedBy   User?     @relation("PeriodReopenedBy", fields: [reopenedById], references: [id])
+  reopenedBy   User?     @relation("PeriodReopenedBy", fields: [reopenedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
   reopenReason String?
   notes        String?
 
@@ -1289,15 +1289,15 @@ model StoreInventoryClose {
 
   frozenAt           DateTime?
   frozenById         String?
-  frozenBy           User?     @relation("StoreFrozenBy", fields: [frozenById], references: [id])
+  frozenBy           User?     @relation("StoreFrozenBy", fields: [frozenById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   closedAt           DateTime?
   closedById         String?
-  closedBy           User?     @relation("StoreClosedBy", fields: [closedById], references: [id])
+  closedBy           User?     @relation("StoreClosedBy", fields: [closedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   reopenedAt         DateTime?
   reopenedById       String?
-  reopenedBy         User?     @relation("StoreReopenedBy", fields: [reopenedById], references: [id])
+  reopenedBy         User?     @relation("StoreReopenedBy", fields: [reopenedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
   reopenReason       String?
 
   bookValueEtb       Decimal?  @db.Decimal(15, 2)
@@ -1394,10 +1394,10 @@ model Document {
   uploadedAt   DateTime @default(now())
 
   uploaderId String
-  uploader   User   @relation("DocumentUploader", fields: [uploaderId], references: [id])
+  uploader   User   @relation("DocumentUploader", fields: [uploaderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   projectId String?
-  project   Project? @relation(fields: [projectId], references: [id])
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 // ==========================================
@@ -1531,11 +1531,11 @@ model PaymentCertificate {
   whtAmount             Decimal? @default(0) @db.Decimal(15, 2)
   netPayable            Decimal? @db.Decimal(15, 2)
 
-  paymentVoucherId String? @unique
-  paymentVoucher   PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id])
+  paymentVoucherId String? 
+  paymentVoucher   PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   subContractorId String
-  subContractor   SubContractor  @relation(fields: [subContractorId], references: [id])
+  subContractor   SubContractor  @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   auditFindings   AuditFinding[]
   items           PaymentCertificateItem[]
 
@@ -1546,9 +1546,9 @@ model PaymentCertificate {
 model PaymentCertificateItem {
   id                   String             @id @default(uuid())
   paymentCertificateId String
-  paymentCertificate   PaymentCertificate @relation(fields: [paymentCertificateId], references: [id], onDelete: Cascade)
+  paymentCertificate   PaymentCertificate @relation(fields: [paymentCertificateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   boqItemId            String?
-  boqItem              BoqItem?           @relation(fields: [boqItemId], references: [id])
+  boqItem              BoqItem?           @relation(fields: [boqItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   itemNumber           String             // e.g. "1", "2", "3"
   description          String
@@ -1696,13 +1696,13 @@ model InventoryTransaction {
   destinationStoreId String? // Used for ISTV inter-store transfers
 
   projectId String? // The project receiving or returning the material
-  project   Project? @relation(fields: [projectId], references: [id])
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   issuedById String?
-  issuedBy   User?   @relation("IssuedBy", fields: [issuedById], references: [id])
+  issuedBy   User?   @relation("IssuedBy", fields: [issuedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   poId             String?
-  purchaseOrder    PurchaseOrder? @relation(fields: [poId], references: [id])
+  purchaseOrder    PurchaseOrder? @relation(fields: [poId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   deliveryNoteNo   String?        // Supplier Waybill / Delivery Note
   inspectionStatus String?        @default("PASSED") // PASSED, CONDITIONALLY_ACCEPTED, REJECTED
   inspectedBy      String?
@@ -1826,16 +1826,16 @@ model PurchaseRequisition {
 
   // Upstream linkage to Site Material Request (Store Requisition)
   materialRequestId  String?
-  materialRequest    MaterialRequest? @relation(fields: [materialRequestId], references: [id])
+  materialRequest    MaterialRequest? @relation(fields: [materialRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   projectId          String?
-  project            Project?  @relation(fields: [projectId], references: [id])
+  project            Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   requestedById      String
-  requestedBy        User      @relation("PRRequestor", fields: [requestedById], references: [id])
+  requestedBy        User      @relation("PRRequestor", fields: [requestedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   approvedById       String?
-  approvedBy         User?     @relation("PRApprover", fields: [approvedById], references: [id])
+  approvedBy         User?     @relation("PRApprover", fields: [approvedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   department         String    @default("SITE_OPERATIONS") // SITE_OPERATIONS, WORKSHOP_FLEET, CIVIL_WORKS, HEAD_OFFICE
   purpose            String?   @db.Text
@@ -1925,21 +1925,21 @@ model PurchaseOrder {
   poNumber       String    @unique
   orderDate      DateTime  @default(now())
   supplierId     String
-  supplier       Supplier  @relation(fields: [supplierId], references: [id])
+  supplier       Supplier  @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   projectId      String?
-  project        Project?  @relation(fields: [projectId], references: [id])
+  project        Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   // P2P Upstream Traceability
   prId           String?
-  pr             PurchaseRequisition? @relation(fields: [prId], references: [id])
+  pr             PurchaseRequisition? @relation(fields: [prId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   quotationId    String?
-  quotation      Quotation?           @relation(fields: [quotationId], references: [id])
+  quotation      Quotation?           @relation(fields: [quotationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   // Admin Configured Tax Links
   taxConfigId    String?
-  taxConfig      TaxConfig?           @relation(fields: [taxConfigId], references: [id])
+  taxConfig      TaxConfig?           @relation(fields: [taxConfigId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   subtotal       Decimal   @default(0.00) @db.Decimal(15, 2)
   taxRate        Decimal   @default(15.00) @db.Decimal(5, 2)
@@ -2323,11 +2323,11 @@ model PerDiemClaim {
   id                    String         @id @default(uuid())
   claimNumber           String         @unique // e.g. PD-2026-0001
   employeeId            String
-  employee              Employee       @relation(fields: [employeeId], references: [id])
+  employee              Employee       @relation(fields: [employeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId             String?
-  project               Project?       @relation(fields: [projectId], references: [id])
+  project               Project?       @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   payrollRecordId       String?
-  payrollRecord         PayrollRecord? @relation(fields: [payrollRecordId], references: [id], onDelete: SetNull)
+  payrollRecord         PayrollRecord? @relation(fields: [payrollRecordId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   month                 Int            // Target Ethiopian Payroll Month (1-13)
   year                  Int            // Target Ethiopian Payroll Year
@@ -2372,9 +2372,9 @@ model TimeSheet {
   id               String    @id @default(uuid())
   timesheetNo      String    @unique // e.g. TS-2024-0001
   employeeId       String
-  employee         Employee  @relation(fields: [employeeId], references: [id])
+  employee         Employee  @relation(fields: [employeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId        String?
-  project          Project?  @relation(fields: [projectId], references: [id])
+  project          Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   month            Int       // 1-12
   year             Int       // e.g. 2024 / 2016 E.C.
@@ -2421,7 +2421,7 @@ model ApiToken {
   id          String   @id @default(uuid())
   name        String   // e.g. "Biometric Scanner", "Mobile App"
   token       String   @unique
-  scopes      String[] @default(["read:all"])
+  scopes      String   @default("read:all") @db.NVarChar(Max)
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   lastUsedAt  DateTime?
@@ -2432,7 +2432,7 @@ model WebhookEndpoint {
   name        String
   url         String
   secret      String   // HMAC signing secret e.g. "whsec_..."
-  events      String[] // e.g. ["project.created", "inventory.low_stock", "approval.requested"]
+  events      String   @default("[]") @db.NVarChar(Max)
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -2444,7 +2444,7 @@ model WebhookDelivery {
   endpointId  String
   endpoint    WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
   event       String
-  payload     Json
+  payload     String   @db.NVarChar(Max)
   statusCode  Int?
   response    String?
   durationMs  Int?
@@ -2650,9 +2650,9 @@ model DisciplinaryRecord {
   id               String    @id @default(uuid())
   recordNo         String    @unique // e.g. DC-2026-0001
   employeeId       String
-  employee         Employee  @relation(fields: [employeeId], references: [id])
+  employee         Employee  @relation(fields: [employeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId        String?
-  project          Project?  @relation(fields: [projectId], references: [id])
+  project          Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   incidentDate     DateTime
   incidentDateEth  String?   // e.g. "መስከረም 15 ቀን 2017 ዓ.ም"
@@ -2689,9 +2689,9 @@ model ClearanceRecord {
   id                    String    @id @default(uuid())
   clearanceNo           String    @unique // e.g., TC-2026-0001
   employeeId            String
-  employee              Employee  @relation(fields: [employeeId], references: [id])
+  employee              Employee  @relation(fields: [employeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   terminationDate       DateTime
   terminationDateEth    String?   // e.g., "ነሐሴ 25 ቀን 2016 ዓ.ም"
@@ -2771,9 +2771,9 @@ model SafetyIncident {
   id                    String    @id @default(uuid())
   incidentNo            String    @unique // Official Model SAF-01 Identifier: SAF-YYYY-XXXX
   employeeId            String
-  employee              Employee  @relation(fields: [employeeId], references: [id])
+  employee              Employee  @relation(fields: [employeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   incidentDate          DateTime
   incidentDateEth       String    // e.g. "18/01/2016 ዓ.ም"
@@ -2828,9 +2828,9 @@ model AnnualLeaveRoster {
   id                          String    @id @default(uuid())
   rosterNo                    String    @unique // Official Model AL-01 Identifier: AL-YYYY-XXXX
   employeeId                  String
-  employee                    Employee  @relation(fields: [employeeId], references: [id])
+  employee                    Employee  @relation(fields: [employeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId                   String?
-  project                     Project?  @relation(fields: [projectId], references: [id])
+  project                     Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   calendarYear                Int       // e.g. 2024, 2025
   calendarYearEth             String    // e.g. "2016/2017 ዓ.ም"
@@ -2900,13 +2900,13 @@ model PaymentVoucher {
   checkOrReferenceNo    String?
 
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   supplierId            String?
-  supplier              Supplier? @relation(fields: [supplierId], references: [id])
+  supplier              Supplier? @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   subContractorId       String?
-  subContractor         SubContractor? @relation(fields: [subContractorId], references: [id])
+  subContractor         SubContractor? @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   purchaseOrderId       String?
-  purchaseOrder         PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
+  purchaseOrder         PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   invoiceRef            String?   // Commercial Tax Invoice No.
   poNumber              String?   // Linked PO
@@ -3016,7 +3016,7 @@ model NonInventoryPayment {
   payeeDepartment       String?
 
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   department            String?   // Engineering, Operations, Site Office, Logistics, Administration, Finance
 
   // Financial Breakdown
@@ -3056,7 +3056,7 @@ model NonInventoryPayment {
   glJournalPosted       Boolean   @default(false)
   glJournalRef          String?
   paymentVoucherId      String?
-  paymentVoucher        PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id])
+  paymentVoucher        PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   settlements           WorkAdvanceSettlement[]
 
@@ -3169,7 +3169,7 @@ model EquipmentPaymentCertificate {
   certificateDateEth         String    // e.g. "18/04/2016 ዓ.ም"
 
   agreementId                String
-  agreement                  EquipmentRentalAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  agreement                  EquipmentRentalAgreement @relation(fields: [agreementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   periodStart                DateTime
   periodEnd                  DateTime
@@ -3220,7 +3220,7 @@ model EquipmentPaymentCertificate {
 
   // Automatic Link to Accounts Payable Payment Voucher
   paymentVoucherId           String?
-  paymentVoucher             PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id])
+  paymentVoucher             PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
@@ -3891,7 +3891,7 @@ model PettyCashVoucher {
   docRef                      String    @default("OF/TNT/FIN/042") // Official Form OF-042
   
   imprestFloatId              String
-  imprestFloat                SiteImprestFloat @relation(fields: [imprestFloatId], references: [id])
+  imprestFloat                SiteImprestFloat @relation(fields: [imprestFloatId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   voucherDate                 DateTime  @default(now())
   payeeName                   String
@@ -3906,7 +3906,7 @@ model PettyCashVoucher {
   status                      String    @default("SETTLED") // PENDING, SETTLED, INCLUDED_IN_REPLENISHMENT, VOIDED
   
   replenishmentId             String?
-  replenishment               ImprestReplenishment? @relation(fields: [replenishmentId], references: [id])
+  replenishment               ImprestReplenishment? @relation(fields: [replenishmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -3956,10 +3956,10 @@ model SubcontractorRetentionAccount {
   accountNo                   String    @unique // e.g. RET-AWASH-001
   
   subContractorId             String
-  subContractor               SubContractor @relation(fields: [subContractorId], references: [id])
+  subContractor               SubContractor @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   projectId                   String
-  project                     Project   @relation(fields: [projectId], references: [id])
+  project                     Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   subcontractSum              Decimal   @db.Decimal(15, 2) // Base subcontract sum
   retentionRate               Decimal   @default(5.00) @db.Decimal(5, 2) // Standard 5.00%
@@ -4237,10 +4237,10 @@ model HazardObservationCard {
   cardReference             String             @unique // e.g. HOC/2026/0204
   
   projectId                 String
-  project                   Project            @relation(fields: [projectId], references: [id])
+  project                   Project            @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   tbtId                     String?
-  toolboxTalk               ToolboxTalkRecord? @relation(fields: [tbtId], references: [id])
+  toolboxTalk               ToolboxTalkRecord? @relation(fields: [tbtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   observationDate           DateTime           @default(now())
   siteLocation              String             // e.g. "Modjo Camp Batching Plant Silo #2"
@@ -4310,10 +4310,10 @@ model SubcontractorAdvanceAccount {
   advanceAccountNo      String    @unique // e.g. ADV-AWASH-SUR-001, ADV-BOLE-ALS-001
   
   subContractorId       String
-  subContractor         SubContractor @relation(fields: [subContractorId], references: [id])
+  subContractor         SubContractor @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   projectId             String
-  project               Project   @relation(fields: [projectId], references: [id])
+  project               Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   contractAgreementRef  String?   // e.g. SCA-2026-0001
   subcontractSum        Decimal   @db.Decimal(15, 2) // Total subcontract sum in ETB
@@ -4413,10 +4413,10 @@ model SubcontractorContraCharge {
   docRef                      String    @default("OF/TNT/CON/056") // Standard Form OF-056
   
   subContractorId             String
-  subContractor               SubContractor @relation(fields: [subContractorId], references: [id])
+  subContractor               SubContractor @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   projectId                   String
-  project                     Project   @relation(fields: [projectId], references: [id])
+  project                     Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   chargeCategory              String    // MATERIAL_SUPPLY, EQUIPMENT_HIRE, FUEL_DISPENSE, DEFECT_RECTIFICATION, SAFETY_PENALTY, LABOUR_SUPPLY, OTHER
   chargeDate                  DateTime  @default(now())
@@ -4462,10 +4462,10 @@ model SubcontractorDelayPenalty {
   formCode                    String    @default("OF/TNT/CON/058") // Standard Form OF-058
   
   subContractorId             String
-  subContractor               SubContractor @relation(fields: [subContractorId], references: [id])
+  subContractor               SubContractor @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   projectId                   String
-  project                     Project   @relation(fields: [projectId], references: [id])
+  project                     Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   milestoneTitle              String    // e.g. "Basement 2 Excavation & Raft Concrete Handover"
   milestoneCode               String?   // e.g. MS-COR-003
@@ -4517,10 +4517,10 @@ model SubcontractorVariationOrder {
   issueNo               String    @default("02 • 2026")
   
   subContractorId       String
-  subContractor         SubContractor @relation(fields: [subContractorId], references: [id])
+  subContractor         SubContractor @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   projectId             String
-  project               Project   @relation(fields: [projectId], references: [id])
+  project               Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   title                 String    // e.g. "Additional Rock Excavation & C-25 Mass Concrete Foundation"
   variationType         String    @default("ADDITION") // ADDITION, OMISSION, SUBSTITUTION, PRICE_ESCALATION, DAYWORK
@@ -4569,10 +4569,10 @@ model SubcontractorFinalAccount {
   issueNo               String    @default("02 • 2026")
   
   subContractorId       String
-  subContractor         SubContractor @relation(fields: [subContractorId], references: [id])
+  subContractor         SubContractor @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   projectId             String
-  project               Project   @relation(fields: [projectId], references: [id])
+  project               Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   title                 String    // e.g. "Final Account & Final Payment Certificate - Structural Earthworks & Substructure Works"
   scopeSummary          String    @db.Text
@@ -4627,7 +4627,7 @@ model SubcontractorFinalAccount {
   subcontractorRep      String?   // Subcontractor Managing Director
 
   paymentVoucherId      String?
-  paymentVoucher        PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id])
+  paymentVoucher        PaymentVoucher? @relation(fields: [paymentVoucherId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
@@ -4650,10 +4650,10 @@ model ClientInvoice {
   issueNo               String    @default("02 • 2026")
 
   contractId            String
-  contract              Contract  @relation(fields: [contractId], references: [id])
+  contract              Contract  @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   projectId             String
-  project               Project   @relation(fields: [projectId], references: [id])
+  project               Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   clientName            String    // Employer / Client (e.g. Ethiopian Roads Administration)
   clientTin             String?
@@ -4714,13 +4714,13 @@ model CashReceiptVoucher {
   receiptDateEth        String    // e.g. "14/02/2017 ዓ.ም"
 
   clientInvoiceId       String?
-  clientInvoice         ClientInvoice? @relation(fields: [clientInvoiceId], references: [id])
+  clientInvoice         ClientInvoice? @relation(fields: [clientInvoiceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   contractId            String?
-  contract              Contract? @relation(fields: [contractId], references: [id])
+  contract              Contract? @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   projectId             String?
-  project               Project?  @relation(fields: [projectId], references: [id])
+  project               Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   receivedFrom          String    // Payer / Employer Name
   payerTin              String?
@@ -4889,10 +4889,10 @@ model ContractClaim {
   issueNo                     String    @default("01 • 2026")
 
   contractId                  String
-  contract                    Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contract                    Contract  @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   projectId                   String
-  project                     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project                     Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   claimTitle                  String    // e.g. "EOT Claim No. 01 & Idling Costs - Delayed Right of Way Clearance at Km 14+200 to 22+500"
   clauseReference             String    @default("FIDIC Red Book Cl. 20.1 & 8.4")
@@ -4965,10 +4965,10 @@ model SiteMeasurementSheet {
   issueNo               String   @default("02 • 2026")
 
   projectId             String
-  project               Project  @relation(fields: [projectId], references: [id])
+  project               Project  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   subcontractorId       String?
-  subcontractor         SubContractor? @relation(fields: [subcontractorId], references: [id])
+  subcontractor         SubContractor? @relation(fields: [subcontractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   date                  DateTime @default(now())
   dateEth               String?  // Ethiopian date e.g. "መስከረም 27, 2018"
@@ -5099,10 +5099,10 @@ model DisputeAdjudication {
 
   // Relations
   contractId                  String
-  contract                    Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contract                    Contract  @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   projectId                   String?
-  project                     Project?  @relation(fields: [projectId], references: [id])
+  project                     Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   claimId                     String?
   claim                       ContractClaim? @relation(fields: [claimId], references: [id])
@@ -5174,10 +5174,10 @@ model SiteInstruction {
 
   // Relations
   projectId                   String
-  project                     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project                     Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   contractId                  String?
-  contract                    Contract? @relation(fields: [contractId], references: [id])
+  contract                    Contract? @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -5203,11 +5203,11 @@ model SubcontractAgreement {
 
   title                     String    // Subject/Title of Subcontract Agreement
   subContractorId           String
-  subcontractor             SubContractor @relation(fields: [subContractorId], references: [id], onDelete: Cascade)
+  subcontractor             SubContractor @relation(fields: [subContractorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId                 String
-  project                   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project                   Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   contractId                String?
-  contract                  Contract? @relation(fields: [contractId], references: [id])
+  contract                  Contract? @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   tradeCategory             String    // "EARTHWORKS_EXCAVATION", "REINFORCED_CONCRETE", "ASPHALT_SURFACING", "STRUCTURAL_STEEL", "ELECTRICAL_MEP", "FINISHING_MASONRY"
   scopeOfWork               String    @db.Text
@@ -5352,9 +5352,9 @@ model DisposalRecord {
   materialItemId            String?
   materialItem              MaterialItem? @relation(fields: [materialItemId], references: [id])
   fixedAssetId              String?
-  fixedAsset                FixedAsset?   @relation(fields: [fixedAssetId], references: [id])
+  fixedAsset                FixedAsset?   @relation(fields: [fixedAssetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   equipmentId               String?
-  equipment                 Equipment?    @relation(fields: [equipmentId], references: [id])
+  equipment                 Equipment?    @relation(fields: [equipmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   vehicleId                 String?
   vehicle                   Vehicle?      @relation(fields: [vehicleId], references: [id])
 
@@ -5418,7 +5418,7 @@ model OrganizationUnit {
   unitType        String   // "BOARD", "EXECUTIVE_OFFICE", "DIVISION", "DEPARTMENT", "PROJECT_SITE", "SECTION"
 
   parentId        String?
-  parent          OrganizationUnit?  @relation("UnitHierarchy", fields: [parentId], references: [id])
+  parent          OrganizationUnit?  @relation("UnitHierarchy", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   children        OrganizationUnit[] @relation("UnitHierarchy")
 
   headPosition    String   // e.g. "Deputy Managing Director"
@@ -5492,13 +5492,13 @@ model BoqItem {
   status           String              @default("pending") // pending, in_progress, completed
 
   projectId        String
-  project          Project             @relation(fields: [projectId], references: [id])
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   costCategoryId   String?
-  costCategory     CostCategory?       @relation(fields: [costCategoryId], references: [id])
+  costCategory     CostCategory?       @relation(fields: [costCategoryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   parentId         String?
-  parent           BoqItem?            @relation("BoqHierarchy", fields: [parentId], references: [id])
+  parent           BoqItem?            @relation("BoqHierarchy", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   children         BoqItem[]           @relation("BoqHierarchy")
 
   laborResources     LaborResource[]
@@ -5518,7 +5518,7 @@ model BoqItem {
 model LaborResource {
   id              String   @id @default(uuid())
   boqItemId       String
-  boqItem         BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  boqItem         BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   tradeName       String
   numberOfWorkers Decimal  @default(1) @db.Decimal(10, 2)
   totalHours      Decimal  @default(8) @db.Decimal(10, 2)
@@ -5534,7 +5534,7 @@ model LaborResource {
 model MaterialResource {
   id          String   @id @default(uuid())
   boqItemId   String
-  boqItem     BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  boqItem     BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   description String
   unit        String   @default("pcs")
   quantity    Decimal  @default(1) @db.Decimal(15, 4)
@@ -5550,7 +5550,7 @@ model MaterialResource {
 model EquipmentResource {
   id            String   @id @default(uuid())
   boqItemId     String
-  boqItem       BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: Cascade)
+  boqItem       BoqItem  @relation(fields: [boqItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   description   String
   durationDays  Decimal  @default(1) @db.Decimal(10, 2)
   numberOfUnits Decimal  @default(1) @db.Decimal(10, 2)
@@ -5567,9 +5567,9 @@ model EquipmentResource {
 model ActualCost {
   id            String    @id @default(uuid())
   projectId     String
-  project       Project   @relation(fields: [projectId], references: [id])
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   boqItemId     String?
-  boqItem       BoqItem?  @relation(fields: [boqItemId], references: [id])
+  boqItem       BoqItem?  @relation(fields: [boqItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   costType      String    // labor, material, equipment, other
   description   String
   amount        Decimal   @db.Decimal(15, 2)
@@ -5598,7 +5598,7 @@ model IctTicket {
   status           String    @default("NEW") // NEW, ASSIGNED, IN_PROGRESS, PENDING, RESOLVED, CLOSED, REJECTED
 
   requesterId      String?
-  requester        User?     @relation("IctTicketRequester", fields: [requesterId], references: [id])
+  requester        User?     @relation("IctTicketRequester", fields: [requesterId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   requesterName    String?
   requesterEmail   String?
   requesterPhone   String?
@@ -5606,10 +5606,10 @@ model IctTicket {
   location         String?   // Head Office, Site Camp, Branch Office
 
   projectId        String?
-  project          Project?  @relation(fields: [projectId], references: [id])
+  project          Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   assignedToId     String?
-  assignedTo       User?     @relation("IctTicketAssignee", fields: [assignedToId], references: [id])
+  assignedTo       User?     @relation("IctTicketAssignee", fields: [assignedToId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   assignedToName   String?
   assignedAt       DateTime?
 
@@ -5618,7 +5618,7 @@ model IctTicket {
   closedAt         DateTime?
 
   assetId          String?
-  asset            IctAsset? @relation(fields: [assetId], references: [id])
+  asset            IctAsset? @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   diagnosis        String?   // Reported root cause & troubleshooting details
   resolutionNotes  String?   // Actions taken & solution summary
@@ -5665,10 +5665,10 @@ model IctAsset {
   department         String?
 
   projectId          String?
-  project            Project?  @relation(fields: [projectId], references: [id])
+  project            Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   assignedEmployeeId String?
-  assignedEmployee   Employee? @relation(fields: [assignedEmployeeId], references: [id])
+  assignedEmployee   Employee? @relation(fields: [assignedEmployeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   attachmentUrl      String?
   notes              String?
@@ -5697,16 +5697,16 @@ model IctMaintenanceJob {
   priority               String    @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
 
   assetId                String?
-  asset                  IctAsset? @relation(fields: [assetId], references: [id])
+  asset                  IctAsset? @relation(fields: [assetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   ticketId               String?
-  ticket                 IctTicket? @relation(fields: [ticketId], references: [id])
+  ticket                 IctTicket? @relation(fields: [ticketId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   projectId              String?
-  project                Project?  @relation(fields: [projectId], references: [id])
+  project                Project?  @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   assignedTechnicianId   String?
-  assignedTechnician     User?     @relation("IctTechnician", fields: [assignedTechnicianId], references: [id])
+  assignedTechnician     User?     @relation("IctTechnician", fields: [assignedTechnicianId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   assignedTechnicianName String?
 
   scheduledDate          DateTime?
@@ -5792,13 +5792,13 @@ model IctStockIssue {
   department       String?
 
   projectId        String?
-  project          Project?           @relation(fields: [projectId], references: [id])
+  project          Project?           @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   ticketId         String?
-  ticket           IctTicket?         @relation(fields: [ticketId], references: [id])
+  ticket           IctTicket?         @relation(fields: [ticketId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   maintenanceJobId String?
-  maintenanceJob   IctMaintenanceJob? @relation(fields: [maintenanceJobId], references: [id])
+  maintenanceJob   IctMaintenanceJob? @relation(fields: [maintenanceJobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   purpose          String?
   issuedDate       DateTime           @default(now())
@@ -5848,41 +5848,21 @@ model IctInstallation {
 // Ethiopian Civil Code Loan Contract Standards
 // ==========================================
 
-enum LoanType {
-  PERSONAL_LOAN   // የግል ብድር
-  EMERGENCY_LOAN  // የድንገተኛ አደጋ ብድር
-  SALARY_ADVANCE  // የደመወዝ ቅድሚያ ክፍያ
-  MEDICAL_LOAN    // የሕክምና ብድር
-  HOUSING_LOAN    // የመኖሪያ ቤት ብድር
-  OTHER           // ሌላ ብድር
-}
 
-enum LoanStatus {
-  PENDING    // Submitted by employee / requested
-  REVIEWED   // HR / Finance reviewed
-  APPROVED   // Management approved
-  REJECTED   // Rejected with reason
-  ACTIVE     // Disbursed and actively in repayment
-  COMPLETED  // Fully paid off (balance = 0)
-  SUSPENDED  // Temporarily frozen by HR/Management decision
-}
 
-enum InstallmentStatus {
-  PENDING    // Scheduled for future deduction
-  PAID       // Deducted from payroll or paid early
-  POSTPONED  // Postponed & carried forward by HR/Company decision
-  WAIVED     // Specifically forgiven or written off
-}
+
+
+
 
 model EmployeeLoan {
   id                  String       @id @default(uuid())
   loanNo              String       @unique // e.g. LN-2019-0001
   employeeId          String
-  employee            Employee     @relation(fields: [employeeId], references: [id])
+  employee            Employee     @relation(fields: [employeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   projectId           String?
-  project             Project?     @relation(fields: [projectId], references: [id])
+  project             Project?     @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  loanType            LoanType     @default(PERSONAL_LOAN)
+  loanType            String       @default("PERSONAL_LOAN")
   purpose             String       // Specific justification or purpose
   principalAmount     Decimal      @db.Decimal(15, 2) // Original approved loan amount in ETB
   repaymentPeriod     Int          // Total months (e.g. 6, 10, 12, 24)
@@ -5894,7 +5874,7 @@ model EmployeeLoan {
   startMonth          Int          // 1 to 13 (Meskerem to Pagume)
   startYear           Int          // Ethiopian Fiscal Year (e.g. 2019 ዓ.ም)
 
-  status              LoanStatus   @default(PENDING)
+  status              String       @default("PENDING")
 
   // Workflow timestamps & actors
   requestedAt         DateTime     @default(now())
@@ -5930,13 +5910,13 @@ model EmployeeLoan {
 model EmployeeLoanInstallment {
   id                  String             @id @default(uuid())
   loanId              String
-  loan                EmployeeLoan       @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  loan                EmployeeLoan       @relation(fields: [loanId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   installmentNo       Int                // 1, 2, 3...
   month               Int                // Ethiopian Month (1-13)
   year                Int                // Ethiopian Year (e.g. 2019)
   scheduledAmount     Decimal            @db.Decimal(15, 2)
   paidAmount          Decimal            @default(0) @db.Decimal(15, 2)
-  status              InstallmentStatus  @default(PENDING)
+  status              String             @default("PENDING")
 
   // Flexible carry-forward & postponement
   isPostponed         Boolean            @default(false)
@@ -5949,9 +5929,9 @@ model EmployeeLoanInstallment {
 
   // Payment linkage
   payrollRecordId     String?
-  payrollRecord       PayrollRecord?     @relation(fields: [payrollRecordId], references: [id])
+  payrollRecord       PayrollRecord?     @relation(fields: [payrollRecordId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   repaymentId         String?
-  repayment           EmployeeLoanRepayment? @relation(fields: [repaymentId], references: [id])
+  repayment           EmployeeLoanRepayment? @relation(fields: [repaymentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   paidAt              DateTime?
 
   createdAt           DateTime           @default(now())
@@ -5965,7 +5945,7 @@ model EmployeeLoanRepayment {
   id                  String             @id @default(uuid())
   repaymentNo         String             @unique // e.g. REP-2019-0001
   loanId              String
-  loan                EmployeeLoan       @relation(fields: [loanId], references: [id])
+  loan                EmployeeLoan       @relation(fields: [loanId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   amount              Decimal            @db.Decimal(15, 2)
   repaymentDate       DateTime           @default(now())
   repaymentType       String             @default("PAYROLL_DEDUCTION") // PAYROLL_DEDUCTION, EARLY_CASH, BANK_DEPOSIT, TERMINATION_CLEARANCE
@@ -5973,7 +5953,7 @@ model EmployeeLoanRepayment {
   month               Int?               // Ethiopian month if payroll
   year                Int?               // Ethiopian year if payroll
   payrollRecordId     String?
-  payrollRecord       PayrollRecord?     @relation(fields: [payrollRecordId], references: [id])
+  payrollRecord       PayrollRecord?     @relation(fields: [payrollRecordId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   recordedBy          String?
   notes               String?
 
@@ -6089,7 +6069,7 @@ model CheckPrintTemplate {
 
   // Millimeter Field Coordinates & Layout (JSON)
   // Stores xMm, yMm, widthMm, fontSize, fontWeight, format, isBoxed, etc. for all check fields
-  fieldPositions        Json
+  fieldPositions        String   @db.NVarChar(Max)
 
   // Preview Artwork Mockup (optional custom check leaf background for visual alignment)
   previewBgImageUrl     String?
@@ -6143,13 +6123,13 @@ model BankCheck {
   checkNumber           String              // Pre-printed check leaf number e.g. "00482910"
   
   bankAccountId         String
-  bankAccount           BankAccount         @relation(fields: [bankAccountId], references: [id])
+  bankAccount           BankAccount         @relation(fields: [bankAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   chequeBookId          String?
-  chequeBook            ChequeBook?         @relation(fields: [chequeBookId], references: [id])
+  chequeBook            ChequeBook?         @relation(fields: [chequeBookId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   templateId            String?
-  template              CheckPrintTemplate? @relation(fields: [templateId], references: [id])
+  template              CheckPrintTemplate? @relation(fields: [templateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   paymentVoucherId      String?
   paymentVoucher        PaymentVoucher?     @relation(fields: [paymentVoucherId], references: [id])
@@ -6254,7 +6234,7 @@ model CheckReprintRequest {
 model CheckPrintLog {
   id                    String                @id @default(uuid())
   checkId               String
-  check                 BankCheck             @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  check                 BankCheck             @relation(fields: [checkId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   checkNumber           String
   voucherRef            String?
@@ -6271,7 +6251,7 @@ model CheckPrintLog {
   printedAt             DateTime              @default(now())
   
   reprintRequestId      String?
-  reprintRequest        CheckReprintRequest?  @relation(fields: [reprintRequestId], references: [id])
+  reprintRequest        CheckReprintRequest?  @relation(fields: [reprintRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   approvedBy            String?               // Admin who authorized reprint
   reprintReason         String?               @db.Text
@@ -6307,10 +6287,10 @@ model CadWeeklyReport {
   pageTotal             Int           @default(3)
 
   projectId             String
-  project               Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project               Project       @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   contractId            String?
-  contract              Contract?     @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  contract              Contract?     @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   // Header & Project Information
   projectName           String
@@ -6324,14 +6304,14 @@ model CadWeeklyReport {
   weekNo                Int?
 
   // Page 1: Causes of Claim - Follow up Form (Yes/No flags per day)
-  causesMatrix          Json
+  causesMatrix          String   @db.NVarChar(Max)
 
   // Page 2: Detailed Information of the Claim Event
-  claimEvents           Json
+  claimEvents           String   @db.NVarChar(Max)
   claimEventsRemark     String?       @db.Text
 
   // Page 3: Site Correspondence - Follow up Form (Yes/No flags per day)
-  correspondenceMatrix  Json
+  correspondenceMatrix  String   @db.NVarChar(Max)
   correspondenceRemark  String?       @db.Text
 
   // Review & Approval Workflow

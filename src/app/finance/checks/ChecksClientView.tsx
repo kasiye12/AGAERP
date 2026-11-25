@@ -199,7 +199,7 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
       const ref = check.paymentVoucherId || check.voucherNo;
       const res = await getPaymentVoucherDetails(ref);
       if (res.success && res.voucher) {
-        const pv = res.voucher;
+        const pv = res.voucher as any;
         setSelectedVoucherForModal({
           id: pv.id,
           voucherNo: pv.voucherNo,

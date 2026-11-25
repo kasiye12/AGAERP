@@ -54,7 +54,6 @@ async function main() {
 
   // 3. EMPLOYEES (HR)
   await prisma.employee.createMany({
-    skipDuplicates: true,
     data: [
       { employeeCode: 'EMP-001', firstName: 'Abebe', lastName: 'Kebede', department: 'Engineering', position: 'Project Manager', hireDate: new Date('2020-01-15'), basicSalary: 45000 },
       { employeeCode: 'EMP-002', firstName: 'Sara', lastName: 'Tadesse', department: 'Finance', position: 'Senior Accountant', hireDate: new Date('2021-03-10'), basicSalary: 35000 },
@@ -64,7 +63,6 @@ async function main() {
 
   // 4. CHART OF ACCOUNTS (Finance)
   await prisma.account.createMany({
-    skipDuplicates: true,
     data: [
       { accountCode: '1000', accountName: 'Cash at Bank (CBE)', type: 'ASSET', balance: 5000000.00 },
       { accountCode: '1001', accountName: 'Cash at Bank (Awash)', type: 'ASSET', balance: 3500000.00 },
