@@ -571,7 +571,9 @@ export function FacilitiesClientView({
                 >
                   <option value="ALL">All Categories</option>
                   <option value="OFFICE_MAINTENANCE">Office Maintenance</option>
-                  <option value="IT_SUPPORT">IT Support & Network</option>
+                  <option value="HVAC">HVAC & Climate Control</option>
+                  <option value="ELECTRICAL">Electrical & Lighting</option>
+                  <option value="PLUMBING">Plumbing & Water Fixtures</option>
                   <option value="SUPPLIES">Supplies & Consumables</option>
                 </select>
 

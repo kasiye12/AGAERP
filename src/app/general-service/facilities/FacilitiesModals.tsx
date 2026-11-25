@@ -619,7 +619,7 @@ export function NewFacilityRequestModal({
                 </div>
                 <div>
                   <h3 className="text-lg font-bold">New Facility / Maintenance Ticket</h3>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Log repairs, office supplies, or IT support request</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Log building repairs, electrical, plumbing, HVAC, or camp facilities</p>
                 </div>
               </div>
               <button
@@ -646,7 +646,7 @@ export function NewFacilityRequestModal({
                   type="text"
                   name="title"
                   required
-                  placeholder="e.g. Conference Room B Projector Malfunction"
+                  placeholder="e.g. Broken Door Hinge, AC Water Leak, or Light Fixture Repair"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>
@@ -662,12 +662,12 @@ export function NewFacilityRequestModal({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   >
                     <option value="OFFICE_MAINTENANCE">Office Maintenance & Furniture</option>
-                    <option value="IT_SUPPORT">IT & Networking Support</option>
+                    <option value="HVAC">HVAC & Air Conditioning</option>
                     <option value="ELECTRICAL">Electrical & Lighting</option>
                     <option value="PLUMBING">Plumbing & Water Fixtures</option>
                     <option value="CLEANING">Deep Cleaning / Janitorial</option>
                     <option value="SECURITY">Access Control & Physical Security</option>
-                    <option value="SUPPLIES">Stationery & Office Supplies</option>
+                    <option value="SUPPLIES">Camp & Facility Supplies</option>
                   </select>
                 </div>
 
@@ -1326,10 +1326,13 @@ export function EditFacilityRequestModal({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   >
                     <option value="OFFICE_MAINTENANCE">Office & Facilities Maintenance</option>
-                    <option value="IT_SUPPORT">IT Infrastructure & Networking</option>
+                    <option value="HVAC">HVAC & Climate Control</option>
                     <option value="ELECTRICAL">HVAC & Electrical Repairs</option>
                     <option value="PLUMBING">Sanitary & Water Works</option>
-                    <option value="SUPPLIES">Stationery & Consumables</option>
+                    <option value="SUPPLIES">Camp & Facility Consumables</option>
+                    {request.category === "IT_SUPPORT" && (
+                      <option value="IT_SUPPORT">Legacy IT Ticket (Migrated)</option>
+                    )}
                   </select>
                 </div>
                 <div>

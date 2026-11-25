@@ -34,6 +34,8 @@ import {
   HeartPulse,
   Scale,
   MapPin,
+  Laptop,
+  Headphones,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -358,7 +360,7 @@ export function GeneralServiceClientView({
             </span>
           </div>
           <p className="mt-1 text-xs text-blue-600 dark:text-blue-400 font-medium">
-            Building & IT Maintenance Tickets
+            Building, Civil & Camp Facilities Work Orders
           </p>
         </div>
 
@@ -431,6 +433,33 @@ export function GeneralServiceClientView({
             {medicalClaimsCount} Claims • {healthFacilitiesCount} Active Clinics
           </p>
         </div>
+      </div>
+
+      {/* Smart Professional Routing Handoff to ICT Helpdesk */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-gradient-to-r from-blue-50 to-indigo-50/50 dark:from-slate-900 dark:to-blue-950/20 border border-blue-200 dark:border-blue-900/60 rounded-xl text-xs shadow-xs">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-xl bg-blue-600 text-white shadow-xs shrink-0">
+            <Headphones className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <span>Looking for Computer, Network, Printer, or Software Help?</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">
+                ICT Module 34
+              </span>
+            </div>
+            <p className="text-slate-600 dark:text-slate-400 mt-0.5">
+              General Services manages physical buildings, utilities, janitorial, and camp security. For computer hardware, AutoCAD crashes, WiFi/LAN, and printer support, please log directly in the ICT Helpdesk.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/ict"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs transition-colors shrink-0 shadow-xs cursor-pointer"
+        >
+          <span>Open ICT Helpdesk</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </Link>
       </div>
 
       {/* Action Control Bar */}
