@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ShieldCheck, FileText, CheckCircle2, AlertOctagon } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
+import { OF027ExcelExportButton } from "@/components/common/OF027ExcelExportButton";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
@@ -31,6 +32,7 @@ export default async function OfficialOF027ReportPage() {
           Back to Equipment Maintenance
         </Link>
         <div className="flex items-center gap-2">
+          <OF027ExcelExportButton records={records} companySettings={company} />
           <PrintButton label="Print OF/AGA/EAMD/027 Vouchers" className="bg-rose-600 hover:bg-rose-700" />
         </div>
       </div>

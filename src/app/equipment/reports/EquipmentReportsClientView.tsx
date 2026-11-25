@@ -50,6 +50,12 @@ import {
 } from "./actions";
 import { registerEquipment } from "@/app/equipment/actions";
 import { formatPartsListSummary } from "@/lib/cannibalizationUtils";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
+import {
+  buildStyledExcelXml,
+  downloadStyledExcelFile,
+  ExcelColumnDef,
+} from "@/lib/styledExcelExport";
 
 interface Props {
   initialData: {
@@ -72,6 +78,7 @@ interface Props {
 }
 
 export default function EquipmentReportsClientView({ initialData }: Props) {
+  const settings = useCompanySettings();
   // Main division state: "MAINTENANCE" (Division 1) vs "ADMINISTRATION" (Division 2)
   const [activeDivision, setActiveDivision] = useState<"MAINTENANCE" | "ADMINISTRATION">("MAINTENANCE");
 
@@ -257,6 +264,77 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
     document.body.removeChild(link);
   };
 
+  // Designed Excel Export utility
+  const handleExportStyledExcel = () => {
+    if (!filteredEquipments || filteredEquipments.length === 0) {
+      alert("No equipment records to export.");
+      return;
+    }
+    const timestamp = new Date().toISOString().split("T")[0];
+    const columns: ExcelColumnDef[] = [
+      { header: "Equipment Code", subHeader: "የመለያ ቁጥር", align: "center", width: "120px" },
+      { header: "Equipment Name & Spec", subHeader: "የመሣሪያው ስም", align: "left", width: "220px" },
+      { header: "Brand & Model", subHeader: "ሞዴል / ብራንድ", align: "left", width: "160px" },
+      { header: "Plate / Serial №", subHeader: "ሰሌዳ / ሴሪያል ቁጥር", align: "center", width: "130px" },
+      { header: "Category", subHeader: "ምድብ", align: "center", width: "120px" },
+      { header: "Engine №", subHeader: "የሞተር ቁጥር", align: "left", width: "130px" },
+      { header: "Chassis №", subHeader: "የሻሲ ቁጥር", align: "left", width: "140px" },
+      { header: "Mfg Year", subHeader: "የተመረተበት ዓ.ም", align: "center", format: "number", width: "80px" },
+      { header: "Capacity", subHeader: "አቅም", align: "center", width: "100px" },
+      { header: "Fuel Type", subHeader: "የነዳጅ ዓይነት", align: "center", width: "90px" },
+      { header: "Operating Status", subHeader: "የሥራ ሁኔታ", align: "center", width: "110px" },
+      { header: "Assigned Project / Site", subHeader: "የተመደበበት ፕሮጀክት", align: "left", width: "180px" },
+    ];
+
+    const rows = filteredEquipments.map((eq) => {
+      const activeDeployment = eq.deployments?.[0];
+      const projectName = activeDeployment?.project?.name || "Central Yard";
+      return [
+        eq.equipmentCode,
+        eq.name,
+        `${eq.brand || "-"} ${eq.model || ""}`.trim(),
+        eq.plateNumber || eq.serialNumber || "-",
+        eq.category,
+        eq.engineNumber || "-",
+        eq.chassisNumber || "-",
+        eq.manufacturingYear || "-",
+        eq.capacity || "-",
+        eq.fuelType || "DIESEL",
+        eq.status,
+        projectName,
+      ];
+    });
+
+    const xml = buildStyledExcelXml({
+      filename: `TNT_EAMD_Master_Register_${timestamp}.xls`,
+      sheetName: "Equipment Master",
+      companySettings: settings,
+      documentNo: "OF/AGA/EAMD/001",
+      issueNo: "1",
+      securityProtocol: "CONTROLLED ASSET REGISTER",
+      title: "OFFICIAL HEAVY EQUIPMENT & MACHINERY MASTER REGISTER (የከባድ መሣሪያዎች ዋና መዝገብ)",
+      subtitle: "EAMD Division • Master Fleet Asset & Deployment Dossier",
+      filterSummary: `Division: ${activeDivision} • Filter: ${selectedProject === "ALL" ? "All Projects" : selectedProject} • Records: ${filteredEquipments.length}`,
+      columns,
+      rows,
+      totals: {
+        labelColumnSpan: 4,
+        values: [
+          `Total Registered Assets: ${filteredEquipments.length}`,
+          "-", "-", "-", "-", "-", "-", "-"
+        ],
+      },
+      signOffs: [
+        { title: "Prepared By", amharicTitle: "አዘጋጅ", name: "EAMD Equipment Officer", date: timestamp },
+        { title: "Reviewed By", amharicTitle: "ተቆጣጣሪ", name: "EAMD Maintenance Engineer", date: timestamp },
+        { title: "Approved By", amharicTitle: "አጽዳቂ", name: "Head, EAMD Division", date: timestamp },
+      ],
+      printOrientation: "Landscape",
+    });
+
+    downloadStyledExcelFile(xml, `TNT_EAMD_Master_Register_${timestamp}.xls`);
+  };
+
   // Generic form submission handler
   const handleFormAction = async (actionFn: (fd: FormData) => Promise<{ success: boolean; message?: string }>, e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -316,11 +394,22 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
                 <span>Print Official Dossier (A4)</span>
               </Link>
               <button
-                onClick={() => handleExportCSV(filteredEquipments, "TNT_EAMD_Master_Register")}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
+                type="button"
+                onClick={handleExportStyledExcel}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white shadow-sm transition-colors cursor-pointer"
+                title="Export official designed Excel spreadsheet with corporate letterhead, formatting, borders, and print layout"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Export Master Register</span>
+                <span>Export Designed Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleExportCSV(filteredEquipments, "TNT_EAMD_Master_Register")}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
+                title="Export raw CSV"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>CSV</span>
               </button>
             </div>
           </div>

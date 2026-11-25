@@ -20,6 +20,10 @@ import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { WorkflowApprovalAction } from "@/components/common/WorkflowApprovalAction";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
+import {
+  buildPaymentCertificateExcelXml,
+  downloadStyledExcelFile,
+} from "@/lib/styledExcelExport";
 
 export interface CertificateItemView {
   id: string;
@@ -162,6 +166,47 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
 
   const totalSumContract = totalContract > 0 ? totalContract : Number(data.subContractor.project.budget) || executedAmount;
 
+  const handleExportStyledExcel = () => {
+    try {
+      const xml = buildPaymentCertificateExcelXml({
+        certificateNo: data.certificateNo,
+        project: {
+          name: data.subContractor.project.name,
+          location: data.subContractor.project.location || "Addis Ababa",
+        },
+        clientName: "Addis Ababa City Administration",
+        consultantName: "Ethiopian Engineering Corporation",
+        contractorName: data.subContractor.name,
+        mainContractAmount: Number(data.subContractor.project.budget) || 6811465.0,
+        totalContractSum: totalSumContract,
+        priorPayments: data.priorPaymentHistory || [],
+        executedAmount,
+        vatRate: data.vatRate || 15,
+        vatAmount: vat15Pct,
+        totalExecutedWithVat: totalGrossWithVat,
+        previousPaymentDeduction,
+        rebateDeduction: 0,
+        retentionDeduction,
+        penaltyDeduction: 0,
+        advanceDeduction: advanceRepayment,
+        otherDeductions: otherDeductionAmt,
+        totalDeductions,
+        netSumDue,
+        amountInWords: `${formatETB(netSumDue)} Birr Only`,
+        preparedByTitle: "Site Quantity Surveyor",
+        approvedByTitle: "Resident Project Engineer",
+        certifiedByTitle: "Project General Manager",
+        companySettings: settings,
+      });
+
+      const filename = `OF_AGA_CON_008_Payment_Certificate_${data.certificateNo.replace(/\//g, "-")}.xls`;
+      downloadStyledExcelFile(xml, filename);
+    } catch (err) {
+      console.error("Payment Certificate Excel export error:", err);
+      alert("Failed to export designed Excel file.");
+    }
+  };
+
   return (
     <div className="space-y-4 max-w-6xl mx-auto pb-16">
       {/* Top Action Bar (Hidden when printed) */}
@@ -239,6 +284,16 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
             amount={netSumDue}
             size="sm"
           />
+
+          <button
+            type="button"
+            onClick={handleExportStyledExcel}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-colors cursor-pointer"
+            title="Export official designed Excel Payment Certificate (OF/AGA/CON/008) with formulas, letterhead, and print setup"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Export Designed Excel</span>
+          </button>
 
           <PrintButton
             label="Print"

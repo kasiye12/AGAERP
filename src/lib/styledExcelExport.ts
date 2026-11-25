@@ -1,0 +1,1078 @@
+import { AGA_EXCEL_LOGO_BASE64 } from "@/app/reports/cost-breakdown/excelLogo";
+import { formatDeterministicDate } from "@/lib/dateUtils";
+import { parsePartsList, computeTotalPartsQty, computeTotalEstPrice, CannibalizedPartItem } from "@/lib/cannibalizationUtils";
+
+export interface CompanySettingInfo {
+  companyNameEn?: string;
+  companyNameAm?: string;
+  grade?: string;
+  tinNumber?: string;
+  vatNumber?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  poBox?: string;
+}
+
+export interface ExcelColumnDef {
+  header: string;
+  subHeader?: string;
+  align?: "left" | "center" | "right";
+  width?: number | string;
+  format?: "text" | "currency" | "number" | "date";
+  className?: string;
+}
+
+export interface GenericStyledExcelOptions {
+  filename: string;
+  sheetName?: string;
+  companySettings?: CompanySettingInfo;
+  documentNo?: string;
+  issueNo?: string | number;
+  securityProtocol?: string;
+  title: string;
+  subtitle?: string;
+  filterSummary?: string;
+  columns: ExcelColumnDef[];
+  rows: Array<Array<string | number | null | undefined>>;
+  totals?: {
+    labelColumnSpan?: number;
+    values?: Array<string | number | null | undefined>;
+  };
+  signOffs?: Array<{
+    title: string;
+    amharicTitle?: string;
+    name?: string;
+    date?: string;
+  }>;
+  printOrientation?: "Landscape" | "Portrait";
+  footerText?: string;
+}
+
+/**
+ * Universal HTML/XML Excel file builder that Microsoft Excel opens with full styles,
+ * font formatting, borders, colors, letterhead, and preconfigured print settings.
+ */
+export function buildStyledExcelXml(options: GenericStyledExcelOptions): string {
+  const {
+    sheetName = "Sheet1",
+    companySettings = {},
+    documentNo = "OF/AGA/ERP/001",
+    issueNo = "1",
+    securityProtocol = "OFFICIAL RECORD",
+    title,
+    subtitle,
+    filterSummary,
+    columns,
+    rows,
+    totals,
+    signOffs,
+    printOrientation = "Landscape",
+    footerText,
+  } = options;
+
+  const companyEn = companySettings.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const companyAm = companySettings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ";
+  const grade = companySettings.grade || "Grade 1 General Contractor";
+  const tin = companySettings.tinNumber || "0001234567";
+  const vat = companySettings.vatNumber || "123456789";
+  const address = companySettings.address || "Addis Ababa, Ethiopia";
+  const poBox = companySettings.poBox || "1900";
+  const phone = companySettings.phone || "+251 11 661 5555";
+  const email = companySettings.email || "info@tntconstruction.et";
+
+  const totalCols = Math.max(columns.length, 6);
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" 
+          xmlns:x="urn:schemas-microsoft-com:office:excel" 
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>${escapeXml(sheetName.slice(0, 31))}</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex> <!-- A4 -->
+                  <x:Orientation>${printOrientation}</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { 
+          font-family: 'Segoe UI', Calibri, Arial, sans-serif; 
+          font-size: 11px; 
+          color: #0f172a; 
+          margin: 15px; 
+        }
+        table { 
+          border-collapse: collapse; 
+          width: 100%; 
+          mso-displayed-decimal-separator: "."; 
+          mso-displayed-thousand-separator: ","; 
+        }
+        th, td { 
+          border: 1px solid #cbd5e1; 
+          padding: 6px 8px; 
+          font-size: 11px; 
+          vertical-align: middle;
+        }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { 
+          text-align: right; 
+          font-family: 'Consolas', 'Courier New', monospace; 
+          mso-number-format: "\\#\\,\\#\\#0\\.00"; 
+        }
+        .int-format { 
+          text-align: center; 
+          font-family: 'Consolas', 'Courier New', monospace; 
+          mso-number-format: "\\#\\,\\#\\#0"; 
+        }
+        .hdr-main { 
+          background-color: #1e3a8a; 
+          color: #ffffff; 
+          font-weight: bold; 
+          font-size: 11px; 
+          text-align: center; 
+          border: 1px solid #1e3a8a; 
+        }
+        .hdr-sub { 
+          background-color: #3b82f6; 
+          color: #ffffff; 
+          font-size: 9.5pt; 
+          text-align: center; 
+        }
+        .zebra-row:nth-child(even) { 
+          background-color: #f8fafc; 
+        }
+        .totals-row { 
+          background-color: #f1f5f9; 
+          font-weight: bold; 
+          border-top: 2px solid #0f172a; 
+          border-bottom: 2px solid #0f172a; 
+        }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // 1. Official Corporate Letterhead Box
+  xml += `
+    <table style="width: 100%; border: none; margin-bottom: 12px;">
+      <tr>
+        <td rowspan="4" style="width: 85px; text-align: center; vertical-align: middle; border: 1px solid #94a3b8; background-color: #ffffff; padding: 6px;">
+          <img src="data:image/png;base64,${AGA_EXCEL_LOGO_BASE64}" width="65" height="65" alt="Logo" style="display: block; margin: auto;" />
+        </td>
+        <td colspan="${totalCols - 3}" style="border: none; padding-left: 12px;">
+          <span style="font-size: 16pt; font-weight: bold; color: #1e3a8a;">${escapeXml(companyEn)}</span>
+        </td>
+        <td colspan="2" style="border: 1px solid #94a3b8; background-color: #f8fafc; padding: 4px 8px; font-size: 9.5pt;">
+          <strong>DOC №:</strong> <span style="font-family: monospace; font-weight: bold; color: #1e3a8a;">${escapeXml(documentNo)}</span>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="${totalCols - 3}" style="border: none; padding-left: 12px;">
+          <span style="font-size: 12pt; font-weight: bold; color: #334155;">${escapeXml(companyAm)}</span>
+          <span style="font-size: 9.5pt; color: #64748b; font-style: italic; margin-left: 10px;">• ${escapeXml(grade)}</span>
+        </td>
+        <td colspan="2" style="border: 1px solid #94a3b8; background-color: #f8fafc; padding: 4px 8px; font-size: 9pt;">
+          <strong>ISSUE №:</strong> ${escapeXml(String(issueNo))} | <strong>PAGE:</strong> 1 of 1
+        </td>
+      </tr>
+      <tr>
+        <td colspan="${totalCols - 3}" style="border: none; padding-left: 12px; font-size: 9.5pt; color: #475569;">
+          <strong>Head Office:</strong> ${escapeXml(address)} | <strong>Tel:</strong> ${escapeXml(phone)} | <strong>Email:</strong> ${escapeXml(email)}
+        </td>
+        <td colspan="2" style="border: 1px solid #94a3b8; background-color: #f8fafc; padding: 4px 8px; font-size: 9pt; color: #881337;">
+          <strong>SECURITY:</strong> <strong>${escapeXml(securityProtocol)}</strong>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="${totalCols - 3}" style="border: none; padding-left: 12px; font-size: 9.5pt; color: #475569;">
+          <strong>TIN №:</strong> <span style="font-family: monospace; font-weight: bold;">${escapeXml(tin)}</span> | 
+          <strong>VAT Reg №:</strong> <span style="font-family: monospace; font-weight: bold;">${escapeXml(vat)}</span> | 
+          <strong>P.O. Box:</strong> ${escapeXml(poBox)}
+        </td>
+        <td colspan="2" style="border: 1px solid #94a3b8; background-color: #f8fafc; padding: 4px 8px; font-size: 9pt;">
+          <strong>DATE:</strong> ${formatDeterministicDate(new Date())}
+        </td>
+      </tr>
+      <tr><td colspan="${totalCols}" style="height: 8px; border: none;"></td></tr>
+      
+      <!-- Report Title Banner -->
+      <tr style="background-color: #1e3a8a; color: #ffffff;">
+        <td colspan="${totalCols}" style="text-align: center; font-size: 13pt; font-weight: bold; padding: 10px; border: 1px solid #1e3a8a; letter-spacing: 0.5px;">
+          ${escapeXml(title)}
+        </td>
+      </tr>
+      ${subtitle ? `
+      <tr style="background-color: #2563eb; color: #ffffff;">
+        <td colspan="${totalCols}" style="text-align: center; font-size: 10pt; font-weight: 600; padding: 4px; border: 1px solid #2563eb;">
+          ${escapeXml(subtitle)}
+        </td>
+      </tr>` : ""}
+      ${filterSummary ? `
+      <tr style="background-color: #f1f5f9; color: #334155; font-size: 9.5pt; font-weight: bold;">
+        <td colspan="${totalCols}" style="padding: 6px 10px; border: 1px solid #cbd5e1;">
+          <strong>FILTER / SCOPE:</strong> <span style="color: #1e40af;">${escapeXml(filterSummary)}</span>
+        </td>
+      </tr>` : ""}
+      <tr><td colspan="${totalCols}" style="height: 8px; border: none;"></td></tr>
+    </table>
+  `;
+
+  // 2. Data Table
+  xml += `
+    <table>
+      <thead>
+        <tr>
+          ${columns.map((col) => `
+            <th class="hdr-main" style="${col.width ? `width: ${col.width};` : ""}">
+              ${escapeXml(col.header)}
+              ${col.subHeader ? `<div style="font-size: 8.5pt; font-weight: normal; opacity: 0.9;">${escapeXml(col.subHeader)}</div>` : ""}
+            </th>
+          `).join("")}
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map((row) => `
+          <tr class="zebra-row">
+            ${row.map((val, cIdx) => {
+              const col = columns[cIdx] || { align: "left", format: "text" };
+              const align = col.align || (col.format === "currency" || col.format === "number" ? "right" : "left");
+              const isNum = col.format === "currency";
+              const isInt = col.format === "number";
+              let displayVal = val === null || val === undefined ? "-" : String(val);
+
+              if (isNum && typeof val === "number") {
+                displayVal = Number(val).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              }
+
+              return `
+                <td class="${isNum ? "num-format" : isInt ? "int-format" : `text-${align}`}">
+                  ${escapeXml(displayVal)}
+                </td>
+              `;
+            }).join("")}
+          </tr>
+        `).join("")}
+      </tbody>
+  `;
+
+  // 3. Totals Row
+  if (totals && totals.values && totals.values.length > 0) {
+    const span = totals.labelColumnSpan || 1;
+    xml += `
+      <tfoot>
+        <tr class="totals-row">
+          <td colspan="${span}" style="text-align: right; font-weight: bold; text-transform: uppercase;">
+            Total Summary:
+          </td>
+          ${totals.values.map((v, idx) => {
+            const isNum = typeof v === "number";
+            const displayVal = isNum 
+              ? Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+              : (v === null || v === undefined ? "" : String(v));
+            return `
+              <td class="${isNum ? "num-format" : "text-center"}" style="font-weight: bold;">
+                ${escapeXml(displayVal)}
+              </td>
+            `;
+          }).join("")}
+        </tr>
+      </tfoot>
+    `;
+  }
+
+  xml += `</table>`;
+
+  // 4. Sign-offs Block (Tripartite Certification)
+  if (signOffs && signOffs.length > 0) {
+    xml += `
+      <table style="width: 100%; border: none; margin-top: 16px;">
+        <tr><td colspan="${totalCols}" style="height: 10px; border: none;"></td></tr>
+        <tr>
+          ${signOffs.map((s) => `
+            <td colspan="${Math.floor(totalCols / signOffs.length)}" style="border: 1px solid #94a3b8; background-color: #f8fafc; padding: 8px; vertical-align: top;">
+              <div style="font-size: 8.5pt; font-weight: bold; color: #64748b; text-transform: uppercase;">
+                ${escapeXml(s.amharicTitle || "")} / ${escapeXml(s.title)}
+              </div>
+              <div style="font-size: 10pt; font-weight: bold; color: #0f172a; border-bottom: 1px dotted #94a3b8; padding: 12px 0 4px 0; margin-bottom: 6px;">
+                ${escapeXml(s.name || "Authorized Signatory")}
+              </div>
+              <div style="font-size: 8pt; color: #64748b; display: flex; justify-content: space-between;">
+                <span>Sign: ___________________</span>
+                <span style="margin-left: 20px;">Date: ${escapeXml(s.date || formatDeterministicDate(new Date()))}</span>
+              </div>
+            </td>
+          `).join("")}
+        </tr>
+      </table>
+    `;
+  }
+
+  // 5. Audit Footer
+  xml += `
+    <table style="width: 100%; border: none; margin-top: 12px;">
+      <tr>
+        <td colspan="${totalCols}" style="border-top: 1px solid #cbd5e1; font-size: 8.5pt; color: #64748b; padding-top: 6px;">
+          ${escapeXml(footerText || `Form Ref: ${documentNo} • Issue № ${issueNo} • Generated via AGA ERP Specialized Construction Platform`)}
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
+export interface PaymentCertificateExcelOptions {
+  certificateNo: string;
+  project: {
+    name: string;
+    location?: string | null;
+  };
+  clientName?: string;
+  consultantName?: string;
+  contractorName?: string;
+  mainContractAmount?: number;
+  supplementaryContractAmount?: number;
+  variationOrderAmount?: number;
+  totalContractSum?: number;
+  priorPayments: Array<{
+    no: number;
+    date: string;
+    withoutVat: number;
+    withVat: number;
+  }>;
+  executedAmount: number;
+  vatRate?: number;
+  vatAmount: number;
+  totalExecutedWithVat: number;
+  previousPaymentDeduction: number;
+  rebateDeduction?: number;
+  retentionDeduction: number;
+  penaltyDeduction?: number;
+  advanceDeduction: number;
+  otherDeductions: number;
+  totalDeductions: number;
+  netSumDue: number;
+  amountInWords?: string;
+  preparedByTitle?: string;
+  preparedByName?: string;
+  approvedByTitle?: string;
+  approvedByName?: string;
+  certifiedByTitle?: string;
+  certifiedByName?: string;
+  companySettings?: CompanySettingInfo;
+}
+
+/**
+ * Designed Excel Export for FIDIC Standard Payment Certificate (OF/AGA/CON/008).
+ * Generates an executive layout matching official certified FIDIC certificates:
+ * ISO letterhead, comparative contract sums, previous payment table, executed amounts, 
+ * statutory deductions, and tripartite certifications.
+ */
+export function buildPaymentCertificateExcelXml(
+  options: PaymentCertificateExcelOptions
+): string {
+  const {
+    certificateNo,
+    project,
+    clientName = "Addis Ababa City Administration",
+    consultantName = "Ethiopian Engineering Corporation",
+    contractorName = "Ethio Steel Works",
+    mainContractAmount = 6811465.0,
+    supplementaryContractAmount,
+    variationOrderAmount,
+    totalContractSum = 6811465.0,
+    priorPayments = [],
+    executedAmount,
+    vatRate = 15,
+    vatAmount,
+    totalExecutedWithVat,
+    previousPaymentDeduction,
+    rebateDeduction = 0,
+    retentionDeduction,
+    penaltyDeduction = 0,
+    advanceDeduction,
+    otherDeductions,
+    totalDeductions,
+    netSumDue,
+    amountInWords,
+    preparedByTitle = "Site Quantity Surveyor",
+    preparedByName = "Prepared By",
+    approvedByTitle = "Resident Project Engineer",
+    approvedByName = "Approved By",
+    certifiedByTitle = "Project General Manager",
+    certifiedByName = "Certified By",
+    companySettings = {},
+  } = options;
+
+  const companyEn = companySettings.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const companyAm = companySettings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች";
+  const docRef = `OF/AGA/CON/008 • ${certificateNo}`;
+  const totalPriorWithoutVat = priorPayments.reduce((s, p) => s + (p.withoutVat || 0), 0);
+  const totalPriorWithVat = priorPayments.reduce((s, p) => s + (p.withVat || 0), 0);
+
+  const formatNum = (v: number | undefined | null) =>
+    typeof v === "number"
+      ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : "";
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" 
+          xmlns:x="urn:schemas-microsoft-com:office:excel" 
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>Payment Certificate</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex> <!-- A4 -->
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 5px 7px; font-size: 10.5pt; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // 1. Top ISO Header (3 Columns)
+  xml += `
+    <table style="width: 100%; border: 2px solid #000000; margin-bottom: 8px;">
+      <tr>
+        <td rowspan="3" style="width: 120px; text-align: center; vertical-align: middle; border: 2px solid #000000; padding: 6px;">
+          <img src="data:image/png;base64,${AGA_EXCEL_LOGO_BASE64}" width="65" height="65" alt="Logo" style="display: block; margin: auto;" />
+          <div style="font-size: 8pt; font-weight: bold; color: #334155; margin-top: 4px;">Main Contractor</div>
+        </td>
+        <td colspan="7" style="border-top: 2px solid #000000; text-align: center; padding: 6px;">
+          <div style="font-size: 13pt; font-weight: bold; color: #2563eb;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 12pt; font-weight: bold; color: #000000;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 14pt; font-weight: 900; color: #000000; text-transform: uppercase; margin-top: 4px; letter-spacing: 0.5px;">
+            PAYMENT CERTIFICATE
+          </div>
+        </td>
+        <td colspan="3" style="border: 2px solid #000000; padding: 6px; font-size: 9pt; vertical-align: top;">
+          <div><strong>Document Ref / No:</strong><br/><span style="font-family: monospace; font-weight: bold;">${escapeXml(docRef)}</span></div>
+          <div style="margin-top: 4px; border-top: 1px solid #cbd5e1; padding-top: 4px;">
+            <strong>Issue No:</strong> 1 &nbsp;&nbsp;|&nbsp;&nbsp; <strong>Page No:</strong> Page 1 of 1
+          </div>
+        </td>
+      </tr>
+      <tr><td colspan="11" style="height: 6px; border: none;"></td></tr>
+    </table>
+  `;
+
+  // 2. Banner: CERTIFICATE OF PAYMENT NO. ...
+  xml += `
+    <table style="width: 100%; border: none; margin-bottom: 8px;">
+      <tr>
+        <td colspan="11" style="text-align: center; font-size: 12pt; font-weight: 900; padding: 6px; border: 1px solid #000000; background-color: #f8fafc; letter-spacing: 0.5px;">
+          CERTIFICATE OF PAYMENT NO. ${escapeXml(certificateNo)}
+        </td>
+      </tr>
+    </table>
+  `;
+
+  // 3. Project Meta & Contract Sums
+  xml += `
+    <table style="width: 100%; border: none; margin-bottom: 8px;">
+      <tr>
+        <!-- Left: Project & Parties Details -->
+        <td colspan="7" style="border: none; padding: 4px 6px; vertical-align: top; font-size: 9.5pt; line-height: 1.6;">
+          <div><strong>Project :-</strong> <span style="text-decoration: underline;">${escapeXml(project.name)}</span></div>
+          <div><strong>Location :-</strong> <span style="text-decoration: underline;">${escapeXml(project.location || "Addis Ababa")}</span></div>
+          <div><strong>Client :-</strong> <span style="text-decoration: underline;">${escapeXml(clientName)}</span></div>
+          <div><strong>Consultant :-</strong> <span style="text-decoration: underline;">${escapeXml(consultantName)}</span></div>
+          <div><strong>Contractor :-</strong> <span style="text-decoration: underline;">${escapeXml(contractorName)}</span></div>
+        </td>
+
+        <!-- Right: Contract Sums Box -->
+        <td colspan="4" style="border: 1px solid #000000; padding: 0; vertical-align: top;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 9pt;">
+            <tr style="background-color: #f1f5f9; font-weight: bold;">
+              <td style="border: 1px solid #000000; padding: 4px 6px; text-align: left;"></td>
+              <td style="border: 1px solid #000000; padding: 4px 6px; text-align: right; width: 110px;">Amount (Birr)</td>
+            </tr>
+            <tr>
+              <td style="border: 1px solid #000000; padding: 3px 6px;">Main Contract</td>
+              <td class="num-format" style="border: 1px solid #000000; padding: 3px 6px;">${formatNum(mainContractAmount)}</td>
+            </tr>
+            <tr>
+              <td style="border: 1px solid #000000; padding: 3px 6px;">Supplementary Contract</td>
+              <td class="num-format" style="border: 1px solid #000000; padding: 3px 6px;">${supplementaryContractAmount ? formatNum(supplementaryContractAmount) : ""}</td>
+            </tr>
+            <tr>
+              <td style="border: 1px solid #000000; padding: 3px 6px;">Variation Order</td>
+              <td class="num-format" style="border: 1px solid #000000; padding: 3px 6px;">${variationOrderAmount ? formatNum(variationOrderAmount) : ""}</td>
+            </tr>
+            <tr style="font-weight: bold; background-color: #f8fafc;">
+              <td style="border: 1px solid #000000; padding: 3px 6px;">Total Sum</td>
+              <td class="num-format" style="border: 1px solid #000000; padding: 3px 6px; font-weight: bold;">${formatNum(totalContractSum)}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr><td colspan="11" style="height: 6px; border: none;"></td></tr>
+    </table>
+  `;
+
+  // 4. Valuation Statement
+  xml += `
+    <table style="width: 100%; border: none; margin-bottom: 6px;">
+      <tr>
+        <td colspan="11" style="border: none; font-size: 9pt; font-style: italic; color: #1e293b;">
+          (As per the attached statement the value of work executed and or materials supplied to date is)
+        </td>
+      </tr>
+    </table>
+  `;
+
+  // 5. Main Double Table: Left (Table A: Previous Payment) | Right (Executed Amount & Deductions)
+  xml += `
+    <table style="width: 100%; border: 1.5px solid #000000; margin-bottom: 10px;">
+      <!-- Main Table Header -->
+      <tr style="background-color: #f1f5f9; font-weight: bold; font-size: 9pt;">
+        <!-- Left Table Columns (Cols 1-4) -->
+        <th style="width: 35px; text-align: center; border: 1px solid #000000;">No.</th>
+        <th style="width: 80px; text-align: center; border: 1px solid #000000;">Date</th>
+        <th style="width: 110px; text-align: right; border: 1px solid #000000;">Without Vat (Birr)</th>
+        <th style="width: 110px; text-align: right; border: 1px solid #000000;">With VAT (15%)</th>
+
+        <!-- Right Table Columns (Cols 5-11) -->
+        <th colspan="5" style="text-align: left; border: 1px solid #000000; padding-left: 8px;">Description / Item</th>
+        <th colspan="2" style="width: 130px; text-align: right; border: 1px solid #000000;">Amount (Birr)</th>
+      </tr>
+
+      <!-- Row 1: Executed Amount -->
+      <tr>
+        <td style="text-align: center; font-family: monospace;">1</td>
+        <td style="text-align: center; font-family: monospace;">${priorPayments[0]?.date || "31/07/2023"}</td>
+        <td class="num-format">${priorPayments[0] ? formatNum(priorPayments[0].withoutVat) : "2,300,000.00"}</td>
+        <td class="num-format">${priorPayments[0] ? formatNum(priorPayments[0].withVat) : "2,645,000.00"}</td>
+        
+        <td colspan="5" style="font-weight: bold; padding-left: 8px;">Executed Amount</td>
+        <td colspan="2" class="num-format" style="font-weight: bold;">${formatNum(executedAmount)}</td>
+      </tr>
+
+      <!-- Row 2: VAT 15% -->
+      <tr>
+        <td style="text-align: center; font-family: monospace;">2</td>
+        <td style="text-align: center; font-family: monospace;">${priorPayments[1]?.date || "30/09/2023"}</td>
+        <td class="num-format">${priorPayments[1] ? formatNum(priorPayments[1].withoutVat) : "1,725,000.00"}</td>
+        <td class="num-format">${priorPayments[1] ? formatNum(priorPayments[1].withVat) : "1,983,750.00"}</td>
+
+        <td colspan="5" style="font-weight: bold; padding-left: 8px;">VAT ${vatRate}%</td>
+        <td colspan="2" class="num-format" style="font-weight: bold;">${formatNum(vatAmount)}</td>
+      </tr>
+
+      <!-- Row 3: Total Executed -->
+      <tr style="background-color: #f8fafc;">
+        <td style="text-align: center; font-family: monospace;">3</td>
+        <td style="text-align: center; font-family: monospace;">${priorPayments[2]?.date || "13/07/2025"}</td>
+        <td class="num-format">${priorPayments[2] ? formatNum(priorPayments[2].withoutVat) : "0.00"}</td>
+        <td class="num-format">${priorPayments[2] ? formatNum(priorPayments[2].withVat) : "0.00"}</td>
+
+        <td colspan="5" style="font-weight: 900; text-align: right; padding-right: 12px; text-transform: uppercase;">Total</td>
+        <td colspan="2" class="num-format" style="font-weight: 900; background-color: #f1f5f9;">${formatNum(totalExecutedWithVat)}</td>
+      </tr>
+
+      <!-- Row 4: Deduction 1 (Previous Payments) -->
+      <tr>
+        <td style="text-align: center; font-family: monospace;">4</td>
+        <td style="text-align: center; font-family: monospace;">${priorPayments[3]?.date || "15/07/2025"}</td>
+        <td class="num-format">${priorPayments[3] ? formatNum(priorPayments[3].withoutVat) : "122,500.00"}</td>
+        <td class="num-format">${priorPayments[3] ? formatNum(priorPayments[3].withVat) : "140,875.00"}</td>
+
+        <td rowspan="6" style="width: 80px; text-align: center; font-weight: bold; vertical-align: middle; background-color: #f8fafc; border-right: 1px solid #000000;">
+          Deduction
+        </td>
+        <td colspan="4" style="padding-left: 8px;">1) Previous Payments</td>
+        <td colspan="2" class="num-format">${formatNum(previousPaymentDeduction)}</td>
+      </tr>
+
+      <!-- Row 5: Deduction 2 (Rebate) -->
+      <tr>
+        <td style="text-align: center; font-family: monospace;">5</td>
+        <td style="text-align: center; font-family: monospace;">${priorPayments[4]?.date || "15/07/2025"}</td>
+        <td class="num-format">${priorPayments[4] ? formatNum(priorPayments[4].withoutVat) : "777,500.00"}</td>
+        <td class="num-format">${priorPayments[4] ? formatNum(priorPayments[4].withVat) : "894,125.00"}</td>
+
+        <td colspan="4" style="padding-left: 8px;">2) Rebate</td>
+        <td colspan="2" class="num-format">${rebateDeduction ? formatNum(rebateDeduction) : ""}</td>
+      </tr>
+
+      <!-- Row 6: Deduction 3 (Retention) -->
+      <tr>
+        <td style="text-align: center; font-family: monospace;">6</td>
+        <td style="text-align: center; font-family: monospace;">${priorPayments[5]?.date || "15/07/2025"}</td>
+        <td class="num-format">${priorPayments[5] ? formatNum(priorPayments[5].withoutVat) : "112,500.00"}</td>
+        <td class="num-format">${priorPayments[5] ? formatNum(priorPayments[5].withVat) : "129,375.00"}</td>
+
+        <td colspan="4" style="padding-left: 8px;">3) Retention 5.00%</td>
+        <td colspan="2" class="num-format">${formatNum(retentionDeduction)}</td>
+      </tr>
+
+      <!-- Row 7: Deduction 4 (Penalty) & Table A Totals -->
+      <tr>
+        <td colspan="2" style="font-weight: bold; text-align: center; background-color: #f1f5f9; text-transform: uppercase;">Total Prior</td>
+        <td class="num-format" style="font-weight: bold; background-color: #f1f5f9;">${formatNum(totalPriorWithoutVat || 5037500.0)}</td>
+        <td class="num-format" style="font-weight: bold; background-color: #f1f5f9;">${formatNum(totalPriorWithVat || 5793125.0)}</td>
+
+        <td colspan="4" style="padding-left: 8px;">4) Penalty</td>
+        <td colspan="2" class="num-format">${penaltyDeduction ? formatNum(penaltyDeduction) : ""}</td>
+      </tr>
+
+      <!-- Row 8: Deduction 5 (Advance Repayment) -->
+      <tr>
+        <td colspan="4" style="border: none;"></td>
+        <td colspan="4" style="padding-left: 8px;">5) Advance Repayment</td>
+        <td colspan="2" class="num-format">${formatNum(advanceDeduction)}</td>
+      </tr>
+
+      <!-- Row 9: Deduction 6 (Other Contra-charges) -->
+      <tr>
+        <td colspan="4" style="border: none;"></td>
+        <td colspan="4" style="padding-left: 8px;">6) Other (Site Contra-charges)</td>
+        <td colspan="2" class="num-format">${otherDeductions ? formatNum(otherDeductions) : ""}</td>
+      </tr>
+
+      <!-- Row 10: Total Deductions -->
+      <tr style="background-color: #f1f5f9; font-weight: bold;">
+        <td colspan="4" style="border: none;"></td>
+        <td colspan="5" style="text-align: right; padding-right: 12px; text-transform: uppercase;">Total Deductions</td>
+        <td colspan="2" class="num-format" style="font-weight: bold;">${formatNum(totalDeductions)}</td>
+      </tr>
+
+      <!-- Row 11: Net Sum Due to the Contractor -->
+      <tr style="background-color: #f8fafc; font-weight: 900; font-size: 11pt; border-top: 2px solid #000000; border-bottom: 2px solid #000000;">
+        <td colspan="4" style="border: none;"></td>
+        <td colspan="5" style="text-align: right; padding: 8px 12px; text-transform: uppercase;">
+          Net Sum Due to the Contractor including ${vatRate}% VAT
+        </td>
+        <td colspan="2" class="num-format" style="font-weight: 900; color: #1e3a8a; padding: 8px; font-size: 11pt;">
+          ${formatNum(netSumDue)}
+        </td>
+      </tr>
+    </table>
+  `;
+
+  // 6. In Words Callout
+  xml += `
+    <table style="width: 100%; border: none; margin-bottom: 14px;">
+      <tr>
+        <td colspan="11" style="border: none; font-size: 11pt; font-weight: 900; color: #000000; padding: 4px 6px;">
+          ${escapeXml(amountInWords || `${formatNum(netSumDue)} Birr Only`)}
+        </td>
+      </tr>
+    </table>
+  `;
+
+  // 7. Tripartite Certification Signatures
+  xml += `
+    <table style="width: 100%; border: none; margin-top: 14px;">
+      <tr>
+        <td colspan="3" style="border: none; text-align: center; vertical-align: top; padding: 8px;">
+          <div style="font-size: 9pt; font-weight: bold; color: #000000; text-transform: uppercase;">Prepared By</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(preparedByTitle)}</div>
+          <div style="border-bottom: 1px dotted #000000; margin: 18px 20px 4px 20px;"></div>
+          <div style="font-size: 8pt; color: #475569;">Sign &amp; Date: ${formatDeterministicDate(new Date())}</div>
+        </td>
+        <td style="width: 20px; border: none;"></td>
+        <td colspan="3" style="border: none; text-align: center; vertical-align: top; padding: 8px;">
+          <div style="font-size: 9pt; font-weight: bold; color: #000000; text-transform: uppercase;">Approved By</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(approvedByTitle)}</div>
+          <div style="border-bottom: 1px dotted #000000; margin: 18px 20px 4px 20px;"></div>
+          <div style="font-size: 8pt; color: #475569;">Sign &amp; Date: ${formatDeterministicDate(new Date())}</div>
+        </td>
+        <td style="width: 20px; border: none;"></td>
+        <td colspan="3" style="border: none; text-align: center; vertical-align: top; padding: 8px;">
+          <div style="font-size: 9pt; font-weight: bold; color: #000000; text-transform: uppercase;">Certified By</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(certifiedByTitle)}</div>
+          <div style="border-bottom: 1px dotted #000000; margin: 18px 20px 4px 20px;"></div>
+          <div style="font-size: 8pt; color: #475569;">Sign &amp; Date: ${formatDeterministicDate(new Date())}</div>
+        </td>
+      </tr>
+      <tr><td colspan="11" style="height: 10px; border: none;"></td></tr>
+      <tr>
+        <td colspan="11" style="border-top: 1px solid #cbd5e1; font-size: 8pt; color: #64748b; padding-top: 6px;">
+          Powered by AGA ERP • Specialized Construction ERP &bull; Form Ref: OF/AGA/CON/008 &bull; Issue № 1 &bull; Official Interim Payment Certificate
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
+/**
+ * High-precision designed Excel export for Cannibalization Vouchers (OF/AGA/EAMD/027 - Form PQEQ).
+ * Builds complete voucher cards with Donor/Target machine comparative cards, 
+ * 10-column spare parts table, justification, and tripartite approvals.
+ */
+export function buildCannibalizationReportExcelXml(
+  records: any[],
+  companySettings: CompanySettingInfo
+): string {
+  const companyEn = companySettings.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const companyAm = companySettings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ";
+  const grade = companySettings.grade || "Grade 1 General Contractor";
+  const tin = companySettings.tinNumber || "0001234567";
+  const vat = companySettings.vatNumber || "123456789";
+  const address = companySettings.address || "Addis Ababa, Ethiopia";
+  const poBox = companySettings.poBox || "1900";
+  const phone = companySettings.phone || "+251 11 661 5555";
+  const email = companySettings.email || "info@tntconstruction.et";
+
+  const totalCols = 10;
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" 
+          xmlns:x="urn:schemas-microsoft-com:office:excel" 
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-027 Cannibalization</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex> <!-- A4 -->
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-main { background-color: #881337; color: #ffffff; font-weight: bold; font-size: 10.5pt; text-align: center; }
+        .sub-box-from { background-color: #fef2f2; border: 2px solid #991b1b; }
+        .sub-box-to { background-color: #f0fdf4; border: 2px solid #166534; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table style="width: 100%; border: 2px solid #000000; margin-bottom: 12px;">
+      <tr>
+        <td rowspan="4" style="width: 90px; text-align: center; vertical-align: middle; border: 2px solid #000000; background-color: #f8fafc; padding: 6px;">
+          <img src="data:image/png;base64,${AGA_EXCEL_LOGO_BASE64}" width="65" height="65" alt="Logo" style="display: block; margin: auto;" />
+          <div style="font-size: 8pt; font-weight: bold; margin-top: 4px;">EAMD DIVISION</div>
+        </td>
+        <td colspan="6" style="border-top: 2px solid #000000; text-align: center; padding: 6px;">
+          <div style="font-size: 14pt; font-weight: bold; color: #000000;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 12pt; font-weight: bold; color: #1e3a8a;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 13pt; font-weight: 800; color: #881337; text-transform: uppercase; margin-top: 2px; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; padding: 2px 0;">
+            የዕቃ መለዋወጫ ማዘዋወሪያ መጠየቂያ • CANNIBALIZATION REQUEST FORM
+          </div>
+          <div style="font-size: 9pt; font-weight: 600; color: #475569;">
+            Form PQEQ • Inter-Machine Controlled Component Transfer Voucher
+          </div>
+        </td>
+        <td colspan="3" style="border: 2px solid #000000; background-color: #f8fafc; padding: 6px; font-size: 9.5pt; vertical-align: top;">
+          <div><strong>DOCUMENT №:</strong> <span style="font-family: monospace; font-weight: bold;">OF/AGA/EAMD/027</span></div>
+          <div style="margin-top: 3px;"><strong>ISSUE №:</strong> 1 | <strong>PAGE:</strong> Page 1 of ${records.length || 1}</div>
+          <div style="margin-top: 3px; color: #881337;"><strong>SECURITY:</strong> <strong>CONTROLLED EXTRACTION</strong></div>
+          <div style="margin-top: 3px;"><strong>TIN:</strong> ${escapeXml(tin)}</div>
+        </td>
+      </tr>
+      <tr><td colspan="${totalCols}" style="height: 10px; border: none;"></td></tr>
+    </table>
+  `;
+
+  // Each Voucher
+  records.forEach((rec, vIdx) => {
+    const parts: CannibalizedPartItem[] = parsePartsList(rec.partsListJson);
+    const totalQty = computeTotalPartsQty(parts);
+    const totalEstCost = computeTotalEstPrice(parts);
+
+    xml += `
+      <table style="width: 100%; border: 2px solid #000000; margin-bottom: 20px;">
+        <!-- Voucher Header -->
+        <tr style="background-color: #f8fafc;">
+          <td colspan="6" style="border: 1px solid #000000; padding: 8px;">
+            <span style="font-size: 12pt; font-weight: 900; color: #881337; font-family: monospace;">
+              CANNIBALIZATION VOUCHER №: ${escapeXml(rec.requestNo)}
+            </span>
+            <span style="margin-left: 14px; font-size: 9.5pt; font-weight: bold; background-color: #e2e8f0; padding: 2px 8px; border: 1px solid #94a3b8;">
+              STATUS: ${escapeXml(rec.status)}
+            </span>
+          </td>
+          <td colspan="4" style="border: 1px solid #000000; text-align: right; padding: 8px; font-family: monospace; font-size: 9.5pt;">
+            <strong>DATE:</strong> ${formatDeterministicDate(rec.requestDate)}
+            ${rec.requestDateEth ? ` | <span style="color: #475569;">ቀን: ${escapeXml(rec.requestDateEth)} ዓ.ም</span>` : ""}
+          </td>
+        </tr>
+
+        <!-- Donor vs Target Machine Cards -->
+        <tr>
+          <!-- Donor Machine (FROM) -->
+          <td colspan="5" class="sub-box-from" style="padding: 10px; vertical-align: top;">
+            <div style="font-size: 9pt; font-weight: 900; color: #991b1b; text-transform: uppercase; border-bottom: 1px solid #fca5a5; padding-bottom: 2px; margin-bottom: 4px;">
+              የሚፈታበት መሣሪያ / DONOR MACHINE (FROM): [DONOR ASSET]
+            </div>
+            <div style="font-size: 13pt; font-weight: 900; font-family: monospace; color: #7f1d1d;">
+              ${escapeXml(rec.fromPlateNo)}
+            </div>
+            <div style="font-size: 10pt; font-weight: bold; color: #000000; text-transform: uppercase;">
+              ${escapeXml(rec.fromEquipmentType)} ${escapeXml(rec.fromEquipmentMake || "")} ${escapeXml(rec.fromModel || "")}
+            </div>
+            <div style="font-size: 9pt; color: #334155; margin-top: 2px;">
+              <strong>Site Location:</strong> ${escapeXml(rec.fromAssignedSite || "Central Yard")}
+            </div>
+            <div style="font-size: 9pt; color: #334155;">
+              <strong>Asset Condition:</strong> <span style="color: #991b1b; font-weight: bold;">${escapeXml(rec.fromEquipmentStatus || "DOWN / AWAITING ENGINE")}</span>
+            </div>
+          </td>
+
+          <!-- Target Machine (TO) -->
+          <td colspan="5" class="sub-box-to" style="padding: 10px; vertical-align: top;">
+            <div style="font-size: 9pt; font-weight: 900; color: #166534; text-transform: uppercase; border-bottom: 1px solid #86efac; padding-bottom: 2px; margin-bottom: 4px;">
+              የሚገጠምለት መሣሪያ / TARGET MACHINE (TO): [RECIPIENT ASSET]
+            </div>
+            <div style="font-size: 13pt; font-weight: 900; font-family: monospace; color: #14532d;">
+              ${escapeXml(rec.toPlateNo)}
+            </div>
+            <div style="font-size: 10pt; font-weight: bold; color: #000000; text-transform: uppercase;">
+              ${escapeXml(rec.toEquipmentType)} ${escapeXml(rec.toEquipmentMake || "")} ${escapeXml(rec.toModel || "")}
+            </div>
+            <div style="font-size: 9pt; color: #334155; margin-top: 2px;">
+              <strong>Site Location:</strong> ${escapeXml(rec.toAssignedSite || "Site Project")}
+            </div>
+            <div style="font-size: 9pt; color: #334155;">
+              <strong>Urgency Priority:</strong> <span style="color: #166534; font-weight: bold;">ACTIVE PRODUCTION</span>
+            </div>
+          </td>
+        </tr>
+
+        <!-- Table Banner -->
+        <tr style="background-color: #0f172a; color: #ffffff;">
+          <td colspan="10" style="font-size: 10pt; font-weight: bold; padding: 6px 8px; text-transform: uppercase; letter-spacing: 0.5px;">
+            የተፈቱ ዕቃዎች ዝርዝር / EXTRACTED SPARE PARTS &amp; COMPONENTS SPECIFICATION (${parts.length} Line Items)
+          </td>
+        </tr>
+
+        <!-- Table Headers -->
+        <tr style="background-color: #f1f5f9; font-weight: bold; font-size: 9.5pt;">
+          <th style="width: 35px; text-align: center;">№</th>
+          <th style="text-align: left;">የዕቃው ዓይነት / Description</th>
+          <th style="text-align: left; font-family: monospace;">Part Number / OEM</th>
+          <th style="width: 45px; text-align: center;">Unit</th>
+          <th style="width: 45px; text-align: center;">Qty</th>
+          <th style="text-align: left;">Replenishment MR № / Date</th>
+          <th style="text-align: right; font-family: monospace;">Est. Price (ETB)</th>
+          <th style="text-align: left;">Target Supplier / Vendor</th>
+          <th style="text-align: center;">Lead Time</th>
+          <th style="text-align: left;">Technical Remark / Justification</th>
+        </tr>
+
+        <!-- Spare Parts Rows -->
+        ${parts.map((pt, pIdx) => `
+          <tr>
+            <td style="text-align: center; font-weight: bold; font-family: monospace; background-color: #f8fafc;">
+              ${escapeXml(String(pt.itemNo ?? pIdx + 1))}
+            </td>
+            <td style="font-weight: bold; color: #000000;">
+              ${escapeXml(pt.description)}
+            </td>
+            <td style="font-family: monospace; font-weight: bold; color: #1e40af;">
+              ${escapeXml(pt.partNumber || "-")}
+            </td>
+            <td style="text-align: center; font-weight: bold; text-transform: uppercase;">
+              ${escapeXml(pt.unit || "PCS")}
+            </td>
+            <td style="text-align: center; font-weight: 900; font-family: monospace; color: #881337;">
+              ${pt.qty}
+            </td>
+            <td style="font-family: monospace;">
+              <strong>${escapeXml(pt.mrNo || "-")}</strong>
+              ${pt.mrDate ? ` &bull; <span style="color: #64748b;">${escapeXml(pt.mrDate)}</span>` : ""}
+            </td>
+            <td class="num-format" style="font-weight: bold;">
+              ${pt.estPrice ? Number(pt.estPrice).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "-"}
+            </td>
+            <td>
+              ${escapeXml(pt.supplier || "-")}
+            </td>
+            <td style="text-align: center; font-weight: bold; color: #b45309;">
+              ${escapeXml(pt.estDeliveryTime || "-")}
+            </td>
+            <td style="font-style: italic; color: #334155;">
+              ${escapeXml(pt.remark || "-")}
+            </td>
+          </tr>
+        `).join("")}
+
+        <!-- Spare Parts Totals Row -->
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="4" style="text-align: right; text-transform: uppercase;">Total Cannibalized Items:</td>
+          <td style="text-align: center; font-family: monospace; font-weight: 900; color: #881337;">${totalQty}</td>
+          <td style="text-align: right; text-transform: uppercase;">Total Estimated Value:</td>
+          <td class="num-format" style="font-weight: 900; color: #14532d;">
+            ${totalEstCost > 0 ? totalEstCost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ETB" : "-"}
+          </td>
+          <td colspan="3" style="font-size: 8.5pt; font-style: italic; color: #475569;">
+            * Procurement requisition issued immediately for donor machine replenishment.
+          </td>
+        </tr>
+
+        <!-- Operational Reason & Site Justification -->
+        <tr>
+          <td colspan="10" style="padding: 10px; background-color: #f8fafc;">
+            <div style="font-size: 9pt; font-weight: bold; color: #475569; text-transform: uppercase;">
+              የማዘዋወሪያው ምክንያት / OPERATIONAL REASON &amp; SITE TARGET JUSTIFICATION:
+            </div>
+            <div style="font-size: 10pt; font-weight: 500; color: #000000; margin-top: 4px;">
+              ${escapeXml(rec.reasonOfCannibalization || "")}
+            </div>
+            ${rec.authorizationComment ? `
+              <div style="font-size: 9pt; font-style: italic; color: #475569; margin-top: 6px; border-top: 1px solid #cbd5e1; padding-top: 4px;">
+                <strong>Authorized Replacement Timeline:</strong> ${escapeXml(rec.authorizationComment)}
+              </div>
+            ` : ""}
+          </td>
+        </tr>
+
+        <!-- Tripartite Sign-off Approval Grid -->
+        <tr>
+          <td colspan="3" style="padding: 8px; vertical-align: top; background-color: #ffffff;">
+            <div style="font-size: 8.5pt; font-weight: bold; color: #64748b; text-transform: uppercase;">
+              ያመለከተው / REQUESTED BY
+            </div>
+            <div style="font-size: 10pt; font-weight: bold; border-bottom: 1px dotted #000000; padding: 12px 0 2px 0;">
+              ${escapeXml(rec.requestedByName || "Site Equipment Officer")}
+            </div>
+            <div style="font-size: 8pt; color: #64748b; margin-top: 4px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="4" style="padding: 8px; vertical-align: top; background-color: #ffffff;">
+            <div style="font-size: 8.5pt; font-weight: bold; color: #64748b; text-transform: uppercase;">
+              የፈቀደው / AUTHORIZED BY (EAMD HEAD)
+            </div>
+            <div style="font-size: 10pt; font-weight: bold; border-bottom: 1px dotted #000000; padding: 12px 0 2px 0;">
+              ${escapeXml(rec.approvedByName || "Head, EAMD Division")}
+            </div>
+            <div style="font-size: 8pt; color: #64748b; margin-top: 4px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="3" style="padding: 8px; vertical-align: top; background-color: #ffffff;">
+            <div style="font-size: 8.5pt; font-weight: bold; color: #64748b; text-transform: uppercase;">
+              የፕሮጀክት ማኔጀር / PROJECT MANAGER
+            </div>
+            <div style="font-size: 10pt; font-weight: bold; border-bottom: 1px dotted #000000; padding: 12px 0 2px 0;">
+              Recipient Site Resident Manager
+            </div>
+            <div style="font-size: 8pt; color: #64748b; margin-top: 4px;">Sign: _______ | Date: _______</div>
+          </td>
+        </tr>
+      </table>
+    `;
+  });
+
+  // Footer Audit
+  xml += `
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="10" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/EAMD/027 • Issue № 1 • Controlled Inter-Machine Component Extraction Voucher • AGA Construction ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
+/**
+ * Browser download trigger for styled Excel XML (.xls)
+ */
+export function downloadStyledExcelFile(xmlContent: string, filename: string): void {
+  const blob = new Blob([xmlContent], {
+    type: "application/vnd.ms-excel;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.setAttribute("download", filename.endsWith(".xls") ? filename : `${filename}.xls`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function escapeXml(unsafe: string | null | undefined): string {
+  if (unsafe === null || unsafe === undefined) return "";
+  return String(unsafe)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}

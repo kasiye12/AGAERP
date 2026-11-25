@@ -54,6 +54,12 @@ import {
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { parsePartsList, formatPartsListSummary } from "@/lib/cannibalizationUtils";
 import { JobCardModal, JobCardData } from "@/components/common/JobCardModal";
+import { useCompanySettings } from "@/components/common/useCompanySettings";
+import {
+  buildStyledExcelXml,
+  downloadStyledExcelFile,
+  ExcelColumnDef,
+} from "@/lib/styledExcelExport";
 
 export interface SerializedJobCard {
   id: string;
@@ -313,6 +319,7 @@ export default function MaintenanceClientView({
   toolControls = [],
   cannibalizationRecords = [],
 }: MaintenanceClientViewProps) {
+  const settings = useCompanySettings();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [serviceTypeFilter, setServiceTypeFilter] = useState("ALL");
@@ -589,6 +596,85 @@ export default function MaintenanceClientView({
     document.body.removeChild(link);
   };
 
+  // Export Designed Excel for Job Cards
+  const handleExportStyledExcel = () => {
+    if (!filteredJobCards || filteredJobCards.length === 0) {
+      alert("No job cards available to export.");
+      return;
+    }
+    const timestamp = new Date().toISOString().split("T")[0];
+    const columns: ExcelColumnDef[] = [
+      { header: "Job Card №", subHeader: "የካርድ ቁጥር", align: "center", width: "120px" },
+      { header: "Asset Type", subHeader: "የንብረት ዓይነት", align: "center", width: "130px" },
+      { header: "Plate / Code", subHeader: "ሰሌዳ / መለያ", align: "center", width: "120px" },
+      { header: "Asset Name", subHeader: "የመሣሪያው ስም", align: "left", width: "200px" },
+      { header: "Service Type", subHeader: "የጥገና ዓይነት", align: "center", width: "120px" },
+      { header: "Issue Date", subHeader: "የተሰጠበት ቀን", align: "center", width: "100px" },
+      { header: "Completion Date", subHeader: "የተጠናቀቀበት ቀን", align: "center", width: "100px" },
+      { header: "Status", subHeader: "ሁኔታ", align: "center", width: "95px" },
+      { header: "Lead Mechanic", subHeader: "ኃላፊ መካኒክ", align: "left", width: "150px" },
+      { header: "Complaint / Fault", subHeader: "የብልሽት ዝርዝር", align: "left", width: "220px" },
+      { header: "Parts Count", subHeader: "የዕቃዎች ብዛት", align: "center", format: "number", width: "85px" },
+      { header: "Total Cost (ETB)", subHeader: "ጠቅላላ ወጪ", align: "right", format: "currency", width: "130px" },
+    ];
+
+    let totalExpense = 0;
+    let totalParts = 0;
+
+    const rows = filteredJobCards.map((c) => {
+      const assetType = c.equipmentId ? "Heavy Equipment" : "Fleet Vehicle";
+      const assetCode = c.equipment?.equipmentCode || c.vehicle?.plateNumber || "N/A";
+      const assetName = c.equipment?.name || (c.vehicle ? `${c.vehicle.make} ${c.vehicle.model}` : "N/A");
+      const cost = c.serviceInputs.reduce((sum, inp) => {
+        const uCost = inp.material?.unitCost ? Number(inp.material.unitCost) : 500;
+        return sum + Number(inp.quantityUsed) * uCost;
+      }, 0);
+      totalExpense += cost;
+      totalParts += c.serviceInputs.length;
+
+      return [
+        c.jobNumber,
+        assetType,
+        assetCode,
+        assetName,
+        c.serviceType,
+        formatDeterministicDate(c.issueDate),
+        c.completionDate ? formatDeterministicDate(c.completionDate) : "-",
+        c.status,
+        c.mechanicName || "Unassigned",
+        c.complaint || "-",
+        c.serviceInputs.length,
+        cost,
+      ];
+    });
+
+    const xml = buildStyledExcelXml({
+      filename: `AGA_MAINTENANCE_JOBCARDS_${timestamp}.xls`,
+      sheetName: "Work Orders",
+      companySettings: settings,
+      documentNo: "OF/AGA/EAMD/002",
+      issueNo: "1",
+      securityProtocol: "CONTROLLED MAINTENANCE DOSSIER",
+      title: "EQUIPMENT & VEHICLE MAINTENANCE WORK ORDER REGISTRY (የጥገና ሥራዎች መዝገብ)",
+      subtitle: "EAMD Maintenance Division • Corrective & Preventive Service Orders",
+      filterSummary: `Total Orders: ${filteredJobCards.length} • Filter: Active Work Orders`,
+      columns,
+      rows,
+      totals: {
+        labelColumnSpan: 10,
+        values: [totalParts, totalExpense],
+      },
+      signOffs: [
+        { title: "Prepared By", amharicTitle: "አዘጋጅ", name: "Chief Workshop Inspector", date: timestamp },
+        { title: "Reviewed By", amharicTitle: "ተቆጣጣሪ", name: "Maintenance Superintendent", date: timestamp },
+        { title: "Approved By", amharicTitle: "አጽዳቂ", name: "Head, EAMD Division", date: timestamp },
+      ],
+      printOrientation: "Landscape",
+    });
+
+    downloadStyledExcelFile(xml, `AGA_MAINTENANCE_JOBCARDS_${timestamp}.xls`);
+  };
+
   // Export Daily Spare Parts 2016 CSV
   const handleExportSparePartsCSV = () => {
     const headers = [
@@ -630,6 +716,75 @@ export default function MaintenanceClientView({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Export Designed Excel for Daily Spare Parts Ledger
+  const handleExportSparePartsStyledExcel = () => {
+    if (!sparePartExpenses || sparePartExpenses.length === 0) {
+      alert("No spare parts expense records to export.");
+      return;
+    }
+    const timestamp = new Date().toISOString().split("T")[0];
+    const columns: ExcelColumnDef[] = [
+      { header: "№", subHeader: "ተ.ቁ", align: "center", width: "45px" },
+      { header: "Equipment Type", subHeader: "የመሣሪያ ዓይነት", align: "left", width: "140px" },
+      { header: "Plate / Serial №", subHeader: "ሰሌዳ ቁጥር", align: "center", width: "120px" },
+      { header: "Spare Part / Item Description", subHeader: "የመለዋወጫ ዕቃ ዝርዝር", align: "left", width: "240px" },
+      { header: "PO / Ref №", subHeader: "የትዕዛዝ ቁጥር", align: "center", width: "120px" },
+      { header: "Unit", subHeader: "መለኪያ", align: "center", width: "60px" },
+      { header: "Qty", subHeader: "ብዛት", align: "center", format: "number", width: "60px" },
+      { header: "Unit Cost (ETB)", subHeader: "የአንዱ ዋጋ", align: "right", format: "currency", width: "120px" },
+      { header: "Total Cost Inc. 15% VAT (ETB)", subHeader: "ጠቅላላ ወጪ ከቫት ጋር", align: "right", format: "currency", width: "160px" },
+      { header: "Supplier / Workshop", subHeader: "አቅራቢ ድርጅት", align: "left", width: "170px" },
+      { header: "Expense Date", subHeader: "የወጪ ቀን", align: "center", width: "100px" },
+    ];
+
+    let totalQty = 0;
+    let totalCostWithVat = 0;
+
+    const rows = sparePartExpenses.map((s, idx) => {
+      totalQty += Number(s.quantity) || 0;
+      totalCostWithVat += Number(s.totalCostWithVat) || 0;
+      return [
+        idx + 1,
+        s.equipmentType,
+        s.equipmentPlate,
+        s.sparePartName,
+        s.poNo || "-",
+        s.unit,
+        s.quantity,
+        Number(s.unitCost) || 0,
+        Number(s.totalCostWithVat) || 0,
+        s.supplier || "-",
+        s.expenseDate || "-",
+      ];
+    });
+
+    const xml = buildStyledExcelXml({
+      filename: `AGA_SPARE_PARTS_EXPENSE_LEDGER_${timestamp}.xls`,
+      sheetName: "Daily Spare Parts",
+      companySettings: settings,
+      documentNo: "OF/AGA/EAMD/003",
+      issueNo: "1",
+      securityProtocol: "CONTROLLED EXPENDITURE LEDGER",
+      title: "EQUIPMENT SPARE PARTS & WORKSHOP EXPENSE LEDGER (የዕቃ መለዋወጫዎችና የጥገና ወጪ መዝገብ)",
+      subtitle: "EAMD Maintenance Division • Certified Spare Part Consumption & VAT Ledger",
+      filterSummary: `All Procurement Records (${sparePartExpenses.length} records) • Currency: Ethiopian Birr (ETB)`,
+      columns,
+      rows,
+      totals: {
+        labelColumnSpan: 6,
+        values: [totalQty, "-", totalCostWithVat, "-", "-"],
+      },
+      signOffs: [
+        { title: "Recorded By", amharicTitle: "መዝጋቢ", name: "Spare Parts Storekeeper", date: timestamp },
+        { title: "Verified By", amharicTitle: "ያረጋገጠው", name: "Mechanical Inspector", date: timestamp },
+        { title: "Authorized By", amharicTitle: "አጽዳቂ", name: "Head, EAMD Division", date: timestamp },
+      ],
+      printOrientation: "Landscape",
+    });
+
+    downloadStyledExcelFile(xml, `AGA_SPARE_PARTS_EXPENSE_LEDGER_${timestamp}.xls`);
   };
 
   return (
@@ -676,8 +831,17 @@ export default function MaintenanceClientView({
             <Printer className="w-5 h-5" />
           </button>
           <button
+            type="button"
+            onClick={handleExportStyledExcel}
+            className="p-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl shadow-sm transition cursor-pointer"
+            title="Export official designed Excel Maintenance Registry (OF/AGA/EAMD/002) with formatting and print layout"
+          >
+            <FileSpreadsheet className="w-5 h-5" />
+          </button>
+          <button
+            type="button"
             onClick={handleExportCSV}
-            className="p-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition"
+            className="p-3 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl transition border border-gray-200 dark:border-slate-700 cursor-pointer"
             title="Export CSV Maintenance Registry"
           >
             <Download className="w-5 h-5" />
@@ -1839,13 +2003,24 @@ export default function MaintenanceClientView({
                   17 procurement records with unit costs, standard 15% VAT calculations, verified PO references, and workshop vendor attribution.
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <button
+                  type="button"
+                  onClick={handleExportSparePartsStyledExcel}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-sm transition cursor-pointer"
+                  title="Export official designed Excel Spare Parts Ledger (OF/AGA/EAMD/003) with formatting and print layout"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Export Designed Excel</span>
+                </button>
+                <button
+                  type="button"
                   onClick={handleExportSparePartsCSV}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs shadow-sm transition cursor-pointer"
+                  title="Export raw CSV"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Export Ledger (CSV)
+                  <span>CSV</span>
                 </button>
                 <LogSparePartExpenseButton
                   equipmentList={equipmentList}
