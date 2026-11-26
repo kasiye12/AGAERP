@@ -10,22 +10,27 @@ import bcrypt from "bcryptjs";
 
 export async function createERPUser(formData: FormData) {
   try {
+    const employeeMode = (formData.get("employeeMode") as string) || "existing";
+    const employeeId = (formData.get("employeeId") as string)?.trim() || null;
+    let staffId = (formData.get("staffId") as string)?.trim() || null;
+    let firstName = (formData.get("firstName") as string)?.trim();
+    let lastName = (formData.get("lastName") as string)?.trim();
+    let department = (formData.get("department") as string)?.trim() || null;
+    let jobTitle = (formData.get("jobTitle") as string)?.trim() || null;
     const username = (formData.get("username") as string)?.trim().toLowerCase();
     const password = formData.get("password") as string;
-    const firstName = (formData.get("firstName") as string)?.trim();
-    const lastName = (formData.get("lastName") as string)?.trim();
     const email = (formData.get("email") as string)?.trim() || null;
     const roleId = formData.get("roleId") as string;
-    const jobTitle = (formData.get("jobTitle") as string)?.trim() || null;
-    const department = (formData.get("department") as string)?.trim() || null;
     const phoneNumber = (formData.get("phoneNumber") as string)?.trim() || null;
-    const staffId = (formData.get("staffId") as string)?.trim() || null;
     const approvalLimitStr = formData.get("approvalLimit") as string;
     const approvalLimit = approvalLimitStr ? parseFloat(approvalLimitStr) : 0;
+    const basicSalaryStr = formData.get("basicSalary") as string;
+    const basicSalary = basicSalaryStr ? parseFloat(basicSalaryStr) : 25000;
+    const employmentType = (formData.get("employmentType") as string)?.trim() || "PERMANENT";
     const notes = (formData.get("notes") as string)?.trim() || null;
 
-    if (!username || !password || !firstName || !lastName || !roleId) {
-      return { success: false, error: "Please fill in all required fields (Username, Password, Name, Role)." };
+    if (!username || !password || !roleId) {
+      return { success: false, error: "Please fill in all required user fields (Username, Password, Role)." };
     }
 
     if (password.length < 6) {
@@ -58,6 +63,75 @@ export async function createERPUser(formData: FormData) {
       return { success: false, error: "Selected system role does not exist." };
     }
 
+    // STEP 1: RESOLVE OR REGISTER HR EMPLOYEE RECORD
+    let targetEmployee = null;
+
+    // Check by employeeId if provided from selection
+    if (employeeId) {
+      targetEmployee = await prisma.employee.findUnique({
+        where: { id: employeeId },
+      });
+    }
+
+    // Check by employeeCode / staffId
+    if (!targetEmployee && staffId) {
+      targetEmployee = await prisma.employee.findUnique({
+        where: { employeeCode: staffId },
+      });
+    }
+
+    // Check by exact first & last name match
+    if (!targetEmployee && firstName && lastName) {
+      targetEmployee = await prisma.employee.findFirst({
+        where: {
+          firstName: { equals: firstName },
+          lastName: { equals: lastName },
+        },
+      });
+    }
+
+    if (targetEmployee) {
+      // Prevent duplicate user registrations for the same employee
+      const dupUser = await prisma.user.findFirst({
+        where: { staffId: targetEmployee.employeeCode },
+      });
+      if (dupUser) {
+        return {
+          success: false,
+          error: `Employee '${targetEmployee.firstName} ${targetEmployee.lastName}' (${targetEmployee.employeeCode}) is already linked to user account @${dupUser.username}. A single employee cannot have duplicate user accounts.`,
+        };
+      }
+
+      // Synchronize details with the master HR employee record
+      firstName = targetEmployee.firstName;
+      lastName = targetEmployee.lastName;
+      staffId = targetEmployee.employeeCode;
+      if (!department) department = targetEmployee.department;
+      if (!jobTitle) jobTitle = targetEmployee.position;
+    } else {
+      // Employee is NOT registered yet -> Register in HR Employee List first!
+      if (!firstName || !lastName) {
+        return { success: false, error: "First Name and Last Name are required to register an employee record." };
+      }
+
+      const generatedCode = staffId || `EMP-TNT-${Math.floor(100 + Math.random() * 900)}`;
+      targetEmployee = await prisma.employee.create({
+        data: {
+          employeeCode: generatedCode,
+          firstName,
+          lastName,
+          department: department || "Operations",
+          position: jobTitle || "Staff Specialist",
+          basicSalary,
+          hireDate: new Date(),
+          status: "ACTIVE",
+          employmentType,
+          location: "TNT Head Office - Addis Ababa",
+        },
+      });
+      staffId = targetEmployee.employeeCode;
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
 
     const newUser = await prisma.user.create({
@@ -78,7 +152,7 @@ export async function createERPUser(formData: FormData) {
       },
     });
 
-    // Record Audit Log
+    // Record Audit Log with full employee integration trace
     await prisma.auditLog.create({
       data: {
         action: "CREATE",
@@ -91,6 +165,8 @@ export async function createERPUser(formData: FormData) {
           department: newUser.department,
           jobTitle: newUser.jobTitle,
           approvalLimit: newUser.approvalLimit,
+          linkedEmployeeCode: targetEmployee.employeeCode,
+          isNewEmployeeRegistered: !employeeId,
         },
       },
     });
@@ -98,7 +174,9 @@ export async function createERPUser(formData: FormData) {
     revalidatePath("/settings/users");
     revalidatePath("/settings");
     revalidatePath("/hr/users");
-    return { success: true, user: newUser };
+    revalidatePath("/hr/directory");
+    revalidatePath("/hr");
+    return { success: true, user: newUser, employee: targetEmployee };
   } catch (error: any) {
     console.error("createERPUser error:", error);
     return { success: false, error: error.message || "Failed to create user account." };

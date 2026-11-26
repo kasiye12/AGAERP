@@ -51,11 +51,13 @@ export function UserManagementClientView({
   roles,
   auditLogs,
   allProjects = [],
+  employees = [],
 }: {
   users: any[];
   roles: any[];
   auditLogs: any[];
   allProjects?: any[];
+  employees?: any[];
 }) {
   const [activeTab, setActiveTab] = useState<
     "all" | "matrix" | "departments" | "financial" | "audit"
@@ -545,8 +547,38 @@ export function UserManagementClientView({
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[11px] font-mono text-slate-400">
-                                @{u.username} • {u.staffId || "AGA/EMP"}
+                              <div className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                <span>@{u.username}</span>
+                                <span>•</span>
+                                {(() => {
+                                  const linkedEmp = employees.find(
+                                    (e) =>
+                                      e.employeeCode === u.staffId ||
+                                      (e.firstName?.toLowerCase() === u.firstName?.toLowerCase() &&
+                                        e.lastName?.toLowerCase() === u.lastName?.toLowerCase())
+                                  );
+                                  if (linkedEmp) {
+                                    return (
+                                      <a
+                                        href={`/hr/employee/${linkedEmp.id}`}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors"
+                                        title={`Linked to HR Employee Record: ${linkedEmp.firstName} ${linkedEmp.lastName} (${linkedEmp.department})`}
+                                      >
+                                        <UserCheck className="w-2.5 h-2.5 text-emerald-600" />
+                                        <span>HR: {linkedEmp.employeeCode}</span>
+                                      </a>
+                                    );
+                                  }
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                                      title="Unlinked - No matching employee in HR Master List"
+                                    >
+                                      <AlertCircle className="w-2.5 h-2.5 text-amber-600" />
+                                      <span>{u.staffId || "Unlinked"}</span>
+                                    </span>
+                                  );
+                                })()}
                               </div>
                             </div>
                           </div>
@@ -748,9 +780,34 @@ export function UserManagementClientView({
                           <h4 className="font-bold text-slate-900 dark:text-white text-sm">
                             {u.firstName} {u.lastName}
                           </h4>
-                          <p className="text-xs text-indigo-600 dark:text-indigo-400 font-mono">
-                            @{u.username} • {u.staffId || "AGA/EMP"}
-                          </p>
+                          <div className="text-xs text-indigo-600 dark:text-indigo-400 font-mono flex items-center gap-1.5 flex-wrap">
+                            <span>@{u.username}</span>
+                            <span>•</span>
+                            {(() => {
+                              const linkedEmp = employees.find(
+                                (e) =>
+                                  e.employeeCode === u.staffId ||
+                                  (e.firstName?.toLowerCase() === u.firstName?.toLowerCase() &&
+                                    e.lastName?.toLowerCase() === u.lastName?.toLowerCase())
+                              );
+                              if (linkedEmp) {
+                                return (
+                                  <a
+                                    href={`/hr/employee/${linkedEmp.id}`}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition-colors"
+                                  >
+                                    <UserCheck className="w-2.5 h-2.5 text-emerald-600" />
+                                    <span>HR: {linkedEmp.employeeCode}</span>
+                                  </a>
+                                );
+                              }
+                              return (
+                                <span className="text-[10px] text-amber-600">
+                                  {u.staffId || "Unlinked"}
+                                </span>
+                              );
+                            })()}
+                          </div>
                         </div>
                       </div>
 
@@ -1057,6 +1114,8 @@ export function UserManagementClientView({
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         roles={roles}
+        employees={employees}
+        existingUsers={users}
       />
 
       <EditUserModal

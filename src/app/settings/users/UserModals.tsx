@@ -9,6 +9,7 @@ import {
   Key,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   Printer,
   Building2,
   Phone,
@@ -62,27 +63,139 @@ export const ERP_DEPARTMENTS = [
 ];
 
 // ========================================================
-// 1. CREATE USER MODAL
+// ========================================================
+// 1. CREATE USER MODAL (HR INTEGRATED)
 // ========================================================
 export function CreateUserModal({
   isOpen,
   onClose,
   roles,
+  employees = [],
+  existingUsers = [],
 }: {
   isOpen: boolean;
   onClose: () => void;
   roles: any[];
+  employees?: any[];
+  existingUsers?: any[];
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Integration modes: "existing" (select from HR) or "new" (register new HR employee + create user)
+  const [integrationMode, setIntegrationMode] = useState<"existing" | "new">("existing");
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
+  
+  // Controlled fields for auto-sync
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [staffId, setStaffId] = useState("");
+  const [department, setDepartment] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [basicSalary, setBasicSalary] = useState("25000");
+  const [employmentType, setEmploymentType] = useState("PERMANENT");
+  const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setError(null);
+      setDuplicateWarning(null);
+      setSelectedEmployeeId("");
+      setFirstName("");
+      setLastName("");
+      setStaffId("");
+      setDepartment("");
+      setJobTitle("");
+      setUsername("");
+      setEmail("");
+      setPhoneNumber("");
+      setIntegrationMode("existing");
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  function handleSelectEmployee(empId: string) {
+    setSelectedEmployeeId(empId);
+    setError(null);
+    setDuplicateWarning(null);
+
+    if (!empId) {
+      setFirstName("");
+      setLastName("");
+      setStaffId("");
+      setDepartment("");
+      setJobTitle("");
+      setUsername("");
+      return;
+    }
+
+    const emp = employees.find((e) => e.id === empId);
+    if (!emp) return;
+
+    // Check if this employee already has an active user account
+    const existing = existingUsers.find(
+      (u) =>
+        u.staffId === emp.employeeCode ||
+        (u.firstName?.toLowerCase() === emp.firstName?.toLowerCase() &&
+          u.lastName?.toLowerCase() === emp.lastName?.toLowerCase())
+    );
+
+    if (existing) {
+      setDuplicateWarning(
+        `⚠️ Warning: ${emp.firstName} ${emp.lastName} (${emp.employeeCode}) already has an active login account (@${existing.username}). To avoid duplicates, please edit their existing account instead of creating a new one.`
+      );
+    }
+
+    setFirstName(emp.firstName || "");
+    setLastName(emp.lastName || "");
+    setStaffId(emp.employeeCode || "");
+    setDepartment(emp.department || "");
+    setJobTitle(emp.position || "");
+
+    // Suggest clean username: firstname.lastname
+    const cleanFirst = (emp.firstName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const cleanLast = (emp.lastName || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    setUsername(`${cleanFirst}.${cleanLast}`);
+  }
+
+  function handleSwitchToNew() {
+    setIntegrationMode("new");
+    setSelectedEmployeeId("");
+    setDuplicateWarning(null);
+    setFirstName("");
+    setLastName("");
+    setStaffId(`EMP-TNT-${Math.floor(100 + Math.random() * 900)}`);
+    setDepartment("Project Operations & Engineering");
+    setJobTitle("Site Engineer");
+    setUsername("");
+  }
+
+  function handleSwitchToExisting() {
+    setIntegrationMode("existing");
+    setDuplicateWarning(null);
+    setStaffId("");
+    setFirstName("");
+    setLastName("");
+    setUsername("");
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (duplicateWarning) {
+      setError("Cannot provision user: this employee already has an active user account.");
+      return;
+    }
     setLoading(true);
     setError(null);
     const formData = new FormData(e.currentTarget);
+    formData.append("employeeMode", integrationMode);
+    if (selectedEmployeeId) {
+      formData.append("employeeId", selectedEmployeeId);
+    }
     const res = await createERPUser(formData);
     setLoading(false);
     if (!res.success) {
@@ -94,7 +207,7 @@ export function CreateUserModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -104,7 +217,7 @@ export function CreateUserModal({
             <div>
               <h2 className="text-lg font-bold">Provision New ERP User</h2>
               <p className="text-xs text-blue-100">
-                Create staff credentials and assign RBAC delegation
+                Integrated with Master HR Employee List &amp; RBAC Security
               </p>
             </div>
           </div>
@@ -116,6 +229,39 @@ export function CreateUserModal({
           </button>
         </div>
 
+        {/* Integration Mode Switcher */}
+        <div className="px-6 pt-4 pb-2 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSwitchToExisting}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                integrationMode === "existing"
+                  ? "bg-indigo-600 text-white shadow-xs"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>Link Existing HR Employee</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSwitchToNew}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
+                integrationMode === "new"
+                  ? "bg-indigo-600 text-white shadow-xs"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Register New Employee First</span>
+            </button>
+          </div>
+          <span className="text-[11px] font-mono text-slate-500">
+            {employees.length} Active Staff in HR
+          </span>
+        </div>
+
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
           {error && (
@@ -125,32 +271,124 @@ export function CreateUserModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Username *
-              </label>
-              <input
-                type="text"
-                name="username"
-                required
-                placeholder="e.g. jdoe"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
-              />
+          {duplicateWarning && (
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              <span>{duplicateWarning}</span>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Initial Password *
-              </label>
-              <input
-                type="password"
-                name="password"
-                required
-                placeholder="Minimum 6 characters"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
-              />
-            </div>
+          )}
 
+          {/* HR INTEGRATION SECTION */}
+          {integrationMode === "existing" ? (
+            <div className="p-4 rounded-xl border border-indigo-100 dark:border-indigo-900/40 bg-indigo-50/50 dark:bg-indigo-950/20 space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-indigo-950 dark:text-indigo-200 uppercase tracking-wider mb-1 flex items-center justify-between">
+                  <span>Select Employee from HR List *</span>
+                  <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-normal">
+                    Prevents duplicate employee registration
+                  </span>
+                </label>
+                <select
+                  value={selectedEmployeeId}
+                  onChange={(e) => handleSelectEmployee(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                >
+                  <option value="">-- Choose registered HR employee ({employees.length} available) --</option>
+                  {employees.map((emp) => {
+                    const hasUser = existingUsers.some(
+                      (u) =>
+                        u.staffId === emp.employeeCode ||
+                        (u.firstName?.toLowerCase() === emp.firstName?.toLowerCase() &&
+                          u.lastName?.toLowerCase() === emp.lastName?.toLowerCase())
+                    );
+                    return (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.employeeCode} • {emp.firstName} {emp.lastName} — {emp.department} ({emp.position}) {hasUser ? "⚠️ [Has User Account]" : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              {selectedEmployeeId && (
+                <div className="p-3 bg-white dark:bg-slate-800/80 rounded-lg border border-indigo-200 dark:border-indigo-800 text-xs flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <div>
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {firstName} {lastName}
+                      </span>
+                      <span className="text-slate-500 text-[11px] block">
+                        Code: {staffId} • {jobTitle} • {department}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                    HR Synchronized
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/50 dark:bg-blue-950/20 space-y-3">
+              <div className="flex items-center gap-2 text-blue-900 dark:text-blue-200 font-bold text-xs">
+                <Sparkles className="w-4 h-4 text-blue-600" />
+                <span>Employee is Not Registered: HR Dual-Registration Mode</span>
+              </div>
+              <p className="text-[11px] text-blue-700 dark:text-blue-300 leading-relaxed">
+                The employee is not currently in the HR Employee List. The system will first create their permanent HR employee record with statutory employment details, and then link this user account to that employee.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Employee Code *
+                  </label>
+                  <input
+                    type="text"
+                    name="staffId"
+                    value={staffId}
+                    onChange={(e) => setStaffId(e.target.value)}
+                    required
+                    placeholder="e.g. EMP-TNT-106"
+                    className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Basic Salary (ETB) *
+                  </label>
+                  <input
+                    type="number"
+                    name="basicSalary"
+                    value={basicSalary}
+                    onChange={(e) => setBasicSalary(e.target.value)}
+                    required
+                    placeholder="25000"
+                    className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Employment Type
+                  </label>
+                  <select
+                    name="employmentType"
+                    value={employmentType}
+                    onChange={(e) => setEmploymentType(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  >
+                    <option value="PERMANENT">Permanent Staff</option>
+                    <option value="CONTRACT">Contract Project Staff</option>
+                    <option value="TEMPORARY">Temporary / Casual</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* EMPLOYEE IDENTITY FIELDS */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                 First Name *
@@ -158,9 +396,16 @@ export function CreateUserModal({
               <input
                 type="text"
                 name="firstName"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
                 required
+                readOnly={integrationMode === "existing" && !!selectedEmployeeId}
                 placeholder="e.g. Abebe"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                className={`w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all ${
+                  integrationMode === "existing" && selectedEmployeeId
+                    ? "bg-slate-100 dark:bg-slate-800/50 cursor-not-allowed"
+                    : "bg-white dark:bg-slate-800"
+                }`}
               />
             </div>
             <div>
@@ -170,70 +415,28 @@ export function CreateUserModal({
               <input
                 type="text"
                 name="lastName"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
                 required
+                readOnly={integrationMode === "existing" && !!selectedEmployeeId}
                 placeholder="e.g. Kebede"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                className={`w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all ${
+                  integrationMode === "existing" && selectedEmployeeId
+                    ? "bg-slate-100 dark:bg-slate-800/50 cursor-not-allowed"
+                    : "bg-white dark:bg-slate-800"
+                }`}
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Corporate Email
-              </label>
-              <input
-                type="email"
-                name="email"
-                placeholder="user@enterprise.et"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Phone Number
-              </label>
-              <input
-                type="text"
-                name="phoneNumber"
-                placeholder="+251 911 000 000"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Staff ID
-              </label>
-              <input
-                type="text"
-                name="staffId"
-                placeholder="e.g. AGA/ENG/1045"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                System Role *
-              </label>
-              <select
-                name="roleId"
-                required
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
-              >
-                <option value="">Select an RBAC Role...</option>
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} ({r.category})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Department
+                Department *
               </label>
               <select
                 name="department"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                required
                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
               >
                 <option value="">Select Department...</option>
@@ -246,47 +449,133 @@ export function CreateUserModal({
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Job Title / Position
+                Job Title / Position *
               </label>
               <input
                 type="text"
                 name="jobTitle"
+                value={jobTitle}
+                onChange={(e) => setJobTitle(e.target.value)}
+                required
                 placeholder="e.g. Senior Project Manager"
                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
               />
             </div>
+            {integrationMode === "existing" && (
+              <input type="hidden" name="staffId" value={staffId} />
+            )}
+          </div>
 
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Financial Sign-off Limit (ETB)
-              </label>
-              <div className="relative">
+          {/* USER ACCOUNT CREDENTIALS */}
+          <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-1.5">
+              <Key className="w-4 h-4 text-indigo-600" />
+              <span>Login Credentials &amp; Access Roles</span>
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Username *
+                </label>
                 <input
-                  type="number"
-                  step="any"
-                  name="approvalLimit"
-                  placeholder="0.00 (Max transaction approval authority)"
-                  className="w-full pl-8 pr-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                  type="text"
+                  name="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  placeholder="e.g. abebe.kebede"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all font-mono"
                 />
-                <span className="absolute left-3 top-2.5 text-xs text-slate-400 font-bold">
-                  ETB
-                </span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">
-                Delegation ceiling for purchase requisitions, payment vouchers, and subcontractor IPC approvals.
-              </p>
-            </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Initial Password *
+                </label>
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  placeholder="Minimum 6 characters"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                />
+              </div>
 
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Administrative Notes
-              </label>
-              <textarea
-                name="notes"
-                rows={2}
-                placeholder="Duty station, security clearance, or site assignment remarks..."
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
-              />
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  System Role (RBAC) *
+                </label>
+                <select
+                  name="roleId"
+                  required
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                >
+                  <option value="">Select an RBAC Role...</option>
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.category})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Financial Sign-off Limit (ETB)
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    name="approvalLimit"
+                    placeholder="0.00 (Max transaction authority)"
+                    className="w-full pl-8 pr-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                  />
+                  <span className="absolute left-3 top-2.5 text-xs text-slate-400 font-bold">
+                    ETB
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Corporate Email
+                </label>
+                <input
+                  type="email"
+                  name="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="user@enterprise.et"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Phone Number
+                </label>
+                <input
+                  type="text"
+                  name="phoneNumber"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="+251 911 000 000"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                  Administrative Notes / Duty Assignment
+                </label>
+                <textarea
+                  name="notes"
+                  rows={2}
+                  placeholder="Duty station, security clearance, or site assignment remarks..."
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-hidden transition-all"
+                />
+              </div>
             </div>
           </div>
 
@@ -300,10 +589,22 @@ export function CreateUserModal({
             </button>
             <button
               type="submit"
-              disabled={loading}
-              className="px-5 py-2 text-sm font-bold rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 hover:from-blue-700 hover:via-indigo-700 hover:to-violet-700 text-white shadow-md shadow-indigo-500/25 transition-all disabled:opacity-50"
+              disabled={loading || !!duplicateWarning}
+              className="px-5 py-2 text-sm font-bold rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 hover:from-blue-700 hover:via-indigo-700 hover:to-violet-700 text-white shadow-md shadow-indigo-500/25 transition-all disabled:opacity-50 flex items-center gap-2"
             >
-              {loading ? "Creating..." : "Create User"}
+              {loading ? (
+                <span>Processing...</span>
+              ) : integrationMode === "new" ? (
+                <>
+                  <Plus className="w-4 h-4" />
+                  <span>Register Employee &amp; Create User</span>
+                </>
+              ) : (
+                <>
+                  <UserCheck className="w-4 h-4" />
+                  <span>Link Employee &amp; Create User</span>
+                </>
+              )}
             </button>
           </div>
         </form>
