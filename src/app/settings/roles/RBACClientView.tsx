@@ -66,6 +66,7 @@ import {
   EditWorkflowStepModal,
   CreateDelegationModal,
 } from "./RoleModals";
+import { AdminGovernanceNav } from "@/components/common/AdminGovernanceNav";
 
 interface Permission {
   id: string;
@@ -528,6 +529,7 @@ export default function RBACClientView({
 
   return (
     <div className="space-y-6 pb-20">
+      <AdminGovernanceNav />
       {/* ------------------------------------------------------------- */}
       {/* 1. COMMAND CONSOLE & EXECUTIVE KPI BAR */}
       {/* ------------------------------------------------------------- */}

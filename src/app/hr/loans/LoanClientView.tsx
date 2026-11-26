@@ -28,6 +28,7 @@ import {
   Eye,
 } from "lucide-react";
 import { LoanType, LoanStatus, InstallmentStatus } from "@prisma/client";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
   ETHIOPIAN_PAYROLL_YEARS,
@@ -758,23 +759,14 @@ export function LoanClientView({
                           )}
                         </td>
                         <td className="py-2.5 px-3.5 text-center">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                              loan.status === "ACTIVE"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                : loan.status === "COMPLETED"
-                                ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                                : loan.status === "SUSPENDED"
-                                ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                                : loan.status === "APPROVED"
-                                ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
-                                : loan.status === "REVIEWED"
-                                ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                            }`}
-                          >
-                            {loan.status}
-                          </span>
+                          <ApprovalStatusBadge
+                            entityType="EmployeeLoan"
+                            entityId={loan.id}
+                            entityTitle={`Loan Request: ${loan.employee.firstName} ${loan.employee.lastName} (${loan.loanType})`}
+                            currentStatus={loan.status}
+                            amount={loan.principalAmount}
+                            size="xs"
+                          />
                         </td>
                         <td className="py-2.5 px-3.5 text-right space-x-1">
                           {/* Workflow Step Buttons */}

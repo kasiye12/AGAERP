@@ -43,6 +43,7 @@ import {
   DeleteLeaveRequestButton,
 } from "./LeaveModals";
 import { LeaveRequestCertificateModal, LeaveCertificateData } from "@/components/common/LeaveRequestCertificateModal";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { LEAVE_REGULATIONS_PROCLAMATION_1156 } from "@/lib/statutoryLeave";
@@ -559,14 +560,13 @@ export default function LeaveClientView({
                         </td>
 
                         <td className="py-3 px-3 text-center">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(
-                              leave.status,
-                              leave.isSuspended
-                            )}`}
-                          >
-                            {leave.isSuspended ? "SUSPENDED" : leave.status}
-                          </span>
+                          <ApprovalStatusBadge
+                            entityType="LeaveRequest"
+                            entityId={leave.id}
+                            entityTitle={`Leave Request: ${leave.employeeName} (${leave.leaveType})`}
+                            currentStatus={leave.isSuspended ? "SUSPENDED" : leave.status}
+                            size="xs"
+                          />
                         </td>
 
                         <td className="py-3 px-4 text-right">

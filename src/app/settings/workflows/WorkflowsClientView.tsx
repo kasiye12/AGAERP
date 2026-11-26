@@ -50,6 +50,7 @@ import {
   ProjectOption,
 } from "./WorkflowModals";
 import { WorkflowHistoryModal } from "@/components/common/WorkflowHistoryModal";
+import { AdminGovernanceNav } from "@/components/common/AdminGovernanceNav";
 
 interface SerializedInstancePreview {
   id: string;
@@ -230,6 +231,7 @@ export function WorkflowsClientView({
 
   return (
     <div className="space-y-6">
+      <AdminGovernanceNav />
       {/* Header Banner */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>

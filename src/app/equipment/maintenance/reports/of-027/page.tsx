@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, ShieldCheck, FileText, CheckCircle2, AlertOctagon } from "lucide-react";
 import { PrintButton } from "@/components/common/PrintButton";
 import { OF027ExcelExportButton } from "@/components/common/OF027ExcelExportButton";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { getCompanySettings } from "@/lib/companySettings";
@@ -125,9 +126,15 @@ export default async function OfficialOF027ReportPage() {
                 <span className="font-mono font-black text-base text-rose-950 uppercase">
                   CANNIBALIZATION VOUCHER №: {rec.requestNo}
                 </span>
-                <span className="ml-3 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 border border-black/40">
-                  Status: {rec.status}
-                </span>
+                <ApprovalStatusBadge
+                  entityType="CannibalizationRequest"
+                  entityId={rec.id}
+                  entityTitle={`Cannibalization Voucher ${rec.requestNo}`}
+                  currentStatus={rec.status}
+                  amount={computeTotalEstPrice(parts)}
+                  size="xs"
+                  className="ml-3"
+                />
               </div>
               <div className="text-right text-[11px] font-mono">
                 <div>Date: {formatDeterministicDate(rec.requestDate)}</div>

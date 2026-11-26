@@ -44,6 +44,7 @@ import {
 } from "./UserModals";
 import { ProjectAssignmentMatrixView } from "./ProjectAssignmentMatrixView";
 import { toggleERPUserStatus, deleteERPUser } from "./actions";
+import { AdminGovernanceNav } from "@/components/common/AdminGovernanceNav";
 
 export function UserManagementClientView({
   users,
@@ -218,6 +219,7 @@ export function UserManagementClientView({
 
   return (
     <div className="space-y-6">
+      <AdminGovernanceNav />
       {/* ========================================================
           1. EXECUTIVE BANNER & KPIS
       ======================================================== */}

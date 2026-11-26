@@ -54,6 +54,7 @@ import {
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { parsePartsList, formatPartsListSummary } from "@/lib/cannibalizationUtils";
 import { JobCardModal, JobCardData } from "@/components/common/JobCardModal";
+import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
 import {
   buildStyledExcelXml,
@@ -1382,17 +1383,17 @@ export default function MaintenanceClientView({
 
                         {/* Status */}
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                              isClosed
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                                : card.status === "IN_PROGRESS"
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                                : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200 dark:border-blue-800"
-                            }`}
-                          >
-                            {card.status}
-                          </span>
+                          <ApprovalStatusBadge
+                            entityType="JobCard"
+                            entityId={card.id}
+                            entityTitle={`Job Card ${card.jobNumber} - ${card.equipment?.name || (card.vehicle ? `${card.vehicle.make} ${card.vehicle.model}` : "Asset")}`}
+                            currentStatus={card.status}
+                            amount={card.serviceInputs.reduce((sum, inp) => {
+                              const uCost = inp.material?.unitCost ? Number(inp.material.unitCost) : 500;
+                              return sum + Number(inp.quantityUsed) * uCost;
+                            }, 0)}
+                            size="xs"
+                          />
                         </td>
 
                         {/* Actions */}
