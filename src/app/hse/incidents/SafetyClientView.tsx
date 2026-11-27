@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   ShieldAlert,
   AlertTriangle,
   FileText,
+  FileSpreadsheet,
   Printer,
   Search,
   Filter,
@@ -205,6 +207,13 @@ export default function SafetyClientView({
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/hse/incidents/reports/of-071"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 hover:bg-red-100 dark:bg-red-950/30 dark:hover:bg-red-900/40 text-red-700 dark:text-red-300 font-semibold text-xs transition shadow-xs"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-red-600 dark:text-red-400" />
+            Form OF-071 Dossier
+          </Link>
           <LogIncidentModal employees={employees} projects={projects} />
         </div>
       </div>

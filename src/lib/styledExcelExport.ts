@@ -3863,6 +3863,316 @@ export function buildOF002ShiftLogExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/HSE/071 - SITE SAFETY INCIDENT, CAPA & TOOLBOX TALK DOSSIER
+// ============================================================================
+
+export interface OF071HseIncidentItem {
+  id: string;
+  incidentNo: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  projectCode: string;
+  projectName: string;
+  incidentDate: string;
+  incidentDateEth: string;
+  timeOfDay: string;
+  exactLocation: string;
+  shiftType: string;
+  severity: string;
+  injuryNature: string;
+  bodyPartAffected: string;
+  incidentDescription: string;
+  immediateCauses: string;
+  rootCauses: string;
+  correctiveActions: string;
+  preventativeMeasures: string;
+  lostWorkDays: number;
+  molsaNotified: boolean;
+  safetyOfficerName: string;
+  residentEngineerName: string;
+  status: string;
+}
+
+export interface OF071HseToolboxItem {
+  id: string;
+  tbtNumber: string;
+  projectName: string;
+  talkDate: string;
+  timeOfDay: string;
+  siteLocation: string;
+  tradeCrew: string;
+  topicCategory: string;
+  topicTitle: string;
+  keyHazardsIdentified: string;
+  controlMeasuresAgreed: string;
+  attendeesCount: number;
+  leaderName: string;
+  supervisorName: string;
+}
+
+export interface OF071HseReportData {
+  incidents: OF071HseIncidentItem[];
+  toolboxTalks: OF071HseToolboxItem[];
+}
+
+export function buildOF071HseExcelXml(
+  data: OF071HseReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-071 HSE Safety Dossier</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #15803d; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #f0fdf4; color: #166534; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #166534; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table>
+      <tr>
+        <td colspan="4" style="background-color: #15803d; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 13pt; font-weight: bold;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 11pt; font-weight: bold; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 8.5pt; color: #bbf7d0; margin-top: 3px;">OCCUPATIONAL HEALTH, SAFETY &amp; ENVIRONMENT (HSE) DIRECTORATE</div>
+        </td>
+        <td colspan="5" class="text-center" style="background-color: #15803d; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 12pt; font-weight: bold;">SITE SAFETY INCIDENT INVESTIGATION, CAPA &amp; TOOLBOX TALK DOSSIER</div>
+          <div style="font-size: 9.5pt; color: #dcfce7; margin-top: 2px;">የስራ ቦታ ደህንነት አደጋ ምርመራ፣ የማስተካከያ እርምጃ እና የቱልቦክስ ውይይት ሰነድ</div>
+          <div style="font-size: 8.5pt; color: #bbf7d0; margin-top: 3px;">Labour Proclamation 1156/2019 Part 7 • MoLSA Statutory Notice • ISO 45001:2018</div>
+        </td>
+        <td colspan="3" style="background-color: #15803d; color: #ffffff; padding: 8px; font-size: 8.5pt; vertical-align: middle;">
+          <table style="width: 100%; border: none; color: #ffffff;">
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Form Ref:</td><td style="border: none; padding: 1px; font-family: monospace;">OF/AGA/HSE/071</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Issue №:</td><td style="border: none; padding: 1px;">01</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Revision №:</td><td style="border: none; padding: 1px;">02 (Nov 2026)</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Print Date:</td><td style="border: none; padding: 1px;">${today}</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Incidents Section
+  xml += `
+    <table>
+      <thead>
+        <tr class="sec-banner">
+          <th colspan="12">SECTION 1 &bull; SAFETY INCIDENTS INVESTIGATION &amp; STATUTORY COMPLIANCE LOG</th>
+        </tr>
+        <tr class="hdr-primary">
+          <th style="width: 35px;">№</th>
+          <th style="width: 90px;">Incident №</th>
+          <th style="width: 80px;">Date (GC/EC)</th>
+          <th style="width: 110px;">Project &amp; Location</th>
+          <th style="width: 100px;">Employee</th>
+          <th style="width: 85px;">Severity</th>
+          <th style="width: 85px;">Injury Nature</th>
+          <th>Incident Narrative &amp; Root Cause Analysis</th>
+          <th>Corrective &amp; Preventative Actions (CAPA)</th>
+          <th style="width: 55px;">LTI Days</th>
+          <th style="width: 70px;">MoLSA</th>
+          <th style="width: 80px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  data.incidents.forEach((inc, idx) => {
+    const rowBg = idx % 2 === 0 ? "#ffffff" : "#f0fdf4";
+    xml += `
+      <tr style="background-color: ${rowBg};">
+        <td class="text-center font-bold">${idx + 1}</td>
+        <td class="font-mono text-center font-bold">${escapeXml(inc.incidentNo)}</td>
+        <td>
+          <div>${escapeXml(inc.incidentDate.split("T")[0])}</div>
+          <div style="font-size: 8.5pt; color: #166534;">${escapeXml(inc.incidentDateEth || "")}</div>
+        </td>
+        <td>
+          <div class="font-bold">${escapeXml(inc.projectName)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(inc.exactLocation)}</div>
+        </td>
+        <td>
+          <div class="font-bold">${escapeXml(inc.employeeName)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(inc.employeeCode)}</div>
+        </td>
+        <td class="text-center font-bold" style="color: ${inc.severity === "NEAR_MISS" ? "#047857" : inc.severity === "FIRST_AID" ? "#d97706" : "#dc2626"};">
+          ${escapeXml(inc.severity)}
+        </td>
+        <td class="text-center font-bold">${escapeXml(inc.injuryNature)}</td>
+        <td>
+          <div style="font-size: 9pt;">${escapeXml(inc.incidentDescription)}</div>
+          <div style="font-size: 8.5pt; color: #475569; margin-top: 3px;"><b>Root Cause:</b> ${escapeXml(inc.rootCauses)}</div>
+        </td>
+        <td>
+          <div style="font-size: 9pt;">${escapeXml(inc.correctiveActions)}</div>
+          <div style="font-size: 8.5pt; color: #166534; margin-top: 3px;"><b>Prevention:</b> ${escapeXml(inc.preventativeMeasures)}</div>
+        </td>
+        <td class="text-center font-mono font-bold" style="color: ${inc.lostWorkDays > 0 ? "#dc2626" : "#047857"};">
+          ${inc.lostWorkDays}
+        </td>
+        <td class="text-center font-bold" style="color: ${inc.molsaNotified ? "#047857" : "#64748b"};">
+          ${inc.molsaNotified ? "NOTIFIED" : "N/A"}
+        </td>
+        <td class="text-center font-bold" style="font-size: 8.5pt; color: #166534;">
+          ${escapeXml(inc.status)}
+        </td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      </tbody>
+    </table>
+    <br/>
+  `;
+
+  // Toolbox Talks Section
+  xml += `
+    <table>
+      <thead>
+        <tr class="sec-banner">
+          <th colspan="8">SECTION 2 &bull; DAILY SITE TOOLBOX TALK SESSIONS &amp; SAFETY BRIEFING ROSTER</th>
+        </tr>
+        <tr class="hdr-primary">
+          <th style="width: 35px;">№</th>
+          <th style="width: 100px;">TBT Number</th>
+          <th style="width: 80px;">Date &amp; Time</th>
+          <th style="width: 120px;">Project &amp; Work Location</th>
+          <th style="width: 110px;">Trade Crew</th>
+          <th>Topic Title &amp; Control Measures Agreed</th>
+          <th style="width: 65px;">Attendees</th>
+          <th style="width: 120px;">Leader &amp; Supervisor</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  data.toolboxTalks.forEach((tbt, idx) => {
+    const rowBg = idx % 2 === 0 ? "#ffffff" : "#f0fdf4";
+    xml += `
+      <tr style="background-color: ${rowBg};">
+        <td class="text-center font-bold">${idx + 1}</td>
+        <td class="font-mono text-center font-bold">${escapeXml(tbt.tbtNumber)}</td>
+        <td>
+          <div>${escapeXml(tbt.talkDate.split("T")[0])}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(tbt.timeOfDay)}</div>
+        </td>
+        <td>
+          <div class="font-bold">${escapeXml(tbt.projectName)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(tbt.siteLocation)}</div>
+        </td>
+        <td class="font-bold">${escapeXml(tbt.tradeCrew)}</td>
+        <td>
+          <div class="font-bold" style="color: #166534;">${escapeXml(tbt.topicTitle)}</div>
+          <div style="font-size: 8.5pt; color: #334155; margin-top: 3px;"><b>Hazards:</b> ${escapeXml(tbt.keyHazardsIdentified)}</div>
+          <div style="font-size: 8.5pt; color: #166534; margin-top: 2px;"><b>Controls:</b> ${escapeXml(tbt.controlMeasuresAgreed)}</div>
+        </td>
+        <td class="text-center font-bold font-mono" style="color: #166534; font-size: 11pt;">
+          ${tbt.attendeesCount}
+        </td>
+        <td>
+          <div><b>Leader:</b> ${escapeXml(tbt.leaderName)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;"><b>Foreman:</b> ${escapeXml(tbt.supervisorName)}</div>
+        </td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      </tbody>
+    </table>
+    <br/>
+  `;
+
+  // 3-Tier Sign-off
+  xml += `
+    <table>
+      <tr class="hdr-primary">
+        <th colspan="3">3-TIER SITE HSE GOVERNANCE &amp; SAFETY CERTIFICATION MATRIX (የደህንነት ማረጋገጫ)</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th>1. Site HSE Safety Officer (Investigated)</th>
+        <th>2. Project Manager / Resident Engineer (Reviewed)</th>
+        <th>3. Corporate Safety Director (Certified)</th>
+      </tr>
+      <tr>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Inspector Dawit Alemayehu</div>
+          <div><b>Designation:</b> Site HSE Officer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Samuel Girma</div>
+          <div><b>Designation:</b> Resident Project Manager</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Abebe Kebede</div>
+          <div><b>Designation:</b> Corporate Safety &amp; Operations Director</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="3" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/HSE/071 &bull; Issue № 1 &bull; Site HSE Safety Incident &amp; Toolbox Meeting Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

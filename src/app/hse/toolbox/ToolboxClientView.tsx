@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   HardHat,
   ShieldAlert,
@@ -11,6 +12,7 @@ import {
   Printer,
   ShieldCheck,
   FileText,
+  FileSpreadsheet,
   Users,
   Activity,
   MapPin,
@@ -224,6 +226,13 @@ export function ToolboxClientView({
 
           {/* Action Bar */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/hse/incidents/reports/of-071"
+              className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow-xs"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-amber-400" />
+              OF-071 Dossier
+            </Link>
             <button
               onClick={() => setShowTbtModal(true)}
               className="px-4 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-amber-600/20 transition-all hover:scale-[1.02]"
