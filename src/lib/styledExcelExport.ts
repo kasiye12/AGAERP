@@ -4173,6 +4173,332 @@ export function buildOF071HseExcelXml(
   return xml;
 }
 
+// =========================================================================
+// FORM OF/AGA/FIN/012: BANK GUARANTEE & SECURITY BOND PORTFOLIO DOSSIER
+// =========================================================================
+
+export interface OF012GuaranteeItem {
+  guaranteeNo: string;
+  guaranteeType: string;
+  issuingBank: string;
+  bankBranch: string;
+  beneficiary: string;
+  projectName: string;
+  contractNo: string;
+  amount: number;
+  amortizedAmount: number;
+  remainingExposure: number;
+  issueDate: string;
+  expiryDate: string;
+  remainingDays: number;
+  claimPeriodDays: number;
+  status: string;
+  cpoNumber: string;
+  collateralRef: string;
+  remarks: string;
+}
+
+export interface OF012BankSummary {
+  bankName: string;
+  totalCount: number;
+  totalFaceValue: number;
+  totalExposure: number;
+}
+
+export interface OF012GuaranteeReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  filterType?: string;
+  totalFaceValue: number;
+  totalAmortized: number;
+  totalContingentLiability: number;
+  activeCount: number;
+  expiringCount: number;
+  releasedCount: number;
+  items: OF012GuaranteeItem[];
+  bankSummaries: OF012BankSummary[];
+}
+
+export function buildOF012GuaranteeExcelXml(
+  data: OF012GuaranteeReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-012 Bank Guarantees</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #581c87; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #faf5ff; color: #6b21a8; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #6b21a8; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .badge-active { background-color: #dcfce7; color: #166534; font-weight: bold; }
+        .badge-warning { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+        .badge-danger { background-color: #fee2e2; color: #991b1b; font-weight: bold; }
+        .badge-released { background-color: #f1f5f9; color: #475569; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table>
+      <tr>
+        <td colspan="4" style="background-color: #581c87; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 13pt; font-weight: bold;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 11pt; font-weight: bold; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 8.5pt; color: #e9d5ff; margin-top: 3px;">FINANCE, TREASURY &amp; COMMERCIAL CONTRACTS DEPARTMENT</div>
+        </td>
+        <td colspan="6" class="text-center" style="background-color: #581c87; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 12pt; font-weight: bold;">BANK GUARANTEE &amp; SECURITY BOND PORTFOLIO REGISTER &amp; AMORTIZATION DOSSIER</div>
+          <div style="font-size: 9.5pt; color: #f3e8ff; margin-top: 2px;">የባንክ ዋስትና እና የቅድመ ክፍያ ማካካሻ መከታተያ ፎርም</div>
+          <div style="font-size: 8.5pt; color: #e9d5ff; margin-top: 3px;">FIDIC Cl. 4.2 &amp; 14.2 • PPA 2011 Cl. 56 • URDG 758 • Progressive Recovery Schedule</div>
+        </td>
+        <td colspan="3" style="background-color: #581c87; color: #ffffff; padding: 8px; font-size: 8.5pt; vertical-align: middle;">
+          <table style="width: 100%; border: none; color: #ffffff;">
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Form Ref:</td><td style="border: none; padding: 1px; font-family: monospace;">OF/AGA/FIN/012</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Issue №:</td><td style="border: none; padding: 1px;">01</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Revision №:</td><td style="border: none; padding: 1px;">02 (Nov 2026)</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Print Date:</td><td style="border: none; padding: 1px;">${today}</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Summary Metrics Banner
+  xml += `
+    <table>
+      <tr class="sec-banner">
+        <th colspan="13">PORTFOLIO EXECUTIVE KPIS &amp; CONTINGENT LIABILITY SUMMARY</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th colspan="3" class="text-center">Total Portfolio Face Value (ጠቅላላ መጠን)</th>
+        <th colspan="3" class="text-center">Total Amortized via IPCs (የተካካሰ መጠን)</th>
+        <th colspan="3" class="text-center">Net Contingent Liability (ቀሪ ተጠያቂነት)</th>
+        <th colspan="4" class="text-center">Active / Expiring / Released Status</th>
+      </tr>
+      <tr>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 12pt; color: #581c87;">
+          ETB ${data.totalFaceValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 12pt; color: #166534;">
+          ETB ${data.totalAmortized.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 12pt; color: #991b1b;">
+          ETB ${data.totalContingentLiability.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td colspan="4" class="text-center font-bold" style="font-size: 10pt;">
+          <span style="color: #166534;">${data.activeCount} Active</span> &bull; 
+          <span style="color: #b45309;">${data.expiringCount} Expiring ≤30d</span> &bull; 
+          <span style="color: #475569;">${data.releasedCount} Released</span>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Guarantees Register Table
+  xml += `
+    <table>
+      <thead>
+        <tr class="sec-banner">
+          <th colspan="13">SECTION 1 &bull; BANK GUARANTEES &amp; SECURITY BONDS REGISTER</th>
+        </tr>
+        <tr class="hdr-primary">
+          <th style="width: 30px;">№</th>
+          <th style="width: 100px;">Guarantee №</th>
+          <th style="width: 95px;">Type</th>
+          <th style="width: 120px;">Issuing Bank &amp; Branch</th>
+          <th style="width: 130px;">Beneficiary / Client</th>
+          <th style="width: 120px;">Project &amp; Contract</th>
+          <th style="width: 100px;">Face Value (ETB)</th>
+          <th style="width: 95px;">Amortized (ETB)</th>
+          <th style="width: 95px;">Exposure (ETB)</th>
+          <th style="width: 75px;">Issue Date</th>
+          <th style="width: 75px;">Expiry Date</th>
+          <th style="width: 60px;">Countdown</th>
+          <th style="width: 70px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  data.items.forEach((item, idx) => {
+    const isAlt = idx % 2 === 1;
+    const bgRow = isAlt ? "background-color: #fdf4ff;" : "background-color: #ffffff;";
+    let statusClass = "badge-active";
+    if (item.status === "RELEASED") statusClass = "badge-released";
+    else if (item.status === "INVOKED") statusClass = "badge-danger";
+    else if (item.remainingDays <= 30 && item.remainingDays > 0) statusClass = "badge-warning";
+    else if (item.remainingDays <= 0 && item.status === "ACTIVE") statusClass = "badge-danger";
+
+    xml += `
+      <tr style="${bgRow}">
+        <td class="text-center font-bold">${idx + 1}</td>
+        <td class="font-mono text-center font-bold">${escapeXml(item.guaranteeNo)}</td>
+        <td class="font-bold">${escapeXml(item.guaranteeType.replace(/_/g, " "))}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.issuingBank)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(item.bankBranch || "Main Corporate Branch")}</div>
+        </td>
+        <td>${escapeXml(item.beneficiary)}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.projectName)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(item.contractNo)}</div>
+        </td>
+        <td class="num-format font-bold">${item.amount.toFixed(2)}</td>
+        <td class="num-format" style="color: #166534;">${item.amortizedAmount.toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: #991b1b;">${item.remainingExposure.toFixed(2)}</td>
+        <td class="text-center">${escapeXml(item.issueDate.split("T")[0])}</td>
+        <td class="text-center font-bold">${escapeXml(item.expiryDate.split("T")[0])}</td>
+        <td class="text-center font-bold ${item.remainingDays <= 30 ? "badge-warning" : ""}">
+          ${item.remainingDays > 0 ? `${item.remainingDays} d` : item.status === "RELEASED" ? "Discharged" : "EXPIRED"}
+        </td>
+        <td class="text-center ${statusClass}">${escapeXml(item.status)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="hdr-primary">
+        <td colspan="6" class="text-right font-bold">TOTAL PORTFOLIO SUMMARY (ETB):</td>
+        <td class="num-format font-bold">${data.totalFaceValue.toFixed(2)}</td>
+        <td class="num-format font-bold">${data.totalAmortized.toFixed(2)}</td>
+        <td class="num-format font-bold">${data.totalContingentLiability.toFixed(2)}</td>
+        <td colspan="4"></td>
+      </tr>
+      </tbody>
+    </table>
+    <br/>
+  `;
+
+  // Bank Exposure Summary Table
+  if (data.bankSummaries && data.bankSummaries.length > 0) {
+    xml += `
+      <table>
+        <thead>
+          <tr class="sec-banner">
+            <th colspan="5">SECTION 2 &bull; BANK EXPOSURE &amp; COLLATERAL DISTRIBUTION BREAKDOWN</th>
+          </tr>
+          <tr class="hdr-sub">
+            <th style="width: 40px;">№</th>
+            <th>Issuing Bank / Financial Institution</th>
+            <th style="width: 100px;">Active Bonds №</th>
+            <th style="width: 160px;">Total Face Value (ETB)</th>
+            <th style="width: 160px;">Net Contingent Exposure (ETB)</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+
+    data.bankSummaries.forEach((bank, bIdx) => {
+      xml += `
+        <tr>
+          <td class="text-center font-bold">${bIdx + 1}</td>
+          <td class="font-bold">${escapeXml(bank.bankName)}</td>
+          <td class="text-center font-bold font-mono">${bank.totalCount}</td>
+          <td class="num-format font-bold">${bank.totalFaceValue.toFixed(2)}</td>
+          <td class="num-format font-bold" style="color: #991b1b;">${bank.totalExposure.toFixed(2)}</td>
+        </tr>
+      `;
+    });
+
+    xml += `
+        </tbody>
+      </table>
+      <br/>
+    `;
+  }
+
+  // 4-Tier Sign-off
+  xml += `
+    <table>
+      <tr class="hdr-primary">
+        <th colspan="4">4-TIER STATUTORY GOVERNANCE &amp; FINANCIAL CERTIFICATION MATRIX (የፋይናንስ ማረጋገጫ)</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th>1. Senior Contracts / Guarantee Engineer</th>
+        <th>2. Chief Accountant / Treasury Head</th>
+        <th>3. Commercial &amp; Contracts Director</th>
+        <th>4. Managing Director / CEO</th>
+      </tr>
+      <tr>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Dawit Tadesse</div>
+          <div><b>Designation:</b> Senior Contracts Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Solomon Worku</div>
+          <div><b>Designation:</b> Treasury &amp; Finance Head</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> W/ro Rahel Bekele</div>
+          <div><b>Designation:</b> Commercial Director</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Michael Assefa</div>
+          <div><b>Designation:</b> Managing Director / CEO</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/FIN/012 &bull; Issue № 1 &bull; Bank Guarantee &amp; Security Bond Follow-up Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

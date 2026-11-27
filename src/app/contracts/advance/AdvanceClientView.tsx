@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   DollarSign,
   TrendingDown,
@@ -16,6 +17,7 @@ import {
   CheckCircle2,
   Landmark,
   FileText,
+  FileSpreadsheet,
   Calendar,
   Clock,
   ArrowRight,
@@ -181,6 +183,13 @@ export function AdvanceClientView({
 
           {/* Quick Action Dispatcher */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/contracts/guarantees/reports/of-012"
+              className="px-3 py-2.5 text-xs font-bold bg-purple-700/80 hover:bg-purple-600 text-white rounded-xl shadow transition flex items-center gap-1.5"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-purple-300" />
+              OF-012 APG Dossier
+            </Link>
             <button
               onClick={() => setIsNewAccountOpen(true)}
               className="px-4 py-2.5 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white rounded-xl shadow-lg transition flex items-center gap-2"

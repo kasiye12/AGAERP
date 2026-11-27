@@ -20,6 +20,7 @@ import {
   TrendingUp,
   CreditCard,
   FileText,
+  FileSpreadsheet,
   Building2,
   Trash2,
   ExternalLink,
@@ -266,6 +267,14 @@ export function GuaranteesClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/contracts/guarantees/reports/of-012"
+            className="flex items-center gap-1.5 px-3 py-2 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-xl text-xs font-semibold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors shadow-xs"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <span>Form OF-012 Dossier</span>
+          </Link>
+
           <button
             onClick={handleExportCSV}
             className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-750 transition-colors shadow-xs"
