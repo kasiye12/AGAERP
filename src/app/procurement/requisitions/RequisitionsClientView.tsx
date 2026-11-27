@@ -148,6 +148,15 @@ export function RequisitionsClientView({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
+            href="/materials/requests/reports/of-008"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm"
+            title="Official Form OF/AGA/MAT/008 - Material Purchase Requisition to GRN Dossier"
+          >
+            <span>📊</span>
+            <span>Official OF-008 Dossier</span>
+          </Link>
+
+          <Link
             href="/procurement/requisitions/reports/requisition-slip"
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition-colors shadow-sm"
             title="Official Purchase Requisition Voucher Suite Engine (OF/AGA/PRC/001)"

@@ -300,6 +300,15 @@ export default function MaterialRequestsClientView({
           <GoodsReceiptModal stores={stores} materials={materials} projects={projects} />
 
           <Link
+            href="/materials/requests/reports/of-008"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl shadow-xs font-semibold text-xs tracking-wide transition-all"
+            title="Official Form OF/AGA/MAT/008 - Material Purchase Requisition to GRN Dossier"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Official OF-008 Dossier</span>
+          </Link>
+
+          <Link
             href="/materials/requests/reports/requisition-slip"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs font-semibold text-xs tracking-wide transition-all"
             title="Official Site Material Requisition Slip Engine (OF/AGA/MAT/012)"
@@ -446,6 +455,15 @@ export default function MaterialRequestsClientView({
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/materials/requests/reports/of-008"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl shadow-xs font-semibold text-xs tracking-wide transition-all"
+            title="Official Form OF/AGA/MAT/008 - Material Purchase Requisition to GRN Dossier"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Official OF-008 Dossier</span>
+          </Link>
+
           <Link
             href="/materials/requests/reports/requisition-slip"
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white text-xs font-bold rounded-xl transition shadow-sm"
