@@ -4499,6 +4499,277 @@ export function buildOF012GuaranteeExcelXml(
   return xml;
 }
 
+// =========================================================================
+// FORM OF/AGA/QC/071: SITE QUALITY ASSURANCE & MATERIAL LAB TEST CERTIFICATE
+// =========================================================================
+
+export interface OF071QcItem {
+  inspectionNo: string;
+  rfiNumber: string;
+  inspectionType: string;
+  date: string;
+  dateEth: string;
+  projectName: string;
+  chainageLocation: string;
+  structureElement: string;
+  targetSpecification: string;
+  measuredValue: number | null;
+  slumpMm: number | null;
+  sampleAgeDays: number | null;
+  inspector: string;
+  supervisingConsultant: string;
+  consultantEngineerName: string;
+  result: string;
+  ncrIssued: boolean;
+  ncrNumber: string;
+  remarks: string;
+}
+
+export interface OF071QcReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  filterType?: string;
+  totalTests: number;
+  passedTests: number;
+  failedTests: number;
+  conditionalPassTests: number;
+  passRate: number;
+  items: OF071QcItem[];
+}
+
+export function buildOF071QcExcelXml(
+  data: OF071QcReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-071 Material Lab Tests</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #0369a1; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #f0f9ff; color: #075985; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #0284c7; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .badge-pass { background-color: #dcfce7; color: #166534; font-weight: bold; }
+        .badge-fail { background-color: #fee2e2; color: #991b1b; font-weight: bold; }
+        .badge-conditional { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table>
+      <tr>
+        <td colspan="4" style="background-color: #0369a1; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 13pt; font-weight: bold;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 11pt; font-weight: bold; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 8.5pt; color: #bae6fd; margin-top: 3px;">QUALITY ASSURANCE &amp; MATERIALS TESTING DIRECTORATE</div>
+        </td>
+        <td colspan="7" class="text-center" style="background-color: #0369a1; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 12pt; font-weight: bold;">SITE QUALITY ASSURANCE &amp; MATERIAL LABORATORY TEST CERTIFICATE DOSSIER</div>
+          <div style="font-size: 9.5pt; color: #e0f2fe; margin-top: 2px;">የጥራት ማረጋገጫ እና የማቴሪያል ላቦራቶሪ ምርመራ የምስክር ወረቀት ሰነድ</div>
+          <div style="font-size: 8.5pt; color: #bae6fd; margin-top: 3px;">ASTM C39 • ASTM D1556 (FDT) • ASTM D6927 (Marshall) • ERA Standard Specs • MODEL QC-01</div>
+        </td>
+        <td colspan="3" style="background-color: #0369a1; color: #ffffff; padding: 8px; font-size: 8.5pt; vertical-align: middle;">
+          <table style="width: 100%; border: none; color: #ffffff;">
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Form Ref:</td><td style="border: none; padding: 1px; font-family: monospace;">OF/AGA/QC/071</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Model Code:</td><td style="border: none; padding: 1px;">MODEL QC-01</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Revision №:</td><td style="border: none; padding: 1px;">02 (Nov 2026)</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Print Date:</td><td style="border: none; padding: 1px;">${today}</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Summary Metrics Banner
+  xml += `
+    <table>
+      <tr class="sec-banner">
+        <th colspan="14">LABORATORY COMPLIANCE KPIS &amp; ACCEPTANCE SUMMARY</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th colspan="3" class="text-center">Total Tests Performed</th>
+        <th colspan="3" class="text-center">Accepted / Passed</th>
+        <th colspan="3" class="text-center">Conditional / Review</th>
+        <th colspan="3" class="text-center">Rejected / NCR Issued</th>
+        <th colspan="2" class="text-center">Overall Pass Rate %</th>
+      </tr>
+      <tr>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #0369a1;">
+          ${data.totalTests} Tests
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #166534;">
+          ${data.passedTests} Passed
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #b45309;">
+          ${data.conditionalPassTests} Conditional
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #991b1b;">
+          ${data.failedTests} Failed
+        </td>
+        <td colspan="2" class="text-center font-bold font-mono" style="font-size: 14pt; color: ${data.passRate >= 90 ? "#166534" : "#b45309"};">
+          ${data.passRate.toFixed(1)}%
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Main Inspections Table
+  xml += `
+    <table>
+      <thead>
+        <tr class="sec-banner">
+          <th colspan="14">SECTION 1 &bull; MATERIAL LABORATORY TEST CERTIFICATES REGISTER</th>
+        </tr>
+        <tr class="hdr-primary">
+          <th style="width: 30px;">№</th>
+          <th style="width: 95px;">Test №</th>
+          <th style="width: 90px;">RFI Ref</th>
+          <th style="width: 100px;">Test Category</th>
+          <th style="width: 75px;">Date</th>
+          <th style="width: 120px;">Project &amp; Site</th>
+          <th style="width: 110px;">Chainage / Location</th>
+          <th style="width: 120px;">Structure Element</th>
+          <th style="width: 140px;">Target Specification</th>
+          <th style="width: 85px;">Measured Result</th>
+          <th style="width: 60px;">Slump (mm)</th>
+          <th style="width: 60px;">Age (d)</th>
+          <th style="width: 75px;">Evaluation</th>
+          <th style="width: 100px;">Consultant Endorsement</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  data.items.forEach((item, idx) => {
+    const isAlt = idx % 2 === 1;
+    const bgRow = isAlt ? "background-color: #f8fafc;" : "background-color: #ffffff;";
+    let statusClass = "badge-pass";
+    if (item.result === "FAIL") statusClass = "badge-fail";
+    else if (item.result === "CONDITIONAL_PASS" || item.result === "REWORK") statusClass = "badge-conditional";
+
+    xml += `
+      <tr style="${bgRow}">
+        <td class="text-center font-bold">${idx + 1}</td>
+        <td class="font-mono text-center font-bold" style="color: #0369a1;">${escapeXml(item.inspectionNo)}</td>
+        <td class="font-mono text-center">${escapeXml(item.rfiNumber || "—")}</td>
+        <td class="font-bold">${escapeXml(item.inspectionType.replace(/_/g, " "))}</td>
+        <td class="text-center">${escapeXml(item.date.split("T")[0])}</td>
+        <td>${escapeXml(item.projectName)}</td>
+        <td class="font-mono">${escapeXml(item.chainageLocation || "—")}</td>
+        <td class="font-bold">${escapeXml(item.structureElement || "—")}</td>
+        <td>${escapeXml(item.targetSpecification || "—")}</td>
+        <td class="text-right font-mono font-bold" style="color: ${item.result === "FAIL" ? "#991b1b" : "#166534"}; font-size: 10pt;">
+          ${item.measuredValue !== null ? item.measuredValue.toFixed(2) : "—"}
+        </td>
+        <td class="text-center font-mono">${item.slumpMm !== null ? item.slumpMm.toFixed(0) : "—"}</td>
+        <td class="text-center font-mono font-bold">${item.sampleAgeDays !== null ? `${item.sampleAgeDays}d` : "—"}</td>
+        <td class="text-center ${statusClass}">${escapeXml(item.result)}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.supervisingConsultant || "Resident Consultant")}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(item.consultantEngineerName || "Materials Eng.")}</div>
+        </td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      </tbody>
+    </table>
+    <br/>
+  `;
+
+  // 4-Tier Sign-off
+  xml += `
+    <table>
+      <tr class="hdr-primary">
+        <th colspan="4">4-TIER STATUTORY QUALITY GOVERNANCE &amp; LABORATORY ENDORSEMENT MATRIX (የጥራት ማረጋገጫ)</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th>1. Materials Lab Technician / Tester</th>
+        <th>2. Contractor QA/QC Manager</th>
+        <th>3. Supervising Consultant Materials Eng.</th>
+        <th>4. Project Manager / Resident Engineer</th>
+      </tr>
+      <tr>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Yohannes Tefera</div>
+          <div><b>Designation:</b> Chief Materials Lab Technician</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Binyam Hailu</div>
+          <div><b>Designation:</b> Contractor QA/QC Manager</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Kassa Mengistu</div>
+          <div><b>Designation:</b> Consultant Resident Materials Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Samuel Girma</div>
+          <div><b>Designation:</b> Project Manager</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/QC/071 &bull; Model QC-01 &bull; Material Laboratory Test Certificate Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

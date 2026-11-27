@@ -8,6 +8,7 @@ import {
   Clock,
   ShieldAlert,
   ShieldCheck,
+  ClipboardCheck,
   FileText,
   Scale,
   Search,
@@ -252,6 +253,14 @@ export function OF014ClientView({
           >
             <Scale className="w-4 h-4" />
             Site Quality Engine
+          </Link>
+          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <Link
+            href="/projects/quality/reports/of-071"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            OF-071 Lab Dossier
           </Link>
         </div>
 
