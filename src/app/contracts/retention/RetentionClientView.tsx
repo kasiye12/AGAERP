@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Lock,
   Unlock,
@@ -23,6 +24,7 @@ import {
   ShieldAlert,
   Eye,
   Trash2,
+  Award,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -175,6 +177,13 @@ export function RetentionClientView({
 
           {/* Quick Action Dispatcher */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/contracts/retention/reports/of-065"
+              className="px-4 py-2.5 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white rounded-xl shadow-lg transition flex items-center gap-2 cursor-pointer"
+            >
+              <Award className="w-4 h-4" />
+              Official OF-065 Dossier
+            </Link>
             <button
               onClick={() => setIsNewAccountOpen(true)}
               className="px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-lg transition flex items-center gap-2"

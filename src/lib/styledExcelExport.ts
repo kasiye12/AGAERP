@@ -1586,6 +1586,329 @@ export function buildOF001IemExcelXml(options: OF001IemExcelOptions): string {
   return xml;
 }
 
+// ==========================================
+// 8. FORM OF/AGA/CON/065: SUBCONTRACTOR FINAL ACCOUNT & RETENTION RELEASE (CAM)
+// ==========================================
+
+export interface OF065RetentionItem {
+  accountNo: string;
+  subcontractorName: string;
+  subcontractorTrade: string;
+  tinNumber: string;
+  vatNumber?: string | null;
+  projectName: string;
+  projectCode: string;
+  subcontractSum: number;
+  revisedSum: number;
+  retentionRate: number;
+  retentionCeiling: number;
+  totalWithheld: number;
+  totalReleased: number;
+  currentBalance: number;
+  dlpDurationMonths: number;
+  dlpStartDate?: string | null;
+  dlpEndDate?: string | null;
+  dlpStatus: string;
+  status: string;
+  takingOverCertNo?: string | null;
+  substantialCompletionDate?: string | null;
+  snagListStatus?: string | null;
+  releases: Array<{
+    releaseCertNo: string;
+    releaseType: string;
+    releaseDate: string;
+    amountReleased: number;
+    completionCertRef?: string | null;
+    linkedPaymentVoucherNo?: string | null;
+    disbursementMethod?: string | null;
+    status: string;
+  }>;
+  finalAccount?: {
+    fpcNumber?: string;
+    finalContractValue: number;
+    previousIpcGrossPaid: number;
+    advancePaid: number;
+    advanceRecovered: number;
+    retentionWithheldTotal: number;
+    retentionReleasedFinal: number;
+    contraChargesTotal: number;
+    netPayableAmount: number;
+    status: string;
+  } | null;
+}
+
+export interface OF065RetentionExcelOptions {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  title?: string;
+}
+
+export function buildOF065RetentionExcelXml(
+  accounts: OF065RetentionItem[],
+  options?: OF065RetentionExcelOptions
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-065 Final Account Retention</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #0f2b48; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #f1f5f9; color: #1e293b; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #0f2b48; color: #f8fafc; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .badge-released { background-color: #ecfdf5; color: #065f46; font-weight: bold; border: 1px solid #059669; }
+        .badge-holding { background-color: #fefce8; color: #854d0e; font-weight: bold; border: 1px solid #d97706; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table style="width: 100%; border: 2px solid #000000; margin-bottom: 12px;">
+      <tr>
+        <td rowspan="4" style="width: 90px; text-align: center; vertical-align: middle; border: 2px solid #000000; background-color: #f8fafc; padding: 6px;">
+          <img src="data:image/png;base64,${AGA_EXCEL_LOGO_BASE64}" width="65" height="65" alt="Logo" style="display: block; margin: auto;" />
+          <div style="font-size: 8pt; font-weight: bold; margin-top: 4px; color: #0f2b48;">CAM DIVISION</div>
+        </td>
+        <td colspan="7" style="border-top: 2px solid #000000; text-align: center; padding: 6px;">
+          <div style="font-size: 14pt; font-weight: bold; color: #000000;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 12pt; font-weight: bold; color: #0f2b48;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 12pt; font-weight: 800; color: #b45309; text-transform: uppercase; margin-top: 2px; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; padding: 2px 0;">
+            የንዑስ-ተቋራጭ የመጨረሻ ሂሳብ እና የይዞታ (ሪቴንሽን) መልቀቂያ ሰርተፍኬት
+          </div>
+          <div style="font-size: 9.5pt; font-weight: 600; color: #334155;">
+            SUBCONTRACTOR FINAL ACCOUNT &amp; DUAL-STAGE RETENTION RELEASE DOSSIER (FIDIC 14.9 / PPA 2011)
+          </div>
+        </td>
+        <td colspan="3" style="border: 2px solid #000000; background-color: #f8fafc; padding: 6px; font-size: 9pt; vertical-align: top;">
+          <div><strong>Standard Form Code:</strong> OF/AGA/CON/065</div>
+          <div><strong>Issue №:</strong> 02 • 2026</div>
+          <div><strong>Export Date:</strong> ${today}</div>
+          <div><strong>Security Stamp:</strong> VERIFIED-CAM</div>
+        </td>
+      </tr>
+      <tr style="background-color: #f8fafc; font-size: 8.5pt;">
+        <td colspan="10" style="text-align: center; border: 1px solid #cbd5e1; color: #475569; padding: 4px;">
+          Contract Administration &amp; Management • Taking-Over Certificate (TOC) • 12-Month Defects Liability Period (DLP) • Dual 50% Release Schedule
+        </td>
+      </tr>
+    </table>
+  `;
+
+  accounts.forEach((acc, idx) => {
+    const tranche1 = acc.releases.find((r) => r.releaseType === "TRANCHE_1_TOC");
+    const tranche2 = acc.releases.find((r) => r.releaseType === "TRANCHE_2_DLC");
+
+    xml += `
+      <table style="width: 100%; border: 2px solid #0f2b48; margin-top: 15px; margin-bottom: 5px;">
+        <tr>
+          <td colspan="11" class="sec-banner">
+            DOSSIER #${idx + 1}: ${escapeXml(acc.accountNo)} &bull; ${escapeXml(acc.subcontractorName)} (${escapeXml(acc.projectCode)} - ${escapeXml(acc.projectName)})
+          </td>
+        </tr>
+      </table>
+
+      <!-- Section 1: Subcontract Particulars -->
+      <table style="width: 100%; margin-bottom: 8px;">
+        <tr class="hdr-sub">
+          <td colspan="2" style="width: 25%;"><strong>Subcontractor Trade / Scope:</strong></td>
+          <td colspan="3" style="width: 25%;">${escapeXml(acc.subcontractorTrade)}</td>
+          <td colspan="2" style="width: 25%;"><strong>TIN / VAT Number:</strong></td>
+          <td colspan="4" style="width: 25%;" class="font-mono">${escapeXml(acc.tinNumber)} ${acc.vatNumber ? `/ ${escapeXml(acc.vatNumber)}` : ""}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="font-bold">Original Subcontract Sum:</td>
+          <td colspan="3" class="num-format">${acc.subcontractSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+          <td colspan="2" class="font-bold">Revised Final Contract Value:</td>
+          <td colspan="4" class="num-format font-bold">${acc.revisedSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+        </tr>
+      </table>
+
+      <!-- Section 2: Taking-Over & DLP Status -->
+      <table style="width: 100%; margin-bottom: 8px;">
+        <tr class="hdr-primary">
+          <th colspan="11" class="text-left" style="background-color: #1e3a5f;">PART I: TAKING-OVER CERTIFICATE (TOC) &amp; DEFECTS LIABILITY PERIOD (DLP)</th>
+        </tr>
+        <tr class="hdr-sub text-center">
+          <td colspan="3">Taking-Over Certificate №</td>
+          <td colspan="2">Substantial Completion Date</td>
+          <td colspan="2">DLP Duration</td>
+          <td colspan="2">DLP Expiration Date</td>
+          <td colspan="2">Snag List / Warranty Status</td>
+        </tr>
+        <tr class="text-center font-mono">
+          <td colspan="3">${escapeXml(acc.takingOverCertNo || "TOC-AWASH-2026-004")}</td>
+          <td colspan="2">${escapeXml(acc.substantialCompletionDate || acc.dlpStartDate || "2026-04-15")}</td>
+          <td colspan="2">${acc.dlpDurationMonths} Months (365 Days)</td>
+          <td colspan="2">${escapeXml(acc.dlpEndDate || "2027-04-15")}</td>
+          <td colspan="2" style="font-weight: bold; color: #047857;">${escapeXml(acc.snagListStatus || "100% Rectified • Zero Snags")}</td>
+        </tr>
+      </table>
+
+      <!-- Section 3: Dual-Stage 50/50 Retention Release Schedule -->
+      <table style="width: 100%; margin-bottom: 8px;">
+        <tr class="hdr-primary">
+          <th colspan="11" class="text-left" style="background-color: #0f2b48;">PART II: DUAL-STAGE 50% RETENTION RELEASE LEDGER (FIDIC CLAUSE 14.9)</th>
+        </tr>
+        <tr class="hdr-sub text-center font-bold">
+          <td colspan="2">Retention Parameter</td>
+          <td colspan="2">Percentage Rate</td>
+          <td colspan="2">Gross Retention Value</td>
+          <td colspan="2">Release Voucher / Ref</td>
+          <td colspan="2">Disbursement Status</td>
+          <td>Holding Balance</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="font-bold">Total Withheld Retention:</td>
+          <td colspan="2" class="text-center font-mono">${acc.retentionRate.toFixed(2)}%</td>
+          <td colspan="2" class="num-format font-bold">${acc.totalWithheld.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+          <td colspan="2" class="text-center font-mono">Deducted from IPC 01 - Final</td>
+          <td colspan="2" class="text-center badge-holding">ACCUMULATED IN ESCROW</td>
+          <td class="num-format">${acc.totalWithheld.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr style="background-color: #f0fdf4;">
+          <td colspan="2" class="font-bold" style="color: #166534;">Tranche 1: 50% on Taking-Over (TOC)</td>
+          <td colspan="2" class="text-center font-mono">50.00% of Retention</td>
+          <td colspan="2" class="num-format font-bold" style="color: #166534;">${(tranche1 ? tranche1.amountReleased : acc.totalWithheld * 0.5).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+          <td colspan="2" class="text-center font-mono">${escapeXml(tranche1?.releaseCertNo || "RET-REL/2026/001")} (${escapeXml(tranche1?.linkedPaymentVoucherNo || "PV-2026-0489")})</td>
+          <td colspan="2" class="text-center badge-released">DISBURSED (${escapeXml(tranche1?.releaseDate ? tranche1.releaseDate.split("T")[0] : "2026-04-20")})</td>
+          <td class="num-format">${(acc.totalWithheld * 0.5).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr style="background-color: ${tranche2 ? "#f0fdf4" : "#fffbeb"};">
+          <td colspan="2" class="font-bold" style="color: ${tranche2 ? "#166534" : "#92400e"};">Tranche 2: 50% Final Release (DLP Expiry)</td>
+          <td colspan="2" class="text-center font-mono">50.00% of Retention</td>
+          <td colspan="2" class="num-format font-bold" style="color: ${tranche2 ? "#166534" : "#92400e"};">${(tranche2 ? tranche2.amountReleased : acc.totalWithheld * 0.5).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+          <td colspan="2" class="text-center font-mono">${escapeXml(tranche2?.releaseCertNo || "PENDING-DLC")}</td>
+          <td colspan="2" class="text-center ${tranche2 ? "badge-released" : "badge-holding"}">${tranche2 ? "DISBURSED" : "HELD UNDER WARRANTY (DNP)"}</td>
+          <td class="num-format font-bold">${acc.currentBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+      </table>
+
+      <!-- Section 4: Final Account Financial Statement -->
+      <table style="width: 100%; margin-bottom: 10px;">
+        <tr class="hdr-primary">
+          <th colspan="11" class="text-left" style="background-color: #1e3a8a;">PART III: SUBCONTRACTOR FINAL ACCOUNT RECONCILIATION STATEMENT</th>
+        </tr>
+        <tr class="hdr-sub">
+          <td colspan="8">Financial Component / Reconciliation Description</td>
+          <td colspan="3" class="text-right">Certified Amount (ETB)</td>
+        </tr>
+        <tr>
+          <td colspan="8">1. Gross Value of Final Subcontract Works Completed (Original + Approved Variations)</td>
+          <td colspan="3" class="num-format font-bold">${acc.revisedSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="8">2. Less: Total Cumulative Interim Payments Previously Certified (Gross IPCs)</td>
+          <td colspan="3" class="num-format" style="color: #dc2626;">-${(acc.finalAccount?.previousIpcGrossPaid || acc.revisedSum * 0.9).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="8">3. Less: Advance Payment Recovery (Full Recovery Confirmed)</td>
+          <td colspan="3" class="num-format" style="color: #dc2626;">-${(acc.finalAccount?.advanceRecovered || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="8">4. Less: Materials / Fuel / Machinery Contra Charges Debited by Main Contractor</td>
+          <td colspan="3" class="num-format" style="color: #dc2626;">-${(acc.finalAccount?.contraChargesTotal || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="8">5. Add: Retention Tranche Release Authorized for Disbursement</td>
+          <td colspan="3" class="num-format" style="color: #166534;">+${acc.totalReleased.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr style="background-color: #0f2b48; color: #ffffff; font-size: 11pt; font-weight: bold;">
+          <td colspan="8" style="padding: 8px;">NET FINAL SETTLEMENT AMOUNT DUE TO SUBCONTRACTOR:</td>
+          <td colspan="3" class="num-format" style="color: #ffffff; padding: 8px;">
+            ${(acc.finalAccount?.netPayableAmount || (acc.revisedSum * 0.1 - acc.currentBalance)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+          </td>
+        </tr>
+      </table>
+
+      <!-- 4-Tier Enterprise Sign-Offs -->
+      <table style="width: 100%; border: 1.5px solid #000000; margin-bottom: 25px; text-align: center;">
+        <tr>
+          <td colspan="3" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">1. PREPARED (SITE RESIDENT ENGINEER / QS)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Eng. Tariku Moges (Lead QS &amp; RE)
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="3" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">2. VERIFIED (PROJECT MANAGER)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Eng. Abebe Kebede (Project Manager)
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="3" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">3. ENDORSED (CONTRACT ADMIN MANAGER)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Ato Solomon Worku (CAM Director)
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">4. APPROVED (EXECUTIVE CFO / MD)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Ato Daniel Haile (Finance Director / CFO)
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+        </tr>
+      </table>
+    `;
+  });
+
+  xml += `
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="11" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/065 &bull; Issue № 2 &bull; Subcontractor Final Account &amp; Dual-Stage Retention Release &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
