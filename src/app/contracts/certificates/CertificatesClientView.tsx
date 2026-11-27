@@ -24,6 +24,7 @@ import {
   Percent,
   TrendingUp,
   Receipt,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   NewIpcModal,
@@ -235,6 +236,13 @@ export function CertificatesClientView({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              href="/contracts/certificates/reports/of-042"
+              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 shadow-xs cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Official OF-042 IPC Dossier</span>
+            </Link>
             <button
               onClick={handleExportCsv}
               className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 shadow-xs cursor-pointer"

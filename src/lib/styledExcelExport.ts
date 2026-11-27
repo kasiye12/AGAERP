@@ -2256,6 +2256,327 @@ export function buildOF005DiaryExcelXml(
   return xml;
 }
 
+// ==========================================
+// 10. FORM OF/AGA/CON/042: SUBCONTRACTOR INTERIM PAYMENT CERTIFICATE (IPC)
+// ==========================================
+
+export interface OF042IpcItem {
+  certificateNo: string;
+  docRef: string;
+  issueDate: string;
+  projectName: string;
+  projectCode: string;
+  projectLocation?: string | null;
+  subcontractorName: string;
+  subcontractorTrade: string;
+  agreementNo?: string | null;
+  tinNumber?: string | null;
+  vatNumber?: string | null;
+  contractSum: number;
+  grossAmount: number;
+  advanceDeduction: number;
+  retentionDeduction: number;
+  materialFuelDeduction: number;
+  otherDeductions: number;
+  vatRate: number;
+  vatAmount: number;
+  whtRate: number;
+  whtAmount: number;
+  netPayable: number;
+  status: string;
+  paymentVoucherNo?: string | null;
+  items: Array<{
+    itemNumber: string;
+    description: string;
+    unit: string;
+    rate: number;
+    contractQty: number;
+    contractAmount: number;
+    previousQty: number;
+    previousAmount: number;
+    currentQty: number;
+    currentAmount: number;
+    todateQty: number;
+    todateAmount: number;
+    remark?: string | null;
+  }>;
+}
+
+export function buildOF042IpcExcelXml(
+  ipcs: OF042IpcItem[],
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-042 Subcontractor IPC</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #0f2b48; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #f1f5f9; color: #1e293b; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #0f2b48; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .highlight-net { background-color: #0f2b48; color: #ffffff; font-weight: bold; font-size: 11pt; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table style="width: 100%; border: 2px solid #000000; margin-bottom: 12px;">
+      <tr>
+        <td rowspan="4" style="width: 90px; text-align: center; vertical-align: middle; border: 2px solid #000000; background-color: #f8fafc; padding: 6px;">
+          <img src="data:image/png;base64,${AGA_EXCEL_LOGO_BASE64}" width="65" height="65" alt="Logo" style="display: block; margin: auto;" />
+          <div style="font-size: 8pt; font-weight: bold; margin-top: 4px; color: #0f2b48;">CAM DIVISION</div>
+        </td>
+        <td colspan="8" style="border-top: 2px solid #000000; text-align: center; padding: 6px;">
+          <div style="font-size: 14pt; font-weight: bold; color: #000000;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 12pt; font-weight: bold; color: #0f2b48;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 12pt; font-weight: 800; color: #0284c7; text-transform: uppercase; margin-top: 2px; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; padding: 2px 0;">
+            የንዑስ-ተቋራጭ ጊዜያዊ የክፍያ ሰርተፍኬት (አይ.ፒ.ሲ)
+          </div>
+          <div style="font-size: 9.5pt; font-weight: 600; color: #334155;">
+            SUBCONTRACTOR INTERIM PAYMENT CERTIFICATE (IPC) &bull; JOINT MEASUREMENT VALUATION
+          </div>
+        </td>
+        <td colspan="3" style="border: 2px solid #000000; background-color: #f8fafc; padding: 6px; font-size: 9pt; vertical-align: top;">
+          <div><strong>Standard Form Code:</strong> OF/AGA/CON/042</div>
+          <div><strong>Issue №:</strong> 02 • 2026</div>
+          <div><strong>Export Date:</strong> ${today}</div>
+          <div><strong>Standard:</strong> FIDIC 14.3 / 14.6</div>
+        </td>
+      </tr>
+      <tr style="background-color: #f8fafc; font-size: 8.5pt;">
+        <td colspan="11" style="text-align: center; border: 1px solid #cbd5e1; color: #475569; padding: 4px;">
+          Joint Physical Measurement Take-Off &bull; 20% Advance Recovery &bull; 5% Retention Money Withholding &bull; Contra Charges &bull; Statutory VAT/WHT
+        </td>
+      </tr>
+    </table>
+  `;
+
+  ipcs.forEach((ipc, idx) => {
+    xml += `
+      <table style="width: 100%; border: 2px solid #0f2b48; margin-top: 15px; margin-bottom: 5px;">
+        <tr>
+          <td colspan="12" class="sec-banner">
+            IPC #${idx + 1}: ${escapeXml(ipc.certificateNo)} &bull; ${escapeXml(ipc.subcontractorName)} (${escapeXml(ipc.projectCode)} - ${escapeXml(ipc.projectName)})
+          </td>
+        </tr>
+      </table>
+
+      <!-- Section 1: Subcontract Particulars -->
+      <table style="width: 100%; margin-bottom: 8px;">
+        <tr class="hdr-sub">
+          <td colspan="2" style="width: 20%;"><strong>Subcontractor Trade / Scope:</strong></td>
+          <td colspan="4" style="width: 30%;">${escapeXml(ipc.subcontractorTrade)}</td>
+          <td colspan="2" style="width: 20%;"><strong>TIN / VAT Number:</strong></td>
+          <td colspan="4" style="width: 30%;" class="font-mono">${escapeXml(ipc.tinNumber || "N/A")} ${ipc.vatNumber ? `/ ${escapeXml(ipc.vatNumber)}` : ""}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="font-bold">Subcontract Agreement №:</td>
+          <td colspan="4" class="font-mono">${escapeXml(ipc.agreementNo || "SCA-TNT-2026")}</td>
+          <td colspan="2" class="font-bold">Total Contract Sum:</td>
+          <td colspan="4" class="num-format font-bold">${ipc.contractSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+        </tr>
+      </table>
+
+      <!-- Section 2: Joint Measurement Take-Off Table -->
+      <table style="width: 100%; margin-bottom: 8px;">
+        <tr class="hdr-primary">
+          <th colspan="12" class="text-left">PART I: JOINT PHYSICAL MEASUREMENT TAKE-OFF &amp; GROSS VALUATION</th>
+        </tr>
+        <tr class="hdr-sub text-center font-bold">
+          <td rowspan="2" style="width: 50px;">Item</td>
+          <td rowspan="2">Work Item Description</td>
+          <td rowspan="2" style="width: 45px;">Unit</td>
+          <td rowspan="2" style="width: 80px;">Rate (ETB)</td>
+          <td colspan="2" style="background-color: #e2e8f0;">Contract Provision</td>
+          <td colspan="2" style="background-color: #fed7aa;">Previous Executed</td>
+          <td colspan="2" style="background-color: #bbf7d0;">This Period Executed</td>
+          <td colspan="2" style="background-color: #bfdbfe;">Cumulative To Date</td>
+        </tr>
+        <tr class="hdr-sub text-center font-bold" style="font-size: 8pt;">
+          <td style="width: 70px;">Quantity</td>
+          <td style="width: 90px;">Amount (ETB)</td>
+          <td style="width: 70px;">Quantity</td>
+          <td style="width: 90px;">Amount (ETB)</td>
+          <td style="width: 70px;">Quantity</td>
+          <td style="width: 90px;">Amount (ETB)</td>
+          <td style="width: 70px;">Quantity</td>
+          <td style="width: 90px;">Amount (ETB)</td>
+        </tr>
+        ${ipc.items && ipc.items.length > 0 ? ipc.items.map(it => `
+          <tr>
+            <td class="text-center font-mono font-bold">${escapeXml(it.itemNumber)}</td>
+            <td>${escapeXml(it.description)}</td>
+            <td class="text-center font-mono">${escapeXml(it.unit)}</td>
+            <td class="num-format">${it.rate.toFixed(2)}</td>
+            <td class="num-format">${it.contractQty.toFixed(2)}</td>
+            <td class="num-format">${it.contractAmount.toFixed(2)}</td>
+            <td class="num-format">${it.previousQty.toFixed(2)}</td>
+            <td class="num-format">${it.previousAmount.toFixed(2)}</td>
+            <td class="num-format font-bold" style="background-color: #f0fdf4;">${it.currentQty.toFixed(2)}</td>
+            <td class="num-format font-bold" style="background-color: #f0fdf4;">${it.currentAmount.toFixed(2)}</td>
+            <td class="num-format font-bold">${it.todateQty.toFixed(2)}</td>
+            <td class="num-format font-bold">${it.todateAmount.toFixed(2)}</td>
+          </tr>
+        `).join("") : `
+          <tr>
+            <td class="text-center font-mono">1</td>
+            <td colspan="7">Executed Subcontract Works (Gross Valuation)</td>
+            <td colspan="2" class="num-format font-bold">${ipc.grossAmount.toFixed(2)}</td>
+            <td colspan="2" class="num-format font-bold">${ipc.grossAmount.toFixed(2)}</td>
+          </tr>
+        `}
+        <tr class="hdr-sub" style="font-weight: bold; background-color: #f8fafc;">
+          <td colspan="8" class="text-right">TOTAL GROSS VALUATION OF WORKS EXECUTED THIS PERIOD:</td>
+          <td colspan="2" class="num-format font-bold" style="color: #1e3a8a; font-size: 10.5pt; background-color: #e0f2fe;">
+            ${ipc.grossAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td colspan="2" class="num-format font-bold">
+            ${ipc.grossAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+        </tr>
+      </table>
+
+      <!-- Section 3: Statutory & Contractual Deductions Matrix -->
+      <table style="width: 100%; margin-bottom: 10px;">
+        <tr class="hdr-primary">
+          <th colspan="12" class="text-left" style="background-color: #1e3a8a;">PART II: STATUTORY &amp; CONTRACTUAL DEDUCTIONS RECONCILIATION</th>
+        </tr>
+        <tr class="hdr-sub">
+          <td colspan="9">Deduction / Adjustment Parameter</td>
+          <td colspan="3" class="text-right">Amount (ETB)</td>
+        </tr>
+        <tr>
+          <td colspan="9">1. Gross Certified Valuation for Current Period</td>
+          <td colspan="3" class="num-format font-bold">${ipc.grossAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="9">2. Less: 20% Advance Payment Amortization Recovery</td>
+          <td colspan="3" class="num-format" style="color: #dc2626;">-${ipc.advanceDeduction.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="9">3. Less: 5% FIDIC Retention Guarantee Withholding (Escrow)</td>
+          <td colspan="3" class="num-format" style="color: #dc2626;">-${ipc.retentionDeduction.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="9">4. Less: Materials / Fuel / Machinery Contra-Charges Debited by Main Contractor</td>
+          <td colspan="3" class="num-format" style="color: #dc2626;">-${ipc.materialFuelDeduction.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="9">5. Less: Quality Penalties or Site Liquidated Damages</td>
+          <td colspan="3" class="num-format" style="color: #dc2626;">-${ipc.otherDeductions.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="9" style="font-weight: bold; background-color: #f8fafc;">SUBTOTAL NET WORKS BEFORE TAXES:</td>
+          <td colspan="3" class="num-format font-bold" style="background-color: #f8fafc;">
+            ${(ipc.grossAmount - ipc.advanceDeduction - ipc.retentionDeduction - ipc.materialFuelDeduction - ipc.otherDeductions).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="9">6. Add: 15% Value Added Tax (VAT - Proc. 285/2002)</td>
+          <td colspan="3" class="num-format" style="color: #166534;">+${ipc.vatAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr>
+          <td colspan="9">7. Less: 2% Withholding Tax (WHT - Proc. 979/2016 Art. 92)</td>
+          <td colspan="3" class="num-format" style="color: #dc2626;">-${ipc.whtAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        <tr class="highlight-net">
+          <td colspan="9" style="padding: 9px; font-size: 11pt;">NET AMOUNT PAYABLE TO SUBCONTRACTOR:</td>
+          <td colspan="3" class="num-format font-bold" style="padding: 9px; font-size: 11pt; color: #ffffff;">
+            ${ipc.netPayable.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+          </td>
+        </tr>
+      </table>
+
+      <!-- 4-Tier Enterprise Sign-Offs -->
+      <table style="width: 100%; border: 1.5px solid #000000; margin-bottom: 25px; text-align: center;">
+        <tr>
+          <td colspan="3" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">1. PREPARED (SITE RESIDENT QS)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Eng. Tariku Moges (Lead QS)
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: ${escapeXml(ipc.issueDate.split("T")[0])}</div>
+          </td>
+          <td colspan="3" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">2. CERTIFIED (PROJECT MANAGER)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Eng. Abebe Kebede (PM)
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="3" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">3. ENDORSED (CONTRACT ADMIN CAM)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Ato Solomon Worku (CAM Director)
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="3" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">4. APPROVED (EXECUTIVE CFO / MD)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Ato Daniel Haile (CFO)
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+        </tr>
+      </table>
+    `;
+  });
+
+  xml += `
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="12" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/042 &bull; Issue № 2 &bull; Subcontractor Interim Payment Certificate (IPC) &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
