@@ -323,6 +323,14 @@ export function QualityClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/audit/ncr/reports/of-014"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors shadow-2xs"
+            title="Open official OF/AGA/QAD/014 Non-Conformance & CAPA Audit Dossier"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Official OF-014 NCR Dossier</span>
+          </Link>
           <button
             onClick={handleExportCsv}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-2xs"
@@ -1064,17 +1072,26 @@ export function QualityClientView({
       {/* ----------------------------------------------------------- */}
       {activeTab === "ncr" && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-red-50/60 dark:bg-red-950/30 border border-red-200 dark:border-red-900 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <h3 className="font-bold text-red-950 dark:text-red-200">
-                Non-Conformance Tracking & Remedial Action Protocol (ISO 9001 / ERA Manual)
-              </h3>
-              <p className="text-red-800 dark:text-red-300 mt-0.5">
-                Any civil construction work or material batch failing specification limits triggers a formal Non-Conformance Report (NCR).
-                No subsequent pavement layer or structural concrete can be cast over an unresolved NCR area. Rectification requires core extraction, re-rolling, or consultant engineering clearance.
-              </p>
+          <div className="p-4 rounded-2xl bg-red-50/60 dark:bg-red-950/30 border border-red-200 dark:border-red-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <h3 className="font-bold text-red-950 dark:text-red-200">
+                  Non-Conformance Tracking & Remedial Action Protocol (ISO 9001 / ERA Manual)
+                </h3>
+                <p className="text-red-800 dark:text-red-300 mt-0.5">
+                  Any civil construction work or material batch failing specification limits triggers a formal Non-Conformance Report (NCR).
+                  No subsequent pavement layer or structural concrete can be cast over an unresolved NCR area. Rectification requires core extraction, re-rolling, or consultant engineering clearance.
+                </p>
+              </div>
             </div>
+            <Link
+              href="/audit/ncr/reports/of-014"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-red-700 hover:bg-red-800 text-white rounded-xl font-bold text-xs shrink-0 shadow-xs transition-colors"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Open OF-014 NCR Dossier</span>
+            </Link>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

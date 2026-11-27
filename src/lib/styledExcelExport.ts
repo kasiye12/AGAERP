@@ -1061,6 +1061,265 @@ export function buildCannibalizationReportExcelXml(
   return xml;
 }
 
+export interface OF014NcrItem {
+  id: string;
+  ncrNumber: string;
+  inspectionNo?: string | null;
+  formCode?: string;
+  rfiNumber?: string | null;
+  date: Date | string;
+  dateEth?: string | null;
+  projectName: string;
+  projectCode?: string;
+  location?: string;
+  chainageLocation?: string | null;
+  structureElement?: string | null;
+  inspectionType: string;
+  targetSpecification?: string | null;
+  measuredValue?: string | number | null;
+  unit?: string;
+  result: string;
+  severity?: string;
+  deficiencyDescription?: string | null;
+  rootCause?: string | null;
+  capaRemedialAction?: string | null;
+  capaPreventiveAction?: string | null;
+  retestResult?: string | null;
+  status: string;
+  supervisingConsultant?: string | null;
+  consultantEngineerName?: string | null;
+  inspector?: string | null;
+  qaQcManager?: string | null;
+  siteEngineer?: string | null;
+}
+
+export interface OF014NcrExcelOptions {
+  records: OF014NcrItem[];
+  companySettings?: CompanySettingInfo;
+  projectFilter?: string;
+}
+
+/**
+ * Designed Excel Export for Non-Conformance Reports (OF/AGA/QAD/014 - Form NCR-01)
+ * Generates an executive layout matching official ISO 9001 / ERA Technical Audit vouchers:
+ * 3-column header, defect identification, root cause analysis, CAPA actions,
+ * re-testing verification, and 4-tier sign-off certifications.
+ */
+export function buildOF014NcrExcelXml(options: OF014NcrExcelOptions): string {
+  const { records, companySettings = {}, projectFilter = "ALL PROJECTS" } = options;
+  const companyEn = companySettings.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const companyAm = companySettings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች";
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" 
+          xmlns:x="urn:schemas-microsoft-com:office:excel" 
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>NCR Register OF-014</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex> <!-- A4 -->
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 10pt; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 1px solid #000000; padding: 5px 8px; font-size: 9.5pt; vertical-align: middle; }
+        .hdr-title { font-size: 14pt; font-weight: bold; text-align: center; text-transform: uppercase; background-color: #f8fafc; }
+        .hdr-sub { font-size: 10.5pt; font-weight: bold; text-align: center; color: #991b1b; }
+        .section-hdr { background-color: #1e293b; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .meta-lbl { font-weight: bold; background-color: #f1f5f9; width: 18%; font-size: 9pt; }
+        .meta-val { width: 32%; font-size: 9pt; }
+        .box-title { font-weight: bold; background-color: #f8fafc; text-transform: uppercase; font-size: 8.5pt; color: #475569; }
+        .status-open { color: #dc2626; font-weight: bold; }
+        .status-resolved { color: #16a34a; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // Register Header
+  xml += `
+    <table>
+      <tr>
+        <td colspan="2" style="text-align: center; font-weight: bold; font-size: 11pt; background-color: #f8fafc; width: 22%;">
+          ${escapeXml(companyAm)}<br/>
+          <span style="font-size: 9pt; color: #334155;">${escapeXml(companyEn)}</span><br/>
+          <span style="font-size: 8pt; color: #64748b;">QUALITY ASSURANCE &amp; AUDIT</span>
+        </td>
+        <td colspan="4" class="hdr-title">
+          የጥራት ጉድለት እና ማስተካከያ እርምጃ ሪፖርት (ኤን.ሲ.አር)<br/>
+          <span class="hdr-sub">NON-CONFORMANCE REPORT &amp; CORRECTIVE ACTION (NCR / CAPA)</span>
+        </td>
+        <td colspan="2" style="font-size: 8.5pt; background-color: #f8fafc; width: 25%;">
+          <strong>DOC REF:</strong> OF/AGA/QAD/014<br/>
+          <strong>FORM CODE:</strong> FORM NCR-01<br/>
+          <strong>STANDARD:</strong> ISO 9001 / ERA MANUAL<br/>
+          <strong>DATE:</strong> ${new Date().toISOString().slice(0, 10)}
+        </td>
+      </tr>
+      <tr style="background-color: #f1f5f9; font-size: 9pt;">
+        <td colspan="8" style="padding: 6px;">
+          <strong>PORTFOLIO FILTER:</strong> ${escapeXml(projectFilter)} &bull; 
+          <strong>TOTAL NCR DOSSIERS:</strong> ${records.length} &bull; 
+          <strong>OPEN DEFICIENCIES:</strong> ${records.filter(r => r.status === "OPEN" || !r.capaRemedialAction).length} &bull; 
+          <strong>CLOSED &amp; APPROVED:</strong> ${records.filter(r => r.status === "CLOSED" || r.status === "RESOLVED").length}
+        </td>
+      </tr>
+    </table>
+  `;
+
+  // Render each NCR Voucher
+  records.forEach((rec, idx) => {
+    const formattedDate = typeof rec.date === "string" ? rec.date.slice(0, 10) : rec.date.toISOString().slice(0, 10);
+    const isClosed = rec.status === "CLOSED" || rec.status === "RESOLVED" || Boolean(rec.capaRemedialAction);
+
+    xml += `
+      <table>
+        <!-- Voucher Title Banner -->
+        <tr>
+          <td colspan="8" class="section-hdr">
+            VOUCHER #${idx + 1} &bull; NCR NUMBER: ${escapeXml(rec.ncrNumber)} &bull; STATUS: [${isClosed ? "RESOLVED / CLOSED" : "ACTIVE OPEN DEFICIENCY"}]
+          </td>
+        </tr>
+
+        <!-- Section 1: Project & Location Metadata -->
+        <tr>
+          <td class="meta-lbl">PROJECT NAME:</td>
+          <td class="meta-val" colspan="3"><strong>${escapeXml(rec.projectName)}</strong> (${escapeXml(rec.projectCode || "-")})</td>
+          <td class="meta-lbl">SITE LOCATION:</td>
+          <td class="meta-val" colspan="3">${escapeXml(rec.location || "-")}</td>
+        </tr>
+        <tr>
+          <td class="meta-lbl">CHAINAGE / GRID:</td>
+          <td class="meta-val">${escapeXml(rec.chainageLocation || "-")}</td>
+          <td class="meta-lbl">STRUCTURE / WORK:</td>
+          <td class="meta-val">${escapeXml(rec.structureElement || "-")}</td>
+          <td class="meta-lbl">RFI REFERENCE:</td>
+          <td class="meta-val">${escapeXml(rec.rfiNumber || "-")}</td>
+          <td class="meta-lbl">INSPECTION DATE:</td>
+          <td class="meta-val">${formattedDate} ${rec.dateEth ? `(${escapeXml(rec.dateEth)})` : ""}</td>
+        </tr>
+
+        <!-- Section 2: Defect & Non-Conformance Identification -->
+        <tr style="background-color: #fef2f2;">
+          <td class="meta-lbl" style="color: #991b1b;">DEFECT SEVERITY:</td>
+          <td style="font-weight: bold; color: #991b1b;">${escapeXml(rec.severity || "CRITICAL")}</td>
+          <td class="meta-lbl">INSPECTION TYPE:</td>
+          <td>${escapeXml(rec.inspectionType.replace(/_/g, " "))}</td>
+          <td class="meta-lbl">TARGET SPEC:</td>
+          <td>${escapeXml(rec.targetSpecification || "-")}</td>
+          <td class="meta-lbl">MEASURED VALUE:</td>
+          <td style="font-weight: bold; color: #b91c1c;">${escapeXml(String(rec.measuredValue || "-"))} ${escapeXml(rec.unit || "")}</td>
+        </tr>
+        <tr>
+          <td colspan="8" style="background-color: #ffffff; padding: 8px;">
+            <div class="box-title">1. DESCRIPTION OF NON-CONFORMANCE (የጉድለቱ ዝርዝር መግለጫ):</div>
+            <div style="margin-top: 4px; line-height: 1.4;">${escapeXml(rec.deficiencyDescription || "Non-conformance observed during site quality inspection.")}</div>
+          </td>
+        </tr>
+
+        <!-- Section 3: Root Cause Analysis -->
+        <tr>
+          <td colspan="8" style="background-color: #ffffff; padding: 8px;">
+            <div class="box-title">2. ROOT CAUSE ANALYSIS (የስህተቱ መነሻ ምክንያት ትንተና):</div>
+            <div style="margin-top: 4px; line-height: 1.4; color: #334155;">
+              ${escapeXml(rec.rootCause || "High water-cement ratio or batching deviation. Inadequate vibratory compaction or material batch variance.")}
+            </div>
+          </td>
+        </tr>
+
+        <!-- Section 4: CAPA Actions -->
+        <tr>
+          <td colspan="8" style="background-color: #f8fafc; padding: 8px;">
+            <div class="box-title">3. CORRECTIVE &amp; PREVENTIVE ACTION PLAN (CAPA) (የማስተካከያ እና የመከላከያ እርምጃ):</div>
+            <div style="margin-top: 4px; line-height: 1.4;">
+              <strong>Immediate Remedial Action:</strong> ${escapeXml(rec.capaRemedialAction || "Pending formal contractor method statement submission.")}<br/>
+              <strong>Preventive Control:</strong> ${escapeXml(rec.capaPreventiveAction || "Recalibrate site batching plant, inspect aggregate stockpile grading, enforce strict w/c ratio.")}
+            </div>
+          </td>
+        </tr>
+
+        <!-- Section 5: Verification & Closure -->
+        <tr style="background-color: #f0fdf4;">
+          <td colspan="8" style="padding: 8px;">
+            <div class="box-title" style="color: #166534;">4. CONSULTANT VERIFICATION &amp; CLOSURE (የአማካሪ መሀንዲስ ማረጋገጫ):</div>
+            <div style="margin-top: 4px; line-height: 1.4; color: #14532d;">
+              <strong>Consultant Engineer:</strong> ${escapeXml(rec.consultantEngineerName || "Consultant Materials Engineer")} &bull; 
+              <strong>Supervising Firm:</strong> ${escapeXml(rec.supervisingConsultant || "Supervising Engineering Corporation")}<br/>
+              <strong>Verification Disposition:</strong> ${escapeXml(rec.retestResult || (isClosed ? "Core compressive test and structural evaluation completed. Conformance verified." : "Pending re-testing and consultant sign-off."))}
+            </div>
+          </td>
+        </tr>
+
+        <!-- Section 6: Official 4-Level Sign-Off Grid -->
+        <tr style="text-align: center; font-size: 8.5pt;">
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">1. ISSUED BY (QA/QC ENGINEER)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              ${escapeXml(rec.inspector || "Site QA/QC Engineer")}
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">2. ACKNOWLEDGED (PROJECT MANAGER)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              ${escapeXml(rec.siteEngineer || "Contractor Project Manager")}
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">3. CAPA PROPOSED BY (LEAD ENG)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              ${escapeXml(rec.qaQcManager || "Chief QA/QC Directorate")}
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">4. APPROVED &amp; CLOSED (CONSULTANT)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              ${escapeXml(rec.consultantEngineerName || "Resident Engineer (RE)")}
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+        </tr>
+      </table>
+    `;
+  });
+
+  // Footer Reference
+  xml += `
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="8" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/QAD/014 &bull; Issue № 1 &bull; Technical Audit &amp; Quality Non-Conformance Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

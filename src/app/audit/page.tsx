@@ -122,6 +122,14 @@ export default async function AuditPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/audit/ncr/reports/of-014"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
+            title="Open official OF/AGA/QAD/014 Non-Conformance & CAPA Audit Dossier"
+          >
+            <ShieldAlert className="w-4 h-4" />
+            <span>NCR Register (OF-014)</span>
+          </Link>
           <LogFindingModal
             auditPlans={planOptions}
             paymentCerts={paymentCertOptions}
