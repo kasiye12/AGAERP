@@ -5630,6 +5630,309 @@ export function buildOF056ContraChargeExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/ENG/028: SITE INSTRUCTION (SI) & ENGINEER'S DIRECTIVES REGISTER
+// Model SI-01 • FIDIC Conditions of Contract (1999/2017) Clause 3.3 / PPA 2011
+// ============================================================================
+
+export interface OF028SiteInstructionItem {
+  id: string;
+  instructionNo: string;
+  formCode: string;
+  docRef: string;
+  issueNo: string;
+  title: string;
+  instructionType: string;
+  priority: string;
+  issuanceDate: string;
+  issuanceDateEth?: string | null;
+  complianceDeadline?: string | null;
+  statutoryConfirmation2Day?: string | null;
+  isOralConfirmation: boolean;
+  locationChainage: string;
+  structureElement: string;
+  drawingReferences?: string | null;
+  instructionDetails: string;
+  costImpactType: string;
+  estimatedCostImpact: number;
+  timeImpactType: string;
+  estimatedDelayDays: number;
+  status: string;
+  linkedVariationOrderRef?: string | null;
+  linkedClaimRef?: string | null;
+  issuingEngineer: string;
+  supervisingFirm: string;
+  contractorRepresentative: string;
+  qaQcInspector?: string | null;
+  commercialQsReviewer?: string | null;
+  acknowledgedAt?: string | null;
+  projectName: string;
+  projectCode: string;
+  contractNo?: string | null;
+}
+
+export interface OF028SiteInstructionReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  filterType?: string;
+  totalInstructions: number;
+  activeCount: number;
+  completedCount: number;
+  totalCostImpact: number;
+  totalDelayDays: number;
+  urgentCount: number;
+  variationsReferredCount: number;
+  items: OF028SiteInstructionItem[];
+}
+
+export function buildOF028SiteInstructionExcelXml(
+  data: OF028SiteInstructionReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-028 Site Instructions</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .hdr-primary { background-color: #0f172a; color: #ffffff; }
+        .hdr-secondary { background-color: #1e293b; color: #ffffff; }
+        .num-format { mso-number-format: "\\#,##0\\.00"; text-align: right; font-family: 'Consolas', monospace; }
+        .int-format { mso-number-format: "\\#,##0"; text-align: right; font-family: 'Consolas', monospace; }
+        .kpi-title { font-size: 8.5pt; color: #475569; text-transform: uppercase; font-weight: bold; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; font-family: 'Consolas', monospace; }
+        .row-alt { background-color: #f8fafc; }
+        .prio-urgent { background-color: #fef2f2; color: #991b1b; font-weight: bold; }
+        .prio-high { background-color: #fffbeb; color: #b45309; font-weight: bold; }
+        .prio-normal { background-color: #f0fdf4; color: #166534; }
+      </style>
+    </head>
+    <body>
+
+    <!-- Header Block -->
+    <table style="border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="16" style="border: none; text-align: center; padding-bottom: 4px;">
+          <div style="font-size: 14pt; font-weight: bold; color: #1e293b;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 13pt; font-weight: bold; color: #0f172a; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 9.5pt; color: #475569; margin-top: 2px;">
+            PROJECT ENGINEERING &amp; SUPERVISION CONSULTANT INTERFACE DIVISION
+          </div>
+          <div style="font-size: 12pt; font-weight: bold; color: #2563eb; margin-top: 6px;">
+            የኢንጂነሩ ሳይት ትዕዛዝና ማሳሰቢያ መዝገብ
+          </div>
+          <div style="font-size: 11pt; font-weight: bold; color: #0f172a;">
+            SITE INSTRUCTIONS (SI) &amp; RESIDENT ENGINEER'S DIRECTIVES REGISTER
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b; margin-top: 3px;">
+            Standard Form: <b>OF/AGA/ENG/028</b> &bull; Model SI-01 &bull; FIDIC Conditions of Contract Clause 3.3 (Instructions of the Engineer) &bull; PPA 2011 Works
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Metadata Strip -->
+    <table style="margin-bottom: 12px;">
+      <tr style="background-color: #f1f5f9;">
+        <td colspan="4" style="font-size: 9pt;"><b>Project / Site Scope:</b> ${escapeXml(data.filterProject || "All Active Operational Projects")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Directive Type Filter:</b> ${escapeXml(data.filterType || "All Directive Types")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Exported On:</b> ${escapeXml(data.generatedAt || today)}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Supervising Authority:</b> ${escapeXml(data.generatedBy || "Consultant Resident Engineer / TNT Lead QS")}</td>
+      </tr>
+    </table>
+
+    <!-- Executive KPI Summary Cards -->
+    <table style="margin-bottom: 14px;">
+      <tr>
+        <td colspan="3" style="background-color: #f8fafc; text-align: center; padding: 8px;">
+          <div class="kpi-title">Total Registered Site Instructions</div>
+          <div class="kpi-value">${data.totalInstructions} <span style="font-size: 8pt; color: #64748b;">Directives</span></div>
+        </td>
+        <td colspan="3" style="background-color: #eff6ff; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #1e40af;">Active / In Execution</div>
+          <div class="kpi-value" style="color: #1e40af;">${data.activeCount} <span style="font-size: 8pt; color: #64748b;">Actions</span></div>
+        </td>
+        <td colspan="3" style="background-color: #f0fdf4; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #166534;">Inspected &amp; Completed Close-out</div>
+          <div class="kpi-value" style="color: #166534;">${data.completedCount} <span style="font-size: 8pt; color: #64748b;">Closed</span></div>
+        </td>
+        <td colspan="4" style="background-color: #fffbeb; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #b45309;">Estimated Cost Impact (ETB)</div>
+          <div class="kpi-value" style="color: #b45309;">${data.totalCostImpact.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+        <td colspan="3" style="background-color: #fef2f2; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #991b1b;">Schedule Delay Days / Urgent</div>
+          <div class="kpi-value" style="color: #991b1b;">${data.totalDelayDays} <span style="font-size: 8pt; color: #64748b;">Days (${data.urgentCount} Urgent)</span></div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Main Register Table -->
+    <table>
+      <thead>
+        <tr class="hdr-primary">
+          <th style="width: 35px;">No.</th>
+          <th style="width: 110px;">SI No.</th>
+          <th style="width: 85px;">Date (GC / EC)</th>
+          <th style="width: 150px;">Project &amp; Contract</th>
+          <th style="width: 130px;">Directive Type</th>
+          <th style="width: 75px;">Priority</th>
+          <th style="width: 190px;">Subject / Instruction Title</th>
+          <th style="width: 140px;">Station Chainage &amp; Element</th>
+          <th style="width: 130px;">Drawing References</th>
+          <th style="width: 80px;">2-Day Oral Conf.</th>
+          <th style="width: 110px;">Cost Impact (ETB)</th>
+          <th style="width: 80px;">Time Delay</th>
+          <th style="width: 95px;">Status</th>
+          <th style="width: 100px;">Downstream VO</th>
+          <th style="width: 140px;">Resident Engineer</th>
+          <th style="width: 140px;">Contractor PM</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  let totalCost = 0;
+  let totalDelay = 0;
+
+  data.items.forEach((item, index) => {
+    const isAlt = index % 2 === 1 ? 'class="row-alt"' : "";
+    totalCost += Number(item.estimatedCostImpact || 0);
+    totalDelay += Number(item.estimatedDelayDays || 0);
+
+    let prioClass = "prio-normal";
+    if (item.priority === "URGENT_IMMEDIATE") prioClass = "prio-urgent";
+    else if (item.priority === "HIGH") prioClass = "prio-high";
+
+    xml += `
+      <tr ${isAlt}>
+        <td class="text-center font-mono">${index + 1}</td>
+        <td class="text-center font-mono font-bold">${escapeXml(item.instructionNo)}</td>
+        <td class="text-center font-mono">
+          <div>${escapeXml(item.issuanceDate.split("T")[0])}</div>
+          ${item.issuanceDateEth ? `<div style="font-size: 8pt; color: #64748b;">${escapeXml(item.issuanceDateEth)}</div>` : ""}
+        </td>
+        <td>
+          <div class="font-bold">${escapeXml(item.projectName)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.contractNo || item.projectCode)}</div>
+        </td>
+        <td class="text-center font-bold" style="font-size: 9pt;">${escapeXml(item.instructionType)}</td>
+        <td class="text-center ${prioClass}">${escapeXml(item.priority)}</td>
+        <td style="font-size: 9.5pt; font-weight: bold;">${escapeXml(item.title)}</td>
+        <td style="font-size: 9pt;">
+          <div class="font-bold">${escapeXml(item.locationChainage)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.structureElement)}</div>
+        </td>
+        <td style="font-size: 8.5pt; font-family: monospace;">${escapeXml(item.drawingReferences || "Standard Specs")}</td>
+        <td class="text-center font-mono" style="color: ${item.isOralConfirmation ? "#b45309" : "#64748b"};">
+          ${item.isOralConfirmation ? "YES (Oral)" : "NO (Written)"}
+        </td>
+        <td class="num-format font-bold" style="color: ${item.estimatedCostImpact > 0 ? "#b45309" : "#166534"};">
+          ${item.estimatedCostImpact ? Number(item.estimatedCostImpact).toFixed(2) : "0.00"}
+        </td>
+        <td class="text-center font-mono font-bold" style="color: ${item.estimatedDelayDays > 0 ? "#991b1b" : "#166534"};">
+          ${item.estimatedDelayDays ? `${item.estimatedDelayDays} d` : "0 d"}
+        </td>
+        <td class="text-center font-bold">${escapeXml(item.status)}</td>
+        <td class="text-center font-mono font-bold" style="color: #2563eb;">${escapeXml(item.linkedVariationOrderRef || item.linkedClaimRef || "-")}</td>
+        <td style="font-size: 8.5pt;">${escapeXml(item.issuingEngineer)}</td>
+        <td style="font-size: 8.5pt;">${escapeXml(item.contractorRepresentative)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="hdr-primary">
+        <td colspan="10" class="text-right font-bold">TOTAL PORTFOLIO DIRECTIVE IMPACTS:</td>
+        <td class="num-format font-bold" style="color: #fef08a;">${totalCost.toFixed(2)}</td>
+        <td class="text-center font-bold" style="color: #fca5a5;">${totalDelay} days</td>
+        <td colspan="4"></td>
+      </tr>
+      </tbody>
+    </table>
+    <br/>
+
+    <!-- 4-Tier Statutory Governance Sign-off Matrix -->
+    <table>
+      <tr class="hdr-primary">
+        <th style="width: 25%;">1. ISSUED BY (Consultant Resident Engineer)</th>
+        <th style="width: 25%;">2. RECEIVED BY (Contractor Project Manager)</th>
+        <th style="width: 25%;">3. QUALITY VERIFIED (Lead QA/QC Inspector)</th>
+        <th style="width: 25%;">4. COST REVIEWED (Senior Commercial QS)</th>
+      </tr>
+      <tr>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Fikru Haile</div>
+          <div><b>Designation:</b> Resident Engineer / Supervising Consultant</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Dawit Tadesse</div>
+          <div><b>Designation:</b> TNT Resident Project Manager</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Yared Tesfaye</div>
+          <div><b>Designation:</b> Lead QA/QC Quality Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Solomon Kebede</div>
+          <div><b>Designation:</b> Senior Commercial Quantity Surveyor</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/ENG/028 &bull; Model SI-01 &bull; Site Instructions &amp; Engineer Directives Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

@@ -195,6 +195,13 @@ export function InstructionsClientView({
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/projects/instructions/reports/of-028"
+            className="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 hover:bg-blue-100 transition-all shadow-xs"
+          >
+            <FileText className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
+            Official Dossier OF-028
+          </Link>
           <button
             onClick={() => setIsNewOpen(true)}
             className="inline-flex items-center px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-all"
