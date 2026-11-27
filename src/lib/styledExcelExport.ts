@@ -5328,6 +5328,308 @@ export function buildOF054TakingOverExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/056: CONTRACTOR CONTRA-CHARGES & BACKCHARGE RECOVERY REGISTER
+// Model CC-01 • FIDIC Subcontract (2011) Cl. 13 & 15 / PPA 2011 Backcharge Standard
+// ============================================================================
+
+export interface OF056ContraChargeItem {
+  id: string;
+  chargeRef: string;
+  docRef: string;
+  chargeDate: string;
+  projectName: string;
+  projectCode: string;
+  subContractorName: string;
+  trade: string;
+  chargeCategory: string;
+  description: string;
+  supportingDocRef?: string | null;
+  quantity?: number | null;
+  unitOfMeasure?: string | null;
+  unitRate?: number | null;
+  grossAmount: number;
+  administrativeMarkup?: number | null;
+  markupAmount?: number | null;
+  totalChargeAmount: number;
+  status: string;
+  deductedFromIpcRef?: string | null;
+  issuedBy: string;
+  subcontractorRepresentative?: string | null;
+  pmApprovedBy?: string | null;
+  agreedDate?: string | null;
+  remarks?: string | null;
+}
+
+export interface OF056ContraChargeReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  filterCategory?: string;
+  totalNotifiedSum: number;
+  totalAgreedSum: number;
+  totalDeductedSum: number;
+  totalPendingSum: number;
+  materialSupplySum: number;
+  equipmentHireSum: number;
+  fuelDispenseSum: number;
+  defectRectificationSum: number;
+  safetyOrOtherSum: number;
+  items: OF056ContraChargeItem[];
+}
+
+export function buildOF056ContraChargeExcelXml(
+  data: OF056ContraChargeReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-056 Contra-Charges</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .hdr-primary { background-color: #0f172a; color: #ffffff; }
+        .hdr-secondary { background-color: #1e293b; color: #ffffff; }
+        .hdr-accent { background-color: #d97706; color: #ffffff; }
+        .num-format { mso-number-format: "\\#,##0\\.00"; text-align: right; font-family: 'Consolas', monospace; }
+        .int-format { mso-number-format: "\\#,##0"; text-align: right; font-family: 'Consolas', monospace; }
+        .pct-format { mso-number-format: "0\\.00%"; text-align: right; font-family: 'Consolas', monospace; }
+        .kpi-title { font-size: 8.5pt; color: #475569; text-transform: uppercase; font-weight: bold; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; font-family: 'Consolas', monospace; }
+        .row-alt { background-color: #f8fafc; }
+        .status-notified { background-color: #eff6ff; color: #1e40af; font-weight: bold; }
+        .status-agreed { background-color: #f0fdf4; color: #166534; font-weight: bold; }
+        .status-deducted { background-color: #ecfdf5; color: #065f46; font-weight: bold; }
+        .status-disputed { background-color: #fef2f2; color: #991b1b; font-weight: bold; }
+        .status-cancelled { background-color: #f3f4f6; color: #4b5563; }
+      </style>
+    </head>
+    <body>
+
+    <!-- Header Block -->
+    <table style="border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="17" style="border: none; text-align: center; padding-bottom: 4px;">
+          <div style="font-size: 14pt; font-weight: bold; color: #1e293b;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 13pt; font-weight: bold; color: #0f172a; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 9.5pt; color: #475569; margin-top: 2px;">
+            ENGINEERING, CONTRACTS &amp; COMMERCIAL PROJECT ADMINISTRATION DIVISION
+          </div>
+          <div style="font-size: 12pt; font-weight: bold; color: #d97706; margin-top: 6px;">
+            የንዑስ ኮንትራክተሮች ማካካሻ እና ዴቢት ኖት ማጠቃለያ መዝገብ
+          </div>
+          <div style="font-size: 11pt; font-weight: bold; color: #0f172a;">
+            SUBCONTRACTOR CONTRA-CHARGES &amp; BACKCHARGE RECOVERY REGISTER
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b; margin-top: 3px;">
+            Standard Form: <b>OF/AGA/CON/056</b> &bull; Model CC-01 &bull; Standard FIDIC Subcontract (2011) Clauses 13 &amp; 15 &bull; PPA 2011 Works
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Metadata Strip -->
+    <table style="margin-bottom: 12px;">
+      <tr style="background-color: #f1f5f9;">
+        <td colspan="4" style="font-size: 9pt;"><b>Scope Filter:</b> ${escapeXml(data.filterProject || "All Active Operational Sites")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Category:</b> ${escapeXml(data.filterCategory || "All Categories (Materials, Plant, Fuel, Defects)")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Exported On:</b> ${escapeXml(data.generatedAt || today)}</td>
+        <td colspan="5" style="font-size: 9pt;"><b>Commercial Officer:</b> ${escapeXml(data.generatedBy || "Lead Commercial QS")}</td>
+      </tr>
+    </table>
+
+    <!-- Executive KPI Summary Cards -->
+    <table style="margin-bottom: 14px;">
+      <tr>
+        <td colspan="3" style="background-color: #f8fafc; text-align: center; padding: 8px;">
+          <div class="kpi-title">Total Notified Debits</div>
+          <div class="kpi-value">${data.totalNotifiedSum.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+        <td colspan="3" style="background-color: #eff6ff; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #1e40af;">Agreed &amp; Confirmed</div>
+          <div class="kpi-value" style="color: #1e40af;">${data.totalAgreedSum.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+        <td colspan="3" style="background-color: #f0fdf4; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #166534;">Recovered / Deducted on IPC</div>
+          <div class="kpi-value" style="color: #166534;">${data.totalDeductedSum.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+        <td colspan="3" style="background-color: #fef2f2; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #991b1b;">Pending / Disputed Balance</div>
+          <div class="kpi-value" style="color: #991b1b;">${data.totalPendingSum.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+        <td colspan="5" style="background-color: #fffbeb; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #92400e;">Category Breakdown (Materials / Plant / Fuel / Defects)</div>
+          <div style="font-size: 9.5pt; font-weight: bold; color: #78350f; font-family: monospace;">
+            Mat: ${data.materialSupplySum.toFixed(0)} | Eqp: ${data.equipmentHireSum.toFixed(0)} | Fuel: ${data.fuelDispenseSum.toFixed(0)} | Def: ${data.defectRectificationSum.toFixed(0)}
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Main Register Table -->
+    <table>
+      <thead>
+        <tr class="hdr-primary">
+          <th style="width: 35px;">No.</th>
+          <th style="width: 100px;">Debit Ref</th>
+          <th style="width: 80px;">Notice Date</th>
+          <th style="width: 160px;">Project &amp; Code</th>
+          <th style="width: 180px;">Subcontractor &amp; Trade</th>
+          <th style="width: 130px;">Category</th>
+          <th style="width: 220px;">Scope &amp; Description</th>
+          <th style="width: 110px;">Support Voucher</th>
+          <th style="width: 60px;">Qty</th>
+          <th style="width: 50px;">Unit</th>
+          <th style="width: 85px;">Unit Rate</th>
+          <th style="width: 100px;">Base Amount</th>
+          <th style="width: 60px;">Markup %</th>
+          <th style="width: 90px;">Admin Surcharge</th>
+          <th style="width: 110px;">Total Debit (ETB)</th>
+          <th style="width: 100px;">Deducted IPC</th>
+          <th style="width: 95px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  let totalGross = 0;
+  let totalMarkup = 0;
+  let totalDebit = 0;
+
+  data.items.forEach((item, index) => {
+    const isAlt = index % 2 === 1 ? 'class="row-alt"' : "";
+    totalGross += Number(item.grossAmount || 0);
+    totalMarkup += Number(item.markupAmount || 0);
+    totalDebit += Number(item.totalChargeAmount || 0);
+
+    let statusClass = "status-notified";
+    if (item.status === "AGREED") statusClass = "status-agreed";
+    else if (item.status === "DEDUCTED_FROM_IPC") statusClass = "status-deducted";
+    else if (item.status === "DISPUTED") statusClass = "status-disputed";
+    else if (item.status === "CANCELLED") statusClass = "status-cancelled";
+
+    xml += `
+      <tr ${isAlt}>
+        <td class="text-center font-mono">${index + 1}</td>
+        <td class="text-center font-mono font-bold">${escapeXml(item.chargeRef)}</td>
+        <td class="text-center font-mono">${escapeXml(item.chargeDate ? item.chargeDate.split("T")[0] : "-")}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.projectName)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.projectCode)}</div>
+        </td>
+        <td>
+          <div class="font-bold">${escapeXml(item.subContractorName)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.trade)}</div>
+        </td>
+        <td class="text-center font-bold" style="font-size: 9pt;">${escapeXml(item.chargeCategory)}</td>
+        <td style="font-size: 9.5pt;">${escapeXml(item.description)}</td>
+        <td class="text-center font-mono">${escapeXml(item.supportingDocRef || "-")}</td>
+        <td class="int-format">${item.quantity !== null && item.quantity !== undefined ? Number(item.quantity).toFixed(2) : "-"}</td>
+        <td class="text-center">${escapeXml(item.unitOfMeasure || "-")}</td>
+        <td class="num-format">${item.unitRate !== null && item.unitRate !== undefined ? Number(item.unitRate).toFixed(2) : "-"}</td>
+        <td class="num-format font-bold">${Number(item.grossAmount).toFixed(2)}</td>
+        <td class="text-center font-mono">${item.administrativeMarkup ? `${Number(item.administrativeMarkup).toFixed(1)}%` : "0.0%"}</td>
+        <td class="num-format" style="color: #b45309;">${Number(item.markupAmount || 0).toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: #0f172a;">${Number(item.totalChargeAmount).toFixed(2)}</td>
+        <td class="text-center font-mono font-bold" style="color: #047857;">${escapeXml(item.deductedFromIpcRef || "Pending")}</td>
+        <td class="text-center ${statusClass}">${escapeXml(item.status)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="hdr-primary">
+        <td colspan="11" class="text-right font-bold">TOTAL PORTFOLIO CONTRA-CHARGES (ETB):</td>
+        <td class="num-format font-bold">${totalGross.toFixed(2)}</td>
+        <td class="text-center font-bold">-</td>
+        <td class="num-format font-bold" style="color: #fef08a;">${totalMarkup.toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: #86efac;">${totalDebit.toFixed(2)}</td>
+        <td colspan="2"></td>
+      </tr>
+      </tbody>
+    </table>
+    <br/>
+
+    <!-- 4-Tier Statutory Governance Sign-off Matrix -->
+    <table>
+      <tr class="hdr-primary">
+        <th style="width: 25%;">1. PREPARED BY (Lead Commercial QS)</th>
+        <th style="width: 25%;">2. CHECKED BY (Chief Cost Accountant)</th>
+        <th style="width: 25%;">3. AGREED BY (Subcontractor Representative)</th>
+        <th style="width: 25%;">4. APPROVED BY (Resident Project Manager)</th>
+      </tr>
+      <tr>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Tariku Moges</div>
+          <div><b>Designation:</b> Senior Commercial Quantity Surveyor</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Berhanu Tefera</div>
+          <div><b>Designation:</b> Head of Finance &amp; Cost Control</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Subcontractor Authorized Agent</div>
+          <div><b>Designation:</b> Project Agent / Technical Representative</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Abebe Kebede</div>
+          <div><b>Designation:</b> TNT Resident Project Manager</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/056 &bull; Model CC-01 &bull; Subcontractor Contra-Charges &amp; Backcharge Recovery Register &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

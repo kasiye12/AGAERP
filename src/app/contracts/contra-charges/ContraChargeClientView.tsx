@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Scale,
   Plus,
@@ -182,6 +183,13 @@ export function ContraChargeClientView({
 
           {/* Action Dispatcher */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/contracts/contra-charges/reports/of-056"
+              className="px-3.5 py-2.5 text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 rounded-xl transition flex items-center gap-1.5 shadow"
+            >
+              <FileText className="w-4 h-4 text-amber-400" />
+              Official Dossier OF-056
+            </Link>
             <button
               onClick={() => setIsNewChargeOpen(true)}
               className="px-4 py-2.5 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white rounded-xl shadow-lg transition flex items-center gap-2"
