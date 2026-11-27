@@ -3315,6 +3315,306 @@ export function buildExecutivePortfolioExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/035 - CONTRACT VARIATION ORDER & SCOPE CHANGE DOSSIER
+// ============================================================================
+
+export interface OF035VariationItem {
+  id: string;
+  voNumber: string;
+  formCode: string;
+  docRef: string;
+  issueNo: string;
+  projectName: string;
+  projectCode: string;
+  projectLocation?: string | null;
+  subcontractorName: string;
+  subcontractorTrade: string;
+  agreementNo?: string | null;
+  title: string;
+  variationType: string;
+  description: string;
+  boqItemRef?: string | null;
+  unit: string;
+  quantity: number;
+  unitRate: number;
+  amount: number;
+  eotDays: number;
+  baseContractSum: number;
+  previousVoSum: number;
+  revisedSubcontractSum: number;
+  justification?: string | null;
+  siteInstructionRef?: string | null;
+  consultantApprovalRef?: string | null;
+  status: string;
+  effectiveDate: string;
+  preparedBy?: string | null;
+  reviewedBy?: string | null;
+  certifiedBy?: string | null;
+  approvedBy?: string | null;
+}
+
+export function buildOF035VariationExcelXml(
+  variations: OF035VariationItem[],
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-035 Variation Order</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #0c4a6e; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #f0f9ff; color: #0369a1; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #075985; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .highlight-revised { background-color: #e0f2fe; color: #0369a1; font-weight: bold; font-size: 11pt; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  variations.forEach((vo, idx) => {
+    const cumulativeVoSum = Number(vo.previousVoSum || 0) + Number(vo.amount || 0);
+    const cumulativeVoPct =
+      Number(vo.baseContractSum || 0) > 0
+        ? (cumulativeVoSum / Number(vo.baseContractSum)) * 100
+        : 0;
+
+    if (idx > 0) {
+      xml += `<br style="page-break-before: always;"/><br/>`;
+    }
+
+    // 3-Column ISO Letterhead
+    xml += `
+      <table>
+        <tr>
+          <td colspan="4" style="background-color: #0c4a6e; color: #ffffff; padding: 10px; vertical-align: middle;">
+            <div style="font-size: 13pt; font-weight: bold;">${escapeXml(companyAm)}</div>
+            <div style="font-size: 11pt; font-weight: bold; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+            <div style="font-size: 8.5pt; color: #7dd3fc; margin-top: 3px;">COMMERCIAL &amp; CONTRACT ADMINISTRATION DIRECTORATE</div>
+          </td>
+          <td colspan="5" class="text-center" style="background-color: #0c4a6e; color: #ffffff; padding: 10px; vertical-align: middle;">
+            <div style="font-size: 12pt; font-weight: bold;">CONTRACT VARIATION ORDER (VO) &amp; SCOPE CHANGE DOSSIER</div>
+            <div style="font-size: 9.5pt; color: #e0f2fe; margin-top: 2px;">የኮንትራት ስራ ውል ለውጥ ትዕዛዝና ማሻሻያ ሰነድ</div>
+            <div style="font-size: 8.5pt; color: #7dd3fc; margin-top: 3px;">FIDIC Subcontract 2011 Cl. 13 • Public Procurement Authority (PPA 2011)</div>
+          </td>
+          <td colspan="3" style="background-color: #0c4a6e; color: #ffffff; padding: 8px; font-size: 8.5pt; vertical-align: middle;">
+            <table style="width: 100%; border: none; color: #ffffff;">
+              <tr><td style="border: none; padding: 1px; font-weight: bold;">Form Ref:</td><td style="border: none; padding: 1px; font-family: monospace;">OF/AGA/CON/035</td></tr>
+              <tr><td style="border: none; padding: 1px; font-weight: bold;">VO Number:</td><td style="border: none; padding: 1px; font-weight: bold; font-family: monospace;">${escapeXml(vo.voNumber)}</td></tr>
+              <tr><td style="border: none; padding: 1px; font-weight: bold;">Issue №:</td><td style="border: none; padding: 1px;">02 (Nov 2026)</td></tr>
+              <tr><td style="border: none; padding: 1px; font-weight: bold;">Effective Date:</td><td style="border: none; padding: 1px;">${escapeXml(vo.effectiveDate.split("T")[0])}</td></tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+      <br/>
+    `;
+
+    // Contract & Subcontractor Metadata
+    xml += `
+      <table>
+        <tr class="hdr-sub">
+          <td colspan="12" style="font-size: 10pt; font-weight: bold; text-transform: uppercase;">
+            SECTION 1 &bull; PROJECT &amp; SUBCONTRACT PROFILE (የፕሮጀክትና የንዑስ ስራ ተቋራጭ መረጃ)
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Project Name:</td>
+          <td colspan="4" class="font-bold">${escapeXml(vo.projectName)} (${escapeXml(vo.projectCode)})</td>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Subcontractor:</td>
+          <td colspan="4" class="font-bold">${escapeXml(vo.subcontractorName)}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Site Location:</td>
+          <td colspan="4">${escapeXml(vo.projectLocation || "Main Project Site")}</td>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Trade / Specialty:</td>
+          <td colspan="4">${escapeXml(vo.subcontractorTrade)} ${vo.agreementNo ? `[Agr: ${escapeXml(vo.agreementNo)}]` : ""}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Site Instruction (SI) Ref:</td>
+          <td colspan="4" class="font-mono">${escapeXml(vo.siteInstructionRef || "N/A")}</td>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Consultant Approval Ref:</td>
+          <td colspan="4" class="font-mono">${escapeXml(vo.consultantApprovalRef || "N/A")}</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Variation Title:</td>
+          <td colspan="10" class="font-bold" style="font-size: 10.5pt; color: #0369a1;">${escapeXml(vo.title)}</td>
+        </tr>
+      </table>
+      <br/>
+    `;
+
+    // Financial Reconciliation & Statutory Limit Verification Table
+    xml += `
+      <table>
+        <tr class="sec-banner">
+          <td colspan="12">SECTION 2 &bull; FINANCIAL VALUATION &amp; 25% STATUTORY LIMIT VERIFICATION (የፋይናንስ ማስታረቂያ)</td>
+        </tr>
+        <tr class="hdr-sub">
+          <td colspan="2">Original Base Contract</td>
+          <td colspan="2">Previous Cumulative VOs</td>
+          <td colspan="2">This VO Valuation</td>
+          <td colspan="2">Revised Subcontract Sum</td>
+          <td colspan="2">Cumulative Variation %</td>
+          <td colspan="2">PPA Statutory Status</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="num-format font-bold">${Number(vo.baseContractSum).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+          <td colspan="2" class="num-format font-bold">${Number(vo.previousVoSum).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+          <td colspan="2" class="num-format font-bold" style="color: ${Number(vo.amount) >= 0 ? "#047857" : "#dc2626"}; font-size: 11pt;">
+            ${Number(vo.amount) >= 0 ? "+" : ""}${Number(vo.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+          </td>
+          <td colspan="2" class="num-format font-bold highlight-revised">
+            ${Number(vo.revisedSubcontractSum).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB
+          </td>
+          <td colspan="2" class="num-format font-bold" style="color: ${cumulativeVoPct <= 15 ? "#047857" : cumulativeVoPct <= 25 ? "#d97706" : "#dc2626"}; font-size: 11pt;">
+            ${cumulativeVoPct.toFixed(2)}%
+          </td>
+          <td colspan="2" class="text-center font-bold" style="color: ${cumulativeVoPct <= 25 ? "#047857" : "#dc2626"};">
+            ${cumulativeVoPct <= 25 ? "WITHIN 25% PPA STATUTORY LIMIT" : "REQUIRES PPA SPECIAL APPROVAL"}
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Extension of Time (EoT):</td>
+          <td colspan="4" class="font-bold" style="color: ${vo.eotDays > 0 ? "#b45309" : "#64748b"};">
+            ${vo.eotDays > 0 ? `+${vo.eotDays} Calendar Days Granted` : "0 Days (Nil Time Impact)"}
+          </td>
+          <td colspan="2" class="font-bold" style="background-color: #f8fafc;">Variation Classification:</td>
+          <td colspan="4" class="font-bold">${escapeXml(vo.variationType)}</td>
+        </tr>
+      </table>
+      <br/>
+    `;
+
+    // Detailed BoQ Scope Description & Technical Justification
+    xml += `
+      <table>
+        <tr class="hdr-primary">
+          <th colspan="12">SECTION 3 &bull; BOQ ITEM SPECIFICATIONS &amp; TECHNICAL JUSTIFICATION (የስራው ዝርዝርና ቴክኒካል ማብራሪያ)</th>
+        </tr>
+        <tr class="hdr-sub">
+          <th style="width: 140px;">BoQ Item Ref</th>
+          <th>Work Description &amp; Specifications</th>
+          <th style="width: 60px;">UoM</th>
+          <th style="width: 80px;">Quantity</th>
+          <th style="width: 110px;">Unit Rate (ETB)</th>
+          <th style="width: 130px;">Total Valuation (ETB)</th>
+        </tr>
+        <tr>
+          <td class="font-mono text-center font-bold">${escapeXml(vo.boqItemRef || "NEW BOQ ITEM")}</td>
+          <td>
+            <div class="font-bold">${escapeXml(vo.title)}</div>
+            <div style="font-size: 9pt; color: #334155; margin-top: 4px;">${escapeXml(vo.description)}</div>
+          </td>
+          <td class="text-center font-bold">${escapeXml(vo.unit)}</td>
+          <td class="text-right font-mono font-bold">${Number(vo.quantity).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 3 })}</td>
+          <td class="num-format">${Number(vo.unitRate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num-format font-bold" style="color: #0369a1; font-size: 11pt;">${Number(vo.amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        </tr>
+        ${vo.justification ? `
+        <tr>
+          <td class="font-bold" style="background-color: #f8fafc;">Contractual &amp; Technical Justification:</td>
+          <td colspan="5" style="font-size: 9pt; color: #1e293b;">${escapeXml(vo.justification)}</td>
+        </tr>
+        ` : ""}
+      </table>
+      <br/>
+    `;
+
+    // 4-Tier Approval & Sign-Off Matrix
+    xml += `
+      <table>
+        <tr class="hdr-primary">
+          <th colspan="12">SECTION 4 &bull; 4-TIER CONTRACTUAL APPROVAL &amp; SIGN-OFF MATRIX (የስራ አመራር ማረጋገጫና ፊርማ)</th>
+        </tr>
+        <tr class="hdr-sub">
+          <th colspan="3">1. Prepared By (Quantity Surveyor)</th>
+          <th colspan="3">2. Reviewed By (Resident Engineer)</th>
+          <th colspan="3">3. Certified By (Commercial Director)</th>
+          <th colspan="3">4. Approved By (General Manager)</th>
+        </tr>
+        <tr>
+          <td colspan="3" style="height: 50px; vertical-align: top; font-size: 9pt;">
+            <div><b>Name:</b> ${escapeXml(vo.preparedBy || "Site Quantity Surveyor")}</div>
+            <div><b>Designation:</b> Site Quantity Surveyor</div>
+            <div style="margin-top: 8px;"><b>Signature:</b> ____________________</div>
+            <div><b>Date:</b> ${escapeXml(vo.effectiveDate.split("T")[0])}</div>
+          </td>
+          <td colspan="3" style="height: 50px; vertical-align: top; font-size: 9pt;">
+            <div><b>Name:</b> ${escapeXml(vo.reviewedBy || "Resident Engineer")}</div>
+            <div><b>Designation:</b> Resident Consultant Engineer</div>
+            <div style="margin-top: 8px;"><b>Signature:</b> ____________________</div>
+            <div><b>Date:</b> ${escapeXml(vo.effectiveDate.split("T")[0])}</div>
+          </td>
+          <td colspan="3" style="height: 50px; vertical-align: top; font-size: 9pt;">
+            <div><b>Name:</b> ${escapeXml(vo.certifiedBy || "Commercial Director")}</div>
+            <div><b>Designation:</b> Commercial &amp; Contracts Director</div>
+            <div style="margin-top: 8px;"><b>Signature:</b> ____________________</div>
+            <div><b>Date:</b> ${escapeXml(vo.effectiveDate.split("T")[0])}</div>
+          </td>
+          <td colspan="3" style="height: 50px; vertical-align: top; font-size: 9pt;">
+            <div><b>Name:</b> ${escapeXml(vo.approvedBy || "General Manager")}</div>
+            <div><b>Designation:</b> Managing Director &amp; CEO</div>
+            <div style="margin-top: 8px;"><b>Signature:</b> ____________________</div>
+            <div><b>Status:</b> <span style="color: #047857; font-weight: bold;">APPROVED</span></div>
+          </td>
+        </tr>
+      </table>
+    `;
+  });
+
+  xml += `
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="12" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/035 &bull; Issue № 2 &bull; Contract Variation Order (VO) Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

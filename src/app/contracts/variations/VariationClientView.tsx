@@ -25,6 +25,7 @@ import {
   Award,
   Edit,
   Eye,
+  FileSpreadsheet,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
@@ -213,6 +214,14 @@ export function VariationClientView({
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              href="/contracts/variations/reports/of-035"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-xs shadow-md transition-all cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Official OF-035 VO Dossier</span>
+            </Link>
+
             <button
               onClick={() => setIsNewModalOpen(true)}
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 rounded-xl font-bold text-xs shadow-md transition-all active:scale-98"
