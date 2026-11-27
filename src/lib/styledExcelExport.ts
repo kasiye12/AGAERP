@@ -5044,6 +5044,290 @@ export function buildOF068EscalationExcelXml(
   return xml;
 }
 
+// =========================================================================
+// FORM OF/AGA/CON/054: TAKING-OVER CERTIFICATE (TOC) & SNAG LIST DOSSIER
+// =========================================================================
+
+export interface OF054SnagItem {
+  itemNo: number;
+  description: string;
+  location: string;
+  responsibleTrade: string;
+  targetRectificationDate: string;
+  status: string;
+  verifiedBy?: string;
+}
+
+export interface OF054TakingOverItem {
+  certificateNo: string;
+  scope: string;
+  scopeDescription: string;
+  chainage: string;
+  substantialCompletionDate: string;
+  completionDateEth: string;
+  dnpDays: number;
+  dnpExpiryDate: string;
+  projectName: string;
+  contractNo: string;
+  totalCertifiedContractValue: number;
+  retentionTotalWithheld: number;
+  retention50ReleaseSum: number;
+  retentionBalanceRemaining: number;
+  status: string;
+  snagsCount: number;
+  pendingSnagsCount: number;
+  snags: OF054SnagItem[];
+}
+
+export interface OF054TakingOverReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  totalCertifiedValue: number;
+  totalRetentionWithheld: number;
+  totalRetentionReleased: number;
+  totalRetentionRemaining: number;
+  activeDnpCount: number;
+  completedHandoverCount: number;
+  totalSnagsCount: number;
+  items: OF054TakingOverItem[];
+}
+
+export function buildOF054TakingOverExcelXml(
+  data: OF054TakingOverReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-054 Taking-Over Certificate</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #1e3a8a; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #eff6ff; color: #1e40af; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #1e40af; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .badge-active { background-color: #dcfce7; color: #166534; font-weight: bold; }
+        .badge-inspected { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+        .badge-complete { background-color: #e0f2fe; color: #0369a1; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table>
+      <tr>
+        <td colspan="4" style="background-color: #1e3a8a; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 13pt; font-weight: bold;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 11pt; font-weight: bold; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 8.5pt; color: #bfdbfe; margin-top: 3px;">CONTRACTS ADMINISTRATION, CLAIMS &amp; PROJECT HANDOVER DIRECTORATE</div>
+        </td>
+        <td colspan="6" class="text-center" style="background-color: #1e3a8a; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 12pt; font-weight: bold;">TAKING-OVER CERTIFICATE (TOC), SNAG LIST &amp; RETENTION RELEASE DOSSIER</div>
+          <div style="font-size: 9.5pt; color: #dbeafe; margin-top: 2px;">የጊዜያዊ ርክክብ ምስክር ወረቀት፣ የጉድለት ማስተካከያ ዝርዝር እና የይዞታ ገንዘብ ክፍያ ሰነድ</div>
+          <div style="font-size: 8.5pt; color: #bfdbfe; margin-top: 3px;">FIDIC Red Book Cl. 10.1 &amp; 14.9 • PPA 2011 Cl. 57 • 365-Day Defects Notification Period (DNP) • MODEL TOC-01</div>
+        </td>
+        <td colspan="3" style="background-color: #1e3a8a; color: #ffffff; padding: 8px; font-size: 8.5pt; vertical-align: middle;">
+          <table style="width: 100%; border: none; color: #ffffff;">
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Form Ref:</td><td style="border: none; padding: 1px; font-family: monospace;">OF/AGA/CON/054</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Model Code:</td><td style="border: none; padding: 1px;">MODEL TOC-01</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Revision №:</td><td style="border: none; padding: 1px;">02 (Nov 2026)</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Print Date:</td><td style="border: none; padding: 1px;">${today}</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Summary Metrics Banner
+  xml += `
+    <table>
+      <tr class="sec-banner">
+        <th colspan="13">SUBSTANTIAL COMPLETION &amp; 50% RETENTION RELEASE FINANCIAL SUMMARY</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th colspan="3" class="text-center">Total Works Substantially Taken Over</th>
+        <th colspan="3" class="text-center">Total Retention Accumulated (5%)</th>
+        <th colspan="3" class="text-center">50% Retention Released on TOC (FIDIC 14.9)</th>
+        <th colspan="4" class="text-center">DLP Status &amp; Punch List Summary</th>
+      </tr>
+      <tr>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #1e3a8a;">
+          ETB ${data.totalCertifiedValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #64748b;">
+          ETB ${data.totalRetentionWithheld.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #166534;">
+          ETB ${data.totalRetentionReleased.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td colspan="4" class="text-center font-bold" style="font-size: 10pt;">
+          <span style="color: #166534;">${data.activeDnpCount} DLP Active</span> &bull; 
+          <span style="color: #0369a1;">${data.completedHandoverCount} Handed Over</span> &bull; 
+          <span style="color: #b45309;">${data.totalSnagsCount} Snag Items</span>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Main Certificates Register Table
+  xml += `
+    <table>
+      <thead>
+        <tr class="sec-banner">
+          <th colspan="13">SECTION 1 &bull; TAKING-OVER CERTIFICATES REGISTER (MODEL TOC-01)</th>
+        </tr>
+        <tr class="hdr-primary">
+          <th style="width: 30px;">№</th>
+          <th style="width: 95px;">Certificate №</th>
+          <th style="width: 100px;">Taking-Over Scope</th>
+          <th style="width: 130px;">Project &amp; Section</th>
+          <th style="width: 160px;">Scope Description</th>
+          <th style="width: 75px;">Effective Date</th>
+          <th style="width: 75px;">DNP Expiry</th>
+          <th style="width: 110px;">Taken-Over Value (ETB)</th>
+          <th style="width: 95px;">50% Released (ETB)</th>
+          <th style="width: 95px;">50% Held (ETB)</th>
+          <th style="width: 50px;">Snags</th>
+          <th style="width: 50px;">Pending</th>
+          <th style="width: 85px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  data.items.forEach((item, idx) => {
+    const isAlt = idx % 2 === 1;
+    const bgRow = isAlt ? "background-color: #f8fafc;" : "background-color: #ffffff;";
+    let statusClass = "badge-inspected";
+    if (item.status === "DNP_ACTIVE") statusClass = "badge-active";
+    else if (item.status === "FINAL_HANDOVER_COMPLETE") statusClass = "badge-complete";
+
+    xml += `
+      <tr style="${bgRow}">
+        <td class="text-center font-bold">${idx + 1}</td>
+        <td class="font-mono text-center font-bold" style="color: #1e3a8a;">${escapeXml(item.certificateNo)}</td>
+        <td class="font-bold">${escapeXml(item.scope.replace(/_/g, " "))}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.projectName)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(item.chainage || "Full Section")}</div>
+        </td>
+        <td>${escapeXml(item.scopeDescription)}</td>
+        <td class="text-center font-mono">${escapeXml(item.substantialCompletionDate.split("T")[0])}</td>
+        <td class="text-center font-mono font-bold" style="color: #b45309;">${escapeXml(item.dnpExpiryDate.split("T")[0])}</td>
+        <td class="num-format font-bold">${item.totalCertifiedContractValue.toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: #166534;">${item.retention50ReleaseSum.toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: #64748b;">${item.retentionBalanceRemaining.toFixed(2)}</td>
+        <td class="text-center font-mono font-bold">${item.snagsCount}</td>
+        <td class="text-center font-mono font-bold" style="color: ${item.pendingSnagsCount > 0 ? "#991b1b" : "#166534"};">
+          ${item.pendingSnagsCount}
+        </td>
+        <td class="text-center ${statusClass}">${escapeXml(item.status)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="hdr-primary">
+        <td colspan="7" class="text-right font-bold">TOTAL PORTFOLIO CUMULATIVE HANDOVER (ETB):</td>
+        <td class="num-format font-bold">${data.totalCertifiedValue.toFixed(2)}</td>
+        <td class="num-format font-bold">${data.totalRetentionReleased.toFixed(2)}</td>
+        <td class="num-format font-bold">${data.totalRetentionRemaining.toFixed(2)}</td>
+        <td colspan="3"></td>
+      </tr>
+      </tbody>
+    </table>
+    <br/>
+  `;
+
+  // 4-Tier Sign-off
+  xml += `
+    <table>
+      <tr class="hdr-primary">
+        <th colspan="4">4-TIER STATUTORY TAKING-OVER &amp; SUBSTANTIAL COMPLETION MATRIX (የጊዜያዊ ርክክብ ማረጋገጫ)</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th>1. Contractor Project Manager</th>
+        <th>2. Supervising Consultant Resident Engineer</th>
+        <th>3. Employer / Client Project Director</th>
+        <th>4. Joint Inspection Committee Chairperson</th>
+      </tr>
+      <tr>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Samuel Girma</div>
+          <div><b>Designation:</b> Contractor Project Manager</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Fikru Haile</div>
+          <div><b>Designation:</b> Consultant Resident Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Michael Assefa</div>
+          <div><b>Designation:</b> Employer / Project Director</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Solomon Worku</div>
+          <div><b>Designation:</b> Handover Committee Chairperson</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/054 &bull; Model TOC-01 &bull; Taking-Over Certificate &amp; Retention Release Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

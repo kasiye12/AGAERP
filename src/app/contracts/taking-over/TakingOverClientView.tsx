@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Award,
   DollarSign,
@@ -15,6 +16,7 @@ import {
   AlertTriangle,
   Building2,
   FileText,
+  FileSpreadsheet,
   Layers,
   BarChart3,
   BookOpen,
@@ -323,6 +325,13 @@ export function TakingOverClientView({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              href="/contracts/taking-over/reports/of-054"
+              className="px-4 py-2.5 bg-blue-700/80 hover:bg-blue-600 text-white rounded-xl text-xs font-bold transition-all border border-blue-500/40 flex items-center gap-2 shadow-xs"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-blue-200" />
+              <span>Form OF-054 Dossier</span>
+            </Link>
             <button
               onClick={handleExportCSV}
               className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-all border border-white/10 flex items-center gap-2 shadow-xs"
