@@ -814,6 +814,14 @@ export default function MaintenanceClientView({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
+            href="/equipment/maintenance/reports/of-012"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs shadow-sm transition"
+            title="Weekly Equipment & Machinery Utilization, Fuel & Productivity Summary Report (OF/TNT/ECD/012)"
+          >
+            <FileText className="w-4 h-4" />
+            Weekly Summary (OF-012)
+          </Link>
+          <Link
             href="/equipment/maintenance/reports/of-030"
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm transition"
           >

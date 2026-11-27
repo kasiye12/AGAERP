@@ -386,6 +386,14 @@ export default function EquipmentReportsClientView({ initialData }: Props) {
             {/* Quick Actions & Print */}
             <div className="flex flex-wrap items-center gap-2 self-end lg:self-center">
               <Link
+                href="/equipment/maintenance/reports/of-012"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600/90 hover:bg-blue-600 border border-blue-400/30 text-xs font-semibold text-white transition-colors cursor-pointer shadow-xs"
+                title="Weekly Equipment Utilization, Fuel & Productivity Summary (OF/TNT/ECD/012)"
+              >
+                <Gauge className="w-3.5 h-3.5" />
+                <span>Weekly OF-012 Summary</span>
+              </Link>
+              <Link
                 href={`/equipment/reports/print?period=${reportingPeriod.toLowerCase()}${selectedProject !== "ALL" ? `&projectId=${selectedProject}` : ""}`}
                 target="_blank"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"

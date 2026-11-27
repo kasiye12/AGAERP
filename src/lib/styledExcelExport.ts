@@ -372,6 +372,8 @@ export interface PaymentCertificateExcelOptions {
   retentionDeduction: number;
   penaltyDeduction?: number;
   advanceDeduction: number;
+  whtDeduction?: number;
+  whtRate?: number;
   otherDeductions: number;
   totalDeductions: number;
   netSumDue: number;
@@ -414,6 +416,8 @@ export function buildPaymentCertificateExcelXml(
     retentionDeduction,
     penaltyDeduction = 0,
     advanceDeduction,
+    whtDeduction,
+    whtRate = 3.0,
     otherDeductions,
     totalDeductions,
     netSumDue,
@@ -674,21 +678,28 @@ export function buildPaymentCertificateExcelXml(
         <td colspan="2" class="num-format">${formatNum(advanceDeduction)}</td>
       </tr>
 
-      <!-- Row 9: Deduction 6 (Other Contra-charges) -->
+      <!-- Row 9: Deduction 6 (Withholding Tax) -->
       <tr>
         <td colspan="4" style="border: none;"></td>
-        <td colspan="4" style="padding-left: 8px;">6) Other (Site Contra-charges)</td>
+        <td colspan="4" style="padding-left: 8px;">6) Withholding Tax (${whtRate}%)</td>
+        <td colspan="2" class="num-format">${whtDeduction ? formatNum(whtDeduction) : ""}</td>
+      </tr>
+
+      <!-- Row 10: Deduction 7 (Other Contra-charges) -->
+      <tr>
+        <td colspan="4" style="border: none;"></td>
+        <td colspan="4" style="padding-left: 8px;">7) Other (Site Contra-charges)</td>
         <td colspan="2" class="num-format">${otherDeductions ? formatNum(otherDeductions) : ""}</td>
       </tr>
 
-      <!-- Row 10: Total Deductions -->
+      <!-- Row 11: Total Deductions -->
       <tr style="background-color: #f1f5f9; font-weight: bold;">
         <td colspan="4" style="border: none;"></td>
         <td colspan="5" style="text-align: right; padding-right: 12px; text-transform: uppercase;">Total Deductions</td>
         <td colspan="2" class="num-format" style="font-weight: bold;">${formatNum(totalDeductions)}</td>
       </tr>
 
-      <!-- Row 11: Net Sum Due to the Contractor -->
+      <!-- Row 12: Net Sum Due to the Contractor -->
       <tr style="background-color: #f8fafc; font-weight: 900; font-size: 11pt; border-top: 2px solid #000000; border-bottom: 2px solid #000000;">
         <td colspan="4" style="border: none;"></td>
         <td colspan="5" style="text-align: right; padding: 8px 12px; text-transform: uppercase;">

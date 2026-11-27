@@ -152,17 +152,19 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
   const retentionDeduction =
     data.retentionDeduction > 0 ? data.retentionDeduction : Math.round(currentWork * 0.05 * 100) / 100;
   const advanceRepayment = data.advanceDeduction || 0;
+  const whtDeduction = data.whtAmount || 0;
   const otherDeductionAmt = (data.materialFuelDeduction || 0) + (data.otherDeductions || 0);
 
   const totalDeductions =
     previousPaymentDeduction +
     retentionDeduction +
     advanceRepayment +
+    whtDeduction +
     otherDeductionAmt;
 
-  const netSumDue = data.netPayable
-    ? Number(data.netPayable)
-    : totalGrossWithVat - totalDeductions;
+  const netSumDue = isCumulative
+    ? totalGrossWithVat - totalDeductions
+    : (data.netPayable ? Number(data.netPayable) : totalGrossWithVat - totalDeductions);
 
   const totalSumContract = totalContract > 0 ? totalContract : Number(data.subContractor.project.budget) || executedAmount;
 
@@ -189,6 +191,8 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
         retentionDeduction,
         penaltyDeduction: 0,
         advanceDeduction: advanceRepayment,
+        whtDeduction,
+        whtRate: data.whtRate || 3.0,
         otherDeductions: otherDeductionAmt,
         totalDeductions,
         netSumDue,
@@ -828,7 +832,7 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
 
                   {/* Deductions */}
                   <tr>
-                    <td rowSpan={7} className="border border-black p-2 text-center font-bold w-20 align-middle">
+                    <td rowSpan={8} className="border border-black p-2 text-center font-bold w-20 align-middle">
                       Deduction
                     </td>
                     <td className="border border-black p-1 text-left">1) Previous Payments</td>
@@ -862,7 +866,16 @@ export function CertificateViewClient({ data }: { data: CertificateViewData }) {
                     <td className="border border-black p-1"></td>
                   </tr>
                   <tr>
-                    <td className="border border-black p-1 text-left">6) Other (Site Contra-charges)</td>
+                    <td className="border border-black p-1 text-left">
+                      6) Withholding Tax ({data.whtRate || 3.0}%)
+                    </td>
+                    <td className="border border-black p-1 text-right font-mono">
+                      {whtDeduction > 0 ? formatETB(whtDeduction) : "-"}
+                    </td>
+                    <td className="border border-black p-1"></td>
+                  </tr>
+                  <tr>
+                    <td className="border border-black p-1 text-left">7) Other (Site Contra-charges)</td>
                     <td className="border border-black p-1 text-right font-mono">
                       {otherDeductionAmt > 0 ? formatETB(otherDeductionAmt) : "-"}
                     </td>
