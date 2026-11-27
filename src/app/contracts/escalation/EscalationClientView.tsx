@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   TrendingUp,
   Scale,
@@ -16,6 +17,7 @@ import {
   AlertTriangle,
   Building2,
   FileText,
+  FileSpreadsheet,
   DollarSign,
   Layers,
   BarChart3,
@@ -239,6 +241,14 @@ export function EscalationClientView({
         </div>
 
         <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            href="/contracts/escalation/reports/of-068"
+            className="px-3.5 py-2.5 rounded-xl bg-teal-700/80 hover:bg-teal-600 text-xs font-bold text-white border border-teal-600 shadow-sm flex items-center gap-1.5 transition-all"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-teal-300" />
+            <span>Form OF-068 Dossier</span>
+          </Link>
+
           <button
             onClick={() => setIsBulletinModalOpen(true)}
             className="px-3.5 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700 shadow-sm flex items-center gap-1.5 transition-all"

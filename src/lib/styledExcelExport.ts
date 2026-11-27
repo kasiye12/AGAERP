@@ -4770,6 +4770,280 @@ export function buildOF071QcExcelXml(
   return xml;
 }
 
+// =========================================================================
+// FORM OF/AGA/CON/068: CONTRACT PRICE ESCALATION & ADJUSTMENT (FIDIC CL 13.8)
+// =========================================================================
+
+export interface OF068EscalationItem {
+  certificateNo: string;
+  ipcRef: string;
+  billingMonth: string;
+  billingMonthEth: string;
+  issueDate: string;
+  projectName: string;
+  contractNo: string;
+  executedWorkValuation: number;
+  adjustmentFactorPn: number;
+  escalationRatePercent: number;
+  netEscalationAmount: number;
+  cumulativeToDate: number;
+  status: string;
+  contractorQS: string;
+  residentEngineer: string;
+  employerRep: string;
+  remarks: string;
+}
+
+export interface OF068EscalationReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  totalCertifiedEscalation: number;
+  totalExecutedWork: number;
+  avgAdjustmentFactor: number;
+  certificatesCount: number;
+  paidCount: number;
+  approvedCount: number;
+  certifiedCount: number;
+  items: OF068EscalationItem[];
+}
+
+export function buildOF068EscalationExcelXml(
+  data: OF068EscalationReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-068 Price Escalation</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #0f766e; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #f0fdfa; color: #115e59; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #134e4a; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .badge-paid { background-color: #dcfce7; color: #166534; font-weight: bold; }
+        .badge-approved { background-color: #e0f2fe; color: #0369a1; font-weight: bold; }
+        .badge-certified { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+        .badge-submitted { background-color: #f1f5f9; color: #475569; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table>
+      <tr>
+        <td colspan="4" style="background-color: #0f766e; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 13pt; font-weight: bold;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 11pt; font-weight: bold; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 8.5pt; color: #99f6e4; margin-top: 3px;">ENGINEERING, COMMERCIAL &amp; CONTRACTS ADMINISTRATION DIRECTORATE</div>
+        </td>
+        <td colspan="6" class="text-center" style="background-color: #0f766e; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 12pt; font-weight: bold;">CONTRACT PRICE ESCALATION &amp; ADJUSTMENT CERTIFICATE DOSSIER</div>
+          <div style="font-size: 9.5pt; color: #ccfbf1; margin-top: 2px;">የዋጋ ማስተካከያ እና የዋጋ ግሽበት ስሌት የምስክር ወረቀት ሰነድ</div>
+          <div style="font-size: 8.5pt; color: #99f6e4; margin-top: 3px;">FIDIC Red Book Cl. 13.8 (Changes in Cost) • PPA 2011 Cl. 47 • Central Statistical Agency (CSA) Indices • MODEL PA-01</div>
+        </td>
+        <td colspan="3" style="background-color: #0f766e; color: #ffffff; padding: 8px; font-size: 8.5pt; vertical-align: middle;">
+          <table style="width: 100%; border: none; color: #ffffff;">
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Form Ref:</td><td style="border: none; padding: 1px; font-family: monospace;">OF/AGA/CON/068</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Model Code:</td><td style="border: none; padding: 1px;">MODEL PA-01</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Revision №:</td><td style="border: none; padding: 1px;">02 (Nov 2026)</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Print Date:</td><td style="border: none; padding: 1px;">${today}</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Summary Metrics Banner
+  xml += `
+    <table>
+      <tr class="sec-banner">
+        <th colspan="13">CONTRACT PRICE ESCALATION EXECUTIVE KPIS &amp; FINANCIAL RECOVERY SUMMARY</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th colspan="3" class="text-center">Total Net Price Escalation (ETB)</th>
+        <th colspan="3" class="text-center">Executed Work Base Valuation Vn (ETB)</th>
+        <th colspan="3" class="text-center">Average Adjustment Factor (Pn)</th>
+        <th colspan="4" class="text-center">Approval Breakdown Status</th>
+      </tr>
+      <tr>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #0f766e;">
+          ETB ${data.totalCertifiedEscalation.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #166534;">
+          ETB ${data.totalExecutedWork.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td colspan="3" class="text-center font-bold font-mono" style="font-size: 13pt; color: #0369a1;">
+          Pn = ${data.avgAdjustmentFactor.toFixed(5)}
+        </td>
+        <td colspan="4" class="text-center font-bold" style="font-size: 10pt;">
+          <span style="color: #166534;">${data.paidCount} Paid</span> &bull; 
+          <span style="color: #0369a1;">${data.approvedCount} Approved</span> &bull; 
+          <span style="color: #b45309;">${data.certifiedCount} Certified</span>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Main Certificates Register Table
+  xml += `
+    <table>
+      <thead>
+        <tr class="sec-banner">
+          <th colspan="13">SECTION 1 &bull; PRICE ADJUSTMENT CERTIFICATES REGISTER (MODEL PA-01)</th>
+        </tr>
+        <tr class="hdr-primary">
+          <th style="width: 30px;">№</th>
+          <th style="width: 95px;">Certificate №</th>
+          <th style="width: 75px;">IPC Ref</th>
+          <th style="width: 120px;">Billing Month</th>
+          <th style="width: 120px;">Project &amp; Site</th>
+          <th style="width: 110px;">Contract Ref</th>
+          <th style="width: 105px;">Work Valuation Vn (ETB)</th>
+          <th style="width: 70px;">Factor Pn</th>
+          <th style="width: 65px;">Rate %</th>
+          <th style="width: 110px;">Net Current (ETB)</th>
+          <th style="width: 110px;">Cumulative (ETB)</th>
+          <th style="width: 75px;">Issue Date</th>
+          <th style="width: 80px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  data.items.forEach((item, idx) => {
+    const isAlt = idx % 2 === 1;
+    const bgRow = isAlt ? "background-color: #f0fdfa;" : "background-color: #ffffff;";
+    let statusClass = "badge-certified";
+    if (item.status === "PAID") statusClass = "badge-paid";
+    else if (item.status === "EMPLOYER_APPROVED") statusClass = "badge-approved";
+    else if (item.status === "SUBMITTED") statusClass = "badge-submitted";
+
+    xml += `
+      <tr style="${bgRow}">
+        <td class="text-center font-bold">${idx + 1}</td>
+        <td class="font-mono text-center font-bold" style="color: #0f766e;">${escapeXml(item.certificateNo)}</td>
+        <td class="font-mono text-center font-bold">${escapeXml(item.ipcRef)}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.billingMonth)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(item.billingMonthEth)}</div>
+        </td>
+        <td>${escapeXml(item.projectName)}</td>
+        <td class="font-mono">${escapeXml(item.contractNo)}</td>
+        <td class="num-format font-bold">${item.executedWorkValuation.toFixed(2)}</td>
+        <td class="text-center font-mono font-bold" style="color: #0369a1;">${item.adjustmentFactorPn.toFixed(5)}</td>
+        <td class="text-center font-mono font-bold" style="color: #166534;">${item.escalationRatePercent.toFixed(2)}%</td>
+        <td class="num-format font-bold" style="color: #0f766e; font-size: 10pt;">${item.netEscalationAmount.toFixed(2)}</td>
+        <td class="num-format font-bold">${item.cumulativeToDate.toFixed(2)}</td>
+        <td class="text-center font-mono">${escapeXml(item.issueDate.split("T")[0])}</td>
+        <td class="text-center ${statusClass}">${escapeXml(item.status)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="hdr-primary">
+        <td colspan="6" class="text-right font-bold">TOTAL PORTFOLIO CUMULATIVE ESCALATION (ETB):</td>
+        <td class="num-format font-bold">${data.totalExecutedWork.toFixed(2)}</td>
+        <td class="text-center font-mono font-bold">${data.avgAdjustmentFactor.toFixed(5)}</td>
+        <td colspan="1"></td>
+        <td class="num-format font-bold">${data.totalCertifiedEscalation.toFixed(2)}</td>
+        <td colspan="3"></td>
+      </tr>
+      </tbody>
+    </table>
+    <br/>
+  `;
+
+  // 4-Tier Sign-off
+  xml += `
+    <table>
+      <tr class="hdr-primary">
+        <th colspan="4">4-TIER STATUTORY GOVERNANCE &amp; ESCALATION ENDORSEMENT MATRIX (የዋጋ ማስተካከያ ማረጋገጫ)</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th>1. Senior Quantity Surveyor / Claims</th>
+        <th>2. Resident Materials &amp; Cost Engineer</th>
+        <th>3. Supervising Consultant Engineer</th>
+        <th>4. Employer / Client Project Director</th>
+      </tr>
+      <tr>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Dawit Tadesse</div>
+          <div><b>Designation:</b> Lead Commercial QS</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Yohannes Kebede</div>
+          <div><b>Designation:</b> Resident Cost Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Fikru Haile</div>
+          <div><b>Designation:</b> Resident Supervising Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Michael Assefa</div>
+          <div><b>Designation:</b> Employer / Project Director</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/068 &bull; Model PA-01 &bull; Contract Price Escalation &amp; Adjustment Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
