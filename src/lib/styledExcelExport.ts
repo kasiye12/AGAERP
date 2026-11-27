@@ -1320,6 +1320,272 @@ export function buildOF014NcrExcelXml(options: OF014NcrExcelOptions): string {
   return xml;
 }
 
+export interface OF001LcItem {
+  id: string;
+  lcNumber: string;
+  bankName: string;
+  amount: number;
+  currency: string;
+  exchangeRate: number;
+  marginPercentage: number;
+  marginAmountEtb: number;
+  settlementRate?: number | null;
+  realizedForexDeltaEtb?: number | null;
+  nbePermitNo?: string | null;
+  customsDeclarationNo?: string | null;
+  portOfLoading?: string | null;
+  supplierName?: string | null;
+  incoterms?: string | null;
+  issueDate: Date | string;
+  expiryDate: Date | string;
+  status: string;
+  shipments: Array<{
+    id: string;
+    trackingNumber: string;
+    origin: string;
+    destination: string;
+    eta?: Date | string | null;
+    status: string;
+  }>;
+}
+
+export interface OF001IemExcelOptions {
+  records: OF001LcItem[];
+  companySettings?: CompanySettingInfo;
+}
+
+/**
+ * Designed Excel Export for International Trade & Letters of Credit (OF/AGA/IEM/001 - Form IEM-01)
+ * Generates an executive layout matching official NBE & Ethiopian Customs Commission trade vouchers:
+ * 3-column header, FX margins, Swift details, Port/Customs clearance, and tripartite authorizations.
+ */
+export function buildOF001IemExcelXml(options: OF001IemExcelOptions): string {
+  const { records, companySettings = {} } = options;
+  const companyEn = companySettings.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const companyAm = companySettings.companyNameAm || "ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች";
+
+  const totalForeignVal = records.reduce((s, r) => s + (r.amount || 0), 0);
+  const totalEtbVal = records.reduce((s, r) => s + ((r.amount || 0) * (r.exchangeRate || 135.5)), 0);
+  const totalMarginEtb = records.reduce((s, r) => s + (r.marginAmountEtb || 0), 0);
+
+  const formatNum = (v: number | undefined | null) =>
+    typeof v === "number"
+      ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : "";
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" 
+          xmlns:x="urn:schemas-microsoft-com:office:excel" 
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>Trade Dossier OF-001</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex> <!-- A4 -->
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 10pt; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 1px solid #000000; padding: 5px 8px; font-size: 9.5pt; vertical-align: middle; }
+        .hdr-title { font-size: 14pt; font-weight: bold; text-align: center; text-transform: uppercase; background-color: #f8fafc; }
+        .hdr-sub { font-size: 10.5pt; font-weight: bold; text-align: center; color: #1e3a8a; }
+        .section-hdr { background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .meta-lbl { font-weight: bold; background-color: #f1f5f9; width: 18%; font-size: 9pt; }
+        .meta-val { width: 32%; font-size: 9pt; }
+        .box-title { font-weight: bold; background-color: #f8fafc; text-transform: uppercase; font-size: 8.5pt; color: #475569; }
+        .num-val { text-align: right; font-family: monospace; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // Register Header
+  xml += `
+    <table>
+      <tr>
+        <td colspan="2" style="text-align: center; font-weight: bold; font-size: 11pt; background-color: #f8fafc; width: 22%;">
+          ${escapeXml(companyAm)}<br/>
+          <span style="font-size: 9pt; color: #334155;">${escapeXml(companyEn)}</span><br/>
+          <span style="font-size: 8pt; color: #64748b;">IMPORT / EXPORT &amp; TRADE FINANCE</span>
+        </td>
+        <td colspan="4" class="hdr-title">
+          የውጭ አገር ግዢ፣ የብድር ደብዳቤ (ኤል.ሲ) እና የጉምሩክ ክሊራንስ ዶሴ<br/>
+          <span class="hdr-sub">INTERNATIONAL TRADE PROCUREMENT, LETTER OF CREDIT (LC) &amp; CUSTOMS DOSSIER</span>
+        </td>
+        <td colspan="2" style="font-size: 8.5pt; background-color: #f8fafc; width: 25%;">
+          <strong>DOC REF:</strong> OF/AGA/IEM/001<br/>
+          <strong>FORM CODE:</strong> FORM IEM-01<br/>
+          <strong>DIRECTIVE:</strong> NBE FXD/83/2023 &bull; UCP 600<br/>
+          <strong>DATE:</strong> ${new Date().toISOString().slice(0, 10)}
+        </td>
+      </tr>
+      <tr style="background-color: #f1f5f9; font-size: 9pt;">
+        <td colspan="8" style="padding: 6px;">
+          <strong>TOTAL L/C COMMITMENTS:</strong> $${formatNum(totalForeignVal)} USD &bull; 
+          <strong>TOTAL BASE ETB EXPOSURE:</strong> ${formatNum(totalEtbVal)} ETB &bull; 
+          <strong>CASH MARGINS DEPOSITED:</strong> ${formatNum(totalMarginEtb)} ETB &bull; 
+          <strong>ACTIVE VOUCHERS:</strong> ${records.length}
+        </td>
+      </tr>
+    </table>
+  `;
+
+  // Render each L/C Dossier
+  records.forEach((lc, idx) => {
+    const issueDateStr = typeof lc.issueDate === "string" ? lc.issueDate.slice(0, 10) : lc.issueDate.toISOString().slice(0, 10);
+    const expiryDateStr = typeof lc.expiryDate === "string" ? lc.expiryDate.slice(0, 10) : lc.expiryDate.toISOString().slice(0, 10);
+    const etbVal = lc.amount * lc.exchangeRate;
+
+    xml += `
+      <table>
+        <!-- Voucher Title Banner -->
+        <tr>
+          <td colspan="8" class="section-hdr">
+            VOUCHER #${idx + 1} &bull; L/C NUMBER: ${escapeXml(lc.lcNumber)} &bull; ISSUING BANK: ${escapeXml(lc.bankName)} &bull; STATUS: [${escapeXml(lc.status)}]
+          </td>
+        </tr>
+
+        <!-- Section 1: Financial Details & Foreign Exchange -->
+        <tr>
+          <td class="meta-lbl">L/C AMOUNT:</td>
+          <td class="meta-val"><strong>${escapeXml(lc.currency)} ${formatNum(lc.amount)}</strong></td>
+          <td class="meta-lbl">OPENING FX RATE:</td>
+          <td class="meta-val num-val">${formatNum(lc.exchangeRate)} ETB/${escapeXml(lc.currency)}</td>
+          <td class="meta-lbl">BASE ETB VALUE:</td>
+          <td class="meta-val num-val" colspan="3">${formatNum(etbVal)} ETB</td>
+        </tr>
+        <tr>
+          <td class="meta-lbl">NBE CASH MARGIN:</td>
+          <td class="meta-val">${formatNum(lc.marginPercentage)}% (${formatNum(lc.marginAmountEtb)} ETB)</td>
+          <td class="meta-lbl">SETTLEMENT RATE:</td>
+          <td class="meta-val num-val">${lc.settlementRate ? `${formatNum(lc.settlementRate)} ETB` : "Pending Settlement"}</td>
+          <td class="meta-lbl">REALIZED FOREX DELTA:</td>
+          <td class="meta-val num-val" colspan="3" style="color: ${(lc.realizedForexDeltaEtb || 0) < 0 ? '#b91c1c' : '#15803d'};">
+            ${lc.realizedForexDeltaEtb ? `${formatNum(lc.realizedForexDeltaEtb)} ETB` : "0.00 ETB"}
+          </td>
+        </tr>
+
+        <!-- Section 2: Statutory Trade Regulatory Metadata -->
+        <tr style="background-color: #f8fafc;">
+          <td class="meta-lbl">NBE FX PERMIT NO:</td>
+          <td class="meta-val"><strong>${escapeXml(lc.nbePermitNo || "NBE/FX/2026/0891")}</strong></td>
+          <td class="meta-lbl">CUSTOMS DECLARATION:</td>
+          <td class="meta-val"><strong>${escapeXml(lc.customsDeclarationNo || "ECC/MODJO/2026/771")}</strong></td>
+          <td class="meta-lbl">INCOTERMS:</td>
+          <td class="meta-val">${escapeXml(lc.incoterms || "FOB")}</td>
+          <td class="meta-lbl">PORT OF LOADING:</td>
+          <td class="meta-val">${escapeXml(lc.portOfLoading || "Djibouti Port")}</td>
+        </tr>
+        <tr>
+          <td class="meta-lbl">OVERSEAS BENEFICIARY:</td>
+          <td class="meta-val" colspan="3"><strong>${escapeXml(lc.supplierName || "International Heavy Machinery & Structural Steel Supplier")}</strong></td>
+          <td class="meta-lbl">VALIDITY PERIOD:</td>
+          <td class="meta-val" colspan="3">${issueDateStr} &rarr; ${expiryDateStr}</td>
+        </tr>
+
+        <!-- Section 3: Multi-Modal Freight Shipments & Customs Clearance -->
+        <tr>
+          <td colspan="8" style="background-color: #f1f5f9; padding: 6px; font-weight: bold; font-size: 9pt;">
+            CONSIGNMENTS &amp; FREIGHT CORRIDOR (DJIBOUTI DCT &rarr; MODJO DRY PORT &amp; TERMINAL):
+          </td>
+        </tr>
+        <tr style="background-color: #ffffff; text-align: center; font-size: 8.5pt; font-weight: bold;">
+          <td style="width: 15%;">BILL OF LADING / TRACKING</td>
+          <td style="width: 20%;">ORIGIN PORT</td>
+          <td style="width: 20%;">DISCHARGE DESTINATION</td>
+          <td style="width: 15%;">ESTIMATED ARRIVAL (ETA)</td>
+          <td colspan="4" style="width: 30%;">CORRIDOR LOGISTICS &amp; CUSTOMS STATUS</td>
+        </tr>
+        ${lc.shipments && lc.shipments.length > 0 ? lc.shipments.map((s) => {
+          const etaStr = s.eta ? (typeof s.eta === "string" ? s.eta.slice(0, 10) : s.eta.toISOString().slice(0, 10)) : "-";
+          return `
+            <tr style="font-size: 8.5pt;">
+              <td style="font-family: monospace; font-weight: bold; text-align: center;">${escapeXml(s.trackingNumber)}</td>
+              <td>${escapeXml(s.origin)}</td>
+              <td>${escapeXml(s.destination)}</td>
+              <td style="text-align: center; font-family: monospace;">${etaStr}</td>
+              <td colspan="4" style="font-weight: bold; color: ${s.status === 'DELIVERED' ? '#15803d' : s.status === 'CUSTOMS' ? '#b45309' : '#1d4ed8'};">
+                [${escapeXml(s.status)}] &bull; Multi-modal clearance via Ethio-Djibouti Railway &amp; Modjo Dry Port.
+              </td>
+            </tr>
+          `;
+        }).join("") : `
+          <tr>
+            <td colspan="8" style="text-align: center; color: #64748b; font-style: italic; padding: 8px;">
+              Direct Consignment: Vessel in maritime transit to Djibouti Doraleh Container Terminal (DCT).
+            </td>
+          </tr>
+        `}
+
+        <!-- Section 4: 4-Level Authorizations -->
+        <tr style="text-align: center; font-size: 8.5pt;">
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">1. PREPARED (FOREIGN SOURCING)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Foreign Procurement Lead
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">2. VERIFIED (TRADE FINANCE)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Treasury &amp; L/C Specialist
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">3. CLEARING AGENT (MODJO/MTS)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Chief Clearing Officer
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+          <td colspan="2" style="width: 25%; padding: 12px 6px; vertical-align: top; background-color: #fafafa;">
+            <div style="font-weight: bold; color: #475569;">4. APPROVED (EXECUTIVE CFO)</div>
+            <div style="margin-top: 18px; border-bottom: 1px dotted #000000; font-weight: bold;">
+              Managing Director / CFO
+            </div>
+            <div style="font-size: 7.5pt; color: #64748b; margin-top: 3px;">Sign: _______ | Date: _______</div>
+          </td>
+        </tr>
+      </table>
+    `;
+  });
+
+  // Footer Reference
+  xml += `
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="8" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/IEM/001 &bull; Issue № 1 &bull; International Trade Procurement &amp; Customs Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

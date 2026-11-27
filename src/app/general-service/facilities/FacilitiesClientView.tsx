@@ -415,11 +415,11 @@ export function FacilitiesClientView({
 
       {/* 4 Executive KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Maintenance & IT Helpdesk */}
+        {/* KPI 1: Facility Maintenance Work Orders */}
         <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-              Helpdesk & Maintenance
+              Facility Work Orders
             </p>
             <h3 className="text-2xl font-black text-gray-900 dark:text-white mt-1">
               {metrics.totalRequests} Tickets
@@ -502,7 +502,7 @@ export function FacilitiesClientView({
               }`}
             >
               <Wrench className="w-3.5 h-3.5" />
-              Maintenance & IT Tickets ({facilityRequests.length})
+              Facility Maintenance ({facilityRequests.length})
             </button>
             <button
               onClick={() => setActiveTab("utilities")}

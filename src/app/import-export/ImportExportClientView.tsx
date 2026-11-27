@@ -340,6 +340,14 @@ export function ImportExportClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/import-export/reports/of-001"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-xs transition-colors"
+            title="Open official OF/AGA/IEM/001 International Trade & Customs Clearance Dossier"
+          >
+            <FileCheck className="w-3.5 h-3.5" />
+            <span>Official OF-001 Dossier</span>
+          </Link>
           <button
             onClick={handleExportCSV}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700/60 shadow-xs transition-colors"
