@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   HardHat,
   Search,
@@ -29,6 +30,7 @@ import {
   Edit,
   Trash2,
   Eye,
+  FileSpreadsheet,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
@@ -222,6 +224,13 @@ export default function SiteDiaryClientView({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/projects/diary/reports/of-005"
+              className="px-4 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white rounded-xl shadow-lg flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Official OF-005 Dossier
+            </Link>
             <button
               onClick={exportCSV}
               className="px-4 py-2 text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl transition flex items-center gap-1.5 backdrop-blur-sm"
