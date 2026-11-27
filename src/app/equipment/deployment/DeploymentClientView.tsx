@@ -537,6 +537,13 @@ export default function DeploymentClientView({
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
+            href="/equipment/deployment/reports/of-002"
+            className="px-3 py-2 text-xs font-bold bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-xl shadow-2xs transition flex items-center gap-1.5"
+            title="Official Form OF/AGA/EAMD/002 - Equipment Daily Shift Log Dossier"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600" /> Daily Shift Log (OF-002)
+          </Link>
+          <Link
             href="/equipment/deployment/reports/dispatch-pass"
             className="px-3 py-2 text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl shadow-2xs transition flex items-center gap-1.5"
             title="Print Official Dispatch Pass (OF/AGA/EQP/001)"

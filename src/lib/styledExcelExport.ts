@@ -3615,6 +3615,254 @@ export function buildOF035VariationExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/EAMD/002 - EQUIPMENT DAILY SHIFT LOG & MACHINERY DOWNTIME DOSSIER
+// ============================================================================
+
+export interface OF002ShiftLogItem {
+  id: string;
+  logDate: string;
+  shiftType: string;
+  equipmentCode: string;
+  equipmentName: string;
+  plateNumber?: string | null;
+  category: string;
+  projectCode: string;
+  projectName: string;
+  workingStation?: string | null;
+  operatorName: string;
+  operatorId?: string | null;
+  activityDesc: string;
+  openingSmu: number;
+  closingSmu: number;
+  totalHours: number;
+  workingHours: number;
+  idleHours: number;
+  idleReason?: string | null;
+  breakdownHours: number;
+  breakdownReason?: string | null;
+  fuelCouponNo?: string | null;
+  fuelLiters: number;
+  dispenserRef?: string | null;
+  fuelBurnRate?: number | null;
+  status: string;
+  verifiedBy?: string | null;
+  approvedBy?: string | null;
+  remarks?: string | null;
+}
+
+export function buildOF002ShiftLogExcelXml(
+  shiftLogs: OF002ShiftLogItem[],
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-002 Equipment Shift Log</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #b45309; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #fef3c7; color: #78350f; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #92400e; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Letterhead
+  xml += `
+    <table>
+      <tr>
+        <td colspan="4" style="background-color: #b45309; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 13pt; font-weight: bold;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 11pt; font-weight: bold; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 8.5pt; color: #fde68a; margin-top: 3px;">EQUIPMENT &amp; MACHINERY ADMINISTRATION DIRECTORATE</div>
+        </td>
+        <td colspan="5" class="text-center" style="background-color: #b45309; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 12pt; font-weight: bold;">EQUIPMENT DAILY SHIFT LOG &amp; MACHINERY DOWNTIME DOSSIER</div>
+          <div style="font-size: 9.5pt; color: #fef3c7; margin-top: 2px;">የከባድ ማሽነሪዎች የዕለት የስራ ፈረቃ፣ የነዳጅ ፍጆታና የእረፍት ጊዜ ሰነድ</div>
+          <div style="font-size: 8.5pt; color: #fde68a; margin-top: 3px;">ERA Construction Standard Specifications • EBCS Standards</div>
+        </td>
+        <td colspan="4" style="background-color: #b45309; color: #ffffff; padding: 8px; font-size: 8.5pt; vertical-align: middle;">
+          <table style="width: 100%; border: none; color: #ffffff;">
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Form Ref:</td><td style="border: none; padding: 1px; font-family: monospace;">OF/AGA/EAMD/002</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Issue №:</td><td style="border: none; padding: 1px;">01</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Revision №:</td><td style="border: none; padding: 1px;">02 (Nov 2026)</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Print Date:</td><td style="border: none; padding: 1px;">${today}</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Master Shift Logs Table
+  xml += `
+    <table>
+      <thead>
+        <tr class="hdr-primary">
+          <th style="width: 35px;">№</th>
+          <th style="width: 80px;">Date</th>
+          <th style="width: 65px;">Shift</th>
+          <th style="width: 85px;">Asset Code</th>
+          <th>Machine Description &amp; Model</th>
+          <th style="width: 110px;">Project &amp; Station</th>
+          <th style="width: 100px;">Operator</th>
+          <th style="width: 65px;">Open SMU</th>
+          <th style="width: 65px;">Close SMU</th>
+          <th style="width: 65px;">Work Hrs</th>
+          <th style="width: 60px;">Idle Hrs</th>
+          <th style="width: 60px;">Brk Hrs</th>
+          <th style="width: 70px;">Fuel (L)</th>
+          <th style="width: 65px;">Burn Rate</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  let totalWorkHrs = 0;
+  let totalIdleHrs = 0;
+  let totalBrkHrs = 0;
+  let totalFuelLiters = 0;
+
+  shiftLogs.forEach((log, idx) => {
+    const rowBg = idx % 2 === 0 ? "#ffffff" : "#fefce8";
+    const wHrs = Number(log.workingHours || 0);
+    const iHrs = Number(log.idleHours || 0);
+    const bHrs = Number(log.breakdownHours || 0);
+    const fuel = Number(log.fuelLiters || 0);
+    const burnRate = Number(log.fuelBurnRate || (wHrs > 0 ? fuel / wHrs : 0));
+
+    totalWorkHrs += wHrs;
+    totalIdleHrs += iHrs;
+    totalBrkHrs += bHrs;
+    totalFuelLiters += fuel;
+
+    xml += `
+      <tr style="background-color: ${rowBg};">
+        <td class="text-center font-bold">${idx + 1}</td>
+        <td class="text-center">${escapeXml(log.logDate.split("T")[0])}</td>
+        <td class="text-center font-bold" style="color: #92400e;">${escapeXml(log.shiftType)}</td>
+        <td class="font-mono text-center font-bold">${escapeXml(log.equipmentCode)}</td>
+        <td>
+          <div class="font-bold">${escapeXml(log.equipmentName)}</div>
+          ${log.plateNumber ? `<div style="font-size: 8.5pt; color: #475569;">Plate: ${escapeXml(log.plateNumber)}</div>` : ""}
+          <div style="font-size: 8.5pt; color: #78350f; margin-top: 2px;">${escapeXml(log.activityDesc)}</div>
+        </td>
+        <td>
+          <div class="font-bold">${escapeXml(log.projectName)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(log.workingStation || "Main Site")}</div>
+        </td>
+        <td>
+          <div class="font-bold">${escapeXml(log.operatorName)}</div>
+          ${log.operatorId ? `<div style="font-size: 8.5pt; color: #64748b;">ID: ${escapeXml(log.operatorId)}</div>` : ""}
+        </td>
+        <td class="num-format font-mono">${Number(log.openingSmu).toFixed(1)}</td>
+        <td class="num-format font-mono">${Number(log.closingSmu).toFixed(1)}</td>
+        <td class="num-format font-mono font-bold" style="color: #047857;">${wHrs.toFixed(1)}</td>
+        <td class="num-format font-mono font-bold" style="color: #d97706;">${iHrs.toFixed(1)}</td>
+        <td class="num-format font-mono font-bold" style="color: #dc2626;">${bHrs.toFixed(1)}</td>
+        <td class="num-format font-mono font-bold" style="color: #0c4a6e;">${fuel > 0 ? fuel.toFixed(1) : "-"}</td>
+        <td class="num-format font-mono">${burnRate > 0 ? `${burnRate.toFixed(1)} L/h` : "-"}</td>
+      </tr>
+    `;
+  });
+
+  // Totals Row
+  const avgBurnRate = totalWorkHrs > 0 ? totalFuelLiters / totalWorkHrs : 0;
+  xml += `
+    <tr class="hdr-sub font-bold">
+      <td colspan="9" class="text-right">TOTAL SHIFT TELEMETRY:</td>
+      <td class="num-format font-bold" style="color: #047857;">${totalWorkHrs.toFixed(1)} Hrs</td>
+      <td class="num-format font-bold" style="color: #d97706;">${totalIdleHrs.toFixed(1)} Hrs</td>
+      <td class="num-format font-bold" style="color: #dc2626;">${totalBrkHrs.toFixed(1)} Hrs</td>
+      <td class="num-format font-bold" style="color: #0c4a6e;">${totalFuelLiters.toFixed(1)} L</td>
+      <td class="num-format font-bold">${avgBurnRate.toFixed(1)} L/h</td>
+    </tr>
+    </tbody>
+    </table>
+    <br/>
+  `;
+
+  // 3-Tier Enterprise Sign-Off Matrix
+  xml += `
+    <table>
+      <tr class="hdr-primary">
+        <th colspan="3">3-TIER SITE TELEMETRY &amp; FUEL LOG VERIFICATION MATRIX (የፈረቃ ማረጋገጫና ፊርማ)</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th>1. Machine Operator (Reported)</th>
+        <th>2. Site Equipment Coordinator / Timekeeper</th>
+        <th>3. Resident Engineer (Certified)</th>
+      </tr>
+      <tr>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Tsegaye Woldemariam / Assigned Operator</div>
+          <div><b>Designation:</b> Heavy Machinery Operator</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Kassahun Mengistu</div>
+          <div><b>Designation:</b> Equipment Controller &amp; Timekeeper</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Sisay Bekele</div>
+          <div><b>Designation:</b> Resident Consultant Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="3" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/EAMD/002 &bull; Issue № 1 &bull; Equipment Daily Shift Log Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
