@@ -679,6 +679,13 @@ export default async function ReportsPage({
             Scheduled Reports
           </Link>
           <Link
+            href="/analytics/portfolio"
+            className="inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-700 text-white hover:bg-indigo-800 transition-colors shadow-xs"
+          >
+            <BarChart3 className="w-3.5 h-3.5 mr-1.5" />
+            Executive Portfolio Hub
+          </Link>
+          <Link
             href="/analytics"
             className="inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors shadow-2xs"
           >

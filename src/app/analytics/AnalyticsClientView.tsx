@@ -534,6 +534,16 @@ export default function AnalyticsClientView({
             </select>
           </div>
 
+          {/* Executive Multi-Project Portfolio Dashboard */}
+          <Link
+            href="/analytics/portfolio"
+            className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white transition-colors shadow-2xs"
+            title="Official Form OF/AGA/EXE/001 - Executive Multi-Project Portfolio Dashboard"
+          >
+            <BarChart3 className="w-3.5 h-3.5 mr-1.5" />
+            Executive Portfolio Hub
+          </Link>
+
           {/* Export CSV */}
           <button
             onClick={handleExportCSV}

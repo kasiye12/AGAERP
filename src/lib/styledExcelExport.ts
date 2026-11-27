@@ -2972,6 +2972,349 @@ export function buildOF008RequisitionExcelXml(
   return xml;
 }
 
+// ============================================================================
+// EXECUTIVE MULTI-PROJECT PORTFOLIO DASHBOARD & ANALYTICS MATRIX (OF/AGA/EXE/001)
+// ============================================================================
+
+export interface ExecutivePortfolioProjectItem {
+  code: string;
+  name: string;
+  location: string;
+  status: string;
+  contractSum: number;
+  approvedBudget: number;
+  actualCost: number;
+  variance: number;
+  variancePct: number;
+  earnedValue: number;
+  plannedValue: number;
+  cpi: number;
+  spi: number;
+  progressPct: number;
+  healthRating: string;
+}
+
+export interface ExecutivePortfolioReportData {
+  totalContractValue: number;
+  totalBudget: number;
+  totalActualCost: number;
+  totalEarnedValue: number;
+  portfolioCpi: number;
+  portfolioSpi: number;
+  portfolioHealth: string;
+  totalFleetCount: number;
+  deployedFleetCount: number;
+  availableFleetCount: number;
+  maintenanceFleetCount: number;
+  fleetAvailabilityPct: number;
+  fleetUtilizationPct: number;
+  projects: ExecutivePortfolioProjectItem[];
+  cashflowForecast: Array<{
+    month: string;
+    inflow: number;
+    outflow: number;
+    netCashflow: number;
+    cumulativeCash: number;
+  }>;
+}
+
+export function buildExecutivePortfolioExcelXml(
+  data: ExecutivePortfolioReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>Executive Portfolio Analytics</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-executive { background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #f1f5f9; color: #0f172a; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #1e293b; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .highlight-gold { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+  `;
+
+  // ISO Executive Letterhead
+  xml += `
+    <table>
+      <tr>
+        <td colspan="4" style="background-color: #0f172a; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 13pt; font-weight: bold;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 11pt; font-weight: bold; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 8.5pt; color: #94a3b8; margin-top: 3px;">EXECUTIVE MANAGEMENT &amp; OPERATIONS BOARD</div>
+        </td>
+        <td colspan="5" class="text-center" style="background-color: #0f172a; color: #ffffff; padding: 10px; vertical-align: middle;">
+          <div style="font-size: 12pt; font-weight: bold;">EXECUTIVE MULTI-PROJECT PORTFOLIO DASHBOARD &amp; ANALYTICS MATRIX</div>
+          <div style="font-size: 9.5pt; color: #cbd5e1; margin-top: 2px;">የሁሉም ፕሮጀክቶች አጠቃላይ የስራ አፈፃፀም፣ የፋይናንስ ጤንነት እና የካፒታል ፍሰት ትንተና</div>
+          <div style="font-size: 8.5pt; color: #94a3b8; margin-top: 3px;">FIDIC 2017 / MoWUD Standards / Earned Value Management (EVM)</div>
+        </td>
+        <td colspan="4" style="background-color: #0f172a; color: #ffffff; padding: 8px; font-size: 8.5pt; vertical-align: middle;">
+          <table style="width: 100%; border: none; color: #ffffff;">
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Doc Code:</td><td style="border: none; padding: 1px; font-family: monospace;">OF/AGA/EXE/001</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Issue №:</td><td style="border: none; padding: 1px;">01</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Revision №:</td><td style="border: none; padding: 1px;">02 (Nov 2026)</td></tr>
+            <tr><td style="border: none; padding: 1px; font-weight: bold;">Export Date:</td><td style="border: none; padding: 1px;">${today}</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Financial Health & Portfolio Scorecard
+  xml += `
+    <table>
+      <tr class="sec-banner">
+        <td colspan="13">PORTFOLIO FINANCIAL HEALTH &amp; PERFORMANCE BENCHMARKS (የፋይናንስ ጤንነት ማጠቃለያ)</td>
+      </tr>
+      <tr class="hdr-sub">
+        <td colspan="2">Total Contract Value</td>
+        <td colspan="2">Approved Budget</td>
+        <td colspan="2">Actual Cost (ACWP)</td>
+        <td colspan="2">Earned Value (BCWP)</td>
+        <td>Portfolio CPI</td>
+        <td>Portfolio SPI</td>
+        <td>Fleet Availability</td>
+        <td>Fleet Utilization</td>
+        <td>Executive Rating</td>
+      </tr>
+      <tr>
+        <td colspan="2" class="num-format font-bold">${data.totalContractValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+        <td colspan="2" class="num-format font-bold">${data.totalBudget.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+        <td colspan="2" class="num-format font-bold" style="color: #dc2626;">${data.totalActualCost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+        <td colspan="2" class="num-format font-bold" style="color: #047857;">${data.totalEarnedValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</td>
+        <td class="num-format font-bold" style="color: ${data.portfolioCpi >= 1 ? "#047857" : "#dc2626"};">${data.portfolioCpi.toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: ${data.portfolioSpi >= 1 ? "#047857" : "#dc2626"};">${data.portfolioSpi.toFixed(2)}</td>
+        <td class="text-center font-bold font-mono" style="color: #047857;">${data.fleetAvailabilityPct.toFixed(1)}%</td>
+        <td class="text-center font-bold font-mono" style="color: #1e40af;">${data.fleetUtilizationPct.toFixed(1)}%</td>
+        <td class="text-center font-bold highlight-gold">${escapeXml(data.portfolioHealth)}</td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Consolidated Cross-Project Variance Matrix
+  xml += `
+    <table>
+      <thead>
+        <tr class="sec-banner">
+          <th colspan="13">CONSOLIDATED CROSS-PROJECT ACTUAL VS BUDGET VARIANCE MATRIX (የፕሮጀክቶች የበጀትና ወጪ ማነፃፀሪያ)</th>
+        </tr>
+        <tr class="hdr-executive">
+          <th style="width: 35px;">№</th>
+          <th style="width: 85px;">Code</th>
+          <th>Project Name &amp; Site Location</th>
+          <th style="width: 75px;">Status</th>
+          <th style="width: 105px;">Contract Sum (ETB)</th>
+          <th style="width: 105px;">Approved Budget (ETB)</th>
+          <th style="width: 105px;">Actual Cost (ETB)</th>
+          <th style="width: 105px;">Variance (ETB)</th>
+          <th style="width: 70px;">Var %</th>
+          <th style="width: 55px;">CPI</th>
+          <th style="width: 55px;">SPI</th>
+          <th style="width: 70px;">Progress</th>
+          <th style="width: 85px;">Rating</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  data.projects.forEach((p, idx) => {
+    const rowBg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+    xml += `
+      <tr style="background-color: ${rowBg};">
+        <td class="text-center font-bold">${idx + 1}</td>
+        <td class="font-mono text-center font-bold">${escapeXml(p.code)}</td>
+        <td>
+          <div class="font-bold">${escapeXml(p.name)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">${escapeXml(p.location)}</div>
+        </td>
+        <td class="text-center font-bold" style="font-size: 8.5pt;">${escapeXml(p.status)}</td>
+        <td class="num-format">${p.contractSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-format">${p.approvedBudget.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-format font-bold" style="color: #dc2626;">${p.actualCost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-format font-bold" style="color: ${p.variance >= 0 ? "#047857" : "#dc2626"};">${p.variance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-format font-bold" style="color: ${p.variancePct >= 0 ? "#047857" : "#dc2626"};">${p.variancePct.toFixed(1)}%</td>
+        <td class="num-format font-bold" style="color: ${p.cpi >= 1 ? "#047857" : "#dc2626"};">${p.cpi.toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: ${p.spi >= 1 ? "#047857" : "#dc2626"};">${p.spi.toFixed(2)}</td>
+        <td class="text-center font-mono font-bold">${p.progressPct.toFixed(1)}%</td>
+        <td class="text-center font-bold" style="color: ${p.healthRating === "EXCELLENT" || p.healthRating === "ON TRACK" ? "#047857" : p.healthRating === "MODERATE" ? "#d97706" : "#dc2626"}; font-size: 8.5pt;">
+          ${escapeXml(p.healthRating)}
+        </td>
+      </tr>
+    `;
+  });
+
+  // Totals Row
+  const totalVar = data.totalBudget - data.totalActualCost;
+  const totalVarPct = data.totalBudget > 0 ? (totalVar / data.totalBudget) * 100 : 0;
+  xml += `
+    <tr class="hdr-sub font-bold">
+      <td colspan="4" class="text-right">PORTFOLIO TOTALS:</td>
+      <td class="num-format">${data.totalContractValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num-format">${data.totalBudget.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num-format" style="color: #dc2626;">${data.totalActualCost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num-format" style="color: ${totalVar >= 0 ? "#047857" : "#dc2626"};">${totalVar.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num-format" style="color: ${totalVarPct >= 0 ? "#047857" : "#dc2626"};">${totalVarPct.toFixed(1)}%</td>
+      <td class="num-format">${data.portfolioCpi.toFixed(2)}</td>
+      <td class="num-format">${data.portfolioSpi.toFixed(2)}</td>
+      <td class="text-center">-</td>
+      <td class="text-center highlight-gold">${escapeXml(data.portfolioHealth)}</td>
+    </tr>
+    </tbody>
+    </table>
+    <br/>
+  `;
+
+  // 6-Month Rolling Cashflow Forecast
+  xml += `
+    <table>
+      <thead>
+        <tr class="sec-banner">
+          <th colspan="5">6-MONTH ROLLING CASHFLOW FORECASTING WATERFALL (የስድስት ወር የካፒታል ፍሰት ትንበያ)</th>
+        </tr>
+        <tr class="hdr-executive">
+          <th style="width: 140px;">Forecast Month</th>
+          <th style="width: 160px;">Projected Inflow (ETB)</th>
+          <th style="width: 160px;">Projected Outflow (ETB)</th>
+          <th style="width: 160px;">Net Cashflow (ETB)</th>
+          <th style="width: 180px;">Cumulative Treasury Reserve (ETB)</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  data.cashflowForecast.forEach((cf, idx) => {
+    const rowBg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+    xml += `
+      <tr style="background-color: ${rowBg};">
+        <td class="font-bold">${escapeXml(cf.month)}</td>
+        <td class="num-format font-bold" style="color: #047857;">${cf.inflow.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-format font-bold" style="color: #dc2626;">${cf.outflow.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-format font-bold" style="color: ${cf.netCashflow >= 0 ? "#047857" : "#dc2626"};">${cf.netCashflow.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-format font-bold font-mono" style="color: #0f172a;">${cf.cumulativeCash.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      </tbody>
+    </table>
+    <br/>
+  `;
+
+  // Heavy Equipment Fleet Deployment Breakdown
+  xml += `
+    <table>
+      <tr class="sec-banner">
+        <td colspan="5">HEAVY EQUIPMENT FLEET STATUS &amp; DEPLOYMENT BENCHMARK (የከባድ ማሽነሪዎች ሁኔታ)</td>
+      </tr>
+      <tr class="hdr-sub">
+        <td>Total Machinery Fleet</td>
+        <td>Deployed on Active Sites</td>
+        <td>Available / Standby at Depot</td>
+        <td>Under Workshop Maintenance</td>
+        <td>Operational Availability %</td>
+      </tr>
+      <tr>
+        <td class="text-center font-bold font-mono" style="font-size: 11pt;">${data.totalFleetCount} Units</td>
+        <td class="text-center font-bold font-mono" style="color: #047857; font-size: 11pt;">${data.deployedFleetCount} Units</td>
+        <td class="text-center font-bold font-mono" style="color: #1e40af; font-size: 11pt;">${data.availableFleetCount} Units</td>
+        <td class="text-center font-bold font-mono" style="color: #d97706; font-size: 11pt;">${data.maintenanceFleetCount} Units</td>
+        <td class="text-center font-bold font-mono highlight-gold" style="font-size: 12pt;">${data.fleetAvailabilityPct.toFixed(1)}%</td>
+      </tr>
+    </table>
+    <br/>
+  `;
+
+  // Board of Directors Sign-off Block
+  xml += `
+    <table>
+      <tr class="hdr-executive">
+        <th colspan="4">EXECUTIVE BOARD AUDIT &amp; PORTFOLIO ENDORSEMENT (የስራ አመራር ቦርድ ማረጋገጫ)</th>
+      </tr>
+      <tr class="hdr-sub">
+        <th>1. Chief Financial Officer (CFO)</th>
+        <th>2. Operations Director</th>
+        <th>3. Technical &amp; Engineering Director</th>
+        <th>4. Chief Executive Officer (CEO)</th>
+      </tr>
+      <tr>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Yohannes Bekele</div>
+          <div><b>Designation:</b> Chief Financial Officer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Abebe Kebede</div>
+          <div><b>Designation:</b> Director of Project Operations</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Daniel Fikru</div>
+          <div><b>Designation:</b> Chief Technical Officer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 50px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Tadesse Haile</div>
+          <div><b>Designation:</b> Managing Director &amp; CEO</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/EXE/001 &bull; Issue № 1 &bull; Executive Multi-Project Portfolio Dashboard &amp; Analytics Matrix &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
