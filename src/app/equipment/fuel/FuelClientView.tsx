@@ -31,6 +31,7 @@ import {
   TrendingUp,
   Warehouse,
   CreditCard,
+  FileSpreadsheet,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -234,6 +235,14 @@ export function FuelClientView({
               title="Request Fuel & Lubricant Payment Requisition (NIP-01)"
             >
               <CreditCard className="w-4 h-4" /> Request Fuel Payment (NIP)
+            </Link>
+            <Link
+              href="/equipment/fuel/reports/of-025"
+              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow-xs"
+              title="Official Form OF/AGA/EAMD/025 - Fuel Logistics & Telemetry Audit Dossier"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-slate-950" />
+              OF-025 Fuel Dossier
             </Link>
           </div>
         </div>

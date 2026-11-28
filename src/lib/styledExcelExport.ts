@@ -7828,6 +7828,372 @@ export function buildOF020PettyCashExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/EAMD/025: MACHINERY FUEL DISPENSE, BOWSER LOGISTICS & TELEMETRY
+// Standard Form OF/AGA/EAMD/025 • Issue № 1 • Model FL-01
+// Form OF-033 Standard / Heavy Plant Telemetry & Dipstick Reconciliation
+// ============================================================================
+
+export interface OF025FuelDispenseItem {
+  id: string;
+  voucherNumber: string;
+  bowserCode: string;
+  projectName: string;
+  projectCode: string;
+  equipmentCode: string;
+  equipmentName: string;
+  equipmentCategory: string;
+  dispenseDate: string;
+  meterBefore: number;
+  meterAfter: number;
+  quantityLiters: number;
+  unitPriceETB: number;
+  totalValueETB: number;
+  currentSMU?: number | null;
+  previousSMU?: number | null;
+  currentOdometer?: number | null;
+  previousOdometer?: number | null;
+  operatingHoursDiff?: number | null;
+  distanceDiffKm?: number | null;
+  burnRatePerHour?: number | null;
+  efficiencyKmPerL?: number | null;
+  benchmarkRate?: number | null;
+  anomalyStatus: string;
+  workActivity: string;
+  siteLocation: string;
+  equipmentOperator: string;
+  dispenserOperator: string;
+  verifiedBy?: string | null;
+  approvedBy?: string | null;
+  status: string;
+  remarks?: string | null;
+}
+
+export interface OF025FuelBowserItem {
+  id: string;
+  bowserCode: string;
+  name: string;
+  bowserType: string;
+  plateNumber?: string | null;
+  capacityLiters: number;
+  currentFuelBalance: number;
+  meterCurrentTotalizer: number;
+  assignedDriver?: string | null;
+  assignedDriverPhone?: string | null;
+  projectName: string;
+  projectCode: string;
+  status: string;
+}
+
+export interface OF025DipstickAuditItem {
+  id: string;
+  auditCode: string;
+  bowserCode: string;
+  auditDate: string;
+  shiftType: string;
+  dipstickHeightCm: number;
+  dipstickLiters: number;
+  ledgerExpectedBalance: number;
+  varianceLiters: number;
+  variancePercentage: number;
+  flowMeterReading: number;
+  auditVerdict: string;
+  inspectorName: string;
+  bowserOperatorName: string;
+  notes?: string | null;
+}
+
+export interface OF025FuelReportData {
+  reportDate?: string;
+  projectName?: string;
+  projectCode?: string;
+  dispenseLogs: OF025FuelDispenseItem[];
+  bowsers: OF025FuelBowserItem[];
+  reconciliations?: OF025DipstickAuditItem[];
+  totalDispensedLiters: number;
+  totalDispensedValueETB: number;
+  totalBowserStockLiters: number;
+  anomalyAlertsCount: number;
+  averageBurnRateLitersHr: number;
+}
+
+export function buildOF025FuelExcelXml(
+  data: OF025FuelReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = data.reportDate || new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-025 Fuel Telemetry</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .bold { font-weight: bold; }
+        .header-bg { background-color: #0f172a; color: #ffffff; }
+        .sub-bg { background-color: #1e293b; color: #f8fafc; }
+        .section-header { background-color: #f1f5f9; color: #0f172a; font-weight: bold; font-size: 12px; }
+        .kpi-bg { background-color: #f8fafc; font-weight: bold; }
+        .gold-bg { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+        .green-bg { background-color: #ecfdf5; color: #065f46; font-weight: bold; }
+        .rose-bg { background-color: #ffe4e6; color: #9f1239; font-weight: bold; }
+        .blue-bg { background-color: #eff6ff; color: #1e40af; font-weight: bold; }
+        .num-format { mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+      </style>
+    </head>
+    <body>
+    <table>
+      <tr>
+        <td colspan="12" class="header-bg text-center" style="font-size: 16px; font-weight: bold; padding: 10px;">
+          ${escapeXml(companyAm)} &bull; ${escapeXml(companyEn)}
+        </td>
+      </tr>
+      <tr>
+        <td colspan="12" class="sub-bg text-center" style="font-size: 12px; font-weight: bold; padding: 6px;">
+          MACHINERY FUEL DISPENSE, BOWSER LOGISTICS &amp; TELEMETRY AUDIT DOSSIER
+        </td>
+      </tr>
+      <tr>
+        <td colspan="12" class="text-center" style="background-color: #f8fafc; font-size: 10px; color: #475569; border-bottom: 2px solid #0f172a;">
+          Standard Form: <b>OF/AGA/EAMD/025</b> &bull; Model FL-01 &bull; Form OF-033 Fuel Voucher Standard &bull; Plant Telemetry &amp; Dipstick Reconciliation
+        </td>
+      </tr>
+    </table>
+
+    <br/>
+
+    <!-- Summary KPI Scope -->
+    <table style="margin-bottom: 15px;">
+      <tr>
+        <td colspan="3" class="kpi-bg text-left"><b>Project / Corridor:</b> ${escapeXml(data.projectName || "All Fleet Operations")}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Project Code:</b> ${escapeXml(data.projectCode || "ALL-FLEET")}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Report Date:</b> ${escapeXml(today)}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Fleet Avg Burn Rate:</b> ${data.averageBurnRateLitersHr.toFixed(1)} L/hr</td>
+      </tr>
+      <tr>
+        <td colspan="3" class="blue-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Total Fuel Dispensed</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalDispensedLiters.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Liters</div>
+        </td>
+        <td colspan="3" class="gold-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Total Fuel Value (ETB)</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalDispensedValueETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+        <td colspan="3" class="green-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Active Bowser Stocks</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalBowserStockLiters.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Liters</div>
+        </td>
+        <td colspan="3" class="rose-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Anomaly &amp; Over-burn Alerts</div>
+          <div style="font-size: 13px;">${data.anomalyAlertsCount} Flagged Logs</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Table 1: Fuel Dispense Logs -->
+    <table style="margin-bottom: 20px;">
+      <thead>
+        <tr>
+          <td colspan="12" class="section-header">1. DAILY FUEL DISPENSE LOGS &amp; MACHINE TELEMETRY (FORM OF-033)</td>
+        </tr>
+        <tr style="background-color: #1e293b; color: #ffffff;">
+          <th style="width: 35px;" class="text-center">№</th>
+          <th style="width: 130px;" class="text-center">Voucher № &amp; Date</th>
+          <th style="width: 100px;" class="text-center">Bowser Code</th>
+          <th style="width: 160px;">Equipment Asset &amp; Code</th>
+          <th style="width: 140px;">Work Activity &amp; Station</th>
+          <th style="width: 90px;" class="text-right">Meter Before</th>
+          <th style="width: 90px;" class="text-right">Meter After</th>
+          <th style="width: 90px;" class="text-right">Quantity (L)</th>
+          <th style="width: 100px;" class="text-right">Total Value (ETB)</th>
+          <th style="width: 90px;" class="text-center">Burn Rate</th>
+          <th style="width: 90px;" class="text-center">Benchmark</th>
+          <th style="width: 110px;" class="text-center">Telemetry Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.dispenseLogs
+          .map((l, index) => {
+            const rowClass = index % 2 === 1 ? 'style="background-color: #f8fafc;"' : "";
+            const isAnomaly = l.anomalyStatus !== "NORMAL";
+            return `
+            <tr ${rowClass}>
+              <td class="text-center">${index + 1}</td>
+              <td class="text-center font-mono bold">
+                ${escapeXml(l.voucherNumber)}<br/>
+                <span style="font-size: 9px; color: #64748b;">${escapeXml(l.dispenseDate.split("T")[0])}</span>
+              </td>
+              <td class="text-center font-mono bold text-blue-700">${escapeXml(l.bowserCode)}</td>
+              <td>
+                <b>${escapeXml(l.equipmentCode)}</b><br/>
+                <span style="font-size: 9px; color: #475569;">${escapeXml(l.equipmentName)}</span>
+              </td>
+              <td>
+                ${escapeXml(l.workActivity)}<br/>
+                <span style="font-size: 9px; color: #64748b;">${escapeXml(l.siteLocation)}</span>
+              </td>
+              <td class="text-right font-mono">${l.meterBefore.toFixed(1)}</td>
+              <td class="text-right font-mono">${l.meterAfter.toFixed(1)}</td>
+              <td class="text-right font-mono bold" style="color: #065f46;">${l.quantityLiters.toFixed(1)}</td>
+              <td class="text-right num-format bold" style="color: #92400e;">${l.totalValueETB.toFixed(2)}</td>
+              <td class="text-center font-mono bold" style="color: ${isAnomaly ? "#b91c1c" : "#065f46"};">
+                ${l.burnRatePerHour ? `${l.burnRatePerHour.toFixed(1)} L/hr` : l.efficiencyKmPerL ? `${l.efficiencyKmPerL.toFixed(2)} km/L` : "—"}
+              </td>
+              <td class="text-center font-mono text-slate-500">
+                ${l.benchmarkRate ? `${l.benchmarkRate.toFixed(1)}` : "—"}
+              </td>
+              <td class="text-center bold" style="color: ${isAnomaly ? "#b91c1c" : "#065f46"};">
+                ${escapeXml(l.anomalyStatus)}
+              </td>
+            </tr>`;
+          })
+          .join("")}
+      </tbody>
+      <tfoot>
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="7" class="text-right bold">TOTALS:</td>
+          <td class="text-right font-mono bold" style="color: #065f46;">${data.totalDispensedLiters.toFixed(1)} L</td>
+          <td class="text-right num-format bold" style="color: #92400e;">${data.totalDispensedValueETB.toFixed(2)}</td>
+          <td colspan="3" class="text-center bold">Avg: ${data.averageBurnRateLitersHr.toFixed(1)} L/hr</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <br/>
+
+    <!-- Table 2: Mobile Bowsers & Tanks Inventory -->
+    <table style="margin-bottom: 25px;">
+      <thead>
+        <tr>
+          <td colspan="10" class="section-header">2. MOBILE FUEL BOWSERS &amp; STORAGE TANKS LOGISTICS</td>
+        </tr>
+        <tr style="background-color: #1e293b; color: #ffffff;">
+          <th style="width: 35px;" class="text-center">№</th>
+          <th style="width: 110px;" class="text-center">Bowser Code</th>
+          <th style="width: 170px;">Bowser Asset Name</th>
+          <th style="width: 110px;" class="text-center">Type &amp; Plate</th>
+          <th style="width: 130px;">Project &amp; Code</th>
+          <th style="width: 110px;" class="text-right">Capacity (L)</th>
+          <th style="width: 110px;" class="text-right">Current Stock (L)</th>
+          <th style="width: 110px;" class="text-right">Meter Totalizer</th>
+          <th style="width: 140px;">Assigned Driver / Tech</th>
+          <th style="width: 80px;" class="text-center">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.bowsers
+          .map((b, idx) => {
+            const bBg = idx % 2 === 1 ? 'style="background-color: #f8fafc;"' : "";
+            return `
+            <tr ${bBg}>
+              <td class="text-center">${idx + 1}</td>
+              <td class="text-center font-mono bold">${escapeXml(b.bowserCode)}</td>
+              <td><b>${escapeXml(b.name)}</b></td>
+              <td class="text-center font-mono">${escapeXml(b.bowserType)}<br/><span style="font-size: 9px;">${escapeXml(b.plateNumber || "")}</span></td>
+              <td><b>${escapeXml(b.projectCode)}</b> &bull; ${escapeXml(b.projectName)}</td>
+              <td class="text-right font-mono">${b.capacityLiters.toFixed(1)}</td>
+              <td class="text-right font-mono bold" style="color: #065f46;">${b.currentFuelBalance.toFixed(1)}</td>
+              <td class="text-right font-mono">${b.meterCurrentTotalizer.toFixed(1)}</td>
+              <td>${escapeXml(b.assignedDriver || "Bowser Custodian")}</td>
+              <td class="text-center bold">${escapeXml(b.status)}</td>
+            </tr>`;
+          })
+          .join("")}
+      </tbody>
+      <tfoot>
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="5" class="text-right bold">TOTAL FLEET STORAGE CAPACITY:</td>
+          <td class="text-right font-mono">${data.bowsers.reduce((s, b) => s + b.capacityLiters, 0).toFixed(1)} L</td>
+          <td class="text-right font-mono bold" style="color: #065f46;">${data.totalBowserStockLiters.toFixed(1)} L</td>
+          <td colspan="3">-</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- Official Statutory Approvals Matrix -->
+    <table style="width: 100%; border: 1px solid #cbd5e1; margin-top: 20px;">
+      <tr>
+        <td colspan="4" style="background-color: #f1f5f9; font-weight: bold; font-size: 10pt; text-align: center; border-bottom: 2px solid #0f172a; padding: 6px;">
+          STATUTORY PLANT &amp; EQUIPMENT FUEL AUDIT MATRIX (ERA STANDARDS &amp; EAMD DIRECTIVES)
+        </td>
+      </tr>
+      <tr>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">1. Bowser Dispenser Tech:</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Kassahun Tadesse</div>
+          <div style="font-size: 8pt; color: #475569;">Lead Fuel Dispenser Technician</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">2. Site Mechanical Foreman:</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Abebe Belay</div>
+          <div style="font-size: 8pt; color: #475569;">Plant &amp; Heavy Fleet Foreman</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">3. Resident Plant / Materials Eng.:</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Samuel Getachew</div>
+          <div style="font-size: 8pt; color: #475569;">Resident Mechanical Inspector</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">4. Resident Project Manager:</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Dawit Tadesse</div>
+          <div style="font-size: 8pt; color: #475569;">Resident Project Manager (PE)</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/EAMD/025 &bull; Model FL-01 &bull; Machinery Fuel Dispense, Bowser Logistics &amp; Telemetry Audit Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
