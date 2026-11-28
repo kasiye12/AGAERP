@@ -676,6 +676,14 @@ export function InventoryClientView({
             <span>Model 19 (SIV / የወጪ ሰነድ)</span>
           </Link>
           <Link
+            href="/materials/inventory/reports/of-020"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-purple-50 text-purple-800 hover:bg-purple-100 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800 shadow-2xs transition-all hover:scale-102"
+            title="Form OF/AGA/MAT/020 • Store Return Voucher & Restocking Dossier (MODEL 20)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+            <span>OF-020 Dossier</span>
+          </Link>
+          <Link
             href="/materials/inventory/reports/model-20-srv"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-purple-600/90 hover:bg-purple-600 text-white border border-purple-400/40 shadow-2xs transition-all hover:scale-102"
           >
