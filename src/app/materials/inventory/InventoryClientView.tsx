@@ -661,6 +661,14 @@ export function InventoryClientView({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            href="/materials/inventory/reports/of-019"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shadow-2xs transition-all hover:scale-102"
+            title="Form OF/AGA/MAT/019 • Store Issue Voucher & Material Dispatch Dossier (MODEL 19)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            <span>OF-019 Dossier</span>
+          </Link>
+          <Link
             href="/materials/inventory/reports/model-19-siv"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white border border-rose-400/40 shadow-2xs transition-all hover:scale-102"
           >
