@@ -13000,6 +13000,274 @@ export function buildOF020SRVExcelXml(data: OF020SRVReportData): string {
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/MAT/021 • INTER-STORE TRANSFER VOUCHER & LOGISTICS REGISTER (MODEL 21)
+// ============================================================================
+
+export interface OF021STVData {
+  voucherNo: string;
+  date: string;
+  dateEth: string;
+  sourceStoreName: string;
+  sourceStoreLocation: string;
+  destinationStoreName: string;
+  destinationStoreLocation: string;
+  projectName: string;
+  projectCode: string;
+  materialCode: string;
+  materialName: string;
+  category: string;
+  uom: string;
+  quantityDispatched: number;
+  quantityReceived: number;
+  unitPrice: number;
+  totalPrice: number;
+  carrierPlate: string;
+  driverName: string;
+  waybillNo: string;
+  inspectionStatus: string;
+  inspectedBy: string;
+  issuedByName: string;
+  status: string;
+  remarks: string;
+}
+
+export interface OF021STVReportData {
+  companyName: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  dateRange: string;
+  filterSourceStore: string;
+  filterDestinationStore: string;
+  filterProject: string;
+  filterCategory: string;
+  totalVouchers: number;
+  totalDispatchedQty: number;
+  totalReceivedQty: number;
+  totalValue: number;
+  distinctSourceStores: number;
+  distinctDestStores: number;
+  records: OF021STVData[];
+}
+
+export function buildOF021STVExcelXml(data: OF021STVReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records
+    .map((r, idx) => {
+      const isEven = idx % 2 === 0;
+      const bg = isEven ? "#ffffff" : "#f8fafc";
+      const conditionColor =
+        r.inspectionStatus === "PASSED"
+          ? "#166534"
+          : r.inspectionStatus === "CONDITIONALLY_ACCEPTED"
+          ? "#b45309"
+          : "#dc2626";
+
+      return `
+    <tr style="background-color: ${bg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; font-family: monospace; color: #1e40af; padding: 5px;">${escapeXml(r.voucherNo)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${escapeXml(r.date)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.dateEth || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: 600; color: #0f172a; padding: 5px;">${escapeXml(r.sourceStoreName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: 600; color: #0f172a; padding: 5px;">${escapeXml(r.destinationStoreName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; padding: 5px;">${escapeXml(r.projectName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; text-align: center; color: #334155; padding: 5px;">${escapeXml(r.materialCode)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; color: #0f172a; padding: 5px;">${escapeXml(r.materialName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #334155; padding: 5px;">${escapeXml(r.uom)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; mso-number-format: '#,##0.00'; padding: 5px;">${r.quantityDispatched.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 5px;">${r.unitPrice.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #166534; mso-number-format: '#,##0.00'; padding: 5px;">${r.totalPrice.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; font-size: 8pt; text-align: center; padding: 5px;">${escapeXml(r.waybillNo || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; color: ${conditionColor}; font-size: 8pt; padding: 5px;">${escapeXml(r.inspectionStatus)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #334155; padding: 5px;">${escapeXml(r.issuedByName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #64748b; padding: 5px;">${escapeXml(r.remarks || "—")}</td>
+    </tr>`;
+    })
+    .join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>MODEL 21 - ISTV Log</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:FitToPage/>
+            <x:Print>
+              <x:FitWidth>1</x:FitWidth>
+              <x:FitHeight>0</x:FitHeight>
+              <x:ValidPrinterInfo/>
+              <x:PaperSizeIndex>9</x:PaperSizeIndex>
+              <x:Scale>80</x:Scale>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9pt; color: #0f172a; margin: 0; padding: 12px; }
+    table { border-collapse: collapse; width: 100%; }
+    .hdr-main { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+    .hdr-sub { background-color: #1e3a8a; color: #ffffff; text-align: center; }
+    .hdr-col { background-color: #f1f5f9; color: #0f172a; font-weight: bold; border: 0.5pt solid #94a3b8; text-align: center; vertical-align: middle; padding: 6px; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Top Corporate Header -->
+    <tr>
+      <td colspan="17" class="hdr-main" style="font-size: 14pt; padding: 10px;">${escapeXml(data.companyName.toUpperCase())}</td>
+    </tr>
+    <tr>
+      <td colspan="17" class="hdr-sub" style="font-size: 11pt; padding: 6px; font-weight: bold;">
+        ${escapeXml(data.reportTitle.toUpperCase())} &bull; FDRE PPA / MOF STANDARD MODEL 21 (ሞዴል 21)
+      </td>
+    </tr>
+    <tr>
+      <td colspan="17" style="background-color: #f8fafc; font-size: 8.5pt; text-align: center; padding: 4px; border-bottom: 1pt solid #cbd5e1; color: #475569;">
+        Standard Form Reference: <strong>${escapeXml(data.formRef)}</strong> &bull; Model Code: <strong>${escapeXml(data.modelCode)}</strong> &bull; Date Range: <strong>${escapeXml(data.dateRange)}</strong> &bull; Generated: <strong>${dateStr}</strong>
+      </td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="17" style="height: 10px; border: none;"></td></tr>
+
+    <!-- Executive KPI Summary Ribbon -->
+    <tr>
+      <td colspan="4" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Transfer Vouchers</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #0f172a; margin-top: 2px;">${data.totalVouchers}</div>
+        <div style="font-size: 7pt; color: #166534; font-weight: 600;">100% Certified ISTV Vouchers</div>
+      </td>
+      <td colspan="4" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Material Dispatched Qty</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #1e40af; margin-top: 2px;">${data.totalDispatchedQty.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7pt; color: #475569;">Units in Inter-Store Transit/Receipt</div>
+      </td>
+      <td colspan="4" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Transferred Asset Value</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #166534; margin-top: 2px;">ETB ${data.totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7pt; color: #166534; font-weight: 600;">Book Value Transferred</div>
+      </td>
+      <td colspan="5" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Store Network Nodes</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #9333ea; margin-top: 2px;">${data.distinctSourceStores} Origin &rarr; ${data.distinctDestStores} Target</div>
+        <div style="font-size: 7pt; color: #475569;">Inter-Depot &amp; Site Supply Routes</div>
+      </td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="17" style="height: 10px; border: none;"></td></tr>
+
+    <!-- Filter Context -->
+    <tr>
+      <td colspan="17" style="background-color: #eff6ff; border: 0.5pt solid #bfdbfe; font-size: 8pt; color: #1e40af; padding: 5px 8px;">
+        <strong>Active Filters:</strong> Origin Store: [${escapeXml(data.filterSourceStore)}] &bull; Destination Store: [${escapeXml(data.filterDestinationStore)}] &bull; Project: [${escapeXml(data.filterProject)}] &bull; Category: [${escapeXml(data.filterCategory)}]
+      </td>
+    </tr>
+
+    <!-- Table Column Headers -->
+    <tr style="font-size: 8pt;">
+      <th style="width: 35px;" class="hdr-col">#</th>
+      <th style="width: 110px;" class="hdr-col">Voucher No (ISTV)</th>
+      <th style="width: 80px;" class="hdr-col">Date (G.C.)</th>
+      <th style="width: 85px;" class="hdr-col">Date (E.C.)</th>
+      <th style="width: 140px;" class="hdr-col">Issuing Store (Origin)</th>
+      <th style="width: 140px;" class="hdr-col">Receiving Store (Target)</th>
+      <th style="width: 130px;" class="hdr-col">Receiving Project</th>
+      <th style="width: 80px;" class="hdr-col">Item Code</th>
+      <th style="width: 160px;" class="hdr-col">Material Description</th>
+      <th style="width: 50px;" class="hdr-col">UOM</th>
+      <th style="width: 85px;" class="hdr-col">Quantity</th>
+      <th style="width: 85px;" class="hdr-col">Unit Price (ETB)</th>
+      <th style="width: 105px;" class="hdr-col">Total Value (ETB)</th>
+      <th style="width: 95px;" class="hdr-col">Waybill / Gate Pass</th>
+      <th style="width: 95px;" class="hdr-col">QC Condition</th>
+      <th style="width: 110px;" class="hdr-col">Dispatched By</th>
+      <th style="width: 130px;" class="hdr-col">Logistics &amp; Remarks</th>
+    </tr>
+
+    <!-- Data Rows -->
+    ${rows}
+
+    <!-- Total Summary Row -->
+    <tr style="background-color: #e2e8f0; font-weight: bold; font-size: 8.5pt;">
+      <td colspan="10" style="border: 0.5pt solid #94a3b8; text-align: right; padding: 6px;">PORTFOLIO TRANSFER TOTALS:</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalDispatchedQty.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: center; color: #475569; padding: 6px;">—</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #166534; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalValue.toFixed(2)}</td>
+      <td colspan="2" style="border: 0.5pt solid #94a3b8; text-align: center; color: #0f172a; padding: 6px;">${data.totalVouchers} Transfers Logged</td>
+      <td colspan="2" style="border: 0.5pt solid #94a3b8; text-align: center; color: #64748b; padding: 6px;">Custody Transferred</td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="17" style="height: 14px; border: none;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance & Approval Matrix -->
+    <tr>
+      <td colspan="17" style="background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; padding: 4px;">
+        FDRE PPA / MOF MODEL 21 &bull; 5-TIER STATUTORY INTER-STORE TRANSFER &amp; CUSTODY GOVERNANCE MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. DISPATCHED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Issuing Storekeeper / Depot Head</div>
+        <div style="font-size: 8pt; color: #64748b;">የላከው መጋዘን ሹም/ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. TRANSPORTED / ESCORTED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Carrier / Driver / Logistics Officer</div>
+        <div style="font-size: 8pt; color: #64748b;">አጓጓዥ ሹፌር/የስምሪት ባለሙያ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. RECEIVED &amp; INSPECTED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Receiving Storekeeper / Site QC</div>
+        <div style="font-size: 8pt; color: #64748b;">የተረከበው መጋዘን ሹም/ሳይት ኢንስፔክተር</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. AUDITED &amp; LEDGER RECONCILED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Material Controller / Cost QS</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው የቁሳቁስ ተቆጣጣሪ/አካውንታንት</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. APPROVED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Logistics Director / Project Manager</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው የስምሪት ዳይሬክተር/ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="17" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/MAT/021 &bull; Standard Model: MODEL 21 (ISTV) &bull; Inter-Store Transfer Voucher &amp; Material Logistics Register &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

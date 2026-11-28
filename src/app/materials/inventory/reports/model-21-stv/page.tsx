@@ -67,6 +67,12 @@ export default async function Model21STVReportPage() {
           Back to Warehouse Inventory Control
         </Link>
         <div className="flex items-center gap-2">
+          <Link
+            href="/materials/inventory/reports/of-021"
+            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-800 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+          >
+            <span>Open OF-021 Interactive Dossier</span>
+          </Link>
           <PrintButton label="Print Model 21 (STV) Vouchers" className="bg-blue-600 hover:bg-blue-700" />
         </div>
       </div>
