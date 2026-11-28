@@ -418,6 +418,14 @@ export default function FleetDispatchClientView({
         {/* Global Action Modals */}
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            href="/fleet/dispatch/reports/of-008"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-semibold shadow-2xs transition-colors"
+            title="Form OF/AGA/EAMD/008 • Vehicle Trip Ticket, Mission Dispatch & Logsheet Audit Dossier"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            OF-008 Dossier
+          </Link>
+          <Link
             href="/fleet/dispatch/reports/trip-ticket"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-semibold shadow-2xs transition-colors"
             title="Print Official Vehicle Trip Ticket & Gate Pass (OF/AGA/LOG/005)"

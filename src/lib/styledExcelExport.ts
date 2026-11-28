@@ -11688,6 +11688,302 @@ export function buildOF032FixedAssetExcelXml(data: OF032FixedAssetReportData): s
   return xml;
 }
 
+// ============================================================================
+// OF/AGA/EAMD/008 - VEHICLE TRIP TICKET, MISSION DISPATCH & LOGSHEET AUDIT DOSSIER
+// MODEL TT-01 • Issue 01 • 2026 • Ministry of Transport & Logistics
+// ============================================================================
+
+export interface OF008TripTicketData {
+  id: string;
+  tripTicketNo: string;
+  vehiclePlate: string;
+  vehicleModel: string;
+  driverName: string;
+  driverLicense: string;
+  projectName?: string | null;
+  destination: string;
+  purpose: string;
+  departureTime: string;
+  arrivalTime?: string | null;
+  mileageKm: number;
+  fuelConsumedLitres: number;
+  fuelEfficiencyKmPerL: number;
+  status: string;
+}
+
+export interface OF008TripTicketReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  generatedDate?: string;
+  filterVehicle?: string;
+  filterProject?: string;
+  totalTrips: number;
+  activeTripsCount: number;
+  completedTripsCount: number;
+  totalMileageKm: number;
+  totalFuelConsumedLitres: number;
+  avgFuelEfficiencyKmPerL: number;
+  trips: OF008TripTicketData[];
+}
+
+export function buildOF008TripTicketExcelXml(data: OF008TripTicketReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const trps = data.trips || [];
+
+  const totalTrips = data.totalTrips || trps.length;
+  const totalMileageKm = data.totalMileageKm || trps.reduce((acc, t) => acc + (t.mileageKm || 0), 0);
+  const totalFuelConsumedLitres = data.totalFuelConsumedLitres || trps.reduce((acc, t) => acc + (t.fuelConsumedLitres || 0), 0);
+  const completedTripsCount = data.completedTripsCount ?? trps.filter(t => t.status === "COMPLETED" || t.arrivalTime).length;
+  const activeTripsCount = data.activeTripsCount ?? trps.filter(t => t.status !== "COMPLETED" && !t.arrivalTime).length;
+  const avgEfficiency = totalFuelConsumedLitres > 0 ? (totalMileageKm / totalFuelConsumedLitres) : 0;
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Vehicle Dispatch &amp; Logsheets</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Tahoma, sans-serif; font-size: 9pt; color: #1e293b; }
+    table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+    th, td { border: 0.5pt solid #cbd5e1; padding: 4px 6px; vertical-align: middle; }
+    .header-title { font-size: 15pt; font-weight: bold; color: #0f172a; text-align: center; }
+    .header-sub { font-size: 10pt; color: #475569; text-align: center; font-weight: 600; }
+    .doc-meta { font-size: 8.5pt; color: #334155; }
+    .kpi-title { font-size: 8pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+    .kpi-value { font-size: 12pt; font-weight: bold; color: #0f172a; }
+    .col-header { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; font-size: 8.5pt; }
+    .sub-col-header { background-color: #334155; color: #ffffff; font-weight: 600; text-align: center; font-size: 8pt; }
+    .total-row { background-color: #e2e8f0; font-weight: bold; color: #0f172a; font-size: 9pt; }
+    .num { text-align: right; mso-number-format: "#,##0.00"; }
+    .num-int { text-align: right; mso-number-format: "#,##0"; }
+    .text-center { text-align: center; }
+    .status-badge { font-weight: bold; text-align: center; font-size: 8pt; }
+    .status-completed { background-color: #dcfce7; color: #166534; }
+    .status-active { background-color: #e0f2fe; color: #0369a1; }
+    .status-cancelled { background-color: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <table>
+    <colgroup>
+      <col style="width: 35px;" />
+      <col style="width: 100px;" />
+      <col style="width: 95px;" />
+      <col style="width: 120px;" />
+      <col style="width: 130px;" />
+      <col style="width: 95px;" />
+      <col style="width: 125px;" />
+      <col style="width: 130px;" />
+      <col style="width: 140px;" />
+      <col style="width: 105px;" />
+      <col style="width: 105px;" />
+      <col style="width: 85px;" />
+      <col style="width: 85px;" />
+      <col style="width: 85px;" />
+      <col style="width: 85px;" />
+      <col style="width: 85px;" />
+    </colgroup>
+
+    <!-- Header Block -->
+    <tr>
+      <td colspan="16" class="header-title" style="border: none; padding-top: 8px;">
+        ${escapeXml(companyEn)} &bull; ${escapeXml(companyAm)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" class="header-sub" style="border: none; padding-bottom: 2px;">
+        VEHICLE TRIP TICKET, MISSION DISPATCH &amp; LOGSHEET AUDIT DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" style="text-align: center; font-size: 8.5pt; color: #64748b; border: none; padding-bottom: 8px;">
+        የይዞታና የጉዞ ፍቃድ ማዘዣ፣ የመኪና ስምሪትና የነዳጅ ቁጥጥር ሰነድ &bull; MODEL TT-01 &bull; Ministry of Transport &amp; Logistics &bull; ERA Transport Specifications
+      </td>
+    </tr>
+
+    <!-- Document Control Metadata -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" class="doc-meta"><strong>Form Ref:</strong> OF/AGA/EAMD/008</td>
+      <td colspan="4" class="doc-meta"><strong>Standard Model:</strong> MODEL TT-01</td>
+      <td colspan="4" class="doc-meta"><strong>Issue Version:</strong> 01 &bull; 2026</td>
+      <td colspan="4" class="doc-meta" style="text-align: right;"><strong>Report Date:</strong> ${escapeXml(today)}</td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 10px;"></td></tr>
+
+    <!-- Executive KPI Summary Cards -->
+    <tr>
+      <td colspan="4" style="background-color: #f1f5f9; text-align: center; padding: 6px;">
+        <div class="kpi-title">Total Dispatches &amp; Missions</div>
+        <div class="kpi-value">${totalTrips} <span style="font-size: 8pt; font-weight: normal; color: #64748b;">Missions</span></div>
+        <div style="font-size: 7.5pt; color: #64748b;">Fleet Logsheet Records</div>
+      </td>
+      <td colspan="4" style="background-color: #eff6ff; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #1e40af;">Total Traversed Mileage</div>
+        <div class="kpi-value" style="color: #1d4ed8;">${totalMileageKm.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <span style="font-size: 8pt; font-weight: normal;">KM</span></div>
+        <div style="font-size: 7.5pt; color: #2563eb;">Total Mission Distance</div>
+      </td>
+      <td colspan="4" style="background-color: #fef2f2; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #991b1b;">Total Fuel Consumed</div>
+        <div class="kpi-value" style="color: #b91c1c;">${totalFuelConsumedLitres.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <span style="font-size: 8pt; font-weight: normal;">L</span></div>
+        <div style="font-size: 7.5pt; color: #dc2626;">Bowser &amp; Depot Issues</div>
+      </td>
+      <td colspan="4" style="background-color: #f0fdf4; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #166534;">Avg Fleet Fuel Economy</div>
+        <div class="kpi-value" style="color: #15803d;">${avgEfficiency > 0 ? avgEfficiency.toFixed(2) : "0.00"} <span style="font-size: 8pt; font-weight: normal;">KM/L</span></div>
+        <div style="font-size: 7.5pt; color: #16a34a;">${completedTripsCount} Completed &bull; ${activeTripsCount} Active On-Road</div>
+      </td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 12px;"></td></tr>
+
+    <!-- Table Header -->
+    <thead>
+      <tr>
+        <th class="col-header" style="width: 35px;">No.</th>
+        <th class="col-header" style="width: 100px;">Trip Ref</th>
+        <th class="col-header" style="width: 95px;">Plate No.</th>
+        <th class="col-header" style="width: 120px;">Make &amp; Model</th>
+        <th class="col-header" style="width: 130px;">Assigned Driver</th>
+        <th class="col-header" style="width: 95px;">License No.</th>
+        <th class="col-header" style="width: 125px;">Project Site</th>
+        <th class="col-header" style="width: 130px;">Destination</th>
+        <th class="col-header" style="width: 140px;">Mission Purpose</th>
+        <th class="col-header" style="width: 105px;">Departure</th>
+        <th class="col-header" style="width: 105px;">Arrival</th>
+        <th class="col-header" style="width: 85px;">Mileage (KM)</th>
+        <th class="col-header" style="width: 85px;">Fuel (L)</th>
+        <th class="col-header" style="width: 85px;">Economy</th>
+        <th class="col-header" style="width: 85px;">Status</th>
+        <th class="col-header" style="width: 85px;">Gate Pass</th>
+      </tr>
+      <tr>
+        <th class="sub-col-header">ተ.ቁ</th>
+        <th class="sub-col-header">የጉዞ ማዘዣ ቁጥር</th>
+        <th class="sub-col-header">የሰሌዳ ቁጥር</th>
+        <th class="sub-col-header">ተሽከርካሪ</th>
+        <th class="sub-col-header">አሽከርካሪ (ሹፌር)</th>
+        <th class="sub-col-header">የመንጃ ፈቃድ</th>
+        <th class="sub-col-header">የፕሮጀክት ጣቢያ</th>
+        <th class="sub-col-header">መዳረሻ</th>
+        <th class="sub-col-header">የጉዞው ዓላማ</th>
+        <th class="sub-col-header">የወጣበት ሰዓት</th>
+        <th class="sub-col-header">የደረሰበት ሰዓት</th>
+        <th class="sub-col-header">ርቀት (ኪ.ሜ)</th>
+        <th class="sub-col-header">ነዳጅ (ሊትር)</th>
+        <th class="sub-col-header">ኪ.ሜ / ሊትር</th>
+        <th class="sub-col-header">ሁኔታ</th>
+        <th class="sub-col-header">የኬላ ፍቃድ</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${trps.map((t, idx) => {
+        const rowBg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+        const km = Number(t.mileageKm) || 0;
+        const fuel = Number(t.fuelConsumedLitres) || 0;
+        const econ = fuel > 0 && km > 0 ? (km / fuel).toFixed(2) : "-";
+
+        let statusClass = "status-active";
+        if (t.status === "COMPLETED" || t.arrivalTime) statusClass = "status-completed";
+        else if (t.status === "CANCELLED") statusClass = "status-cancelled";
+
+        return `
+        <tr style="background-color: ${rowBg};">
+          <td class="text-center">${idx + 1}</td>
+          <td class="text-center" style="font-weight: bold; font-family: monospace;">${escapeXml(t.tripTicketNo)}</td>
+          <td class="text-center" style="font-weight: bold; font-family: monospace; color: #1e40af;">${escapeXml(t.vehiclePlate)}</td>
+          <td>${escapeXml(t.vehicleModel)}</td>
+          <td style="font-weight: 600;">${escapeXml(t.driverName)}</td>
+          <td class="text-center" style="font-family: monospace; font-size: 8pt;">${escapeXml(t.driverLicense)}</td>
+          <td>${escapeXml(t.projectName || "General Logistics")}</td>
+          <td>${escapeXml(t.destination)}</td>
+          <td style="font-size: 8pt;">${escapeXml(t.purpose)}</td>
+          <td class="text-center" style="font-size: 8pt;">${escapeXml(t.departureTime ? t.departureTime.slice(0, 16).replace("T", " ") : "")}</td>
+          <td class="text-center" style="font-size: 8pt;">${escapeXml(t.arrivalTime ? t.arrivalTime.slice(0, 16).replace("T", " ") : "On Road")}</td>
+          <td class="num">${km > 0 ? km.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "-"}</td>
+          <td class="num">${fuel > 0 ? fuel.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "-"}</td>
+          <td class="text-center" style="font-weight: 600;">${econ}</td>
+          <td class="status-badge ${statusClass}">${escapeXml(t.status)}</td>
+          <td class="text-center" style="font-size: 8pt; color: #15803d; font-weight: bold;">CLEARED</td>
+        </tr>`;
+      }).join("")}
+
+      <!-- Total Row -->
+      <tr class="total-row">
+        <td colspan="11" style="text-align: right; padding-right: 8px;">
+          GRAND TOTAL FLEET DISTANCE &amp; FUEL OUTFLOW (ጠቅላላ ርቀትና ነዳጅ):
+        </td>
+        <td class="num">${totalMileageKm.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KM</td>
+        <td class="num">${totalFuelConsumedLitres.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L</td>
+        <td class="text-center">${avgEfficiency > 0 ? avgEfficiency.toFixed(2) + " KM/L" : "-"}</td>
+        <td colspan="2" style="font-size: 8pt; color: #475569; text-align: center;">${trps.length} Missions Logged</td>
+      </tr>
+    </tbody>
+
+    <tr><td colspan="16" style="border: none; height: 16px;"></td></tr>
+
+    <!-- 4-Tier Statutory Fleet Dispatch & Security Authority Matrix -->
+    <tr>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. REQUESTED &amp; AUTHORIZED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Site Engineer / Section Head</div>
+        <div style="font-size: 8pt; color: #64748b;">የሳይት መሃንዲስ / ጠያቂ ክፍል ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. DISPATCHED &amp; LOGGED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Fleet Dispatcher / Transport Head</div>
+        <div style="font-size: 8pt; color: #64748b;">የትራንስፖርት ስምሪት አስተባባሪ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. SECURITY &amp; GATE CLEARED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Site Security Chief / Gate Officer</div>
+        <div style="font-size: 8pt; color: #64748b;">የበርና ኬላ ተረኛ ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. APPROVED &amp; EXPENSE MANDATED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Plant &amp; Logistics Director / CEO</div>
+        <div style="font-size: 8pt; color: #64748b;">የሎጂስቲክስ ዳይሬክተር / ዋና ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="16" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/EAMD/008 &bull; Standard Model: MODEL TT-01 &bull; Vehicle Trip Ticket &amp; Fleet Mission Dispatch Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
