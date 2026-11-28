@@ -25,6 +25,7 @@ import {
   Trash2,
   Edit,
   Briefcase,
+  BadgeCheck,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -280,6 +281,15 @@ export function SubcontractClientView({
           >
             <Briefcase className="w-3.5 h-3.5 text-blue-600" />
             OF-059 Subcontract VOs
+          </Link>
+
+          <Link
+            href="/contracts/subcontracts/reports/of-061"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-800 text-xs font-bold hover:bg-purple-100 transition-colors shadow-xs whitespace-nowrap"
+            title="Form OF/AGA/CON/061 - Subcontractor Final Account & Defect Liability Clearance Dossier"
+          >
+            <BadgeCheck className="w-3.5 h-3.5 text-purple-600" />
+            OF-061 Final Accounts
           </Link>
 
           <button

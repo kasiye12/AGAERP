@@ -8480,6 +8480,289 @@ export function buildOF059SubcontractVoExcelXml(data: OF059SubcontractVoReportDa
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/061: SUBCONTRACTOR FINAL ACCOUNT, DEFECT LIABILITY CLEARANCE & FINAL PAYMENT CERTIFICATE
+// Model FPC-01 • FIDIC Subcontract (2011) Cl. 14.11 & 14.13, Ethiopian FPPA & MoWUD Standard Conditions
+// ============================================================================
+
+export interface OF061SubcontractFpcItem {
+  fpcNumber: string;
+  projectCode: string;
+  projectName: string;
+  subcontractorName: string;
+  subcontractorTin?: string | null;
+  title: string;
+  originalContractSum: number;
+  approvedVariationsSum: number;
+  claimsDayworksSum: number;
+  finalContractValue: number;
+  previousIpcGrossPaid: number;
+  advanceRecovered: number;
+  retentionWithheldTotal: number;
+  retentionReleasedFinal: number;
+  contraChargesTotal: number;
+  liquidatedDamagesTotal: number;
+  vatAmountFinal: number;
+  whtAmountFinal: number;
+  netFinalPayable: number;
+  settlementDirection: string;
+  defectsRectified: boolean;
+  dischargeSigned: boolean;
+  dischargeDeedRef?: string | null;
+  status: string;
+  settlementDate: string;
+  preparedBy: string;
+  verifiedBy?: string | null;
+  certifiedBy?: string | null;
+  approvedBy?: string | null;
+  subcontractorRep?: string | null;
+}
+
+export interface OF061SubcontractFpcReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  projectName?: string;
+  projectCode?: string;
+  generatedDate?: string;
+  items: OF061SubcontractFpcItem[];
+}
+
+export function buildOF061SubcontractFpcExcelXml(data: OF061SubcontractFpcReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const items = data.items || [];
+
+  const totalCount = items.length;
+  const totalOriginalSum = items.reduce((acc, i) => acc + (i.originalContractSum || 0), 0);
+  const totalFinalContractValue = items.reduce((acc, i) => acc + (i.finalContractValue || 0), 0);
+  const totalRetentionReleased = items.reduce((acc, i) => acc + (i.retentionReleasedFinal || 0), 0);
+  const totalNetFinalPayable = items.reduce((acc, i) => acc + (i.netFinalPayable || 0), 0);
+
+  const rowsXml = items
+    .map((item, idx) => {
+      const netPct =
+        item.originalContractSum > 0
+          ? ((item.finalContractValue - item.originalContractSum) / item.originalContractSum) * 100
+          : 0;
+
+      return `
+        <tr>
+          <td style="text-align: center; vertical-align: middle;">${idx + 1}</td>
+          <td style="font-weight: bold; color: #1e3a8a; vertical-align: middle;">${escapeXml(item.fpcNumber)}</td>
+          <td style="vertical-align: middle;">${escapeXml(item.projectName)} (${escapeXml(item.projectCode)})</td>
+          <td style="vertical-align: middle; font-weight: 600;">${escapeXml(item.subcontractorName)}</td>
+          <td style="vertical-align: middle;">${escapeXml(item.title)}</td>
+          <td style="text-align: right; vertical-align: middle;">${item.originalContractSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; color: #047857;">${item.approvedVariationsSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #1e3a8a;">${item.finalContractValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: center; vertical-align: middle; font-size: 8.5pt;">${netPct >= 0 ? "+" : ""}${netPct.toFixed(2)}%</td>
+          <td style="text-align: right; vertical-align: middle;">${item.previousIpcGrossPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; color: #0284c7;">${item.retentionReleasedFinal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; color: #b91c1c;">${item.contraChargesTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #047857;">
+            ${item.netFinalPayable.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td style="text-align: center; vertical-align: middle; font-weight: bold;">${escapeXml(item.settlementDirection)}</td>
+          <td style="text-align: center; vertical-align: middle;">${item.defectsRectified ? "YES" : "PENDING"}</td>
+          <td style="text-align: center; vertical-align: middle;">${item.dischargeSigned ? "SIGNED" : "PENDING"}</td>
+          <td style="vertical-align: middle; font-size: 8.5pt;">${escapeXml(item.dischargeDeedRef || "-")}</td>
+          <td style="text-align: center; vertical-align: middle; font-weight: bold;">${escapeXml(item.status)}</td>
+          <td style="text-align: center; vertical-align: middle;">${escapeXml(item.settlementDate ? item.settlementDate.slice(0, 10) : "")}</td>
+          <td style="vertical-align: middle; font-size: 8pt;">${escapeXml(item.preparedBy)} / ${escapeXml(item.approvedBy || "Pending")}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-061 Subcontract Final Account</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:Orientation>Landscape</x:Orientation>
+                </x:Print>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9pt; color: #0f172a; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 0.5pt solid #cbd5e1; padding: 6px 8px; }
+        .hdr { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+        .subhdr { background-color: #1e293b; color: #f8fafc; font-weight: bold; }
+        .kpi-title { font-size: 8pt; color: #64748b; text-transform: uppercase; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; }
+        .tot { background-color: #f1f5f9; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+    <!-- HEADER -->
+    <table style="width: 100%; border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="10" style="border: none;">
+          <div style="font-size: 14pt; font-weight: bold; color: #0f172a;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 11pt; color: #475569;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 12pt; font-weight: bold; color: #0284c7; margin-top: 4px;">
+            FORM OF/AGA/CON/061: SUBCONTRACTOR FINAL ACCOUNT &amp; DEFECT LIABILITY CLEARANCE CERTIFICATE
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b;">
+            Under FIDIC Subcontract (2011) Clause 14.11 &amp; 14.13, Ethiopian FPPA &amp; MoWUD Standard Conditions &bull; Model FPC-01
+          </div>
+        </td>
+        <td colspan="10" style="border: none; text-align: right; vertical-align: top;">
+          <div style="font-size: 9pt; font-weight: bold;">Document Ref: OF/TNT/CON/061</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Issue No: 02 &bull; 2026</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Generated: ${escapeXml(today)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Scope: ${escapeXml(data.projectName || "All Corporate Project Sites")}</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- EXECUTIVE KPI RECAPITULATION -->
+    <table style="width: 100%; margin-bottom: 16px;">
+      <tr style="background-color: #f8fafc;">
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #0284c7;">
+          <div class="kpi-title">Final Accounts Settled</div>
+          <div class="kpi-value">${totalCount} <span style="font-size: 9pt; font-weight: normal; color: #64748b;">Packages</span></div>
+          <div style="font-size: 7.5pt; color: #64748b;">Form OF-061 Executed</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #1e3a8a;">
+          <div class="kpi-title">Total Final Contract Sum</div>
+          <div class="kpi-value" style="color: #1e3a8a;">ETB ${totalFinalContractValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Original: ETB ${totalOriginalSum.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #047857;">
+          <div class="kpi-title">Final Retention Released</div>
+          <div class="kpi-value" style="color: #047857;">ETB ${totalRetentionReleased.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">DLP Expired Reserve Payout</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #d97706;">
+          <div class="kpi-title">Net Final Certificate Due</div>
+          <div class="kpi-value" style="color: #047857;">ETB ${totalNetFinalPayable.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Post Contra-Charges &amp; Taxes</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- REGISTER TABLE -->
+    <table>
+      <thead>
+        <tr class="hdr">
+          <th style="width: 30px;">#</th>
+          <th style="width: 110px;">FPC Reference</th>
+          <th style="width: 180px;">Project Site</th>
+          <th style="width: 180px;">Subcontractor Partner</th>
+          <th style="width: 240px;">Final Account Package Title</th>
+          <th style="width: 110px;">Original Sum (ETB)</th>
+          <th style="width: 110px;">Variations (ETB)</th>
+          <th style="width: 120px;">Final Value (ETB)</th>
+          <th style="width: 60px;">Adj %</th>
+          <th style="width: 110px;">Prior IPCs Paid (ETB)</th>
+          <th style="width: 110px;">Retention Released (ETB)</th>
+          <th style="width: 110px;">Contra-Charges (ETB)</th>
+          <th style="width: 120px;">Net Final Due (ETB)</th>
+          <th style="width: 110px;">Settlement Direction</th>
+          <th style="width: 60px;">DLP Clr.</th>
+          <th style="width: 60px;">Discharge</th>
+          <th style="width: 110px;">Deed Ref</th>
+          <th style="width: 90px;">Status</th>
+          <th style="width: 80px;">Settlement Date</th>
+          <th style="width: 180px;">Signatories</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsXml}
+      </tbody>
+      <tfoot>
+        <tr class="tot">
+          <td colspan="5" style="text-align: right; font-weight: bold;">TOTAL PORTFOLIO SETTLEMENT:</td>
+          <td style="text-align: right; font-weight: bold;">${totalOriginalSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold;">-</td>
+          <td style="text-align: right; font-weight: bold; color: #1e3a8a;">${totalFinalContractValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: center;">-</td>
+          <td style="text-align: right; font-weight: bold;">-</td>
+          <td style="text-align: right; font-weight: bold; color: #0284c7;">${totalRetentionReleased.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold;">-</td>
+          <td style="text-align: right; font-weight: bold; color: #047857;">ETB ${totalNetFinalPayable.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td colspan="7" style="background-color: #f1f5f9;"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- 5-TIER STATUTORY GOVERNANCE & JOINT DISCHARGE ENDORSEMENT -->
+    <table style="width: 100%; margin-top: 24px; border: 1pt solid #cbd5e1;">
+      <tr style="background-color: #f8fafc;">
+        <th colspan="5" style="text-align: left; padding: 8px 10px; font-size: 9pt; color: #0f172a; border-bottom: 1pt solid #cbd5e1;">
+          5-TIER STATUTORY APPROVAL &amp; FIDIC CL. 14.12 WRITTEN DISCHARGE MATRIX
+        </th>
+      </tr>
+      <tr>
+        <td style="width: 20%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">1. Prepared (Senior QS):</span><br/>
+          <div style="font-size: 9pt; font-weight: bold; margin-top: 4px;">Ato Alemayehu T.</div>
+          <div style="font-size: 8pt; color: #475569;">Senior Site Quantity Surveyor</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 20%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">2. Verified (Resident PM):</span><br/>
+          <div style="font-size: 9pt; font-weight: bold; margin-top: 4px;">Eng. Dawit G.</div>
+          <div style="font-size: 8pt; color: #475569;">Resident Project Manager</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 20%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">3. Certified (Commercial Dir.):</span><br/>
+          <div style="font-size: 9pt; font-weight: bold; margin-top: 4px;">Ato Kassahun M.</div>
+          <div style="font-size: 8pt; color: #475569;">Commercial &amp; Contracts Director</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 20%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">4. Approved (General Mgr.):</span><br/>
+          <div style="font-size: 9pt; font-weight: bold; margin-top: 4px;">Ato Tamirat N.</div>
+          <div style="font-size: 8pt; color: #475569;">General Manager</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 20%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">5. Subcontractor Cl. 14.12 Rep:</span><br/>
+          <div style="font-size: 9pt; font-weight: bold; margin-top: 4px;">Managing Director / Partner</div>
+          <div style="font-size: 8pt; color: #475569;">Authorized Written Discharge</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature &amp; Stamp: __________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="5" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/061 &bull; Model FPC-01 &bull; Subcontractor Final Account &amp; Defect Liability Clearance Certificate &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
