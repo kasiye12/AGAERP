@@ -29,6 +29,7 @@ import {
   RefreshCw,
   Eye,
   Edit3,
+  FileSpreadsheet,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -258,6 +259,15 @@ export function ReconciliationClientView({
             <Scale className="w-4 h-4" />
             <span>+ New Statement (BR-01)</span>
           </button>
+
+          <Link
+            href="/finance/reconciliation/reports/of-015"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs"
+            title="Official Form OF/AGA/FIN/015 - Bank Reconciliation Dossier"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>OF-015 Audit Dossier</span>
+          </Link>
         </div>
       </div>
 

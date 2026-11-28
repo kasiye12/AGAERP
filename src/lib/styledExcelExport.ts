@@ -9121,6 +9121,331 @@ export function buildOF012ClientBillingExcelXml(data: OF012ClientBillingReportDa
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/FIN/015: BANK RECONCILIATION, TREASURY CASH BOOK & LIQUIDITY AUDIT
+// Model BR-01 • NBE Directives, Ministry of Finance Treasury Standards & IFRS IAS 7
+// ============================================================================
+
+export interface OF015ReconciliationItemData {
+  itemType: string;
+  itemDate: string;
+  itemDateEth?: string | null;
+  reference: string;
+  payeeOrPayer: string;
+  amount: number;
+  status: string;
+  notes?: string | null;
+}
+
+export interface OF015BankReconciliationData {
+  reconciliationNo: string;
+  bankName: string;
+  accountNumber: string;
+  branchName?: string | null;
+  glAccountCode: string;
+  currency: string;
+  periodNameEth: string;
+  fiscalYear: string;
+  statementEndingBalance: number;
+  depositsInTransit: number;
+  outstandingChecks: number;
+  bankDirectCredits: number;
+  bankDirectDebits: number;
+  bookEndingBalance: number;
+  adjustedBankBalance: number;
+  adjustedBookBalance: number;
+  discrepancy: number;
+  status: string;
+  notes?: string | null;
+  preparedBy: string;
+  verifiedBy?: string | null;
+  approvedBy?: string | null;
+  items: OF015ReconciliationItemData[];
+}
+
+export interface OF015BankReconciliationReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  generatedDate?: string;
+  reconciliations: OF015BankReconciliationData[];
+}
+
+export function buildOF015BankReconciliationExcelXml(data: OF015BankReconciliationReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const recs = data.reconciliations || [];
+
+  const totalStatementBalance = recs.reduce((acc, r) => acc + (r.statementEndingBalance || 0), 0);
+  const totalBookBalance = recs.reduce((acc, r) => acc + (r.bookEndingBalance || 0), 0);
+  const totalDepositsTransit = recs.reduce((acc, r) => acc + (r.depositsInTransit || 0), 0);
+  const totalOutstandingChecks = recs.reduce((acc, r) => acc + (r.outstandingChecks || 0), 0);
+
+  const recRowsXml = recs
+    .map((r, idx) => `
+      <tr>
+        <td style="text-align: center; vertical-align: middle;">${idx + 1}</td>
+        <td style="font-weight: bold; color: #1e3a8a; vertical-align: middle;">${escapeXml(r.reconciliationNo)}</td>
+        <td style="vertical-align: middle; font-weight: 600;">${escapeXml(r.bankName)}</td>
+        <td style="vertical-align: middle; font-family: monospace;">${escapeXml(r.accountNumber)}</td>
+        <td style="text-align: center; vertical-align: middle;">${escapeXml(r.currency)}</td>
+        <td style="text-align: center; vertical-align: middle;">${escapeXml(r.periodNameEth)}</td>
+        <td style="text-align: right; vertical-align: middle; font-weight: bold;">${r.statementEndingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; color: #047857;">${r.depositsInTransit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; color: #b91c1c;">${r.outstandingChecks.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #1e3a8a;">${r.adjustedBankBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; font-weight: bold;">${r.bookEndingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; color: #047857;">${r.bankDirectCredits.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; color: #b91c1c;">${r.bankDirectDebits.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #1e3a8a;">${r.adjustedBookBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; font-weight: bold; color: ${Math.abs(r.discrepancy) < 0.01 ? "#047857" : "#b91c1c"};">${r.discrepancy.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: center; vertical-align: middle; font-weight: bold;">${escapeXml(r.status)}</td>
+        <td style="vertical-align: middle; font-size: 8pt;">${escapeXml(r.preparedBy)} / ${escapeXml(r.approvedBy || "Pending")}</td>
+      </tr>
+    `)
+    .join("");
+
+  const allItems: (OF015ReconciliationItemData & { recNo: string; bankName: string })[] = [];
+  recs.forEach((r) => {
+    r.items?.forEach((item) => {
+      allItems.push({
+        ...item,
+        recNo: r.reconciliationNo,
+        bankName: r.bankName,
+      });
+    });
+  });
+
+  const itemRowsXml = allItems
+    .map((item, idx) => `
+      <tr>
+        <td style="text-align: center; vertical-align: middle;">${idx + 1}</td>
+        <td style="font-weight: bold; color: #1e3a8a; vertical-align: middle;">${escapeXml(item.recNo)}</td>
+        <td style="vertical-align: middle;">${escapeXml(item.bankName)}</td>
+        <td style="text-align: center; vertical-align: middle; font-weight: bold;">${escapeXml(item.itemType)}</td>
+        <td style="text-align: center; vertical-align: middle;">${escapeXml(item.itemDate ? item.itemDate.slice(0, 10) : "")}</td>
+        <td style="vertical-align: middle; font-family: monospace;">${escapeXml(item.reference)}</td>
+        <td style="vertical-align: middle; font-weight: 600;">${escapeXml(item.payeeOrPayer)}</td>
+        <td style="text-align: right; vertical-align: middle; font-weight: bold; color: ${item.itemType.includes("DEPOSIT") || item.itemType.includes("CREDIT") ? "#047857" : "#b91c1c"};">
+          ${item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td style="text-align: center; vertical-align: middle; font-weight: bold;">${escapeXml(item.status)}</td>
+        <td style="vertical-align: middle; font-size: 8.5pt;">${escapeXml(item.notes || "-")}</td>
+      </tr>
+    `)
+    .join("");
+
+  const xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-015 Bank Reconciliation</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:Orientation>Landscape</x:Orientation>
+                </x:Print>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9pt; color: #0f172a; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 0.5pt solid #cbd5e1; padding: 6px 8px; }
+        .hdr { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+        .subhdr { background-color: #1e293b; color: #f8fafc; font-weight: bold; }
+        .kpi-title { font-size: 8pt; color: #64748b; text-transform: uppercase; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; }
+        .tot { background-color: #f1f5f9; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+    <!-- HEADER -->
+    <table style="width: 100%; border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="9" style="border: none;">
+          <div style="font-size: 14pt; font-weight: bold; color: #0f172a;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 11pt; color: #475569;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 12pt; font-weight: bold; color: #0284c7; margin-top: 4px;">
+            FORM OF/AGA/FIN/015: BANK RECONCILIATION &amp; TREASURY AUDIT DOSSIER
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b;">
+            Under National Bank of Ethiopia Directives, Ministry of Finance Standards &amp; IFRS IAS 7 &bull; Model BR-01
+          </div>
+        </td>
+        <td colspan="8" style="border: none; text-align: right; vertical-align: top;">
+          <div style="font-size: 9pt; font-weight: bold;">Document Ref: OF/AGA/FIN/015</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Issue No: 01 &bull; 2026</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Generated: ${escapeXml(today)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Scope: Corporate Multi-Account Treasury</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- EXECUTIVE KPI RECAPITULATION -->
+    <table style="width: 100%; margin-bottom: 16px;">
+      <tr style="background-color: #f8fafc;">
+        <td colspan="4" style="padding: 10px; border-left: 3pt solid #0284c7;">
+          <div class="kpi-title">Bank Statement Balance</div>
+          <div class="kpi-value">ETB ${totalStatementBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Confirmed Bank Total</div>
+        </td>
+        <td colspan="4" style="padding: 10px; border-left: 3pt solid #047857;">
+          <div class="kpi-title">Deposits in Transit</div>
+          <div class="kpi-value" style="color: #047857;">ETB ${totalDepositsTransit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Uncredited Bank Transfers</div>
+        </td>
+        <td colspan="4" style="padding: 10px; border-left: 3pt solid #b91c1c;">
+          <div class="kpi-title">Outstanding Checks / CPOs</div>
+          <div class="kpi-value" style="color: #b91c1c;">ETB ${totalOutstandingChecks.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Unpresented Commitments</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #1e3a8a;">
+          <div class="kpi-title">General Ledger Cash Book</div>
+          <div class="kpi-value" style="color: #1e3a8a;">ETB ${totalBookBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Books Ending Balance</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- RECONCILIATIONS MASTER REGISTER -->
+    <div style="font-size: 11pt; font-weight: bold; margin-bottom: 6px; color: #0f172a;">
+      1. Bank Account Reconciliation Statements (Model BR-01)
+    </div>
+    <table>
+      <thead>
+        <tr class="hdr">
+          <th style="width: 30px;">#</th>
+          <th style="width: 120px;">Recon No</th>
+          <th style="width: 180px;">Bank Name</th>
+          <th style="width: 130px;">Account Number</th>
+          <th style="width: 40px;">Curr</th>
+          <th style="width: 130px;">Period</th>
+          <th style="width: 110px;">Stmt Balance</th>
+          <th style="width: 100px;">+ Deposits Transit</th>
+          <th style="width: 100px;">- Outst. Checks</th>
+          <th style="width: 110px;">Adj Bank Balance</th>
+          <th style="width: 110px;">GL Book Balance</th>
+          <th style="width: 90px;">+ Direct Cred</th>
+          <th style="width: 90px;">- Direct Deb</th>
+          <th style="width: 110px;">Adj Book Balance</th>
+          <th style="width: 90px;">Variance</th>
+          <th style="width: 80px;">Status</th>
+          <th style="width: 160px;">Signatories</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${recRowsXml}
+      </tbody>
+      <tfoot>
+        <tr class="tot">
+          <td colspan="6" style="text-align: right; font-weight: bold;">TOTALS:</td>
+          <td style="text-align: right; font-weight: bold;">${totalStatementBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold; color: #047857;">${totalDepositsTransit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold; color: #b91c1c;">${totalOutstandingChecks.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td colspan="1" style="background-color: #f1f5f9;"></td>
+          <td style="text-align: right; font-weight: bold; color: #1e3a8a;">${totalBookBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td colspan="6" style="background-color: #f1f5f9;"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- UNCLEARED ITEMS RECONCILIATION BREAKDOWN -->
+    <div style="font-size: 11pt; font-weight: bold; margin-bottom: 6px; margin-top: 18px; color: #0f172a;">
+      2. Reconciling Items Breakdown (Uncleared Checks, In-Transit Deposits &amp; Direct Bank Entries)
+    </div>
+    <table>
+      <thead>
+        <tr class="subhdr">
+          <th style="width: 30px;">#</th>
+          <th style="width: 120px;">Recon Ref</th>
+          <th style="width: 180px;">Bank</th>
+          <th style="width: 130px;">Item Classification</th>
+          <th style="width: 80px;">Date</th>
+          <th style="width: 110px;">Reference (Check/Wire)</th>
+          <th style="width: 220px;">Payee / Beneficiary / Payer</th>
+          <th style="width: 110px;">Amount (ETB)</th>
+          <th style="width: 90px;">Status</th>
+          <th style="width: 200px;">Audit Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${itemRowsXml}
+      </tbody>
+      <tfoot>
+        <tr class="tot">
+          <td colspan="7" style="text-align: right; font-weight: bold;">TOTAL RECONCILING ITEMS VALUE:</td>
+          <td style="text-align: right; font-weight: bold; color: #1e3a8a;">
+            ${allItems.reduce((s, i) => s + i.amount, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td colspan="2" style="background-color: #f1f5f9;"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- 4-TIER STATUTORY GOVERNANCE & APPROVAL ENDORSEMENT -->
+    <table style="width: 100%; margin-top: 24px; border: 1pt solid #cbd5e1;">
+      <tr style="background-color: #f8fafc;">
+        <th colspan="4" style="text-align: left; padding: 8px 10px; font-size: 9pt; color: #0f172a; border-bottom: 1pt solid #cbd5e1;">
+          4-TIER STATUTORY TREASURY AUDIT &amp; BANK RECONCILIATION ENDORSEMENT
+        </th>
+      </tr>
+      <tr>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">1. Prepared (Treasury Accountant):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Senait Kassa</div>
+          <div style="font-size: 8pt; color: #475569;">Senior Treasury Accountant</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">2. Verified (Internal Auditor):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Yohannes Haile</div>
+          <div style="font-size: 8pt; color: #475569;">Internal Audit Inspector</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">3. Certified (Finance Director):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">W/ro Rahel Getachew</div>
+          <div style="font-size: 8pt; color: #475569;">Finance &amp; Commercial Director</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">4. Approved (Managing Director):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Ato Tamirat Negash</div>
+          <div style="font-size: 8pt; color: #475569;">Managing Director</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/FIN/015 &bull; Model BR-01 &bull; Bank Reconciliation &amp; Treasury Audit Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
