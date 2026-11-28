@@ -35,6 +35,7 @@ import {
   Eye,
   Edit3,
   Trash2,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   NewPOModal,
@@ -394,6 +395,14 @@ export function PurchaseOrdersClientView({
             <Printer className="w-3.5 h-3.5 text-gray-500" />
             Print Ledger
           </button>
+          <Link
+            href="/procurement/orders/reports/of-015"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-lg shadow-xs transition-colors"
+            title="Form OF/AGA/PRO/015 • Official Purchase Order, Supplier Commitment & Contract Dossier (MODEL PO-01)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            OF-015 Dossier
+          </Link>
           <Link
             href="/procurement/orders/reports/purchase-order"
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors"

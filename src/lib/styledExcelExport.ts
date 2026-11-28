@@ -11984,6 +11984,289 @@ export function buildOF008TripTicketExcelXml(data: OF008TripTicketReportData): s
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/PRO/015 • PURCHASE ORDER, SUPPLIER COMMITMENT & CONTRACT DOSSIER (MODEL PO-01)
+// ============================================================================
+
+export interface OF015POLineData {
+  itemNumber: number;
+  materialCode: string;
+  materialName: string;
+  category: string;
+  uom: string;
+  quantity: number;
+  receivedQuantity: number;
+  remainingQuantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  fulfillmentStatus: string;
+}
+
+export interface OF015POData {
+  poNumber: string;
+  orderDate: string;
+  status: string;
+  supplierCode: string;
+  supplierName: string;
+  tinNumber: string;
+  supplierAddress: string;
+  supplierPhone: string;
+  supplierCategory: string;
+  prequalificationTier: string;
+  projectCode: string;
+  projectName: string;
+  projectLocation: string;
+  prNumber: string;
+  quotationNo: string;
+  deliveryTerms: string;
+  deliveryDueDate: string;
+  subtotal: number;
+  taxRate: number;
+  taxAmount: number;
+  whtRate: number;
+  whtAmount: number;
+  totalAmount: number;
+  netPayable: number;
+  lineCount: number;
+  totalOrderedQty: number;
+  totalReceivedQty: number;
+  fulfillmentPercent: number;
+  grnCount: number;
+  paymentVoucherCount: number;
+  lines?: OF015POLineData[];
+}
+
+export interface OF015POReportData {
+  companyName: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  dateRange: string;
+  filterProject: string;
+  filterSupplier: string;
+  filterStatus: string;
+  totalOrders: number;
+  totalApprovedOrders: number;
+  totalGrossSpend: number;
+  totalVatAmount: number;
+  totalWhtAmount: number;
+  totalNetPayable: number;
+  overallFulfillmentPercent: number;
+  records: OF015POData[];
+}
+
+export function buildOF015POExcelXml(data: OF015POReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records.map((r, idx) => {
+    const isEven = idx % 2 === 0;
+    const bg = isEven ? "#ffffff" : "#f8fafc";
+    const statusColor =
+      r.status === "APPROVED"
+        ? "#166534"
+        : r.status === "RECEIVED"
+        ? "#0f766e"
+        : r.status === "PARTIALLY_RECEIVED"
+        ? "#b45309"
+        : r.status === "DRAFT" || r.status === "RFQ"
+        ? "#1e40af"
+        : "#475569";
+
+    return `
+    <tr style="background-color: ${bg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; font-family: monospace; color: #1e3a8a; padding: 5px;">${escapeXml(r.poNumber)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${escapeXml(r.orderDate)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: 600; color: #0f172a; padding: 5px;">${escapeXml(r.supplierName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; text-align: center; color: #475569; padding: 5px;">${escapeXml(r.tinNumber || "N/A")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; padding: 5px;">${escapeXml(r.projectName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; text-align: center; padding: 5px;">${escapeXml(r.prNumber || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #334155; padding: 5px;">${escapeXml(r.deliveryTerms || "FOR Project Site")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #64748b; padding: 5px;">${escapeXml(r.deliveryDueDate || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 5px;">${r.subtotal.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #1e40af; mso-number-format: '#,##0.00'; padding: 5px;">${r.taxAmount.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #b45309; mso-number-format: '#,##0.00'; padding: 5px;">${r.whtAmount.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #0f172a; mso-number-format: '#,##0.00'; padding: 5px;">${r.totalAmount.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #166534; mso-number-format: '#,##0.00'; padding: 5px;">${r.netPayable.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; color: ${r.fulfillmentPercent >= 100 ? "#166534" : r.fulfillmentPercent > 0 ? "#b45309" : "#64748b"}; padding: 5px;">${r.fulfillmentPercent.toFixed(1)}%</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; color: ${statusColor}; padding: 5px;">${escapeXml(r.status)}</td>
+    </tr>`;
+  }).join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>PO-01 Purchase Orders</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+              <x:ValidPrinterInfo/>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #0f172a; }
+    table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+    th { font-family: Calibri, 'Segoe UI', Arial, sans-serif; }
+    td { font-family: Calibri, 'Segoe UI', Arial, sans-serif; }
+    .hdr-main { background-color: #0f172a; color: #ffffff; font-size: 13pt; font-weight: bold; text-align: center; }
+    .hdr-sub { background-color: #1e293b; color: #94a3b8; font-size: 8.5pt; text-align: center; }
+    .hdr-col { background-color: #f1f5f9; color: #1e293b; font-size: 8pt; font-weight: bold; border: 0.5pt solid #94a3b8; }
+    .kpi-title { font-size: 7pt; font-weight: bold; color: #475569; text-transform: uppercase; }
+    .kpi-val { font-size: 12pt; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Enterprise Title Banner -->
+    <tr>
+      <td colspan="16" class="hdr-main" style="padding: 10px;">
+        ${escapeXml(data.companyName || "TNT CONSTRUCTION & TRADING")}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" class="hdr-sub" style="padding: 4px;">
+        SUPPLY CHAIN &amp; PROCUREMENT DEPARTMENT &bull; PURCHASE ORDER, SUPPLIER COMMITMENT &amp; LEGAL CONTRACT DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" style="background-color: #f8fafc; text-align: center; font-size: 8pt; color: #64748b; border-bottom: 1pt solid #cbd5e1; padding: 4px;">
+        Form Ref: <b>${escapeXml(data.formRef || "OF/AGA/PRO/015")}</b> &bull; Standard Model: <b>${escapeXml(data.modelCode || "MODEL PO-01")}</b> &bull; Statutory Authority: FDRE PPA 2011 / MoF Directive &bull; Date: ${escapeXml(dateStr)}
+      </td>
+    </tr>
+
+    <!-- Filter Meta Block -->
+    <tr>
+      <td colspan="4" style="font-size: 8pt; color: #475569; padding: 4px;"><b>Project Filter:</b> ${escapeXml(data.filterProject || "All Projects")}</td>
+      <td colspan="4" style="font-size: 8pt; color: #475569; padding: 4px;"><b>Supplier Filter:</b> ${escapeXml(data.filterSupplier || "All Suppliers")}</td>
+      <td colspan="4" style="font-size: 8pt; color: #475569; padding: 4px;"><b>Status Filter:</b> ${escapeXml(data.filterStatus || "All Statuses")}</td>
+      <td colspan="4" style="font-size: 8pt; color: #475569; text-align: right; padding: 4px;"><b>Export Date:</b> ${escapeXml(dateStr)}</td>
+    </tr>
+
+    <!-- KPI Summary Row -->
+    <tr>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; background-color: #eff6ff; padding: 6px; text-align: center;">
+        <div class="kpi-title" style="color: #1e40af;">Total Committed LPOs</div>
+        <div class="kpi-val" style="color: #1e3a8a;">${data.totalOrders} <span style="font-size: 8pt; color: #64748b;">(${data.totalApprovedOrders} Approved)</span></div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; background-color: #f8fafc; padding: 6px; text-align: center;">
+        <div class="kpi-title" style="color: #334155;">Gross Contract Value (ETB)</div>
+        <div class="kpi-val" style="color: #0f172a; mso-number-format: '#,##0.00';">${data.totalGrossSpend.toFixed(2)}</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; background-color: #fffbeb; padding: 6px; text-align: center;">
+        <div class="kpi-title" style="color: #b45309;">VAT &amp; WHT Statutory Taxes (ETB)</div>
+        <div class="kpi-val" style="color: #b45309; mso-number-format: '#,##0.00';">${(data.totalVatAmount + data.totalWhtAmount).toFixed(2)}</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; background-color: #f0fdf4; padding: 6px; text-align: center;">
+        <div class="kpi-title" style="color: #166534;">Net Supplier Payable (ETB)</div>
+        <div class="kpi-val" style="color: #166534; mso-number-format: '#,##0.00';">${data.totalNetPayable.toFixed(2)}</div>
+      </td>
+    </tr>
+
+    <!-- Column Headers -->
+    <tr style="height: 28px;">
+      <th style="width: 32px;" class="hdr-col">No.</th>
+      <th style="width: 100px;" class="hdr-col">PO Number</th>
+      <th style="width: 75px;" class="hdr-col">Date</th>
+      <th style="width: 160px;" class="hdr-col">Supplier Name</th>
+      <th style="width: 80px;" class="hdr-col">TIN No.</th>
+      <th style="width: 140px;" class="hdr-col">Project Site</th>
+      <th style="width: 85px;" class="hdr-col">PR Ref</th>
+      <th style="width: 110px;" class="hdr-col">Delivery Terms</th>
+      <th style="width: 75px;" class="hdr-col">Due Date</th>
+      <th style="width: 95px;" class="hdr-col">Subtotal (ETB)</th>
+      <th style="width: 85px;" class="hdr-col">15% VAT (ETB)</th>
+      <th style="width: 85px;" class="hdr-col">2% WHT (ETB)</th>
+      <th style="width: 105px;" class="hdr-col">Total Amount (ETB)</th>
+      <th style="width: 105px;" class="hdr-col">Net Payable (ETB)</th>
+      <th style="width: 70px;" class="hdr-col">Fulfill %</th>
+      <th style="width: 85px;" class="hdr-col">Status</th>
+    </tr>
+
+    <!-- Data Rows -->
+    ${rows}
+
+    <!-- Total Summary Row -->
+    <tr style="background-color: #e2e8f0; font-weight: bold; font-size: 8.5pt;">
+      <td colspan="9" style="border: 0.5pt solid #94a3b8; text-align: right; padding: 6px;">PORTFOLIO TOTAL PROCUREMENT SUMMARY:</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; mso-number-format: '#,##0.00'; padding: 6px;">${data.records.reduce((s, r) => s + r.subtotal, 0).toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #1e40af; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalVatAmount.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #b45309; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalWhtAmount.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #0f172a; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalGrossSpend.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #166534; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalNetPayable.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: center; color: #0f172a; padding: 6px;">${data.overallFulfillmentPercent.toFixed(1)}%</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: center; padding: 6px;">${data.totalOrders} Orders</td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="16" style="height: 14px; border: none;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance & Approval Matrix -->
+    <tr>
+      <td colspan="16" style="background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; padding: 4px;">
+        FDRE PPA 2011 &bull; 5-TIER STATUTORY PROCUREMENT APPROVAL &amp; CONTRACT MANDATE MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Procurement Officer / Buyer</div>
+        <div style="font-size: 8pt; color: #64748b;">የግዢ መኮንን / ባለሙያ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. CHECKED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Procurement / SCM Manager</div>
+        <div style="font-size: 8pt; color: #64748b;">የግዢና አቅርቦት መምሪያ ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. VERIFIED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Project QS / Cost Controller</div>
+        <div style="font-size: 8pt; color: #64748b;">የዋጋ ቁጥጥርና ኳንቲቲ ሰርቬየር</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. BUDGET &amp; FUNDS APPROVED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Finance Director / CFO</div>
+        <div style="font-size: 8pt; color: #64748b;">የፋይናንስ ዳይሬክተር / ሲኤፍኦ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. AUTHORIZED &amp; EXECUTED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">General Manager / CEO</div>
+        <div style="font-size: 8pt; color: #64748b;">ዋና ሥራ አስኪያጅ / ሲኢኦ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="16" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/PRO/015 &bull; Standard Model: MODEL PO-01 &bull; Purchase Order, Supplier Commitment &amp; Contract Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
