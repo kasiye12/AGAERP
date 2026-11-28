@@ -9806,6 +9806,325 @@ export function buildOF035MeasurementSheetExcelXml(data: OF035MeasurementReportD
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/073: DISPUTE ADJUDICATION BOARD (DAB / DAAB) & ARBITRATION DOSSIER
+// MODEL DAB-01 (FIDIC Clause 20 / 2017 Cl. 21 & Ethiopian Proclamation 1237/2021)
+// ============================================================================
+
+export interface OF073DisputeData {
+  id: string;
+  disputeNo: string;
+  formCode: string;
+  docRef: string;
+  issueNo: string;
+  title: string;
+  disputeType: string;
+  referralParty: string;
+  referralDate: string;
+  referralDateEth?: string | null;
+  statutoryDeadline84: string;
+  dabBoardType: string;
+  chairmanName: string;
+  contractorMember?: string | null;
+  employerMember?: string | null;
+  adjudicatorFeePerDay?: number | null;
+  claimedAmount: number;
+  claimedEotDays: number;
+  engineerDeterminationAmount: number;
+  engineerDeterminationEot: number;
+  hearingDate?: string | null;
+  hearingLocation?: string | null;
+  dabDecisionDate?: string | null;
+  awardedAmount: number;
+  awardedEotDays: number;
+  dabDecisionSummary?: string | null;
+  interestRate?: number | null;
+  nodSubmitted: boolean;
+  nodDate?: string | null;
+  nodParty?: string | null;
+  nodRef?: string | null;
+  statutoryNodDeadline28?: string | null;
+  amicableSettlementExpiry?: string | null;
+  arbitrationForum?: string | null;
+  arbitrationRef?: string | null;
+  arbitrationTribunal?: string | null;
+  arbitrationAwardAmount?: number | null;
+  arbitrationAwardEotDays?: number | null;
+  status: string;
+  contractorRepresentative: string;
+  supervisingConsultant: string;
+  employerRepresentative: string;
+  adjudicatorSignatory: string;
+  contractNo?: string | null;
+  contractTitle?: string | null;
+  clientName?: string | null;
+  projectCode?: string | null;
+  projectName?: string | null;
+}
+
+export interface OF073DisputeReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  generatedDate?: string;
+  disputes: OF073DisputeData[];
+}
+
+export function buildOF073DisputeExcelXml(data: OF073DisputeReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const disputes = data.disputes || [];
+
+  const totalDisputes = disputes.length;
+  const totalClaimed = disputes.reduce((acc, d) => acc + (d.claimedAmount || 0), 0);
+  const totalClaimedEot = disputes.reduce((acc, d) => acc + (d.claimedEotDays || 0), 0);
+  const totalAwarded = disputes.reduce((acc, d) => acc + (d.awardedAmount || 0), 0);
+  const totalAwardedEot = disputes.reduce((acc, d) => acc + (d.awardedEotDays || 0), 0);
+
+  const settledOrBinding = disputes.filter(
+    (d) =>
+      d.status === "DECISION_ISSUED_BINDING" ||
+      d.status === "AMICABLE_SETTLEMENT" ||
+      d.status === "SETTLED_AND_CLOSED"
+  ).length;
+  const resolutionRate = totalDisputes > 0 ? Math.round((settledOrBinding / totalDisputes) * 100) : 100;
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>DAB &amp; Arbitration Dossier</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Tahoma, sans-serif; font-size: 9pt; color: #1e293b; }
+    table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+    th, td { border: 0.5pt solid #cbd5e1; padding: 4px 6px; vertical-align: middle; }
+    .header-title { font-size: 15pt; font-weight: bold; color: #0f172a; text-align: center; }
+    .header-sub { font-size: 10pt; color: #475569; text-align: center; font-weight: 600; }
+    .doc-meta { font-size: 8.5pt; color: #334155; }
+    .kpi-title { font-size: 8pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+    .kpi-value { font-size: 12pt; font-weight: bold; color: #0f172a; }
+    .col-header { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; font-size: 8.5pt; }
+    .sub-col-header { background-color: #334155; color: #ffffff; font-weight: 600; text-align: center; font-size: 8pt; }
+    .total-row { background-color: #e2e8f0; font-weight: bold; color: #0f172a; font-size: 9pt; }
+    .num { text-align: right; mso-number-format: "#,##0.00"; }
+    .num-int { text-align: right; mso-number-format: "#,##0"; }
+    .text-center { text-align: center; }
+    .status-badge { font-weight: bold; text-align: center; font-size: 8pt; }
+    .status-binding { background-color: #dcfce7; color: #166534; }
+    .status-adjudication { background-color: #fef9c3; color: #854d0e; }
+    .status-arbitration { background-color: #fee2e2; color: #991b1b; }
+    .status-nod { background-color: #ffedd5; color: #9a3412; }
+    .status-settled { background-color: #dbeafe; color: #1e40af; }
+  </style>
+</head>
+<body>
+  <table>
+    <colgroup>
+      <col style="width: 35px;" />
+      <col style="width: 120px;" />
+      <col style="width: 85px;" />
+      <col style="width: 85px;" />
+      <col style="width: 140px;" />
+      <col style="width: 180px;" />
+      <col style="width: 120px;" />
+      <col style="width: 90px;" />
+      <col style="width: 130px;" />
+      <col style="width: 100px;" />
+      <col style="width: 65px;" />
+      <col style="width: 100px;" />
+      <col style="width: 105px;" />
+      <col style="width: 65px;" />
+      <col style="width: 115px;" />
+      <col style="width: 120px;" />
+    </colgroup>
+
+    <!-- Header Block -->
+    <tr>
+      <td colspan="16" class="header-title" style="border: none; padding-top: 8px;">
+        ${escapeXml(companyEn)} &bull; ${escapeXml(companyAm)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" class="header-sub" style="border: none; padding-bottom: 2px;">
+        DISPUTE ADJUDICATION BOARD (DAB / DAAB) &amp; ARBITRATION DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" style="text-align: center; font-size: 8.5pt; color: #64748b; border: none; padding-bottom: 8px;">
+        የአለመግባባት መፍቻ ቦርድ (DAB) እና የግልግል ዳኝነት ክስ መዝገብ ሰነድ &bull; FIDIC Cl. 20 / 2017 Cl. 21 &bull; Proclamation No. 1237/2021 &bull; PPA 2011 Cl. 24 &bull; AACCSA
+      </td>
+    </tr>
+
+    <!-- Document Control Metadata -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" class="doc-meta"><strong>Form Ref:</strong> OF/AGA/CON/073</td>
+      <td colspan="4" class="doc-meta"><strong>Standard Model:</strong> MODEL DAB-01</td>
+      <td colspan="4" class="doc-meta"><strong>Issue Version:</strong> 01 &bull; 2026</td>
+      <td colspan="4" class="doc-meta" style="text-align: right;"><strong>Report Date:</strong> ${escapeXml(today)}</td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 10px;"></td></tr>
+
+    <!-- Executive KPI Summary Cards -->
+    <tr>
+      <td colspan="4" style="background-color: #f1f5f9; text-align: center; padding: 6px;">
+        <div class="kpi-title">Active Dispute Matters</div>
+        <div class="kpi-value">${totalDisputes}</div>
+        <div style="font-size: 7.5pt; color: #64748b;">${settledOrBinding} Settled / Binding &bull; ${totalDisputes - settledOrBinding} In Proceeding</div>
+      </td>
+      <td colspan="4" style="background-color: #fefce8; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #854d0e;">Total Disputed Claim Value</div>
+        <div class="kpi-value" style="color: #a16207;">ETB ${totalClaimed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #ca8a04;">Total EOT Claimed: ${totalClaimedEot} Calendar Days</div>
+      </td>
+      <td colspan="4" style="background-color: #ecfdf5; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #065f46;">DAB Total Awarded Value</div>
+        <div class="kpi-value" style="color: #047857;">ETB ${totalAwarded.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #059669;">Total EOT Awarded: ${totalAwardedEot} Days</div>
+      </td>
+      <td colspan="4" style="background-color: #eff6ff; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #1e40af;">Binding Resolution Rate</div>
+        <div class="kpi-value" style="color: #1d4ed8;">${resolutionRate}%</div>
+        <div style="font-size: 7.5pt; color: #3b82f6;">Enforceable Under FIDIC &amp; Proc. 1237/2021</div>
+      </td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 12px;"></td></tr>
+
+    <!-- Master Disputes Register Table -->
+    <tr>
+      <th class="col-header">#</th>
+      <th class="col-header">Dispute Ref No</th>
+      <th class="col-header">Referral Date</th>
+      <th class="col-header">84d Deadline</th>
+      <th class="col-header">Contract &amp; Employer</th>
+      <th class="col-header">Dispute Subject &amp; Matter</th>
+      <th class="col-header">Dispute Type</th>
+      <th class="col-header">Referred By</th>
+      <th class="col-header">Board Type &amp; Chairman</th>
+      <th class="col-header">Claimed (ETB)</th>
+      <th class="col-header">Claimed EOT</th>
+      <th class="col-header">Eng. Det. (ETB)</th>
+      <th class="col-header">Awarded (ETB)</th>
+      <th class="col-header">Award EOT</th>
+      <th class="col-header">Status</th>
+      <th class="col-header">Arbitration / NOD Ref</th>
+    </tr>
+
+    ${disputes.map((d, idx) => {
+      let statusClass = "status-adjudication";
+      if (d.status === "DECISION_ISSUED_BINDING") statusClass = "status-binding";
+      else if (d.status === "SETTLED_AND_CLOSED" || d.status === "AMICABLE_SETTLEMENT") statusClass = "status-settled";
+      else if (d.status === "REFERRED_TO_ARBITRATION") statusClass = "status-arbitration";
+      else if (d.status === "NOD_SUBMITTED") statusClass = "status-nod";
+
+      return `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td style="font-weight: bold; color: #0f172a;">${escapeXml(d.disputeNo)}</td>
+        <td class="text-center">${escapeXml(d.referralDate ? d.referralDate.slice(0, 10) : "")}</td>
+        <td class="text-center" style="color: #9a3412; font-weight: 600;">${escapeXml(d.statutoryDeadline84 ? d.statutoryDeadline84.slice(0, 10) : "")}</td>
+        <td>
+          <div style="font-weight: 600;">${escapeXml(d.contractNo || "Contract")}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">${escapeXml(d.clientName || d.contractTitle || "Employer")}</div>
+        </td>
+        <td>
+          <div style="font-weight: 600; color: #0f172a;">${escapeXml(d.title)}</div>
+          ${d.hearingLocation ? `<div style="font-size: 7.5pt; color: #64748b;">Venue: ${escapeXml(d.hearingLocation)}</div>` : ""}
+        </td>
+        <td>${escapeXml(d.disputeType)}</td>
+        <td class="text-center" style="font-weight: 600;">${escapeXml(d.referralParty)}</td>
+        <td>
+          <div>${escapeXml(d.chairmanName)}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">${escapeXml(d.dabBoardType)}</div>
+        </td>
+        <td class="num" style="font-weight: 600; color: #a16207;">${(d.claimedAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-int">${d.claimedEotDays || 0}d</td>
+        <td class="num">${(d.engineerDeterminationAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="font-weight: bold; color: #047857;">${(d.awardedAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num-int" style="font-weight: bold; color: #047857;">${d.awardedEotDays || 0}d</td>
+        <td class="status-badge ${statusClass}">${escapeXml(d.status)}</td>
+        <td style="font-size: 8pt;">
+          ${d.nodSubmitted ? `<div style="color: #c2410c; font-weight: 600;">NOD: ${escapeXml(d.nodRef || "Filed")}</div>` : ""}
+          ${d.arbitrationForum ? `<div style="color: #991b1b;">Arb: ${escapeXml(d.arbitrationForum)} (${escapeXml(d.arbitrationRef || "")})</div>` : "—"}
+        </td>
+      </tr>
+      `;
+    }).join("")}
+
+    <!-- Total Row -->
+    <tr class="total-row">
+      <td colspan="9" style="text-align: right; padding-right: 10px;">GRAND TOTAL DISPUTE QUANTUM:</td>
+      <td class="num" style="color: #a16207;">${totalClaimed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num-int">${totalClaimedEot}d</td>
+      <td class="num">${disputes.reduce((acc, d) => acc + (d.engineerDeterminationAmount || 0), 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num" style="color: #047857;">${totalAwarded.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num-int" style="color: #047857;">${totalAwardedEot}d</td>
+      <td colspan="2"></td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 16px;"></td></tr>
+
+    <!-- Statutory Signing Authority Matrix -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. CONTRACTOR REPRESENTATIVE:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Senior Commercial &amp; Contracts Director</div>
+        <div style="font-size: 8pt; color: #64748b;">TNT Construction &amp; Trading</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. SUPERVISING CONSULTANT:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Chief Resident Engineer / Project Team Leader</div>
+        <div style="font-size: 8pt; color: #64748b;">Supervising Consulting Firm</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. EMPLOYER REPRESENTATIVE:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Public Authority Contract Director (ERA / AACRA)</div>
+        <div style="font-size: 8pt; color: #64748b;">Procuring Entity &bull; Contract Administration</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. DAB BOARD CHAIRMAN / SOLE ADJUDICATOR:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Chartered Arbitrator (CIArb / AACCSA / FIDIC)</div>
+        <div style="font-size: 8pt; color: #64748b;">Dispute Adjudication Board Panel</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="16" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/CON/073 &bull; Standard Model: MODEL DAB-01 &bull; Dispute Adjudication Board &amp; Arbitration Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

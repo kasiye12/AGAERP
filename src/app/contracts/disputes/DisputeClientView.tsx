@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Gavel,
   DollarSign,
@@ -237,6 +238,13 @@ export function DisputeClientView({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              href="/contracts/disputes/reports/of-073"
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-md hover:scale-[1.02] flex items-center gap-2 transition-all"
+            >
+              <FileText className="w-4 h-4" />
+              <span>OF-073 DAB Dossier</span>
+            </Link>
             <button
               onClick={handleExportCSV}
               className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold flex items-center gap-2 border border-white/10 transition-all"
