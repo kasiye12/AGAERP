@@ -236,6 +236,14 @@ export function ClaimsClientView({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
+            href="/contracts/claims/reports/of-045"
+            className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 rounded-xl text-xs font-bold transition-colors shadow-xs"
+          >
+            <Gavel className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span>Official Dossier OF-045</span>
+          </Link>
+
+          <Link
             href="/contracts/cad-followup"
             className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 rounded-xl text-xs font-semibold transition-colors shadow-xs"
           >

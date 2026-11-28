@@ -6227,6 +6227,325 @@ export function buildOF070SubcontractorRatingExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/045: CONTRACTOR FORMAL NOTICE OF CLAIM & EXTENSION OF TIME (EOT)
+// Model CLM-01 • FIDIC Red Book (1999/2017) Sub-Clause 20.1 & 8.4 / PPA 2011 Works
+// ============================================================================
+
+export interface OF045ClaimCostItem {
+  costCategory: string;
+  description: string;
+  quantity: number;
+  unit: string;
+  unitRate: number;
+  claimedTotal: number;
+  approvedTotal: number;
+  remarks?: string | null;
+}
+
+export interface OF045ClaimItem {
+  id: string;
+  claimNo: string;
+  formCode: string;
+  docRef: string;
+  contractNo: string;
+  contractTitle: string;
+  clientName: string;
+  projectName: string;
+  projectCode: string;
+  claimTitle: string;
+  clauseReference: string;
+  claimCategory: string;
+  eventStartDate: string;
+  eventEndDate?: string | null;
+  noticeDate: string;
+  noticeRef?: string | null;
+  detailedSubmissionDate?: string | null;
+  eotDaysClaimed: number;
+  financialAmountClaimed: number;
+  eotDaysApproved: number;
+  financialAmountApproved: number;
+  status: string;
+  justification: string;
+  contemporaryRecords?: string | null;
+  engineerDeterminationRef?: string | null;
+  engineerDeterminationNotes?: string | null;
+  leadClaimEngineer: string;
+  approvedBy: string;
+  costs: OF045ClaimCostItem[];
+}
+
+export interface OF045ClaimReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  filterCategory?: string;
+  totalClaimsCount: number;
+  totalFinancialClaimed: number;
+  totalFinancialApproved: number;
+  totalEotDaysClaimed: number;
+  totalEotDaysApproved: number;
+  pendingClaimsCount: number;
+  determinedClaimsCount: number;
+  items: OF045ClaimItem[];
+}
+
+export function buildOF045ClaimExcelXml(
+  data: OF045ClaimReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-045 Claims &amp; EOT</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .hdr-primary { background-color: #0f172a; color: #ffffff; }
+        .hdr-secondary { background-color: #1e293b; color: #ffffff; }
+        .num-format { mso-number-format: "\\#,##0\\.00"; text-align: right; font-family: 'Consolas', monospace; }
+        .int-format { mso-number-format: "\\#,##0"; text-align: right; font-family: 'Consolas', monospace; }
+        .kpi-title { font-size: 8.5pt; color: #475569; text-transform: uppercase; font-weight: bold; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; font-family: 'Consolas', monospace; }
+        .row-alt { background-color: #f8fafc; }
+        .status-determined { background-color: #f0fdf4; color: #166534; font-weight: bold; }
+        .status-pending { background-color: #fffbeb; color: #b45309; font-weight: bold; }
+        .status-rejected { background-color: #fef2f2; color: #991b1b; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+
+    <!-- Header Block -->
+    <table style="border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="17" style="border: none; text-align: center; padding-bottom: 4px;">
+          <div style="font-size: 14pt; font-weight: bold; color: #1e293b;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 13pt; font-weight: bold; color: #0f172a; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 9.5pt; color: #475569; margin-top: 2px;">
+            LEGAL, CLAIMS &amp; CONTRACT DISPUTE RESOLUTION DIVISION
+          </div>
+          <div style="font-size: 12pt; font-weight: bold; color: #b45309; margin-top: 6px;">
+            የኮንትራክተሩ የይገባኛል ጥያቄ እና የጊዜ ማራዘሚያ ማረጋገጫ መዝገብ
+          </div>
+          <div style="font-size: 11pt; font-weight: bold; color: #0f172a;">
+            CONTRACTOR FORMAL NOTICE OF CLAIM &amp; EXTENSION OF TIME (EOT) REGISTER
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b; margin-top: 3px;">
+            Standard Form: <b>OF/AGA/CON/045</b> &bull; Model CLM-01 &bull; FIDIC Conditions of Contract (1999/2017) Sub-Clause 20.1 &amp; 8.4 &bull; PPA 2011 Works
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Metadata Strip -->
+    <table style="margin-bottom: 12px;">
+      <tr style="background-color: #f1f5f9;">
+        <td colspan="4" style="font-size: 9pt;"><b>Scope Filter:</b> ${escapeXml(data.filterProject || "All Operational Project Sites")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Claim Category:</b> ${escapeXml(data.filterCategory || "All Categories (RoW, Weather, Late Drawings, Suspensions)")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Audit Date:</b> ${escapeXml(data.generatedAt || today)}</td>
+        <td colspan="5" style="font-size: 9pt;"><b>Lead Claims Specialist:</b> ${escapeXml(data.generatedBy || "Senior Claims & Contracts Specialist")}</td>
+      </tr>
+    </table>
+
+    <!-- Executive KPI Summary Cards -->
+    <table style="margin-bottom: 14px;">
+      <tr>
+        <td colspan="3" style="background-color: #f8fafc; text-align: center; padding: 8px;">
+          <div class="kpi-title">Total Formal Claims Filed</div>
+          <div class="kpi-value">${data.totalClaimsCount} <span style="font-size: 8pt; color: #64748b;">Claims</span></div>
+        </td>
+        <td colspan="3" style="background-color: #fffbeb; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #b45309;">Financial Compensation Claimed</div>
+          <div class="kpi-value" style="color: #b45309;">${data.totalFinancialClaimed.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+        <td colspan="3" style="background-color: #f0fdf4; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #166534;">Financial Amount Determined / Approved</div>
+          <div class="kpi-value" style="color: #166534;">${data.totalFinancialApproved.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+        <td colspan="4" style="background-color: #eff6ff; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #1e40af;">Time Extension: Claimed vs. Approved</div>
+          <div class="kpi-value" style="color: #1e40af;">${data.totalEotDaysClaimed} d <span style="font-size: 9pt; color: #166534;">(${data.totalEotDaysApproved} d Certified)</span></div>
+        </td>
+        <td colspan="4" style="background-color: #fef2f2; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #991b1b;">Adjudication Status</div>
+          <div style="font-size: 9.5pt; font-weight: bold; color: #7f1d1d;">
+            ${data.determinedClaimsCount} Determined &bull; ${data.pendingClaimsCount} Under Review / Notice
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Main Register Table -->
+    <table>
+      <thead>
+        <tr class="hdr-primary">
+          <th style="width: 35px;">No.</th>
+          <th style="width: 105px;">Claim No.</th>
+          <th style="width: 85px;">28-Day Notice</th>
+          <th style="width: 160px;">Project &amp; Contract</th>
+          <th style="width: 140px;">Employer / Client</th>
+          <th style="width: 120px;">Category</th>
+          <th style="width: 120px;">Clause Basis</th>
+          <th style="width: 200px;">Claim Title &amp; Disruption Event</th>
+          <th style="width: 120px;">Event Dates</th>
+          <th style="width: 65px;">EOT Clm</th>
+          <th style="width: 65px;">EOT Appr</th>
+          <th style="width: 110px;">Claimed Cost (ETB)</th>
+          <th style="width: 110px;">Approved Cost (ETB)</th>
+          <th style="width: 150px;">Contemporary Records</th>
+          <th style="width: 95px;">Status</th>
+          <th style="width: 140px;">Engineer Determination</th>
+          <th style="width: 130px;">Lead Engineer</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  let sumClmCost = 0;
+  let sumApprCost = 0;
+  let sumClmDays = 0;
+  let sumApprDays = 0;
+
+  data.items.forEach((item, index) => {
+    const isAlt = index % 2 === 1 ? 'class="row-alt"' : "";
+    sumClmCost += Number(item.financialAmountClaimed || 0);
+    sumApprCost += Number(item.financialAmountApproved || 0);
+    sumClmDays += Number(item.eotDaysClaimed || 0);
+    sumApprDays += Number(item.eotDaysApproved || 0);
+
+    let statusClass = "status-pending";
+    if (item.status === "DETERMINED_FULL" || item.status === "DETERMINED_PARTIAL" || item.status === "SETTLED") {
+      statusClass = "status-determined";
+    } else if (item.status === "REJECTED") {
+      statusClass = "status-rejected";
+    }
+
+    xml += `
+      <tr ${isAlt}>
+        <td class="text-center font-mono">${index + 1}</td>
+        <td class="text-center font-mono font-bold">${escapeXml(item.claimNo)}</td>
+        <td class="text-center font-mono">
+          <div>${escapeXml(item.noticeDate ? item.noticeDate.split("T")[0] : "-")}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.noticeRef || "Notice Served")}</div>
+        </td>
+        <td>
+          <div class="font-bold">${escapeXml(item.projectName)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.contractNo || item.projectCode)}</div>
+        </td>
+        <td>${escapeXml(item.clientName)}</td>
+        <td class="text-center font-bold" style="font-size: 9pt;">${escapeXml(item.claimCategory)}</td>
+        <td style="font-size: 8.5pt; font-family: monospace;">${escapeXml(item.clauseReference)}</td>
+        <td style="font-size: 9pt; font-weight: bold;">${escapeXml(item.claimTitle)}</td>
+        <td class="text-center font-mono" style="font-size: 8.5pt;">
+          ${escapeXml(item.eventStartDate ? item.eventStartDate.split("T")[0] : "-")} to ${escapeXml(item.eventEndDate ? item.eventEndDate.split("T")[0] : "Ongoing")}
+        </td>
+        <td class="text-center font-mono font-bold" style="color: #b45309;">+${item.eotDaysClaimed} d</td>
+        <td class="text-center font-mono font-bold" style="color: #166534;">+${item.eotDaysApproved} d</td>
+        <td class="num-format font-bold" style="color: #b45309;">${Number(item.financialAmountClaimed).toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: #166534;">${Number(item.financialAmountApproved).toFixed(2)}</td>
+        <td style="font-size: 8.5pt;">${escapeXml(item.contemporaryRecords || "Site Daily Diaries")}</td>
+        <td class="text-center ${statusClass}">${escapeXml(item.status)}</td>
+        <td style="font-size: 8.5pt;">
+          <div><b>Ref:</b> ${escapeXml(item.engineerDeterminationRef || "Pending")}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.engineerDeterminationNotes || "-")}</div>
+        </td>
+        <td style="font-size: 8.5pt;">${escapeXml(item.leadClaimEngineer)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="hdr-primary">
+        <td colspan="9" class="text-right font-bold">TOTAL PORTFOLIO CLAIMS &amp; EOT QUANTUMS:</td>
+        <td class="text-center font-bold" style="color: #fef08a;">+${sumClmDays} d</td>
+        <td class="text-center font-bold" style="color: #86efac;">+${sumApprDays} d</td>
+        <td class="num-format font-bold" style="color: #fef08a;">${sumClmCost.toFixed(2)}</td>
+        <td class="num-format font-bold" style="color: #86efac;">${sumApprCost.toFixed(2)}</td>
+        <td colspan="4"></td>
+      </tr>
+      </tbody>
+    </table>
+    <br/>
+
+    <!-- 4-Tier Statutory Governance Sign-off Matrix -->
+    <table>
+      <tr class="hdr-primary">
+        <th style="width: 25%;">1. PREPARED BY (Lead Claims Specialist)</th>
+        <th style="width: 25%;">2. SCHEDULE DELAY AUDIT (Planning Engineer)</th>
+        <th style="width: 25%;">3. CERTIFIED BY (Supervising Consultant RE)</th>
+        <th style="width: 25%;">4. APPROVED BY (Managing Director &amp; Counsel)</th>
+      </tr>
+      <tr>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Dawit Kebede</div>
+          <div><b>Designation:</b> Senior Claims &amp; Contracts Specialist</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Yared Tesfaye</div>
+          <div><b>Designation:</b> Planning &amp; Schedule Delay Analyst</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Fikru Haile</div>
+          <div><b>Designation:</b> Supervising Consultant Resident Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Solomon Tadesse</div>
+          <div><b>Designation:</b> Managing Director &amp; Project Director</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/045 &bull; Model CLM-01 &bull; Contractor Formal Notice of Claim &amp; Extension of Time Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
