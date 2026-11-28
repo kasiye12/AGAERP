@@ -12267,6 +12267,246 @@ export function buildOF015POExcelXml(data: OF015POReportData): string {
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/FIN/024 • STATUTORY TAX WITHHOLDING & MOREV DECLARATION DOSSIER (MODEL WHT-01)
+// ============================================================================
+
+export interface OF024WHTReceiptData {
+  receiptNo: string;
+  receiptDate: string;
+  receiptDateEth: string;
+  paymentVoucherNo: string;
+  payeeName: string;
+  payeeTin: string;
+  taxReason: string;
+  statutoryArticle: string;
+  grossBase: number;
+  taxRate: number;
+  taxWithheld: number;
+  remittedToMoREV: boolean;
+  remittanceDate: string;
+  morevBatchRef: string;
+  projectName: string;
+  certifiedBy: string;
+}
+
+export interface OF024WHTReportData {
+  companyName: string;
+  withholdingAgentTin: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  dateRange: string;
+  filterProject: string;
+  filterStatus: string;
+  filterTaxReason: string;
+  totalReceipts: number;
+  totalRemittedCount: number;
+  totalPendingCount: number;
+  totalGrossBase: number;
+  totalTaxWithheld: number;
+  totalRemittedAmount: number;
+  totalPendingAmount: number;
+  remittanceRate: number;
+  records: OF024WHTReceiptData[];
+}
+
+export function buildOF024WHTExcelXml(data: OF024WHTReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records.map((r, idx) => {
+    const isEven = idx % 2 === 0;
+    const bg = isEven ? "#ffffff" : "#f8fafc";
+    const statusColor = r.remittedToMoREV ? "#166534" : "#b45309";
+    const statusLabel = r.remittedToMoREV ? "REMITTED TO MoREV" : "PENDING REMITTANCE";
+
+    return `
+    <tr style="background-color: ${bg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; font-family: monospace; color: #1e3a8a; padding: 5px;">${escapeXml(r.receiptNo)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${escapeXml(r.receiptDate)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.receiptDateEth || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: 600; color: #0f172a; padding: 5px;">${escapeXml(r.payeeName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; text-align: center; color: #334155; padding: 5px;">${escapeXml(r.payeeTin || "N/A")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; padding: 5px;">${escapeXml(r.projectName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.taxReason)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 7.5pt; color: #64748b; padding: 5px;">${escapeXml(r.statutoryArticle)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 5px;">${r.grossBase.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; color: ${r.taxRate >= 30 ? "#dc2626" : "#2563eb"}; padding: 5px;">${r.taxRate.toFixed(2)}%</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #b45309; mso-number-format: '#,##0.00'; padding: 5px;">${r.taxWithheld.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; text-align: center; padding: 5px;">${escapeXml(r.paymentVoucherNo)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; text-align: center; color: #1e40af; padding: 5px;">${escapeXml(r.morevBatchRef || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #64748b; padding: 5px;">${escapeXml(r.remittanceDate || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; color: ${statusColor}; padding: 5px;">${statusLabel}</td>
+    </tr>`;
+  }).join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>WHT-01 Tax Withholding</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+              <x:ValidPrinterInfo/>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #0f172a; }
+    table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+    th { font-family: Calibri, 'Segoe UI', Arial, sans-serif; }
+    td { font-family: Calibri, 'Segoe UI', Arial, sans-serif; }
+    .hdr-main { background-color: #0f172a; color: #ffffff; font-size: 13pt; font-weight: bold; text-align: center; }
+    .hdr-sub { background-color: #1e293b; color: #94a3b8; font-size: 8.5pt; text-align: center; }
+    .hdr-col { background-color: #f1f5f9; color: #1e293b; font-size: 8pt; font-weight: bold; border: 0.5pt solid #94a3b8; }
+    .kpi-title { font-size: 7pt; font-weight: bold; color: #475569; text-transform: uppercase; }
+    .kpi-val { font-size: 12pt; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Enterprise Title Banner -->
+    <tr>
+      <td colspan="16" class="hdr-main" style="padding: 10px;">
+        ${escapeXml(data.companyName || "TNT CONSTRUCTION & TRADING")}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" class="hdr-sub" style="padding: 4px;">
+        FINANCE &amp; TAXATION DEPARTMENT &bull; STATUTORY TAX WITHHOLDING &amp; MoREV DECLARATION DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" style="background-color: #f8fafc; text-align: center; font-size: 8pt; color: #64748b; border-bottom: 1pt solid #cbd5e1; padding: 4px;">
+        Form Ref: <b>${escapeXml(data.formRef || "OF/AGA/FIN/024")}</b> &bull; Standard Model: <b>${escapeXml(data.modelCode || "MODEL WHT-01")}</b> &bull; Agent TIN: <b>${escapeXml(data.withholdingAgentTin || "0004589211")}</b> &bull; FDRE MoREV Proclamation No. 979/2016 &bull; Date: ${escapeXml(dateStr)}
+      </td>
+    </tr>
+
+    <!-- Filter Meta Block -->
+    <tr>
+      <td colspan="4" style="font-size: 8pt; color: #475569; padding: 4px;"><b>Project Filter:</b> ${escapeXml(data.filterProject || "All Projects")}</td>
+      <td colspan="4" style="font-size: 8pt; color: #475569; padding: 4px;"><b>Status Filter:</b> ${escapeXml(data.filterStatus || "All Statuses")}</td>
+      <td colspan="4" style="font-size: 8pt; color: #475569; padding: 4px;"><b>Reason Filter:</b> ${escapeXml(data.filterTaxReason || "All Tax Reasons")}</td>
+      <td colspan="4" style="font-size: 8pt; color: #475569; text-align: right; padding: 4px;"><b>Report Date:</b> ${escapeXml(dateStr)}</td>
+    </tr>
+
+    <!-- KPI Summary Row -->
+    <tr>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; background-color: #eff6ff; padding: 6px; text-align: center;">
+        <div class="kpi-title" style="color: #1e40af;">Total WHT Receipts Issued</div>
+        <div class="kpi-val" style="color: #1e3a8a;">${data.totalReceipts} <span style="font-size: 8pt; color: #64748b;">(${data.totalRemittedCount} Remitted)</span></div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; background-color: #f8fafc; padding: 6px; text-align: center;">
+        <div class="kpi-title" style="color: #334155;">Cumulative Gross Base (ETB)</div>
+        <div class="kpi-val" style="color: #0f172a; mso-number-format: '#,##0.00';">${data.totalGrossBase.toFixed(2)}</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; background-color: #fffbeb; padding: 6px; text-align: center;">
+        <div class="kpi-title" style="color: #b45309;">Total Tax Withheld (ETB)</div>
+        <div class="kpi-val" style="color: #b45309; mso-number-format: '#,##0.00';">${data.totalTaxWithheld.toFixed(2)}</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; background-color: #f0fdf4; padding: 6px; text-align: center;">
+        <div class="kpi-title" style="color: #166534;">MoREV Remittance Compliance</div>
+        <div class="kpi-val" style="color: #166534;">${data.remittanceRate.toFixed(1)}% <span style="font-size: 8pt; color: #64748b;">(${data.totalRemittedAmount.toFixed(2)} ETB Remitted)</span></div>
+      </td>
+    </tr>
+
+    <!-- Column Headers -->
+    <tr style="height: 28px;">
+      <th style="width: 32px;" class="hdr-col">No.</th>
+      <th style="width: 105px;" class="hdr-col">WHT Receipt No.</th>
+      <th style="width: 75px;" class="hdr-col">Date (G.C.)</th>
+      <th style="width: 85px;" class="hdr-col">Date (E.C.)</th>
+      <th style="width: 160px;" class="hdr-col">Payee / Beneficiary</th>
+      <th style="width: 80px;" class="hdr-col">Payee TIN</th>
+      <th style="width: 140px;" class="hdr-col">Project Site</th>
+      <th style="width: 110px;" class="hdr-col">Tax Reason</th>
+      <th style="width: 130px;" class="hdr-col">Proclamation Ref</th>
+      <th style="width: 105px;" class="hdr-col">Gross Base (ETB)</th>
+      <th style="width: 65px;" class="hdr-col">Rate %</th>
+      <th style="width: 100px;" class="hdr-col">Tax Withheld (ETB)</th>
+      <th style="width: 95px;" class="hdr-col">Payment Voucher</th>
+      <th style="width: 90px;" class="hdr-col">MoREV Batch</th>
+      <th style="width: 75px;" class="hdr-col">Remitted Date</th>
+      <th style="width: 110px;" class="hdr-col">Status</th>
+    </tr>
+
+    <!-- Data Rows -->
+    ${rows}
+
+    <!-- Total Summary Row -->
+    <tr style="background-color: #e2e8f0; font-weight: bold; font-size: 8.5pt;">
+      <td colspan="9" style="border: 0.5pt solid #94a3b8; text-align: right; padding: 6px;">CUMULATIVE STATUTORY TAX WITHHOLDING TOTALS:</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalGrossBase.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: center; color: #475569; padding: 6px;">—</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #b45309; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalTaxWithheld.toFixed(2)}</td>
+      <td colspan="3" style="border: 0.5pt solid #94a3b8; text-align: right; color: #166534; padding: 6px;">Total Remitted: ${data.totalRemittedAmount.toFixed(2)} ETB &bull; Pending: ${data.totalPendingAmount.toFixed(2)} ETB</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: center; padding: 6px;">${data.totalReceipts} Receipts</td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="16" style="height: 14px; border: none;"></td></tr>
+
+    <!-- 4-Tier Statutory Governance & Approval Matrix -->
+    <tr>
+      <td colspan="16" style="background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; padding: 4px;">
+        FDRE MINISTRY OF REVENUES &bull; 4-TIER STATUTORY TAX CERTIFICATION &amp; REMITTANCE MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Tax Accountant / AP Specialist</div>
+        <div style="font-size: 8pt; color: #64748b;">ያዘጋጀው የታክስ አካውንታንት</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. AUDITED &amp; RECONCILED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Chief Accountant / Senior Auditor</div>
+        <div style="font-size: 8pt; color: #64748b;">የመረመረው ዋና ሒሳብ ሹም</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. FUNDS CERTIFIED &amp; APPROVED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Finance Director / CFO</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው የፋይናንስ ዳይሬክተር</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. REMITTED TO MoREV BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Treasury Officer / Senior Cashier</div>
+        <div style="font-size: 8pt; color: #64748b;">ወደ ገቢዎች ያስገባው ገንዘብ ያዥ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="16" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/FIN/024 &bull; Standard Model: MODEL WHT-01 &bull; Statutory Tax Withholding &amp; MoREV Declaration Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

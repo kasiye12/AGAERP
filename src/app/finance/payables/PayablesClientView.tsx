@@ -30,6 +30,7 @@ import {
   Edit3,
   Building2,
   ExternalLink,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   NewPaymentVoucherModal,
@@ -373,6 +374,14 @@ export default function PayablesClientView({
           >
             <Printer className="w-3.5 h-3.5" />
             Official Payment Voucher Suite (OF-001)
+          </Link>
+          <Link
+            href="/finance/payables/reports/of-024"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-lg shadow-xs transition-colors"
+            title="Form OF/AGA/FIN/024 • Statutory Tax Withholding & MoREV Declaration Dossier (MODEL WHT-01)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            OF-024 Dossier
           </Link>
           <Link
             href="/finance/payables/reports/withholding-tax"
