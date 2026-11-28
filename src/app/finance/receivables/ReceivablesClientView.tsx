@@ -27,6 +27,7 @@ import {
   Calendar,
   FileText,
   ShieldCheck,
+  FileSpreadsheet,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -246,6 +247,14 @@ export function ReceivablesClientView({
               <Plus className="w-4 h-4" />
               <span>New Client Invoice (CR-01)</span>
             </button>
+            <Link
+              href="/finance/receivables/reports/of-012"
+              className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs sm:text-sm font-semibold shadow flex items-center gap-2 transition-colors"
+              title="Official Form OF/AGA/FIN/012 - Client Billing & Revenue Dossier"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>OF-012 Billing Dossier</span>
+            </Link>
           </div>
         </div>
 

@@ -8763,6 +8763,364 @@ export function buildOF061SubcontractFpcExcelXml(data: OF061SubcontractFpcReport
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/FIN/012: CLIENT INTERIM BILLING, REVENUE RECOGNITION & CASH COLLECTION
+// Model CR-01 & RV-01 • Ethiopian Tax Proc. No. 285/2002 (VAT), Proc. 979/2016 (WHT) & MoWUD Cl. 60
+// ============================================================================
+
+export interface OF012ClientBillingItem {
+  invoiceNo: string;
+  projectCode: string;
+  projectName: string;
+  clientName: string;
+  clientTin?: string | null;
+  billingPeriod: string;
+  ipcNumber?: string | null;
+  title: string;
+  grossValuation: number;
+  advanceAmortization: number;
+  retentionWithheld: number;
+  vatAmount: number;
+  whtAmount: number;
+  totalInvoiceAmount: number;
+  netAmountBilled: number;
+  paidAmount: number;
+  balanceDue: number;
+  status: string;
+  issueDate: string;
+  dueDate: string;
+  certifiedByClient: boolean;
+  clientCertRef?: string | null;
+  preparedBy: string;
+  approvedBy: string;
+}
+
+export interface OF012CashReceiptItem {
+  receiptNo: string;
+  receiptDate: string;
+  clientInvoiceNo?: string | null;
+  receivedFrom: string;
+  amount: number;
+  clientWhtDeducted: number;
+  totalCreditSettled: number;
+  paymentMethod: string;
+  bankName: string;
+  transactionRef?: string | null;
+  glJournalRef?: string | null;
+  status: string;
+}
+
+export interface OF012ClientBillingReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  projectName?: string;
+  projectCode?: string;
+  generatedDate?: string;
+  invoices: OF012ClientBillingItem[];
+  receipts: OF012CashReceiptItem[];
+}
+
+export function buildOF012ClientBillingExcelXml(data: OF012ClientBillingReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const invoices = data.invoices || [];
+  const receipts = data.receipts || [];
+
+  const totalInvoicesCount = invoices.length;
+  const totalGrossValuation = invoices.reduce((acc, i) => acc + (i.grossValuation || 0), 0);
+  const totalAdvanceAmort = invoices.reduce((acc, i) => acc + (i.advanceAmortization || 0), 0);
+  const totalRetention = invoices.reduce((acc, i) => acc + (i.retentionWithheld || 0), 0);
+  const totalVat = invoices.reduce((acc, i) => acc + (i.vatAmount || 0), 0);
+  const totalWht = invoices.reduce((acc, i) => acc + (i.whtAmount || 0), 0);
+  const totalNetBilled = invoices.reduce((acc, i) => acc + (i.netAmountBilled || 0), 0);
+  const totalCollected = invoices.reduce((acc, i) => acc + (i.paidAmount || 0), 0);
+  const totalOutstanding = invoices.reduce((acc, i) => acc + (i.balanceDue || 0), 0);
+
+  const invoiceRowsXml = invoices
+    .map((item, idx) => {
+      const statusColor =
+        item.status === "PAID"
+          ? "#047857"
+          : item.status === "CLIENT_CERTIFIED"
+          ? "#0284c7"
+          : item.status === "OVERDUE"
+          ? "#b91c1c"
+          : "#d97706";
+
+      return `
+        <tr>
+          <td style="text-align: center; vertical-align: middle;">${idx + 1}</td>
+          <td style="font-weight: bold; color: #1e3a8a; vertical-align: middle;">${escapeXml(item.invoiceNo)}</td>
+          <td style="vertical-align: middle;">${escapeXml(item.projectName)} (${escapeXml(item.projectCode)})</td>
+          <td style="vertical-align: middle; font-weight: 600;">${escapeXml(item.clientName)}</td>
+          <td style="vertical-align: middle;">${escapeXml(item.title)}</td>
+          <td style="text-align: center; vertical-align: middle;">${escapeXml(item.billingPeriod)}</td>
+          <td style="text-align: center; vertical-align: middle; font-family: monospace;">${escapeXml(item.ipcNumber || "-")}</td>
+          <td style="text-align: right; vertical-align: middle;">${item.grossValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; color: #b45309;">${item.advanceAmortization.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; color: #4338ca;">${item.retentionWithheld.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle;">${item.vatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; color: #b91c1c;">${item.whtAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #1e3a8a;">${item.netAmountBilled.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #047857;">${item.paidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; font-weight: bold; color: ${item.balanceDue > 0 ? "#b91c1c" : "#047857"};">${item.balanceDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: center; vertical-align: middle; font-weight: bold; color: ${statusColor};">${escapeXml(item.status)}</td>
+          <td style="text-align: center; vertical-align: middle;">${escapeXml(item.issueDate ? item.issueDate.slice(0, 10) : "")}</td>
+          <td style="text-align: center; vertical-align: middle;">${escapeXml(item.dueDate ? item.dueDate.slice(0, 10) : "")}</td>
+          <td style="vertical-align: middle; font-size: 8.5pt;">${escapeXml(item.clientCertRef || (item.certifiedByClient ? "Certified" : "Pending"))}</td>
+          <td style="vertical-align: middle; font-size: 8pt;">${escapeXml(item.preparedBy)} / ${escapeXml(item.approvedBy)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const receiptRowsXml = receipts
+    .map((r, idx) => `
+      <tr>
+        <td style="text-align: center; vertical-align: middle;">${idx + 1}</td>
+        <td style="font-weight: bold; color: #047857; vertical-align: middle;">${escapeXml(r.receiptNo)}</td>
+        <td style="text-align: center; vertical-align: middle;">${escapeXml(r.receiptDate ? r.receiptDate.slice(0, 10) : "")}</td>
+        <td style="vertical-align: middle; font-weight: 600;">${escapeXml(r.receivedFrom)}</td>
+        <td style="text-align: center; vertical-align: middle; font-family: monospace;">${escapeXml(r.clientInvoiceNo || "-")}</td>
+        <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #047857;">${r.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; color: #b45309;">${r.clientWhtDeducted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #1e3a8a;">${r.totalCreditSettled.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="text-align: center; vertical-align: middle;">${escapeXml(r.paymentMethod)}</td>
+        <td style="vertical-align: middle;">${escapeXml(r.bankName)}</td>
+        <td style="vertical-align: middle; font-family: monospace; font-size: 8.5pt;">${escapeXml(r.transactionRef || "-")}</td>
+        <td style="vertical-align: middle; font-family: monospace; font-size: 8.5pt;">${escapeXml(r.glJournalRef || "-")}</td>
+        <td style="text-align: center; vertical-align: middle; font-weight: bold;">${escapeXml(r.status)}</td>
+      </tr>
+    `)
+    .join("");
+
+  const xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-012 Client Invoicing</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:Orientation>Landscape</x:Orientation>
+                </x:Print>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9pt; color: #0f172a; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 0.5pt solid #cbd5e1; padding: 6px 8px; }
+        .hdr { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+        .subhdr { background-color: #1e293b; color: #f8fafc; font-weight: bold; }
+        .kpi-title { font-size: 8pt; color: #64748b; text-transform: uppercase; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; }
+        .tot { background-color: #f1f5f9; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+    <!-- HEADER -->
+    <table style="width: 100%; border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="10" style="border: none;">
+          <div style="font-size: 14pt; font-weight: bold; color: #0f172a;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 11pt; color: #475569;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 12pt; font-weight: bold; color: #0284c7; margin-top: 4px;">
+            FORM OF/AGA/FIN/012: CLIENT BILLING, REVENUE RECOGNITION &amp; CASH COLLECTION DOSSIER
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b;">
+            Under Ethiopian Tax Proc. No. 285/2002 (VAT), Proc. 979/2016 (WHT) &amp; MoWUD Cl. 60 &bull; Model CR-01 &amp; RV-01
+          </div>
+        </td>
+        <td colspan="10" style="border: none; text-align: right; vertical-align: top;">
+          <div style="font-size: 9pt; font-weight: bold;">Document Ref: OF/AGA/FIN/012</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Issue No: 02 &bull; 2026</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Generated: ${escapeXml(today)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Scope: ${escapeXml(data.projectName || "All Corporate Project Sites")}</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- EXECUTIVE KPI RECAPITULATION -->
+    <table style="width: 100%; margin-bottom: 16px;">
+      <tr style="background-color: #f8fafc;">
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #0284c7;">
+          <div class="kpi-title">Gross Measured Work Billed</div>
+          <div class="kpi-value">ETB ${totalGrossValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">${totalInvoicesCount} Interim Valuation Certificates</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #1e3a8a;">
+          <div class="kpi-title">Net Amount Certified Billed</div>
+          <div class="kpi-value" style="color: #1e3a8a;">ETB ${totalNetBilled.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Net of Adv &amp; Ret + 15% VAT - 2% WHT</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #047857;">
+          <div class="kpi-title">Cash Collections (RV-01)</div>
+          <div class="kpi-value" style="color: #047857;">ETB ${totalCollected.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Bank Transfers &amp; MoREV WHT Credits</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #b91c1c;">
+          <div class="kpi-title">Outstanding Client Receivables</div>
+          <div class="kpi-value" style="color: #b91c1c;">ETB ${totalOutstanding.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Pending Treasury Disbursement</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- CLIENT INVOICES REGISTER -->
+    <div style="font-size: 11pt; font-weight: bold; margin-bottom: 6px; color: #0f172a;">
+      1. Prime Contract Client Invoices &amp; Interim Payment Certificates (Model CR-01)
+    </div>
+    <table>
+      <thead>
+        <tr class="hdr">
+          <th style="width: 30px;">#</th>
+          <th style="width: 110px;">Invoice No</th>
+          <th style="width: 160px;">Project Site</th>
+          <th style="width: 170px;">Client / Employer</th>
+          <th style="width: 220px;">IPC Title &amp; Description</th>
+          <th style="width: 100px;">Period</th>
+          <th style="width: 90px;">Client IPC#</th>
+          <th style="width: 110px;">Gross (ETB)</th>
+          <th style="width: 95px;">Adv. Rec (ETB)</th>
+          <th style="width: 95px;">Ret. (5%)</th>
+          <th style="width: 95px;">VAT (15%)</th>
+          <th style="width: 95px;">WHT (2%)</th>
+          <th style="width: 115px;">Net Billed (ETB)</th>
+          <th style="width: 115px;">Paid (ETB)</th>
+          <th style="width: 115px;">Balance Due (ETB)</th>
+          <th style="width: 90px;">Status</th>
+          <th style="width: 80px;">Issue Date</th>
+          <th style="width: 80px;">Due Date</th>
+          <th style="width: 110px;">Client Cert. Ref</th>
+          <th style="width: 160px;">Signatories</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${invoiceRowsXml}
+      </tbody>
+      <tfoot>
+        <tr class="tot">
+          <td colspan="7" style="text-align: right; font-weight: bold;">TOTALS:</td>
+          <td style="text-align: right; font-weight: bold;">${totalGrossValuation.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold; color: #b45309;">${totalAdvanceAmort.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold; color: #4338ca;">${totalRetention.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold;">${totalVat.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold; color: #b91c1c;">${totalWht.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold; color: #1e3a8a;">${totalNetBilled.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold; color: #047857;">${totalCollected.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold; color: ${totalOutstanding > 0 ? "#b91c1c" : "#047857"};">${totalOutstanding.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td colspan="5" style="background-color: #f1f5f9;"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- CASH RECEIPTS REGISTER (MODEL RV-01) -->
+    <div style="font-size: 11pt; font-weight: bold; margin-bottom: 6px; margin-top: 18px; color: #0f172a;">
+      2. Official Cash Receipt Vouchers &amp; Bank Collections (Model RV-01)
+    </div>
+    <table>
+      <thead>
+        <tr class="subhdr">
+          <th style="width: 30px;">#</th>
+          <th style="width: 110px;">Receipt No</th>
+          <th style="width: 80px;">Date</th>
+          <th style="width: 180px;">Received From (Client)</th>
+          <th style="width: 110px;">Invoice Ref</th>
+          <th style="width: 110px;">Bank Amount (ETB)</th>
+          <th style="width: 100px;">WHT Credit (ETB)</th>
+          <th style="width: 110px;">Total Settled (ETB)</th>
+          <th style="width: 90px;">Method</th>
+          <th style="width: 180px;">Bank / Account</th>
+          <th style="width: 130px;">Transaction Ref</th>
+          <th style="width: 100px;">GL Journal Ref</th>
+          <th style="width: 80px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${receiptRowsXml}
+      </tbody>
+      <tfoot>
+        <tr class="tot">
+          <td colspan="5" style="text-align: right; font-weight: bold;">TOTAL COLLECTIONS:</td>
+          <td style="text-align: right; font-weight: bold; color: #047857;">
+            ${receipts.reduce((s, r) => s + r.amount, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td style="text-align: right; font-weight: bold; color: #b45309;">
+            ${receipts.reduce((s, r) => s + r.clientWhtDeducted, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td style="text-align: right; font-weight: bold; color: #1e3a8a;">
+            ${receipts.reduce((s, r) => s + r.totalCreditSettled, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td colspan="5" style="background-color: #f1f5f9;"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- 4-TIER STATUTORY GOVERNANCE & APPROVAL ENDORSEMENT -->
+    <table style="width: 100%; margin-top: 24px; border: 1pt solid #cbd5e1;">
+      <tr style="background-color: #f8fafc;">
+        <th colspan="4" style="text-align: left; padding: 8px 10px; font-size: 9pt; color: #0f172a; border-bottom: 1pt solid #cbd5e1;">
+          4-TIER REVENUE GOVERNANCE, STATUTORY TAX AUDIT &amp; TREASURY RECONCILIATION
+        </th>
+      </tr>
+      <tr>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">1. Prepared (Billing QS):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Dawit Mengistu</div>
+          <div style="font-size: 8pt; color: #475569;">Commercial Billing QS</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">2. Verified (Treasury Chief):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">W/ro Senait Kebede</div>
+          <div style="font-size: 8pt; color: #475569;">Chief Treasury Cashier</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">3. Certified (Finance Dir.):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Ato Kassahun Mekonnen</div>
+          <div style="font-size: 8pt; color: #475569;">Finance &amp; Commercial Director</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">4. Approved (Managing Dir.):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Ato Tamirat Negash</div>
+          <div style="font-size: 8pt; color: #475569;">Managing Director</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/FIN/012 &bull; Model CR-01 &amp; RV-01 &bull; Client Billing, Revenue Recognition &amp; Cash Collection Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
