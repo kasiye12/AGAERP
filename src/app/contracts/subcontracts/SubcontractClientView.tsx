@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   FileText,
   DollarSign,
@@ -262,6 +263,14 @@ export function SubcontractClientView({
           >
             <Download className="w-4 h-4" />
           </button>
+
+          <Link
+            href="/contracts/subcontracts/reports/of-070"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-bold hover:bg-emerald-100 transition-colors shadow-xs whitespace-nowrap"
+          >
+            <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+            OF-070 Ratings Dossier
+          </Link>
 
           <button
             onClick={() => setShowNewModal(true)}

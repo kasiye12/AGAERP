@@ -5933,6 +5933,300 @@ export function buildOF028SiteInstructionExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/070: SUBCONTRACTOR ANNUAL PERFORMANCE RATING & PREQUALIFICATION
+// Model SPR-01 • PA-SQA-003 & PA-SQA-005 • FIDIC Subcontract 2011 Standards
+// ============================================================================
+
+export interface OF070SubcontractorRatingItem {
+  id: string;
+  subcontractorName: string;
+  trade: string;
+  agreementNo?: string | null;
+  tinNumber?: string | null;
+  vatNumber?: string | null;
+  projectName: string;
+  projectCode: string;
+  contractSum?: number | null;
+  evalPeriod: string;
+  outputRating: number;
+  qualityRating: number;
+  manpowerRating: number;
+  honestyRating: number;
+  supervisionRating: number;
+  taxComplianceType: string;
+  tinVerified: boolean;
+  overallScore: number;
+  prequalificationTier: string; // STRATEGIC_PREFERRED, QUALIFIED_APPROVED, PROVISIONAL_CONDITIONAL, BLACKLISTED
+  status: string;
+  evaluatedBy: string;
+  approvedBy?: string | null;
+  remarks?: string | null;
+  evalDate: string;
+}
+
+export interface OF070SubcontractorRatingReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  filterTrade?: string;
+  totalEvaluations: number;
+  averageScore: number;
+  tierPreferredCount: number;
+  tierApprovedCount: number;
+  tierProvisionalCount: number;
+  tierBlacklistedCount: number;
+  totalActiveContractSum: number;
+  items: OF070SubcontractorRatingItem[];
+}
+
+export function buildOF070SubcontractorRatingExcelXml(
+  data: OF070SubcontractorRatingReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-070 Subcontractor Ratings</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .hdr-primary { background-color: #0f172a; color: #ffffff; }
+        .hdr-secondary { background-color: #1e293b; color: #ffffff; }
+        .num-format { mso-number-format: "\\#,##0\\.00"; text-align: right; font-family: 'Consolas', monospace; }
+        .int-format { mso-number-format: "\\#,##0"; text-align: right; font-family: 'Consolas', monospace; }
+        .kpi-title { font-size: 8.5pt; color: #475569; text-transform: uppercase; font-weight: bold; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; font-family: 'Consolas', monospace; }
+        .row-alt { background-color: #f8fafc; }
+        .tier-preferred { background-color: #f0fdf4; color: #166534; font-weight: bold; }
+        .tier-approved { background-color: #eff6ff; color: #1e40af; font-weight: bold; }
+        .tier-provisional { background-color: #fffbeb; color: #b45309; font-weight: bold; }
+        .tier-blacklisted { background-color: #fef2f2; color: #991b1b; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+
+    <!-- Header Block -->
+    <table style="border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="17" style="border: none; text-align: center; padding-bottom: 4px;">
+          <div style="font-size: 14pt; font-weight: bold; color: #1e293b;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 13pt; font-weight: bold; color: #0f172a; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 9.5pt; color: #475569; margin-top: 2px;">
+            SUBCONTRACTS, PROCUREMENT &amp; TRADE PARTNER PERFORMANCE EVALUATION BOARD
+          </div>
+          <div style="font-size: 12pt; font-weight: bold; color: #059669; margin-top: 6px;">
+            የንዑስ ኮንትራክተሮች የሥራ አፈጻጸም ምዘና እና የብቃት ደረጃ ማረጋገጫ መዝገብ
+          </div>
+          <div style="font-size: 11pt; font-weight: bold; color: #0f172a;">
+            SUBCONTRACTOR ANNUAL PERFORMANCE RATING &amp; PRE-QUALIFICATION REGISTER
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b; margin-top: 3px;">
+            Standard Form: <b>OF/AGA/CON/070</b> &bull; Model SPR-01 &bull; Mandated Criteria PA-SQA-003 &amp; PA-SQA-005 &bull; FIDIC Conditions of Subcontract (2011)
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Metadata Strip -->
+    <table style="margin-bottom: 12px;">
+      <tr style="background-color: #f1f5f9;">
+        <td colspan="4" style="font-size: 9pt;"><b>Scope Filter:</b> ${escapeXml(data.filterProject || "All Operational Project Sites")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Trade Filter:</b> ${escapeXml(data.filterTrade || "All Trade Specialties")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Audit Date:</b> ${escapeXml(data.generatedAt || today)}</td>
+        <td colspan="5" style="font-size: 9pt;"><b>Audited By:</b> ${escapeXml(data.generatedBy || "Subcontracts Evaluation Committee")}</td>
+      </tr>
+    </table>
+
+    <!-- Executive KPI Summary Cards -->
+    <table style="margin-bottom: 14px;">
+      <tr>
+        <td colspan="3" style="background-color: #f8fafc; text-align: center; padding: 8px;">
+          <div class="kpi-title">Total Trade Partners Evaluated</div>
+          <div class="kpi-value">${data.totalEvaluations} <span style="font-size: 8pt; color: #64748b;">Partners</span></div>
+        </td>
+        <td colspan="3" style="background-color: #ecfdf5; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #065f46;">Portfolio Average Score</div>
+          <div class="kpi-value" style="color: #065f46;">${data.averageScore.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">/ 5.00</span></div>
+        </td>
+        <td colspan="3" style="background-color: #eff6ff; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #1e40af;">Class A (Preferred)</div>
+          <div class="kpi-value" style="color: #1e40af;">${data.tierPreferredCount} <span style="font-size: 8pt; color: #64748b;">Strategic</span></div>
+        </td>
+        <td colspan="4" style="background-color: #f0fdf4; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #166534;">Class B (Approved) / Class C (Provisional)</div>
+          <div class="kpi-value" style="color: #166534;">${data.tierApprovedCount} <span style="font-size: 9pt; color: #64748b;">Appr.</span> / ${data.tierProvisionalCount} <span style="font-size: 9pt; color: #b45309;">Prov.</span></div>
+        </td>
+        <td colspan="4" style="background-color: #fef2f2; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #991b1b;">Committed Subcontract Value (ETB)</div>
+          <div class="kpi-value" style="color: #991b1b;">${data.totalActiveContractSum.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Main Register Table -->
+    <table>
+      <thead>
+        <tr class="hdr-primary">
+          <th style="width: 35px;">No.</th>
+          <th style="width: 170px;">Subcontractor Name</th>
+          <th style="width: 140px;">Trade Specialty</th>
+          <th style="width: 110px;">Agreement No.</th>
+          <th style="width: 140px;">Project Site</th>
+          <th style="width: 110px;">Contract Sum (ETB)</th>
+          <th style="width: 90px;">TIN / VAT</th>
+          <th style="width: 110px;">Review Period</th>
+          <th style="width: 45px;">Output</th>
+          <th style="width: 45px;">Quality</th>
+          <th style="width: 45px;">Crew</th>
+          <th style="width: 45px;">Honesty</th>
+          <th style="width: 45px;">Safety</th>
+          <th style="width: 60px;">Score</th>
+          <th style="width: 110px;">Prequalification</th>
+          <th style="width: 85px;">Status</th>
+          <th style="width: 140px;">Evaluator / Approver</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  let totalContractSum = 0;
+
+  data.items.forEach((item, index) => {
+    const isAlt = index % 2 === 1 ? 'class="row-alt"' : "";
+    totalContractSum += Number(item.contractSum || 0);
+
+    let tierClass = "tier-approved";
+    if (item.prequalificationTier === "STRATEGIC_PREFERRED") tierClass = "tier-preferred";
+    else if (item.prequalificationTier === "PROVISIONAL_CONDITIONAL") tierClass = "tier-provisional";
+    else if (item.prequalificationTier === "BLACKLISTED") tierClass = "tier-blacklisted";
+
+    xml += `
+      <tr ${isAlt}>
+        <td class="text-center font-mono">${index + 1}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.subcontractorName)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.trade)}</div>
+        </td>
+        <td>${escapeXml(item.trade)}</td>
+        <td class="text-center font-mono font-bold">${escapeXml(item.agreementNo || "-")}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.projectName)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.projectCode)}</div>
+        </td>
+        <td class="num-format font-bold">${item.contractSum ? Number(item.contractSum).toFixed(2) : "-"}</td>
+        <td class="text-center font-mono" style="font-size: 8.5pt;">
+          <div>${escapeXml(item.tinNumber || "No TIN")}</div>
+          <div style="color: #166534;">${escapeXml(item.taxComplianceType)}</div>
+        </td>
+        <td class="text-center" style="font-size: 9pt;">${escapeXml(item.evalPeriod)}</td>
+        <td class="text-center font-mono font-bold">${item.outputRating}/5</td>
+        <td class="text-center font-mono font-bold">${item.qualityRating}/5</td>
+        <td class="text-center font-mono font-bold">${item.manpowerRating}/5</td>
+        <td class="text-center font-mono font-bold">${item.honestyRating}/5</td>
+        <td class="text-center font-mono font-bold">${item.supervisionRating}/5</td>
+        <td class="text-center font-mono font-bold" style="font-size: 11pt; color: #047857;">
+          ${Number(item.overallScore).toFixed(2)}
+        </td>
+        <td class="text-center ${tierClass}">${escapeXml(item.prequalificationTier)}</td>
+        <td class="text-center font-bold">${escapeXml(item.status)}</td>
+        <td style="font-size: 8.5pt;">
+          <div><b>Eval:</b> ${escapeXml(item.evaluatedBy)}</div>
+          ${item.approvedBy ? `<div><b>Appr:</b> ${escapeXml(item.approvedBy)}</div>` : ""}
+        </td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="hdr-primary">
+        <td colspan="5" class="text-right font-bold">TOTAL COMMITTED SUBCONTRACT PORTFOLIO (ETB):</td>
+        <td class="num-format font-bold" style="color: #86efac;">${totalContractSum.toFixed(2)}</td>
+        <td colspan="11"></td>
+      </tr>
+      </tbody>
+    </table>
+    <br/>
+
+    <!-- 4-Tier Statutory Governance Sign-off Matrix -->
+    <table>
+      <tr class="hdr-primary">
+        <th style="width: 25%;">1. EVALUATED BY (Project Manager)</th>
+        <th style="width: 25%;">2. TECHNICAL AUDITED (Lead QA/QC Inspector)</th>
+        <th style="width: 25%;">3. COMMERCIAL &amp; TAX REVIEW (Procurement Head)</th>
+        <th style="width: 25%;">4. APPROVED BY (Managing Director)</th>
+      </tr>
+      <tr>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Dawit Tadesse</div>
+          <div><b>Designation:</b> TNT Resident Project Manager</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Yared Tesfaye</div>
+          <div><b>Designation:</b> Lead QA/QC Quality Engineer</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Solomon Kebede</div>
+          <div><b>Designation:</b> Head of Procurement &amp; Contracts</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Tibebe Zerihun</div>
+          <div><b>Designation:</b> Managing Director / Chief Executive</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/070 &bull; Model SPR-01 &bull; Subcontractor Annual Performance Rating &amp; Pre-qualification Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
