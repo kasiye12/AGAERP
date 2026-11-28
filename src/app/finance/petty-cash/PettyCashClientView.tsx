@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Wallet,
   Receipt,
@@ -174,9 +175,17 @@ export function PettyCashClientView({
 
           {/* Quick Action Dispatcher */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/finance/petty-cash/reports/of-020"
+              className="px-3.5 py-2.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-lg transition flex items-center gap-1.5"
+              title="Official Form OF/AGA/FIN/020 - Site Imprest Petty Cash Dossier"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-slate-950" />
+              OF-020 Imprest Dossier
+            </Link>
             <button
               onClick={() => setIsNewVoucherOpen(true)}
-              className="px-4 py-2.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-lg transition flex items-center gap-2"
+              className="px-4 py-2.5 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 rounded-xl shadow transition flex items-center gap-2"
             >
               <Plus className="w-4 h-4" />
               Issue Voucher (OF-042)

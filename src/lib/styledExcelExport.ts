@@ -7503,6 +7503,331 @@ export function buildOF019WirExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/FIN/020: SITE IMPREST & PETTY CASH EXPENDITURE RECONCILIATION
+// Standard Form OF/AGA/FIN/020 • Issue № 1 • Model PC-01
+// Ethiopian Ministry of Finance Directives / IFRS / GAAP Property & Cash Rules
+// ============================================================================
+
+export interface OF020ImprestFloatItem {
+  id: string;
+  floatCode: string;
+  projectName: string;
+  projectCode: string;
+  custodianName: string;
+  custodianPhone?: string | null;
+  location: string;
+  authorizedCeiling: number;
+  currentCashBalance: number;
+  unreplenishedVouchersTotal: number;
+  lowFloatThreshold: number;
+  bankAccountRef?: string | null;
+  status: string;
+  lastReplenishedDate?: string | null;
+  lastAuditDate?: string | null;
+}
+
+export interface OF020PettyCashVoucherItem {
+  id: string;
+  voucherNo: string;
+  floatCode: string;
+  projectName: string;
+  projectCode: string;
+  voucherDate: string;
+  payeeName: string;
+  category: string;
+  description: string;
+  amount: number;
+  receiptRef?: string | null;
+  paidBy: string;
+  verifiedBy?: string | null;
+  approvedBy?: string | null;
+  status: string;
+  replenishmentNo?: string | null;
+}
+
+export interface OF020PettyCashReportData {
+  reportDate?: string;
+  projectName?: string;
+  projectCode?: string;
+  floats: OF020ImprestFloatItem[];
+  vouchers: OF020PettyCashVoucherItem[];
+  totalCeiling: number;
+  totalCashInVault: number;
+  totalUnreplenished: number;
+  totalPendingReplenishment: number;
+}
+
+export function buildOF020PettyCashExcelXml(
+  data: OF020PettyCashReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = data.reportDate || new Date().toISOString().split("T")[0];
+
+  const liquidityHealthPct =
+    data.totalCeiling > 0
+      ? ((data.totalCashInVault / data.totalCeiling) * 100).toFixed(1)
+      : "0.0";
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-020 Petty Cash Dossier</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .bold { font-weight: bold; }
+        .header-bg { background-color: #0f172a; color: #ffffff; }
+        .sub-bg { background-color: #1e293b; color: #f8fafc; }
+        .section-header { background-color: #f1f5f9; color: #0f172a; font-weight: bold; font-size: 12px; }
+        .kpi-bg { background-color: #f8fafc; font-weight: bold; }
+        .gold-bg { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+        .green-bg { background-color: #ecfdf5; color: #065f46; font-weight: bold; }
+        .rose-bg { background-color: #ffe4e6; color: #9f1239; font-weight: bold; }
+        .blue-bg { background-color: #eff6ff; color: #1e40af; font-weight: bold; }
+        .num-format { mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+      </style>
+    </head>
+    <body>
+    <table>
+      <tr>
+        <td colspan="11" class="header-bg text-center" style="font-size: 16px; font-weight: bold; padding: 10px;">
+          ${escapeXml(companyAm)} &bull; ${escapeXml(companyEn)}
+        </td>
+      </tr>
+      <tr>
+        <td colspan="11" class="sub-bg text-center" style="font-size: 12px; font-weight: bold; padding: 6px;">
+          SITE IMPREST &amp; PETTY CASH EXPENDITURE RECONCILIATION DOSSIER
+        </td>
+      </tr>
+      <tr>
+        <td colspan="11" class="text-center" style="background-color: #f8fafc; font-size: 10px; color: #475569; border-bottom: 2px solid #0f172a;">
+          Standard Form: <b>OF/AGA/FIN/020</b> &bull; Model PC-01 &bull; Forms OF-042 / OF-043 Standard &bull; Ministry of Finance &amp; Ethiopian GAAP Directives
+        </td>
+      </tr>
+    </table>
+
+    <br/>
+
+    <!-- Summary KPI Scope -->
+    <table style="margin-bottom: 15px;">
+      <tr>
+        <td colspan="3" class="kpi-bg text-left"><b>Project / Corridors:</b> ${escapeXml(data.projectName || "All Active Site Projects")}</td>
+        <td colspan="2" class="kpi-bg text-left"><b>Project Code:</b> ${escapeXml(data.projectCode || "ALL-PRJ")}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Report Date:</b> ${escapeXml(today)}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Vault Liquidity Health:</b> ${liquidityHealthPct}% In Cash</td>
+      </tr>
+      <tr>
+        <td colspan="3" class="blue-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Total Authorized Ceilings</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalCeiling.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+        <td colspan="2" class="green-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Physical Cash in Safe</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalCashInVault.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+        <td colspan="3" class="rose-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Spent / Unreplenished Vouchers</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalUnreplenished.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+        <td colspan="3" class="gold-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Pending HO Replenishments</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalPendingReplenishment.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Table 1: Site Imprest Floats Summary -->
+    <table style="margin-bottom: 20px;">
+      <thead>
+        <tr>
+          <td colspan="11" class="section-header">1. SITE IMPREST FLOATS &amp; VAULT BALANCES SUMMARY</td>
+        </tr>
+        <tr style="background-color: #1e293b; color: #ffffff;">
+          <th style="width: 35px;" class="text-center">№</th>
+          <th style="width: 110px;" class="text-center">Float Code</th>
+          <th style="width: 150px;">Project &amp; Code</th>
+          <th style="width: 140px;">Custodian Cashier</th>
+          <th style="width: 140px;">Site Vault Location</th>
+          <th style="width: 110px;" class="text-right">Authorized Ceiling (ETB)</th>
+          <th style="width: 110px;" class="text-right">Cash in Safe (ETB)</th>
+          <th style="width: 110px;" class="text-right">Unreplenished Spent (ETB)</th>
+          <th style="width: 80px;" class="text-center">Float %</th>
+          <th style="width: 150px;">Linked Site Bank Branch</th>
+          <th style="width: 80px;" class="text-center">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.floats
+          .map((f, index) => {
+            const rowClass = index % 2 === 1 ? 'style="background-color: #f8fafc;"' : "";
+            const cashPct = f.authorizedCeiling > 0 ? ((f.currentCashBalance / f.authorizedCeiling) * 100).toFixed(1) : "0.0";
+            return `
+            <tr ${rowClass}>
+              <td class="text-center">${index + 1}</td>
+              <td class="text-center font-mono bold">${escapeXml(f.floatCode)}</td>
+              <td><b>${escapeXml(f.projectCode)}</b> &bull; ${escapeXml(f.projectName)}</td>
+              <td><b>${escapeXml(f.custodianName)}</b><br/><span style="font-size: 9px; color: #64748b;">${escapeXml(f.custodianPhone || "")}</span></td>
+              <td>${escapeXml(f.location)}</td>
+              <td class="text-right num-format bold" style="color: #1e40af;">${f.authorizedCeiling.toFixed(2)}</td>
+              <td class="text-right num-format bold" style="color: #065f46;">${f.currentCashBalance.toFixed(2)}</td>
+              <td class="text-right num-format bold" style="color: #b91c1c;">${f.unreplenishedVouchersTotal.toFixed(2)}</td>
+              <td class="text-center bold" style="color: ${Number(cashPct) < 30 ? "#b91c1c" : "#065f46"};">${cashPct}%</td>
+              <td style="font-size: 9.5px;">${escapeXml(f.bankAccountRef || "Site Cash Vault Safe")}</td>
+              <td class="text-center bold">${escapeXml(f.status)}</td>
+            </tr>`;
+          })
+          .join("")}
+      </tbody>
+      <tfoot>
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="5" class="text-right bold">TOTALS:</td>
+          <td class="text-right num-format bold" style="color: #1e40af;">${data.totalCeiling.toFixed(2)}</td>
+          <td class="text-right num-format bold" style="color: #065f46;">${data.totalCashInVault.toFixed(2)}</td>
+          <td class="text-right num-format bold" style="color: #b91c1c;">${data.totalUnreplenished.toFixed(2)}</td>
+          <td class="text-center bold">${liquidityHealthPct}%</td>
+          <td colspan="2">-</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <br/>
+
+    <!-- Table 2: Petty Cash Vouchers Expense Log -->
+    <table style="margin-bottom: 25px;">
+      <thead>
+        <tr>
+          <td colspan="11" class="section-header">2. PETTY CASH VOUCHERS (PCV) EXPENSE EXPENDITURE REGISTER (FORM OF-042)</td>
+        </tr>
+        <tr style="background-color: #1e293b; color: #ffffff;">
+          <th style="width: 35px;" class="text-center">№</th>
+          <th style="width: 120px;" class="text-center">Voucher №</th>
+          <th style="width: 80px;" class="text-center">Date</th>
+          <th style="width: 100px;" class="text-center">Float Code</th>
+          <th style="width: 150px;">Payee / Vendor</th>
+          <th style="width: 130px;" class="text-center">Expense Category</th>
+          <th style="width: 220px;">Expense Description</th>
+          <th style="width: 100px;" class="text-right">Amount (ETB)</th>
+          <th style="width: 110px;" class="text-center">Receipt Ref</th>
+          <th style="width: 110px;">Paid By</th>
+          <th style="width: 90px;" class="text-center">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.vouchers
+          .map((v, idx) => {
+            const vBg = idx % 2 === 1 ? 'style="background-color: #f8fafc;"' : "";
+            return `
+            <tr ${vBg}>
+              <td class="text-center">${idx + 1}</td>
+              <td class="text-center font-mono bold">${escapeXml(v.voucherNo)}</td>
+              <td class="text-center font-mono">${escapeXml(v.voucherDate.split("T")[0])}</td>
+              <td class="text-center font-mono">${escapeXml(v.floatCode)}</td>
+              <td><b>${escapeXml(v.payeeName)}</b></td>
+              <td class="text-center font-mono" style="font-size: 9.5px;">${escapeXml(v.category)}</td>
+              <td>${escapeXml(v.description)}</td>
+              <td class="text-right num-format bold" style="color: #065f46;">${v.amount.toFixed(2)}</td>
+              <td class="text-center font-mono text-slate-500">${escapeXml(v.receiptRef || "—")}</td>
+              <td>${escapeXml(v.paidBy)}</td>
+              <td class="text-center bold">${escapeXml(v.status)}</td>
+            </tr>`;
+          })
+          .join("")}
+      </tbody>
+      <tfoot>
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="7" class="text-right bold">TOTAL EXPENDITURES VOUCHED:</td>
+          <td class="text-right num-format bold" style="color: #065f46;">
+            ${data.vouchers.reduce((s, v) => s + v.amount, 0).toFixed(2)}
+          </td>
+          <td colspan="3">-</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- Official Statutory Approvals Matrix -->
+    <table style="width: 100%; border: 1px solid #cbd5e1; margin-top: 20px;">
+      <tr>
+        <td colspan="4" style="background-color: #f1f5f9; font-weight: bold; font-size: 10pt; text-align: center; border-bottom: 2px solid #0f172a; padding: 6px;">
+          STATUTORY REPLENISHMENT &amp; AUDIT APPROVAL MATRIX (ETHIOPIAN GAAP &amp; MOF CASH DIRECTIVES)
+        </td>
+      </tr>
+      <tr>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">1. Site Cashier (Counted &amp; Balanced):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">W/ro Selamawit Bekele</div>
+          <div style="font-size: 8pt; color: #475569;">Site Imprest Custodian</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">2. Project Accountant (Verified Receipts):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Ato Daniel Haile</div>
+          <div style="font-size: 8pt; color: #475569;">Chief Project Accountant</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">3. Resident Project Manager (Certified):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Dawit Tadesse</div>
+          <div style="font-size: 8pt; color: #475569;">Resident Project Manager (PE)</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">4. Chief Financial Officer / GM (Approved):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Ato Fikadu Worku</div>
+          <div style="font-size: 8pt; color: #475569;">Finance Director / HO Controller</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/FIN/020 &bull; Model PC-01 &bull; Site Imprest Petty Cash Expenditure Reconciliation &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
