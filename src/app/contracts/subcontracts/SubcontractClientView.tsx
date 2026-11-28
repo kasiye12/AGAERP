@@ -24,6 +24,7 @@ import {
   Eye,
   Trash2,
   Edit,
+  Briefcase,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -270,6 +271,15 @@ export function SubcontractClientView({
           >
             <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
             OF-070 Ratings Dossier
+          </Link>
+
+          <Link
+            href="/contracts/subcontracts/reports/of-059"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 text-xs font-bold hover:bg-blue-100 transition-colors shadow-xs whitespace-nowrap"
+            title="Form OF/AGA/CON/059 - Subcontractor Variation Orders & Scope Adjustments Dossier"
+          >
+            <Briefcase className="w-3.5 h-3.5 text-blue-600" />
+            OF-059 Subcontract VOs
           </Link>
 
           <button

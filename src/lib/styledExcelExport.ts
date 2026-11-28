@@ -8194,6 +8194,292 @@ export function buildOF025FuelExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/059: SUBCONTRACTOR VARIATION ORDERS, SCOPE ADJUSTMENTS & VALUE REVISIONS
+// Model SVO-01 • FIDIC Subcontract (2011) Cl. 13 & Ethiopian PPA 2011 Standard Conditions
+// ============================================================================
+
+export interface OF059SubcontractVoItem {
+  voNumber: string;
+  projectCode: string;
+  projectName: string;
+  subcontractorName: string;
+  subcontractorTin?: string | null;
+  title: string;
+  variationType: string;
+  boqItemRef?: string | null;
+  unit: string;
+  quantity: number;
+  unitRate: number;
+  amount: number;
+  eotDays: number;
+  baseContractSum: number;
+  previousVoSum: number;
+  revisedSubcontractSum: number;
+  justification?: string | null;
+  siteInstructionRef?: string | null;
+  consultantApprovalRef?: string | null;
+  status: string;
+  effectiveDate: string;
+  preparedBy: string;
+  reviewedBy?: string | null;
+  certifiedBy?: string | null;
+  approvedBy?: string | null;
+}
+
+export interface OF059SubcontractVoReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  projectName?: string;
+  projectCode?: string;
+  reportPeriod?: string;
+  generatedDate?: string;
+  items: OF059SubcontractVoItem[];
+}
+
+export function buildOF059SubcontractVoExcelXml(data: OF059SubcontractVoReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const items = data.items || [];
+
+  const totalCount = items.length;
+  const additionsSum = items
+    .filter((i) => i.amount > 0)
+    .reduce((acc, i) => acc + i.amount, 0);
+  const omissionsSum = items
+    .filter((i) => i.amount < 0)
+    .reduce((acc, i) => acc + i.amount, 0);
+  const netAmountSum = items.reduce((acc, i) => acc + i.amount, 0);
+  const totalEotDays = items.reduce((acc, i) => acc + (i.eotDays || 0), 0);
+  const totalBaseContractSum = items.reduce((acc, i) => acc + (i.baseContractSum || 0), 0);
+  const totalRevisedSubcontractSum = items.reduce((acc, i) => acc + (i.revisedSubcontractSum || 0), 0);
+
+  const rowsXml = items
+    .map((item, idx) => {
+      const netPct = item.baseContractSum > 0 ? (item.amount / item.baseContractSum) * 100 : 0;
+      const typeColor =
+        item.variationType === "ADDITION"
+          ? "#047857"
+          : item.variationType === "OMISSION"
+          ? "#b91c1c"
+          : item.variationType === "PRICE_ESCALATION"
+          ? "#b45309"
+          : "#4338ca";
+
+      return `
+        <tr>
+          <td style="text-align: center; vertical-align: middle;">${idx + 1}</td>
+          <td style="font-weight: bold; color: #1e3a8a; vertical-align: middle;">${escapeXml(item.voNumber)}</td>
+          <td style="vertical-align: middle;">${escapeXml(item.projectName)} (${escapeXml(item.projectCode)})</td>
+          <td style="vertical-align: middle; font-weight: 600;">${escapeXml(item.subcontractorName)}</td>
+          <td style="vertical-align: middle;">${escapeXml(item.title)}</td>
+          <td style="text-align: center; vertical-align: middle; font-weight: bold; color: ${typeColor};">
+            ${escapeXml(item.variationType)}
+          </td>
+          <td style="text-align: center; vertical-align: middle;">${escapeXml(item.boqItemRef || "-")}</td>
+          <td style="text-align: center; vertical-align: middle;">${escapeXml(item.unit)}</td>
+          <td style="text-align: right; vertical-align: middle;">${item.quantity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })}</td>
+          <td style="text-align: right; vertical-align: middle;">${item.unitRate.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; font-weight: bold; color: ${item.amount >= 0 ? "#047857" : "#b91c1c"};">
+            ${item.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td style="text-align: center; vertical-align: middle; font-weight: bold;">${item.eotDays > 0 ? `+${item.eotDays}d` : "0d"}</td>
+          <td style="text-align: right; vertical-align: middle;">${item.baseContractSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle;">${item.previousVoSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; vertical-align: middle; font-weight: bold; color: #1e3a8a;">${item.revisedSubcontractSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: center; vertical-align: middle; font-size: 8.5pt;">${netPct >= 0 ? "+" : ""}${netPct.toFixed(2)}%</td>
+          <td style="vertical-align: middle; font-size: 8.5pt;">${escapeXml(item.siteInstructionRef || "-")}</td>
+          <td style="vertical-align: middle; font-size: 8.5pt;">${escapeXml(item.consultantApprovalRef || "-")}</td>
+          <td style="text-align: center; vertical-align: middle; font-weight: bold;">${escapeXml(item.status)}</td>
+          <td style="text-align: center; vertical-align: middle;">${escapeXml(item.effectiveDate ? item.effectiveDate.slice(0, 10) : "")}</td>
+          <td style="vertical-align: middle; font-size: 8pt;">${escapeXml(item.preparedBy)} / ${escapeXml(item.approvedBy || "Pending")}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-059 Subcontract VOs</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:Orientation>Landscape</x:Orientation>
+                </x:Print>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9pt; color: #0f172a; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 0.5pt solid #cbd5e1; padding: 6px 8px; }
+        .hdr { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+        .subhdr { background-color: #1e293b; color: #f8fafc; font-weight: bold; }
+        .kpi-title { font-size: 8pt; color: #64748b; text-transform: uppercase; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; }
+        .tot { background-color: #f1f5f9; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+    <!-- HEADER -->
+    <table style="width: 100%; border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="11" style="border: none;">
+          <div style="font-size: 14pt; font-weight: bold; color: #0f172a;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 11pt; color: #475569;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 12pt; font-weight: bold; color: #0284c7; margin-top: 4px;">
+            FORM OF/AGA/CON/059: SUBCONTRACTOR VARIATION ORDERS &amp; SCOPE ADJUSTMENT REGISTER
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b;">
+            Under FIDIC Subcontract (2011) Clause 13 &amp; Ethiopian PPA 2011 Standard Conditions &bull; Model SVO-01
+          </div>
+        </td>
+        <td colspan="10" style="border: none; text-align: right; vertical-align: top;">
+          <div style="font-size: 9pt; font-weight: bold;">Document Ref: OF/TNT/CON/059</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Issue No: 02 &bull; 2026</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Generated: ${escapeXml(today)}</div>
+          <div style="font-size: 8.5pt; color: #64748b;">Scope: ${escapeXml(data.projectName || "All Corporate Project Sites")}</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- EXECUTIVE KPI RECAPITULATION -->
+    <table style="width: 100%; margin-bottom: 16px;">
+      <tr style="background-color: #f8fafc;">
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #0284c7;">
+          <div class="kpi-title">Total Subcontract VOs</div>
+          <div class="kpi-value">${totalCount} <span style="font-size: 9pt; font-weight: normal; color: #64748b;">Orders</span></div>
+          <div style="font-size: 7.5pt; color: #64748b;">Form OF-059 Registered</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #047857;">
+          <div class="kpi-title">Gross Scope Additions</div>
+          <div class="kpi-value" style="color: #047857;">ETB ${additionsSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Approved Supplementary Items</div>
+        </td>
+        <td colspan="5" style="padding: 10px; border-left: 3pt solid #b91c1c;">
+          <div class="kpi-title">Gross Scope Omissions</div>
+          <div class="kpi-value" style="color: #b91c1c;">ETB ${omissionsSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Value Engineering Deletions</div>
+        </td>
+        <td colspan="6" style="padding: 10px; border-left: 3pt solid #d97706;">
+          <div class="kpi-title">Net Value &amp; Time Extension</div>
+          <div class="kpi-value" style="color: #1e3a8a;">ETB ${netAmountSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} &bull; +${totalEotDays} Days</div>
+          <div style="font-size: 7.5pt; color: #64748b;">Cumulative Contract Revision</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- REGISTER TABLE -->
+    <table>
+      <thead>
+        <tr class="hdr">
+          <th style="width: 30px;">#</th>
+          <th style="width: 110px;">VO Number</th>
+          <th style="width: 180px;">Project Site</th>
+          <th style="width: 180px;">Subcontractor Partner</th>
+          <th style="width: 240px;">Variation Title &amp; Description</th>
+          <th style="width: 110px;">Type</th>
+          <th style="width: 100px;">BoQ Item</th>
+          <th style="width: 50px;">Unit</th>
+          <th style="width: 70px;">Qty</th>
+          <th style="width: 90px;">Rate (ETB)</th>
+          <th style="width: 110px;">Amount (ETB)</th>
+          <th style="width: 60px;">EOT</th>
+          <th style="width: 110px;">Base Sum (ETB)</th>
+          <th style="width: 110px;">Prior VOs (ETB)</th>
+          <th style="width: 110px;">Revised Sum (ETB)</th>
+          <th style="width: 70px;">Adj %</th>
+          <th style="width: 100px;">Site Instr. Ref</th>
+          <th style="width: 110px;">Consultant Appr.</th>
+          <th style="width: 90px;">Status</th>
+          <th style="width: 80px;">Effective</th>
+          <th style="width: 180px;">Signatories</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsXml}
+      </tbody>
+      <tfoot>
+        <tr class="tot">
+          <td colspan="10" style="text-align: right; font-weight: bold;">TOTAL CUMULATIVE REVISIONS:</td>
+          <td style="text-align: right; font-weight: bold; color: ${netAmountSum >= 0 ? "#047857" : "#b91c1c"};">
+            ETB ${netAmountSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td style="text-align: center; font-weight: bold;">+${totalEotDays}d</td>
+          <td style="text-align: right; font-weight: bold;">${totalBaseContractSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align: right; font-weight: bold;">-</td>
+          <td style="text-align: right; font-weight: bold; color: #1e3a8a;">${totalRevisedSubcontractSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td colspan="6" style="background-color: #f1f5f9;"></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- 4-TIER STATUTORY GOVERNANCE & APPROVAL ENDORSEMENT -->
+    <table style="width: 100%; margin-top: 24px; border: 1pt solid #cbd5e1;">
+      <tr style="background-color: #f8fafc;">
+        <th colspan="4" style="text-align: left; padding: 8px 10px; font-size: 9pt; color: #0f172a; border-bottom: 1pt solid #cbd5e1;">
+          4-TIER STATUTORY APPROVAL &amp; FIDIC CL. 13 CONTRACTUAL ENDORSEMENT
+        </th>
+      </tr>
+      <tr>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">1. Prepared by (Site QS):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Daniel Tadesse</div>
+          <div style="font-size: 8pt; color: #475569;">Site Quantity Surveyor</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">2. Reviewed by (Resident Eng.):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Michael Tesfaye</div>
+          <div style="font-size: 8pt; color: #475569;">Resident Project Engineer</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px; border-right: 0.5pt solid #cbd5e1;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">3. Certified by (Commercial Dir.):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Ato Yonas Alemu</div>
+          <div style="font-size: 8pt; color: #475569;">Commercial &amp; Contracts Director</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">4. Approved by (General Manager):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Tesfaye Wolde</div>
+          <div style="font-size: 8pt; color: #475569;">Managing Director / GM</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/059 &bull; Model SVO-01 &bull; Subcontractor Variation Orders &amp; Scope Adjustment Register &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
