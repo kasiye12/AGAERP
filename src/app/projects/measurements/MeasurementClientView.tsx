@@ -269,6 +269,13 @@ export function MeasurementClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/projects/measurements/reports/of-035"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shadow-sm"
+          >
+            <FileText className="w-4 h-4" />
+            <span>OF-035 Take-Off Dossier</span>
+          </Link>
           <button
             onClick={handleExportCsv}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-2xs"

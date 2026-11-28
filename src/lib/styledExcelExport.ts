@@ -9446,6 +9446,366 @@ export function buildOF015BankReconciliationExcelXml(data: OF015BankReconciliati
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/035: JOINT SITE MEASUREMENT & QUANTITY TAKE-OFF DOSSIER
+// MODEL MS-01 (FIDIC Clause 12 & ERA Standard Specifications)
+// ============================================================================
+
+export interface OF035MeasurementTakeOffItemData {
+  id: string;
+  locationStation: string;
+  description: string;
+  numberOfUnits: number;
+  lengthM: number;
+  widthM: number;
+  heightDepthM: number;
+  deductionQuantity: number;
+  computedQuantity: number;
+  unit: string;
+  remarks?: string | null;
+}
+
+export interface OF035MeasurementSheetData {
+  id: string;
+  sheetNo: string;
+  formCode: string;
+  docRef: string;
+  issueNo: string;
+  projectName: string;
+  projectCode: string;
+  subcontractorName?: string | null;
+  date: string;
+  dateEth?: string | null;
+  chainageStation: string;
+  structureElement: string;
+  boqItemRef: string;
+  itemDescription: string;
+  unitOfMeasure: string;
+  contractRate: number;
+  totalMeasuredQuantity: number;
+  totalValuationEtb: number;
+  status: string;
+  ipcRef?: string | null;
+  contractorQuantitySurveyor: string;
+  consultantEngineerName?: string | null;
+  consultantFirm?: string | null;
+  subcontractorRepresentative?: string | null;
+  projectManager?: string | null;
+  remarks?: string | null;
+  items: OF035MeasurementTakeOffItemData[];
+}
+
+export interface OF035MeasurementReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  generatedDate?: string;
+  sheets: OF035MeasurementSheetData[];
+}
+
+export function buildOF035MeasurementSheetExcelXml(data: OF035MeasurementReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const sheets = data.sheets || [];
+
+  const totalSheets = sheets.length;
+  const certifiedSheets = sheets.filter(
+    (s) => s.status === "CONSULTANT_APPROVED" || s.status === "INCORPORATED_IN_IPC"
+  );
+  const pendingSheets = sheets.filter((s) => s.status === "JOINT_VERIFICATION" || s.status === "DRAFT");
+
+  const totalValuation = sheets.reduce((acc, s) => acc + (s.totalValuationEtb || 0), 0);
+  const certifiedValuation = certifiedSheets.reduce((acc, s) => acc + (s.totalValuationEtb || 0), 0);
+  const pendingValuation = pendingSheets.reduce((acc, s) => acc + (s.totalValuationEtb || 0), 0);
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Joint Measurement Sheets</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Tahoma, sans-serif; font-size: 9pt; color: #1e293b; }
+    table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+    th, td { border: 0.5pt solid #cbd5e1; padding: 4px 6px; vertical-align: middle; }
+    .header-title { font-size: 15pt; font-weight: bold; color: #0f172a; text-align: center; }
+    .header-sub { font-size: 10pt; color: #475569; text-align: center; font-weight: 600; }
+    .doc-meta { font-size: 8.5pt; color: #334155; }
+    .kpi-title { font-size: 8pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+    .kpi-value { font-size: 12pt; font-weight: bold; color: #0f172a; }
+    .col-header { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; font-size: 8.5pt; }
+    .sub-col-header { background-color: #334155; color: #ffffff; font-weight: 600; text-align: center; font-size: 8pt; }
+    .sheet-title-row { background-color: #f1f5f9; font-weight: bold; color: #0f172a; font-size: 9pt; }
+    .total-row { background-color: #e2e8f0; font-weight: bold; color: #0f172a; font-size: 9pt; }
+    .num { text-align: right; mso-number-format: "#,##0.00"; }
+    .text-center { text-align: center; }
+    .status-badge { font-weight: bold; text-align: center; font-size: 8pt; }
+    .status-approved { background-color: #dcfce7; color: #166534; }
+    .status-ipc { background-color: #dbeafe; color: #1e40af; }
+    .status-pending { background-color: #fef9c3; color: #854d0e; }
+    .status-draft { background-color: #f1f5f9; color: #475569; }
+    .status-rejected { background-color: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <table>
+    <colgroup>
+      <col style="width: 35px;" />
+      <col style="width: 110px;" />
+      <col style="width: 90px;" />
+      <col style="width: 140px;" />
+      <col style="width: 120px;" />
+      <col style="width: 140px;" />
+      <col style="width: 90px;" />
+      <col style="width: 160px;" />
+      <col style="width: 50px;" />
+      <col style="width: 85px;" />
+      <col style="width: 85px;" />
+      <col style="width: 110px;" />
+      <col style="width: 110px;" />
+      <col style="width: 90px;" />
+      <col style="width: 140px;" />
+    </colgroup>
+
+    <!-- Header Block -->
+    <tr>
+      <td colspan="15" class="header-title" style="border: none; padding-top: 8px;">
+        ${escapeXml(companyEn)} &bull; ${escapeXml(companyAm)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="15" class="header-sub" style="border: none; padding-bottom: 2px;">
+        JOINT SITE MEASUREMENT &amp; PHYSICAL QUANTITY TAKE-OFF DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="15" style="text-align: center; font-size: 8.5pt; color: #64748b; border: none; padding-bottom: 8px;">
+        የጋራ ሳይት ቅየሳና ልኬት ማረጋገጫ ሰነድ &bull; FIDIC Cl. 12 &amp; 14 &bull; ERA Standard Specifications Div 1000/2000 &bull; MoUDC Directives
+      </td>
+    </tr>
+
+    <!-- Document Control Metadata -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="3" class="doc-meta"><strong>Form Ref:</strong> OF/AGA/CON/035</td>
+      <td colspan="4" class="doc-meta"><strong>Standard Model:</strong> MODEL MS-01</td>
+      <td colspan="4" class="doc-meta"><strong>Issue Version:</strong> 02 &bull; 2026</td>
+      <td colspan="4" class="doc-meta" style="text-align: right;"><strong>Report Date:</strong> ${escapeXml(today)}</td>
+    </tr>
+
+    <tr><td colspan="15" style="border: none; height: 10px;"></td></tr>
+
+    <!-- Executive KPI Summary Cards -->
+    <tr>
+      <td colspan="3" style="background-color: #f1f5f9; text-align: center; padding: 6px;">
+        <div class="kpi-title">Total Measurement Sheets</div>
+        <div class="kpi-value">${totalSheets}</div>
+        <div style="font-size: 7.5pt; color: #64748b;">${certifiedSheets.length} Approved &bull; ${pendingSheets.length} Pending</div>
+      </td>
+      <td colspan="4" style="background-color: #ecfdf5; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #065f46;">Total Certified Valuation</div>
+        <div class="kpi-value" style="color: #047857;">ETB ${certifiedValuation.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #059669;">Consultant Approved / IPC Included</div>
+      </td>
+      <td colspan="4" style="background-color: #fefce8; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #854d0e;">Pending Joint Verification</div>
+        <div class="kpi-value" style="color: #a16207;">ETB ${pendingValuation.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #ca8a04;">Under Tri-Partite Site Check</div>
+      </td>
+      <td colspan="4" style="background-color: #eff6ff; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #1e40af;">Total Measured Gross Valuation</div>
+        <div class="kpi-value" style="color: #1d4ed8;">ETB ${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #3b82f6;">All Certified &amp; Work-in-Progress</div>
+      </td>
+    </tr>
+
+    <tr><td colspan="15" style="border: none; height: 12px;"></td></tr>
+
+    <!-- Master Sheets Register Table -->
+    <tr>
+      <th class="col-header">#</th>
+      <th class="col-header">Sheet Ref No</th>
+      <th class="col-header">Date</th>
+      <th class="col-header">Project</th>
+      <th class="col-header">Chainage / Station</th>
+      <th class="col-header">Structure / Element</th>
+      <th class="col-header">BOQ Item Ref</th>
+      <th class="col-header">Item Description</th>
+      <th class="col-header">Unit</th>
+      <th class="col-header">Rate (ETB)</th>
+      <th class="col-header">Measured Qty</th>
+      <th class="col-header">Total Value (ETB)</th>
+      <th class="col-header">Status</th>
+      <th class="col-header">IPC Ref</th>
+      <th class="col-header">Supervising Consultant</th>
+    </tr>
+
+    ${sheets.map((s, idx) => {
+      let statusClass = "status-pending";
+      if (s.status === "CONSULTANT_APPROVED") statusClass = "status-approved";
+      else if (s.status === "INCORPORATED_IN_IPC") statusClass = "status-ipc";
+      else if (s.status === "REJECTED") statusClass = "status-rejected";
+      else if (s.status === "DRAFT") statusClass = "status-draft";
+
+      return `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td style="font-weight: bold; color: #0f172a;">${escapeXml(s.sheetNo)}</td>
+        <td class="text-center">${escapeXml(s.date ? s.date.slice(0, 10) : "")}</td>
+        <td>${escapeXml(s.projectCode)} - ${escapeXml(s.projectName)}</td>
+        <td>${escapeXml(s.chainageStation)}</td>
+        <td>${escapeXml(s.structureElement)}</td>
+        <td style="font-weight: 600;">${escapeXml(s.boqItemRef)}</td>
+        <td>${escapeXml(s.itemDescription)}</td>
+        <td class="text-center">${escapeXml(s.unitOfMeasure)}</td>
+        <td class="num">${(s.contractRate || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="font-weight: 600;">${(s.totalMeasuredQuantity || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="font-weight: bold; color: #047857;">${(s.totalValuationEtb || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="status-badge ${statusClass}">${escapeXml(s.status)}</td>
+        <td class="text-center">${escapeXml(s.ipcRef || "—")}</td>
+        <td>${escapeXml(s.consultantFirm || s.consultantEngineerName || "Resident Engineer")}</td>
+      </tr>
+      `;
+    }).join("")}
+
+    <!-- Total Row -->
+    <tr class="total-row">
+      <td colspan="10" style="text-align: right; padding-right: 10px;">GRAND TOTAL MEASURED VALUATION (ETB):</td>
+      <td class="num">${sheets.reduce((acc, s) => acc + (s.totalMeasuredQuantity || 0), 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num" style="color: #047857;">${totalValuation.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td colspan="3"></td>
+    </tr>
+
+    <tr><td colspan="15" style="border: none; height: 16px;"></td></tr>
+
+    <!-- SECTION: DETAILED PHYSICAL TAKE-OFF GEOMETRY BREAKDOWNS -->
+    <tr>
+      <td colspan="15" style="background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 10pt; padding: 6px;">
+        SECTION II: DETAILED GEOMETRICAL TAKE-OFF BREAKDOWNS &amp; COMPUTATIONS (DIMENSION ENTRIES)
+      </td>
+    </tr>
+
+    ${sheets.map((s) => {
+      const items = s.items || [];
+      return `
+      <tr><td colspan="15" style="border: none; height: 8px;"></td></tr>
+      <tr class="sheet-title-row">
+        <td colspan="15" style="padding: 6px;">
+          <strong>Sheet:</strong> ${escapeXml(s.sheetNo)} &bull;
+          <strong>Project:</strong> ${escapeXml(s.projectName)} &bull;
+          <strong>Chainage:</strong> ${escapeXml(s.chainageStation)} &bull;
+          <strong>Element:</strong> ${escapeXml(s.structureElement)} &bull;
+          <strong>BOQ Ref:</strong> ${escapeXml(s.boqItemRef)} &bull;
+          <strong>Unit Rate:</strong> ETB ${(s.contractRate || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / ${escapeXml(s.unitOfMeasure)}
+        </td>
+      </tr>
+      <tr>
+        <th class="sub-col-header" style="width: 35px;">#</th>
+        <th class="sub-col-header" colspan="2">Station / Grid Location</th>
+        <th class="sub-col-header" colspan="3">Description of Member / Work Section</th>
+        <th class="sub-col-header">No. (Times)</th>
+        <th class="sub-col-header">Length (m)</th>
+        <th class="sub-col-header">Width (m)</th>
+        <th class="sub-col-header">Height / Depth (m)</th>
+        <th class="sub-col-header">Deduction</th>
+        <th class="sub-col-header" colspan="2">Net Computed Qty</th>
+        <th class="sub-col-header">Unit</th>
+        <th class="sub-col-header">Remarks / Chainage Notes</th>
+      </tr>
+      ${items.length > 0 ? items.map((it, itIdx) => `
+        <tr>
+          <td class="text-center">${itIdx + 1}</td>
+          <td colspan="2">${escapeXml(it.locationStation)}</td>
+          <td colspan="3">${escapeXml(it.description)}</td>
+          <td class="num">${(it.numberOfUnits || 1).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num">${(it.lengthM || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num">${(it.widthM || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num">${(it.heightDepthM || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num" style="color: #991b1b;">${(it.deductionQuantity || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num" colspan="2" style="font-weight: bold; color: #047857;">${(it.computedQuantity || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="text-center">${escapeXml(it.unit || s.unitOfMeasure)}</td>
+          <td>${escapeXml(it.remarks || "—")}</td>
+        </tr>
+      `).join("") : `
+        <tr>
+          <td colspan="15" style="text-align: center; color: #94a3b8; font-style: italic; padding: 6px;">
+            No dimensional sub-items recorded. Lump-sum or single-entry measurement of ${(s.totalMeasuredQuantity || 0).toLocaleString()} ${escapeXml(s.unitOfMeasure)}.
+          </td>
+        </tr>
+      `}
+      <tr style="background-color: #f8fafc; font-weight: bold;">
+        <td colspan="10" style="text-align: right; padding-right: 8px;">TOTAL SHEET MEASURED QUANTITY &amp; VALUATION:</td>
+        <td class="num" colspan="2" style="color: #047857; font-weight: bold;">
+          ${(s.totalMeasuredQuantity || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${escapeXml(s.unitOfMeasure)}
+        </td>
+        <td class="num" colspan="2" style="color: #1d4ed8; font-weight: bold;">
+          ETB ${(s.totalValuationEtb || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </td>
+        <td></td>
+      </tr>
+      `;
+    }).join("")}
+
+    <tr><td colspan="15" style="border: none; height: 16px;"></td></tr>
+
+    <!-- Tri-Partite Statutory Governance & Signing Matrix -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED &amp; MEASURED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Lead Site Quantity Surveyor (QS)</div>
+        <div style="font-size: 8pt; color: #64748b;">TNT Construction &amp; Trading Engineering Dept.</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. JOINTLY CHECKED &amp; VERIFIED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Supervising Consultant Measurement QS</div>
+        <div style="font-size: 8pt; color: #64748b;">Resident Engineer Supervision Mission</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. APPROVED FOR IPC CERTIFICATION:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Resident Engineer (Consultant Team Leader)</div>
+        <div style="font-size: 8pt; color: #64748b;">Supervising Engineering Firm</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. COUNTER-SIGNED &amp; ACCEPTED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Project Manager / Construction Director</div>
+        <div style="font-size: 8pt; color: #64748b;">TNT Construction &amp; Trading</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="15" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/CON/035 &bull; Standard Model: MODEL MS-01 &bull; Joint Site Measurement &amp; Quantity Take-Off Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
