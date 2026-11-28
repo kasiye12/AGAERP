@@ -393,6 +393,15 @@ export const ChecksClientView: React.FC<ChecksClientViewProps> = ({
             <Sliders className="w-4 h-4 text-blue-500" />
             <span className="hidden sm:inline">Templates Studio</span>
           </button>
+
+          <Link
+            href="/finance/checks/reports/of-018"
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 shadow-xs flex items-center gap-1.5 transition-all"
+            title="Form OF/AGA/FIN/018 • Cheque Book Register & Bank Check Disbursement Dossier"
+          >
+            <FileText className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span className="hidden sm:inline">OF-018 Dossier</span>
+          </Link>
         </div>
       </div>
 
