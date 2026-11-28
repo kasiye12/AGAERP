@@ -7205,6 +7205,304 @@ export function buildOF038AdvanceExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/ENG/019: WORK INSPECTION REQUEST (WIR / RFI) & CONSULTANT CLEARANCE
+// Standard Form OF/AGA/ENG/019 • Issue № 1 • Model WIR-01
+// ERA Standard Technical Specifications (2013) Div 1000 Cl. 1200 / FIDIC Red Book Cl. 7.3 & 7.4
+// ============================================================================
+
+export interface OF019WirItem {
+  id: string;
+  wirNo: string;
+  rfiNumber: string;
+  formCode: string;
+  docRef: string;
+  inspectionType: string;
+  date: string;
+  dateEth?: string | null;
+  projectName: string;
+  projectCode: string;
+  chainageLocation: string;
+  structureElement: string;
+  targetSpecification?: string | null;
+  measuredValue?: number | null;
+  slumpMm?: number | null;
+  sampleAgeDays?: number | null;
+  result: string;
+  supervisingConsultant?: string | null;
+  consultantEngineerName?: string | null;
+  consultantApprovalDate?: string | null;
+  ncrIssued: boolean;
+  ncrNumber?: string | null;
+  ncrResolution?: string | null;
+  siteEngineer?: string | null;
+  qaQcManager: string;
+  inspector: string;
+  remarks?: string | null;
+}
+
+export interface OF019WirReportData {
+  reportDate?: string;
+  projectName?: string;
+  projectCode?: string;
+  items: OF019WirItem[];
+  totalWirCount: number;
+  approvedCount: number;
+  conditionalCount: number;
+  rejectedCount: number;
+  ncrCount: number;
+  passRate: number;
+}
+
+export function buildOF019WirExcelXml(
+  data: OF019WirReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = data.reportDate || new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-019 WIR Register</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .bold { font-weight: bold; }
+        .header-bg { background-color: #0f172a; color: #ffffff; }
+        .sub-bg { background-color: #1e293b; color: #f8fafc; }
+        .section-header { background-color: #f1f5f9; color: #0f172a; font-weight: bold; font-size: 12px; }
+        .kpi-bg { background-color: #f8fafc; font-weight: bold; }
+        .green-bg { background-color: #ecfdf5; color: #065f46; font-weight: bold; }
+        .amber-bg { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+        .rose-bg { background-color: #ffe4e6; color: #9f1239; font-weight: bold; }
+        .blue-bg { background-color: #eff6ff; color: #1e40af; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+    <table>
+      <tr>
+        <td colspan="12" class="header-bg text-center" style="font-size: 16px; font-weight: bold; padding: 10px;">
+          ${escapeXml(companyAm)} &bull; ${escapeXml(companyEn)}
+        </td>
+      </tr>
+      <tr>
+        <td colspan="12" class="sub-bg text-center" style="font-size: 12px; font-weight: bold; padding: 6px;">
+          WORK INSPECTION REQUEST (WIR / RFI) &amp; JOINT CONSULTANT CLEARANCE DOSSIER
+        </td>
+      </tr>
+      <tr>
+        <td colspan="12" class="text-center" style="background-color: #f8fafc; font-size: 10px; color: #475569; border-bottom: 2px solid #0f172a;">
+          Standard Form: <b>OF/AGA/ENG/019</b> &bull; Model WIR-01 &bull; ERA Standard Specifications Div 1000 Cl. 1200 &bull; FIDIC Red Book (1999/2017) Clause 7.3 &bull; PPA 2011 Works
+        </td>
+      </tr>
+    </table>
+
+    <br/>
+
+    <!-- Summary KPI Scope -->
+    <table style="margin-bottom: 15px;">
+      <tr>
+        <td colspan="3" class="kpi-bg text-left"><b>Project / Corridor:</b> ${escapeXml(data.projectName || "All Infrastructure Projects")}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Project Code:</b> ${escapeXml(data.projectCode || "ALL-PRJ")}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Report Date:</b> ${escapeXml(today)}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>First-Time Pass Rate:</b> ${data.passRate.toFixed(1)}%</td>
+      </tr>
+      <tr>
+        <td colspan="2" class="blue-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Total RFIs / WIRs</div>
+          <div style="font-size: 14px;">${data.totalWirCount}</div>
+        </td>
+        <td colspan="3" class="green-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Approved (Full Clearance)</div>
+          <div style="font-size: 14px;">${data.approvedCount}</div>
+        </td>
+        <td colspan="3" class="amber-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Approved with Conditions</div>
+          <div style="font-size: 14px;">${data.conditionalCount}</div>
+        </td>
+        <td colspan="2" class="rose-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Rejected (Re-inspection)</div>
+          <div style="font-size: 14px;">${data.rejectedCount}</div>
+        </td>
+        <td colspan="2" class="rose-bg text-center" style="background-color: #fee2e2; color: #b91c1c;">
+          <div style="font-size: 9px; text-transform: uppercase;">NCRs Triggered</div>
+          <div style="font-size: 14px;">${data.ncrCount}</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Main WIR Register Table -->
+    <table style="margin-bottom: 20px;">
+      <thead>
+        <tr>
+          <td colspan="12" class="section-header">1. OFFICIAL WORK INSPECTION REQUEST (WIR / RFI) &amp; CONSULTANT CLEARANCE REGISTER</td>
+        </tr>
+        <tr style="background-color: #1e293b; color: #ffffff;">
+          <th style="width: 35px;" class="text-center">№</th>
+          <th style="width: 130px;" class="text-center">WIR № &amp; RFI Ref</th>
+          <th style="width: 80px;" class="text-center">Date</th>
+          <th style="width: 120px;">Project &amp; Code</th>
+          <th style="width: 140px;">Chainage Stationing</th>
+          <th style="width: 160px;">Structure / Layer Element</th>
+          <th style="width: 110px;" class="text-center">Inspection Trade</th>
+          <th style="width: 150px;">Specification Target</th>
+          <th style="width: 90px;" class="text-center">Measured Result</th>
+          <th style="width: 160px;">Supervising Consultant</th>
+          <th style="width: 100px;" class="text-center">Verdict</th>
+          <th style="width: 80px;" class="text-center">NCR Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.items
+          .map((item, index) => {
+            const rowClass = index % 2 === 1 ? 'style="background-color: #f8fafc;"' : "";
+            const isPass = item.result === "PASS" || item.result === "APPROVED";
+            const isCond = item.result === "CONDITIONAL_PASS" || item.result === "APPROVED_WITH_COMMENTS";
+            const resColor = isPass ? "#065f46" : isCond ? "#92400e" : "#b91c1c";
+
+            return `
+            <tr ${rowClass}>
+              <td class="text-center">${index + 1}</td>
+              <td class="text-center font-mono bold">
+                ${escapeXml(item.wirNo)}<br/>
+                <span style="font-size: 9px; color: #1e40af;">${escapeXml(item.rfiNumber)}</span>
+              </td>
+              <td class="text-center font-mono">
+                ${escapeXml(item.date.split("T")[0])}<br/>
+                <span style="font-size: 9px; color: #64748b;">${escapeXml(item.dateEth || "")}</span>
+              </td>
+              <td>
+                <b>${escapeXml(item.projectCode)}</b><br/>
+                <span style="font-size: 9px; color: #475569;">${escapeXml(item.projectName)}</span>
+              </td>
+              <td class="font-mono">
+                <b>${escapeXml(item.chainageLocation)}</b>
+              </td>
+              <td>
+                <b>${escapeXml(item.structureElement)}</b>
+              </td>
+              <td class="text-center font-mono">
+                ${escapeXml(item.inspectionType)}
+              </td>
+              <td style="font-size: 9.5px;">
+                ${escapeXml(item.targetSpecification || "Standard Specifications")}
+              </td>
+              <td class="text-center font-mono bold" style="color: ${resColor};">
+                ${item.measuredValue !== null && item.measuredValue !== undefined ? item.measuredValue.toFixed(1) : "—"}
+                ${item.slumpMm ? `<br/><span style="font-size: 8.5px; color: #475569;">Slump: ${item.slumpMm}mm</span>` : ""}
+              </td>
+              <td>
+                <b>${escapeXml(item.supervisingConsultant || "Lead Consultant")}</b><br/>
+                <span style="font-size: 9px; color: #64748b;">${escapeXml(item.consultantEngineerName || "Resident Engineer")}</span>
+              </td>
+              <td class="text-center bold" style="color: ${resColor};">
+                ${escapeXml(item.result)}
+              </td>
+              <td class="text-center">
+                ${
+                  item.ncrIssued
+                    ? `<span style="font-weight: bold; color: #b91c1c;">NCR ISSUED<br/><span style="font-size: 8.5px;">${escapeXml(item.ncrNumber || "")}</span></span>`
+                    : '<span style="color: #065f46; font-size: 10px;">✓ None</span>'
+                }
+              </td>
+            </tr>`;
+          })
+          .join("")}
+      </tbody>
+      <tfoot>
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="4" class="text-right bold">TOTAL INSPECTIONS: ${data.totalWirCount}</td>
+          <td colspan="2" class="text-center bold" style="color: #065f46;">Approved: ${data.approvedCount}</td>
+          <td colspan="2" class="text-center bold" style="color: #92400e;">Conditional: ${data.conditionalCount}</td>
+          <td colspan="2" class="text-center bold" style="color: #b91c1c;">Rejected: ${data.rejectedCount}</td>
+          <td colspan="2" class="text-center bold" style="color: #1e40af;">First-Time Pass Rate: ${data.passRate.toFixed(1)}%</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <!-- Official Statutory Approvals Matrix -->
+    <table style="width: 100%; border: 1px solid #cbd5e1; margin-top: 20px;">
+      <tr>
+        <td colspan="4" style="background-color: #f1f5f9; font-weight: bold; font-size: 10pt; text-align: center; border-bottom: 2px solid #0f172a; padding: 6px;">
+          STATUTORY WORK INSPECTION &amp; CLEARANCE SIGN-OFF MATRIX (FIDIC RED BOOK CLAUSE 7.3)
+        </td>
+      </tr>
+      <tr>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">1. Contractor Site Engineer:</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Biruk Kassa</div>
+          <div style="font-size: 8pt; color: #475569;">Highway / Structural Section Engineer</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">2. Contractor QA/QC Manager:</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Sisay Getachew</div>
+          <div style="font-size: 8pt; color: #475569;">Lead QA/QC Directorate</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">3. Consultant Materials / Inspector:</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Petros Hailu</div>
+          <div style="font-size: 8pt; color: #475569;">Resident Materials Engineer (Consultant)</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">4. Supervising Resident Engineer:</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Getachew Tadesse</div>
+          <div style="font-size: 8pt; color: #475569;">Consultant Resident Engineer / Team Leader</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/ENG/019 &bull; Model WIR-01 &bull; Work Inspection Request &amp; Consultant Clearance Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

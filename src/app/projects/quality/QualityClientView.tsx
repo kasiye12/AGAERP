@@ -325,6 +325,14 @@ export function QualityClientView({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            href="/projects/quality/reports/of-019"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition-colors shadow-2xs"
+            title="Open official OF/AGA/ENG/019 Work Inspection Request (WIR/RFI) Dossier"
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            <span>Form OF-019 WIR Dossier</span>
+          </Link>
+          <Link
             href="/projects/quality/reports/of-071"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white transition-colors shadow-2xs"
             title="Open official OF/AGA/QC/071 Material Lab Test & QA Dossier"
