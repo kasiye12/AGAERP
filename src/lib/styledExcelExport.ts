@@ -10444,6 +10444,276 @@ export function buildOF016EquipmentRentalExcelXml(data: OF016EquipmentRentalRepo
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/MAT/033: SITE DAILY MATERIAL DELIVERY & SUPPLY CHAIN DOSSIER
+// MODEL SUP-01 (Ministry of Finance PPA & ERA Standard Specifications)
+// ============================================================================
+
+export interface OF033DailyDeliveryData {
+  id: string;
+  docNo: string;
+  formCode: string;
+  docRef: string;
+  issueNo: string;
+  projectName: string;
+  category: string;
+  itemDescription: string;
+  unit: string;
+  quantity: number;
+  issueVoucherNo?: string | null;
+  receiptVoucherNo?: string | null;
+  deliveryDate?: string | null;
+  deliveryDateStr?: string | null;
+  fromSource?: string | null;
+  plateNo?: string | null;
+  damagedQty?: number | null;
+  shortageQty?: number | null;
+  remarks?: string | null;
+  isDigitalVoucher: boolean;
+  digitalSignatureHash?: string | null;
+  authorizationTier?: string | null;
+}
+
+export interface OF033DailyDeliveryReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  generatedDate?: string;
+  deliveries: OF033DailyDeliveryData[];
+}
+
+export function buildOF033DailyDeliveryExcelXml(data: OF033DailyDeliveryReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const dels = data.deliveries || [];
+
+  const totalDeliveries = dels.length;
+  const totalQuantity = dels.reduce((acc, d) => acc + (d.quantity || 0), 0);
+  const totalShortage = dels.reduce((acc, d) => acc + (d.shortageQty || 0), 0);
+  const totalDamaged = dels.reduce((acc, d) => acc + (d.damagedQty || 0), 0);
+  const digitalCount = dels.filter((d) => d.isDigitalVoucher).length;
+  const digitalRate = totalDeliveries > 0 ? Math.round((digitalCount / totalDeliveries) * 100) : 100;
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Daily Material Deliveries</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Tahoma, sans-serif; font-size: 9pt; color: #1e293b; }
+    table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+    th, td { border: 0.5pt solid #cbd5e1; padding: 4px 6px; vertical-align: middle; }
+    .header-title { font-size: 15pt; font-weight: bold; color: #0f172a; text-align: center; }
+    .header-sub { font-size: 10pt; color: #475569; text-align: center; font-weight: 600; }
+    .doc-meta { font-size: 8.5pt; color: #334155; }
+    .kpi-title { font-size: 8pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+    .kpi-value { font-size: 12pt; font-weight: bold; color: #0f172a; }
+    .col-header { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; font-size: 8.5pt; }
+    .sub-col-header { background-color: #334155; color: #ffffff; font-weight: 600; text-align: center; font-size: 8pt; }
+    .total-row { background-color: #e2e8f0; font-weight: bold; color: #0f172a; font-size: 9pt; }
+    .num { text-align: right; mso-number-format: "#,##0.00"; }
+    .num-int { text-align: right; mso-number-format: "#,##0"; }
+    .text-center { text-align: center; }
+    .status-badge { font-weight: bold; text-align: center; font-size: 8pt; }
+    .tier-verified { background-color: #dcfce7; color: #166534; }
+    .tier-approved { background-color: #dbeafe; color: #1e40af; }
+    .tier-checked { background-color: #fef9c3; color: #854d0e; }
+    .tier-prepared { background-color: #f1f5f9; color: #475569; }
+  </style>
+</head>
+<body>
+  <table>
+    <colgroup>
+      <col style="width: 35px;" />
+      <col style="width: 110px;" />
+      <col style="width: 85px;" />
+      <col style="width: 140px;" />
+      <col style="width: 110px;" />
+      <col style="width: 170px;" />
+      <col style="width: 55px;" />
+      <col style="width: 85px;" />
+      <col style="width: 75px;" />
+      <col style="width: 75px;" />
+      <col style="width: 100px;" />
+      <col style="width: 105px;" />
+      <col style="width: 125px;" />
+      <col style="width: 85px;" />
+      <col style="width: 90px;" />
+      <col style="width: 120px;" />
+    </colgroup>
+
+    <!-- Header Block -->
+    <tr>
+      <td colspan="16" class="header-title" style="border: none; padding-top: 8px;">
+        ${escapeXml(companyEn)} &bull; ${escapeXml(companyAm)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" class="header-sub" style="border: none; padding-bottom: 2px;">
+        SITE DAILY MATERIAL DELIVERY &amp; SUPPLY CHAIN AUDIT DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" style="text-align: center; font-size: 8.5pt; color: #64748b; border: none; padding-bottom: 8px;">
+        የእለት የቁሳቁስ ርክክብ፣ ሚዛንና የጭነት ማረጋገጫ ሰነድ &bull; Model SUP-01 &bull; Model 19/21/22 Integration &bull; Ministry of Finance PPA &bull; ERA Specifications
+      </td>
+    </tr>
+
+    <!-- Document Control Metadata -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" class="doc-meta"><strong>Form Ref:</strong> OF/AGA/MAT/033</td>
+      <td colspan="4" class="doc-meta"><strong>Standard Model:</strong> MODEL SUP-01</td>
+      <td colspan="4" class="doc-meta"><strong>Issue Version:</strong> 01 &bull; 2026</td>
+      <td colspan="4" class="doc-meta" style="text-align: right;"><strong>Report Date:</strong> ${escapeXml(today)}</td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 10px;"></td></tr>
+
+    <!-- Executive KPI Summary Cards -->
+    <tr>
+      <td colspan="4" style="background-color: #f1f5f9; text-align: center; padding: 6px;">
+        <div class="kpi-title">Total Deliveries Logged</div>
+        <div class="kpi-value">${totalDeliveries}</div>
+        <div style="font-size: 7.5pt; color: #64748b;">Supply Chain Consignments</div>
+      </td>
+      <td colspan="4" style="background-color: #eff6ff; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #1e40af;">Total Received Quantity</div>
+        <div class="kpi-value" style="color: #1d4ed8;">${totalQuantity.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #3b82f6;">Aggregate Weight &amp; Count Units</div>
+      </td>
+      <td colspan="4" style="background-color: #fefce8; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #854d0e;">Discrepancy / Shortage Audit</div>
+        <div class="kpi-value" style="color: #a16207;">${(totalShortage + totalDamaged).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #ca8a04;">Shortage: ${totalShortage.toFixed(1)} &bull; Damaged: ${totalDamaged.toFixed(1)}</div>
+      </td>
+      <td colspan="4" style="background-color: #ecfdf5; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #065f46;">Digital Voucher Integrity</div>
+        <div class="kpi-value" style="color: #047857;">${digitalRate}%</div>
+        <div style="font-size: 7.5pt; color: #059669;">${digitalCount} Paperless ERP Vouchers</div>
+      </td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 12px;"></td></tr>
+
+    <!-- Master Deliveries Register Table -->
+    <tr>
+      <th class="col-header">#</th>
+      <th class="col-header">Log / Doc Ref</th>
+      <th class="col-header">Delivery Date</th>
+      <th class="col-header">Project Name</th>
+      <th class="col-header">Commodity Category</th>
+      <th class="col-header">Item Description</th>
+      <th class="col-header">Unit</th>
+      <th class="col-header">Delivered Qty</th>
+      <th class="col-header">Shortage</th>
+      <th class="col-header">Damaged</th>
+      <th class="col-header">Issue Voucher (ISTV)</th>
+      <th class="col-header">Receipt Voucher (GRN)</th>
+      <th class="col-header">Source / Plant / Quarry</th>
+      <th class="col-header">Plate No</th>
+      <th class="col-header">Auth Tier</th>
+      <th class="col-header">Remarks / Quality Note</th>
+    </tr>
+
+    ${dels.map((d, idx) => {
+      let tierClass = "tier-prepared";
+      if (d.authorizationTier === "VERIFIED") tierClass = "tier-verified";
+      else if (d.authorizationTier === "APPROVED") tierClass = "tier-approved";
+      else if (d.authorizationTier === "CHECKED") tierClass = "tier-checked";
+
+      return `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td style="font-weight: bold; color: #0f172a;">${escapeXml(d.docNo || "OF/TNT/SUP/033")}</td>
+        <td class="text-center">${escapeXml(d.deliveryDateStr || (d.deliveryDate ? d.deliveryDate.slice(0, 10) : ""))}</td>
+        <td>${escapeXml(d.projectName)}</td>
+        <td>${escapeXml(d.category.replace(/_/g, " "))}</td>
+        <td style="font-weight: 600;">${escapeXml(d.itemDescription)}</td>
+        <td class="text-center">${escapeXml(d.unit)}</td>
+        <td class="num" style="font-weight: bold; color: #047857;">${(d.quantity || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="color: #a16207;">${(d.shortageQty || 0) > 0 ? (d.shortageQty || 0).toFixed(2) : "—"}</td>
+        <td class="num" style="color: #991b1b;">${(d.damagedQty || 0) > 0 ? (d.damagedQty || 0).toFixed(2) : "—"}</td>
+        <td style="font-family: monospace; font-size: 8pt;">${escapeXml(d.issueVoucherNo || "—")}</td>
+        <td style="font-family: monospace; font-size: 8pt; font-weight: 600;">${escapeXml(d.receiptVoucherNo || "—")}</td>
+        <td>${escapeXml(d.fromSource || "Central Store")}</td>
+        <td class="text-center" style="font-family: monospace; font-weight: 600;">${escapeXml(d.plateNo || "—")}</td>
+        <td class="status-badge ${tierClass}">${escapeXml(d.authorizationTier || "VERIFIED")}</td>
+        <td style="font-size: 8pt;">${escapeXml(d.remarks || "—")}</td>
+      </tr>
+      `;
+    }).join("")}
+
+    <!-- Total Row -->
+    <tr class="total-row">
+      <td colspan="7" style="text-align: right; padding-right: 10px;">GRAND TOTAL DELIVERED QUANTITY:</td>
+      <td class="num" style="color: #047857;">${totalQuantity.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num" style="color: #a16207;">${totalShortage.toFixed(2)}</td>
+      <td class="num" style="color: #991b1b;">${totalDamaged.toFixed(2)}</td>
+      <td colspan="6"></td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 16px;"></td></tr>
+
+    <!-- Statutory 4-Tier Supply Chain Signing Authority Matrix -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. DELIVERED BY / DRIVER:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Commercial Haulier / Fleet Driver</div>
+        <div style="font-size: 8pt; color: #64748b;">Waybill &amp; Weighbridge Carrier</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. RECEIVED &amp; COUNTED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Site Storekeeper / Receiving Clerk</div>
+        <div style="font-size: 8pt; color: #64748b;">Project Material Control Unit</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. QUALITY INSPECTED &amp; VERIFIED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Material Quality Engineer / QA-QC Head</div>
+        <div style="font-size: 8pt; color: #64748b;">Resident Engineering Mission</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. APPROVED FOR STOCK ENTRY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Project Manager / Procurement Director</div>
+        <div style="font-size: 8pt; color: #64748b;">TNT Supply Chain Management</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="16" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/MAT/033 &bull; Standard Model: MODEL SUP-01 &bull; Site Daily Material Delivery &amp; Supply Chain Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

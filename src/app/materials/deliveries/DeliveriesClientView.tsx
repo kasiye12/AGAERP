@@ -540,6 +540,13 @@ export function DeliveriesClientView({
             <span>⚡ Auto-Digitize Vouchers</span>
           </button>
           <Link
+            href="/materials/deliveries/reports/of-033"
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white shadow-md transition-all hover:scale-102"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>OF-033 Supply Dossier</span>
+          </Link>
+          <Link
             href={`/materials/inventory/reports/daily-delivery?category=${selectedCategory}&project=${encodeURIComponent(
               selectedProject
             )}`}
