@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Award,
   ShieldCheck,
@@ -246,6 +247,14 @@ export function ClearanceClientView({
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Link
+            href="/hr/clearance/reports/of-019"
+            className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 shadow-xs flex items-center gap-1.5 transition-all"
+            title="Form OF/AGA/HR/019 • Employee Clearance & Terminal Settlement Dossier"
+          >
+            <FileText className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span>OF-019 Dossier</span>
+          </Link>
           <InitiateClearanceModal employees={employees} projects={projects} />
         </div>
       </div>

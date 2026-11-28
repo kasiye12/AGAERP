@@ -11042,6 +11042,342 @@ export function buildOF018CheckDisbursementExcelXml(data: OF018CheckReportData):
   return xml;
 }
 
+// ============================================================================
+// OF/AGA/HR/019 - EMPLOYEE SITE CLEARANCE, TERMINAL BENEFIT SETTLEMENT &
+// CERTIFICATE OF SERVICE DOSSIER
+// MODEL CLR-01 • Issue 01 • 2026 • Proclamation No. 1156/2019
+// ============================================================================
+
+export interface OF019ClearanceData {
+  id: string;
+  clearanceNo: string;
+  employeeCode: string;
+  employeeName: string;
+  employeeNameAmharic?: string | null;
+  department: string;
+  position: string;
+  projectName?: string | null;
+  hireDate: string;
+  terminationDate: string;
+  terminationDateEth?: string | null;
+  terminationType: string;
+  tenureYears: number;
+  tenureMonths: number;
+  dailyWage: number;
+  severanceDays: number;
+  severancePay: number;
+  unusedLeaveDays: number;
+  unusedLeavePayout: number;
+  noticePay: number;
+  grossTerminalBenefit: number;
+  deductions: number;
+  netTerminalPay: number;
+  siteToolsCleared: boolean;
+  storeInventoryCleared: boolean;
+  fleetTransportCleared: boolean;
+  financeSettled: boolean;
+  itAccessRevoked: boolean;
+  securityPassReturned: boolean;
+  isFullyCleared: boolean;
+  conductGrade: string;
+  status: string;
+  disbursedAt?: string | null;
+  approvedBy?: string | null;
+}
+
+export interface OF019ClearanceReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  generatedDate?: string;
+  filterDepartment?: string;
+  filterStatus?: string;
+  totalExits: number;
+  fullyClearedCount: number;
+  totalSeverancePayETB: number;
+  totalLeavePayoutETB: number;
+  totalGrossTerminalETB: number;
+  totalDeductionsETB: number;
+  totalNetTerminalPayETB: number;
+  disbursedCount: number;
+  records: OF019ClearanceData[];
+}
+
+export function buildOF019ClearanceExcelXml(data: OF019ClearanceReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const recs = data.records || [];
+
+  const totalExits = data.totalExits || recs.length;
+  const fullyClearedCount = data.fullyClearedCount ?? recs.filter(r => r.isFullyCleared).length;
+  const totalSeverancePayETB = data.totalSeverancePayETB || recs.reduce((acc, r) => acc + (r.severancePay || 0), 0);
+  const totalLeavePayoutETB = data.totalLeavePayoutETB || recs.reduce((acc, r) => acc + (r.unusedLeavePayout || 0), 0);
+  const totalGrossTerminalETB = data.totalGrossTerminalETB || recs.reduce((acc, r) => acc + (r.grossTerminalBenefit || 0), 0);
+  const totalDeductionsETB = data.totalDeductionsETB || recs.reduce((acc, r) => acc + (r.deductions || 0), 0);
+  const totalNetTerminalPayETB = data.totalNetTerminalPayETB || recs.reduce((acc, r) => acc + (r.netTerminalPay || 0), 0);
+  const disbursedCount = data.disbursedCount ?? recs.filter(r => ["TERMINAL_PAY_DISBURSED", "CERTIFICATE_ISSUED"].includes(r.status)).length;
+  const clearanceRate = totalExits > 0 ? Math.round((fullyClearedCount / totalExits) * 100) : 0;
+  const disbursedRate = totalExits > 0 ? Math.round((disbursedCount / totalExits) * 100) : 0;
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Employee Clearance &amp; Benefits</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Tahoma, sans-serif; font-size: 9pt; color: #1e293b; }
+    table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+    th, td { border: 0.5pt solid #cbd5e1; padding: 4px 6px; vertical-align: middle; }
+    .header-title { font-size: 15pt; font-weight: bold; color: #0f172a; text-align: center; }
+    .header-sub { font-size: 10pt; color: #475569; text-align: center; font-weight: 600; }
+    .doc-meta { font-size: 8.5pt; color: #334155; }
+    .kpi-title { font-size: 8pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+    .kpi-value { font-size: 12pt; font-weight: bold; color: #0f172a; }
+    .col-header { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; font-size: 8.5pt; }
+    .sub-col-header { background-color: #334155; color: #ffffff; font-weight: 600; text-align: center; font-size: 8pt; }
+    .total-row { background-color: #e2e8f0; font-weight: bold; color: #0f172a; font-size: 9pt; }
+    .num { text-align: right; mso-number-format: "#,##0.00"; }
+    .num-int { text-align: right; mso-number-format: "#,##0"; }
+    .text-center { text-align: center; }
+    .status-badge { font-weight: bold; text-align: center; font-size: 8pt; }
+    .status-disbursed { background-color: #dcfce7; color: #166534; }
+    .status-cleared { background-color: #e0f2fe; color: #0369a1; }
+    .status-progress { background-color: #fef9c3; color: #854d0e; }
+  </style>
+</head>
+<body>
+  <table>
+    <colgroup>
+      <col style="width: 35px;" />
+      <col style="width: 90px;" />
+      <col style="width: 80px;" />
+      <col style="width: 150px;" />
+      <col style="width: 130px;" />
+      <col style="width: 120px;" />
+      <col style="width: 80px;" />
+      <col style="width: 80px;" />
+      <col style="width: 90px;" />
+      <col style="width: 120px;" />
+      <col style="width: 85px;" />
+      <col style="width: 95px;" />
+      <col style="width: 90px;" />
+      <col style="width: 85px;" />
+      <col style="width: 105px;" />
+      <col style="width: 115px;" />
+    </colgroup>
+
+    <!-- Header Block -->
+    <tr>
+      <td colspan="16" class="header-title" style="border: none; padding-top: 8px;">
+        ${escapeXml(companyEn)} &bull; ${escapeXml(companyAm)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" class="header-sub" style="border: none; padding-bottom: 2px;">
+        EMPLOYEE SITE CLEARANCE, TERMINAL BENEFIT SETTLEMENT &amp; CERTIFICATE OF SERVICE DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" style="text-align: center; font-size: 8.5pt; color: #64748b; border: none; padding-bottom: 8px;">
+        የሰራተኛ የሥራ መልቀቂያ፣ የንብረት ርክክብ፣ የስንብት ክፍያ እና የሥራ ልምድ ማረጋገጫ ሰነድ &bull; MODEL CLR-01 &bull; Proclamation No. 1156/2019 Arts. 39, 40, 44, 45 &bull; Ministry of Labor
+      </td>
+    </tr>
+
+    <!-- Document Control Metadata -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" class="doc-meta"><strong>Form Ref:</strong> OF/AGA/HR/019</td>
+      <td colspan="4" class="doc-meta"><strong>Standard Model:</strong> MODEL CLR-01 / TC-01</td>
+      <td colspan="4" class="doc-meta"><strong>Issue Version:</strong> 01 &bull; 2026</td>
+      <td colspan="4" class="doc-meta" style="text-align: right;"><strong>Report Date:</strong> ${escapeXml(today)}</td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 10px;"></td></tr>
+
+    <!-- Executive KPI Summary Cards -->
+    <tr>
+      <td colspan="4" style="background-color: #f1f5f9; text-align: center; padding: 6px;">
+        <div class="kpi-title">Total Exit Cases Logged</div>
+        <div class="kpi-value">${totalExits} <span style="font-size: 8pt; font-weight: normal; color: #64748b;">Employees</span></div>
+        <div style="font-size: 7.5pt; color: #64748b;">Statutory Separations</div>
+      </td>
+      <td colspan="4" style="background-color: #eff6ff; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #1e40af;">6-Dept Handover Rate</div>
+        <div class="kpi-value" style="color: #1d4ed8;">${fullyClearedCount} / ${totalExits} <span style="font-size: 8pt; font-weight: normal;">(${clearanceRate}%)</span></div>
+        <div style="font-size: 7.5pt; color: #2563eb;">Property &amp; Liability Handover</div>
+      </td>
+      <td colspan="4" style="background-color: #f0fdf4; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #166534;">Total Net Terminal Pay</div>
+        <div class="kpi-value" style="color: #15803d;">${totalNetTerminalPayETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size: 8pt; font-weight: normal;">ETB</span></div>
+        <div style="font-size: 7.5pt; color: #16a34a;">Severance: ${totalSeverancePayETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+      </td>
+      <td colspan="4" style="background-color: #faf5ff; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #7e22ce;">Settled &amp; Certified Cases</div>
+        <div class="kpi-value" style="color: #9333ea;">${disbursedCount} / ${totalExits} <span style="font-size: 8pt; font-weight: normal;">(${disbursedRate}%)</span></div>
+        <div style="font-size: 7.5pt; color: #a855f7;">Art. 45 Certificates Issued</div>
+      </td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 12px;"></td></tr>
+
+    <!-- Table Header -->
+    <thead>
+      <tr>
+        <th class="col-header" style="width: 35px;">No.</th>
+        <th class="col-header" style="width: 90px;">Clearance No.</th>
+        <th class="col-header" style="width: 80px;">Emp ID</th>
+        <th class="col-header" style="width: 150px;">Employee Full Name</th>
+        <th class="col-header" style="width: 130px;">Position &amp; Dept</th>
+        <th class="col-header" style="width: 120px;">Project / Site</th>
+        <th class="col-header" style="width: 80px;">Hire Date</th>
+        <th class="col-header" style="width: 80px;">Exit Date</th>
+        <th class="col-header" style="width: 90px;">Tenure</th>
+        <th class="col-header" style="width: 120px;">Separation Type</th>
+        <th class="col-header" style="width: 85px;">6-Dept Cleared</th>
+        <th class="col-header" style="width: 95px;">Severance Pay</th>
+        <th class="col-header" style="width: 90px;">Leave Payout</th>
+        <th class="col-header" style="width: 85px;">Deductions</th>
+        <th class="col-header" style="width: 105px;">Net Pay (ETB)</th>
+        <th class="col-header" style="width: 115px;">Status &amp; Conduct</th>
+      </tr>
+      <tr>
+        <th class="sub-col-header">ተ.ቁ</th>
+        <th class="sub-col-header">የመለያ ቁጥር</th>
+        <th class="sub-col-header">የመታወቂያ ቁጥር</th>
+        <th class="sub-col-header">የሰራተኛው ሙሉ ስም</th>
+        <th class="sub-col-header">የሥራ መደብና ክፍል</th>
+        <th class="sub-col-header">የፕሮጀክት ጣቢያ</th>
+        <th class="sub-col-header">የቅጥር ቀን</th>
+        <th class="sub-col-header">የስንብት ቀን</th>
+        <th class="sub-col-header">የአገልግሎት ዘመን</th>
+        <th class="sub-col-header">የስንብት ምክንያት</th>
+        <th class="sub-col-header">የክፍሎች ርክክብ</th>
+        <th class="sub-col-header">የስንብት ክፍያ</th>
+        <th class="sub-col-header">ያልተወሰደ ፈቃድ</th>
+        <th class="sub-col-header">ተቀናሾች</th>
+        <th class="sub-col-header">የተጣራ ክፍያ</th>
+        <th class="sub-col-header">ሁኔታና ሥነ-ምግባር</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${recs.map((r, idx) => {
+        const rowBg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+        const netAmt = Number(r.netTerminalPay) || 0;
+        const sevAmt = Number(r.severancePay) || 0;
+        const leaveAmt = Number(r.unusedLeavePayout) || 0;
+        const dedAmt = Number(r.deductions) || 0;
+
+        let statusClass = "status-progress";
+        if (r.status === "TERMINAL_PAY_DISBURSED" || r.status === "CERTIFICATE_ISSUED") {
+          statusClass = "status-disbursed";
+        } else if (r.status === "DEPARTMENTALLY_CLEARED" || r.isFullyCleared) {
+          statusClass = "status-cleared";
+        }
+
+        const deptPassRatio = [
+          r.siteToolsCleared,
+          r.storeInventoryCleared,
+          r.fleetTransportCleared,
+          r.financeSettled,
+          r.itAccessRevoked,
+          r.securityPassReturned,
+        ].filter(Boolean).length;
+
+        return `
+        <tr style="background-color: ${rowBg};">
+          <td class="text-center">${idx + 1}</td>
+          <td class="text-center" style="font-weight: bold; font-family: monospace;">${escapeXml(r.clearanceNo)}</td>
+          <td class="text-center" style="font-family: monospace;">${escapeXml(r.employeeCode)}</td>
+          <td style="font-weight: 600;">${escapeXml(r.employeeName)}</td>
+          <td>${escapeXml(r.position)} &bull; <span style="color: #64748b;">${escapeXml(r.department)}</span></td>
+          <td>${escapeXml(r.projectName || "General Operations")}</td>
+          <td class="text-center">${escapeXml(r.hireDate ? r.hireDate.slice(0, 10) : "")}</td>
+          <td class="text-center">${escapeXml(r.terminationDate ? r.terminationDate.slice(0, 10) : "")}</td>
+          <td class="text-center">${r.tenureYears}y ${r.tenureMonths}m</td>
+          <td style="font-size: 8pt;">${escapeXml(r.terminationType.replace(/_/g, " "))}</td>
+          <td class="text-center" style="font-weight: bold; color: ${deptPassRatio === 6 ? '#15803d' : '#b45309'};">${deptPassRatio}/6 Cleared</td>
+          <td class="num">${sevAmt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num">${leaveAmt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num" style="color: #b91c1c;">${dedAmt > 0 ? "-" + dedAmt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}</td>
+          <td class="num" style="font-weight: bold; color: #1e3a8a;">${netAmt.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="status-badge ${statusClass}">${escapeXml(r.status.replace(/_/g, " "))} [${escapeXml(r.conductGrade)}]</td>
+        </tr>`;
+      }).join("")}
+
+      <!-- Total Row -->
+      <tr class="total-row">
+        <td colspan="11" style="text-align: right; padding-right: 8px;">
+          GRAND TOTAL TERMINAL COMPENSATION SETTLEMENT (ETB / ጠቅላላ የስንብት ክፍያ ድምር):
+        </td>
+        <td class="num">${totalSeverancePayETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num">${totalLeavePayoutETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="color: #b91c1c;">-${totalDeductionsETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="font-size: 10pt; color: #1e3a8a;">${totalNetTerminalPayETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="font-size: 8pt; color: #475569; text-align: center;">${recs.length} Cases Logged</td>
+      </tr>
+    </tbody>
+
+    <tr><td colspan="16" style="border: none; height: 16px;"></td></tr>
+
+    <!-- 4-Tier Statutory Human Resources, Property & Executive Matrix -->
+    <tr>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED &amp; COMPUTED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Human Resources Officer</div>
+        <div style="font-size: 8pt; color: #64748b;">የሰው ኃይል ባለሙያ / የስንብት ተንታኝ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. PROPERTY AUDITED &amp; VERIFIED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Property &amp; Administration Head</div>
+        <div style="font-size: 8pt; color: #64748b;">የንብረትና ሳይት አስተዳደር ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. AUDITED &amp; VOUCHERED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Senior Chief Accountant</div>
+        <div style="font-size: 8pt; color: #64748b;">ዋና የሂሳብ ሹም / የክፍያ ኦዲተር</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. APPROVED &amp; MANDATED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Managing Director / CEO</div>
+        <div style="font-size: 8pt; color: #64748b;">ዋና ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="16" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/HR/019 &bull; Standard Model: MODEL CLR-01 &bull; Employee Site Clearance &amp; Terminal Settlement Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
