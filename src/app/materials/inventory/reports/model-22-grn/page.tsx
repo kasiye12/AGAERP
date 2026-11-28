@@ -70,6 +70,12 @@ export default async function Model22GRNReportPage() {
           Back to Warehouse Inventory Control
         </Link>
         <div className="flex items-center gap-2">
+          <Link
+            href="/materials/inventory/reports/of-022"
+            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+          >
+            <span>Open OF-022 Interactive Dossier</span>
+          </Link>
           <PrintButton label="Print Model 22 (GRN) Receipts" className="bg-emerald-600 hover:bg-emerald-700" />
         </div>
       </div>

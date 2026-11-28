@@ -706,6 +706,14 @@ export function InventoryClientView({
             <span>Model 21 (STV / የዝውውር)</span>
           </Link>
           <Link
+            href="/materials/inventory/reports/of-022"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-2xs transition-all hover:scale-102"
+            title="Form OF/AGA/MAT/022 • Goods Receiving Note & Commercial Consignment Dossier (MODEL 22)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>OF-022 Dossier</span>
+          </Link>
+          <Link
             href="/materials/inventory/reports/model-22-grn"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600/90 hover:bg-emerald-600 text-white border border-emerald-400/40 shadow-2xs transition-all hover:scale-102"
           >

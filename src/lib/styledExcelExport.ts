@@ -13268,6 +13268,278 @@ export function buildOF021STVExcelXml(data: OF021STVReportData): string {
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/MAT/022 • GOODS RECEIVING NOTE & COMMERCIAL CONSIGNMENT DOSSIER (MODEL 22)
+// ============================================================================
+
+export interface OF022GRNData {
+  voucherNo: string;
+  date: string;
+  dateEth: string;
+  poNumber: string;
+  supplierName: string;
+  supplierTin: string;
+  deliveryNoteNo: string;
+  storeName: string;
+  storeLocation: string;
+  projectName: string;
+  projectCode: string;
+  materialCode: string;
+  materialName: string;
+  category: string;
+  uom: string;
+  quantityOrdered: number;
+  quantityReceived: number;
+  quantityAccepted: number;
+  quantityRejected: number;
+  unitPrice: number;
+  totalPrice: number;
+  inspectionStatus: string;
+  inspectedBy: string;
+  receivedByName: string;
+  status: string;
+  remarks: string;
+}
+
+export interface OF022GRNReportData {
+  companyName: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  dateRange: string;
+  filterStore: string;
+  filterSupplier: string;
+  filterProject: string;
+  filterCategory: string;
+  totalVouchers: number;
+  totalQuantityReceived: number;
+  totalValue: number;
+  distinctSuppliers: number;
+  distinctStores: number;
+  distinctProjects: number;
+  inspectionPassRate: number;
+  records: OF022GRNData[];
+}
+
+export function buildOF022GRNExcelXml(data: OF022GRNReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records
+    .map((r, idx) => {
+      const isEven = idx % 2 === 0;
+      const bg = isEven ? "#ffffff" : "#f8fafc";
+      const conditionColor =
+        r.inspectionStatus === "PASSED"
+          ? "#166534"
+          : r.inspectionStatus === "CONDITIONALLY_ACCEPTED"
+          ? "#b45309"
+          : "#dc2626";
+
+      return `
+    <tr style="background-color: ${bg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; font-family: monospace; color: #047857; padding: 5px;">${escapeXml(r.voucherNo)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${escapeXml(r.date)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.dateEth || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; color: #0f172a; padding: 5px;">${escapeXml(r.supplierName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; color: #1e40af; padding: 5px;">${escapeXml(r.poNumber || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.deliveryNoteNo || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: 600; color: #0f172a; padding: 5px;">${escapeXml(r.storeName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; padding: 5px;">${escapeXml(r.projectName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; text-align: center; color: #334155; padding: 5px;">${escapeXml(r.materialCode)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; color: #0f172a; padding: 5px;">${escapeXml(r.materialName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #334155; padding: 5px;">${escapeXml(r.uom)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; mso-number-format: '#,##0.00'; padding: 5px;">${r.quantityReceived.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 5px;">${r.unitPrice.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #047857; mso-number-format: '#,##0.00'; padding: 5px;">${r.totalPrice.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; color: ${conditionColor}; font-size: 8pt; padding: 5px;">${escapeXml(r.inspectionStatus)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #334155; padding: 5px;">${escapeXml(r.receivedByName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #64748b; padding: 5px;">${escapeXml(r.remarks || "—")}</td>
+    </tr>`;
+    })
+    .join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>MODEL 22 - GRN Log</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:FitToPage/>
+            <x:Print>
+              <x:FitWidth>1</x:FitWidth>
+              <x:FitHeight>0</x:FitHeight>
+              <x:ValidPrinterInfo/>
+              <x:PaperSizeIndex>9</x:PaperSizeIndex>
+              <x:Scale>80</x:Scale>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9pt; color: #0f172a; margin: 0; padding: 12px; }
+    table { border-collapse: collapse; width: 100%; }
+    .hdr-main { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+    .hdr-sub { background-color: #065f46; color: #ffffff; text-align: center; }
+    .hdr-col { background-color: #f1f5f9; color: #0f172a; font-weight: bold; border: 0.5pt solid #94a3b8; text-align: center; vertical-align: middle; padding: 6px; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Top Corporate Header -->
+    <tr>
+      <td colspan="18" class="hdr-main" style="font-size: 14pt; padding: 10px;">${escapeXml(data.companyName.toUpperCase())}</td>
+    </tr>
+    <tr>
+      <td colspan="18" class="hdr-sub" style="font-size: 11pt; padding: 6px; font-weight: bold;">
+        ${escapeXml(data.reportTitle.toUpperCase())} &bull; FDRE PPA / MOF STANDARD MODEL 22 (ሞዴል 22)
+      </td>
+    </tr>
+    <tr>
+      <td colspan="18" style="background-color: #f8fafc; font-size: 8.5pt; text-align: center; padding: 4px; border-bottom: 1pt solid #cbd5e1; color: #475569;">
+        Standard Form Reference: <strong>${escapeXml(data.formRef)}</strong> &bull; Model Code: <strong>${escapeXml(data.modelCode)}</strong> &bull; Date Range: <strong>${escapeXml(data.dateRange)}</strong> &bull; Generated: <strong>${dateStr}</strong>
+      </td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="18" style="height: 10px; border: none;"></td></tr>
+
+    <!-- Executive KPI Summary Ribbon -->
+    <tr>
+      <td colspan="4" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Goods Receipts</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #0f172a; margin-top: 2px;">${data.totalVouchers}</div>
+        <div style="font-size: 7pt; color: #047857; font-weight: 600;">100% Certified GRN Receipts</div>
+      </td>
+      <td colspan="4" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Received Quantity</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #047857; margin-top: 2px;">${data.totalQuantityReceived.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7pt; color: #475569;">Units Restocked in Warehouses</div>
+      </td>
+      <td colspan="5" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Received Consignment Value</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #047857; margin-top: 2px;">ETB ${data.totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7pt; color: #047857; font-weight: 600;">Commercial Inbound Assets</div>
+      </td>
+      <td colspan="5" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Quality Acceptance Rate</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #1e40af; margin-top: 2px;">${data.inspectionPassRate}% Passed</div>
+        <div style="font-size: 7pt; color: #475569;">${data.distinctSuppliers} Commercial Suppliers &bull; ${data.distinctStores} Stores</div>
+      </td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="18" style="height: 10px; border: none;"></td></tr>
+
+    <!-- Filter Context -->
+    <tr>
+      <td colspan="18" style="background-color: #ecfdf5; border: 0.5pt solid #a7f3d0; font-size: 8pt; color: #065f46; padding: 5px 8px;">
+        <strong>Active Filters:</strong> Receiving Store: [${escapeXml(data.filterStore)}] &bull; Supplier: [${escapeXml(data.filterSupplier)}] &bull; Project: [${escapeXml(data.filterProject)}] &bull; Category: [${escapeXml(data.filterCategory)}]
+      </td>
+    </tr>
+
+    <!-- Table Column Headers -->
+    <tr style="font-size: 8pt;">
+      <th style="width: 35px;" class="hdr-col">#</th>
+      <th style="width: 110px;" class="hdr-col">Voucher No (GRN)</th>
+      <th style="width: 80px;" class="hdr-col">Date (G.C.)</th>
+      <th style="width: 85px;" class="hdr-col">Date (E.C.)</th>
+      <th style="width: 150px;" class="hdr-col">Supplier / Vendor</th>
+      <th style="width: 100px;" class="hdr-col">PO Reference</th>
+      <th style="width: 100px;" class="hdr-col">Delivery Note / WB</th>
+      <th style="width: 130px;" class="hdr-col">Receiving Store</th>
+      <th style="width: 130px;" class="hdr-col">Allocated Project</th>
+      <th style="width: 80px;" class="hdr-col">Item Code</th>
+      <th style="width: 160px;" class="hdr-col">Material Description</th>
+      <th style="width: 50px;" class="hdr-col">UOM</th>
+      <th style="width: 85px;" class="hdr-col">Received Qty</th>
+      <th style="width: 85px;" class="hdr-col">Unit Price (ETB)</th>
+      <th style="width: 105px;" class="hdr-col">Total Value (ETB)</th>
+      <th style="width: 95px;" class="hdr-col">QC Condition</th>
+      <th style="width: 110px;" class="hdr-col">Received By</th>
+      <th style="width: 130px;" class="hdr-col">Inspection &amp; Remarks</th>
+    </tr>
+
+    <!-- Data Rows -->
+    ${rows}
+
+    <!-- Total Summary Row -->
+    <tr style="background-color: #e2e8f0; font-weight: bold; font-size: 8.5pt;">
+      <td colspan="12" style="border: 0.5pt solid #94a3b8; text-align: right; padding: 6px;">PORTFOLIO GOODS RECEIVED TOTALS:</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalQuantityReceived.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: center; color: #475569; padding: 6px;">—</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #047857; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalValue.toFixed(2)}</td>
+      <td colspan="2" style="border: 0.5pt solid #94a3b8; text-align: center; color: #0f172a; padding: 6px;">${data.totalVouchers} Consignments Received</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: center; color: #64748b; padding: 6px;">AP 3-Way Matched</td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="18" style="height: 14px; border: none;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance & Approval Matrix -->
+    <tr>
+      <td colspan="18" style="background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; padding: 4px;">
+        FDRE PPA / MOF MODEL 22 &bull; 5-TIER STATUTORY GOODS RECEIVING &amp; QUALITY CLEARANCE MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. DELIVERED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Supplier / Transporter / Driver</div>
+        <div style="font-size: 8pt; color: #64748b;">ዕቃውን ያደረሰው አቅራቢ/ሹፌር</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. INSPECTED &amp; VERIFIED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Site QA/QC Engineer / Materials Lab</div>
+        <div style="font-size: 8pt; color: #64748b;">የመረመረው የጥራት ተቆጣጣሪ/መሃንዲስ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. RECEIVED &amp; RESTOCKED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Store Keeper / Warehouse Head</div>
+        <div style="font-size: 8pt; color: #64748b;">ተቀብሎ ያከማቸው መጋዘን ሹም</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. AUDITED &amp; 3-WAY MATCHED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Accounts Payable / Material Auditor</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው የክፍያ ኦዲተር/አካውንታንት</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. APPROVED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Project Manager / Procurement Head</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው የፕሮጀክት/የግዥ ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="18" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/MAT/022 &bull; Standard Model: MODEL 22 (GRN) &bull; Goods Receiving Note &amp; Commercial Consignment Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
