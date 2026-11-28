@@ -331,6 +331,14 @@ export default function FixedAssetsClientView({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            href="/fixed-assets/reports/of-032"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 rounded-xl font-bold text-xs transition shadow-xs"
+            title="Form OF/AGA/FIN/032 • Fixed Asset Capital Register & Depreciation Schedule Dossier"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span>OF-032 Dossier</span>
+          </Link>
+          <Link
             href="/fixed-assets/reports/asset-card"
             target="_blank"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold text-xs transition"

@@ -11378,6 +11378,316 @@ export function buildOF019ClearanceExcelXml(data: OF019ClearanceReportData): str
   return xml;
 }
 
+// ============================================================================
+// OF/AGA/FIN/032 - FIXED ASSET CAPITAL REGISTER & DEPRECIATION SCHEDULE DOSSIER
+// MODEL FA-01 • Issue 01 • 2026 • MoF & IFRS IAS 16
+// ============================================================================
+
+export interface OF032FixedAssetData {
+  id: string;
+  assetCode: string;
+  name: string;
+  category: string;
+  subCategory?: string | null;
+  ownershipType: string;
+  location?: string | null;
+  custodian?: string | null;
+  department?: string | null;
+  serialNumber?: string | null;
+  modelNumber?: string | null;
+  purchaseDate: string;
+  serviceStartDate?: string | null;
+  usefulLifeYears: number;
+  depreciationRate: number;
+  purchaseValue: number;
+  salvageValue: number;
+  annualDepreciation: number;
+  accumulatedDepreciation: number;
+  netBookValue: number;
+  status: string;
+  totalTransfersCount: number;
+  totalMaintenanceCost: number;
+}
+
+export interface OF032FixedAssetReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  generatedDate?: string;
+  filterCategory?: string;
+  filterLocation?: string;
+  totalAssets: number;
+  totalHistoricalCostETB: number;
+  totalAccumulatedDeprecETB: number;
+  totalNetBookValueETB: number;
+  activeAssetsCount: number;
+  idleMaintenanceCount: number;
+  assets: OF032FixedAssetData[];
+}
+
+export function buildOF032FixedAssetExcelXml(data: OF032FixedAssetReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const asts = data.assets || [];
+
+  const totalAssets = data.totalAssets || asts.length;
+  const totalHistoricalCostETB = data.totalHistoricalCostETB || asts.reduce((acc, a) => acc + (a.purchaseValue || 0), 0);
+  const totalAccumulatedDeprecETB = data.totalAccumulatedDeprecETB || asts.reduce((acc, a) => acc + (a.accumulatedDepreciation || 0), 0);
+  const totalNetBookValueETB = data.totalNetBookValueETB || asts.reduce((acc, a) => acc + (a.netBookValue || 0), 0);
+  const activeAssetsCount = data.activeAssetsCount ?? asts.filter(a => ["IN_USE", "ACTIVE"].includes(a.status)).length;
+  const idleMaintenanceCount = data.idleMaintenanceCount ?? asts.filter(a => ["IDLE", "MAINTENANCE"].includes(a.status)).length;
+  const deprecRate = totalHistoricalCostETB > 0 ? Math.round((totalAccumulatedDeprecETB / totalHistoricalCostETB) * 100) : 0;
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Fixed Asset Capital Register</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Tahoma, sans-serif; font-size: 9pt; color: #1e293b; }
+    table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+    th, td { border: 0.5pt solid #cbd5e1; padding: 4px 6px; vertical-align: middle; }
+    .header-title { font-size: 15pt; font-weight: bold; color: #0f172a; text-align: center; }
+    .header-sub { font-size: 10pt; color: #475569; text-align: center; font-weight: 600; }
+    .doc-meta { font-size: 8.5pt; color: #334155; }
+    .kpi-title { font-size: 8pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+    .kpi-value { font-size: 12pt; font-weight: bold; color: #0f172a; }
+    .col-header { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; font-size: 8.5pt; }
+    .sub-col-header { background-color: #334155; color: #ffffff; font-weight: 600; text-align: center; font-size: 8pt; }
+    .total-row { background-color: #e2e8f0; font-weight: bold; color: #0f172a; font-size: 9pt; }
+    .num { text-align: right; mso-number-format: "#,##0.00"; }
+    .num-int { text-align: right; mso-number-format: "#,##0"; }
+    .text-center { text-align: center; }
+    .status-badge { font-weight: bold; text-align: center; font-size: 8pt; }
+    .status-active { background-color: #dcfce7; color: #166534; }
+    .status-idle { background-color: #fef9c3; color: #854d0e; }
+    .status-repair { background-color: #fee2e2; color: #991b1b; }
+    .status-retired { background-color: #f1f5f9; color: #475569; }
+  </style>
+</head>
+<body>
+  <table>
+    <colgroup>
+      <col style="width: 35px;" />
+      <col style="width: 100px;" />
+      <col style="width: 170px;" />
+      <col style="width: 110px;" />
+      <col style="width: 110px;" />
+      <col style="width: 75px;" />
+      <col style="width: 120px;" />
+      <col style="width: 110px;" />
+      <col style="width: 80px;" />
+      <col style="width: 85px;" />
+      <col style="width: 110px;" />
+      <col style="width: 90px;" />
+      <col style="width: 95px;" />
+      <col style="width: 105px;" />
+      <col style="width: 110px;" />
+      <col style="width: 85px;" />
+    </colgroup>
+
+    <!-- Header Block -->
+    <tr>
+      <td colspan="16" class="header-title" style="border: none; padding-top: 8px;">
+        ${escapeXml(companyEn)} &bull; ${escapeXml(companyAm)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" class="header-sub" style="border: none; padding-bottom: 2px;">
+        FIXED ASSET CAPITAL REGISTER, ASSET TAGGING &amp; DEPRECIATION SCHEDULE DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="16" style="text-align: center; font-size: 8.5pt; color: #64748b; border: none; padding-bottom: 8px;">
+        የቋሚ ንብረቶች መመዝገቢያ፣ የዋጋ ቅነሳና የካፒታል ንብረት ቁጥጥር ሰነድ &bull; MODEL FA-01 &bull; MoF Directives &bull; FDRE Income Tax Proc. No. 979/2016 &bull; IFRS IAS 16
+      </td>
+    </tr>
+
+    <!-- Document Control Metadata -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" class="doc-meta"><strong>Form Ref:</strong> OF/AGA/FIN/032</td>
+      <td colspan="4" class="doc-meta"><strong>Standard Model:</strong> MODEL FA-01</td>
+      <td colspan="4" class="doc-meta"><strong>Issue Version:</strong> 01 &bull; 2026</td>
+      <td colspan="4" class="doc-meta" style="text-align: right;"><strong>Report Date:</strong> ${escapeXml(today)}</td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 10px;"></td></tr>
+
+    <!-- Executive KPI Summary Cards -->
+    <tr>
+      <td colspan="4" style="background-color: #f1f5f9; text-align: center; padding: 6px;">
+        <div class="kpi-title">Total Capital Asset Units</div>
+        <div class="kpi-value">${totalAssets} <span style="font-size: 8pt; font-weight: normal; color: #64748b;">Assets</span></div>
+        <div style="font-size: 7.5pt; color: #64748b;">Capitalized PPE Register</div>
+      </td>
+      <td colspan="4" style="background-color: #eff6ff; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #1e40af;">Total Acquisition Cost</div>
+        <div class="kpi-value" style="color: #1d4ed8;">${totalHistoricalCostETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size: 8pt; font-weight: normal;">ETB</span></div>
+        <div style="font-size: 7.5pt; color: #2563eb;">Historical Capital Investment</div>
+      </td>
+      <td colspan="4" style="background-color: #fef2f2; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #991b1b;">Accumulated Depreciation</div>
+        <div class="kpi-value" style="color: #b91c1c;">${totalAccumulatedDeprecETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size: 8pt; font-weight: normal;">ETB</span></div>
+        <div style="font-size: 7.5pt; color: #dc2626;">${deprecRate}% Written Off under IAS 16</div>
+      </td>
+      <td colspan="4" style="background-color: #f0fdf4; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #166534;">Total Net Book Value (NBV)</div>
+        <div class="kpi-value" style="color: #15803d;">${totalNetBookValueETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size: 8pt; font-weight: normal;">ETB</span></div>
+        <div style="font-size: 7.5pt; color: #16a34a;">${activeAssetsCount} Active &bull; ${idleMaintenanceCount} Idle/Maintenance</div>
+      </td>
+    </tr>
+
+    <tr><td colspan="16" style="border: none; height: 12px;"></td></tr>
+
+    <!-- Table Header -->
+    <thead>
+      <tr>
+        <th class="col-header" style="width: 35px;">No.</th>
+        <th class="col-header" style="width: 100px;">Asset Code</th>
+        <th class="col-header" style="width: 170px;">Asset Description</th>
+        <th class="col-header" style="width: 110px;">Category</th>
+        <th class="col-header" style="width: 110px;">Serial / Model</th>
+        <th class="col-header" style="width: 75px;">Type</th>
+        <th class="col-header" style="width: 120px;">Site Location</th>
+        <th class="col-header" style="width: 110px;">Custodian</th>
+        <th class="col-header" style="width: 80px;">Purchase Date</th>
+        <th class="col-header" style="width: 85px;">Useful Life / Rate</th>
+        <th class="col-header" style="width: 110px;">Historical Cost</th>
+        <th class="col-header" style="width: 90px;">Salvage Value</th>
+        <th class="col-header" style="width: 95px;">Annual Deprec.</th>
+        <th class="col-header" style="width: 105px;">Accum. Deprec.</th>
+        <th class="col-header" style="width: 110px;">Net Book Value</th>
+        <th class="col-header" style="width: 85px;">Status</th>
+      </tr>
+      <tr>
+        <th class="sub-col-header">ተ.ቁ</th>
+        <th class="sub-col-header">የንብረት መለያ</th>
+        <th class="sub-col-header">የንብረቱ ስም / ዝርዝር</th>
+        <th class="sub-col-header">የንብረት ምድብ</th>
+        <th class="sub-col-header">ሴሪያል / ሞዴል</th>
+        <th class="sub-col-header">ይዞታ</th>
+        <th class="sub-col-header">የሚገኝበት ጣቢያ</th>
+        <th class="sub-col-header">ተረካቢ ኃላፊ</th>
+        <th class="sub-col-header">የግዥ ቀን</th>
+        <th class="sub-col-header">ዘመን / መጠን %</th>
+        <th class="sub-col-header">የመጀመሪያ ዋጋ</th>
+        <th class="sub-col-header">የተረፈ ዋጋ</th>
+        <th class="sub-col-header">የአመት ቅነሳ</th>
+        <th class="sub-col-header">ጠቅላላ ቅነሳ</th>
+        <th class="sub-col-header">የተጣራ ዋጋ</th>
+        <th class="sub-col-header">ሁኔታ</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${asts.map((a, idx) => {
+        const rowBg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+        const cost = Number(a.purchaseValue) || 0;
+        const salvage = Number(a.salvageValue) || 0;
+        const annualDep = Number(a.annualDepreciation) || 0;
+        const accumDep = Number(a.accumulatedDepreciation) || 0;
+        const nbv = Number(a.netBookValue) || 0;
+
+        let statusClass = "status-active";
+        if (["IDLE", "MAINTENANCE"].includes(a.status)) statusClass = "status-idle";
+        else if (["RETIRED", "SOLD"].includes(a.status)) statusClass = "status-retired";
+
+        return `
+        <tr style="background-color: ${rowBg};">
+          <td class="text-center">${idx + 1}</td>
+          <td class="text-center" style="font-weight: bold; font-family: monospace;">${escapeXml(a.assetCode)}</td>
+          <td style="font-weight: 600;">${escapeXml(a.name)}</td>
+          <td>${escapeXml(a.category)} ${a.subCategory ? `&bull; <span style="color: #64748b;">${escapeXml(a.subCategory)}</span>` : ""}</td>
+          <td style="font-family: monospace; font-size: 8pt;">${escapeXml(a.serialNumber || a.modelNumber || "-")}</td>
+          <td class="text-center" style="font-size: 8pt;">${escapeXml(a.ownershipType)}</td>
+          <td>${escapeXml(a.location || "Head Office")}</td>
+          <td>${escapeXml(a.custodian || "General Custody")}</td>
+          <td class="text-center">${escapeXml(a.purchaseDate ? a.purchaseDate.slice(0, 10) : "")}</td>
+          <td class="text-center">${a.usefulLifeYears || 0}y &bull; ${a.depreciationRate || 0}%</td>
+          <td class="num">${cost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num">${salvage.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num">${annualDep.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num" style="color: #b91c1c;">${accumDep.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="num" style="font-weight: bold; color: #15803d;">${nbv.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="status-badge ${statusClass}">${escapeXml(a.status)}</td>
+        </tr>`;
+      }).join("")}
+
+      <!-- Total Row -->
+      <tr class="total-row">
+        <td colspan="10" style="text-align: right; padding-right: 8px;">
+          GRAND TOTAL FIXED ASSET VALUATION (ETB / የቋሚ ንብረት ጠቅላላ ድምር):
+        </td>
+        <td class="num">${totalHistoricalCostETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num">-</td>
+        <td class="num">-</td>
+        <td class="num" style="color: #b91c1c;">${totalAccumulatedDeprecETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="font-size: 10pt; color: #15803d;">${totalNetBookValueETB.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td style="font-size: 8pt; color: #475569; text-align: center;">${asts.length} Assets</td>
+      </tr>
+    </tbody>
+
+    <tr><td colspan="16" style="border: none; height: 16px;"></td></tr>
+
+    <!-- 4-Tier Statutory Asset Custody, Valuation & Signing Authority Matrix -->
+    <tr>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. REGISTERED &amp; TAGGED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Fixed Asset Custodian / Officer</div>
+        <div style="font-size: 8pt; color: #64748b;">የቋሚ ንብረት መዝጋቢ / ተረካቢ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. VALUED &amp; COMPUTED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Fixed Asset &amp; Capex Accountant</div>
+        <div style="font-size: 8pt; color: #64748b;">የካፒታል ወጪና የዋጋ ቅነሳ ሂሳብ ሹም</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. AUDITED &amp; VERIFIED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Senior Chief Accountant / Auditor</div>
+        <div style="font-size: 8pt; color: #64748b;">ዋና የሂሳብ ሹም / የፋይናንስ ቁጥጥር</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. APPROVED &amp; MANDATED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Finance Director &amp; Managing Director</div>
+        <div style="font-size: 8pt; color: #64748b;">የፋይናንስ ዳይሬክተር / ዋና ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="16" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/FIN/032 &bull; Standard Model: MODEL FA-01 &bull; Fixed Asset Capital Register &amp; Depreciation Schedule Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
