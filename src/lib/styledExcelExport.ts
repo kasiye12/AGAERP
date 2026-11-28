@@ -6546,6 +6546,299 @@ export function buildOF045ClaimExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/EAMD/015: PLANT & EQUIPMENT DE-MOBILIZATION & HANDOVER CERTIFICATE
+// Model ED-02 • Heavy Machinery Return, Off-Hire & Workshop Clearance
+// ============================================================================
+
+export interface OF015DemobilizationItem {
+  id: string;
+  certificateNo: string;
+  equipmentCode: string;
+  equipmentName: string;
+  category: string;
+  plateNumber?: string | null;
+  serialNumber?: string | null;
+  originProjectName: string;
+  originProjectCode: string;
+  destinationLocation: string; // Central Workshop (Kality/Akaki), New Project Site, or Vendor Yard
+  deployDate: string;
+  demobDate: string;
+  deploymentDays: number;
+  openingSmu: number;
+  closingSmu: number;
+  totalOperatingHours: number;
+  mechanicalCondition: string; // RUNNING_EXCELLENT, GOOD_OPERATIONAL, REQUIRES_SERVICE, MAJOR_REPAIR, NON_OPERATIONAL
+  residualFuelLiters: number;
+  rentalRate?: number | null;
+  totalRentalAmount?: number | null;
+  handoverType: string; // RETURN_TO_BASE, INTER_PROJECT_TRANSFER, OFF_HIRE_VENDOR
+  operatorName?: string | null;
+  inspectorName: string;
+  remarks?: string | null;
+  status: string; // INSPECTED, TRANSFERRED, COMPLETED
+}
+
+export interface OF015DemobilizationReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  filterCategory?: string;
+  totalDemobilizedCount: number;
+  totalOperatingHours: number;
+  totalFuelReconciled: number;
+  totalRentalSettled: number;
+  runningGoodCount: number;
+  requiresRepairCount: number;
+  items: OF015DemobilizationItem[];
+}
+
+export function buildOF015DemobilizationExcelXml(
+  data: OF015DemobilizationReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-015 Demobilization</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .hdr-primary { background-color: #0f172a; color: #ffffff; }
+        .hdr-secondary { background-color: #1e293b; color: #ffffff; }
+        .num-format { mso-number-format: "\\#,##0\\.00"; text-align: right; font-family: 'Consolas', monospace; }
+        .int-format { mso-number-format: "\\#,##0"; text-align: right; font-family: 'Consolas', monospace; }
+        .kpi-title { font-size: 8.5pt; color: #475569; text-transform: uppercase; font-weight: bold; }
+        .kpi-value { font-size: 13pt; font-weight: bold; color: #0f172a; font-family: 'Consolas', monospace; }
+        .row-alt { background-color: #f8fafc; }
+        .cond-good { background-color: #f0fdf4; color: #166534; font-weight: bold; }
+        .cond-service { background-color: #fffbeb; color: #b45309; font-weight: bold; }
+        .cond-repair { background-color: #fef2f2; color: #991b1b; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+
+    <!-- Header Block -->
+    <table style="border: none; margin-bottom: 12px;">
+      <tr>
+        <td colspan="17" style="border: none; text-align: center; padding-bottom: 4px;">
+          <div style="font-size: 14pt; font-weight: bold; color: #1e293b;">${escapeXml(companyAm)}</div>
+          <div style="font-size: 13pt; font-weight: bold; color: #0f172a; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+          <div style="font-size: 9.5pt; color: #475569; margin-top: 2px;">
+            EQUIPMENT &amp; ASSET MANAGEMENT DIVISION (EAMD) &bull; CENTRAL WORKSHOP OPERATIONS
+          </div>
+          <div style="font-size: 12pt; font-weight: bold; color: #d97706; margin-top: 6px;">
+            የከባድ ማሽነሪዎች የሳይት ስራ ማጠናቀቂያ / ዲሞቢላይዜሽን እና ርክክብ ማረጋገጫ ሰነድ
+          </div>
+          <div style="font-size: 11pt; font-weight: bold; color: #0f172a;">
+            PLANT &amp; EQUIPMENT DE-MOBILIZATION &amp; SITE HANDOVER CERTIFICATE
+          </div>
+          <div style="font-size: 8.5pt; color: #64748b; margin-top: 3px;">
+            Standard Form: <b>OF/AGA/EAMD/015</b> &bull; Model ED-02 &bull; Heavy Fleet Return &amp; Workshop Off-Hire Standard
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Metadata Strip -->
+    <table style="margin-bottom: 12px;">
+      <tr style="background-color: #f1f5f9;">
+        <td colspan="4" style="font-size: 9pt;"><b>Releasing Site:</b> ${escapeXml(data.filterProject || "All Active Operational Project Sites")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Machinery Category:</b> ${escapeXml(data.filterCategory || "All Categories (Heavy, Transport, Light)")}</td>
+        <td colspan="4" style="font-size: 9pt;"><b>Inspection Date:</b> ${escapeXml(data.generatedAt || today)}</td>
+        <td colspan="5" style="font-size: 9pt;"><b>Technical Inspector:</b> ${escapeXml(data.generatedBy || "EAMD Workshop Mechanical Inspector")}</td>
+      </tr>
+    </table>
+
+    <!-- Executive KPI Summary Cards -->
+    <table style="margin-bottom: 14px;">
+      <tr>
+        <td colspan="3" style="background-color: #f8fafc; text-align: center; padding: 8px;">
+          <div class="kpi-title">Total De-mobilized Units</div>
+          <div class="kpi-value">${data.totalDemobilizedCount} <span style="font-size: 8pt; color: #64748b;">Machines</span></div>
+        </td>
+        <td colspan="3" style="background-color: #eff6ff; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #1e40af;">Cumulative Operating Hours</div>
+          <div class="kpi-value" style="color: #1e40af;">${data.totalOperatingHours.toFixed(1)} <span style="font-size: 8pt; color: #64748b;">SMU Hrs</span></div>
+        </td>
+        <td colspan="3" style="background-color: #f0fdf4; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #166534;">Running Operational Condition</div>
+          <div class="kpi-value" style="color: #166534;">${data.runningGoodCount} <span style="font-size: 9pt; color: #166534;">Ready</span> / ${data.requiresRepairCount} <span style="font-size: 9pt; color: #b45309;">Repair</span></div>
+        </td>
+        <td colspan="4" style="background-color: #fef3c7; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #92400e;">Residual Fuel Reconciled</div>
+          <div class="kpi-value" style="color: #92400e;">${data.totalFuelReconciled.toFixed(0)} <span style="font-size: 8pt; color: #64748b;">Liters</span></div>
+        </td>
+        <td colspan="4" style="background-color: #fef2f2; text-align: center; padding: 8px;">
+          <div class="kpi-title" style="color: #991b1b;">Settled Machine Rental (ETB)</div>
+          <div class="kpi-value" style="color: #991b1b;">${data.totalRentalSettled.toFixed(2)} <span style="font-size: 8pt; color: #64748b;">ETB</span></div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Main Register Table -->
+    <table>
+      <thead>
+        <tr class="hdr-primary">
+          <th style="width: 35px;">No.</th>
+          <th style="width: 105px;">Cert Ref</th>
+          <th style="width: 90px;">Machinery Code</th>
+          <th style="width: 160px;">Equipment Name &amp; Model</th>
+          <th style="width: 85px;">Plate / Serial</th>
+          <th style="width: 140px;">Releasing Origin Site</th>
+          <th style="width: 140px;">Destination Workshop</th>
+          <th style="width: 80px;">Mobilized</th>
+          <th style="width: 80px;">Demobilized</th>
+          <th style="width: 45px;">Days</th>
+          <th style="width: 70px;">Start SMU</th>
+          <th style="width: 70px;">Final SMU</th>
+          <th style="width: 65px;">Hours</th>
+          <th style="width: 60px;">Fuel (L)</th>
+          <th style="width: 115px;">Mechanical Condition</th>
+          <th style="width: 110px;">Rental Settled</th>
+          <th style="width: 120px;">Inspected By</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  let sumHours = 0;
+  let sumFuel = 0;
+  let sumRental = 0;
+
+  data.items.forEach((item, index) => {
+    const isAlt = index % 2 === 1 ? 'class="row-alt"' : "";
+    sumHours += Number(item.totalOperatingHours || 0);
+    sumFuel += Number(item.residualFuelLiters || 0);
+    sumRental += Number(item.totalRentalAmount || 0);
+
+    let condClass = "cond-good";
+    if (item.mechanicalCondition === "REQUIRES_SERVICE") condClass = "cond-service";
+    else if (item.mechanicalCondition === "MAJOR_REPAIR" || item.mechanicalCondition === "NON_OPERATIONAL") {
+      condClass = "cond-repair";
+    }
+
+    xml += `
+      <tr ${isAlt}>
+        <td class="text-center font-mono">${index + 1}</td>
+        <td class="text-center font-mono font-bold">${escapeXml(item.certificateNo)}</td>
+        <td class="text-center font-mono font-bold" style="color: #2563eb;">${escapeXml(item.equipmentCode)}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.equipmentName)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.category)}</div>
+        </td>
+        <td class="text-center font-mono">${escapeXml(item.plateNumber || item.serialNumber || "-")}</td>
+        <td>
+          <div class="font-bold">${escapeXml(item.originProjectName)}</div>
+          <div style="font-size: 8pt; color: #64748b;">${escapeXml(item.originProjectCode)}</div>
+        </td>
+        <td>${escapeXml(item.destinationLocation)}</td>
+        <td class="text-center font-mono">${escapeXml(item.deployDate ? item.deployDate.split("T")[0] : "-")}</td>
+        <td class="text-center font-mono font-bold" style="color: #b45309;">${escapeXml(item.demobDate ? item.demobDate.split("T")[0] : "-")}</td>
+        <td class="text-center font-mono">${item.deploymentDays} d</td>
+        <td class="text-center font-mono">${Number(item.openingSmu).toFixed(1)}</td>
+        <td class="text-center font-mono font-bold">${Number(item.closingSmu).toFixed(1)}</td>
+        <td class="text-center font-mono font-bold" style="color: #166534;">${Number(item.totalOperatingHours).toFixed(1)}</td>
+        <td class="text-center font-mono">${item.residualFuelLiters.toFixed(0)}</td>
+        <td class="text-center ${condClass}">${escapeXml(item.mechanicalCondition)}</td>
+        <td class="num-format font-bold">${item.totalRentalAmount ? Number(item.totalRentalAmount).toFixed(2) : "-"}</td>
+        <td style="font-size: 8.5pt;">${escapeXml(item.inspectorName)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="hdr-primary">
+        <td colspan="12" class="text-right font-bold">TOTAL FLEET DEMOBILIZATION TELEMETRY:</td>
+        <td class="text-center font-bold" style="color: #86efac;">${sumHours.toFixed(1)} hrs</td>
+        <td class="text-center font-bold" style="color: #fef08a;">${sumFuel.toFixed(0)} L</td>
+        <td></td>
+        <td class="num-format font-bold" style="color: #fef08a;">${sumRental.toFixed(2)}</td>
+        <td></td>
+      </tr>
+      </tbody>
+    </table>
+    <br/>
+
+    <!-- 4-Tier Statutory Governance Sign-off Matrix -->
+    <table>
+      <tr class="hdr-primary">
+        <th style="width: 25%;">1. HANDED OVER BY (Releasing Site Mechanic)</th>
+        <th style="width: 25%;">2. RECEIVED BY (Transporter / Workshop)</th>
+        <th style="width: 25%;">3. CERTIFIED BY (Resident Project Manager)</th>
+        <th style="width: 25%;">4. APPROVED BY (Head of EAMD Division)</th>
+      </tr>
+      <tr>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Tadesse Mekonnen</div>
+          <div><b>Designation:</b> Releasing Site Chief Mechanic</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Ato Girma Assefa</div>
+          <div><b>Designation:</b> Central Workshop Receiving Inspector</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Dawit Tadesse</div>
+          <div><b>Designation:</b> Releasing Site Resident PM</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+        <td style="height: 55px; vertical-align: top; font-size: 9pt;">
+          <div><b>Name:</b> Eng. Abebe Kebede</div>
+          <div><b>Designation:</b> Head, Equipment &amp; Asset Management Division</div>
+          <div style="margin-top: 10px;"><b>Signature:</b> ____________________</div>
+        </td>
+      </tr>
+    </table>
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/EAMD/015 &bull; Model ED-02 &bull; Plant &amp; Equipment De-mobilization &amp; Handover Certificate &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

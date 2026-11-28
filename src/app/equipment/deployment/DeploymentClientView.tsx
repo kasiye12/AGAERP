@@ -544,6 +544,13 @@ export default function DeploymentClientView({
             <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600" /> Daily Shift Log (OF-002)
           </Link>
           <Link
+            href="/equipment/deployment/reports/of-015"
+            className="px-3 py-2 text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl shadow-2xs transition flex items-center gap-1.5"
+            title="Official Form OF/AGA/EAMD/015 - Equipment De-mobilization & Handover Certificate"
+          >
+            <Truck className="w-3.5 h-3.5 text-emerald-600" /> De-mobilization (OF-015)
+          </Link>
+          <Link
             href="/equipment/deployment/reports/dispatch-pass"
             className="px-3 py-2 text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl shadow-2xs transition flex items-center gap-1.5"
             title="Print Official Dispatch Pass (OF/AGA/EQP/001)"
