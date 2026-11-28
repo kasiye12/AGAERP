@@ -184,6 +184,14 @@ export function AdvanceClientView({
           {/* Quick Action Dispatcher */}
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
+              href="/contracts/advance/reports/of-038"
+              className="px-3 py-2.5 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white rounded-xl shadow-md transition flex items-center gap-1.5"
+              title="Official Form OF/AGA/CON/038 - Advance Payment & Recovery Dossier"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-white" />
+              OF-038 Advance Dossier
+            </Link>
+            <Link
               href="/contracts/guarantees/reports/of-012"
               className="px-3 py-2.5 text-xs font-bold bg-purple-700/80 hover:bg-purple-600 text-white rounded-xl shadow transition flex items-center gap-1.5"
             >

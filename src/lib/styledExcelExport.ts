@@ -6839,6 +6839,372 @@ export function buildOF015DemobilizationExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/CON/038: SUBCONTRACTOR ADVANCE PAYMENT & AMORTIZATION RECOVERY
+// Standard Form OF/AGA/CON/038 • Issue № 1 • Model AP-01
+// FIDIC Conditions of Subcontract (2011) Cl. 13.2 / FIDIC Red Book Cl. 14.2 / PPA 2011 Cl. 51
+// ============================================================================
+
+export interface OF038AdvanceAccountItem {
+  id: string;
+  advanceAccountNo: string;
+  subcontractorName: string;
+  subcontractorTrade?: string | null;
+  projectName: string;
+  projectCode: string;
+  contractAgreementRef?: string | null;
+  subcontractSum: number;
+  advanceRate: number;
+  totalAdvanceDisbursed: number;
+  disbursementDate: string;
+  paymentVoucherRef?: string | null;
+  amortizationRate: number;
+  cumulativeAmortized: number;
+  unamortizedBalance: number;
+  recoveryPercentage: number;
+  status: string;
+  notes?: string | null;
+  guaranteeNo?: string | null;
+  issuingBank?: string | null;
+  guaranteeAmount?: number | null;
+  guaranteeExpiry?: string | null;
+  guaranteeStatus?: string | null;
+}
+
+export interface OF038AmortizationRecoveryItem {
+  id: string;
+  recoveryRef: string;
+  advanceAccountNo: string;
+  subcontractorName: string;
+  projectName: string;
+  ipcReference: string;
+  ipcGrossCertified: number;
+  amortizationRateApplied: number;
+  recoveryAmount: number;
+  balanceBefore: number;
+  balanceAfter: number;
+  recoveryDate: string;
+  guaranteeReductionRef?: string | null;
+  preparedBy: string;
+  verifiedBy?: string | null;
+  approvedBy?: string | null;
+  status: string;
+  remarks?: string | null;
+}
+
+export interface OF038AdvanceReportData {
+  reportDate?: string;
+  projectName?: string;
+  projectCode?: string;
+  accounts: OF038AdvanceAccountItem[];
+  recoveries?: OF038AmortizationRecoveryItem[];
+  totalDisbursed: number;
+  totalAmortized: number;
+  totalUnamortized: number;
+  totalActiveGuarantees: number;
+}
+
+export function buildOF038AdvanceExcelXml(
+  data: OF038AdvanceReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = data.reportDate || new Date().toISOString().split("T")[0];
+
+  const overallRecoveryPct =
+    data.totalDisbursed > 0
+      ? ((data.totalAmortized / data.totalDisbursed) * 100).toFixed(1)
+      : "0.0";
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-038 Advance &amp; Recovery</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-left { text-align: left; }
+        .bold { font-weight: bold; }
+        .header-bg { background-color: #0f172a; color: #ffffff; }
+        .sub-bg { background-color: #1e293b; color: #f8fafc; }
+        .section-header { background-color: #f1f5f9; color: #0f172a; font-weight: bold; font-size: 12px; }
+        .kpi-bg { background-color: #f8fafc; font-weight: bold; }
+        .gold-bg { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+        .green-bg { background-color: #ecfdf5; color: #065f46; font-weight: bold; }
+        .blue-bg { background-color: #eff6ff; color: #1e40af; font-weight: bold; }
+        .num-format { mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .pct-format { mso-number-format: "0\\.0%"; }
+      </style>
+    </head>
+    <body>
+    <table>
+      <tr>
+        <td colspan="13" class="header-bg text-center" style="font-size: 16px; font-weight: bold; padding: 10px;">
+          ${escapeXml(companyAm)} &bull; ${escapeXml(companyEn)}
+        </td>
+      </tr>
+      <tr>
+        <td colspan="13" class="sub-bg text-center" style="font-size: 12px; font-weight: bold; padding: 6px;">
+          SUBCONTRACTOR ADVANCE PAYMENT RECOVERY &amp; AMORTIZATION DOSSIER
+        </td>
+      </tr>
+      <tr>
+        <td colspan="13" class="text-center" style="background-color: #f8fafc; font-size: 10px; color: #475569; border-bottom: 2px solid #0f172a;">
+          Standard Form: <b>OF/AGA/CON/038</b> &bull; Model AP-01 &bull; FIDIC Subcontract (2011) Cl. 13.2 &bull; FIDIC Red Book Cl. 14.2 &bull; PPA 2011 Works Cl. 51
+        </td>
+      </tr>
+    </table>
+
+    <br/>
+
+    <!-- Summary & Scope -->
+    <table style="margin-bottom: 15px;">
+      <tr>
+        <td colspan="3" class="kpi-bg text-left"><b>Project / Portfolio Scope:</b> ${escapeXml(data.projectName || "All Active Federal & Municipal Highway/Building Projects")}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Project Code:</b> ${escapeXml(data.projectCode || "ALL-PRJ")}</td>
+        <td colspan="3" class="kpi-bg text-left"><b>Report Date:</b> ${escapeXml(today)}</td>
+        <td colspan="4" class="kpi-bg text-left"><b>Overall Recoupment Progress:</b> ${overallRecoveryPct}%</td>
+      </tr>
+      <tr>
+        <td colspan="3" class="gold-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Total Advance Disbursed</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalDisbursed.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+        <td colspan="3" class="green-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Cumulative IPC Amortized</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalAmortized.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+        <td colspan="3" class="gold-bg text-center" style="background-color: #fff7ed; color: #c2410c;">
+          <div style="font-size: 9px; text-transform: uppercase;">Unamortized Advance Balance</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalUnamortized.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+        <td colspan="4" class="blue-bg text-center">
+          <div style="font-size: 9px; text-transform: uppercase;">Active APG Bank Guarantees</div>
+          <div style="font-size: 13px;" class="num-format">${data.totalActiveGuarantees.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Table 1: Advance Accounts Register -->
+    <table style="margin-bottom: 20px;">
+      <thead>
+        <tr>
+          <td colspan="13" class="section-header">1. SUBCONTRACTOR ADVANCE ACCOUNTS &amp; AMORTIZATION MASTER REGISTER</td>
+        </tr>
+        <tr style="background-color: #1e293b; color: #ffffff;">
+          <th style="width: 35px;" class="text-center">№</th>
+          <th style="width: 130px;" class="text-center">Account № &amp; Date</th>
+          <th style="width: 170px;">Subcontractor &amp; Trade</th>
+          <th style="width: 130px;">Project &amp; Code</th>
+          <th style="width: 110px;" class="text-right">Subcontract Sum (ETB)</th>
+          <th style="width: 70px;" class="text-center">Adv %</th>
+          <th style="width: 115px;" class="text-right">Advance Paid (ETB)</th>
+          <th style="width: 70px;" class="text-center">Amort %</th>
+          <th style="width: 115px;" class="text-right">Amortized (ETB)</th>
+          <th style="width: 115px;" class="text-right">Unamortized Bal (ETB)</th>
+          <th style="width: 65px;" class="text-center">Rec %</th>
+          <th style="width: 160px;">Active APG Bond / Bank</th>
+          <th style="width: 90px;" class="text-center">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.accounts
+          .map((acc, index) => {
+            const rowClass = index % 2 === 1 ? 'style="background-color: #f8fafc;"' : "";
+            const recRate = acc.totalAdvanceDisbursed > 0
+              ? ((acc.cumulativeAmortized / acc.totalAdvanceDisbursed) * 100).toFixed(1)
+              : "0.0";
+            return `
+            <tr ${rowClass}>
+              <td class="text-center">${index + 1}</td>
+              <td class="text-center font-mono bold">
+                ${escapeXml(acc.advanceAccountNo)}<br/>
+                <span style="font-size: 9px; color: #64748b;">${escapeXml(acc.disbursementDate.split("T")[0])}</span>
+              </td>
+              <td>
+                <b>${escapeXml(acc.subcontractorName)}</b><br/>
+                <span style="font-size: 9px; color: #475569;">${escapeXml(acc.subcontractorTrade || "Specialized Subcontract")}</span>
+              </td>
+              <td>
+                <b>${escapeXml(acc.projectCode)}</b><br/>
+                <span style="font-size: 9px; color: #475569;">${escapeXml(acc.projectName)}</span>
+              </td>
+              <td class="text-right num-format">${acc.subcontractSum.toFixed(2)}</td>
+              <td class="text-center">${acc.advanceRate.toFixed(1)}%</td>
+              <td class="text-right num-format bold" style="color: #92400e;">${acc.totalAdvanceDisbursed.toFixed(2)}</td>
+              <td class="text-center">${acc.amortizationRate.toFixed(1)}%</td>
+              <td class="text-right num-format bold" style="color: #065f46;">${acc.cumulativeAmortized.toFixed(2)}</td>
+              <td class="text-right num-format bold" style="color: #b91c1c;">${acc.unamortizedBalance.toFixed(2)}</td>
+              <td class="text-center bold" style="color: #1e40af;">${recRate}%</td>
+              <td>
+                ${
+                  acc.guaranteeNo
+                    ? `<span style="font-weight: bold; color: #4338ca;">${escapeXml(acc.guaranteeNo)}</span><br/><span style="font-size: 9px; color: #64748b;">${escapeXml(acc.issuingBank || "")} &bull; ${acc.guaranteeAmount ? Number(acc.guaranteeAmount).toLocaleString() + " ETB" : ""}</span>`
+                    : '<span style="color: #94a3b8; font-style: italic;">No Active Bond</span>'
+                }
+              </td>
+              <td class="text-center bold">
+                ${escapeXml(acc.status)}
+              </td>
+            </tr>`;
+          })
+          .join("")}
+      </tbody>
+      <tfoot>
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="4" class="text-right bold">TOTALS:</td>
+          <td class="text-right num-format">${data.accounts.reduce((s, a) => s + a.subcontractSum, 0).toFixed(2)}</td>
+          <td class="text-center">-</td>
+          <td class="text-right num-format bold" style="color: #92400e;">${data.totalDisbursed.toFixed(2)}</td>
+          <td class="text-center">-</td>
+          <td class="text-right num-format bold" style="color: #065f46;">${data.totalAmortized.toFixed(2)}</td>
+          <td class="text-right num-format bold" style="color: #b91c1c;">${data.totalUnamortized.toFixed(2)}</td>
+          <td class="text-center bold" style="color: #1e40af;">${overallRecoveryPct}%</td>
+          <td class="text-right num-format bold" style="color: #4338ca;">${data.totalActiveGuarantees.toFixed(2)}</td>
+          <td class="text-center">-</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <br/>
+
+    <!-- Table 2: IPC Amortization Deductions -->
+    ${
+      data.recoveries && data.recoveries.length > 0
+        ? `
+    <table style="margin-bottom: 25px;">
+      <thead>
+        <tr>
+          <td colspan="10" class="section-header">2. INTERIM PAYMENT CERTIFICATE (IPC) AMORTIZATION RECOVERY DEDUCTIONS</td>
+        </tr>
+        <tr style="background-color: #1e293b; color: #ffffff;">
+          <th style="width: 35px;" class="text-center">№</th>
+          <th style="width: 120px;" class="text-center">Recovery Ref</th>
+          <th style="width: 120px;" class="text-center">Account №</th>
+          <th style="width: 170px;">Subcontractor</th>
+          <th style="width: 80px;" class="text-center">IPC №</th>
+          <th style="width: 110px;" class="text-right">IPC Gross (ETB)</th>
+          <th style="width: 70px;" class="text-center">Rate %</th>
+          <th style="width: 110px;" class="text-right">Deducted Recovery (ETB)</th>
+          <th style="width: 110px;" class="text-right">Balance After (ETB)</th>
+          <th style="width: 90px;" class="text-center">Recovery Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.recoveries
+          .map((r, idx) => {
+            const rBg = idx % 2 === 1 ? 'style="background-color: #f8fafc;"' : "";
+            return `
+            <tr ${rBg}>
+              <td class="text-center">${idx + 1}</td>
+              <td class="text-center font-mono bold">${escapeXml(r.recoveryRef)}</td>
+              <td class="text-center font-mono">${escapeXml(r.advanceAccountNo)}</td>
+              <td><b>${escapeXml(r.subcontractorName)}</b></td>
+              <td class="text-center bold" style="color: #1e40af;">${escapeXml(r.ipcReference)}</td>
+              <td class="text-right num-format">${r.ipcGrossCertified.toFixed(2)}</td>
+              <td class="text-center">${r.amortizationRateApplied.toFixed(1)}%</td>
+              <td class="text-right num-format bold" style="color: #065f46;">${r.recoveryAmount.toFixed(2)}</td>
+              <td class="text-right num-format bold" style="color: #b91c1c;">${r.balanceAfter.toFixed(2)}</td>
+              <td class="text-center">${escapeXml(r.recoveryDate.split("T")[0])}</td>
+            </tr>`;
+          })
+          .join("")}
+      </tbody>
+      <tfoot>
+        <tr style="background-color: #f1f5f9; font-weight: bold;">
+          <td colspan="7" class="text-right bold">TOTAL IPC AMORTIZATION RECOVERED:</td>
+          <td class="text-right num-format bold" style="color: #065f46;">
+            ${data.recoveries.reduce((sum, r) => sum + r.recoveryAmount, 0).toFixed(2)}
+          </td>
+          <td colspan="2">-</td>
+        </tr>
+      </tfoot>
+    </table>
+    `
+        : ""
+    }
+
+    <!-- Official Statutory Approvals Matrix -->
+    <table style="width: 100%; border: 1px solid #cbd5e1; margin-top: 20px;">
+      <tr>
+        <td colspan="4" style="background-color: #f1f5f9; font-weight: bold; font-size: 10pt; text-align: center; border-bottom: 2px solid #0f172a; padding: 6px;">
+          STATUTORY VERIFICATION &amp; APPROVAL MATRIX (FIDIC SUB-CLAUSE 14.2 &amp; PPA 2011)
+        </td>
+      </tr>
+      <tr>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">1. Prepared by (Site QS / Subcontracts):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Tariku Moges</div>
+          <div style="font-size: 8pt; color: #475569;">Senior Quantity Surveyor / RE</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">2. Verified by (Chief Accountant):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Ato Daniel Haile</div>
+          <div style="font-size: 8pt; color: #475569;">Project Financial Controller</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">3. Certified by (Resident Project Manager):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Dawit Tadesse</div>
+          <div style="font-size: 8pt; color: #475569;">Resident Project Manager (PE)</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+        <td style="width: 25%; vertical-align: top; padding: 10px;">
+          <span style="font-size: 8pt; color: #64748b; font-weight: bold; text-transform: uppercase;">4. Approved by (Contract Admin Director / GM):</span><br/>
+          <div style="font-size: 9.5pt; font-weight: bold; margin-top: 4px;">Eng. Solomon Kebede</div>
+          <div style="font-size: 8pt; color: #475569;">Contract Admin Director / GM</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 15px;">Signature: __________________</div>
+          <div style="font-size: 8pt; color: #64748b;">Date: ${escapeXml(today)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td colspan="4" style="border: none; font-size: 8.5pt; color: #64748b; padding-top: 8px;">
+          Form Ref: OF/AGA/CON/038 &bull; Model AP-01 &bull; Subcontractor Advance Payment &amp; Amortization Recovery Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+    </body>
+    </html>
+  `;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
