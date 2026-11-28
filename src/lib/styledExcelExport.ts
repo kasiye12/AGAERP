@@ -10125,6 +10125,325 @@ export function buildOF073DisputeExcelXml(data: OF073DisputeReportData): string 
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/EAMD/016: EQUIPMENT RENTAL PAYMENT CERTIFICATE (EPC) DOSSIER
+// MODEL EPC-01 & ERA-01 (ERA Standard Equipment Lease & MoREV Tax Directives)
+// ============================================================================
+
+export interface OF016RentalCertificateData {
+  id: string;
+  certificateNo: string;
+  formCode: string;
+  docRef: string;
+  issueNo: string;
+  certificateDate: string;
+  certificateDateEth?: string | null;
+  periodStart: string;
+  periodEnd: string;
+  agreementNo: string;
+  agreementType: string;
+  vendorOrCustomerName: string;
+  vendorOrCustomerTin?: string | null;
+  projectName?: string | null;
+  projectCode?: string | null;
+  equipmentName: string;
+  equipmentCode?: string | null;
+  plateNumber?: string | null;
+  fuelMode: string;
+  openingSmu: number;
+  closingSmu: number;
+  totalHours: number;
+  workingHours: number;
+  idleHours: number;
+  breakdownHours: number;
+  agreedHourlyRate: number;
+  grossAmount: number;
+  advanceRecoveryRatePercent: number;
+  advanceRecoveryAmount: number;
+  fuelDeductions: number;
+  fuelLitersSupplied?: number | null;
+  otherDeductions: number;
+  netBeforeTax: number;
+  vatRate: number;
+  vatAmount: number;
+  whtRate: number;
+  whtAmount: number;
+  netPayable: number;
+  status: string;
+  paymentVoucherRef?: string | null;
+  timekeeperName?: string | null;
+  residentEngineerName?: string | null;
+  approvedByName?: string | null;
+  remarks?: string | null;
+}
+
+export interface OF016EquipmentRentalReportData {
+  companyNameAm?: string;
+  companyNameEn?: string;
+  generatedDate?: string;
+  certificates: OF016RentalCertificateData[];
+}
+
+export function buildOF016EquipmentRentalExcelXml(data: OF016EquipmentRentalReportData): string {
+  const companyEn = data.companyNameEn || "TNT Construction & Trading";
+  const companyAm = data.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const today = data.generatedDate || new Date().toISOString().slice(0, 10);
+  const certs = data.certificates || [];
+
+  const totalCerts = certs.length;
+  const totalHours = certs.reduce((acc, c) => acc + (c.workingHours || 0), 0);
+  const totalGross = certs.reduce((acc, c) => acc + (c.grossAmount || 0), 0);
+  const totalAdvanceRecovery = certs.reduce((acc, c) => acc + (c.advanceRecoveryAmount || 0), 0);
+  const totalFuelDeduction = certs.reduce((acc, c) => acc + (c.fuelDeductions || 0), 0);
+  const totalVat = certs.reduce((acc, c) => acc + (c.vatAmount || 0), 0);
+  const totalWht = certs.reduce((acc, c) => acc + (c.whtAmount || 0), 0);
+  const totalNetPayable = certs.reduce((acc, c) => acc + (c.netPayable || 0), 0);
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Equipment Payment Certificates</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:Print>
+              <x:Orientation>Landscape</x:Orientation>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Tahoma, sans-serif; font-size: 9pt; color: #1e293b; }
+    table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+    th, td { border: 0.5pt solid #cbd5e1; padding: 4px 6px; vertical-align: middle; }
+    .header-title { font-size: 15pt; font-weight: bold; color: #0f172a; text-align: center; }
+    .header-sub { font-size: 10pt; color: #475569; text-align: center; font-weight: 600; }
+    .doc-meta { font-size: 8.5pt; color: #334155; }
+    .kpi-title { font-size: 8pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+    .kpi-value { font-size: 12pt; font-weight: bold; color: #0f172a; }
+    .col-header { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; font-size: 8.5pt; }
+    .sub-col-header { background-color: #334155; color: #ffffff; font-weight: 600; text-align: center; font-size: 8pt; }
+    .total-row { background-color: #e2e8f0; font-weight: bold; color: #0f172a; font-size: 9pt; }
+    .num { text-align: right; mso-number-format: "#,##0.00"; }
+    .num-int { text-align: right; mso-number-format: "#,##0"; }
+    .text-center { text-align: center; }
+    .status-badge { font-weight: bold; text-align: center; font-size: 8pt; }
+    .status-approved { background-color: #dcfce7; color: #166534; }
+    .status-paid { background-color: #dbeafe; color: #1e40af; }
+    .status-submitted { background-color: #fef9c3; color: #854d0e; }
+    .status-draft { background-color: #f1f5f9; color: #475569; }
+  </style>
+</head>
+<body>
+  <table>
+    <colgroup>
+      <col style="width: 35px;" />
+      <col style="width: 115px;" />
+      <col style="width: 80px;" />
+      <col style="width: 110px;" />
+      <col style="width: 130px;" />
+      <col style="width: 130px;" />
+      <col style="width: 120px;" />
+      <col style="width: 80px;" />
+      <col style="width: 60px;" />
+      <col style="width: 65px;" />
+      <col style="width: 75px;" />
+      <col style="width: 95px;" />
+      <col style="width: 85px;" />
+      <col style="width: 80px;" />
+      <col style="width: 80px;" />
+      <col style="width: 70px;" />
+      <col style="width: 100px;" />
+      <col style="width: 85px;" />
+      <col style="width: 95px;" />
+    </colgroup>
+
+    <!-- Header Block -->
+    <tr>
+      <td colspan="19" class="header-title" style="border: none; padding-top: 8px;">
+        ${escapeXml(companyEn)} &bull; ${escapeXml(companyAm)}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="19" class="header-sub" style="border: none; padding-bottom: 2px;">
+        PLANT &amp; EQUIPMENT RENTAL PAYMENT CERTIFICATE (EPC) DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="19" style="text-align: center; font-size: 8.5pt; color: #64748b; border: none; padding-bottom: 8px;">
+        የከባድ ማሽነሪና ተሸከርካሪ ኪራይ ክፍያ ማረጋገጫ ሰነድ &bull; Model EPC-01 &bull; Proclamation No. 979/2016 Art. 92 &bull; VAT Proc. 285/2002 &bull; ERA Standard Lease
+      </td>
+    </tr>
+
+    <!-- Document Control Metadata -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="4" class="doc-meta"><strong>Form Ref:</strong> OF/AGA/EAMD/016</td>
+      <td colspan="5" class="doc-meta"><strong>Standard Model:</strong> MODEL EPC-01 / ERA-01</td>
+      <td colspan="5" class="doc-meta"><strong>Issue Version:</strong> 01 &bull; 2026</td>
+      <td colspan="5" class="doc-meta" style="text-align: right;"><strong>Report Date:</strong> ${escapeXml(today)}</td>
+    </tr>
+
+    <tr><td colspan="19" style="border: none; height: 10px;"></td></tr>
+
+    <!-- Executive KPI Summary Cards -->
+    <tr>
+      <td colspan="4" style="background-color: #f1f5f9; text-align: center; padding: 6px;">
+        <div class="kpi-title">Total Certificates Issued</div>
+        <div class="kpi-value">${totalCerts}</div>
+        <div style="font-size: 7.5pt; color: #64748b;">${totalHours.toFixed(1)} Working SMU Hours Logged</div>
+      </td>
+      <td colspan="5" style="background-color: #eff6ff; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #1e40af;">Total Gross Rental Sum</div>
+        <div class="kpi-value" style="color: #1d4ed8;">ETB ${totalGross.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #3b82f6;">Before Deductions &amp; Statutory Taxes</div>
+      </td>
+      <td colspan="5" style="background-color: #fefce8; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #854d0e;">Total Recoveries &amp; Deductions</div>
+        <div class="kpi-value" style="color: #a16207;">ETB ${(totalAdvanceRecovery + totalFuelDeduction).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #ca8a04;">Advance: ${totalAdvanceRecovery.toLocaleString()} &bull; Fuel: ${totalFuelDeduction.toLocaleString()}</div>
+      </td>
+      <td colspan="5" style="background-color: #ecfdf5; text-align: center; padding: 6px;">
+        <div class="kpi-title" style="color: #065f46;">Net Payable Disbursed</div>
+        <div class="kpi-value" style="color: #047857;">ETB ${totalNetPayable.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7.5pt; color: #059669;">Net After 15% VAT &amp; 2% WHT</div>
+      </td>
+    </tr>
+
+    <tr><td colspan="19" style="border: none; height: 12px;"></td></tr>
+
+    <!-- Master Certificates Register Table -->
+    <tr>
+      <th class="col-header">#</th>
+      <th class="col-header">Certificate No</th>
+      <th class="col-header">Date</th>
+      <th class="col-header">Agreement Ref</th>
+      <th class="col-header">Lessor / Vendor</th>
+      <th class="col-header">Equipment / Machinery</th>
+      <th class="col-header">Project Location</th>
+      <th class="col-header">Lease Mode</th>
+      <th class="col-header">Work Hrs</th>
+      <th class="col-header">Idle Hrs</th>
+      <th class="col-header">Rate (ETB)</th>
+      <th class="col-header">Gross Sum (ETB)</th>
+      <th class="col-header">Adv. Rec. (ETB)</th>
+      <th class="col-header">Fuel Ded. (ETB)</th>
+      <th class="col-header">15% VAT</th>
+      <th class="col-header">2% WHT</th>
+      <th class="col-header">Net Payable (ETB)</th>
+      <th class="col-header">Status</th>
+      <th class="col-header">PV Voucher</th>
+    </tr>
+
+    ${certs.map((c, idx) => {
+      let statusClass = "status-submitted";
+      if (c.status === "APPROVED" || c.status === "CERTIFIED") statusClass = "status-approved";
+      else if (c.status === "PAID") statusClass = "status-paid";
+      else if (c.status === "DRAFT") statusClass = "status-draft";
+
+      return `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td style="font-weight: bold; color: #0f172a;">${escapeXml(c.certificateNo)}</td>
+        <td class="text-center">${escapeXml(c.certificateDate ? c.certificateDate.slice(0, 10) : "")}</td>
+        <td style="font-family: monospace;">${escapeXml(c.agreementNo)}</td>
+        <td>
+          <div style="font-weight: 600;">${escapeXml(c.vendorOrCustomerName)}</div>
+          ${c.vendorOrCustomerTin ? `<div style="font-size: 7.5pt; color: #64748b;">TIN: ${escapeXml(c.vendorOrCustomerTin)}</div>` : ""}
+        </td>
+        <td>
+          <div style="font-weight: 600;">${escapeXml(c.equipmentName)}</div>
+          <div style="font-size: 7.5pt; color: #64748b;">${escapeXml(c.plateNumber || c.equipmentCode || "")}</div>
+        </td>
+        <td>${escapeXml(c.projectCode ? `${c.projectCode} - ${c.projectName || ""}` : (c.projectName || "General"))}</td>
+        <td class="text-center">
+          <span style="font-size: 7.5pt; font-weight: bold; color: ${c.fuelMode === "DRY_LEASE" ? "#0284c7" : "#059669"};">
+            ${escapeXml(c.fuelMode.replace(/_/g, " "))}
+          </span>
+        </td>
+        <td class="num" style="font-weight: bold;">${(c.workingHours || 0).toFixed(1)}</td>
+        <td class="num" style="color: #64748b;">${(c.idleHours || 0).toFixed(1)}</td>
+        <td class="num">${(c.agreedHourlyRate || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="font-weight: 600;">${(c.grossAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="color: #a16207;">${(c.advanceRecoveryAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="color: #991b1b;">${(c.fuelDeductions || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num">${(c.vatAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="color: #991b1b;">-${(c.whtAmount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="num" style="font-weight: bold; color: #047857;">${(c.netPayable || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="status-badge ${statusClass}">${escapeXml(c.status)}</td>
+        <td class="text-center" style="font-family: monospace; font-size: 8pt;">${escapeXml(c.paymentVoucherRef || "—")}</td>
+      </tr>
+      `;
+    }).join("")}
+
+    <!-- Total Row -->
+    <tr class="total-row">
+      <td colspan="8" style="text-align: right; padding-right: 10px;">GRAND TOTAL CERTIFIED QUANTITIES:</td>
+      <td class="num">${totalHours.toFixed(1)}</td>
+      <td class="num">${certs.reduce((acc, c) => acc + (c.idleHours || 0), 0).toFixed(1)}</td>
+      <td></td>
+      <td class="num">${totalGross.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num" style="color: #a16207;">${totalAdvanceRecovery.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num" style="color: #991b1b;">${totalFuelDeduction.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num">${totalVat.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num" style="color: #991b1b;">-${totalWht.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="num" style="color: #047857;">${totalNetPayable.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td colspan="2"></td>
+    </tr>
+
+    <tr><td colspan="19" style="border: none; height: 16px;"></td></tr>
+
+    <!-- Statutory 4-Tier Signing & Approval Matrix -->
+    <tr style="background-color: #f8fafc;">
+      <td colspan="5" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED &amp; TIMEKEEPING LOG:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Site Equipment Timekeeper / Plant Mechanic</div>
+        <div style="font-size: 8pt; color: #64748b;">Project Equipment Administration</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="5" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. CHECKED &amp; VERIFIED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Project Equipment Head / Site Superintendent</div>
+        <div style="font-size: 8pt; color: #64748b;">Site Management Division</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="5" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. CERTIFIED &amp; APPROVED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Equipment &amp; Asset Management Director (EAMD)</div>
+        <div style="font-size: 8pt; color: #64748b;">Corporate Operations Directorate</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. FINANCIAL CLEARANCE &amp; DISBURSEMENT:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Finance Director / Managing Director</div>
+        <div style="font-size: 8pt; color: #64748b;">Corporate Finance &amp; Accounts Payable</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: ______________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="19" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/EAMD/016 &bull; Standard Model: MODEL EPC-01 &bull; Plant &amp; Equipment Rental Payment Certificate Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

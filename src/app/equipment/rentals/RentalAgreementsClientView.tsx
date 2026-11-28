@@ -242,6 +242,12 @@ export default function RentalAgreementsClientView({
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2.5">
+          <Link
+            href="/equipment/rentals/reports/of-016"
+            className="px-3.5 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileText className="w-4 h-4" /> OF-016 EPC Dossier
+          </Link>
           <button
             onClick={() => setIsNewAgreementModalOpen(true)}
             className="px-3.5 py-1.5 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
