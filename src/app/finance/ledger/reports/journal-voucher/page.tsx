@@ -163,6 +163,12 @@ export default async function JournalVoucherReportPage({
           </div>
 
           <div className="flex items-center gap-2.5 w-full md:w-auto justify-end">
+            <Link
+              href="/finance/ledger/reports/of-003"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-800 hover:bg-blue-100 border border-blue-200 text-xs font-bold transition shadow-2xs"
+            >
+              <span>Open OF-003 Interactive Dossier</span>
+            </Link>
             <PrintButton />
           </div>
         </div>

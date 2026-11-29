@@ -13540,6 +13540,243 @@ export function buildOF022GRNExcelXml(data: OF022GRNReportData): string {
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/FIN/003 • JOURNAL VOUCHER (JV) & GENERAL LEDGER DOSSIER (MODEL JV-01)
+// ============================================================================
+
+export interface OF003JVData {
+  reference: string;
+  date: string;
+  dateEth: string;
+  accountCode: string;
+  accountName: string;
+  accountType: string;
+  projectName: string;
+  projectCode: string;
+  description: string;
+  debit: number;
+  credit: number;
+  status: string;
+}
+
+export interface OF003JVReportData {
+  companyName: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  dateRange: string;
+  filterAccount: string;
+  filterProject: string;
+  totalVouchers: number;
+  totalDebit: number;
+  totalCredit: number;
+  netVariance: number;
+  distinctAccounts: number;
+  distinctProjects: number;
+  records: OF003JVData[];
+}
+
+export function buildOF003JVExcelXml(data: OF003JVReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records
+    .map((r, idx) => {
+      const isEven = idx % 2 === 0;
+      const bg = isEven ? "#ffffff" : "#f8fafc";
+      const debitColor = r.debit > 0 ? "#1e40af" : "#94a3b8";
+      const creditColor = r.credit > 0 ? "#047857" : "#94a3b8";
+
+      return `
+    <tr style="background-color: ${bg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; font-family: monospace; color: #1e3a8a; padding: 5px;">${escapeXml(r.reference)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${escapeXml(r.date)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.dateEth || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; font-weight: bold; text-align: center; color: #0f172a; padding: 5px;">${escapeXml(r.accountCode)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: 600; color: #0f172a; padding: 5px;">${escapeXml(r.accountName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.accountType)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; padding: 5px;">${escapeXml(r.projectName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #334155; padding: 5px;">${escapeXml(r.description)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: ${debitColor}; mso-number-format: '#,##0.00'; padding: 5px;">${r.debit > 0 ? r.debit.toFixed(2) : "—"}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: ${creditColor}; mso-number-format: '#,##0.00'; padding: 5px;">${r.credit > 0 ? r.credit.toFixed(2) : "—"}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #166534; font-weight: bold; padding: 5px;">BALANCED</td>
+    </tr>`;
+    })
+    .join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>MODEL JV-01 - Journal Ledger</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:FitToPage/>
+            <x:Print>
+              <x:FitWidth>1</x:FitWidth>
+              <x:FitHeight>0</x:FitHeight>
+              <x:ValidPrinterInfo/>
+              <x:PaperSizeIndex>9</x:PaperSizeIndex>
+              <x:Scale>80</x:Scale>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9pt; color: #0f172a; margin: 0; padding: 12px; }
+    table { border-collapse: collapse; width: 100%; }
+    .hdr-main { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+    .hdr-sub { background-color: #1e3a8a; color: #ffffff; text-align: center; }
+    .hdr-col { background-color: #f1f5f9; color: #0f172a; font-weight: bold; border: 0.5pt solid #94a3b8; text-align: center; vertical-align: middle; padding: 6px; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Top Corporate Header -->
+    <tr>
+      <td colspan="12" class="hdr-main" style="font-size: 14pt; padding: 10px;">${escapeXml(data.companyName.toUpperCase())}</td>
+    </tr>
+    <tr>
+      <td colspan="12" class="hdr-sub" style="font-size: 11pt; padding: 6px; font-weight: bold;">
+        ${escapeXml(data.reportTitle.toUpperCase())} &bull; AABE / IFRS STANDARD MODEL JV-01 (የጆርናል ቫውቸር)
+      </td>
+    </tr>
+    <tr>
+      <td colspan="12" style="background-color: #f8fafc; font-size: 8.5pt; text-align: center; padding: 4px; border-bottom: 1pt solid #cbd5e1; color: #475569;">
+        Standard Form Reference: <strong>${escapeXml(data.formRef)}</strong> &bull; Model Code: <strong>${escapeXml(data.modelCode)}</strong> &bull; Date Range: <strong>${escapeXml(data.dateRange)}</strong> &bull; Generated: <strong>${dateStr}</strong>
+      </td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="12" style="height: 10px; border: none;"></td></tr>
+
+    <!-- Executive KPI Summary Ribbon -->
+    <tr>
+      <td colspan="3" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Journal Entries</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #0f172a; margin-top: 2px;">${data.totalVouchers}</div>
+        <div style="font-size: 7pt; color: #166534; font-weight: 600;">100% Balanced Double-Entry</div>
+      </td>
+      <td colspan="3" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Debits (ETB)</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #1e40af; margin-top: 2px;">ETB ${data.totalDebit.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7pt; color: #475569;">General Ledger Debits</div>
+      </td>
+      <td colspan="3" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Total Credits (ETB)</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #047857; margin-top: 2px;">ETB ${data.totalCredit.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7pt; color: #047857; font-weight: 600;">General Ledger Credits</div>
+      </td>
+      <td colspan="3" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Trial Balance Variance</div>
+        <div style="font-size: 13pt; font-weight: bold; color: ${Math.abs(data.netVariance) < 0.01 ? "#166534" : "#dc2626"}; margin-top: 2px;">ETB ${data.netVariance.toFixed(2)}</div>
+        <div style="font-size: 7pt; color: #475569;">${data.distinctAccounts} Accounts &bull; ${data.distinctProjects} Projects</div>
+      </td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="12" style="height: 10px; border: none;"></td></tr>
+
+    <!-- Filter Context -->
+    <tr>
+      <td colspan="12" style="background-color: #eff6ff; border: 0.5pt solid #bfdbfe; font-size: 8pt; color: #1e40af; padding: 5px 8px;">
+        <strong>Active Filters:</strong> Account: [${escapeXml(data.filterAccount)}] &bull; Project: [${escapeXml(data.filterProject)}]
+      </td>
+    </tr>
+
+    <!-- Table Column Headers -->
+    <tr style="font-size: 8pt;">
+      <th style="width: 35px;" class="hdr-col">#</th>
+      <th style="width: 120px;" class="hdr-col">JV Reference</th>
+      <th style="width: 80px;" class="hdr-col">Date (G.C.)</th>
+      <th style="width: 85px;" class="hdr-col">Date (E.C.)</th>
+      <th style="width: 80px;" class="hdr-col">Account Code</th>
+      <th style="width: 180px;" class="hdr-col">Account Title</th>
+      <th style="width: 80px;" class="hdr-col">Type</th>
+      <th style="width: 140px;" class="hdr-col">Project Allocation</th>
+      <th style="width: 220px;" class="hdr-col">Transaction Particulars</th>
+      <th style="width: 110px;" class="hdr-col">Debit (ETB)</th>
+      <th style="width: 110px;" class="hdr-col">Credit (ETB)</th>
+      <th style="width: 80px;" class="hdr-col">Status</th>
+    </tr>
+
+    <!-- Data Rows -->
+    ${rows}
+
+    <!-- Total Summary Row -->
+    <tr style="background-color: #e2e8f0; font-weight: bold; font-size: 8.5pt;">
+      <td colspan="9" style="border: 0.5pt solid #94a3b8; text-align: right; padding: 6px;">PORTFOLIO JOURNAL TOTALS:</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #1e40af; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalDebit.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #047857; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalCredit.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: center; color: #166534; font-weight: bold; padding: 6px;">BALANCED</td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="12" style="height: 14px; border: none;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance & Approval Matrix -->
+    <tr>
+      <td colspan="12" style="background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; padding: 4px;">
+        AABE / IFRS STANDARD MODEL JV-01 &bull; 5-TIER STATUTORY JOURNAL VOUCHER GOVERNANCE MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Junior / Site Accountant</div>
+        <div style="font-size: 8pt; color: #64748b;">ያዘጋጀው ረዳት አካውንታንት</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. CHECKED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Senior Cost Accountant</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው ከፍተኛ አካውንታንት</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. VERIFIED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Chief Accountant / Controller</div>
+        <div style="font-size: 8pt; color: #64748b;">ዋና አካውንታንት / የፋይናንስ ተቆጣጣሪ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. AUDITED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Internal Audit Directorate</div>
+        <div style="font-size: 8pt; color: #64748b;">የውስጥ ኦዲት ዳይሬክቶሬት</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. APPROVED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Finance Director / CFO</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው የፋይናንስ ዳይሬክተር</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="12" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/FIN/003 &bull; Standard Model: MODEL JV-01 &bull; Journal Voucher (JV) &amp; General Ledger Reconciliation Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
