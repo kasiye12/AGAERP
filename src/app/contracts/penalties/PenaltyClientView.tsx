@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Clock,
   AlertTriangle,
@@ -13,6 +14,7 @@ import {
   Calendar,
   Building2,
   FileText,
+  FileSpreadsheet,
   DollarSign,
   Scale,
   ShieldAlert,
@@ -197,6 +199,14 @@ export function PenaltyClientView({
           </div>
 
           <div className="flex items-center gap-3 w-full md:w-auto">
+            <Link
+              href="/contracts/penalties/reports/of-058"
+              className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-700/80 hover:bg-rose-600 text-white text-xs font-bold border border-rose-600 transition-all shadow-sm"
+              title="Official OF-058 Liquidated Damages Dossier & Styled Excel Register"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-white" />
+              <span>OF-058 Dossier &amp; Excel</span>
+            </Link>
             <button
               onClick={exportCSV}
               className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700 transition-all shadow-sm"

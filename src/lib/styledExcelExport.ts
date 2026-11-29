@@ -14554,6 +14554,260 @@ export function buildOF014PayrollExcelXml(data: OF014PayrollReportData): string 
   return xml;
 }
 
+export interface OF058LDData {
+  penaltyRef: string;
+  formCode: string;
+  subcontractorName: string;
+  subcontractorAgreementNo: string;
+  projectName: string;
+  projectCode: string;
+  milestoneCode: string;
+  milestoneTitle: string;
+  scheduledDate: string;
+  actualDate: string;
+  extensionOfTimeDays: number;
+  netDelayDays: number;
+  dailyRatePercent: number;
+  subcontractSum: number;
+  calculatedLdAmount: number;
+  maxLdCapAmount: number;
+  assessedLdAmount: number;
+  status: string;
+  deductedIpcRef: string;
+  delayJustification: string;
+  preparedBy: string;
+  siteManagerApprovedBy: string;
+  commercialDirectorBy: string;
+}
+
+export interface OF058LDReportData {
+  companyName: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  filterProject: string;
+  filterSubcontractor: string;
+  filterStatus: string;
+  totalNotices: number;
+  totalAssessedLd: number;
+  totalDeductedIpc: number;
+  totalEotDays: number;
+  records: OF058LDData[];
+}
+
+export function buildOF058LDExcelXml(data: OF058LDReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records
+    .map((r, idx) => {
+      const isEven = idx % 2 === 0;
+      const bg = isEven ? "#ffffff" : "#fff1f2";
+      const statusColor =
+        r.status === "DEDUCTED_FROM_IPC"
+          ? "#047857"
+          : r.status === "ASSESSED"
+          ? "#b91c1c"
+          : r.status === "WAIVED_WITH_EOT"
+          ? "#b45309"
+          : "#64748b";
+
+      return `
+    <tr style="background-color: ${bg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; font-weight: bold; color: #9f1239; padding: 5px;">${escapeXml(r.penaltyRef)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: 600; color: #0f172a; padding: 5px;">${escapeXml(r.projectName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; color: #0f172a; padding: 5px;">${escapeXml(r.subcontractorName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.subcontractorAgreementNo || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; padding: 5px;">
+        <span style="font-family: monospace; font-weight: bold; color: #9f1239;">${escapeXml(r.milestoneCode)}</span>: ${escapeXml(r.milestoneTitle)}
+      </td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; padding: 5px;">${escapeXml(r.scheduledDate)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; padding: 5px;">${escapeXml(r.actualDate)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #b45309; font-weight: bold; padding: 5px;">${r.extensionOfTimeDays}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #b91c1c; font-weight: bold; padding: 5px;">${r.netDelayDays}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 5px;">${r.subcontractSum.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-mono; font-size: 8pt; padding: 5px;">${r.dailyRatePercent}%/day</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; color: #64748b; padding: 5px;">${r.maxLdCapAmount.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #9f1239; mso-number-format: '#,##0.00'; padding: 5px;">${r.assessedLdAmount.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; font-size: 8pt; color: ${statusColor}; padding: 5px;">${escapeXml(r.status)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; color: #047857; text-align: center; padding: 5px;">${escapeXml(r.deductedIpcRef || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.delayJustification || "—")}</td>
+    </tr>`;
+    })
+    .join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Liquidated Damages (LD-01)</x:Name>
+          <x:WorksheetOptions>
+            <x:Print>
+              <x:ValidPrinterInfo/>
+              <x:PaperSizeIndex>9</x:PaperSizeIndex>
+              <x:HorizontalResolution>600</x:HorizontalResolution>
+              <x:VerticalResolution>600</x:VerticalResolution>
+            </x:Print>
+            <x:Selected/>
+            <x:Panes></x:Panes>
+            <x:ProtectContents>False</x:ProtectContents>
+            <x:ProtectObjects>False</x:ProtectObjects>
+            <x:ProtectScenarios>False</x:ProtectScenarios>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+      <x:WindowHeight>9000</x:WindowHeight>
+      <x:WindowWidth>14000</x:WindowWidth>
+      <x:WindowTopX>0</x:WindowTopX>
+      <x:WindowTopY>0</x:WindowTopY>
+      <x:ProtectStructure>False</x:ProtectStructure>
+      <x:ProtectWindows>False</x:ProtectWindows>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 9pt; }
+    table { border-collapse: collapse; width: 100%; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Corporate Header -->
+    <tr>
+      <td colspan="17" style="font-size: 14pt; font-weight: bold; color: #9f1239; text-align: center; padding: 6px;">
+        ${escapeXml(data.companyName || "TNT CONSTRUCTION & TRADING")}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="17" style="font-size: 11pt; font-weight: bold; color: #4c0519; text-align: center; padding: 4px;">
+        የቅጣት ማዘዣና የውል ማካካሻ ሰነድ • LIQUIDATED DAMAGES ASSESSMENT &amp; DELAY PENALTY DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="17" style="font-size: 8.5pt; color: #475569; text-align: center; padding: 2px;">
+        Standard Ethiopian Contract Form: OF/AGA/CON/058 &bull; Model Code: MODEL LD-01 &bull; FIDIC Subcontract 2011 Clause 8.7 &bull; PPA SBD Art. 26 (10% Statutory Cap)
+      </td>
+    </tr>
+    <tr><td colspan="17" style="height: 10px;"></td></tr>
+
+    <!-- KPI Summary Block -->
+    <tr style="background-color: #fff1f2; font-size: 9pt;">
+      <td colspan="4" style="border: 1pt solid #f43f5e; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #9f1239; font-weight: bold; text-transform: uppercase;">Total Delay Notices</span><br/>
+        <strong style="font-size: 13pt; color: #9f1239;">${data.totalNotices} Notices</strong>
+      </td>
+      <td colspan="4" style="border: 1pt solid #f43f5e; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #9f1239; font-weight: bold; text-transform: uppercase;">Assessed Liquidated Damages</span><br/>
+        <strong style="font-size: 13pt; color: #9f1239;">ETB ${data.totalAssessedLd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+      <td colspan="4" style="border: 1pt solid #f43f5e; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #047857; font-weight: bold; text-transform: uppercase;">Offset &amp; Deducted via IPC</span><br/>
+        <strong style="font-size: 13pt; color: #047857;">ETB ${data.totalDeductedIpc.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+      <td colspan="5" style="border: 1pt solid #f43f5e; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #b45309; font-weight: bold; text-transform: uppercase;">EoT Relief Days Granted</span><br/>
+        <strong style="font-size: 13pt; color: #b45309;">${data.totalEotDays} Calendar Days</strong>
+      </td>
+    </tr>
+    <tr><td colspan="17" style="height: 10px;"></td></tr>
+
+    <!-- Table Header -->
+    <tr style="background-color: #9f1239; color: #ffffff; font-size: 8.5pt; font-weight: bold; text-align: center;">
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 35px;">№</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 110px;">Notice №</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 140px;">Project Name</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 160px;">Subcontractor Firm</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 105px;">Agreement №</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 180px;">Milestone Obligation</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 85px;">Scheduled Date</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 85px;">Actual Date</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 65px;">EoT Days</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 65px;">Net Delay</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 105px;">Contract Sum (ETB)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 75px;">Daily Rate</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 95px;">10% Cap (ETB)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 110px;">Assessed LD (ETB)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 110px;">Recovery Status</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 95px;">Deducted IPC</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 220px;">Delay Findings &amp; Engineering Justification</th>
+    </tr>
+
+    <!-- Table Rows -->
+    ${rows}
+
+    <!-- Table Total Row -->
+    <tr style="background-color: #ffe4e6; font-weight: bold; font-size: 9pt; border-top: 1.5pt solid #9f1239;">
+      <td colspan="13" style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #4c0519;">
+        TOTAL ASSESSED LIQUIDATED DAMAGES RECOVERABLE:
+      </td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #9f1239; mso-number-format: '#,##0.00';">
+        ETB ${data.totalAssessedLd.toFixed(2)}
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 6px;"></td>
+    </tr>
+
+    <tr><td colspan="17" style="height: 15px;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance Sign-Off Matrix -->
+    <tr style="background-color: #f1f5f9; font-weight: bold; text-align: center; font-size: 8.5pt;">
+      <td colspan="17" style="border: 1pt solid #cbd5e1; padding: 6px; color: #0f172a;">
+        FIDIC SUB-CLAUSE 8.7 &bull; 5-TIER STATUTORY CONTRACT DELAY DAMAGES ASSESSMENT &amp; DEDUCTION APPROVAL MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. CLAIMS QUANTITY SURVEYOR:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Lead Claims QS</div>
+        <div style="font-size: 8pt; color: #64748b;">ያዘጋጀው የመስክ መሐንዲስ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. SUPERVISING CONSULTANT:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Resident Engineer</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው ተቆጣጣሪ መሐንዲስ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. PROJECT MANAGER:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Site Project Manager</div>
+        <div style="font-size: 8pt; color: #64748b;">የፕሮጀክት ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. COMMERCIAL &amp; LEGAL HEAD:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Commercial Director</div>
+        <div style="font-size: 8pt; color: #64748b;">የኮንትራትና የይገባኛል ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. FINAL DISBURSEMENT OFFSET APPROVAL:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Managing Director / CEO</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው ዋና ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="17" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/CON/058 &bull; Standard Model: MODEL LD-01 &bull; Liquidated Damages &amp; Delay Penalty Deduction Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
