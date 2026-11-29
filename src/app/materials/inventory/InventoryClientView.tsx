@@ -721,6 +721,21 @@ export function InventoryClientView({
             <span>Model 22 (GRN / ገቢ ደረሰኝ)</span>
           </Link>
           <Link
+            href="/materials/inventory/reports/of-023"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-300 border border-teal-200 dark:border-teal-800 shadow-2xs transition-all hover:scale-102"
+            title="Form OF/AGA/MAT/023 • Store Adjustment Voucher & Physical Reconciliation Dossier (MODEL 23)"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+            <span>OF-023 Dossier</span>
+          </Link>
+          <Link
+            href="/materials/inventory/reports/of-023"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-teal-600/90 hover:bg-teal-600 text-white border border-teal-400/40 shadow-2xs transition-all hover:scale-102"
+          >
+            <Scale className="w-3.5 h-3.5" />
+            <span>Model 23 (SAV / ማስተካከያ)</span>
+          </Link>
+          <Link
             href="/materials/inventory/reports/daily-delivery"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600/90 hover:bg-indigo-600 text-white border border-indigo-400/40 shadow-2xs transition-all hover:scale-102"
           >
@@ -2319,9 +2334,18 @@ export function InventoryClientView({
                   Audit trail of all physical stock reconciliations, evaporation allowances, and write-off vouchers
                 </p>
               </div>
-              <span className="text-xs font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-2.5 py-1 rounded-lg border border-teal-200 dark:border-teal-800">
-                {savTransactions.length} Adjustment Vouchers Logged
-              </span>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/materials/inventory/reports/of-023"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold transition-colors shadow-xs"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>OF-023 Dossier &amp; Excel</span>
+                </Link>
+                <span className="text-xs font-mono font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60 px-2.5 py-1 rounded-lg border border-teal-200 dark:border-teal-800">
+                  {savTransactions.length} Adjustment Vouchers Logged
+                </span>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -2374,13 +2398,24 @@ export function InventoryClientView({
                           <p className="line-clamp-2">{tx.remarks || "Physical inventory count adjustment"}</p>
                         </td>
                         <td className="py-3 px-3.5 text-center">
-                          <button
-                            onClick={() => openVoucherFromTx(tx)}
-                            className="px-2.5 py-1 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold hover:bg-teal-100 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <FileText className="w-3 h-3" />
-                            <span>View Model 23</span>
-                          </button>
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              onClick={() => openVoucherFromTx(tx)}
+                              className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-bold hover:bg-slate-200 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                              title="Quick Voucher Preview Modal"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>Preview</span>
+                            </button>
+                            <Link
+                              href={`/materials/inventory/reports/of-023?id=${tx.id}`}
+                              className="px-2 py-1 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-[10px] font-bold hover:bg-teal-100 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                              title="Official Model 23 Print Certificate & Dossier"
+                            >
+                              <FileText className="w-3 h-3" />
+                              <span>Model 23</span>
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))

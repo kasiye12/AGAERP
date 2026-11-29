@@ -14026,6 +14026,259 @@ export function buildOF002QAExcelXml(data: OF002QAReportData): string {
   return xml;
 }
 
+export interface OF023SAVData {
+  voucherNo: string;
+  date: string;
+  dateEth: string;
+  materialCode: string;
+  materialName: string;
+  category: string;
+  uom: string;
+  storeName: string;
+  storeLocation: string;
+  projectName: string;
+  quantity: number;
+  unitPrice: number;
+  totalValue: number;
+  adjustmentType: string;
+  status: string;
+  inspectionStatus: string;
+  inspectedBy: string;
+  issuedByName: string;
+  remarks: string;
+}
+
+export interface OF023SAVReportData {
+  companyName: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  dateRange: string;
+  filterStore: string;
+  filterType: string;
+  filterProject: string;
+  filterCategory: string;
+  totalVouchers: number;
+  totalSurplusQty: number;
+  totalSurplusValue: number;
+  totalDeficitQty: number;
+  totalDeficitValue: number;
+  netValueAdjustment: number;
+  distinctStores: number;
+  distinctMaterials: number;
+  records: OF023SAVData[];
+}
+
+export function buildOF023SAVExcelXml(data: OF023SAVReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records
+    .map((r, idx) => {
+      const isEven = idx % 2 === 0;
+      const bg = isEven ? "#ffffff" : "#f8fafc";
+      const isSurplus = r.quantity >= 0;
+      const typeColor = isSurplus ? "#047857" : "#b91c1c";
+      const typeBg = isSurplus ? "#ecfdf5" : "#fef2f2";
+
+      return `
+    <tr style="background-color: ${bg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; font-family: monospace; color: #0f766e; padding: 5px;">${escapeXml(r.voucherNo)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${escapeXml(r.date)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.dateEth || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: 600; color: #0f172a; padding: 5px;">${escapeXml(r.storeName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; text-align: center; color: #334155; padding: 5px;">${escapeXml(r.materialCode)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; color: #0f172a; padding: 5px;">${escapeXml(r.materialName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.category)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #334155; padding: 5px;">${escapeXml(r.uom)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; font-size: 8pt; color: ${typeColor}; background-color: ${typeBg}; padding: 5px;">${escapeXml(r.adjustmentType)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: ${typeColor}; mso-number-format: '#,##0.00'; padding: 5px;">${(isSurplus ? "+" : "") + r.quantity.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 5px;">${r.unitPrice.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: ${typeColor}; mso-number-format: '#,##0.00'; padding: 5px;">${(isSurplus ? "+" : "-") + Math.abs(r.totalValue).toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #0f172a; padding: 5px;">${escapeXml(r.inspectedBy || "Inventory Audit Comm.")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #64748b; padding: 5px;">${escapeXml(r.remarks || "Physical count variance reconciliation")}</td>
+    </tr>`;
+    })
+    .join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Store Adjustment Ledger (SAV)</x:Name>
+          <x:WorksheetOptions>
+            <x:Print>
+              <x:ValidPrinterInfo/>
+              <x:PaperSizeIndex>9</x:PaperSizeIndex>
+              <x:HorizontalResolution>600</x:HorizontalResolution>
+              <x:VerticalResolution>600</x:VerticalResolution>
+            </x:Print>
+            <x:Selected/>
+            <x:Panes></x:Panes>
+            <x:ProtectContents>False</x:ProtectContents>
+            <x:ProtectObjects>False</x:ProtectObjects>
+            <x:ProtectScenarios>False</x:ProtectScenarios>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+      <x:WindowHeight>9000</x:WindowHeight>
+      <x:WindowWidth>14000</x:WindowWidth>
+      <x:WindowTopX>0</x:WindowTopX>
+      <x:WindowTopY>0</x:WindowTopY>
+      <x:ProtectStructure>False</x:ProtectStructure>
+      <x:ProtectWindows>False</x:ProtectWindows>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 9pt; }
+    table { border-collapse: collapse; width: 100%; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Corporate Header -->
+    <tr>
+      <td colspan="15" style="font-size: 14pt; font-weight: bold; color: #134e4a; text-align: center; padding: 6px;">
+        ${escapeXml(data.companyName || "TNT CONSTRUCTION & TRADING")}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="15" style="font-size: 11pt; font-weight: bold; color: #0f766e; text-align: center; padding: 4px;">
+        የዕቃ ግምጃ ቤት ማስተካከያ ሰነድ • STORE ADJUSTMENT VOUCHER (SAV) DOSSIER
+      </td>
+    </tr>
+    <tr>
+      <td colspan="15" style="font-size: 8.5pt; color: #475569; text-align: center; padding: 2px;">
+        Standard Ethiopian Warehouse Accounting Form: OF/AGA/MAT/023 &bull; Ministry of Finance Directive No. 43/2010 (Model 23) &bull; IAS 2 Inventory Reconciliation
+      </td>
+    </tr>
+    <tr><td colspan="15" style="height: 10px;"></td></tr>
+
+    <!-- KPI Summary Block -->
+    <tr style="background-color: #f0fdfa; font-size: 9pt;">
+      <td colspan="3" style="border: 1pt solid #0d9488; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #0f766e; font-weight: bold; text-transform: uppercase;">Total Vouchers Logged</span><br/>
+        <strong style="font-size: 13pt; color: #134e4a;">${data.totalVouchers}</strong>
+      </td>
+      <td colspan="3" style="border: 1pt solid #0d9488; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #047857; font-weight: bold; text-transform: uppercase;">Surplus Value (+)</span><br/>
+        <strong style="font-size: 13pt; color: #047857;">ETB ${data.totalSurplusValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+      <td colspan="3" style="border: 1pt solid #0d9488; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #b91c1c; font-weight: bold; text-transform: uppercase;">Deficit / Write-off (-)</span><br/>
+        <strong style="font-size: 13pt; color: #b91c1c;">ETB ${data.totalDeficitValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+      <td colspan="3" style="border: 1pt solid #0d9488; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #0f766e; font-weight: bold; text-transform: uppercase;">Net Variance Impact</span><br/>
+        <strong style="font-size: 13pt; color: ${data.netValueAdjustment >= 0 ? "#047857" : "#b91c1c"};">ETB ${data.netValueAdjustment.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+      <td colspan="3" style="border: 1pt solid #0d9488; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #0f766e; font-weight: bold; text-transform: uppercase;">Depots Audited</span><br/>
+        <strong style="font-size: 13pt; color: #134e4a;">${data.distinctStores} Depots</strong>
+      </td>
+    </tr>
+    <tr><td colspan="15" style="height: 10px;"></td></tr>
+
+    <!-- Table Header -->
+    <tr style="background-color: #0f766e; color: #ffffff; font-size: 8.5pt; font-weight: bold; text-align: center;">
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 35px;">№</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 120px;">Voucher №</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 85px;">Date (GC)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 85px;">ቀን (EC)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 150px;">Store / Warehouse</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 100px;">Item Code</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 180px;">Material Description</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 90px;">Category</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 45px;">UOM</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 100px;">Variance Type</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 90px;">Δ Qty Adjusted</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 85px;">Unit Cost (ETB)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 105px;">Total Value (ETB)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 130px;">Audited / Verified By</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 6px; width: 220px;">Reason &amp; Audit Findings</th>
+    </tr>
+
+    <!-- Table Rows -->
+    ${rows}
+
+    <!-- Table Total Row -->
+    <tr style="background-color: #ccfbf1; font-weight: bold; font-size: 9pt; border-top: 1.5pt solid #0f766e;">
+      <td colspan="10" style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #134e4a;">
+        TOTAL NET ADJUSTMENT VALUE (NET FINANCIAL IMPACT):
+      </td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: ${data.netValueAdjustment >= 0 ? "#047857" : "#b91c1c"}; mso-number-format: '#,##0.00';">
+        ${(data.totalSurplusQty - data.totalDeficitQty).toFixed(2)}
+      </td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 6px; color: #475569;">—</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: ${data.netValueAdjustment >= 0 ? "#047857" : "#b91c1c"}; mso-number-format: '#,##0.00';">
+        ETB ${data.netValueAdjustment.toFixed(2)}
+      </td>
+      <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 6px;"></td>
+    </tr>
+
+    <tr><td colspan="15" style="height: 15px;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance Sign-Off Matrix -->
+    <tr style="background-color: #f1f5f9; font-weight: bold; text-align: center; font-size: 8.5pt;">
+      <td colspan="15" style="border: 1pt solid #cbd5e1; padding: 6px; color: #0f172a;">
+        MINISTRY OF FINANCE DIRECTIVE NO. 43/2010 (MODEL 23) &bull; 5-TIER STATUTORY INVENTORY RECONCILIATION &amp; WRITE-OFF APPROVAL MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PHYSICAL COUNTER / STOREKEEPER:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Storekeeper / Inventory Controller</div>
+        <div style="font-size: 8pt; color: #64748b;">ቆጠራውን ያካሄደው የንብረት አስተዳዳሪ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. VERIFIED BY AUDIT COMMITTEE:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Physical Verification Chair</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው የቆጠራ ኮሚቴ ሰብሳቢ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. CENTRAL WAREHOUSE HEAD:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Materials &amp; Logistics Manager</div>
+        <div style="font-size: 8pt; color: #64748b;">የዋና ዕቃ ግምጃ ቤት ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. FINANCIAL CLEARANCE:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Chief Accountant / Finance Manager</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው የፋይናንስ ኃላፊ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. DISCREPANCY WRITE-OFF APPROVED:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Managing Director / CEO</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው ዋና ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="15" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/MAT/023 &bull; Standard Model: MODEL 23 SAV &bull; Store Adjustment Voucher &amp; Stock Reconciliation Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
