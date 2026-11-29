@@ -112,6 +112,13 @@ export default async function QuotationAnalysisReportPage({
           Back to Bid Evaluation &amp; Quotations
         </Link>
         <div className="flex items-center gap-2">
+          <Link
+            href="/procurement/quotations/reports/of-002"
+            className="inline-flex items-center gap-2 px-3 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 dark:bg-purple-950 dark:hover:bg-purple-900 dark:text-purple-200 border border-purple-300 dark:border-purple-800 rounded-md text-xs font-semibold shadow-xs transition-colors"
+          >
+            <Scale className="w-3.5 h-3.5 text-purple-700 dark:text-purple-300" />
+            OF-002 Interactive Dossier &amp; Excel
+          </Link>
           <PrintButton
             label="Print Quotation Analysis Sheet (OF-002)"
             className="bg-purple-600 hover:bg-purple-700"

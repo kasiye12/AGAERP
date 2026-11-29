@@ -13777,6 +13777,255 @@ export function buildOF003JVExcelXml(data: OF003JVReportData): string {
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/PRC/002 • QUOTATION ANALYSIS & COMPARATIVE BID EVALUATION (MODEL QA-01)
+// ============================================================================
+
+export interface OF002QAData {
+  prNumber: string;
+  date: string;
+  dateEth: string;
+  projectName: string;
+  projectCode: string;
+  materialItems: string;
+  supplierName: string;
+  quoteReference: string;
+  deliveryPeriod: string;
+  paymentTerms: string;
+  subtotal: number;
+  vatAmount: number;
+  grandTotal: number;
+  technicalScore: number;
+  commercialScore: number;
+  totalScore: number;
+  isWinningBid: boolean;
+  remarks: string;
+}
+
+export interface OF002QAReportData {
+  companyName: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  dateRange: string;
+  filterProject: string;
+  filterSupplier: string;
+  totalTenders: number;
+  totalQuotations: number;
+  totalAwardedValue: number;
+  totalCostSavings: number;
+  distinctSuppliers: number;
+  distinctProjects: number;
+  records: OF002QAData[];
+}
+
+export function buildOF002QAExcelXml(data: OF002QAReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records
+    .map((r, idx) => {
+      const isEven = idx % 2 === 0;
+      const bg = isEven ? "#ffffff" : "#f8fafc";
+      const winnerBg = r.isWinningBid ? "#f0fdf4" : bg;
+      const statusColor = r.isWinningBid ? "#166534" : "#475569";
+      const statusBadge = r.isWinningBid ? "AWARDED / WINNER" : "EVALUATED";
+
+      return `
+    <tr style="background-color: ${winnerBg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; font-family: monospace; color: #6b21a8; padding: 5px;">${escapeXml(r.prNumber)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 5px;">${escapeXml(r.date)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.dateEth || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; padding: 5px;">${escapeXml(r.projectName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; color: #0f172a; padding: 5px;">${escapeXml(r.supplierName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; font-size: 8pt; color: #475569; padding: 5px;">${escapeXml(r.quoteReference || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #334155; padding: 5px;">${escapeXml(r.materialItems)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; text-align: center; color: #475569; padding: 5px;">${escapeXml(r.deliveryPeriod || "10 Days")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 5px;">${r.subtotal.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 5px;">${r.vatAmount.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: ${r.isWinningBid ? "#166534" : "#0f172a"}; mso-number-format: '#,##0.00'; padding: 5px;">${r.grandTotal.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; padding: 5px;">${r.totalScore > 0 ? r.totalScore.toFixed(1) : "—"}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; color: ${statusColor}; font-size: 8pt; padding: 5px;">${statusBadge}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #64748b; padding: 5px;">${escapeXml(r.remarks || "—")}</td>
+    </tr>`;
+    })
+    .join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>MODEL QA-01 - Quotation Analysis</x:Name>
+          <x:WorksheetOptions>
+            <x:DisplayGridlines/>
+            <x:FitToPage/>
+            <x:Print>
+              <x:FitWidth>1</x:FitWidth>
+              <x:FitHeight>0</x:FitHeight>
+              <x:ValidPrinterInfo/>
+              <x:PaperSizeIndex>9</x:PaperSizeIndex>
+              <x:Scale>80</x:Scale>
+            </x:Print>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 9pt; color: #0f172a; margin: 0; padding: 12px; }
+    table { border-collapse: collapse; width: 100%; }
+    .hdr-main { background-color: #0f172a; color: #ffffff; font-weight: bold; text-align: center; }
+    .hdr-sub { background-color: #6b21a8; color: #ffffff; text-align: center; }
+    .hdr-col { background-color: #f1f5f9; color: #0f172a; font-weight: bold; border: 0.5pt solid #94a3b8; text-align: center; vertical-align: middle; padding: 6px; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Top Corporate Header -->
+    <tr>
+      <td colspan="15" class="hdr-main" style="font-size: 14pt; padding: 10px;">${escapeXml(data.companyName.toUpperCase())}</td>
+    </tr>
+    <tr>
+      <td colspan="15" class="hdr-sub" style="font-size: 11pt; padding: 6px; font-weight: bold;">
+        ${escapeXml(data.reportTitle.toUpperCase())} &bull; FDRE PPPA DIRECTIVE NO. 433/2021 &bull; MODEL QA-01
+      </td>
+    </tr>
+    <tr>
+      <td colspan="15" style="background-color: #f8fafc; font-size: 8.5pt; text-align: center; padding: 4px; border-bottom: 1pt solid #cbd5e1; color: #475569;">
+        Standard Form Reference: <strong>${escapeXml(data.formRef)}</strong> &bull; Model Code: <strong>${escapeXml(data.modelCode)}</strong> &bull; Date Range: <strong>${escapeXml(data.dateRange)}</strong> &bull; Generated: <strong>${dateStr}</strong>
+      </td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="15" style="height: 10px; border: none;"></td></tr>
+
+    <!-- Executive KPI Summary Ribbon -->
+    <tr>
+      <td colspan="3" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Evaluated Tenders</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #0f172a; margin-top: 2px;">${data.totalTenders} Tenders</div>
+        <div style="font-size: 7pt; color: #6b21a8; font-weight: 600;">${data.totalQuotations} Quotations Compared</div>
+      </td>
+      <td colspan="4" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Awarded Contract Value</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #166534; margin-top: 2px;">ETB ${data.totalAwardedValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7pt; color: #166534; font-weight: 600;">Lowest Evaluated Compliant Bids</div>
+      </td>
+      <td colspan="4" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Competitive Cost Savings</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #1e40af; margin-top: 2px;">ETB ${data.totalCostSavings.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size: 7pt; color: #475569;">Saved vs. Highest Quotation</div>
+      </td>
+      <td colspan="4" style="background-color: #f8fafc; border: 0.5pt solid #cbd5e1; padding: 8px; text-align: center;">
+        <div style="font-size: 7.5pt; color: #64748b; font-weight: bold; text-transform: uppercase;">Market Participation</div>
+        <div style="font-size: 13pt; font-weight: bold; color: #9333ea; margin-top: 2px;">${data.distinctSuppliers} Vendors &bull; ${data.distinctProjects} Projects</div>
+        <div style="font-size: 7pt; color: #475569;">Procurement Committee Endorsed</div>
+      </td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="15" style="height: 10px; border: none;"></td></tr>
+
+    <!-- Filter Context -->
+    <tr>
+      <td colspan="15" style="background-color: #faf5ff; border: 0.5pt solid #e9d5ff; font-size: 8pt; color: #6b21a8; padding: 5px 8px;">
+        <strong>Active Filters:</strong> Project: [${escapeXml(data.filterProject)}] &bull; Vendor / Supplier: [${escapeXml(data.filterSupplier)}]
+      </td>
+    </tr>
+
+    <!-- Table Column Headers -->
+    <tr style="font-size: 8pt;">
+      <th style="width: 35px;" class="hdr-col">#</th>
+      <th style="width: 100px;" class="hdr-col">PR Number</th>
+      <th style="width: 80px;" class="hdr-col">Date (G.C.)</th>
+      <th style="width: 85px;" class="hdr-col">Date (E.C.)</th>
+      <th style="width: 130px;" class="hdr-col">Procuring Project</th>
+      <th style="width: 150px;" class="hdr-col">Vendor / Supplier</th>
+      <th style="width: 90px;" class="hdr-col">Quote Ref</th>
+      <th style="width: 160px;" class="hdr-col">Material Items</th>
+      <th style="width: 80px;" class="hdr-col">Delivery Period</th>
+      <th style="width: 95px;" class="hdr-col">Subtotal (ETB)</th>
+      <th style="width: 85px;" class="hdr-col">VAT (ETB)</th>
+      <th style="width: 105px;" class="hdr-col">Grand Total (ETB)</th>
+      <th style="width: 60px;" class="hdr-col">Score</th>
+      <th style="width: 110px;" class="hdr-col">Verdict / Award</th>
+      <th style="width: 120px;" class="hdr-col">Evaluation Remarks</th>
+    </tr>
+
+    <!-- Data Rows -->
+    ${rows}
+
+    <!-- Total Summary Row -->
+    <tr style="background-color: #e2e8f0; font-weight: bold; font-size: 8.5pt;">
+      <td colspan="11" style="border: 0.5pt solid #94a3b8; text-align: right; padding: 6px;">TOTAL EVALUATED COMMITTED AWARDS:</td>
+      <td style="border: 0.5pt solid #94a3b8; text-align: right; color: #166534; mso-number-format: '#,##0.00'; padding: 6px;">${data.totalAwardedValue.toFixed(2)}</td>
+      <td colspan="3" style="border: 0.5pt solid #94a3b8; text-align: center; color: #0f172a; padding: 6px;">${data.totalQuotations} Bids Evaluated &bull; PPPA Compliant</td>
+    </tr>
+
+    <!-- Spacer -->
+    <tr><td colspan="15" style="height: 14px; border: none;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance & Approval Matrix -->
+    <tr>
+      <td colspan="15" style="background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; padding: 4px;">
+        FDRE PPPA DIRECTIVE NO. 433/2021 &bull; 5-TIER STATUTORY PROCUREMENT COMMITTEE ENDORSEMENT MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED &amp; EVALUATED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Purchaser / Procurement Officer</div>
+        <div style="font-size: 8pt; color: #64748b;">ያዘጋጀውና ያወዳደረው ገዢ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. CHECKED &amp; VERIFIED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Senior Procurement Specialist</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው ከፍተኛ የግዥ ባለሙያ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. TECHNICAL CLEARANCE:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Project Manager / Materials Eng</div>
+        <div style="font-size: 8pt; color: #64748b;">የጠየቀው የፕሮጀክት ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. ENDORSED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Procurement Committee Chair</div>
+        <div style="font-size: 8pt; color: #64748b;">የግዥ አጽዳቂ ኮሚቴ ሰብሳቢ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. APPROVED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">General Manager / CEO</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው ዋና ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="15" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/PRC/002 &bull; Standard Model: MODEL QA-01 &bull; Quotation Analysis &amp; Comparative Bid Evaluation Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

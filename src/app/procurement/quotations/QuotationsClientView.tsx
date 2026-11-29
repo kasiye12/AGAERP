@@ -162,6 +162,15 @@ export function QuotationsClientView({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
+            href="/procurement/quotations/reports/of-002"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-semibold border border-purple-500 transition-colors shadow-sm"
+            title="Official OF-002 Quotation Analysis & Comparative Bid Evaluation Dossier"
+          >
+            <span>⚖️</span>
+            <span>OF-002 QA Dossier &amp; Excel</span>
+          </Link>
+
+          <Link
             href="/procurement/quotations/reports/quotation-analysis"
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold border border-slate-700 transition-colors shadow-sm"
             title="Official Quotation Analysis Sheet Engine (OF/AGA/PRC/002)"
