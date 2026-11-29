@@ -14279,6 +14279,281 @@ export function buildOF023SAVExcelXml(data: OF023SAVReportData): string {
   return xml;
 }
 
+export interface OF014PayrollRowData {
+  employeeCode: string;
+  fullName: string;
+  fullNameAm?: string;
+  department: string;
+  position: string;
+  projectName: string;
+  basicSalary: number;
+  taxableAllowances: number;
+  nonTaxableAllowances: number;
+  grossPay: number;
+  incomeTax: number;
+  employeePension: number;
+  employerPension: number;
+  totalPension: number;
+  loanDeduction: number;
+  otherDeductions: number;
+  totalDeductions: number;
+  netPay: number;
+  bankName: string;
+  bankAccount: string;
+  tinNumber?: string;
+  pensionId?: string;
+}
+
+export interface OF014PayrollReportData {
+  companyName: string;
+  reportTitle: string;
+  formRef: string;
+  modelCode: string;
+  generatedDate: string;
+  monthNameEn: string;
+  monthNameAm: string;
+  ethYear: number;
+  filterDepartment: string;
+  filterProject: string;
+  totalEmployees: number;
+  totalBasicSalary: number;
+  totalGrossPay: number;
+  totalIncomeTax: number;
+  totalEmployeePension: number;
+  totalEmployerPension: number;
+  totalPensionRemittance: number;
+  totalDeductions: number;
+  totalNetPay: number;
+  records: OF014PayrollRowData[];
+}
+
+export function buildOF014PayrollExcelXml(data: OF014PayrollReportData): string {
+  const dateStr = data.generatedDate || new Date().toISOString().split("T")[0];
+
+  const rows = data.records
+    .map((r, idx) => {
+      const isEven = idx % 2 === 0;
+      const bg = isEven ? "#ffffff" : "#f8fafc";
+
+      return `
+    <tr style="background-color: ${bg}; font-size: 8.5pt;">
+      <td style="border: 0.5pt solid #cbd5e1; text-align: center; padding: 4px;">${idx + 1}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; font-weight: bold; color: #1e3a8a; text-align: center; padding: 4px;">${escapeXml(r.employeeCode)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; color: #0f172a; padding: 4px;">${escapeXml(r.fullName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; color: #475569; padding: 4px;">${escapeXml(r.fullNameAm || "—")}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #334155; padding: 4px;">${escapeXml(r.position)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #64748b; padding: 4px;">${escapeXml(r.department)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #334155; padding: 4px;">${escapeXml(r.projectName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 4px;">${r.basicSalary.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; mso-number-format: '#,##0.00'; padding: 4px;">${r.taxableAllowances.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #64748b; mso-number-format: '#,##0.00'; padding: 4px;">${r.nonTaxableAllowances.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #1e3a8a; mso-number-format: '#,##0.00'; padding: 4px;">${r.grossPay.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #b91c1c; mso-number-format: '#,##0.00'; padding: 4px;">${r.incomeTax.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #b45309; mso-number-format: '#,##0.00'; padding: 4px;">${r.employeePension.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #64748b; mso-number-format: '#,##0.00'; padding: 4px;">${r.employerPension.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: 600; color: #78350f; mso-number-format: '#,##0.00'; padding: 4px;">${r.totalPension.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; color: #64748b; mso-number-format: '#,##0.00'; padding: 4px;">${(r.loanDeduction + r.otherDeductions).toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #b91c1c; mso-number-format: '#,##0.00'; padding: 4px;">${r.totalDeductions.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; font-weight: bold; color: #047857; mso-number-format: '#,##0.00'; background-color: #ecfdf5; padding: 4px;">${r.netPay.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #334155; padding: 4px;">${escapeXml(r.bankName)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-family: monospace; font-size: 8pt; text-align: center; color: #1e3a8a; padding: 4px;">${escapeXml(r.bankAccount)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt; color: #94a3b8; text-align: center; padding: 4px;">_________________</td>
+    </tr>`;
+    })
+    .join("");
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <!--[if gte mso 9]>
+  <xml>
+    <x:ExcelWorkbook>
+      <x:ExcelWorksheets>
+        <x:ExcelWorksheet>
+          <x:Name>Master Payroll Sheet (PR-01)</x:Name>
+          <x:WorksheetOptions>
+            <x:Print>
+              <x:ValidPrinterInfo/>
+              <x:PaperSizeIndex>9</x:PaperSizeIndex>
+              <x:HorizontalResolution>600</x:HorizontalResolution>
+              <x:VerticalResolution>600</x:VerticalResolution>
+            </x:Print>
+            <x:Selected/>
+            <x:Panes></x:Panes>
+            <x:ProtectContents>False</x:ProtectContents>
+            <x:ProtectObjects>False</x:ProtectObjects>
+            <x:ProtectScenarios>False</x:ProtectScenarios>
+          </x:WorksheetOptions>
+        </x:ExcelWorksheet>
+      </x:ExcelWorksheets>
+      <x:WindowHeight>9000</x:WindowHeight>
+      <x:WindowWidth>14000</x:WindowWidth>
+      <x:WindowTopX>0</x:WindowTopX>
+      <x:WindowTopY>0</x:WindowTopY>
+      <x:ProtectStructure>False</x:ProtectStructure>
+      <x:ProtectWindows>False</x:ProtectWindows>
+    </x:ExcelWorkbook>
+  </xml>
+  <![endif]-->
+  <style>
+    body { font-family: Calibri, 'Segoe UI', Arial, sans-serif; font-size: 9pt; }
+    table { border-collapse: collapse; width: 100%; }
+  </style>
+</head>
+<body>
+  <table>
+    <!-- Corporate Header -->
+    <tr>
+      <td colspan="21" style="font-size: 14pt; font-weight: bold; color: #1e3a8a; text-align: center; padding: 6px;">
+        ${escapeXml(data.companyName || "TNT CONSTRUCTION & TRADING")}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="21" style="font-size: 11pt; font-weight: bold; color: #0f172a; text-align: center; padding: 4px;">
+        የወር ደመወዝ መክፈያ ሰነድ ማጠቃለያ • MONTHLY MASTER PAYROLL &amp; STATUTORY REMITTANCE SHEET
+      </td>
+    </tr>
+    <tr>
+      <td colspan="21" style="font-size: 9pt; color: #475569; text-align: center; padding: 2px;">
+        Period: ${escapeXml(data.monthNameAm)} (${escapeXml(data.monthNameEn)}) ${data.ethYear} ዓ.ም &bull; Form: OF/AGA/HR/014 &bull; Standard Model: MODEL PR-01
+      </td>
+    </tr>
+    <tr>
+      <td colspan="21" style="font-size: 8pt; color: #64748b; text-align: center; padding: 2px;">
+        Federal Income Tax Proclamation No. 979/2016 (Schedule A) &bull; POESSA Pension Proclamation No. 1268/2022 (7% + 11% = 18%)
+      </td>
+    </tr>
+    <tr><td colspan="21" style="height: 10px;"></td></tr>
+
+    <!-- KPI Summary Block -->
+    <tr style="background-color: #eff6ff; font-size: 9pt;">
+      <td colspan="4" style="border: 1pt solid #3b82f6; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #1e3a8a; font-weight: bold; text-transform: uppercase;">Active Headcount</span><br/>
+        <strong style="font-size: 13pt; color: #1e3a8a;">${data.totalEmployees} Staff</strong>
+      </td>
+      <td colspan="4" style="border: 1pt solid #3b82f6; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #1e3a8a; font-weight: bold; text-transform: uppercase;">Total Gross Earnings</span><br/>
+        <strong style="font-size: 13pt; color: #1e3a8a;">ETB ${data.totalGrossPay.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+      <td colspan="4" style="border: 1pt solid #3b82f6; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #b91c1c; font-weight: bold; text-transform: uppercase;">MoREV Income Tax (PIT)</span><br/>
+        <strong style="font-size: 13pt; color: #b91c1c;">ETB ${data.totalIncomeTax.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+      <td colspan="4" style="border: 1pt solid #3b82f6; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #78350f; font-weight: bold; text-transform: uppercase;">POESSA Pension (18%)</span><br/>
+        <strong style="font-size: 13pt; color: #78350f;">ETB ${data.totalPensionRemittance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+      <td colspan="5" style="border: 1pt solid #3b82f6; padding: 8px; text-align: center;">
+        <span style="font-size: 8pt; color: #047857; font-weight: bold; text-transform: uppercase;">Disbursable Net Pay</span><br/>
+        <strong style="font-size: 13pt; color: #047857;">ETB ${data.totalNetPay.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+      </td>
+    </tr>
+    <tr><td colspan="21" style="height: 10px;"></td></tr>
+
+    <!-- Table Header -->
+    <tr style="background-color: #1e3a8a; color: #ffffff; font-size: 8pt; font-weight: bold; text-align: center;">
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 30px;">№</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 85px;">Emp Code</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 140px;">Employee Full Name</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 130px;">ስም (በአማርኛ)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 120px;">Position</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 110px;">Department</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 110px;">Project Site</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 85px;">Basic Salary</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 80px;">Taxable Allow.</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 80px;">Non-Tax Allow.</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 90px;">Gross Earnings</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 80px;">Income Tax</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 75px;">Pension (7%)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 75px;">Pension (11%)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 80px;">Total Pension (18%)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 75px;">Other Deduct.</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 85px;">Total Deduct.</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 95px;">Net Pay (ETB)</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 100px;">Bank Name</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 115px;">Bank Account №</th>
+      <th style="border: 0.5pt solid #cbd5e1; padding: 5px; width: 110px;">Signature</th>
+    </tr>
+
+    <!-- Table Rows -->
+    ${rows}
+
+    <!-- Table Total Row -->
+    <tr style="background-color: #dbeafe; font-weight: bold; font-size: 8.5pt; border-top: 1.5pt solid #1e3a8a;">
+      <td colspan="7" style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #1e3a8a;">
+        GRAND TOTAL (STATUTORY PAYROLL DISBURSEMENT):
+      </td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; mso-number-format: '#,##0.00';">${data.totalBasicSalary.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; mso-number-format: '#,##0.00';">—</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; mso-number-format: '#,##0.00';">—</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #1e3a8a; mso-number-format: '#,##0.00';">${data.totalGrossPay.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #b91c1c; mso-number-format: '#,##0.00';">${data.totalIncomeTax.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #b45309; mso-number-format: '#,##0.00';">${data.totalEmployeePension.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #64748b; mso-number-format: '#,##0.00';">${data.totalEmployerPension.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #78350f; mso-number-format: '#,##0.00';">${data.totalPensionRemittance.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; mso-number-format: '#,##0.00';">—</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #b91c1c; mso-number-format: '#,##0.00';">${data.totalDeductions.toFixed(2)}</td>
+      <td style="border: 0.5pt solid #cbd5e1; text-align: right; padding: 6px; color: #047857; background-color: #bbf7d0; mso-number-format: '#,##0.00';">${data.totalNetPay.toFixed(2)}</td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 6px;"></td>
+    </tr>
+
+    <tr><td colspan="21" style="height: 15px;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance Sign-Off Matrix -->
+    <tr style="background-color: #f1f5f9; font-weight: bold; text-align: center; font-size: 8.5pt;">
+      <td colspan="21" style="border: 1pt solid #cbd5e1; padding: 6px; color: #0f172a;">
+        ETHIOPIAN STATUTORY PAYROLL GOVERNANCE &bull; 5-TIER ADMINISTRATIVE &amp; AUDIT APPROVAL MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Payroll Officer / HR Specialist</div>
+        <div style="font-size: 8pt; color: #64748b;">ያዘጋጀው የሰው ኃይል ባለሙያ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. CHECKED &amp; VERIFIED BY:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Chief Accountant / Disbursing Officer</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው ዋና ሒሳብ ሹም</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. INTERNAL AUDIT CLEARANCE:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Internal Audit Manager</div>
+        <div style="font-size: 8pt; color: #64748b;">የውስጥ ኦዲት ማረጋገጫ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. FINANCIAL APPROVAL:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Finance Director / CFO</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው የፋይናንስ ዳይሬክተር</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="5" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. FINAL DISBURSEMENT AUTHORIZATION:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Managing Director / CEO</div>
+        <div style="font-size: 8pt; color: #64748b;">የፈቀደው ዋና ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="21" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/HR/014 &bull; Standard Model: MODEL PR-01 &bull; Master Payroll &amp; Statutory Remittance Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

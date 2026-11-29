@@ -1011,6 +1011,15 @@ export default function PayrollClientView({
             </select>
           </div>
 
+          <Link
+            href={`/hr/payroll/reports/of-014?month=${month}&year=${year}`}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-600/20"
+            title="Form OF/AGA/HR/014 • Master Payroll Sheet & Statutory Remittance Dossier (MODEL PR-01)"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-white" />
+            <span>OF-014 Dossier &amp; Excel</span>
+          </Link>
+
           <GeneratePayrollModal currentMonth={month} currentYear={year} />
 
           <BulkAdditionalPaymentModal
