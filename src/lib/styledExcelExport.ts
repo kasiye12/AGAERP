@@ -14808,6 +14808,346 @@ export function buildOF058LDExcelXml(data: OF058LDReportData): string {
   return xml;
 }
 
+// =========================================================================
+// FORM OF/AGA/CON/066 (MODEL PC-02): PERFORMANCE CERTIFICATE & FINAL DISCHARGE DOSSIER
+// FIDIC 1999 Red Book Sub-Clause 11.9, 4.2, 14.9, 14.12 & PPA Art. 62/63
+// =========================================================================
+
+export interface OF066PCItem {
+  id: string;
+  certificateNo: string;
+  formCode: string;
+  docRef: string;
+  contractNo: string;
+  contractTitle: string;
+  clientName: string;
+  projectCode: string;
+  projectName: string;
+  scopeOfWorks: string;
+  takingOverCertNo?: string | null;
+  takingOverDate?: string | null;
+  dnpExpiryDate: string;
+  performanceCertDate: string;
+  performanceCertDateEth?: string | null;
+  finalContractSum: number;
+  retention2nd50ReleaseSum: number;
+  cumulativeRetentionReleased: number;
+  performanceSecuritySum: number;
+  performanceSecurityBank?: string | null;
+  performanceSecurityRef?: string | null;
+  performanceSecurityReleased: boolean;
+  dnpCompletionCertified: boolean;
+  outstandingWorksCompleted: boolean;
+  claimsDischargeConfirmed: boolean;
+  status: string;
+  engineerStatement?: string | null;
+  remedialWorksSummary?: string | null;
+  contractorRepresentative: string;
+  supervisingConsultant: string;
+  employerRepresentative: string;
+  authorityRepresentative?: string | null;
+  securityHash?: string | null;
+}
+
+export interface OF066PCReportData {
+  generatedAt: string;
+  generatedBy: string;
+  filterProject?: string;
+  totalFinalContractValue: number;
+  totalRetention2ndReleased: number;
+  totalRetentionCumulative: number;
+  totalSecuritiesReturned: number;
+  activeCount: number;
+  dischargedCount: number;
+  items: OF066PCItem[];
+}
+
+export function buildOF066PCExcelXml(
+  data: OF066PCReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-066 Performance Cert</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: bold; }
+        .font-mono { font-family: 'Consolas', 'Courier New', monospace; }
+        .num-format { text-align: right; font-family: 'Consolas', 'Courier New', monospace; mso-number-format: "\\#\\,\\#\\#0\\.00"; }
+        .hdr-primary { background-color: #1e3a8a; color: #ffffff; font-weight: bold; font-size: 10pt; }
+        .hdr-sub { background-color: #eff6ff; color: #1e40af; font-weight: bold; font-size: 9.5pt; }
+        .sec-banner { background-color: #0f766e; color: #ffffff; font-weight: bold; font-size: 10pt; text-transform: uppercase; padding: 6px; }
+        .badge-issued { background-color: #dcfce7; color: #166534; font-weight: bold; }
+        .badge-returned { background-color: #ecfdf5; color: #047857; font-weight: bold; }
+        .badge-pending { background-color: #fef3c7; color: #92400e; font-weight: bold; }
+      </style>
+    </head>
+    <body>
+      <table>
+        <!-- Header Banner -->
+        <tr>
+          <td colspan="17" class="text-center" style="border: none; padding-bottom: 2px;">
+            <div style="font-size: 16pt; font-weight: bold; color: #1e3a8a;">${escapeXml(companyAm)}</div>
+            <div style="font-size: 12pt; font-weight: bold; color: #0f172a; letter-spacing: 1px;">${escapeXml(companyEn)}</div>
+            <div style="font-size: 10pt; font-weight: bold; color: #047857; margin-top: 4px;">
+              የውል አፈጻጸም ማረጋገጫና የመጨረሻ ውል መተጫጫት ሰነድ
+            </div>
+            <div style="font-size: 12pt; font-weight: bold; color: #1e3a8a; letter-spacing: 0.5px;">
+              PERFORMANCE CERTIFICATE &amp; FINAL CONTRACT DISCHARGE DOSSIER
+            </div>
+            <div style="font-size: 8.5pt; color: #475569; margin-top: 3px;">
+              FIDIC 1999 Red Book Sub-Clause 11.9 &bull; Sub-Clause 4.2 &bull; Sub-Clause 14.9 &bull; PPA General Conditions Art. 62/63 &bull; Civil Code Art. 3274
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="17" style="border: none; text-align: right; font-size: 8.5pt; color: #64748b; padding-bottom: 10px;">
+            <b>Form Code:</b> OF/AGA/CON/066 &bull; <b>Model:</b> MODEL PC-02 &bull; <b>Report Date:</b> ${escapeXml(data.generatedAt || today)}
+          </td>
+        </tr>
+
+        <!-- Filter & Metadata Row -->
+        <tr style="background-color: #f8fafc;">
+          <td colspan="5" style="border: 0.5pt solid #cbd5e1; padding: 6px;">
+            <b>Project Scope:</b> ${escapeXml(data.filterProject || "All Enterprise Projects")}
+          </td>
+          <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 6px;">
+            <b>Active PCs:</b> ${data.activeCount} | <b>Discharged:</b> ${data.dischargedCount}
+          </td>
+          <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 6px;">
+            <b>Total Final Works Sum:</b> ETB ${data.totalFinalContractValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 6px;">
+            <b>Generated By:</b> ${escapeXml(data.generatedBy || "AGA Contracts Directorate")}
+          </td>
+        </tr>
+
+        <!-- Executive Financial KPI Summary -->
+        <tr style="background-color: #f0fdf4;">
+          <td colspan="4" style="border: 1pt solid #bbf7d0; padding: 6px; text-align: center;">
+            <div style="font-size: 8pt; color: #166534; font-weight: bold;">TOTAL FINAL CONTRACT VALUE</div>
+            <div style="font-size: 11pt; font-weight: bold; color: #14532d;">ETB ${data.totalFinalContractValue.toFixed(2)}</div>
+          </td>
+          <td colspan="4" style="border: 1pt solid #bbf7d0; padding: 6px; text-align: center;">
+            <div style="font-size: 8pt; color: #166534; font-weight: bold;">2ND 50% RETENTION RELEASED</div>
+            <div style="font-size: 11pt; font-weight: bold; color: #15803d;">ETB ${data.totalRetention2ndReleased.toFixed(2)}</div>
+          </td>
+          <td colspan="4" style="border: 1pt solid #bbf7d0; padding: 6px; text-align: center;">
+            <div style="font-size: 8pt; color: #166534; font-weight: bold;">CUMULATIVE 100% RETENTION</div>
+            <div style="font-size: 11pt; font-weight: bold; color: #047857;">ETB ${data.totalRetentionCumulative.toFixed(2)}</div>
+          </td>
+          <td colspan="5" style="border: 1pt solid #bbf7d0; padding: 6px; text-align: center;">
+            <div style="font-size: 8pt; color: #166534; font-weight: bold;">PERFORMANCE SECURITIES RETURNED</div>
+            <div style="font-size: 11pt; font-weight: bold; color: #0f766e;">ETB ${data.totalSecuritiesReturned.toFixed(2)}</div>
+          </td>
+        </tr>
+
+        <tr><td colspan="17" style="height: 10px; border: none;"></td></tr>
+
+        <!-- Table Column Headers -->
+        <tr class="hdr-primary" style="text-align: center; font-size: 8.5pt;">
+          <th style="width: 35px; border: 1pt solid #ffffff;">#<br/><span style="font-size: 7.5pt;">ተ.ቁ</span></th>
+          <th style="width: 110px; border: 1pt solid #ffffff;">Performance Cert No<br/><span style="font-size: 7.5pt;">የሰርተፊኬት ቁጥር</span></th>
+          <th style="width: 105px; border: 1pt solid #ffffff;">Preceding TOC Ref<br/><span style="font-size: 7.5pt;">የቀደመው ርክክብ</span></th>
+          <th style="width: 140px; border: 1pt solid #ffffff;">Project Code / Name<br/><span style="font-size: 7.5pt;">ፕሮጀክት ስም/ኮድ</span></th>
+          <th style="width: 130px; border: 1pt solid #ffffff;">Contract No &amp; Title<br/><span style="font-size: 7.5pt;">የውል ቁጥርና መጠሪያ</span></th>
+          <th style="width: 140px; border: 1pt solid #ffffff;">Employer / Client<br/><span style="font-size: 7.5pt;">ቀጣሪ / ደንበኛ</span></th>
+          <th style="width: 180px; border: 1pt solid #ffffff;">Scope of Works Certified<br/><span style="font-size: 7.5pt;">የተረከበው የሥራ ወሰን</span></th>
+          <th style="width: 90px; border: 1pt solid #ffffff;">TOC Date<br/><span style="font-size: 7.5pt;">የመጀመሪያ ርክክብ</span></th>
+          <th style="width: 90px; border: 1pt solid #ffffff;">DNP Expiry Date<br/><span style="font-size: 7.5pt;">የዋስትና ማብቂያ</span></th>
+          <th style="width: 90px; border: 1pt solid #ffffff;">Cert Date<br/><span style="font-size: 7.5pt;">የሰርተፊኬት ቀን</span></th>
+          <th style="width: 125px; border: 1pt solid #ffffff;">Final Contract Sum (ETB)<br/><span style="font-size: 7.5pt;">የመጨረሻ ውል ዋጋ</span></th>
+          <th style="width: 115px; border: 1pt solid #ffffff;">2nd 50% Retention (ETB)<br/><span style="font-size: 7.5pt;">2ኛ 50% ዋስትና</span></th>
+          <th style="width: 115px; border: 1pt solid #ffffff;">100% Retention (ETB)<br/><span style="font-size: 7.5pt;">ጠቅላላ ዋስትና</span></th>
+          <th style="width: 115px; border: 1pt solid #ffffff;">Performance Bond (ETB)<br/><span style="font-size: 7.5pt;">የአፈጻጸም ቦንድ ዋጋ</span></th>
+          <th style="width: 140px; border: 1pt solid #ffffff;">Security Bank &amp; Ref<br/><span style="font-size: 7.5pt;">ዋስትና የሰጠው ባንክ</span></th>
+          <th style="width: 100px; border: 1pt solid #ffffff;">DNP Rectification<br/><span style="font-size: 7.5pt;">የእርማት ሁኔታ</span></th>
+          <th style="width: 110px; border: 1pt solid #ffffff;">Statutory Status<br/><span style="font-size: 7.5pt;">የማረጋገጫ ሁኔታ</span></th>
+        </tr>`;
+
+  data.items.forEach((item, index) => {
+    const isEven = index % 2 === 0;
+    const rowBg = isEven ? "#ffffff" : "#f8fafc";
+    const statusClass =
+      item.status === "SECURITIES_RETURNED"
+        ? "badge-returned"
+        : item.status === "ISSUED_BY_ENGINEER" || item.status === "CLIENT_ENDORSED"
+        ? "badge-issued"
+        : "badge-pending";
+
+    const dnpClearText =
+      item.dnpCompletionCertified && item.outstandingWorksCompleted
+        ? "100% Rectified & Cleared"
+        : "Pending Remedial Items";
+
+    xml += `
+      <tr style="background-color: ${rowBg}; font-size: 8.5pt;">
+        <td class="text-center font-bold" style="border: 0.5pt solid #cbd5e1;">${index + 1}</td>
+        <td class="font-mono font-bold text-center" style="border: 0.5pt solid #cbd5e1; color: #1e40af;">
+          ${escapeXml(item.certificateNo)}
+        </td>
+        <td class="font-mono text-center" style="border: 0.5pt solid #cbd5e1; color: #475569;">
+          ${escapeXml(item.takingOverCertNo || "N/A")}
+        </td>
+        <td style="border: 0.5pt solid #cbd5e1;">
+          <div style="font-weight: 600; color: #0f172a;">${escapeXml(item.projectName)}</div>
+          <div style="font-size: 7.5pt; color: #64748b; font-family: monospace;">${escapeXml(item.projectCode)}</div>
+        </td>
+        <td style="border: 0.5pt solid #cbd5e1;">
+          <div style="font-weight: 600; color: #1e3a8a;">${escapeXml(item.contractTitle)}</div>
+          <div style="font-size: 7.5pt; color: #64748b; font-family: monospace;">${escapeXml(item.contractNo)}</div>
+        </td>
+        <td style="border: 0.5pt solid #cbd5e1; color: #334155;">
+          ${escapeXml(item.clientName)}
+        </td>
+        <td style="border: 0.5pt solid #cbd5e1; color: #475569; font-size: 8pt;">
+          ${escapeXml(item.scopeOfWorks)}
+        </td>
+        <td class="text-center" style="border: 0.5pt solid #cbd5e1;">
+          ${escapeXml(item.takingOverDate ? item.takingOverDate.slice(0, 10) : "N/A")}
+        </td>
+        <td class="text-center font-bold" style="border: 0.5pt solid #cbd5e1; color: #047857;">
+          ${escapeXml(item.dnpExpiryDate ? item.dnpExpiryDate.slice(0, 10) : "N/A")}
+        </td>
+        <td class="text-center" style="border: 0.5pt solid #cbd5e1;">
+          ${escapeXml(item.performanceCertDate ? item.performanceCertDate.slice(0, 10) : "N/A")}
+        </td>
+        <td class="num-format font-bold" style="border: 0.5pt solid #cbd5e1; color: #0f172a;">
+          ${item.finalContractSum.toFixed(2)}
+        </td>
+        <td class="num-format font-bold" style="border: 0.5pt solid #cbd5e1; color: #15803d;">
+          ${item.retention2nd50ReleaseSum.toFixed(2)}
+        </td>
+        <td class="num-format font-bold" style="border: 0.5pt solid #cbd5e1; color: #047857;">
+          ${item.cumulativeRetentionReleased.toFixed(2)}
+        </td>
+        <td class="num-format font-bold" style="border: 0.5pt solid #cbd5e1; color: #0284c7;">
+          ${item.performanceSecuritySum.toFixed(2)}
+        </td>
+        <td style="border: 0.5pt solid #cbd5e1; font-size: 8pt;">
+          <div><b>${escapeXml(item.performanceSecurityBank || "Bank N/A")}</b></div>
+          <div style="font-family: monospace; color: #64748b; font-size: 7.5pt;">${escapeXml(item.performanceSecurityRef || "Ref N/A")}</div>
+        </td>
+        <td class="text-center" style="border: 0.5pt solid #cbd5e1; font-size: 8pt;">
+          <span style="color: ${item.dnpCompletionCertified ? "#166534" : "#991b1b"}; font-weight: 600;">
+            ${escapeXml(dnpClearText)}
+          </span>
+        </td>
+        <td class="text-center ${statusClass}" style="border: 0.5pt solid #cbd5e1; font-size: 8pt;">
+          ${escapeXml(item.status)}
+        </td>
+      </tr>`;
+  });
+
+  xml += `
+    <!-- Total Summary Row -->
+    <tr style="background-color: #0f172a; color: #ffffff; font-weight: bold; font-size: 9pt;">
+      <td colspan="10" class="text-right" style="border: 1pt solid #0f172a; padding: 8px;">
+        TOTAL PORTFOLIO CERTIFIED DISCHARGE SUMS (ETB):
+      </td>
+      <td class="num-format" style="border: 1pt solid #0f172a; padding: 8px; color: #86efac;">
+        ${data.totalFinalContractValue.toFixed(2)}
+      </td>
+      <td class="num-format" style="border: 1pt solid #0f172a; padding: 8px; color: #4ade80;">
+        ${data.totalRetention2ndReleased.toFixed(2)}
+      </td>
+      <td class="num-format" style="border: 1pt solid #0f172a; padding: 8px; color: #2dd4bf;">
+        ${data.totalRetentionCumulative.toFixed(2)}
+      </td>
+      <td class="num-format" style="border: 1pt solid #0f172a; padding: 8px; color: #7dd3fc;">
+        ${data.totalSecuritiesReturned.toFixed(2)}
+      </td>
+      <td colspan="3" style="border: 1pt solid #0f172a; padding: 8px;"></td>
+    </tr>
+
+    <tr><td colspan="17" style="height: 15px; border: none;"></td></tr>
+
+    <!-- 5-Tier Statutory Governance Sign-Off Matrix -->
+    <tr style="background-color: #f1f5f9; font-weight: bold; text-align: center; font-size: 8.5pt;">
+      <td colspan="17" style="border: 1pt solid #cbd5e1; padding: 6px; color: #0f172a;">
+        FIDIC 1999 RED BOOK CLAUSE 11.9 &bull; 5-TIER STATUTORY PERFORMANCE CERTIFICATE &amp; FINAL DISCHARGE GOVERNANCE MATRIX
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. CONTRACTOR PROJECT MANAGER:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Eng. Dawit Tadesse</div>
+        <div style="font-size: 8pt; color: #64748b;">ያቀረበው የኮንትራክተር ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. SUPERVISING CONSULTANT / RE:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Eng. Fikru Haile</div>
+        <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው ተቆጣጣሪ መሐንዲስ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. EMPLOYER REPRESENTATIVE:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Ato Getachew Molla</div>
+        <div style="font-size: 8pt; color: #64748b;">የቀጣሪው ባለሥልጣን ተወካይ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. CONTRACT ADMIN &amp; LEGAL DIRECTOR:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Commercial &amp; Legal Head</div>
+        <div style="font-size: 8pt; color: #64748b;">የውል አስተዳደርና ሕግ መምሪያ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+      <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+        <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. FINAL DISCHARGE &amp; BOND RELEASE APPROVAL:</div>
+        <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Managing Director / CEO</div>
+        <div style="font-size: 8pt; color: #64748b;">ያጸደቀው ዋና ሥራ አስኪያጅ</div>
+        <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+      </td>
+    </tr>
+
+    <!-- Footer Note -->
+    <tr>
+      <td colspan="17" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+        Form Ref: OF/AGA/CON/066 &bull; Standard Model: MODEL PC-02 &bull; Performance Certificate &amp; Final Contract Discharge Dossier &bull; TNT Construction &amp; Trading ERP
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

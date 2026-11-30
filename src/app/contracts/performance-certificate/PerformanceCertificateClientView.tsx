@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Award,
   DollarSign,
@@ -201,6 +202,13 @@ export function PerformanceCertificateClientView({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              href="/contracts/performance-certificate/reports/of-066"
+              className="px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all"
+            >
+              <FileText className="w-4 h-4" />
+              OF-066 Official Dossier
+            </Link>
             <button
               onClick={handleExportCSV}
               className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold flex items-center gap-2 border border-white/10 transition-all"
