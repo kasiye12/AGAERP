@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   Package,
   DollarSign,
@@ -21,6 +22,7 @@ import {
   Gavel,
   Truck,
   Wrench,
+  FileText,
 } from "lucide-react";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import {
@@ -250,6 +252,14 @@ export function DisposalClientView({
               className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 pl-8 pr-3 py-2 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
             />
           </div>
+
+          <Link
+            href="/materials/disposal/reports/of-035"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors whitespace-nowrap"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Official Dossier (OF-035)
+          </Link>
 
           <button
             onClick={exportCsv}
