@@ -232,6 +232,13 @@ export default function NonInventoryClientView({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            href="/finance/non-inventory/reports/of-028"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl font-bold text-xs transition"
+          >
+            <FileText className="w-4 h-4" />
+            Official Dossier (OF-028)
+          </Link>
+          <Link
             href="/finance/non-inventory/reports/payment-voucher"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-xl font-semibold text-xs transition"
           >
