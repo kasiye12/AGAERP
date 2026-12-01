@@ -22,7 +22,7 @@ import {
   Info,
   Landmark,
 } from "lucide-react";
-import { LoanType, LoanStatus, InstallmentStatus } from "@prisma/client";
+import { LoanType, LoanStatus, InstallmentStatus } from "@/lib/loanEnums";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
   ETHIOPIAN_PAYROLL_YEARS,

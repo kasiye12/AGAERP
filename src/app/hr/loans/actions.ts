@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireModulePermission } from "@/lib/permissions";
-import { LoanType, LoanStatus, InstallmentStatus } from "@prisma/client";
+import { LoanType, LoanStatus, InstallmentStatus } from "@/lib/loanEnums";
 import { startWorkflowForEntity, executeWorkflowAction } from "@/lib/workflowEngine";
 import {
   generateLoanNumber,

@@ -20,7 +20,7 @@ import {
   TrendingDown,
   History,
 } from "lucide-react";
-import { LoanType, LoanStatus, InstallmentStatus } from "@prisma/client";
+import { LoanType, LoanStatus, InstallmentStatus } from "@/lib/loanEnums";
 import {
   NewLoanModal,
   LoanDossierModal,

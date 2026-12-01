@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { LoanType, LoanStatus, InstallmentStatus } from "@prisma/client";
+import { LoanType, LoanStatus, InstallmentStatus } from "@/lib/loanEnums";
 import { gregorianToEthiopian, getEthiopianPayrollMonthName } from "@/lib/ethiopianCalendar";
 
 /**

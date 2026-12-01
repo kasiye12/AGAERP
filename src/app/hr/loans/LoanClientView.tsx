@@ -27,7 +27,7 @@ import {
   Check,
   Eye,
 } from "lucide-react";
-import { LoanType, LoanStatus, InstallmentStatus } from "@prisma/client";
+import { LoanType, LoanStatus, InstallmentStatus } from "@/lib/loanEnums";
 import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
 import {
   ETHIOPIAN_PAYROLL_MONTHS,
