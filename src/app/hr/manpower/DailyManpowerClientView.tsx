@@ -625,6 +625,14 @@ export default function DailyManpowerClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/hr/manpower/reports/of-020"
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 transition-colors flex items-center gap-2"
+          >
+            <FileText className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span>Official Dossier (OF-020)</span>
+          </Link>
+
           {activeReport && (
             <>
               <button
