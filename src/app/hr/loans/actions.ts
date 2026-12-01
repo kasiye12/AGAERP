@@ -83,7 +83,7 @@ export async function createEmployeeLoan(
         action: "CREATE_EMPLOYEE_LOAN",
         entity: "EmployeeLoan",
         entityId: loan.id,
-        changes: {
+        changes: JSON.stringify({
           loanNo,
           employeeId,
           principalAmount,
@@ -91,7 +91,7 @@ export async function createEmployeeLoan(
           repaymentPeriod,
           startMonth,
           startYear,
-        },
+        }),
       },
     });
 
@@ -486,12 +486,12 @@ export async function disburseEmployeeLoan(
         action: "DISBURSE_EMPLOYEE_LOAN",
         entity: "EmployeeLoan",
         entityId: loan.id,
-        changes: {
+        changes: JSON.stringify({
           loanNo: loan.loanNo,
           disbursementMode,
           disbursementRef,
           amount: Number(loan.principalAmount),
-        },
+        }),
       },
     });
 

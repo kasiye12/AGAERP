@@ -141,7 +141,7 @@ export async function postponeLoanInstallment(
           installmentNo: nextInstallmentNo,
           month: nextPeriod.month,
           year: nextPeriod.year,
-          scheduledAmount: installment.scheduledAmount,
+          scheduledAmount: Number(installment.scheduledAmount),
           paidAmount: 0,
           status: InstallmentStatus.PENDING,
           isPostponed: false,
@@ -160,7 +160,7 @@ export async function postponeLoanInstallment(
           action: "POSTPONE_LOAN_INSTALLMENT",
           entity: "EmployeeLoan",
           entityId: loan.id,
-          changes: {
+          changes: JSON.stringify({
             loanNo: loan.loanNo,
             installmentNo: installment.installmentNo,
             month: installment.month,
@@ -169,7 +169,7 @@ export async function postponeLoanInstallment(
             postponedToYear: nextPeriod.year,
             reason,
             authorizedBy,
-          },
+          }),
         },
       }),
     ]);
