@@ -256,6 +256,14 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/finance/budget/reports/of-007"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 rounded-lg shadow-xs transition-colors"
+            title="Open Full Budget Control Dossier (Form OF/AGA/FIN/007)"
+          >
+            <FileCheck className="w-3.5 h-3.5" />
+            <span>Official Dossier (OF-007)</span>
+          </Link>
           <button
             onClick={() => setIsReportModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors cursor-pointer"
