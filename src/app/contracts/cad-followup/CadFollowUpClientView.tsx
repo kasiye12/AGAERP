@@ -332,6 +332,13 @@ export function CadFollowUpClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/contracts/cad-followup/reports/of-001"
+            className="px-3.5 py-2 border border-teal-200 bg-teal-50 hover:bg-teal-100 rounded-xl text-xs font-bold text-teal-800 flex items-center gap-1.5 transition-colors shadow-xs"
+          >
+            <FileText className="w-4 h-4 text-teal-600" />
+            <span>Official Dossier (OF-001)</span>
+          </Link>
           <button
             onClick={handleExportCSV}
             className="px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors shadow-xs"
