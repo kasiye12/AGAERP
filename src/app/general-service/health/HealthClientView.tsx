@@ -280,6 +280,13 @@ export function HealthClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/general-service/health/reports/of-002"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg hover:bg-rose-100 shadow-xs transition-colors"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Official Dossier (OF-002)
+          </Link>
           <button
             onClick={handleExportCSV}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700/60 shadow-xs transition-colors"
