@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Headphones,
   Laptop,
@@ -300,6 +301,14 @@ export function IctClientView({
 
         {/* Quick Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/ict/reports/of-001"
+            className="px-3.5 py-2 text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 rounded-xl transition-all flex items-center gap-1.5"
+          >
+            <FileText className="w-4 h-4 text-sky-300" />
+            Official Dossier (OF-001)
+          </Link>
+
           <button
             onClick={() => setIsNewTicketOpen(true)}
             className="px-3.5 py-2 text-xs font-semibold bg-sky-500 hover:bg-sky-600 text-white rounded-xl shadow-md transition-all flex items-center gap-1.5"
