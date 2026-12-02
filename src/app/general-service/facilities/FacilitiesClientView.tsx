@@ -392,6 +392,14 @@ export function FacilitiesClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/general-service/facilities/reports/of-001"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/60 shadow-xs transition-colors"
+            title="Form OF/AGA/GS/001 • Facility Support, Utilities & Shift Operations Dossier"
+          >
+            <FileCheck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            Official Dossier (OF-001)
+          </Link>
           <button
             onClick={handleExportCSV}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700/60 shadow-xs transition-colors"
