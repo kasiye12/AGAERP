@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { canUserAccessRoute } from "@/lib/rbac";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import Link from "next/link";
 import {
@@ -28,7 +30,9 @@ import {
 import { ApprovalButtons, BatchApproveButton } from "./ApprovalButtons";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { formatAssigneeLabel, normalizeEntityType } from "@/lib/workflowCatalog";
+import { getWorkflowActor } from "@/lib/workflowEngine";
 import { ApprovalStatusBadge } from "@/components/common/ApprovalStatusBadge";
+import { AdminGovernanceNav } from "@/components/common/AdminGovernanceNav";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +47,17 @@ export default async function ApprovalsPage({
   const norm = normalizeEntityType(type);
 
   const session = await getServerSession(authOptions);
-  const userId = (session?.user as any)?.id;
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const accessCheck = canUserAccessRoute(session.user as any, "/approvals");
+  if (!accessCheck.allowed) {
+    redirect("/unauthorized?from=/approvals&module=MANAGEMENT_APPROVALS");
+  }
+
+  const actor = await getWorkflowActor();
+  const userId = (session.user as any)?.id;
   const accessibleProjectIds = userId
     ? await getUserAccessibleProjectIds(userId)
     : null;
@@ -348,41 +362,87 @@ export default async function ApprovalsPage({
     : [];
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[1440px] mx-auto p-4 sm:p-6 space-y-6">
+      <AdminGovernanceNav />
+
       {/* Executive Command Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Dynamic Workflow &amp; Approval Engine
-            </span>
-            <span className="text-xs text-gray-400 font-mono">
-              Sequential, Parallel, Conditional &amp; Version-Locked
-            </span>
+      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-6 rounded-2xl border border-slate-800 shadow-lg space-y-5">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                Dynamic Workflow &amp; Approval Engine
+              </span>
+              <span className="text-[11px] text-slate-400 font-mono">
+                Sequential &bull; Parallel Quorum &bull; Conditional DoA &bull; Version-Pinned
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-white mt-2 tracking-tight">
+              Executive Approvals Command Center
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-slate-300 max-w-3xl">
+              Unified cross-departmental sign-off workspace governed by role-based Delegation of Authority ceilings, Segregation of Duties (SoD), and version-locked workflow audit trails.
+            </p>
           </div>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white mt-1.5 tracking-tight">
-            Executive Approvals Command Center
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400 max-w-3xl">
-            Centralized multi-stage approvals powered dynamically by Workflow Configuration (sequential/parallel stages, role/user/department/PM assignment, conditional thresholds, and version snapshots).
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {/* Active Officer DoA Credential Pill */}
+            <div className="px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700/80 text-left">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <span>Signed-in Authority</span>
+                <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
+                  Tier L{actor.approvalLevel}
+                </span>
+              </div>
+              <div className="text-xs font-bold text-white mt-0.5 flex items-center gap-2">
+                <span>{actor.name}</span>
+                <span className="text-slate-500">&bull;</span>
+                <span className="font-mono text-[11px] text-emerald-400">
+                  {actor.financialLimit !== null && actor.financialLimit !== undefined
+                    ? `Limit: ${Number(actor.financialLimit).toLocaleString()} ETB`
+                    : "Unlimited DoA"}
+                </span>
+              </div>
+            </div>
+
+            <Link
+              href="/settings/workflows"
+              className="px-3.5 py-2.5 text-xs font-bold rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-200 transition flex items-center gap-1.5"
+            >
+              <GitMerge className="w-3.5 h-3.5 text-indigo-400" />
+              Configure Workflows
+            </Link>
+            <BatchApproveButton type={type} count={currentCount} />
+          </div>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <Link
-            href="/settings/workflows"
-            className="px-3.5 py-2 text-xs font-bold rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 transition flex items-center gap-1.5"
-          >
-            <GitMerge className="w-3.5 h-3.5" />
-            Configure Workflows
-          </Link>
-          <BatchApproveButton type={type} count={currentCount} />
+
+        {/* 5-Tier Delegation of Authority Threshold Reference Bar */}
+        <div className="pt-3 border-t border-slate-800/90 flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="font-bold uppercase tracking-wider text-slate-400 mr-1">
+            DoA Threshold Matrix:
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300 font-mono">
+            L1 Clerk &le; 50K
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-sky-950/60 border border-sky-800/60 text-sky-300 font-mono">
+            L2 Engineer &le; 500K
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-amber-950/60 border border-amber-800/60 text-amber-300 font-mono">
+            L3 Dept/PM &le; 5M
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-orange-950/60 border border-orange-800/60 text-orange-300 font-mono">
+            L4 Director &le; 12M
+          </span>
+          <span className="px-2 py-0.5 rounded-md bg-rose-950/60 border border-rose-800/60 text-rose-300 font-mono">
+            L5 MD / Board &gt; 12M ETB
+          </span>
         </div>
       </div>
 
       {/* 4 Executive KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 border-t-4 border-t-indigo-600 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
               Total Pending Inbox
@@ -394,60 +454,62 @@ export default async function ApprovalsPage({
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
             <span>Awaiting Authorization</span>
-            <span className="text-indigo-600 dark:text-indigo-400 font-bold">11 Doc Types</span>
+            <span className="text-indigo-600 dark:text-indigo-400 font-bold">12 Doc Types</span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 border-t-4 border-t-emerald-600 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
-              Payments &amp; Contracts
+              Contracts &amp; Treasury
             </span>
             <FileCheck2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {certCount + voucherCount}{" "}
+            {certCount + voucherCount + nipCount}{" "}
             <span className="text-xs font-normal text-gray-500">Pending</span>
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
             <span>IPCs: <strong>{certCount}</strong></span>
-            <span>Vouchers: <strong>{voucherCount}</strong></span>
+            <span>PV: <strong>{voucherCount}</strong></span>
+            <span>Non-Inv: <strong>{nipCount}</strong></span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 border-t-4 border-t-blue-600 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
-              Supply Chain &amp; Procurement
+              Supply Chain &amp; Fleet
             </span>
             <ShoppingCart className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
           <div className="mt-2 text-2xl font-black text-blue-600 dark:text-blue-400">
-            {materialCount + prCount + poCount}{" "}
-            <span className="text-xs font-normal text-gray-500">Orders</span>
+            {materialCount + prCount + poCount + jobCount}{" "}
+            <span className="text-xs font-normal text-gray-500">Requests</span>
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
             <span>MR: <strong>{materialCount}</strong></span>
             <span>PR: <strong>{prCount}</strong></span>
             <span>PO: <strong>{poCount}</strong></span>
+            <span>JC: <strong>{jobCount}</strong></span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-sm">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-gray-200 dark:border-slate-800 border-t-4 border-t-rose-500 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
-              HR &amp; Mobility Actions
+              HR, HSE &amp; ICT Support
             </span>
             <ArrowRightLeft className="w-5 h-5 text-rose-500" />
           </div>
           <div className="mt-2 text-2xl font-black text-rose-600 dark:text-rose-400">
-            {paCount + leaveCount + loanCount}{" "}
+            {paCount + leaveCount + loanCount + claimCount + ictCount}{" "}
             <span className="text-xs font-normal text-gray-500">Requests</span>
           </div>
           <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between">
-            <span>Transfers: <strong>{paCount}</strong></span>
-            <span>Leave: <strong>{leaveCount}</strong></span>
-            <span>Loans: <strong>{loanCount}</strong></span>
+            <span>HR: <strong>{paCount + leaveCount + loanCount}</strong></span>
+            <span>Med: <strong>{claimCount}</strong></span>
+            <span>ICT: <strong>{ictCount}</strong></span>
           </div>
         </div>
       </div>
@@ -745,8 +807,11 @@ export default async function ApprovalsPage({
                       </td>
 
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <span className="font-bold font-mono text-gray-900 dark:text-white text-sm">
+                        <div className="font-bold font-mono text-gray-900 dark:text-white text-sm">
                           {amountDisplay}
+                        </div>
+                        <span className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-black uppercase tracking-wider ${doaInfo.badge}`}>
+                          Tier L{doaInfo.level}
                         </span>
                       </td>
 

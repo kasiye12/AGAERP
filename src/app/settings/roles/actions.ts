@@ -25,6 +25,58 @@ async function getAuditActor() {
   }
 }
 
+async function requireRoleAdminAccess(): Promise<{
+  allowed: boolean;
+  userId: string | null;
+  username: string;
+  message?: string;
+}> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return {
+      allowed: false,
+      userId: null,
+      username: "anonymous",
+      message: "Authentication required to manage roles and permissions.",
+    };
+  }
+
+  const sessionUser = session.user as any;
+  const userId = sessionUser.id || null;
+  const dbUser = userId
+    ? await prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: { include: { permissions: true } } },
+      })
+    : null;
+
+  const roleCode = dbUser?.role?.code || sessionUser.roleCode || "";
+  const roleName = (dbUser?.role?.name || sessionUser.role || "").toLowerCase();
+  const permNames = new Set((dbUser?.role?.permissions || []).map((p) => p.name));
+
+  const isAdmin =
+    roleCode === "ROLE_SYS_ADMIN" ||
+    roleName.includes("administrator") ||
+    permNames.has("SYS_SECURITY_GOVERNANCE") ||
+    permNames.has("ROLE_UPDATE") ||
+    permNames.has("ROLE_CREATE");
+
+  if (!isAdmin) {
+    return {
+      allowed: false,
+      userId,
+      username: dbUser?.username || sessionUser.username || "unknown",
+      message: "Access Denied: System Security & RBAC Governance privileges are required.",
+    };
+  }
+
+  return {
+    allowed: true,
+    userId,
+    username: dbUser?.username || sessionUser.username || "admin",
+  };
+}
+
 /**
  * 1. Toggle an individual permission for a role
  */
@@ -33,6 +85,11 @@ export async function toggleRolePermission(
   permissionId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const actor = await requireRoleAdminAccess();
+    if (!actor.allowed) {
+      return { success: false, message: actor.message };
+    }
+
     const role = await prisma.role.findUnique({
       where: { id: roleId },
       include: { permissions: true },
@@ -58,7 +115,6 @@ export async function toggleRolePermission(
     }
 
     const hasPermission = role.permissions.some((p) => p.id === permissionId);
-    const actor = await getAuditActor();
 
     if (hasPermission) {
       await prisma.role.update({
@@ -118,6 +174,11 @@ export async function batchToggleModulePermissions(
   grant: boolean
 ): Promise<{ success: boolean; message?: string }> {
   try {
+    const actor = await requireRoleAdminAccess();
+    if (!actor.allowed) {
+      return { success: false, message: actor.message };
+    }
+
     const role = await prisma.role.findUnique({
       where: { id: roleId },
       include: { permissions: true },
@@ -141,8 +202,6 @@ export async function batchToggleModulePermissions(
     if (modulePermissions.length === 0) {
       return { success: false, message: `No permissions found for module ${moduleKey}.` };
     }
-
-    const actor = await getAuditActor();
 
     if (grant) {
       // Connect all in module
@@ -236,7 +295,11 @@ export async function createEnterpriseRole(payload: {
       };
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     const role = await prisma.role.create({
       data: {
@@ -341,7 +404,11 @@ export async function updateEnterpriseRole(
       }
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     const updated = await prisma.role.update({
       where: { id: roleId },
@@ -433,7 +500,11 @@ export async function cloneRole(
       };
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     const cloned = await prisma.role.create({
       data: {
@@ -512,7 +583,11 @@ export async function deleteRole(
       };
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     await prisma.role.delete({
       where: { id: roleId },
@@ -571,7 +646,11 @@ export async function assignUserRole(
       return { success: true, message: `User already holds the role "${targetRole.name}".` };
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
     const previousRoleName = user.role.name;
 
     await prisma.user.update({
@@ -617,7 +696,11 @@ export async function resetEnterpriseDefaultRoles(): Promise<{
   message?: string;
 }> {
   try {
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     // 1. Ensure all 60 permissions are seeded
     const permMap = new Map<string, string>();
@@ -772,7 +855,11 @@ export async function createEnterprisePermission(payload: {
       };
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     const permission = await prisma.permission.create({
       data: {
@@ -869,7 +956,11 @@ export async function updateEnterprisePermission(
       }
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     const updated = await prisma.permission.update({
       where: { id: permissionId },
@@ -956,7 +1047,11 @@ export async function deleteEnterprisePermission(
       };
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     // Disconnect from all roles first
     await prisma.permission.update({
@@ -1023,7 +1118,11 @@ export async function updateRoleApprovalPrivileges(
       return { success: false, message: "Role not found." };
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     const updated = await prisma.role.update({
       where: { id: roleId },
@@ -1100,7 +1199,11 @@ export async function updateWorkflowStep(
       return { success: false, message: "Workflow step not found." };
     }
 
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     await prisma.approvalWorkflowStep.update({
       where: { id: stepId },
@@ -1162,7 +1265,11 @@ export async function createApprovalDelegation(data: {
   maxAmount?: number | null;
 }): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     const delegation = await prisma.approvalDelegation.create({
       data: {
@@ -1217,7 +1324,11 @@ export async function revokeApprovalDelegation(
   delegationId: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getAuditActor();
+    const auth = await requireRoleAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, message: auth.message };
+    }
+    const actor = auth;
 
     const delegation = await prisma.approvalDelegation.update({
       where: { id: delegationId },

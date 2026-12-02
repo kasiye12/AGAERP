@@ -533,96 +533,99 @@ export default function RBACClientView({
       {/* ------------------------------------------------------------- */}
       {/* 1. COMMAND CONSOLE & EXECUTIVE KPI BAR */}
       {/* ------------------------------------------------------------- */}
-      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-gray-100 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="p-2 rounded-xl bg-blue-600 text-white shadow-sm">
-                <Shield className="w-6 h-6" />
-              </span>
-              <div>
-                <span className="text-[11px] font-bold tracking-wider uppercase text-blue-600 dark:text-blue-400">
-                  ENTERPRISE ACCESS GOVERNANCE & SECURITY CONSOLE
+      <div className="space-y-4">
+        <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/90 text-white border border-slate-800 rounded-2xl shadow-lg p-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div>
+              <div className="flex items-center gap-2.5 mb-2 flex-wrap">
+                <span className="p-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shadow-xs">
+                  <Shield className="w-5 h-5" />
                 </span>
-                <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                  Role-Based Access Control (RBAC) & SoD Matrix
-                </h1>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-blue-500/20 text-blue-300 border border-blue-400/30">
+                  Enterprise Access Governance &amp; Security Console
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">
+                  RBAC &bull; 5-Tier DoA &bull; Four-Eyes SoD
+                </span>
               </div>
+              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                Role-Based Access Control (RBAC) &amp; SoD Matrix
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-3xl">
+                Enterprise authorization studio governing operational module permissions, Delegation of Authority financial limits, Segregation of Duties conflict checks, and security audit compliance.
+              </p>
             </div>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-3xl">
-              SAP / Dynamics-grade authorization engine with 11 construction modules, Delegation of Authority (DoA) financial sign-off limits, Four-Eyes Principle Segregation of Duties (SoD), and immutable audit compliance.
-            </p>
+
+            {/* Header Action Buttons */}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                onClick={() => setCreateModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-sm text-xs font-bold transition-all cursor-pointer"
+              >
+                <ShieldPlus className="w-4 h-4" />
+                Define New Role
+              </button>
+              <button
+                onClick={handleExportCSV}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                title="Download full authorization matrix as CSV"
+              >
+                <Download className="w-4 h-4 text-sky-400" />
+                Export CSV
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                title="Print security audit report"
+              >
+                <Printer className="w-4 h-4 text-slate-300" />
+                Print
+              </button>
+              <button
+                onClick={handleResetDefaults}
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 rounded-xl text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                title="Synchronize and re-align canonical roles to factory specification"
+              >
+                <RotateCcw className={`w-4 h-4 ${isPending ? "animate-spin" : ""}`} />
+                Sync Defaults
+              </button>
+            </div>
           </div>
 
-          {/* Header Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              onClick={() => setCreateModalOpen(true)}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm text-xs font-bold transition-all hover:scale-[1.02]"
+          {/* Real-time Status Message Toast */}
+          {statusMessage && (
+            <div
+              className={`mt-4 p-3 rounded-xl text-xs font-medium flex items-center justify-between transition-all ${
+                statusMessage.isError
+                  ? "bg-red-950/70 text-red-200 border border-red-700"
+                  : "bg-emerald-950/70 text-emerald-200 border border-emerald-700"
+              }`}
             >
-              <ShieldPlus className="w-4 h-4" />
-              Define New Role
-            </button>
-            <button
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-colors"
-              title="Download full authorization matrix as CSV"
-            >
-              <Download className="w-4 h-4" />
-              Export CSV
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-semibold transition-colors"
-              title="Print security audit report"
-            >
-              <Printer className="w-4 h-4" />
-              Print
-            </button>
-            <button
-              onClick={handleResetDefaults}
-              disabled={isPending}
-              className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50"
-              title="Synchronize and re-align 15 canonical roles to factory specification"
-            >
-              <RotateCcw className={`w-4 h-4 ${isPending ? "animate-spin" : ""}`} />
-              Sync Defaults
-            </button>
-          </div>
+              <div className="flex items-center gap-2">
+                {statusMessage.isError ? (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                )}
+                <span>{statusMessage.text}</span>
+              </div>
+              <button onClick={() => setStatusMessage(null)} className="opacity-70 hover:opacity-100">
+                ✕
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Real-time Status Message Toast */}
-        {statusMessage && (
-          <div
-            className={`mt-4 p-3 rounded-xl text-xs font-medium flex items-center justify-between transition-all animate-in fade-in ${
-              statusMessage.isError
-                ? "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800"
-                : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {statusMessage.isError ? (
-                <AlertCircle className="w-4 h-4 shrink-0" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-              )}
-              <span>{statusMessage.text}</span>
-            </div>
-            <button onClick={() => setStatusMessage(null)} className="opacity-70 hover:opacity-100">
-              ✕
-            </button>
-          </div>
-        )}
-
         {/* Executive KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5 mt-5">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
           {/* KPI 1 */}
-          <div className="p-3.5 rounded-xl bg-gray-50/70 dark:bg-slate-800/40 border border-gray-200/80 dark:border-slate-800">
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 border-t-4 border-t-blue-600 shadow-xs">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-1">
               <span className="text-[11px] font-bold uppercase tracking-wider">Configured Roles</span>
               <Shield className="w-4 h-4 text-blue-600" />
             </div>
-            <div className="text-xl font-black text-gray-900 dark:text-white">
+            <div className="text-2xl font-black text-gray-900 dark:text-white">
               {initialRoles.length}
             </div>
             <div className="text-[10px] text-gray-400 mt-0.5">
@@ -631,40 +634,40 @@ export default function RBACClientView({
           </div>
 
           {/* KPI 2 */}
-          <div className="p-3.5 rounded-xl bg-gray-50/70 dark:bg-slate-800/40 border border-gray-200/80 dark:border-slate-800">
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 border-t-4 border-t-emerald-600 shadow-xs">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-1">
               <span className="text-[11px] font-bold uppercase tracking-wider">Granular Privileges</span>
               <Key className="w-4 h-4 text-emerald-600" />
             </div>
-            <div className="text-xl font-black text-gray-900 dark:text-white">
+            <div className="text-2xl font-black text-gray-900 dark:text-white">
               {initialPermissions.length}
             </div>
             <div className="text-[10px] text-gray-400 mt-0.5">
-              11 Enterprise Modules
+              {new Set(initialPermissions.map((p) => p.module)).size} Enterprise Modules
             </div>
           </div>
 
           {/* KPI 3 */}
-          <div className="p-3.5 rounded-xl bg-gray-50/70 dark:bg-slate-800/40 border border-gray-200/80 dark:border-slate-800">
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 border-t-4 border-t-cyan-600 shadow-xs">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-1">
               <span className="text-[11px] font-bold uppercase tracking-wider">Mapped Users</span>
               <Users className="w-4 h-4 text-cyan-600" />
             </div>
-            <div className="text-xl font-black text-gray-900 dark:text-white">
+            <div className="text-2xl font-black text-gray-900 dark:text-white">
               {initialUsers.length}
             </div>
             <div className="text-[10px] text-gray-400 mt-0.5">
-              100% Active Directory
+              {initialUsers.filter((u) => u.isActive).length} Active Accounts
             </div>
           </div>
 
           {/* KPI 4 */}
-          <div className="p-3.5 rounded-xl bg-gray-50/70 dark:bg-slate-800/40 border border-gray-200/80 dark:border-slate-800">
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 border-t-4 border-t-purple-600 shadow-xs">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-1">
               <span className="text-[11px] font-bold uppercase tracking-wider">SoD Health Score</span>
               <ShieldCheck className="w-4 h-4 text-purple-600" />
             </div>
-            <div className="text-xl font-black text-gray-900 dark:text-white flex items-center gap-1.5">
+            <div className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-1.5">
               <span>{sodEvaluation.healthScore}%</span>
               {sodEvaluation.nonAdminViolations === 0 ? (
                 <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-bold">
@@ -682,12 +685,12 @@ export default function RBACClientView({
           </div>
 
           {/* KPI 5 */}
-          <div className="p-3.5 rounded-xl bg-gray-50/70 dark:bg-slate-800/40 border border-gray-200/80 dark:border-slate-800 col-span-2 md:col-span-1">
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 border-t-4 border-t-rose-500 shadow-xs col-span-2 md:col-span-1">
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 mb-1">
               <span className="text-[11px] font-bold uppercase tracking-wider">Audit Trail Feed</span>
               <Activity className="w-4 h-4 text-rose-600" />
             </div>
-            <div className="text-xl font-black text-gray-900 dark:text-white">
+            <div className="text-2xl font-black text-gray-900 dark:text-white">
               {initialAuditLogs.length}
             </div>
             <div className="text-[10px] text-gray-400 mt-0.5">

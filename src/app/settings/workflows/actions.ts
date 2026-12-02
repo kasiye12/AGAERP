@@ -640,7 +640,14 @@ export async function restoreWorkflowVersion(
     });
     if (!version) return { success: false, message: "Version snapshot not found." };
 
-    const snapshot = version.snapshotJson as any;
+    let snapshot: any = version.snapshotJson;
+    if (typeof version.snapshotJson === "string") {
+      try {
+        snapshot = JSON.parse(version.snapshotJson);
+      } catch {
+        snapshot = null;
+      }
+    }
     const steps: any[] = Array.isArray(snapshot?.steps) ? snapshot.steps : [];
 
     await prisma.$transaction(async (tx) => {

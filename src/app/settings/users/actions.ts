@@ -8,8 +8,63 @@ import { requireProjectPermission } from "@/lib/permissions";
 import { ProjectAssignmentConfig } from "@/lib/projectAccess";
 import bcrypt from "bcryptjs";
 
+async function requireUserAdminAccess(): Promise<{
+  allowed: boolean;
+  userId: string | null;
+  username: string;
+  error?: string;
+}> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return {
+      allowed: false,
+      userId: null,
+      username: "anonymous",
+      error: "Authentication required to manage user accounts.",
+    };
+  }
+
+  const sessionUser = session.user as any;
+  const userId = sessionUser.id || null;
+  const dbUser = userId
+    ? await prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: { include: { permissions: true } } },
+      })
+    : null;
+
+  const roleCode = dbUser?.role?.code || sessionUser.roleCode || "";
+  const roleName = (dbUser?.role?.name || sessionUser.role || "").toLowerCase();
+  const permNames = new Set((dbUser?.role?.permissions || []).map((p) => p.name));
+
+  const isAdmin =
+    roleCode === "ROLE_SYS_ADMIN" ||
+    roleName.includes("administrator") ||
+    permNames.has("SYS_SECURITY_GOVERNANCE") ||
+    permNames.has("SYS_USER_MANAGE");
+
+  if (!isAdmin) {
+    return {
+      allowed: false,
+      userId,
+      username: dbUser?.username || sessionUser.username || "unknown",
+      error: "Access Denied: Only authorized Administrators may manage user accounts.",
+    };
+  }
+
+  return {
+    allowed: true,
+    userId,
+    username: dbUser?.username || sessionUser.username || "admin",
+  };
+}
+
 export async function createERPUser(formData: FormData) {
   try {
+    const auth = await requireUserAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, error: auth.error };
+    }
     const employeeMode = (formData.get("employeeMode") as string) || "existing";
     const employeeId = (formData.get("employeeId") as string)?.trim() || null;
     let staffId = (formData.get("staffId") as string)?.trim() || null;
@@ -185,6 +240,10 @@ export async function createERPUser(formData: FormData) {
 
 export async function updateERPUser(formData: FormData) {
   try {
+    const auth = await requireUserAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, error: auth.error };
+    }
     const id = formData.get("id") as string;
     const firstName = (formData.get("firstName") as string)?.trim();
     const lastName = (formData.get("lastName") as string)?.trim();
@@ -276,6 +335,10 @@ export async function updateERPUser(formData: FormData) {
 
 export async function toggleERPUserStatus(userId: string) {
   try {
+    const auth = await requireUserAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, error: auth.error };
+    }
     const user = await prisma.user.findUnique({
       where: { id: userId },
     });
@@ -315,6 +378,10 @@ export async function toggleERPUserStatus(userId: string) {
 
 export async function resetERPUserPassword(userId: string, newPassword: string) {
   try {
+    const auth = await requireUserAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, error: auth.error };
+    }
     if (!newPassword || newPassword.length < 6) {
       return { success: false, error: "Password must be at least 6 characters long." };
     }
@@ -355,6 +422,10 @@ export async function resetERPUserPassword(userId: string, newPassword: string) 
 
 export async function deleteERPUser(userId: string) {
   try {
+    const auth = await requireUserAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, error: auth.error };
+    }
     const user = await prisma.user.findUnique({
       where: { id: userId },
     });
@@ -636,6 +707,10 @@ export async function removeProjectAssignment(
   projectId: string
 ): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
+    const auth = await requireUserAdminAccess();
+    if (!auth.allowed) {
+      return { success: false, error: auth.error };
+    }
     if (!userId || !projectId) {
       return { success: false, error: "User ID and Project ID are required." };
     }

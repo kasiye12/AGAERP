@@ -109,15 +109,25 @@ export default async function WorkflowSettingsPage() {
       allowRevision: s.allowRevision,
       allowDelegation: s.allowDelegation,
     })),
-    versions: w.versions.map((v) => ({
-      id: v.id,
-      workflowId: v.workflowId,
-      versionNumber: v.versionNumber,
-      changeSummary: v.changeSummary,
-      createdByName: v.createdByName,
-      createdAt: v.createdAt.toISOString(),
-      snapshotJson: v.snapshotJson,
-    })),
+    versions: w.versions.map((v) => {
+      let parsedSnapshot: any = v.snapshotJson;
+      if (typeof v.snapshotJson === "string") {
+        try {
+          parsedSnapshot = JSON.parse(v.snapshotJson);
+        } catch {
+          parsedSnapshot = null;
+        }
+      }
+      return {
+        id: v.id,
+        workflowId: v.workflowId,
+        versionNumber: v.versionNumber,
+        changeSummary: v.changeSummary,
+        createdByName: v.createdByName,
+        createdAt: v.createdAt.toISOString(),
+        snapshotJson: parsedSnapshot,
+      };
+    }),
   }));
 
   const recentInstances = instancesRaw.map((i) => ({

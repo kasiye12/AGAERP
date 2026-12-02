@@ -16,8 +16,10 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
+        const normalizedUsername = credentials.username.trim().toLowerCase();
+
         const user = await prisma.user.findUnique({
-          where: { username: credentials.username },
+          where: { username: normalizedUsername },
           include: {
             role: {
               include: {
@@ -42,6 +44,14 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
+        // Track last login timestamp asynchronously
+        prisma.user
+          .update({
+            where: { id: user.id },
+            data: { lastLogin: new Date() },
+          })
+          .catch(() => {});
+
         const isAdmin =
           user.role.code === "ROLE_SYS_ADMIN" ||
           user.role.name.toLowerCase().includes("administrator");
@@ -59,6 +69,7 @@ export const authOptions: NextAuthOptions = {
               "AUDIT",
               "HSE",
               "DOCUMENTS",
+              "ICT",
               "SYSTEM",
             ]
           : Array.from(new Set(user.role.permissions.map((p) => p.module)));
@@ -121,6 +132,7 @@ export const authOptions: NextAuthOptions = {
                   "AUDIT",
                   "HSE",
                   "DOCUMENTS",
+                  "ICT",
                   "SYSTEM",
                 ]
               : Array.from(new Set(dbUser.role.permissions.map((p) => p.module)));

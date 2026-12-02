@@ -506,6 +506,7 @@ export function BatchApproveButton({
   type: string;
   count: number;
 }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   async function handleBatch() {
@@ -518,8 +519,13 @@ export function BatchApproveButton({
     }
 
     setLoading(true);
-    await batchApproveCategory(type);
+    const res = await batchApproveCategory(type);
     setLoading(false);
+    if (res.success) {
+      router.refresh();
+    } else {
+      alert(res.message || "Batch approval completed with restrictions or failed.");
+    }
   }
 
   if (count === 0) return null;
@@ -528,10 +534,10 @@ export function BatchApproveButton({
     <button
       onClick={handleBatch}
       disabled={loading}
-      className="flex items-center gap-2 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm font-semibold text-xs transition disabled:opacity-50"
+      className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl shadow-sm font-bold text-xs transition disabled:opacity-50 cursor-pointer"
     >
       <CheckCheck className="w-4 h-4" />
-      <span>{loading ? "Authorizing..." : `Batch Authorize All (${count})`}</span>
+      <span>{loading ? "Authorizing..." : `Batch Authorize (${count})`}</span>
     </button>
   );
 }

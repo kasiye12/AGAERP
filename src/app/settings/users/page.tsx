@@ -1,10 +1,33 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { canUserAccessRoute } from "@/lib/rbac";
 import { UserManagementClientView } from "./UserManagementClientView";
 
 export const dynamic = "force-dynamic";
 
+function safeParseJson(val: unknown) {
+  if (typeof val !== "string") return val;
+  try {
+    return JSON.parse(val);
+  } catch {
+    return val;
+  }
+}
+
 export default async function UsersSettingsPage() {
-  const [users, roles, auditLogs, allProjects, employees] = await Promise.all([
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const accessCheck = canUserAccessRoute(session.user as any, "/settings/users");
+  if (!accessCheck.allowed) {
+    redirect("/unauthorized?from=/settings/users&module=SYSTEM");
+  }
+
+  const [usersRaw, roles, auditLogsRaw, allProjects, employees] = await Promise.all([
     prisma.user.findMany({
       include: {
         role: {
@@ -50,7 +73,14 @@ export default async function UsersSettingsPage() {
       take: 40,
       orderBy: { timestamp: "desc" },
       include: {
-        user: true,
+        user: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
       },
     }),
     prisma.project.findMany({
@@ -103,6 +133,13 @@ export default async function UsersSettingsPage() {
       orderBy: { firstName: "asc" },
     }),
   ]);
+
+  // Sanitize sensitive password hashes before crossing RSC boundary
+  const users = usersRaw.map(({ passwordHash: _passwordHash, ...safeUser }) => safeUser);
+  const auditLogs = auditLogsRaw.map((log) => ({
+    ...log,
+    changes: safeParseJson(log.changes),
+  }));
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto">

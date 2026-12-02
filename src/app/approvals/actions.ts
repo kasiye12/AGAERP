@@ -41,6 +41,14 @@ function revalidateAllApprovalTargets() {
   }
 }
 
+async function requireAuthenticatedActor() {
+  const actor = await getWorkflowActor();
+  if (!actor || actor.id === "system-actor") {
+    throw new Error("Authentication required to perform workflow actions.");
+  }
+  return actor;
+}
+
 export async function approveItem(
   type: string,
   id: string,
@@ -48,7 +56,7 @@ export async function approveItem(
   stepId?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     const res = await executeWorkflowAction({
       entityType: type,
       entityId: id,
@@ -92,7 +100,7 @@ export async function skipOptionalStepItem(
   stepId?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     const res = await executeWorkflowAction({
       entityType: type,
       entityId: id,
@@ -117,7 +125,7 @@ export async function rejectItem(
   stepId?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     const res = await executeWorkflowAction({
       entityType: type,
       entityId: id,
@@ -160,7 +168,7 @@ export async function requestRevisionItem(
   stepId?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     const res = await executeWorkflowAction({
       entityType: type,
       entityId: id,
@@ -199,7 +207,7 @@ export async function cancelApprovalItem(
   stepId?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     const res = await executeWorkflowAction({
       entityType: type,
       entityId: id,
@@ -234,7 +242,7 @@ export async function resubmitApprovalItem(
   remarks?: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     const res = await executeWorkflowAction({
       entityType: type,
       entityId: id,
@@ -256,7 +264,7 @@ export async function delegateApprovalItem(
   reason: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     const res = await executeWorkflowAction({
       entityType: type,
       entityId: id,
@@ -290,7 +298,7 @@ export async function escalateApprovalItem(
   reason: string
 ): Promise<{ success: boolean; message?: string }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     const res = await executeWorkflowAction({
       entityType: type,
       entityId: id,
@@ -321,7 +329,7 @@ export async function batchApproveCategory(
   type: string
 ): Promise<{ success: boolean; message?: string; count?: number }> {
   try {
-    const actor = await getWorkflowActor();
+    const actor = await requireAuthenticatedActor();
     let ids: string[] = [];
 
     if (type === "PAYMENT") {
