@@ -11,9 +11,15 @@ export async function runSystemDiagnostic(): Promise<{
   const startTime = Date.now();
 
   try {
-    // Perform query to test DB latency
-    await prisma.$queryRaw`SELECT 1`;
+    // Perform SQL Server query to test DB engine latency & metadata
+    const rows = await prisma.$queryRaw<Array<{ ver: string; dbName: string }>>`
+      SELECT @@VERSION AS ver, DB_NAME() AS dbName
+    `;
     const latencyMs = Date.now() - startTime;
+    const dbName = rows?.[0]?.dbName || "SQL Server";
+    const firstLine = String(rows?.[0]?.ver || "").split("\n")[0].trim();
+    const yearMatch = firstLine.match(/Microsoft SQL Server\s+(\d{4})/);
+    const engineLabel = yearMatch ? `SQL Server ${yearMatch[1]}` : "Microsoft SQL Server";
 
     // Log diagnostic audit entry
     await prisma.auditLog.create({
@@ -21,6 +27,8 @@ export async function runSystemDiagnostic(): Promise<{
         action: "SYSTEM_DIAGNOSTIC",
         entity: "Database",
         changes: {
+          engine: engineLabel,
+          databaseName: dbName,
           latencyMs,
           status: "HEALTHY",
           checkedAt: new Date().toISOString(),
@@ -33,7 +41,7 @@ export async function runSystemDiagnostic(): Promise<{
     return {
       success: true,
       latencyMs,
-      message: `Database ping successful (${latencyMs}ms). Health: 100% OK.`,
+      message: `${engineLabel} ping successful (${latencyMs}ms • DB: ${dbName}). Health: 100% OK.`,
     };
   } catch (error: any) {
     return {

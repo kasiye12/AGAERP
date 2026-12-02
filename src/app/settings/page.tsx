@@ -3,7 +3,23 @@ import { SettingsClientView } from "./SettingsClientView";
 
 export const dynamic = "force-dynamic";
 
+function extractSqlServerEndpoint(dbUrl?: string): string {
+  if (!dbUrl) return "localhost:1433";
+  const match = dbUrl.match(/sqlserver:\/\/([^;:/]+)(?::(\d+))?/i);
+  if (match) {
+    return `${match[1]}:${match[2] || "1433"}`;
+  }
+  return "localhost:1433";
+}
+
 export default async function SettingsPage() {
+  const dbStart = Date.now();
+  const sqlMetaPromise = prisma.$queryRaw<
+    Array<{ ver: string; dbName: string; serverName: string; schemaName: string }>
+  >`SELECT @@VERSION AS ver, DB_NAME() AS dbName, @@SERVERNAME AS serverName, SCHEMA_NAME() AS schemaName`
+    .then((rows) => ({ ok: true as const, rows, latencyMs: Date.now() - dbStart }))
+    .catch(() => ({ ok: false as const, rows: [] as any[], latencyMs: Date.now() - dbStart }));
+
   const [
     auditLogs,
     projectCount,
@@ -17,6 +33,7 @@ export default async function SettingsPage() {
     userCount,
     roleCount,
     companySetting,
+    sqlMeta,
   ] = await Promise.all([
     prisma.auditLog.findMany({
       take: 50,
@@ -40,20 +57,44 @@ export default async function SettingsPage() {
     prisma.companySetting.findUnique({
       where: { id: "default" },
     }),
+    sqlMetaPromise,
   ]);
 
-  const serializedLogs = auditLogs.map((l) => ({
-    id: l.id,
-    action: l.action,
-    entity: l.entity,
-    entityId: l.entityId || null,
-    userId: l.userId || null,
-    userName:
-      l.user?.username ||
-      (l.userId ? `User #${l.userId.slice(0, 6)}` : "System Daemon"),
-    timestamp: l.timestamp.toISOString(),
-    changes: l.changes,
-  }));
+  const rawVer = String(sqlMeta.rows?.[0]?.ver || "").split("\n")[0].trim();
+  const yearMatch = rawVer.match(/Microsoft SQL Server\s+(\d{4})/);
+  const dbHealth = {
+    healthy: sqlMeta.ok,
+    latencyMs: sqlMeta.latencyMs,
+    engineLabel: yearMatch ? `SQL Server ${yearMatch[1]}` : "Microsoft SQL Server",
+    versionDetail: rawVer || "Microsoft SQL Server Engine",
+    databaseName: String(sqlMeta.rows?.[0]?.dbName || "tnt_erp"),
+    serverName: String(sqlMeta.rows?.[0]?.serverName || "localhost"),
+    schemaName: String(sqlMeta.rows?.[0]?.schemaName || "dbo"),
+    endpoint: extractSqlServerEndpoint(process.env.DATABASE_URL),
+  };
+
+  const serializedLogs = auditLogs.map((l) => {
+    let parsedChanges: any = l.changes;
+    if (typeof l.changes === "string") {
+      try {
+        parsedChanges = JSON.parse(l.changes);
+      } catch {
+        parsedChanges = l.changes;
+      }
+    }
+    return {
+      id: l.id,
+      action: l.action,
+      entity: l.entity,
+      entityId: l.entityId || null,
+      userId: l.userId || null,
+      userName:
+        l.user?.username ||
+        (l.userId ? `User #${l.userId.slice(0, 6)}` : "System Daemon"),
+      timestamp: l.timestamp.toISOString(),
+      changes: parsedChanges,
+    };
+  });
 
   const metrics = {
     projectCount,
@@ -66,6 +107,7 @@ export default async function SettingsPage() {
     totalAuditCount,
     userCount,
     roleCount,
+    dbHealth,
   };
 
   const serializedSettings = {

@@ -338,7 +338,7 @@ export const FREQUENT_QUESTIONS: FaqItem[] = [
     domain: "Security & Audit",
     question: "Can audit log records be modified or deleted by system administrators?",
     answer:
-      "No. AGA ERP enforces an append-only audit architecture in PostgreSQL. AuditLog entries can only be created by system transactions and cannot be updated or purged, satisfying Commercial Code Art. 72 and INSA security compliance.",
+      "No. AGA ERP enforces an append-only audit architecture in SQL Server. AuditLog entries can only be created by system transactions and cannot be updated or purged, satisfying Commercial Code Art. 72 and INSA security compliance.",
     reference: "Commercial Code Art. 72 & INSA Security Directives",
   },
 ];

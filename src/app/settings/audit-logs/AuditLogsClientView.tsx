@@ -199,7 +199,7 @@ export function AuditLogsClientView({
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Immutable records retained in PostgreSQL
+            Immutable records retained in SQL Server
           </p>
         </div>
 
@@ -555,7 +555,7 @@ export function AuditLogsClientView({
                   Under the revised Commercial Code of Ethiopia Art. 72, commercial enterprises must maintain complete, unaltered accounting records, transaction vouchers, and computational logs for a minimum duration of <strong>10 years</strong> from the transaction date.
                 </p>
                 <div className="text-[11px] font-mono text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 p-2.5 rounded border border-blue-200 dark:border-blue-900">
-                  PostgreSQL Write-Only Table: prisma.auditLog.create()
+                  SQL Server Write-Only Table: prisma.auditLog.create()
                 </div>
               </div>
 

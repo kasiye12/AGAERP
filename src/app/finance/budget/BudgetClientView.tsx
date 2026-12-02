@@ -865,7 +865,7 @@ export function BudgetClientView({ budgets, projects }: BudgetClientViewProps) {
                   Virement amounts below 500,000 ETB may be approved by the Chief Financial Officer (CFO).
                 </p>
                 <p className="text-gray-500">
-                  Reallocations exceeding 1,000,000 ETB or affecting capital plant budgets require Board of Directors resolution and recorded PostgreSQL audit logs.
+                  Reallocations exceeding 1,000,000 ETB or affecting capital plant budgets require Board of Directors resolution and recorded SQL Server audit logs.
                 </p>
               </div>
 

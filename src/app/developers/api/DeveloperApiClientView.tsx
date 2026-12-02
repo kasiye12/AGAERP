@@ -713,7 +713,7 @@ export function DeveloperApiClientView({
                   3. Audit Non-Repudiation (Commercial Code Art. 72)
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
-                  Every API key creation, revocation, scope modification, and test dispatch is logged to the immutable PostgreSQL <code className="text-indigo-600 font-mono">AuditLog</code> stream with millisecond timestamps and IP attribution.
+                  Every API key creation, revocation, scope modification, and test dispatch is logged to the immutable SQL Server <code className="text-indigo-600 font-mono">AuditLog</code> stream with millisecond timestamps and IP attribution.
                 </p>
               </div>
 

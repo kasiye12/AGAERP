@@ -82,6 +82,16 @@ export interface SettingsMetrics {
   totalAuditCount: number;
   userCount: number;
   roleCount: number;
+  dbHealth?: {
+    healthy: boolean;
+    latencyMs: number;
+    engineLabel: string;
+    versionDetail: string;
+    databaseName: string;
+    serverName: string;
+    schemaName: string;
+    endpoint: string;
+  };
 }
 
 export interface CompanySettingsData {
@@ -557,7 +567,7 @@ export function SettingsClientView({
             </span>
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-3xl">
-            Centralized corporate profile, Ethiopian fiscal policies (VAT 15%, WHT 3%, POEPA 18%), RBAC security matrices, PostgreSQL engine telemetry, and immutable audit trails.
+            Centralized corporate profile, Ethiopian fiscal policies (VAT 15%, WHT 3%, POEPA 18%), RBAC security matrices, SQL Server engine telemetry, and immutable audit trails.
           </p>
         </div>
 
@@ -598,15 +608,35 @@ export function SettingsClientView({
               Database Engine Status
             </p>
             <h3 className="text-xl font-bold text-gray-900 dark:text-white mt-1 flex items-center gap-2">
-              PostgreSQL 16
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              {metrics.dbHealth?.engineLabel || "SQL Server"}
+              <span
+                className={`w-2.5 h-2.5 rounded-full animate-pulse ${
+                  metrics.dbHealth?.healthy !== false ? "bg-emerald-500" : "bg-rose-500"
+                }`}
+              />
             </h3>
-            <div className="flex items-center gap-1 mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+            <div
+              className={`flex items-center gap-1 mt-1 text-xs font-semibold ${
+                metrics.dbHealth?.healthy !== false
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+              }`}
+            >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Healthy & Low Latency</span>
+              <span>
+                {metrics.dbHealth?.healthy !== false
+                  ? `Healthy • ${metrics.dbHealth?.latencyMs ?? 0}ms (${metrics.dbHealth?.databaseName || "SQL Server"})`
+                  : "Connection Degraded"}
+              </span>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+          <div
+            className={`p-2.5 rounded-xl ${
+              metrics.dbHealth?.healthy !== false
+                ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400"
+                : "bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400"
+            }`}
+          >
             <Database className="w-5 h-5" />
           </div>
         </div>
@@ -1291,12 +1321,22 @@ export function SettingsClientView({
 
                 <div className="space-y-3 text-xs mb-5">
                   <div className="flex justify-between py-1.5 border-b border-gray-100 dark:border-slate-800">
+                    <span className="text-gray-500 dark:text-gray-400">Database Engine</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {metrics.dbHealth?.engineLabel || "Microsoft SQL Server"} ({metrics.dbHealth?.latencyMs ?? 0}ms)
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-gray-100 dark:border-slate-800">
                     <span className="text-gray-500 dark:text-gray-400">Connection Endpoint</span>
-                    <span className="font-mono text-gray-900 dark:text-white">localhost:5432</span>
+                    <span className="font-mono text-gray-900 dark:text-white">
+                      {metrics.dbHealth?.endpoint || "localhost:1433"}
+                    </span>
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-gray-100 dark:border-slate-800">
                     <span className="text-gray-500 dark:text-gray-400">Database Schema</span>
-                    <span className="font-mono text-gray-900 dark:text-white">public (aga_erp)</span>
+                    <span className="font-mono text-gray-900 dark:text-white">
+                      {metrics.dbHealth?.schemaName || "dbo"} ({metrics.dbHealth?.databaseName || "tnt_erp"})
+                    </span>
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-gray-100 dark:border-slate-800">
                     <span className="text-gray-500 dark:text-gray-400">App Router Runtime</span>
