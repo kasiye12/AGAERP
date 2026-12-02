@@ -26,6 +26,8 @@ import {
   EditMaterialModal,
   ViewMaterialModal,
   DeleteMaterialButton,
+  ManageCategoriesModal,
+  MaterialCategoryOption,
   MaterialData,
   StoreOption,
 } from "./MaterialModals";
@@ -33,16 +35,32 @@ import {
 interface Props {
   materials: MaterialData[];
   stores: StoreOption[];
+  materialCategories?: MaterialCategoryOption[];
   embedded?: boolean;
 }
 
-export function MaterialsCatalogClient({ materials, stores, embedded = false }: Props) {
+export function MaterialsCatalogClient({
+  materials,
+  stores,
+  materialCategories = [],
+  embedded = false,
+}: Props) {
   const [activeTab, setActiveTab] = useState<"catalog" | "standards">("catalog");
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [stockStatusFilter, setStockStatusFilter] = useState("ALL");
   const [uomFilter, setUomFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [categoryList, setCategoryList] = useState<MaterialCategoryOption[]>(materialCategories);
+
+  const handleCategoryCreated = (newCat: MaterialCategoryOption) => {
+    setCategoryList((prev) => {
+      if (prev.some((c) => c.name.toLowerCase() === newCat.name.toLowerCase())) {
+        return prev;
+      }
+      return [...prev, newCat].sort((a, b) => a.name.localeCompare(b.name));
+    });
+  };
 
   // Executive KPI Calculations
   const totalSKUs = materials.length;
@@ -83,7 +101,9 @@ export function MaterialsCatalogClient({ materials, stores, embedded = false }: 
     }).length;
   }, [materials]);
 
-  const categories = Array.from(new Set(materials.map((m) => m.category))).sort();
+  const categories = Array.from(
+    new Set([...categoryList.map((c) => c.name), ...materials.map((m) => m.category)])
+  ).sort((a, b) => a.localeCompare(b));
   const uoms = Array.from(new Set(materials.map((m) => m.uom))).sort();
 
   // Filtered Materials with all filter dimensions + multi-token text search
@@ -318,7 +338,15 @@ export function MaterialsCatalogClient({ materials, stores, embedded = false }: 
             <ArrowRightLeft className="w-3.5 h-3.5 mr-1.5" />
             Site Requisitions
           </Link>
-          <AddMaterialModal stores={stores} />
+          <ManageCategoriesModal
+            categories={categoryList}
+            onChanged={(next) => setCategoryList(next)}
+          />
+          <AddMaterialModal
+            stores={stores}
+            categories={categoryList}
+            onCategoryCreated={handleCategoryCreated}
+          />
         </div>
       </div>
 
@@ -488,7 +516,11 @@ export function MaterialsCatalogClient({ materials, stores, embedded = false }: 
 
                         <div className="flex items-center gap-1">
                           <ViewMaterialModal material={item} />
-                          <EditMaterialModal material={item} />
+                          <EditMaterialModal
+                            material={item}
+                            categories={categoryList}
+                            onCategoryCreated={handleCategoryCreated}
+                          />
                           <DeleteMaterialButton
                             id={item.id}
                             name={item.name}
@@ -585,7 +617,11 @@ export function MaterialsCatalogClient({ materials, stores, embedded = false }: 
                         <td className="py-3 px-4 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <ViewMaterialModal material={item} />
-                            <EditMaterialModal material={item} />
+                            <EditMaterialModal
+                              material={item}
+                              categories={categoryList}
+                              onCategoryCreated={handleCategoryCreated}
+                            />
                             <DeleteMaterialButton
                               id={item.id}
                               name={item.name}

@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   createMaterialItem,
   updateMaterialItem,
   deleteMaterialItem,
+  createMaterialCategory,
+  updateMaterialCategory,
+  deleteMaterialCategory,
 } from "./actions";
 import {
   Plus,
@@ -21,9 +24,13 @@ import {
   CheckCircle2,
   MapPin,
   ShieldCheck,
+  Tag,
+  FolderPlus,
+  X,
+  Check,
 } from "lucide-react";
 
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   "Construction",
   "Consumable",
   "Tools",
@@ -32,6 +39,168 @@ const CATEGORIES = [
   "Safety/PPE",
   "Finishing",
 ];
+
+export interface MaterialCategoryOption {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  itemCount?: number;
+}
+
+/**
+ * Shared Category select + inline creator reused across Add and Edit Material modals.
+ */
+function CategorySelectorField({
+  categories = [],
+  defaultValue,
+  onCategoryCreated,
+}: {
+  categories?: MaterialCategoryOption[];
+  defaultValue?: string;
+  onCategoryCreated?: (category: MaterialCategoryOption) => void;
+}) {
+  const mergedNames = Array.from(
+    new Set([
+      ...DEFAULT_CATEGORIES,
+      ...categories.map((c) => c.name),
+      ...(defaultValue ? [defaultValue] : []),
+    ])
+  ).sort((a, b) => a.localeCompare(b));
+
+  const [options, setOptions] = useState<string[]>(mergedNames);
+  const [selected, setSelected] = useState<string>(defaultValue || mergedNames[0] || "Construction");
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newCode, setNewCode] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [catError, setCatError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const next = Array.from(
+      new Set([
+        ...DEFAULT_CATEGORIES,
+        ...categories.map((c) => c.name),
+        ...(defaultValue ? [defaultValue] : []),
+        ...(selected ? [selected] : []),
+      ])
+    ).sort((a, b) => a.localeCompare(b));
+    setOptions(next);
+  }, [categories, defaultValue, selected]);
+
+  async function handleQuickCreateCategory() {
+    if (!newName.trim()) {
+      setCatError("Enter a category name.");
+      return;
+    }
+    setSaving(true);
+    setCatError(null);
+    const res = await createMaterialCategory({
+      name: newName.trim(),
+      code: newCode.trim() || undefined,
+    });
+    setSaving(false);
+
+    if (res.success && res.category) {
+      const created = res.category;
+      setOptions((prev) =>
+        Array.from(new Set([...prev, created.name])).sort((a, b) => a.localeCompare(b))
+      );
+      setSelected(created.name);
+      setNewName("");
+      setNewCode("");
+      setCreating(false);
+      if (onCategoryCreated) onCategoryCreated(created);
+    } else {
+      setCatError(res.message || "Failed to create category.");
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1">
+        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+          Commodity Category *
+        </label>
+        <button
+          type="button"
+          onClick={() => {
+            setCreating((prev) => !prev);
+            setCatError(null);
+          }}
+          className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+        >
+          <FolderPlus className="w-3 h-3" />
+          <span>{creating ? "Close" : "+ New Category"}</span>
+        </button>
+      </div>
+
+      <select
+        name="category"
+        value={selected}
+        onChange={(e) => setSelected(e.target.value)}
+        required
+        className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
+      >
+        {options.map((cat) => (
+          <option key={cat} value={cat}>
+            {cat}
+          </option>
+        ))}
+      </select>
+
+      {creating && (
+        <div className="mt-2 p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2">
+          <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+            <Tag className="w-3 h-3" />
+            Create &amp; Auto-Select Category
+          </div>
+          {catError && (
+            <div className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+              {catError}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Category Name (e.g. Bitumen)"
+              className="sm:col-span-3 px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+            />
+            <input
+              type="text"
+              value={newCode}
+              onChange={(e) => setNewCode(e.target.value)}
+              placeholder="Code (optional)"
+              className="sm:col-span-2 px-2.5 py-1.5 text-xs font-mono uppercase bg-white dark:bg-slate-900 border border-emerald-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white"
+            />
+          </div>
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCreating(false);
+                setCatError(null);
+              }}
+              className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleQuickCreateCategory}
+              className="px-3 py-1 text-[11px] font-bold rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 cursor-pointer"
+            >
+              {saving ? "Saving..." : "Save & Select"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const UOM_OPTIONS = [
   "Piece",
@@ -74,10 +243,14 @@ export interface StoreOption {
 
 export function AddMaterialModal({
   stores,
+  categories = [],
   onCreated,
+  onCategoryCreated,
 }: {
   stores: StoreOption[];
+  categories?: MaterialCategoryOption[];
   onCreated?: () => void;
+  onCategoryCreated?: (category: MaterialCategoryOption) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -103,11 +276,12 @@ export function AddMaterialModal({
   return (
     <>
       <button
+        type="button"
         onClick={() => setIsOpen(true)}
-        className="inline-flex items-center justify-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-all focus:ring-2 focus:ring-blue-500 focus:outline-none"
+        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all focus:ring-2 focus:ring-blue-500 focus:outline-none cursor-pointer"
       >
-        <Plus className="w-4 h-4 mr-2" />
-        Add Material SKU
+        <Plus className="w-3.5 h-3.5" />
+        <span>Add Material SKU</span>
       </button>
 
       {isOpen && (
@@ -154,22 +328,10 @@ export function AddMaterialModal({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Commodity Category *
-                  </label>
-                  <select
-                    name="category"
-                    required
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <CategorySelectorField
+                  categories={categories}
+                  onCategoryCreated={onCategoryCreated}
+                />
 
                 <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -489,12 +651,16 @@ export function ViewMaterialModal({
 
 export function EditMaterialModal({
   material,
+  categories = [],
   variant = "icon",
   onUpdated,
+  onCategoryCreated,
 }: {
   material: MaterialData;
+  categories?: MaterialCategoryOption[];
   variant?: "icon" | "button";
   onUpdated?: () => void;
+  onCategoryCreated?: (category: MaterialCategoryOption) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -582,23 +748,11 @@ export function EditMaterialModal({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Category *
-                  </label>
-                  <select
-                    name="category"
-                    defaultValue={material.category}
-                    required
-                    className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <CategorySelectorField
+                  categories={categories}
+                  defaultValue={material.category}
+                  onCategoryCreated={onCategoryCreated}
+                />
 
                 <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -721,5 +875,316 @@ export function DeleteMaterialButton({
     >
       <Trash2 className="w-4 h-4" />
     </button>
+  );
+}
+
+/**
+ * Full Item Category Master modal: Create, Rename (with automatic SKU update), and Delete unused categories.
+ */
+export function ManageCategoriesModal({
+  categories: initialCategories,
+  onChanged,
+}: {
+  categories: MaterialCategoryOption[];
+  onChanged?: (nextCategories: MaterialCategoryOption[]) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [categories, setCategories] = useState<MaterialCategoryOption[]>(initialCategories);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCode, setEditCode] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+
+  useEffect(() => {
+    setCategories(initialCategories);
+  }, [initialCategories]);
+
+  function notify(next: MaterialCategoryOption[]) {
+    setCategories(next);
+    if (onChanged) onChanged(next);
+  }
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError("Category name is required.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const res = await createMaterialCategory({
+      name: name.trim(),
+      code: code.trim() || undefined,
+      description: description.trim() || undefined,
+    });
+    setSaving(false);
+
+    if (res.success && res.category) {
+      const next = [...categories, res.category].sort((a, b) => a.name.localeCompare(b.name));
+      notify(next);
+      setName("");
+      setCode("");
+      setDescription("");
+    } else {
+      setError(res.message || "Failed to create category.");
+    }
+  }
+
+  async function handleSaveEdit(id: string) {
+    setSaving(true);
+    setError(null);
+    const res = await updateMaterialCategory({
+      id,
+      code: editCode.trim(),
+      name: editName.trim(),
+      description: editDescription.trim() || undefined,
+    });
+    setSaving(false);
+
+    if (res.success && res.category) {
+      const updatedCat = res.category;
+      const next = categories
+        .map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                code: updatedCat.code,
+                name: updatedCat.name,
+                description: updatedCat.description,
+              }
+            : c
+        )
+        .sort((a, b) => a.name.localeCompare(b.name));
+      notify(next);
+      setEditingId(null);
+    } else {
+      setError(res.message || "Failed to update category.");
+    }
+  }
+
+  async function handleDelete(cat: MaterialCategoryOption) {
+    if (!confirm(`Delete item category "${cat.name}" (${cat.code})?`)) return;
+    setSaving(true);
+    setError(null);
+    const res = await deleteMaterialCategory(cat.id);
+    setSaving(false);
+
+    if (res.success) {
+      notify(categories.filter((c) => c.id !== cat.id));
+    } else {
+      setError(res.message || "Failed to delete category.");
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-xs transition-colors cursor-pointer"
+      >
+        <Tag className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+        <span>Item Categories ({categories.length})</span>
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col text-left">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/50">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  Material &amp; Item Category Master
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Create, rename, or remove commodity categories used when registering inventory SKUs.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 overflow-y-auto">
+              {error && (
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 rounded-xl text-xs flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {/* Create New Category Form */}
+              <form
+                onSubmit={handleCreate}
+                className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-3"
+              >
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <FolderPlus className="w-3.5 h-3.5 text-emerald-600" />
+                  Create New Item Category
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Category Name * (e.g. Asphalt & Bitumen)"
+                    required
+                    className="sm:col-span-4 px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="Code (auto if blank)"
+                    className="sm:col-span-3 px-3 py-2 text-xs font-mono uppercase rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Description / Ethiopian Spec (optional)"
+                    className="sm:col-span-3 px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="sm:col-span-2 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    {saving ? "Adding..." : "+ Add"}
+                  </button>
+                </div>
+              </form>
+
+              {/* Category Master Table */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase text-[11px]">
+                    <tr>
+                      <th className="py-2.5 px-3">Code</th>
+                      <th className="py-2.5 px-3">Category Name</th>
+                      <th className="py-2.5 px-3">Description</th>
+                      <th className="py-2.5 px-3 text-center">SKUs</th>
+                      <th className="py-2.5 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {categories.map((cat) => (
+                      <tr key={cat.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                        {editingId === cat.id ? (
+                          <>
+                            <td className="py-2 px-3">
+                              <input
+                                type="text"
+                                value={editCode}
+                                onChange={(e) => setEditCode(e.target.value)}
+                                className="w-full px-2 py-1 text-xs font-mono uppercase rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                              />
+                            </td>
+                            <td className="py-2 px-3">
+                              <input
+                                type="text"
+                                value={editName}
+                                onChange={(e) => setEditName(e.target.value)}
+                                className="w-full px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                              />
+                            </td>
+                            <td className="py-2 px-3">
+                              <input
+                                type="text"
+                                value={editDescription}
+                                onChange={(e) => setEditDescription(e.target.value)}
+                                className="w-full px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                              />
+                            </td>
+                            <td className="py-2 px-3 text-center font-mono">
+                              {cat.itemCount || 0}
+                            </td>
+                            <td className="py-2 px-3 text-right whitespace-nowrap space-x-1">
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleSaveEdit(cat.id)}
+                                className="p-1.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                                title="Save Category"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingId(null)}
+                                className="p-1.5 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
+                                title="Cancel"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="py-2.5 px-3 font-mono font-bold text-slate-700 dark:text-slate-300">
+                              {cat.code}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
+                              {cat.name}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+                              {cat.description || "—"}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                {cat.itemCount || 0}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingId(cat.id);
+                                  setEditCode(cat.code);
+                                  setEditName(cat.name);
+                                  setEditDescription(cat.description || "");
+                                  setError(null);
+                                }}
+                                className="p-1.5 rounded-md text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
+                                title="Edit Category"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={saving || (cat.itemCount || 0) > 0}
+                                onClick={() => handleDelete(cat)}
+                                className="p-1.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                                title={
+                                  (cat.itemCount || 0) > 0
+                                    ? "Reassign SKUs before deleting"
+                                    : "Delete Category"
+                                }
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

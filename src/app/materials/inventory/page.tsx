@@ -16,6 +16,7 @@ import {
   SerializedInventoryTransaction,
 } from "../requests/MaterialRequestsClientView";
 import { getDeliveryStats } from "../deliveries/actions";
+import { listMaterialCategoriesWithCounts } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,7 @@ export default async function InventoryDashboardPage({
     distinctDeliveryCategories,
     distinctDeliveryProjects,
     rawDisposals,
+    materialCategories,
   ] = await Promise.all([
     prisma.materialItem.findMany({
       orderBy: { code: "asc" },
@@ -197,6 +199,7 @@ export default async function InventoryDashboardPage({
       },
       orderBy: { disposalDate: "desc" },
     }),
+    listMaterialCategoriesWithCounts(),
   ]);
 
   const materials: MaterialItemData[] = rawMaterials.map((m) => ({
@@ -412,6 +415,7 @@ export default async function InventoryDashboardPage({
         deliveryCategories={distinctDeliveryCategories.map((c) => c.category)}
         deliveryProjects={distinctDeliveryProjects.map((p) => p.projectName)}
         disposalRecords={serializedDisposals}
+        materialCategories={materialCategories}
       />
     </div>
   );

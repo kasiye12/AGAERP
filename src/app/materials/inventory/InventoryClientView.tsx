@@ -59,6 +59,11 @@ import { formatDeterministicDate } from "@/lib/dateUtils";
 import { StoreVoucherModal, StoreVoucherData } from "@/components/common/StoreVoucherModal";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { MaterialsCatalogClient } from "../MaterialsCatalogClient";
+import {
+  AddMaterialModal,
+  ManageCategoriesModal,
+  MaterialCategoryOption,
+} from "../MaterialModals";
 import MaterialRequestsClientView, {
   SerializedMaterialRequest,
   SerializedInventoryTransaction,
@@ -149,6 +154,7 @@ interface InventoryClientViewProps {
   deliveryCategories?: string[];
   deliveryProjects?: string[];
   disposalRecords?: any[];
+  materialCategories?: MaterialCategoryOption[];
 }
 
 export function InventoryClientView({
@@ -168,8 +174,19 @@ export function InventoryClientView({
   deliveryCategories = [],
   deliveryProjects = [],
   disposalRecords = [],
+  materialCategories = [],
 }: InventoryClientViewProps) {
   const [activeTab, setActiveTab] = useState<InventoryTabKey>(initialTab);
+  const [categoryList, setCategoryList] = useState<MaterialCategoryOption[]>(materialCategories);
+
+  const handleCategoryCreated = (newCat: MaterialCategoryOption) => {
+    setCategoryList((prev) => {
+      if (prev.some((c) => c.name.toLowerCase() === newCat.name.toLowerCase())) {
+        return prev;
+      }
+      return [...prev, newCat].sort((a, b) => a.name.localeCompare(b.name));
+    });
+  };
 
   const selectTab = (tab: InventoryTabKey) => {
     setActiveTab(tab);
@@ -205,14 +222,14 @@ export function InventoryClientView({
     setExpandedMaterial((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // Categories extracted from dataset
+  // Categories extracted from dataset + managed MaterialCategory master
   const categories = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(categoryList.map((c) => c.name));
     materials.forEach((m) => {
       if (m.category) set.add(m.category);
     });
-    return ["ALL", ...Array.from(set)];
-  }, [materials]);
+    return ["ALL", ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  }, [materials, categoryList]);
 
   // Unit of Measures extracted from dataset
   const uoms = useMemo(() => {
@@ -927,6 +944,16 @@ export function InventoryClientView({
             <span>Store Operations &amp; Voucher Posting (MoF Model 19–23)</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <ManageCategoriesModal
+              categories={categoryList}
+              onChanged={(next) => setCategoryList(next)}
+            />
+            <AddMaterialModal
+              stores={stores}
+              categories={categoryList}
+              onCategoryCreated={handleCategoryCreated}
+            />
+            <span className="text-slate-300 dark:text-slate-700 hidden md:inline mx-1">|</span>
             <span className="text-slate-400 hidden sm:inline mr-1">Quick Print:</span>
             {[
               { href: "/materials/inventory/reports/model-19-siv", label: "M-19 SIV" },
@@ -2547,6 +2574,7 @@ export function InventoryClientView({
           embedded
           materials={materials}
           stores={stores}
+          materialCategories={categoryList}
         />
       )}
 
