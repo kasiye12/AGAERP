@@ -17827,6 +17827,227 @@ export function buildOF017LeaveExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/HR/015 (MODEL TS-01) — SITE TIMEKEEPING & STATUTORY OVERTIME DOSSIER
+// ============================================================================
+
+export interface OF015TimesheetItem {
+  timesheetNo: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  position: string;
+  workLocation: string;
+  periodName: string;
+  scheduledDays: number;
+  daysPresent: number;
+  daysOnLeave: number;
+  daysAbsent: number;
+  regularHours: number;
+  dayOtHours: number;
+  nightOtHours: number;
+  restDayOtHours: number;
+  holidayOtHours: number;
+  totalOtHours: number;
+  hourlyRate: number;
+  dayOtPay: number;
+  nightOtPay: number;
+  restDayOtPay: number;
+  holidayOtPay: number;
+  grossOtPay: number;
+  status: string;
+  syncedToPayroll: boolean;
+}
+
+export interface OF015TimesheetReportData {
+  generatedAt: string;
+  generatedBy: string;
+  periodLabel: string;
+  totalSheets: number;
+  totalPresentDays: number;
+  totalRegularHours: number;
+  totalOtHours: number;
+  totalGrossOtPay: number;
+  items: OF015TimesheetItem[];
+}
+
+export function buildOF015TimesheetExcelXml(
+  data: OF015TimesheetReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  const totalDayOtHours = data.items.reduce((s, r) => s + r.dayOtHours, 0);
+  const totalNightOtHours = data.items.reduce((s, r) => s + r.nightOtHours, 0);
+  const totalRestOtHours = data.items.reduce((s, r) => s + r.restDayOtHours, 0);
+  const totalHolidayOtHours = data.items.reduce((s, r) => s + r.holidayOtHours, 0);
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-015 Site Timesheet</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .amount-fmt { mso-number-format: "\\#\\,\\#\\#0\\.00"; font-family: 'Consolas', monospace; }
+        .hours-fmt { mso-number-format: "0\\.0"; font-family: 'Consolas', monospace; }
+        .banner-title { font-size: 16pt; font-weight: bold; color: #0F172A; }
+        .banner-sub { font-size: 11pt; color: #78350F; font-weight: bold; }
+        .header-row th { background-color: #78350F; color: #FFFFFF; font-weight: bold; text-align: center; }
+        .total-row td { background-color: #FEF3C7; font-weight: bold; border-top: 2px solid #000000; border-bottom: 2px solid #000000; }
+      </style>
+    </head>
+    <body>
+      <table>
+        <tr>
+          <td colspan="14" class="text-center" style="border: none; padding-bottom: 4px;">
+            <div class="banner-title">${escapeXml(companyAm)} &bull; ${escapeXml(companyEn)}</div>
+            <div class="banner-sub">የሳይት ሠራተኞች የሰዓት እና የትርፍ ሰዓት መቆጣጠሪያ መዝገብ | SITE TIMEKEEPING &amp; STATUTORY OVERTIME DOSSIER</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="5" style="border: 0.5pt solid #94a3b8; background: #FFFBEB; font-weight: bold;">Form No: OF/AGA/HR/015 (Model TS-01)</td>
+          <td colspan="5" style="border: 0.5pt solid #94a3b8; background: #FFFBEB;">Law: Proclamation No. 1156/2019 Art. 61–68 (1.25x / 1.50x / 2.00x / 2.50x)</td>
+          <td colspan="4" style="border: 0.5pt solid #94a3b8; background: #FFFBEB; text-align: right;">Period: ${escapeXml(data.periodLabel)} &bull; Date: ${today}</td>
+        </tr>
+        <tr><td colspan="14" style="border: none; height: 8px;"></td></tr>
+        <tr>
+          <td colspan="3" style="background: #FEF3C7; font-weight: bold; text-align: center;">Sheets Audited: ${data.totalSheets}</td>
+          <td colspan="3" style="background: #ECFDF5; font-weight: bold; text-align: center;">Present Days: ${data.totalPresentDays}</td>
+          <td colspan="4" style="background: #EFF6FF; font-weight: bold; text-align: center;">Regular Hours: ${data.totalRegularHours.toFixed(1)} hrs &bull; OT Hours: ${data.totalOtHours.toFixed(1)} hrs</td>
+          <td colspan="4" style="background: #FEF2F2; font-weight: bold; text-align: center;">Gross Overtime Pay: ETB ${data.totalGrossOtPay.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
+        </tr>
+        <tr><td colspan="14" style="border: none; height: 10px;"></td></tr>
+        <tr class="header-row">
+          <th>TS Voucher No</th>
+          <th>Emp ID</th>
+          <th>Employee Name</th>
+          <th>Department &amp; Site</th>
+          <th>Period</th>
+          <th>Present / Sched</th>
+          <th>Reg Hrs</th>
+          <th>Day OT (1.25x)</th>
+          <th>Night OT (1.50x)</th>
+          <th>Rest OT (2.00x)</th>
+          <th>Holiday OT (2.50x)</th>
+          <th>Total OT Hrs</th>
+          <th>Hourly Rate (ETB)</th>
+          <th>Gross OT Pay (ETB)</th>
+        </tr>
+  `;
+
+  data.items.forEach((item, idx) => {
+    const bg = idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
+    xml += `
+      <tr style="background: ${bg};">
+        <td class="text-center" style="font-weight: bold;">${escapeXml(item.timesheetNo)}</td>
+        <td class="text-center">${escapeXml(item.employeeCode)}</td>
+        <td class="text-left" style="font-weight: 600;">${escapeXml(item.employeeName)}</td>
+        <td class="text-left">${escapeXml(item.department)} (${escapeXml(item.workLocation)})</td>
+        <td class="text-center">${escapeXml(item.periodName)}</td>
+        <td class="text-center">${item.daysPresent} / ${item.scheduledDays}</td>
+        <td class="text-right hours-fmt">${item.regularHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${item.dayOtHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${item.nightOtHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${item.restDayOtHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${item.holidayOtHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt" style="font-weight: bold;">${item.totalOtHours.toFixed(1)}</td>
+        <td class="text-right amount-fmt">${item.hourlyRate.toFixed(2)}</td>
+        <td class="text-right amount-fmt" style="font-weight: bold; color: #047857;">${item.grossOtPay.toFixed(2)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="total-row">
+        <td colspan="5" class="text-right">STATUTORY TIMEKEEPING &amp; OVERTIME TOTALS (${data.items.length} RECORDS)</td>
+        <td class="text-center">${data.totalPresentDays} days</td>
+        <td class="text-right hours-fmt">${data.totalRegularHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${totalDayOtHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${totalNightOtHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${totalRestOtHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${totalHolidayOtHours.toFixed(1)}</td>
+        <td class="text-right hours-fmt">${data.totalOtHours.toFixed(1)}</td>
+        <td class="text-center">&mdash;</td>
+        <td class="text-right amount-fmt">${data.totalGrossOtPay.toFixed(2)}</td>
+      </tr>
+    </table>
+    <br/>
+    <table>
+      <tr>
+        <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED BY (TIMEKEEPER):</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">${escapeXml(data.generatedBy)}</div>
+          <div style="font-size: 8pt; color: #64748b;">ያዘጋጀው የሰዓት ተቆጣጣሪ</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ${today}</div>
+        </td>
+        <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. VERIFIED BY (PROJECT MANAGER):</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Site / Project Manager</div>
+          <div style="font-size: 8pt; color: #64748b;">ያረጋገጠው የፕሮጀክት ሥራ አስኪያጅ</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+        </td>
+        <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. CHECKED BY (HR DIRECTOR):</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">HR &amp; Admin Manager</div>
+          <div style="font-size: 8pt; color: #64748b;">ያጣራው የሰው ኃይል አስተዳደር</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+        </td>
+        <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. AUDITED BY (FINANCE):</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Finance &amp; Payroll Audit</div>
+          <div style="font-size: 8pt; color: #64748b;">ያጸደቀው ፋይናንስ ኦዲት</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+        </td>
+        <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. AUTHORIZED BY (GM / CEO):</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Managing Director / CEO</div>
+          <div style="font-size: 8pt; color: #64748b;">ያጸደቀው ዋና ሥራ አስኪያጅ</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="14" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+          Form Ref: OF/AGA/HR/015 &bull; Standard Model: MODEL TS-01 &bull; Proclamation No. 1156/2019 Art. 61–68 Overtime Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */

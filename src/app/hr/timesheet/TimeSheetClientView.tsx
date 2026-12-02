@@ -199,7 +199,14 @@ export default function TimeSheetClientView({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/hr/timesheet/reports/of-015"
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-300 border border-slate-700 flex items-center gap-1.5 shadow-xs transition"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Official Dossier (OF-015)</span>
+          </Link>
           <Link
             href="/hr/manpower"
             className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white flex items-center gap-1.5 shadow-xs transition"
