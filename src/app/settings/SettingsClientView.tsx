@@ -44,6 +44,7 @@ import {
   CheckCheck,
 } from "lucide-react";
 import DiagnosticButton from "./DiagnosticButton";
+import { DatabaseExportPanel } from "./DatabaseExportPanel";
 import { CompanyLetterhead } from "@/components/common/CompanyLetterhead";
 import { CompanyLogo, dispatchCompanyLogoUpdate } from "@/components/common/CompanyLogo";
 import { PhotoCropperModal } from "@/components/common/PhotoCropperModal";
@@ -571,7 +572,24 @@ export function SettingsClientView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("telemetry");
+              setTimeout(() => {
+                document
+                  .getElementById("database-export-studio")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }, 80);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-900/60 rounded-lg shadow-sm hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition cursor-pointer"
+            title="Full SQL Server Database Export & Backup Studio"
+          >
+            <Database className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Full DB Export</span>
+          </button>
+
           <button
             onClick={() => window.print()}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm hover:bg-gray-50 dark:hover:bg-slate-800 transition"
@@ -1352,6 +1370,8 @@ export function SettingsClientView({
               <DiagnosticButton />
             </div>
           </div>
+
+          <DatabaseExportPanel />
         </div>
       )}
 
