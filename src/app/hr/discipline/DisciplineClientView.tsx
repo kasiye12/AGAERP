@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Gavel,
   ShieldAlert,
@@ -197,7 +198,14 @@ export function DisciplineClientView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/hr/discipline/reports/of-018"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-rose-300 border border-slate-700 shadow-xs transition"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Official Dossier (OF-018)</span>
+          </Link>
           <RecordHearingModal employees={employees} projects={projects} />
         </div>
       </div>

@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import {
   MasterDataClientView,
   SerializedDepartment,
@@ -15,6 +18,10 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function MasterDataPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
   const [
     departmentsRaw,
     divisionsRaw,

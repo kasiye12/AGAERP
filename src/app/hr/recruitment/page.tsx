@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { RecruitmentClientView } from "./RecruitmentClientView";
 import { Briefcase, ChevronRight, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
@@ -6,6 +9,10 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function RecruitmentPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    redirect("/login");
+  }
   const [postings, employees] = await Promise.all([
     prisma.jobPosting.findMany({
       include: {

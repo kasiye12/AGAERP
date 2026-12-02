@@ -18048,6 +18048,201 @@ export function buildOF015TimesheetExcelXml(
   return xml;
 }
 
+// ============================================================================
+// FORM OF/AGA/HR/018 (MODEL DC-01) — DISCIPLINARY PROCEEDINGS & CONDUCT DOSSIER
+// ============================================================================
+
+export interface OF018DisciplineItem {
+  recordNo: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  location: string;
+  incidentDate: string;
+  offenseCategory: string;
+  statutoryArticle: string;
+  plea: string;
+  sanctionType: string;
+  fineAmountEtb: number;
+  suspensionDays: number;
+  committeeChair: string;
+  status: string;
+  effectiveDate: string;
+}
+
+export interface OF018DisciplineReportData {
+  generatedAt: string;
+  generatedBy: string;
+  totalCases: number;
+  activeSanctions: number;
+  summaryDismissals: number;
+  totalFinesEtb: number;
+  items: OF018DisciplineItem[];
+}
+
+export function buildOF018DisciplineExcelXml(
+  data: OF018DisciplineReportData,
+  options?: { companyNameAm?: string; companyNameEn?: string }
+): string {
+  const companyAm = options?.companyNameAm || "ቲኤንቲ ኮንስትራክሽን እና ትሬዲንግ";
+  const companyEn = options?.companyNameEn || "TNT CONSTRUCTION & TRADING";
+  const today = new Date().toISOString().split("T")[0];
+
+  const totalSuspensionDays = data.items.reduce((s, r) => s + r.suspensionDays, 0);
+
+  let xml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:x="urn:schemas-microsoft-com:office:excel"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <!--[if gte mso 9]>
+      <xml>
+        <x:ExcelWorkbook>
+          <x:ExcelWorksheets>
+            <x:ExcelWorksheet>
+              <x:Name>OF-018 Disciplinary Dossier</x:Name>
+              <x:WorksheetOptions>
+                <x:DisplayGridlines/>
+                <x:Print>
+                  <x:ValidPrinterInfo/>
+                  <x:PaperSizeIndex>9</x:PaperSizeIndex>
+                  <x:Orientation>Landscape</x:Orientation>
+                  <x:FitWidth>1</x:FitWidth>
+                  <x:FitHeight>0</x:FitHeight>
+                </x:Print>
+                <x:FitToPage/>
+              </x:WorksheetOptions>
+            </x:ExcelWorksheet>
+          </x:ExcelWorksheets>
+        </x:ExcelWorkbook>
+      </xml>
+      <![endif]-->
+      <meta http-equiv="content-type" content="text/html; charset=UTF-8"/>
+      <style>
+        body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11px; color: #000000; margin: 15px; }
+        table { border-collapse: collapse; width: 100%; mso-displayed-decimal-separator: "."; mso-displayed-thousand-separator: ","; }
+        th, td { border: 1px solid #000000; padding: 6px 8px; font-size: 11px; vertical-align: middle; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .amount-fmt { mso-number-format: "\\#\\,\\#\\#0\\.00"; font-family: 'Consolas', monospace; }
+        .banner-title { font-size: 16pt; font-weight: bold; color: #0F172A; }
+        .banner-sub { font-size: 11pt; color: #991B1B; font-weight: bold; }
+        .header-row th { background-color: #7F1D1D; color: #FFFFFF; font-weight: bold; text-align: center; }
+        .total-row td { background-color: #FEE2E2; font-weight: bold; border-top: 2px solid #000000; border-bottom: 2px solid #000000; }
+      </style>
+    </head>
+    <body>
+      <table>
+        <tr>
+          <td colspan="12" class="text-center" style="border: none; padding-bottom: 4px;">
+            <div class="banner-title">${escapeXml(companyAm)} &bull; ${escapeXml(companyEn)}</div>
+            <div class="banner-sub">የዲሲፕሊን ኮሚቴ ውሳኔ እና የሥነ ምግባር መዝገብ | STATUTORY DISCIPLINARY &amp; CONDUCT DOSSIER</div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="4" style="border: 0.5pt solid #94a3b8; background: #FEF2F2; font-weight: bold;">Form No: OF/AGA/HR/018 (Model DC-01)</td>
+          <td colspan="4" style="border: 0.5pt solid #94a3b8; background: #FEF2F2;">Law: Ethiopian Labour Proclamation No. 1156/2019 (Art. 27, 28 &amp; 30)</td>
+          <td colspan="4" style="border: 0.5pt solid #94a3b8; background: #FEF2F2; text-align: right;">Generated: ${today} &bull; ${escapeXml(data.generatedBy)}</td>
+        </tr>
+        <tr><td colspan="12" style="border: none; height: 8px;"></td></tr>
+        <tr>
+          <td colspan="3" style="background: #F1F5F9; font-weight: bold; text-align: center;">Total Cases: ${data.totalCases}</td>
+          <td colspan="3" style="background: #FFFBEB; font-weight: bold; text-align: center;">Active Sanctions: ${data.activeSanctions}</td>
+          <td colspan="3" style="background: #FEF2F2; font-weight: bold; text-align: center;">Art. 27 Dismissals: ${data.summaryDismissals}</td>
+          <td colspan="3" style="background: #ECFDF5; font-weight: bold; text-align: center;">Salary Fines: ETB ${data.totalFinesEtb.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
+        </tr>
+        <tr><td colspan="12" style="border: none; height: 10px;"></td></tr>
+        <tr class="header-row">
+          <th>Case No</th>
+          <th>Emp ID</th>
+          <th>Employee Name</th>
+          <th>Department &amp; Site</th>
+          <th>Incident Date</th>
+          <th>Offense Category</th>
+          <th>Article</th>
+          <th>Plea</th>
+          <th>Sanction (Art. 30)</th>
+          <th>Susp. Days</th>
+          <th>Fine (ETB)</th>
+          <th>Status</th>
+        </tr>
+  `;
+
+  data.items.forEach((item, idx) => {
+    const bg = idx % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
+    xml += `
+      <tr style="background: ${bg};">
+        <td class="text-center" style="font-weight: bold;">${escapeXml(item.recordNo)}</td>
+        <td class="text-center">${escapeXml(item.employeeCode)}</td>
+        <td class="text-left" style="font-weight: 600;">${escapeXml(item.employeeName)}</td>
+        <td class="text-left">${escapeXml(item.department)} (${escapeXml(item.location)})</td>
+        <td class="text-center">${escapeXml(item.incidentDate)}</td>
+        <td class="text-left">${escapeXml(item.offenseCategory)}</td>
+        <td class="text-center" style="font-weight: bold;">${escapeXml(item.statutoryArticle)}</td>
+        <td class="text-center">${escapeXml(item.plea)}</td>
+        <td class="text-left">${escapeXml(item.sanctionType)}</td>
+        <td class="text-center">${item.suspensionDays}</td>
+        <td class="text-right amount-fmt" style="font-weight: bold; color: #991B1B;">${item.fineAmountEtb.toFixed(2)}</td>
+        <td class="text-center" style="font-weight: bold;">${escapeXml(item.status)}</td>
+      </tr>
+    `;
+  });
+
+  xml += `
+      <tr class="total-row">
+        <td colspan="9" class="text-right">DISCIPLINARY DOSSIER TOTALS (${data.items.length} CASES)</td>
+        <td class="text-center">${totalSuspensionDays} days</td>
+        <td class="text-right amount-fmt">${data.totalFinesEtb.toFixed(2)}</td>
+        <td class="text-center">Art. 27–30</td>
+      </tr>
+    </table>
+    <br/>
+    <table>
+      <tr>
+        <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">1. PREPARED BY (COMMITTEE CHAIR):</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">${escapeXml(data.generatedBy)}</div>
+          <div style="font-size: 8pt; color: #64748b;">ያዘጋጀው የዲሲፕሊን ኮሚቴ ሰብሳቢ</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ${today}</div>
+        </td>
+        <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">2. UNION / STAFF REP:</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Workers Representative</div>
+          <div style="font-size: 8pt; color: #64748b;">የሠራተኛ ማኅበር ተወካይ</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+        </td>
+        <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">3. REVIEWED BY (HR DIRECTOR):</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">HR &amp; Admin Directorate</div>
+          <div style="font-size: 8pt; color: #64748b;">ያጣራው የሰው ኃይል ዳይሬክተር</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+        </td>
+        <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">4. LEGAL &amp; PAYROLL SYNC:</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Legal / Payroll Audit</div>
+          <div style="font-size: 8pt; color: #64748b;">የሕግ እና የደመወዝ ማጣሪያ</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+        </td>
+        <td colspan="3" style="border: 0.5pt solid #cbd5e1; padding: 8px; vertical-align: top;">
+          <div style="font-size: 8pt; font-weight: bold; color: #334155;">5. AUTHORIZED BY (GM / CEO):</div>
+          <div style="font-size: 8.5pt; font-weight: 600; color: #0f172a; margin-top: 4px;">Managing Director / CEO</div>
+          <div style="font-size: 8pt; color: #64748b;">ያጸደቀው ዋና ሥራ አስኪያጅ</div>
+          <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 8px;">Signature: __________________ &bull; Date: ___/___/2026</div>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="12" style="border: none; font-size: 8pt; color: #64748b; padding-top: 8px; text-align: center;">
+          Form Ref: OF/AGA/HR/018 &bull; Standard Model: MODEL DC-01 &bull; Proclamation No. 1156/2019 Art. 27–30 Conduct Dossier &bull; TNT Construction &amp; Trading ERP
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+
+  return xml;
+}
+
 /**
  * Browser download trigger for styled Excel XML (.xls)
  */
