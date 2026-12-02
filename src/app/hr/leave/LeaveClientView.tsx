@@ -284,7 +284,15 @@ export default function LeaveClientView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/hr/leave/reports/of-017"
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-300 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors shadow-xs"
+            title="Form OF/AGA/HR/017 • Statutory Leave Entitlements & Utilization Dossier"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Official Dossier (OF-017)</span>
+          </Link>
           <Link
             href="/hr/leave/roster"
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors shadow-xs"
