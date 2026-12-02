@@ -193,6 +193,7 @@ export function InventoryClientView({
   const [reconcileTarget, setReconcileTarget] = useState<{ materialId: string; storeId: string } | null>(null);
   const [isReconcileModalOpen, setIsReconcileModalOpen] = useState(false);
   const [criticalFilter, setCriticalFilter] = useState<"ALL" | "FUEL" | "TIRES" | "CAPS">("ALL");
+  const [showVoucherLibrary, setShowVoucherLibrary] = useState(false);
 
   const storeMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -644,405 +645,381 @@ export function InventoryClientView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Executive Ethiopian-Standard Inventory Command Header */}
-      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white p-6 rounded-2xl border border-slate-800 shadow-lg space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
-                <Warehouse className="w-3.5 h-3.5 text-emerald-400" />
-                Ethiopian MoF Dir. 43/2010 (Model 19–23)
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">
-                IFRS IAS 2 Moving Avg Cost
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                PPA 433/2021 &bull; ESA / ERA
-              </span>
+    <div className="space-y-5">
+      {/* Executive Light-Surface ERP Header & Categorized Ethiopian MoF Voucher Drawer */}
+      <div className="relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-5 sm:p-6">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-sm shrink-0">
+              <Warehouse className="w-6 h-6" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Inventory, Warehouse &amp; Materials Command Center
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-3xl">
-              ማዕከላዊ የእቃ ግምጃ ቤት እና የንብረት ክምችት አስተዳደር &bull; Unified perpetual stock ledger, MoF Model 19–23 vouchers, site requisitions (MR/OF-008), daily deliveries (OF-033), SKU catalog &amp; disposal board (MD-01).
-            </p>
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  MoF Directive 43/2010 (Model 19–23)
+                </span>
+                <span className="text-slate-300 dark:text-slate-700">&bull;</span>
+                <span>IFRS IAS 2 Moving Avg Cost</span>
+                <span className="text-slate-300 dark:text-slate-700">&bull;</span>
+                <span>PPA 433/2021 • ESA / ERA</span>
+              </div>
+              <h1 className="text-2xl sm:text-[26px] font-extrabold text-slate-900 dark:text-white tracking-tight mt-0.5">
+                Inventory, Warehouse &amp; Materials Control
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                ማዕከላዊ የእቃ ግምጃ ቤት እና የንብረት ክምችት አስተዳደር &bull; Unified stock ledger, store vouchers, site requisitions, deliveries &amp; disposal
+              </p>
+            </div>
           </div>
 
-          {/* Global Print & Export Actions */}
+          {/* Primary Clean Action Toolbar */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/materials/requests/new"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-sm"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shadow-xs"
             >
               <Package className="w-3.5 h-3.5" />
               <span>+ New Requisition (MR)</span>
             </Link>
+
+            <button
+              type="button"
+              onClick={() => setShowVoucherLibrary((prev) => !prev)}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
+                showVoucherLibrary
+                  ? "bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100 shadow-xs"
+                  : "bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Official Forms &amp; Vouchers</span>
+              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                13
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                  showVoucherLibrary ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
             <button
               onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              title="Export Valuation CSV"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Export Valuation CSV</span>
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Export CSV</span>
             </button>
+
             <button
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              title="Print View"
             >
-              <Printer className="w-3.5 h-3.5 text-slate-300" />
+              <Printer className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span>Print</span>
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Official Ethiopian Store Voucher Printable Engines Suite (PPPA / ISO Standards) */}
-      <div className="p-4 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white rounded-2xl shadow-sm border border-slate-700/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-blue-500/20 text-blue-300 rounded-xl border border-blue-400/30 shrink-0">
-            <Printer className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-blue-200">
-              Official Ethiopian Store Voucher Printable Engines (ISO 9001 &amp; PPPA Standards)
+        {/* Categorized Collapsible Forms & Vouchers Directory (Replaces Cluttered Rainbow Banner) */}
+        {showVoucherLibrary && (
+          <div className="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4 animate-in fade-in duration-150">
+            {/* Group 1: Legal Printable Vouchers */}
+            <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <span>MoF Model 19–23 Legal Prints</span>
+                <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">ISO 9001</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {[
+                  { href: "/materials/inventory/reports/model-19-siv", code: "Model 19", title: "SIV / የወጪ ሰነድ (Store Issue)" },
+                  { href: "/materials/inventory/reports/model-20-srv", code: "Model 20", title: "SRV / የመመለሻ ሰነድ (Store Return)" },
+                  { href: "/materials/inventory/reports/model-21-stv", code: "Model 21", title: "STV / የዝውውር ሰነድ (Inter-Store)" },
+                  { href: "/materials/inventory/reports/model-22-grn", code: "Model 22", title: "GRN / ገቢ ደረሰኝ (Goods Receiving)" },
+                  { href: "/materials/inventory/reports/of-023", code: "Model 23", title: "SAV / የማስተካከያ ሰነድ (Stock Audit)" },
+                ].map((item) => (
+                  <Link
+                    key={item.href + item.code}
+                    href={item.href}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70 hover:border-emerald-400 dark:hover:border-emerald-600 text-xs transition-colors group"
+                  >
+                    <span className="font-semibold text-slate-700 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 truncate">
+                      {item.title}
+                    </span>
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0 ml-2">
+                      {item.code}
+                    </span>
+                  </Link>
+                ))}
+              </div>
             </div>
-            <div className="text-[11px] text-slate-300 mt-0.5">
-              Ethiopian standard 3-column bounded printable legal warehouse vouchers with multi-tier authorization matrices
+
+            {/* Group 2: Statutory Excel & Compliance Dossiers */}
+            <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <span>Statutory Audit Dossiers</span>
+                <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400">OF/AGA/MAT</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {[
+                  { href: "/materials/inventory/reports/of-019", code: "OF-019", title: "Store Issue & Dispatch Dossier" },
+                  { href: "/materials/inventory/reports/of-020", code: "OF-020", title: "Store Return & Restocking Dossier" },
+                  { href: "/materials/inventory/reports/of-021", code: "OF-021", title: "Inter-Store Transfer Logistics" },
+                  { href: "/materials/inventory/reports/of-022", code: "OF-022", title: "GRN & Consignment Dossier" },
+                  { href: "/materials/inventory/reports/of-023", code: "OF-023", title: "Physical Reconciliation Ledger" },
+                ].map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70 hover:border-blue-400 dark:hover:border-blue-600 text-xs transition-colors group"
+                  >
+                    <span className="font-semibold text-slate-700 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-400 truncate">
+                      {item.title}
+                    </span>
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0 ml-2">
+                      {item.code}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            {/* Group 3: Site Requisitions, Deliveries & Disposal */}
+            <div className="rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 p-3.5 space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <span>Site Logistics &amp; Disposal</span>
+                <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400">PPPA / MD-01</span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                {[
+                  { href: "/materials/requests/reports/of-008", code: "OF-008", title: "Site Material Requisition (MR)" },
+                  { href: "/materials/inventory/reports/daily-delivery", code: "OF-033", title: "Daily Delivery Receipt (ዕለታዊ ርክክብ)" },
+                  { href: "/materials/disposal/reports/of-035", code: "OF-035", title: "Material Disposal Board (MD-01)" },
+                ].map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70 hover:border-amber-400 dark:hover:border-amber-600 text-xs transition-colors group"
+                  >
+                    <span className="font-semibold text-slate-700 dark:text-slate-200 group-hover:text-amber-700 dark:group-hover:text-amber-400 truncate">
+                      {item.title}
+                    </span>
+                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0 ml-2">
+                      {item.code}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+              <div className="pt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                Includes full bilingual 3-column bounded print templates &amp; authorization blocks.
+              </div>
             </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/materials/inventory/reports/of-019"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shadow-2xs transition-all hover:scale-102"
-            title="Form OF/AGA/MAT/019 • Store Issue Voucher & Material Dispatch Dossier (MODEL 19)"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>OF-019 Dossier</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/model-19-siv"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white border border-rose-400/40 shadow-2xs transition-all hover:scale-102"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Model 19 (SIV / የወጪ ሰነድ)</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/of-020"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-purple-50 text-purple-800 hover:bg-purple-100 dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800 shadow-2xs transition-all hover:scale-102"
-            title="Form OF/AGA/MAT/020 • Store Return Voucher & Restocking Dossier (MODEL 20)"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-            <span>OF-020 Dossier</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/model-20-srv"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-purple-600/90 hover:bg-purple-600 text-white border border-purple-400/40 shadow-2xs transition-all hover:scale-102"
-          >
-            <Package className="w-3.5 h-3.5" />
-            <span>Model 20 (SRV / የመመለሻ)</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/of-021"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-800 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shadow-2xs transition-all hover:scale-102"
-            title="Form OF/AGA/MAT/021 • Inter-Store Transfer Voucher & Logistics Dossier (MODEL 21)"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>OF-021 Dossier</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/model-21-stv"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600/90 hover:bg-blue-600 text-white border border-blue-400/40 shadow-2xs transition-all hover:scale-102"
-          >
-            <ArrowRightLeft className="w-3.5 h-3.5" />
-            <span>Model 21 (STV / የዝውውር)</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/of-022"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-2xs transition-all hover:scale-102"
-            title="Form OF/AGA/MAT/022 • Goods Receiving Note & Commercial Consignment Dossier (MODEL 22)"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>OF-022 Dossier</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/model-22-grn"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600/90 hover:bg-emerald-600 text-white border border-emerald-400/40 shadow-2xs transition-all hover:scale-102"
-          >
-            <ClipboardCheck className="w-3.5 h-3.5" />
-            <span>Model 22 (GRN / ገቢ ደረሰኝ)</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/of-023"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-300 border border-teal-200 dark:border-teal-800 shadow-2xs transition-all hover:scale-102"
-            title="Form OF/AGA/MAT/023 • Store Adjustment Voucher & Physical Reconciliation Dossier (MODEL 23)"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-            <span>OF-023 Dossier</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/of-023"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-teal-600/90 hover:bg-teal-600 text-white border border-teal-400/40 shadow-2xs transition-all hover:scale-102"
-          >
-            <Scale className="w-3.5 h-3.5" />
-            <span>Model 23 (SAV / ማስተካከያ)</span>
-          </Link>
-          <Link
-            href="/materials/requests/reports/of-008"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600/90 hover:bg-emerald-600 text-white border border-emerald-400/40 shadow-2xs transition-all"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>OF-008 Requisition</span>
-          </Link>
-          <Link
-            href="/materials/inventory/reports/daily-delivery"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600/90 hover:bg-indigo-600 text-white border border-indigo-400/40 shadow-2xs transition-all"
-          >
-            <Truck className="w-3.5 h-3.5" />
-            <span>OF-033 (Daily Delivery / ዕለታዊ ርክክብ)</span>
-          </Link>
-          <Link
-            href="/materials/disposal/reports/of-035"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-600/40 shadow-2xs transition-all"
-          >
-            <Trash2 className="w-3.5 h-3.5 text-amber-400" />
-            <span>OF-035 Disposal (MD-01)</span>
-          </Link>
-        </div>
+        )}
       </div>
 
-      {/* 6 Quick Action Voucher Modals Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <ReceiveGoodsFromPOModal stores={stores} approvedPurchaseOrders={approvedPurchaseOrders} />
-        <ReceiveGoodsModal stores={stores} materials={materials} />
-        <IssueMaterialModal stores={stores} materials={materials} projects={projects} />
-        <TransferMaterialModal stores={stores} materials={materials} />
-        <ReturnMaterialModal stores={stores} materials={materials} projects={projects} />
-        <ReconcileStockModal stores={stores} materials={materials} />
-      </div>
-
-      {/* 4 Executive Warehouse KPI Cards */}
+      {/* 4 Architectural Executive KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Valuation */}
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 border-t-2 border-t-emerald-600 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Total Stock Valuation
             </span>
-            <span className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+            <span className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <DollarSign className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-2 text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+          <div className="mt-2.5 text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
             {totalStockValuation.toLocaleString(undefined, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}{" "}
-            <span className="text-xs font-normal text-gray-500">ETB</span>
+            <span className="text-xs font-semibold text-slate-400">ETB</span>
           </div>
-          <div className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Perpetual Moving Average Cost
+          <div className="mt-2 text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>IAS 2 Perpetual Moving Avg</span>
           </div>
         </div>
 
-        {/* KPI 2: Managed SKUs */}
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 border-t-2 border-t-blue-600 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Managed Catalog SKUs
             </span>
-            <span className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+            <span className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Package className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-2 text-xl font-bold font-mono text-gray-900 dark:text-white">
+          <div className="mt-2.5 text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
             {summaryMetrics.totalItems}{" "}
-            <span className="text-xs font-normal text-gray-500">Catalog SKUs</span>
+            <span className="text-xs font-semibold text-slate-400">Active SKUs</span>
           </div>
-          <div className="mt-1 text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1 font-medium">
-            <Layers className="w-3.5 h-3.5" /> Civil, Consumables, Spares
+          <div className="mt-2 text-xs text-blue-700 dark:text-blue-400 flex items-center gap-1.5 font-medium">
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span>Civil, Consumables &amp; Spares</span>
           </div>
         </div>
 
-        {/* KPI 3: Low Stock Reorders */}
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+        <div
+          className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 border-t-2 p-5 shadow-xs ${
+            lowStockCount > 0 ? "border-t-rose-500" : "border-t-teal-500"
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Safety Buffer Alerts
             </span>
             <span
-              className={`p-2 rounded-lg ${
+              className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                 lowStockCount > 0
-                  ? "bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400"
-                  : "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
+                  ? "bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400"
+                  : "bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400"
               }`}
             >
               <AlertTriangle className="w-4 h-4" />
             </span>
           </div>
+          <div className="mt-2.5 text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
+            {lowStockCount}{" "}
+            <span className="text-xs font-semibold text-slate-400">Below Reorder</span>
+          </div>
           <div
-            className={`mt-2 text-xl font-bold font-mono ${
+            className={`mt-2 text-xs flex items-center gap-1.5 font-medium ${
               lowStockCount > 0
                 ? "text-rose-600 dark:text-rose-400"
-                : "text-emerald-600 dark:text-emerald-400"
+                : "text-teal-700 dark:text-teal-400"
             }`}
           >
-            {lowStockCount}{" "}
-            <span className="text-xs font-normal text-gray-500">Below Reorder Level</span>
-          </div>
-          <div className="mt-1 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1 font-medium">
-            <TrendingDown className="w-3.5 h-3.5" /> Reorder Trigger Active
+            <TrendingDown className="w-3.5 h-3.5 shrink-0" />
+            <span>{lowStockCount > 0 ? "Replenishment Attention Required" : "Healthy Buffer Across Depots"}</span>
           </div>
         </div>
 
-        {/* KPI 4: Depots */}
-        <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 border-t-2 border-t-indigo-600 p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Active Storage Depots
             </span>
-            <span className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+            <span className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
               <Warehouse className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-2 text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400">
+          <div className="mt-2.5 text-2xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
             {stores.length}{" "}
-            <span className="text-xs font-normal text-gray-500">Warehouse Sites</span>
+            <span className="text-xs font-semibold text-slate-400">Warehouse Sites</span>
           </div>
-          <div className="mt-1 text-xs text-indigo-600 dark:text-indigo-400 flex items-center gap-1 font-medium">
-            <MapPin className="w-3.5 h-3.5" /> Central Kality & Site Yards
+          <div className="mt-2 text-xs text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5 font-medium">
+            <MapPin className="w-3.5 h-3.5 shrink-0" />
+            <span>Central Kality &amp; Project Yards</span>
           </div>
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      {/* Unified Module Desks Navigation Bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-slate-800 pb-3">
-        <button
-          onClick={() => selectTab("stock")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "stock"
-              ? "bg-emerald-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <Package className="w-4 h-4" />
-          Stock &amp; IAS 2 Valuation ({filteredMaterials.length})
-        </button>
+      {/* Unified Store Movements & Voucher Action Workbench */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Store Operations &amp; Voucher Posting (MoF Model 19–23)</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="text-slate-400 hidden sm:inline mr-1">Quick Print:</span>
+            {[
+              { href: "/materials/inventory/reports/model-19-siv", label: "M-19 SIV" },
+              { href: "/materials/inventory/reports/model-20-srv", label: "M-20 SRV" },
+              { href: "/materials/inventory/reports/model-21-stv", label: "M-21 STV" },
+              { href: "/materials/inventory/reports/model-22-grn", label: "M-22 GRN" },
+              { href: "/materials/inventory/reports/of-023", label: "M-23 SAV" },
+            ].map((q) => (
+              <Link
+                key={q.label}
+                href={q.href}
+                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-emerald-950/40 text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-400 font-mono font-semibold transition-colors"
+              >
+                {q.label}
+              </Link>
+            ))}
+          </div>
+        </div>
 
-        <button
-          onClick={() => selectTab("vouchers")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "vouchers"
-              ? "bg-emerald-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <ArrowRightLeft className="w-4 h-4" />
-          MoF Vouchers M-19–23 ({transactions.length})
-        </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
+          <ReceiveGoodsFromPOModal stores={stores} approvedPurchaseOrders={approvedPurchaseOrders} />
+          <ReceiveGoodsModal stores={stores} materials={materials} />
+          <IssueMaterialModal stores={stores} materials={materials} projects={projects} />
+          <TransferMaterialModal stores={stores} materials={materials} />
+          <ReturnMaterialModal stores={stores} materials={materials} projects={projects} />
+          <ReconcileStockModal stores={stores} materials={materials} />
+        </div>
+      </div>
 
-        <button
-          onClick={() => selectTab("requests")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "requests"
-              ? "bg-blue-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <ClipboardCheck className="w-4 h-4" />
-          Site Requisitions MR/OF-008 ({materialRequests.length})
-        </button>
-
-        <button
-          onClick={() => selectTab("deliveries")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "deliveries"
-              ? "bg-indigo-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <Truck className="w-4 h-4" />
-          Daily Deliveries OF-033 ({deliveryTotalCount})
-        </button>
-
-        <button
-          onClick={() => selectTab("catalog")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "catalog"
-              ? "bg-slate-900 dark:bg-blue-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <Layers className="w-4 h-4" />
-          SKU Master Catalog ({materials.length})
-        </button>
-
-        <button
-          onClick={() => selectTab("disposal")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "disposal"
-              ? "bg-amber-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <Trash2 className="w-4 h-4" />
-          Disposal Board MD-01 ({disposalRecords.length})
-        </button>
-
-        <button
-          onClick={() => selectTab("reorder")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "reorder"
-              ? "bg-rose-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          Reorder &amp; EOQ ({lowStockCount})
-        </button>
-
-        <button
-          onClick={() => selectTab("stores")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "stores"
-              ? "bg-emerald-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <Warehouse className="w-4 h-4" />
-          Depots &amp; Warehouses ({stores.length})
-        </button>
-
-        <button
-          onClick={() => selectTab("critical")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "critical"
-              ? "bg-teal-600 text-white shadow-xs"
-              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-          }`}
-        >
-          <Scale className="w-4 h-4" />
-          Critical Plant Consumables
-        </button>
+      {/* Sleek Single-Row Enterprise Workspace Navigation Tabs */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs px-3 pt-2 overflow-x-auto">
+        <div className="flex items-center gap-1 min-w-max">
+          {[
+            { id: "stock", label: "Stock & Valuation", count: filteredMaterials.length, icon: Package },
+            { id: "vouchers", label: "Vouchers M-19–23", count: transactions.length, icon: ArrowRightLeft },
+            { id: "requests", label: "Requisitions OF-008", count: materialRequests.length, icon: ClipboardCheck },
+            { id: "deliveries", label: "Deliveries OF-033", count: deliveryTotalCount, icon: Truck },
+            { id: "catalog", label: "SKU Catalog", count: materials.length, icon: Layers },
+            { id: "disposal", label: "Disposal MD-01", count: disposalRecords.length, icon: Trash2 },
+            { id: "reorder", label: "Reorder & EOQ", count: lowStockCount, icon: BarChart3 },
+            { id: "stores", label: "Depots", count: stores.length, icon: Warehouse },
+            { id: "critical", label: "Plant Consumables", icon: Scale },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => selectTab(tab.id as InventoryTabKey)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap rounded-t-lg ${
+                  isActive
+                    ? "border-emerald-600 text-emerald-700 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20 font-bold"
+                    : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                }`}
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 ${
+                    isActive ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"
+                  }`}
+                />
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                      isActive
+                        ? "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* TAB 1: PERPETUAL STOCK & VALUATION REGISTER */}
       {activeTab === "stock" && (
         <div className="space-y-4">
           {/* Real-time Filter Bar */}
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-gray-200 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
               {/* Search Box */}
               <div className="relative flex-1 max-w-xs">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Search SKU code, material name, or depot..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500"
+                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
 
@@ -1054,8 +1031,8 @@ export function InventoryClientView({
                     onClick={() => setSelectedCategory(cat)}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                       selectedCategory === cat
-                        ? "bg-blue-600 text-white shadow-2xs"
-                        : "bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+                        ? "bg-slate-900 dark:bg-emerald-600 text-white shadow-2xs"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                     }`}
                   >
                     {cat === "ALL" ? "All Categories" : cat}

@@ -251,13 +251,15 @@ export function ReceiveGoodsFromPOModal({
             handlePoChange(approvedPurchaseOrders[0].id);
           }
         }}
-        className="flex flex-col items-center justify-center p-4 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-900/60 rounded-xl shadow-2xs hover:bg-blue-50/50 dark:hover:bg-blue-950/20 text-blue-700 dark:text-blue-300 transition-all text-center group cursor-pointer"
+        className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-xs text-left transition-all group cursor-pointer"
       >
-        <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 mb-2 group-hover:scale-105 transition-transform">
-          <ClipboardCheck className="w-5 h-5" />
+        <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <ClipboardCheck className="w-4 h-4" />
         </div>
-        <span className="font-bold text-xs">Model 19 (GRN from PO)</span>
-        <span className="text-[10px] text-gray-400 mt-0.5">Fulfill Purchase Order</span>
+        <div className="min-w-0">
+          <div className="font-bold text-xs text-slate-900 dark:text-white truncate">Model 19 (PO GRN)</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Fulfill Purchase Order</div>
+        </div>
       </button>
 
       {isOpen && (
@@ -533,13 +535,15 @@ export function ReceiveGoodsModal({
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex flex-col items-center justify-center p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xs hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 transition-all text-center group cursor-pointer"
+        className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 hover:shadow-xs text-left transition-all group cursor-pointer"
       >
-        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 mb-2 group-hover:scale-105 transition-transform">
-          <Upload className="w-5 h-5" />
+        <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <Upload className="w-4 h-4" />
         </div>
-        <span className="font-bold text-xs">Receive Goods (GRN)</span>
-        <span className="text-[10px] text-gray-400 mt-0.5">Supplier Intake to Store</span>
+        <div className="min-w-0">
+          <div className="font-bold text-xs text-slate-900 dark:text-white truncate">Receive Goods (GRN)</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Supplier Intake</div>
+        </div>
       </button>
 
       {isOpen && (
@@ -763,13 +767,15 @@ export function IssueMaterialModal({
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex flex-col items-center justify-center p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xs hover:bg-rose-50/50 dark:hover:bg-rose-950/20 text-rose-700 dark:text-rose-300 transition-all text-center group cursor-pointer"
+        className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-rose-300 dark:hover:border-rose-700 hover:shadow-xs text-left transition-all group cursor-pointer"
       >
-        <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 mb-2 group-hover:scale-105 transition-transform">
-          <Download className="w-5 h-5" />
+        <div className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <Download className="w-4 h-4" />
         </div>
-        <span className="font-bold text-xs">Issue Material (SIV)</span>
-        <span className="text-[10px] text-gray-400 mt-0.5">Outward Disbursement to Site</span>
+        <div className="min-w-0">
+          <div className="font-bold text-xs text-slate-900 dark:text-white truncate">Issue Material (SIV)</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Dispatch to Site</div>
+        </div>
       </button>
 
       {isOpen && (
@@ -975,13 +981,15 @@ export function TransferMaterialModal({
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex flex-col items-center justify-center p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xs hover:bg-blue-50/50 dark:hover:bg-blue-950/20 text-blue-700 dark:text-blue-300 transition-all text-center group cursor-pointer"
+        className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-xs text-left transition-all group cursor-pointer"
       >
-        <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 mb-2 group-hover:scale-105 transition-transform">
-          <ArrowRightLeft className="w-5 h-5" />
+        <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <ArrowRightLeft className="w-4 h-4" />
         </div>
-        <span className="font-bold text-xs">Store Transfer (ISTV)</span>
-        <span className="text-[10px] text-gray-400 mt-0.5">Inter-Warehouse Movement</span>
+        <div className="min-w-0">
+          <div className="font-bold text-xs text-slate-900 dark:text-white truncate">Store Transfer (ISTV)</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Depot Movement</div>
+        </div>
       </button>
 
       {isOpen && (
@@ -1189,13 +1197,15 @@ export function ReturnMaterialModal({
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="flex flex-col items-center justify-center p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xs hover:bg-purple-50/50 dark:hover:bg-purple-950/20 text-purple-700 dark:text-purple-300 transition-all text-center group cursor-pointer"
+        className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-xs text-left transition-all group cursor-pointer"
       >
-        <div className="p-2.5 rounded-xl bg-purple-50 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400 mb-2 group-hover:scale-105 transition-transform">
-          <Package className="w-5 h-5" />
+        <div className="w-9 h-9 rounded-lg bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-900/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <Package className="w-4 h-4" />
         </div>
-        <span className="font-bold text-xs">Return Material (SRV)</span>
-        <span className="text-[10px] text-gray-400 mt-0.5">Site Surplus Inward Return</span>
+        <div className="min-w-0">
+          <div className="font-bold text-xs text-slate-900 dark:text-white truncate">Return Material (SRV)</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Site Surplus Return</div>
+        </div>
       </button>
 
       {isOpen && (
@@ -1438,13 +1448,15 @@ export function ReconcileStockModal({
         ) : (
           <button
             onClick={() => setInternalIsOpen(true)}
-            className="flex flex-col items-center justify-center p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xs hover:bg-teal-50/50 dark:hover:bg-teal-950/20 text-teal-700 dark:text-teal-300 transition-all text-center group cursor-pointer"
+            className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-teal-300 dark:hover:border-teal-700 hover:shadow-xs text-left transition-all group cursor-pointer"
           >
-            <div className="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400 mb-2 group-hover:scale-105 transition-transform">
-              <Scale className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 border border-teal-100 dark:border-teal-900/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Scale className="w-4 h-4" />
             </div>
-            <span className="font-bold text-xs">Reconcile Stock (SAV)</span>
-            <span className="text-[10px] text-gray-400 mt-0.5">Physical Stock-Taking Audit</span>
+            <div className="min-w-0">
+              <div className="font-bold text-xs text-slate-900 dark:text-white truncate">Reconcile Stock (SAV)</div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Physical Count Audit</div>
+            </div>
           </button>
         )
       )}
