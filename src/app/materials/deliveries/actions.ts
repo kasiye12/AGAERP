@@ -205,6 +205,7 @@ export async function createDailyDelivery(input: CreateDeliveryInput) {
     });
 
     revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory");
     revalidatePath("/materials/inventory/reports/daily-delivery");
 
     return { success: true, id: created.id };
@@ -253,6 +254,7 @@ export async function updateDailyDelivery(id: string, input: Partial<CreateDeliv
     });
 
     revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory");
     revalidatePath("/materials/inventory/reports/daily-delivery");
 
     return { success: true, id: updated.id };
@@ -279,6 +281,7 @@ export async function deleteDailyDelivery(id: string) {
 
     await prisma.dailyDeliveryLog.delete({ where: { id } });
     revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory");
     revalidatePath("/materials/inventory/reports/daily-delivery");
     return { success: true };
   } catch (err: any) {
@@ -423,6 +426,7 @@ export async function batchGenerateDigitalVouchers(options: {
     }
 
     revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory");
     revalidatePath("/materials/inventory/reports/daily-delivery");
 
     return {
@@ -466,6 +470,7 @@ export async function authorizeDeliveryTier(
     });
 
     revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory");
     revalidatePath("/materials/inventory/reports/daily-delivery");
 
     return { success: true, authorizationTier: updated.authorizationTier };
@@ -553,6 +558,7 @@ export async function updateDeliveryLog(formData: FormData): Promise<{
     });
 
     revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory");
     revalidatePath("/materials/inventory/reports/daily-delivery");
     return { success: true, message: "Delivery log updated successfully." };
   } catch (error: any) {
@@ -610,6 +616,7 @@ export async function deleteDeliveryLog(id: string): Promise<{
     });
 
     revalidatePath("/materials/deliveries");
+    revalidatePath("/materials/inventory");
     revalidatePath("/materials/inventory/reports/daily-delivery");
     return { success: true, message: `Delivery record ${existing.receiptVoucherNo || id} deleted successfully.` };
   } catch (error: any) {

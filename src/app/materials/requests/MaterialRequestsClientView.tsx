@@ -146,6 +146,7 @@ export interface MaterialRequestsClientViewProps {
   stores: StoreOption[];
   materials: MaterialOption[];
   projects: ProjectOption[];
+  embedded?: boolean;
 }
 
 export default function MaterialRequestsClientView({
@@ -154,6 +155,7 @@ export default function MaterialRequestsClientView({
   stores,
   materials,
   projects,
+  embedded = false,
 }: MaterialRequestsClientViewProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -289,13 +291,15 @@ export default function MaterialRequestsClientView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/materials/inventory"
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl font-medium text-xs shadow-xs transition-colors border border-gray-200 dark:border-slate-700"
-          >
-            <Warehouse className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>Store Stock</span>
-          </Link>
+          {!embedded && (
+            <Link
+              href="/materials/inventory"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 rounded-xl font-medium text-xs shadow-xs transition-colors border border-gray-200 dark:border-slate-700"
+            >
+              <Warehouse className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <span>Store Stock</span>
+            </Link>
+          )}
 
           <GoodsReceiptModal stores={stores} materials={materials} projects={projects} />
 

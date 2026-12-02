@@ -41,6 +41,7 @@ import {
   Fuel,
   ClipboardCheck,
   Lock,
+  Trash2,
 } from "lucide-react";
 import {
   ReceiveGoodsModal,
@@ -57,6 +58,24 @@ import {
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { StoreVoucherModal, StoreVoucherData } from "@/components/common/StoreVoucherModal";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { MaterialsCatalogClient } from "../MaterialsCatalogClient";
+import MaterialRequestsClientView, {
+  SerializedMaterialRequest,
+  SerializedInventoryTransaction,
+} from "../requests/MaterialRequestsClientView";
+import { DeliveriesClientView } from "../deliveries/DeliveriesClientView";
+import { DisposalClientView } from "../disposal/DisposalClientView";
+
+export type InventoryTabKey =
+  | "stock"
+  | "vouchers"
+  | "requests"
+  | "deliveries"
+  | "catalog"
+  | "disposal"
+  | "reorder"
+  | "stores"
+  | "critical";
 
 export interface MaterialItemData {
   id: string;
@@ -114,6 +133,7 @@ export interface TransactionData {
 }
 
 interface InventoryClientViewProps {
+  initialTab?: InventoryTabKey;
   materials: MaterialItemData[];
   stores: StoreData[];
   projects: ProjectData[];
@@ -121,9 +141,18 @@ interface InventoryClientViewProps {
   totalStockValuation: number;
   lowStockCount: number;
   approvedPurchaseOrders?: ApprovedPOOption[];
+  materialRequests?: SerializedMaterialRequest[];
+  requestTransactions?: SerializedInventoryTransaction[];
+  deliveryItems?: any[];
+  deliveryTotalCount?: number;
+  deliveryStats?: any;
+  deliveryCategories?: string[];
+  deliveryProjects?: string[];
+  disposalRecords?: any[];
 }
 
 export function InventoryClientView({
+  initialTab = "stock",
   materials,
   stores,
   projects,
@@ -131,8 +160,25 @@ export function InventoryClientView({
   totalStockValuation,
   lowStockCount,
   approvedPurchaseOrders = [],
+  materialRequests = [],
+  requestTransactions = [],
+  deliveryItems = [],
+  deliveryTotalCount = 0,
+  deliveryStats = { totalCount: 0, totalQuantity: 0, categories: [], projects: [] },
+  deliveryCategories = [],
+  deliveryProjects = [],
+  disposalRecords = [],
 }: InventoryClientViewProps) {
-  const [activeTab, setActiveTab] = useState<"stock" | "vouchers" | "reorder" | "stores" | "critical">("stock");
+  const [activeTab, setActiveTab] = useState<InventoryTabKey>(initialTab);
+
+  const selectTab = (tab: InventoryTabKey) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", tab);
+      window.history.replaceState({}, "", url.toString());
+    }
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedStore, setSelectedStore] = useState("ALL");
@@ -390,18 +436,18 @@ export function InventoryClientView({
 
   const getModelNo = (type: string): string => {
     switch (type) {
-      case "GRN":
-        return "19";
       case "SIV":
+        return "19";
+      case "SRV":
         return "20";
       case "ISTV":
         return "21";
-      case "SRV":
+      case "GRN":
         return "22";
       case "SAV":
         return "23";
       default:
-        return "20";
+        return "19";
     }
   };
 
@@ -599,47 +645,54 @@ export function InventoryClientView({
 
   return (
     <div className="space-y-6">
-      {/* Top Header & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Link
-            href="/materials"
-            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline mb-1.5 inline-flex items-center gap-1"
-          >
-            &larr; Back to Materials Management
-          </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-              Warehouse Inventory Control & Stock Valuation
+      {/* Executive Ethiopian-Standard Inventory Command Header */}
+      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white p-6 rounded-2xl border border-slate-800 shadow-lg space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
+                <Warehouse className="w-3.5 h-3.5 text-emerald-400" />
+                Ethiopian MoF Dir. 43/2010 (Model 19–23)
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">
+                IFRS IAS 2 Moving Avg Cost
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                PPA 433/2021 &bull; ESA / ERA
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              Inventory, Warehouse &amp; Materials Command Center
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-              IAS 2 Compliant
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
-              PPPA Directive 43/2010
-            </span>
+            <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-3xl">
+              ማዕከላዊ የእቃ ግምጃ ቤት እና የንብረት ክምችት አስተዳደር &bull; Unified perpetual stock ledger, MoF Model 19–23 vouchers, site requisitions (MR/OF-008), daily deliveries (OF-033), SKU catalog &amp; disposal board (MD-01).
+            </p>
           </div>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Perpetual store inventory valuation, moving average costing, voucher audit trails (GRN, SIV, ISTV, SRV), and safety stock replenishment.
-          </p>
-        </div>
 
-        {/* Global Print & Export Actions */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-750 transition-colors shadow-2xs cursor-pointer"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Export CSV</span>
-          </button>
-          <button
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-750 transition-colors shadow-2xs cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
-            <span>Print Report</span>
-          </button>
+          {/* Global Print & Export Actions */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href="/materials/requests/new"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-sm"
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>+ New Requisition (MR)</span>
+            </Link>
+            <button
+              onClick={handleExportCSV}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Export Valuation CSV</span>
+            </button>
+            <button
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 text-slate-300" />
+              <span>Print</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -736,18 +789,25 @@ export function InventoryClientView({
             <span>Model 23 (SAV / ማስተካከያ)</span>
           </Link>
           <Link
+            href="/materials/requests/reports/of-008"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600/90 hover:bg-emerald-600 text-white border border-emerald-400/40 shadow-2xs transition-all"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>OF-008 Requisition</span>
+          </Link>
+          <Link
             href="/materials/inventory/reports/daily-delivery"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600/90 hover:bg-indigo-600 text-white border border-indigo-400/40 shadow-2xs transition-all hover:scale-102"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-indigo-600/90 hover:bg-indigo-600 text-white border border-indigo-400/40 shadow-2xs transition-all"
           >
             <Truck className="w-3.5 h-3.5" />
             <span>OF-033 (Daily Delivery / ዕለታዊ ርክክብ)</span>
           </Link>
           <Link
-            href="/materials/deliveries"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-600/40 shadow-2xs transition-all hover:scale-102"
+            href="/materials/disposal/reports/of-035"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-600/40 shadow-2xs transition-all"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-amber-400" />
-            <span>Delivery Ledger (6,000+ Records)</span>
+            <Trash2 className="w-3.5 h-3.5 text-amber-400" />
+            <span>OF-035 Disposal (MD-01)</span>
           </Link>
         </div>
       </div>
@@ -857,65 +917,114 @@ export function InventoryClientView({
       </div>
 
       {/* Navigation Tabs */}
+      {/* Unified Module Desks Navigation Bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 dark:border-slate-800 pb-3">
         <button
-          onClick={() => setActiveTab("stock")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+          onClick={() => selectTab("stock")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
             activeTab === "stock"
-              ? "bg-blue-600 text-white shadow-xs"
+              ? "bg-emerald-600 text-white shadow-xs"
               : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
           }`}
         >
           <Package className="w-4 h-4" />
-          Perpetual Stock & Valuation Register ({filteredMaterials.length})
+          Stock &amp; IAS 2 Valuation ({filteredMaterials.length})
         </button>
 
         <button
-          onClick={() => setActiveTab("vouchers")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+          onClick={() => selectTab("vouchers")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
             activeTab === "vouchers"
-              ? "bg-blue-600 text-white shadow-xs"
+              ? "bg-emerald-600 text-white shadow-xs"
               : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
           }`}
         >
           <ArrowRightLeft className="w-4 h-4" />
-          Warehouse Voucher Audit Ledger ({transactions.length})
+          MoF Vouchers M-19–23 ({transactions.length})
         </button>
 
         <button
-          onClick={() => setActiveTab("reorder")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-            activeTab === "reorder"
+          onClick={() => selectTab("requests")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === "requests"
               ? "bg-blue-600 text-white shadow-xs"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <ClipboardCheck className="w-4 h-4" />
+          Site Requisitions MR/OF-008 ({materialRequests.length})
+        </button>
+
+        <button
+          onClick={() => selectTab("deliveries")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === "deliveries"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Truck className="w-4 h-4" />
+          Daily Deliveries OF-033 ({deliveryTotalCount})
+        </button>
+
+        <button
+          onClick={() => selectTab("catalog")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === "catalog"
+              ? "bg-slate-900 dark:bg-blue-600 text-white shadow-xs"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          SKU Master Catalog ({materials.length})
+        </button>
+
+        <button
+          onClick={() => selectTab("disposal")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === "disposal"
+              ? "bg-amber-600 text-white shadow-xs"
+              : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <Trash2 className="w-4 h-4" />
+          Disposal Board MD-01 ({disposalRecords.length})
+        </button>
+
+        <button
+          onClick={() => selectTab("reorder")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === "reorder"
+              ? "bg-rose-600 text-white shadow-xs"
               : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
           }`}
         >
           <BarChart3 className="w-4 h-4" />
-          Safety Stock & Reorder Analytics (EOQ)
+          Reorder &amp; EOQ ({lowStockCount})
         </button>
 
         <button
-          onClick={() => setActiveTab("stores")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+          onClick={() => selectTab("stores")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
             activeTab === "stores"
-              ? "bg-blue-600 text-white shadow-xs"
+              ? "bg-emerald-600 text-white shadow-xs"
               : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
           }`}
         >
           <Warehouse className="w-4 h-4" />
-          Depots & Statutory Administration ({stores.length})
+          Depots &amp; Warehouses ({stores.length})
         </button>
 
         <button
-          onClick={() => setActiveTab("critical")}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+          onClick={() => selectTab("critical")}
+          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
             activeTab === "critical"
               ? "bg-teal-600 text-white shadow-xs"
               : "bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700"
           }`}
         >
-          <Scale className="w-4 h-4 text-amber-300" />
-          Critical Fleet Consumables (Gas Oil, Tires, Radiator Caps)
+          <Scale className="w-4 h-4" />
+          Critical Plant Consumables
         </button>
       </div>
 
@@ -2425,6 +2534,52 @@ export function InventoryClientView({
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB 6: SITE MATERIAL REQUISITIONS (MR/SR & OF-008) */}
+      {activeTab === "requests" && (
+        <MaterialRequestsClientView
+          embedded
+          initialRequests={materialRequests}
+          initialTransactions={requestTransactions}
+          stores={stores}
+          materials={materials.map((m) => ({
+            id: m.id,
+            code: m.code,
+            name: m.name,
+            uom: m.uom,
+          }))}
+          projects={projects}
+        />
+      )}
+
+      {/* TAB 7: DAILY DELIVERIES REGISTER (OF/AGA/SUP/033) */}
+      {activeTab === "deliveries" && (
+        <DeliveriesClientView
+          initialItems={deliveryItems}
+          totalItems={deliveryTotalCount}
+          stats={deliveryStats}
+          availableCategories={deliveryCategories}
+          availableProjects={deliveryProjects}
+        />
+      )}
+
+      {/* TAB 8: SKU MASTER CATALOG & ETHIOPIAN STANDARDS */}
+      {activeTab === "catalog" && (
+        <MaterialsCatalogClient
+          embedded
+          materials={materials}
+          stores={stores}
+        />
+      )}
+
+      {/* TAB 9: CONDEMNATION & DISPOSAL BOARD (MD-01 / OF-035) */}
+      {activeTab === "disposal" && (
+        <DisposalClientView
+          records={disposalRecords}
+          stores={stores}
+          projects={projects}
+        />
       )}
 
       {/* Official Ethiopian Store Voucher Print & Preview Modal */}

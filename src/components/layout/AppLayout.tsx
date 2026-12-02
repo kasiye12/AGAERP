@@ -167,15 +167,11 @@ const navigationGroups: NavGroupDef[] = [
     title: 'Materials & Supply Chain',
     icon: ShoppingCart,
     items: [
-      { name: 'Material Requisitions (MR/SR)', href: '/materials/requests', icon: Package, badge: 'MR', amharic: 'የሳይት እቃ መጠየቂያ' },
+      { name: 'Inventory & Stores Command', href: '/materials/inventory', icon: Package, badge: 'MoF 19-23', amharic: 'የእቃ ግምጃ ቤትና ክምችት አስተዳደር' },
       { name: 'Purchase Requisitions (PR)', href: '/procurement/requisitions', icon: ClipboardCheck, badge: 'PR', amharic: 'የግዢ መጠየቂያ' },
       { name: 'Quotations & RFQ Analysis', href: '/procurement/quotations', icon: Scale, badge: 'RFQ', amharic: 'የዋጋ ማወዳደሪያ' },
       { name: 'Purchase Orders (PO)', href: '/procurement/orders', icon: ShoppingCart, badge: 'PO', amharic: 'የግዢ ትዕዛዞች' },
-      { name: 'Central Inventory & Stores', href: '/materials/inventory', icon: Package, badge: 'M-19', amharic: 'የእቃ ግምጃ ቤት መዝገብ' },
-      { name: 'Material & Asset Disposal', href: '/materials/disposal', icon: Trash2, badge: 'MD-01', amharic: 'የተወገዱ እቃዎች መዝገብ' },
-      { name: 'Daily Deliveries Register', href: '/materials/deliveries', icon: Truck, badge: 'OF-033', amharic: 'ዕለታዊ ገቢ እቃዎች' },
       { name: 'Approved Vendors Directory', href: '/procurement/vendors', icon: Building2, amharic: 'የተፈቀዱ አቅራቢዎች' },
-      { name: 'Material Master Catalog', href: '/materials', icon: Layers, amharic: 'የእቃዎች ዝርዝር' },
       { name: 'Import/Export & Letter of Credit', href: '/import-export', icon: Globe, badge: 'LC', amharic: 'የውጭ ሀገር ግዢና ኤልሲ' },
     ]
   },

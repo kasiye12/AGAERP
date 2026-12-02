@@ -33,9 +33,10 @@ import {
 interface Props {
   materials: MaterialData[];
   stores: StoreOption[];
+  embedded?: boolean;
 }
 
-export function MaterialsCatalogClient({ materials, stores }: Props) {
+export function MaterialsCatalogClient({ materials, stores, embedded = false }: Props) {
   const [activeTab, setActiveTab] = useState<"catalog" | "standards">("catalog");
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -301,13 +302,15 @@ export function MaterialsCatalogClient({ materials, stores }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
-          <Link
-            href="/materials/inventory"
-            className="inline-flex items-center px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition-colors"
-          >
-            <Warehouse className="w-3.5 h-3.5 mr-1.5" />
-            Warehouse Ledger
-          </Link>
+          {!embedded && (
+            <Link
+              href="/materials/inventory"
+              className="inline-flex items-center px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs font-semibold hover:bg-emerald-100 transition-colors"
+            >
+              <Warehouse className="w-3.5 h-3.5 mr-1.5" />
+              Warehouse Ledger
+            </Link>
+          )}
           <Link
             href="/materials/requests"
             className="inline-flex items-center px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 rounded-lg text-xs font-semibold hover:bg-indigo-100 transition-colors"

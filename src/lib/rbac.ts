@@ -258,7 +258,7 @@ const ROUTE_RULES: RouteRule[] = [
   { path: "/finance", requiredModule: "FINANCE" },
 
   // 4. Procurement & Supply Chain / Materials
-  { path: "/materials/inventory", requiredModule: "WAREHOUSE" },
+  { path: "/materials/inventory", requiredModule: "WAREHOUSE_OR_PRC_OR_PMO" },
   { path: "/materials/deliveries", requiredModule: "WAREHOUSE" },
   { path: "/materials/requests", requiredModule: "WAREHOUSE_OR_PRC_OR_PMO" },
   { path: "/materials/disposal", requiredModule: "WAREHOUSE_OR_PRC" },

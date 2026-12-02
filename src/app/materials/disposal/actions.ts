@@ -429,6 +429,7 @@ export async function deleteDisposalRecord(id: string) {
     });
 
     safeRevalidate("/materials/disposal");
+    safeRevalidate("/materials/inventory");
     return { success: true };
   } catch (error: any) {
     console.error("Failed to delete disposal record:", error);

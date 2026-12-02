@@ -117,6 +117,7 @@ export async function submitMultiItemRequest(formData: FormData): Promise<{ succ
     });
 
     revalidatePath("/materials/requests");
+    revalidatePath("/materials/inventory");
     revalidatePath("/approvals");
     return { success: true };
   } catch (error: any) {
