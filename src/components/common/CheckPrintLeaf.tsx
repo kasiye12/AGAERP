@@ -57,6 +57,10 @@ interface CheckPrintLeafProps {
   printCount?: number;
   showCalibrationGrid?: boolean;
   showCheckBorder?: boolean;
+  showMarginGuides?: boolean;
+  cleanLeafMode?: boolean;
+  offsetXMm?: number;
+  offsetYMm?: number;
   className?: string;
 }
 
@@ -68,20 +72,27 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
   printCount = 1,
   showCalibrationGrid = false,
   showCheckBorder = true,
+  showMarginGuides = true,
+  cleanLeafMode = false,
+  offsetXMm = 0,
+  offsetYMm = 0,
   className = "",
 }) => {
   const { fieldPositions } = template;
   const widthMm = template.checkWidthMm || 205;
   const heightMm = template.checkHeightMm || 85;
+  const x = (mm: number) => mm + offsetXMm;
+  const y = (mm: number) => mm + offsetYMm;
 
-  // Format date
+  // Format date (Clean Pre-Printed Leaf always uses crisp MMM DD,YYYY unless explicitly overridden)
   const dateInfo = formatDateForCheck(
     check.checkDate,
-    fieldPositions.date.format || "SEPARATED_BOXES"
+    cleanLeafMode ? ("MMM DD,YYYY" as any) : fieldPositions.date.format || "SEPARATED_BOXES"
   );
 
   // Format amount in words
   const isCbeStyle =
+    cleanLeafMode ||
     template.name?.includes("CBE") ||
     (template as any).code?.includes("CBE") ||
     fieldPositions.amountWordsLine1?.prefix === "";
@@ -112,7 +123,9 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
   });
 
   const fontStyle = {
-    fontFamily: template.fontFamily || "'Courier Prime', 'Courier New', Courier, monospace",
+    fontFamily: cleanLeafMode
+      ? "'Consolas', 'Lucida Console', 'DejaVu Sans Mono', monospace"
+      : template.fontFamily || "'Consolas', 'Courier Prime', 'Courier New', Courier, monospace",
   };
 
   return (
@@ -139,6 +152,16 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
           margin: 0;
         }
       `}</style>
+
+      {/* Printable Margin Dotted Alignment Guides (Screen Only, Hidden on Physical Print) */}
+      {showMarginGuides && (
+        <div className="print:hidden pointer-events-none absolute inset-0 z-10">
+          <div className="absolute left-0 right-0 border-t border-dashed border-slate-400/75" style={{ top: "6.5mm" }} />
+          <div className="absolute left-0 right-0 border-b border-dashed border-slate-400/75" style={{ bottom: "6.5mm" }} />
+          <div className="absolute top-0 bottom-0 border-l border-dashed border-slate-400/75" style={{ left: "4.5mm" }} />
+          <div className="absolute top-0 bottom-0 border-r border-dashed border-slate-400/75" style={{ right: "12.5mm" }} />
+        </div>
+      )}
 
       {/* Calibration Grid (Visible only when requested for alignment) */}
       {showCalibrationGrid && (
@@ -197,13 +220,13 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
       )}
 
       {/* 1. "A/C PAYEE ONLY" CROSSING (Top-Left Parallel Diagonal Lines) */}
-      {(check.isAccountPayee ?? template.accountPayeeCross) &&
+      {(cleanLeafMode ? check.isAccountPayee === true : (check.isAccountPayee ?? template.accountPayeeCross)) &&
         fieldPositions.accountPayee?.enabled !== false && (
           <div
             className="absolute z-10 pointer-events-none"
             style={{
-              left: `${fieldPositions.accountPayee.xMm}mm`,
-              top: `${fieldPositions.accountPayee.yMm}mm`,
+              left: `${x(fieldPositions.accountPayee.xMm)}mm`,
+              top: `${y(fieldPositions.accountPayee.yMm)}mm`,
               transform: `rotate(${fieldPositions.accountPayee.angleDeg ?? -25}deg)`,
               transformOrigin: "center center",
             }}
@@ -223,8 +246,8 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
         <div
           className="absolute z-10 pointer-events-none"
           style={{
-            left: `${fieldPositions.accountPayee?.xMm || 22}mm`,
-            top: `${(fieldPositions.accountPayee?.yMm || 12) + 10}mm`,
+            left: `${x(fieldPositions.accountPayee?.xMm || 22)}mm`,
+            top: `${y((fieldPositions.accountPayee?.yMm || 12) + 10)}mm`,
             transform: `rotate(${fieldPositions.accountPayee?.angleDeg ?? -25}deg)`,
             transformOrigin: "center center",
           }}
@@ -240,13 +263,13 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
         <div
           className="absolute z-10 flex items-center"
           style={{
-            left: `${fieldPositions.date.xMm}mm`,
-            top: `${fieldPositions.date.yMm}mm`,
+            left: `${x(cleanLeafMode ? 162 : fieldPositions.date.xMm)}mm`,
+            top: `${y(cleanLeafMode ? 22 : fieldPositions.date.yMm)}mm`,
             fontSize: `${fieldPositions.date.fontSizePt || 10}pt`,
-            fontWeight: fieldPositions.date.fontWeight || "bold",
+            fontWeight: cleanLeafMode ? "500" : fieldPositions.date.fontWeight || "bold",
           }}
         >
-          {fieldPositions.date.isBoxed ? (
+          {!cleanLeafMode && fieldPositions.date.isBoxed ? (
             <div
               className="flex items-center"
               style={{ gap: `${fieldPositions.date.boxGapMm ?? 1.5}mm` }}
@@ -266,7 +289,7 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
               ))}
             </div>
           ) : (
-            <span className="tracking-widest font-mono font-bold">
+            <span className={cleanLeafMode ? "tracking-tight" : "tracking-wider font-bold"}>
               {dateInfo.formattedString}
             </span>
           )}
@@ -274,12 +297,12 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
       )}
 
       {/* 2b. BRANCH NAME (Optional & Editable - No hardcoded fallback) */}
-      {(check.printBranchName ?? (fieldPositions.branch?.enabled && !!check.branchName?.trim())) && check.branchName?.trim() && (
+      {(check.printBranchName ?? (!cleanLeafMode && fieldPositions.branch?.enabled && !!check.branchName?.trim())) && check.branchName?.trim() && (
         <div
           className="absolute z-10 whitespace-nowrap font-serif font-black uppercase text-slate-900 select-none tracking-wider leading-none"
           style={{
-            left: `${fieldPositions.branch?.xMm || 108}mm`,
-            top: `${fieldPositions.branch?.yMm || 22}mm`,
+            left: `${x(fieldPositions.branch?.xMm || 108)}mm`,
+            top: `${y(fieldPositions.branch?.yMm || 22)}mm`,
             fontSize: `${fieldPositions.branch?.fontSizePt || 13}pt`,
             fontWeight: fieldPositions.branch?.fontWeight || "bold",
           }}
@@ -291,29 +314,33 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
       {/* 3. PAYEE NAME */}
       {fieldPositions.payee?.enabled !== false && (
         <div
-          className="absolute z-10 whitespace-nowrap overflow-hidden text-ellipsis font-bold"
+          className="absolute z-10 whitespace-nowrap overflow-hidden text-ellipsis"
           style={{
-            left: `${fieldPositions.payee.xMm}mm`,
-            top: `${fieldPositions.payee.yMm}mm`,
-            maxWidth: `${fieldPositions.payee.maxWidthMm ?? 155}mm`,
-            fontSize: `${fieldPositions.payee.fontSizePt || 11}pt`,
-            fontWeight: fieldPositions.payee.fontWeight || "bold",
+            left: `${x(cleanLeafMode ? 67 : fieldPositions.payee.xMm)}mm`,
+            top: `${y(cleanLeafMode ? 41 : fieldPositions.payee.yMm)}mm`,
+            maxWidth: `${fieldPositions.payee.maxWidthMm ?? 130}mm`,
+            fontSize: `${fieldPositions.payee.fontSizePt || 10.5}pt`,
+            fontWeight: cleanLeafMode ? "500" : fieldPositions.payee.fontWeight || "bold",
           }}
         >
-          <span>{fieldPositions.payee.prefix ?? template.wordsPrefix ?? "***"}</span>
-          <span className="mx-1 uppercase">{check.payeeName}</span>
-          <span>{fieldPositions.payee.suffix ?? template.wordsSuffix ?? "***"}</span>
+          {!cleanLeafMode && (fieldPositions.payee.prefix ?? template.wordsPrefix) && (
+            <span className="mr-1">{fieldPositions.payee.prefix ?? template.wordsPrefix}</span>
+          )}
+          <span>{check.payeeName}</span>
+          {!cleanLeafMode && (fieldPositions.payee.suffix ?? template.wordsSuffix) && (
+            <span className="ml-1">{fieldPositions.payee.suffix ?? template.wordsSuffix}</span>
+          )}
         </div>
       )}
 
       {/* 4. "OR BEARER" STRIKE-THROUGH (ወይም ላመጣው) */}
-      {(check.isBearerStruck ?? template.strikeBearer) &&
+      {(cleanLeafMode ? check.isBearerStruck === true : (check.isBearerStruck ?? template.strikeBearer)) &&
         fieldPositions.bearerStrike?.enabled !== false && (
           <div
             className="absolute z-10 pointer-events-none select-none font-mono font-bold tracking-widest text-slate-900 leading-none"
             style={{
-              left: `${fieldPositions.bearerStrike.xMm}mm`,
-              top: `${fieldPositions.bearerStrike.yMm}mm`,
+              left: `${x(fieldPositions.bearerStrike.xMm)}mm`,
+              top: `${y(fieldPositions.bearerStrike.yMm)}mm`,
               fontSize: `${fieldPositions.bearerStrike.fontSizePt || 9.5}pt`,
             }}
           >
@@ -324,19 +351,21 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
       {/* 5. AMOUNT IN WORDS - LINE 1 */}
       {fieldPositions.amountWordsLine1?.enabled !== false && (
         <div
-          className="absolute z-10 whitespace-nowrap font-bold"
+          className="absolute z-10 whitespace-nowrap"
           style={{
-            left: `${fieldPositions.amountWordsLine1.xMm}mm`,
-            top: `${fieldPositions.amountWordsLine1.yMm}mm`,
-            maxWidth: `${fieldPositions.amountWordsLine1.maxWidthMm ?? 155}mm`,
+            left: `${x(cleanLeafMode ? 63 : fieldPositions.amountWordsLine1.xMm)}mm`,
+            top: `${y(cleanLeafMode ? 52 : fieldPositions.amountWordsLine1.yMm)}mm`,
+            maxWidth: `${fieldPositions.amountWordsLine1.maxWidthMm ?? 135}mm`,
             fontSize: `${fieldPositions.amountWordsLine1.fontSizePt || 10}pt`,
-            fontWeight: fieldPositions.amountWordsLine1.fontWeight || "bold",
+            fontWeight: cleanLeafMode ? "500" : fieldPositions.amountWordsLine1.fontWeight || "bold",
           }}
         >
-          <span>{fieldPositions.amountWordsLine1.prefix ?? template.wordsPrefix ?? "***"}</span>
-          <span className="mx-1">{wordsLine1}</span>
-          {!wordsLine2 && (
-            <span>{fieldPositions.amountWordsLine1.suffix ?? template.wordsSuffix ?? "ONLY ***"}</span>
+          {!cleanLeafMode && (fieldPositions.amountWordsLine1.prefix ?? template.wordsPrefix) && (
+            <span className="mr-1">{fieldPositions.amountWordsLine1.prefix ?? template.wordsPrefix}</span>
+          )}
+          <span>{wordsLine1}</span>
+          {!cleanLeafMode && !wordsLine2 && (fieldPositions.amountWordsLine1.suffix ?? template.wordsSuffix) && (
+            <span className="ml-1">{fieldPositions.amountWordsLine1.suffix ?? template.wordsSuffix}</span>
           )}
         </div>
       )}
@@ -344,51 +373,55 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
       {/* 6. AMOUNT IN WORDS - LINE 2 */}
       {fieldPositions.amountWordsLine2?.enabled !== false && wordsLine2 && (
         <div
-          className="absolute z-10 whitespace-nowrap font-bold"
+          className="absolute z-10 whitespace-nowrap"
           style={{
-            left: `${fieldPositions.amountWordsLine2.xMm}mm`,
-            top: `${fieldPositions.amountWordsLine2.yMm}mm`,
+            left: `${x(cleanLeafMode ? 63 : fieldPositions.amountWordsLine2.xMm)}mm`,
+            top: `${y(cleanLeafMode ? 58 : fieldPositions.amountWordsLine2.yMm)}mm`,
             maxWidth: `${fieldPositions.amountWordsLine2.maxWidthMm ?? 120}mm`,
             fontSize: `${fieldPositions.amountWordsLine2.fontSizePt || 10}pt`,
-            fontWeight: fieldPositions.amountWordsLine2.fontWeight || "bold",
+            fontWeight: cleanLeafMode ? "500" : fieldPositions.amountWordsLine2.fontWeight || "bold",
           }}
         >
-          <span>{fieldPositions.amountWordsLine2.prefix ?? ""}</span>
-          <span className="mx-1">{wordsLine2}</span>
-          <span>{fieldPositions.amountWordsLine2.suffix ?? template.wordsSuffix ?? "ONLY ***"}</span>
-        </div>
-      )}
-
-      {/* 7. AMOUNT IN NUMBERS (BOXED / PREFIXED) */}
-      {fieldPositions.amountNumbers?.enabled !== false && (
-        <div
-          className="absolute z-10 flex flex-col items-end font-bold tracking-wider text-right font-mono"
-          style={{
-            left: `${fieldPositions.amountNumbers.xMm}mm`,
-            top: `${fieldPositions.amountNumbers.yMm}mm`,
-            fontSize: `${fieldPositions.amountNumbers.fontSizePt || 12}pt`,
-            fontWeight: fieldPositions.amountNumbers.fontWeight || "bold",
-          }}
-        >
-          <div>
-            {fieldPositions.amountNumbers.prefix ?? template.amountPrefix ?? ""}
-            {formattedNumber}
-          </div>
-          {(fieldPositions.amountNumbers.suffix ?? template.amountSuffix) && (
-            <div className="w-full text-right tracking-widest leading-none">
-              {fieldPositions.amountNumbers.suffix ?? template.amountSuffix}
-            </div>
+          {!cleanLeafMode && fieldPositions.amountWordsLine2.prefix && (
+            <span className="mr-1">{fieldPositions.amountWordsLine2.prefix}</span>
+          )}
+          <span>{wordsLine2}</span>
+          {!cleanLeafMode && (fieldPositions.amountWordsLine2.suffix ?? template.wordsSuffix) && (
+            <span className="ml-1">{fieldPositions.amountWordsLine2.suffix ?? template.wordsSuffix}</span>
           )}
         </div>
       )}
 
+      {/* 7. AMOUNT IN NUMBERS (INLINE SUFFIX WITH SECURITY ASTERISKS: e.g. 7,458.00 **) */}
+      {fieldPositions.amountNumbers?.enabled !== false && (
+        <div
+          className="absolute z-10 whitespace-nowrap text-right"
+          style={{
+            left: `${x(cleanLeafMode ? 158 : fieldPositions.amountNumbers.xMm)}mm`,
+            top: `${y(cleanLeafMode ? 53 : fieldPositions.amountNumbers.yMm)}mm`,
+            fontSize: `${fieldPositions.amountNumbers.fontSizePt || 11}pt`,
+            fontWeight: cleanLeafMode ? "600" : fieldPositions.amountNumbers.fontWeight || "bold",
+          }}
+        >
+          {!cleanLeafMode && (fieldPositions.amountNumbers.prefix ?? template.amountPrefix) ? (
+            <span>{fieldPositions.amountNumbers.prefix ?? template.amountPrefix}</span>
+          ) : null}
+          <span>{formattedNumber}</span>
+          {(cleanLeafMode ? "**" : fieldPositions.amountNumbers.suffix ?? template.amountSuffix) ? (
+            <span className="ml-1.5">
+              {cleanLeafMode ? "**" : fieldPositions.amountNumbers.suffix ?? template.amountSuffix}
+            </span>
+          ) : null}
+        </div>
+      )}
+
       {/* 8. SIGNATORIES AREA */}
-      {fieldPositions.signatories?.enabled !== false && (
+      {!cleanLeafMode && fieldPositions.signatories?.enabled !== false && (
         <div
           className="absolute z-10 text-center font-medium"
           style={{
-            left: `${fieldPositions.signatories.xMm}mm`,
-            top: `${fieldPositions.signatories.yMm}mm`,
+            left: `${x(fieldPositions.signatories.xMm)}mm`,
+            top: `${y(fieldPositions.signatories.yMm)}mm`,
             maxWidth: `${fieldPositions.signatories.maxWidthMm ?? 60}mm`,
             fontSize: `${fieldPositions.signatories.fontSizePt || 8}pt`,
           }}
@@ -407,14 +440,15 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
       )}
 
       {/* 9. VOUCHER REFERENCE / MEMO (Bottom Left) */}
-      {template.printVoucherRef &&
+      {!cleanLeafMode &&
+        template.printVoucherRef &&
         fieldPositions.voucherRef?.enabled !== false &&
         (check.voucherRef || check.memo) && (
           <div
             className="absolute z-10 text-[7.5pt] font-mono text-slate-600 truncate"
             style={{
-              left: `${fieldPositions.voucherRef.xMm}mm`,
-              top: `${fieldPositions.voucherRef.yMm}mm`,
+              left: `${x(fieldPositions.voucherRef.xMm)}mm`,
+              top: `${y(fieldPositions.voucherRef.yMm)}mm`,
               maxWidth: `${fieldPositions.voucherRef.maxWidthMm ?? 80}mm`,
             }}
           >
@@ -424,14 +458,15 @@ export const CheckPrintLeaf: React.FC<CheckPrintLeafProps> = ({
         )}
 
       {/* 10. CHECK NUMBER (Optional override or top-corner printing) */}
-      {template.printCheckNumber &&
+      {!cleanLeafMode &&
+        template.printCheckNumber &&
         fieldPositions.checkNumber &&
         fieldPositions.checkNumber.enabled !== false && (
           <div
             className="absolute z-10 font-mono font-bold"
             style={{
-              left: `${fieldPositions.checkNumber.xMm}mm`,
-              top: `${fieldPositions.checkNumber.yMm}mm`,
+              left: `${x(fieldPositions.checkNumber.xMm)}mm`,
+              top: `${y(fieldPositions.checkNumber.yMm)}mm`,
               fontSize: `${fieldPositions.checkNumber.fontSizePt || 10}pt`,
             }}
           >

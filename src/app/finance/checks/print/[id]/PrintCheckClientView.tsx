@@ -40,6 +40,10 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
   const [selectedTemplateId, setSelectedTemplateId] = useState(defaultTemplate?.id || "");
   const [branchName, setBranchName] = useState(check.bankAccount?.branchName || "");
   const [printBranchName, setPrintBranchName] = useState(false);
+  const [cleanLeafMode, setCleanLeafMode] = useState(true);
+  const [includeAcPayee, setIncludeAcPayee] = useState(false);
+  const [offsetXMm, setOffsetXMm] = useState(0);
+  const [offsetYMm, setOffsetYMm] = useState(0);
   const [showGrid, setShowGrid] = useState(false);
   const [hasPrinted, setHasPrinted] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -242,35 +246,111 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
           </div>
         </div>
 
-        {/* Branch Name & Print Options Card (Editable & Optional) */}
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5 flex-1 max-w-md">
-            <span className="font-bold text-slate-700 dark:text-slate-300 shrink-0">
-              Branch Name:
-            </span>
-            <input
-              type="text"
-              value={branchName}
-              onChange={(e) => setBranchName(e.target.value)}
-              placeholder="e.g. Meri Branch, Bole Branch, Finfine"
-              className="flex-1 px-3 py-1.5 font-medium border rounded-xl bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white"
-            />
+        {/* Branch Name, Clean Pre-Printed Mode & Millimeter Calibration Card */}
+        <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3 text-xs">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-800 dark:text-slate-100">
+                <input
+                  type="checkbox"
+                  checked={cleanLeafMode}
+                  onChange={(e) => setCleanLeafMode(e.target.checked)}
+                  className="rounded text-blue-600 w-4 h-4 border-slate-300"
+                />
+                <span>Pre-Printed Bank Leaf Mode (Date, Payee, Words &amp; Amount Only)</span>
+              </label>
+
+              <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={includeAcPayee}
+                  onChange={(e) => setIncludeAcPayee(e.target.checked)}
+                  className="rounded text-blue-600 w-4 h-4 border-slate-300"
+                />
+                <span>Include A/C Payee Crossing</span>
+              </label>
+
+              <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={printBranchName}
+                  onChange={(e) => setPrintBranchName(e.target.checked)}
+                  className="rounded text-blue-600 w-4 h-4 border-slate-300"
+                />
+                <span>Print Branch Name</span>
+              </label>
+            </div>
+
+            {printBranchName && (
+              <div className="flex items-center gap-2 max-w-xs w-full">
+                <span className="font-bold text-slate-600 dark:text-slate-400 shrink-0">
+                  Branch:
+                </span>
+                <input
+                  type="text"
+                  value={branchName}
+                  onChange={(e) => setBranchName(e.target.value)}
+                  placeholder="e.g. Meri Branch, Bole"
+                  className="flex-1 px-2.5 py-1 font-medium border rounded-lg bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+            )}
           </div>
 
-          <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={printBranchName}
-              onChange={(e) => setPrintBranchName(e.target.checked)}
-              className="rounded text-blue-600 w-4 h-4 border-slate-300"
-            />
-            <span>Print Branch Name on Cheque (Optional)</span>
-          </label>
+          <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Sliders className="w-3.5 h-3.5 text-blue-600" />
+                Printer Tray Fine-Tune (mm):
+              </span>
+              <label className="inline-flex items-center gap-1.5 font-mono">
+                <span>X Offset:</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="-15"
+                  max="15"
+                  value={offsetXMm}
+                  onChange={(e) => setOffsetXMm(Number(e.target.value) || 0)}
+                  className="w-16 px-2 py-0.5 border rounded-md bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white text-center"
+                />
+                <span>mm</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 font-mono">
+                <span>Y Offset:</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="-15"
+                  max="15"
+                  value={offsetYMm}
+                  onChange={(e) => setOffsetYMm(Number(e.target.value) || 0)}
+                  className="w-16 px-2 py-0.5 border rounded-md bg-slate-50 dark:bg-slate-800 dark:border-slate-700 text-slate-900 dark:text-white text-center"
+                />
+                <span>mm</span>
+              </label>
+              {(offsetXMm !== 0 || offsetYMm !== 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOffsetXMm(0);
+                    setOffsetYMm(0);
+                  }}
+                  className="text-blue-600 hover:underline font-semibold cursor-pointer"
+                >
+                  Reset (0, 0)
+                </button>
+              )}
+            </div>
+            <span className="text-slate-400">
+              Dashed margin guides show printable bounds on screen only &mdash; they never print on paper.
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Main Check Leaf Render Area */}
-      <div className="flex items-center justify-center py-6 sm:py-10 overflow-x-auto print:p-0 print:m-0 print:overflow-visible">
+      {/* Main Check Leaf Render Area (Neutral Report-Designer Canvas Matching Pre-Printed Leaf Preview) */}
+      <div className="max-w-5xl mx-auto rounded-2xl bg-[#cccccc] dark:bg-slate-900 border border-slate-300 dark:border-slate-800 shadow-inner flex items-center justify-center py-8 sm:py-12 px-4 overflow-x-auto print:max-w-none print:rounded-none print:border-none print:bg-transparent print:shadow-none print:p-0 print:m-0 print:overflow-visible">
         <CheckPrintLeaf
           check={{
             id: check.id,
@@ -285,9 +365,9 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
             printBranchName: printBranchName && !!branchName.trim(),
             accountNumber: check.bankAccount?.accountNumber,
             signatories: check.bankAccount?.signatories,
-            isAccountPayee: check.isAccountPayee,
-            isNonNegotiable: check.isNonNegotiable,
-            isBearerStruck: check.isBearerStruck,
+            isAccountPayee: cleanLeafMode ? includeAcPayee : check.isAccountPayee,
+            isNonNegotiable: cleanLeafMode ? false : check.isNonNegotiable,
+            isBearerStruck: cleanLeafMode ? false : check.isBearerStruck,
           }}
           template={activeTemplate}
           isReprint={isReprint}
@@ -295,6 +375,10 @@ export const PrintCheckClientView: React.FC<PrintCheckClientViewProps> = ({
           printCount={(check.printCount || 0) + 1}
           showCalibrationGrid={showGrid}
           showCheckBorder={true}
+          showMarginGuides={true}
+          cleanLeafMode={cleanLeafMode}
+          offsetXMm={offsetXMm}
+          offsetYMm={offsetYMm}
         />
       </div>
 

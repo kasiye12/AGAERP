@@ -86,13 +86,13 @@ export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
     code: "CBE",
     name: "Print Templates\\Cheques\\CBE.repx",
     bankName: "Commercial Bank of Ethiopia",
-    description: "Axolon ERP CBE Check Layout - Pre-printed corporate stock (205mm × 85mm).",
+    description: "Clean Pre-Printed Bank Cheque Leaf Overlay (205mm × 85mm) — Date, Payee, Words & Amount only.",
     isDefault: true,
     checkWidthMm: 205,
     checkHeightMm: 85,
     orientation: "LANDSCAPE",
     feedDirection: "RIGHT_FIRST",
-    fontFamily: "'Courier Prime', 'Courier New', Courier, monospace",
+    fontFamily: "'Consolas', 'Lucida Console', 'DejaVu Sans Mono', monospace",
     currency: "ETB",
     currencyWords: "",
     fractionWords: "100",
@@ -108,10 +108,10 @@ export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
     printSignatoryLabels: false,
     fieldPositions: {
       date: {
-        xMm: 160,
-        yMm: 36,
+        xMm: 162,
+        yMm: 22,
         fontSizePt: 10,
-        fontWeight: "bold",
+        fontWeight: "normal",
         format: "MMM DD,YYYY" as any,
         isBoxed: false,
         enabled: true,
@@ -124,41 +124,41 @@ export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
         enabled: false,
       },
       payee: {
-        xMm: 78,
-        yMm: 46,
-        maxWidthMm: 125,
-        fontSizePt: 11,
-        fontWeight: "bold",
+        xMm: 67,
+        yMm: 41,
+        maxWidthMm: 130,
+        fontSizePt: 10.5,
+        fontWeight: "normal",
         prefix: "",
         suffix: "",
         enabled: true,
       },
       amountWordsLine1: {
-        xMm: 75,
-        yMm: 54,
-        maxWidthMm: 135,
+        xMm: 63,
+        yMm: 52,
+        maxWidthMm: 100,
         fontSizePt: 10,
-        fontWeight: "bold",
+        fontWeight: "normal",
         prefix: "",
         suffix: "",
         enabled: true,
       },
       amountWordsLine2: {
-        xMm: 75,
-        yMm: 62,
-        maxWidthMm: 125,
+        xMm: 63,
+        yMm: 58,
+        maxWidthMm: 100,
         fontSizePt: 10,
-        fontWeight: "bold",
+        fontWeight: "normal",
         prefix: "",
         suffix: "",
         enabled: true,
       },
       amountNumbers: {
-        xMm: 155,
-        yMm: 54,
+        xMm: 158,
+        yMm: 53,
         maxWidthMm: 45,
-        fontSizePt: 12,
-        fontWeight: "bold",
+        fontSizePt: 11,
+        fontWeight: "normal",
         prefix: "",
         suffix: "**",
         enabled: true,
@@ -168,7 +168,7 @@ export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
         yMm: 10,
         angleDeg: -35,
         text: "A/C PAYEE ONLY",
-        enabled: true,
+        enabled: false,
       },
       bearerStrike: {
         xMm: 165,
@@ -209,7 +209,7 @@ export const STANDARD_ETHIOPIAN_CHECK_TEMPLATES: CheckTemplateConfig[] = [
     name: "Commercial Bank of Ethiopia (CBE) - Standard Cheque",
     bankName: "Commercial Bank of Ethiopia",
     description: "Official layout for Commercial Bank of Ethiopia (CBE) 205mm × 85mm standard corporate cheque leaves.",
-    isDefault: true,
+    isDefault: false,
     checkWidthMm: 205,
     checkHeightMm: 85,
     orientation: "LANDSCAPE",
@@ -1093,10 +1093,14 @@ export function formatAmountInWordsForCheque(
     .replace(/\s+Birr\s+Only$/i, "")
     .trim();
 
-  const centsText = `${String(cents).padStart(2, "0")}/ 100`;
-  const fullWords = `${rawWords} and ${centsText}`;
+  const centsText = `and ${String(cents).padStart(2, "0")}/ 100`;
 
-  return splitAmountInWords(fullWords, maxCharsLine1);
+  // If integer words fit cleanly on line 1, place "and XX/ 100" neatly on line 2
+  if (rawWords.length <= maxCharsLine1 && `${rawWords} ${centsText}`.length > maxCharsLine1 - 6) {
+    return { line1: rawWords, line2: centsText };
+  }
+
+  return splitAmountInWords(`${rawWords} ${centsText}`, maxCharsLine1);
 }
 
 /**

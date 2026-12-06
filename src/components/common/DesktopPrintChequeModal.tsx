@@ -713,7 +713,7 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
 
           {/* CANVAS VIEWPORT */}
           <div
-            className="p-8 bg-[#9ca3af] dark:bg-slate-950 flex items-center justify-center overflow-auto shadow-inner"
+            className="p-8 bg-[#cccccc] dark:bg-slate-950 flex items-center justify-center overflow-auto shadow-inner"
             style={{ minHeight: "260px", maxHeight: "420px" }}
           >
             <div
@@ -722,32 +722,34 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
                 transform: `scale(${zoomLevel / 100})`,
               }}
             >
-              {/* Dashed outer margin boundary box (Matches Image 1) */}
-              <div className="p-4 border border-dashed border-slate-400 bg-transparent">
-                <CheckPrintLeaf
-                  check={{
-                    id: currentCheck.id,
-                    checkNumber: chqNumber || currentCheck.checkNumber,
-                    payeeName: printName || payeeName || currentCheck.payeeName,
-                    amount: Number(amount || currentCheck.amount || 0),
-                    checkDate: checkDate || currentCheck.checkDate,
-                    memo: currentCheck.memo,
-                    voucherRef: currentCheck.paymentVoucher?.voucherNo,
-                    bankName: currentCheck.bankAccount?.bankName,
-                    branchName: branchName,
-                    printBranchName: printBranchName && !!branchName.trim(),
-                    accountNumber: currentCheck.bankAccount?.accountNumber,
-                    signatories: currentCheck.bankAccount?.signatories,
-                    isAccountPayee: isAcPayeeOnly,
-                    isNonNegotiable: isNonNegotiable,
-                    isBearerStruck: isBearerCrossed,
-                  }}
-                  template={activeTemplate}
-                  showCheckBorder={true}
-                  isReprint={currentCheck.printCount > 0}
-                  printCount={currentCheck.printCount}
-                />
-              </div>
+              <CheckPrintLeaf
+                check={{
+                  id: currentCheck.id,
+                  checkNumber: chqNumber || currentCheck.checkNumber,
+                  payeeName: printName || payeeName || currentCheck.payeeName,
+                  amount: Number(amount || currentCheck.amount || 0),
+                  checkDate: checkDate || currentCheck.checkDate,
+                  memo: currentCheck.memo,
+                  voucherRef: currentCheck.paymentVoucher?.voucherNo,
+                  bankName: currentCheck.bankAccount?.bankName,
+                  branchName: branchName,
+                  printBranchName: printBranchName && !!branchName.trim(),
+                  accountNumber: currentCheck.bankAccount?.accountNumber,
+                  signatories: currentCheck.bankAccount?.signatories,
+                  isAccountPayee: isAcPayeeOnly,
+                  isNonNegotiable: isNonNegotiable,
+                  isBearerStruck: isBearerCrossed,
+                }}
+                template={activeTemplate}
+                showCheckBorder={true}
+                showMarginGuides={true}
+                cleanLeafMode={
+                  activeTemplate?.code === "CBE" ||
+                  Boolean(activeTemplate?.name?.includes("CBE.repx"))
+                }
+                isReprint={currentCheck.printCount > 0}
+                printCount={currentCheck.printCount}
+              />
             </div>
           </div>
         </div>
@@ -1015,6 +1017,11 @@ export const DesktopPrintChequeModal: React.FC<DesktopPrintChequeModalProps> = (
             }}
             template={activeTemplate}
             showCheckBorder={false}
+            showMarginGuides={false}
+            cleanLeafMode={
+              activeTemplate?.code === "CBE" ||
+              Boolean(activeTemplate?.name?.includes("CBE.repx"))
+            }
             isReprint={currentCheck.printCount > 0}
             printCount={currentCheck.printCount}
           />
