@@ -1158,6 +1158,9 @@ export const GenerateMonthlyPayrollSchema = z.object({
     "Month must be between 1 and 13 (Meskerem to Pagume / Jan to Dec & 13th-Month)."
   ),
   year: numberCoerce("Payroll Year", 2000),
+  location: z.string().optional(),
+  department: z.string().optional(),
+  projectId: z.string().optional(),
 });
 
 // -------------------------------------------------------------

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import PayrollClientView, { SerializedPayrollRecord } from "./PayrollClientView";
+import PayrollClientView from "./PayrollClientView";
+import { SerializedPayrollRecord } from "./types";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";

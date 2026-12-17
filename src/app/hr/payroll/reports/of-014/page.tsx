@@ -13,6 +13,7 @@ interface OF014PageProps {
   searchParams?: Promise<{
     month?: string;
     year?: string;
+    location?: string;
     project?: string;
     department?: string;
   }>;
@@ -226,6 +227,9 @@ export default async function OF014MasterPayrollReportPage(props: OF014PageProps
       year={targetYear}
       monthNameEn={monthNameEn}
       monthNameAm={monthNameAm}
+      initialLocation={searchParams.location || "ALL"}
+      initialDepartment={searchParams.department || "ALL"}
+      initialProject={searchParams.project || "ALL"}
       companySettings={{
         companyNameEn: company.companyNameEn,
         companyNameAm: company.companyNameAm,

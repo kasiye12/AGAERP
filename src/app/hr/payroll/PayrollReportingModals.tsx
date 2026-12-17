@@ -16,7 +16,7 @@ import {
   Scale,
   Users,
 } from "lucide-react";
-import { SerializedPayrollRecord } from "./PayrollClientView";
+import { SerializedPayrollRecord } from "./types";
 import {
   getEthiopianPayrollMonthName,
   gregorianToEthiopian,

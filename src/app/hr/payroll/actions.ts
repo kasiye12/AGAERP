@@ -67,9 +67,16 @@ export async function calculateEthiopianTax(
   }
 }
 
+export interface GeneratePayrollFilters {
+  location?: string;
+  department?: string;
+  projectId?: string; // Optional: omit or "ALL" to generate across all staff; "UNASSIGNED" for non-project staff
+}
+
 export async function generateMonthlyPayroll(
   month: number,
-  year: number
+  year: number,
+  filters?: GeneratePayrollFilters
 ): Promise<{ success: boolean; message?: string }> {
   try {
     const auth = await requireModulePermission(undefined, "HR", "CREATE", "FIN_PROCESS_PAYROLL");
@@ -77,17 +84,54 @@ export async function generateMonthlyPayroll(
       return { success: false, message: auth.message };
     }
 
-    const validation = validateInput(GenerateMonthlyPayrollSchema, { month, year });
+    const validation = validateInput(GenerateMonthlyPayrollSchema, {
+      month,
+      year,
+      location: filters?.location,
+      department: filters?.department,
+      projectId: filters?.projectId,
+    });
     if (!validation.success) {
       return { success: false, message: validation.error };
     }
-    const activeEmployees = await prisma.employee.findMany({
-      where: { status: "ACTIVE" },
-      orderBy: { employeeCode: "asc" },
-    });
+
+    const locationFilter = filters?.location && filters.location !== "ALL" ? filters.location : undefined;
+    const departmentFilter = filters?.department && filters.department !== "ALL" ? filters.department : undefined;
+    const projectFilter = filters?.projectId && filters.projectId !== "ALL" ? filters.projectId : undefined;
+
+    const employeeWhere: Record<string, unknown> = { status: "ACTIVE" };
+    if (locationFilter) employeeWhere.location = locationFilter;
+    if (departmentFilter) employeeWhere.department = departmentFilter;
+    if (projectFilter === "UNASSIGNED") {
+      employeeWhere.projectId = null;
+    } else if (projectFilter) {
+      employeeWhere.projectId = projectFilter;
+    }
+
+    const [activeEmployees, salaryGrades] = await Promise.all([
+      prisma.employee.findMany({
+        where: employeeWhere,
+        orderBy: { employeeCode: "asc" },
+      }),
+      prisma.salaryGrade.findMany({
+        select: { code: true, transportAllowance: true, responsibilityAllowance: true },
+      }),
+    ]);
+
+    const gradeAllowanceMap = new Map(
+      salaryGrades.map((g) => [
+        g.code,
+        Math.round(
+          (Number(g.transportAllowance || 0) + Number(g.responsibilityAllowance || 0)) * 100
+        ) / 100,
+      ])
+    );
 
     if (activeEmployees.length === 0) {
-      return { success: false, message: "No active employees found to generate payroll." };
+      return {
+        success: false,
+        message: "No active employees matched the selected location/department/project filters.",
+      };
     }
 
     let processedCount = 0;
@@ -95,14 +139,30 @@ export async function generateMonthlyPayroll(
     for (const emp of activeEmployees) {
       const basic = Number(emp.basicSalary) || 0;
 
-      // Realistic construction allowances by department & role
-      let allowance = 1500;
-      if (emp.department === "Engineering" || emp.department === "Operations") {
-        allowance = basic > 30000 ? 5000 : 3500;
-      } else if (emp.department === "Finance" || emp.department === "HR & Legal") {
-        allowance = 2500;
-      } else if (emp.department === "Logistics") {
-        allowance = 3000;
+      const existingRec = await prisma.payrollRecord.findUnique({
+        where: {
+          employeeId_month_year: {
+            employeeId: emp.id,
+            month,
+            year,
+          },
+        },
+      });
+
+      // Preserve previously adjusted allowance if record already exists; else use SalaryGrade / Ethiopian transport policy
+      let allowance = existingRec ? Number(existingRec.allowances || 0) : 0;
+      if (!existingRec) {
+        if (emp.grade && gradeAllowanceMap.has(emp.grade)) {
+          allowance = gradeAllowanceMap.get(emp.grade) || 2200;
+        } else if (emp.department === "Engineering" || emp.department === "Operations") {
+          allowance = basic > 30000 ? 5000 : 3500;
+        } else if (emp.department === "Finance" || emp.department === "HR & Legal") {
+          allowance = 2500;
+        } else if (emp.department === "Logistics") {
+          allowance = 3000;
+        } else {
+          allowance = 2200;
+        }
       }
 
       // Check approved unsynced Per Diem claims for this employee & period
@@ -112,15 +172,6 @@ export async function generateMonthlyPayroll(
           month,
           year,
           status: { in: ["APPROVED", "SYNCED_TO_PAYROLL"] },
-        },
-      });
-      const existingRec = await prisma.payrollRecord.findUnique({
-        where: {
-          employeeId_month_year: {
-            employeeId: emp.id,
-            month,
-            year,
-          },
         },
       });
 
@@ -276,6 +327,14 @@ export async function generateMonthlyPayroll(
       processedCount++;
     }
 
+    const scopeLabel = [
+      locationFilter ? `Location: ${locationFilter}` : null,
+      departmentFilter ? `Dept: ${departmentFilter}` : null,
+      projectFilter ? `Project: ${projectFilter === "UNASSIGNED" ? "Head Office / No Project" : projectFilter}` : null,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
     await prisma.auditLog.create({
       data: {
         action: "GENERATE_PAYROLL",
@@ -284,6 +343,9 @@ export async function generateMonthlyPayroll(
         changes: {
           month,
           year,
+          location: locationFilter || "ALL",
+          department: departmentFilter || "ALL",
+          projectId: projectFilter || "ALL",
           processedEmployees: processedCount,
         },
       },
@@ -292,7 +354,7 @@ export async function generateMonthlyPayroll(
     safeRevalidate("/hr/payroll");
     return {
       success: true,
-      message: `Successfully processed payroll for ${processedCount} employees for Period ${getEthiopianPayrollMonthName(month)} ${year} ዓ.ም.`,
+      message: `Successfully processed payroll for ${processedCount} employees for ${getEthiopianPayrollMonthName(month)} ${year} ዓ.ም${scopeLabel ? ` (${scopeLabel})` : ""}.`,
     };
   } catch (error: any) {
     console.error("Error generating payroll:", error);

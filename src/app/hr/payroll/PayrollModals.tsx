@@ -57,23 +57,39 @@ import Link from "next/link";
 export function GeneratePayrollModal({
   currentMonth,
   currentYear,
+  locations = [],
+  departments = [],
+  projects = [],
 }: {
   currentMonth: number;
   currentYear: number;
+  locations?: string[];
+  departments?: string[];
+  projects?: Array<{ id: string; code: string; name: string }>;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [month, setMonth] = useState(currentMonth);
   const [year, setYear] = useState(currentYear);
+  const [locationFilter, setLocationFilter] = useState("ALL");
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
+  const [projectFilter, setProjectFilter] = useState("ALL");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const router = useRouter();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setFeedback(null);
     startTransition(async () => {
-      const res = await generateMonthlyPayroll(month, year);
+      const res = await generateMonthlyPayroll(month, year, {
+        location: locationFilter,
+        department: departmentFilter,
+        projectId: projectFilter,
+      });
       if (res.success) {
+        setFeedback(res.message || "Payroll generated.");
         setIsOpen(false);
         router.push(`/hr/payroll?month=${month}&year=${year}`);
         router.refresh();
@@ -86,7 +102,11 @@ export function GeneratePayrollModal({
   return (
     <>
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={() => {
+          setError(null);
+          setFeedback(null);
+          setIsOpen(true);
+        }}
         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
       >
         <Calculator className="w-4 h-4" />
@@ -95,7 +115,7 @@ export function GeneratePayrollModal({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800 animate-in fade-in zoom-in duration-150">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-xl text-blue-600 dark:text-blue-400">
@@ -103,16 +123,16 @@ export function GeneratePayrollModal({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                    Generate Monthly Payroll
+                    Generate Ethiopian Monthly Payroll
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Statutory Ethiopian Tax & POEPA Pension Engine
+                    Run by Period, Location, Department, and Optional Project
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -125,40 +145,108 @@ export function GeneratePayrollModal({
               </div>
             )}
 
+            {feedback && (
+              <div className="mt-4 p-3 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs text-emerald-700 dark:text-emerald-300">
+                {feedback}
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                  <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Payroll Month (የደመወዝ ወር) *
                   </label>
-                  <select
-                    value={month}
-                    onChange={(e) => setMonth(parseInt(e.target.value))}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold cursor-pointer"
-                  >
-                    {ETHIOPIAN_PAYROLL_MONTHS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search month..."
+                    value={String(month)}
+                    onChange={(val) => setMonth(parseInt(val, 10))}
+                    options={ETHIOPIAN_PAYROLL_MONTHS.map((m) => ({
+                      value: String(m.id),
+                      label: m.label,
+                    }))}
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                  <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
                     Payroll Year (የደመወዝ ዓመት) *
                   </label>
-                  <select
-                    value={year}
-                    onChange={(e) => setYear(parseInt(e.target.value))}
-                    className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 font-semibold cursor-pointer"
-                  >
-                    {ETHIOPIAN_PAYROLL_YEARS.map((y) => (
-                      <option key={y.year} value={y.year}>
-                        {y.label}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search year..."
+                    value={String(year)}
+                    onChange={(val) => setYear(parseInt(val, 10))}
+                    options={ETHIOPIAN_PAYROLL_YEARS.map((y) => ({
+                      value: String(y.year),
+                      label: y.label,
+                    }))}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-gray-100 dark:border-slate-800">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Location (Optional)
+                  </label>
+                  <SearchableSelect
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search location..."
+                    value={locationFilter}
+                    onChange={(val) => setLocationFilter(val || "ALL")}
+                    options={[
+                      { value: "ALL", label: "All Work Locations" },
+                      ...locations.map((loc) => ({ value: loc, label: loc })),
+                    ]}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Department (Optional)
+                  </label>
+                  <SearchableSelect
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search department..."
+                    value={departmentFilter}
+                    onChange={(val) => setDepartmentFilter(val || "ALL")}
+                    options={[
+                      { value: "ALL", label: "All Departments" },
+                      ...departments.map((d) => ({ value: d, label: d })),
+                    ]}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                    Project (Optional)
+                  </label>
+                  <SearchableSelect
+                    size="sm"
+                    clearable={false}
+                    allowCustom={false}
+                    searchPlaceholder="Search project..."
+                    value={projectFilter}
+                    onChange={(val) => setProjectFilter(val || "ALL")}
+                    options={[
+                      { value: "ALL", label: "All Projects (No Filter)" },
+                      { value: "UNASSIGNED", label: "Head Office / No Project" },
+                      ...projects.map((p) => ({
+                        value: p.id,
+                        label: `[${p.code}] ${p.name}`,
+                      })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -166,17 +254,17 @@ export function GeneratePayrollModal({
               <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200 space-y-1.5">
                 <div className="font-bold flex items-center gap-1.5">
                   <Scale className="w-4 h-4 text-blue-600" />
-                  Statutory Computation Engine Rules
+                  Ethiopian Statutory Payroll Calculation Rules
                 </div>
                 <ul className="list-disc list-inside text-[11px] text-blue-800 dark:text-blue-300 space-y-1">
                   <li>
-                    <strong>Income Tax (Procl. 979/2016):</strong> Graduated 7 brackets (0% - 35%) applied to Taxable Gross.
+                    <strong>Income Tax (PAYE):</strong> Progressive Schedule &apos;A&apos; brackets applied to Taxable Gross after exemptions.
                   </li>
                   <li>
-                    <strong>Transport Exemption:</strong> Up to 2,200 ETB transport allowance is tax-exempt per MoREV Directive.
+                    <strong>Statutory Exemptions:</strong> Up to 2,200 ETB transport allowance &amp; approved &gt;25 km Field Per Diem are tax-exempt.
                   </li>
                   <li>
-                    <strong>POEPA Pension (Procl. 1268/2022):</strong> 7% Employee deduction + 11% Employer contribution (18% Total).
+                    <strong>POEPA Pension (Procl. 1268/2022):</strong> 7% Employee + 11% Employer on Basic Salary (auto-exempts over-60 &amp; exempt staff).
                   </li>
                 </ul>
               </div>
@@ -185,16 +273,16 @@ export function GeneratePayrollModal({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg"
+                  className="px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors cursor-pointer"
                 >
-                  {isPending ? "Computing..." : "Run Payroll Calculation"}
+                  {isPending ? "Calculating..." : "Run Payroll Calculation"}
                 </button>
               </div>
             </form>
@@ -1270,279 +1358,99 @@ export function BulkAdditionalPaymentModal({
   );
 }
 
-export function BatchCheckModal({
+type BatchActionStage = "CHECKED" | "VERIFIED" | "APPROVED" | "PAID" | "REVERT";
+
+const STAGE_META: Record<
+  Exclude<BatchActionStage, "REVERT">,
+  {
+    buttonLabel: string;
+    title: string;
+    subtitle: string;
+    badgeClass: string;
+    iconBg: string;
+    btnBg: string;
+    confirmLabel: string;
+    description: (count: number, month: number, year: number) => string;
+  }
+> = {
+  CHECKED: {
+    buttonLabel: "Mark Checked (የተመረመረ)",
+    title: "HR Audit & Cross-Checking",
+    subtitle: "Verify timesheets, site allowances, and tax schedules",
+    badgeClass: "bg-blue-600 hover:bg-blue-700 text-white",
+    iconBg: "bg-blue-50 dark:bg-blue-950 text-blue-600",
+    btnBg: "bg-blue-600 hover:bg-blue-700",
+    confirmLabel: "Confirm Checking (አረጋግጥ)",
+    description: (count, month, year) =>
+      `Confirm that ${count} payroll records for Period ${month}/${year} have been cross-checked against attendance logs, allowances, and Ethiopian tax rules.`,
+  },
+  VERIFIED: {
+    buttonLabel: "Verify Batch (የተረጋገጠ)",
+    title: "Departmental & POEPA Verification",
+    subtitle: "Verify departmental totals and social security compliance",
+    badgeClass: "bg-amber-600 hover:bg-amber-700 text-white",
+    iconBg: "bg-amber-50 dark:bg-amber-950 text-amber-600",
+    btnBg: "bg-amber-600 hover:bg-amber-700",
+    confirmLabel: "Confirm Verification (አረጋግጥ)",
+    description: (count, month, year) =>
+      `Verify payroll totals for ${count} employees (${month}/${year}) against contracts, approved budgets, and 18% POEPA pension compliance.`,
+  },
+  APPROVED: {
+    buttonLabel: "Approve Batch (የጸደቀ)",
+    title: "Executive Management Approval",
+    subtitle: "Authorize payroll sheet for Finance disbursement",
+    badgeClass: "bg-emerald-600 hover:bg-emerald-700 text-white",
+    iconBg: "bg-emerald-50 dark:bg-emerald-950 text-emerald-600",
+    btnBg: "bg-emerald-600 hover:bg-emerald-700",
+    confirmLabel: "Confirm Approval (አጽድቅ)",
+    description: (count, month, year) =>
+      `Approve the payroll batch for Period ${month}/${year} covering ${count} staff members and authorize electronic bank salary disbursement.`,
+  },
+  PAID: {
+    buttonLabel: "Disburse & Post GL (ክፍያ ፈጽም)",
+    title: "Bank Disbursement & GL Journal Posting",
+    subtitle: "Execute net salary disbursement and double-entry GL posting",
+    badgeClass: "bg-indigo-600 hover:bg-indigo-700 text-white",
+    iconBg: "bg-indigo-50 dark:bg-indigo-950 text-indigo-600",
+    btnBg: "bg-indigo-600 hover:bg-indigo-700",
+    confirmLabel: "Confirm Disbursement & GL Post",
+    description: (count, month, year) =>
+      `Finalize electronic salary transfer for ${count} employees (${month}/${year}).`,
+  },
+};
+
+export function BatchWorkflowModal({
+  stage,
   month,
   year,
   count,
+  totalNetPay = 0,
+  revertToStatus = "DRAFT",
 }: {
+  stage: BatchActionStage;
   month: number;
   year: number;
   count: number;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const router = useRouter();
-
-  const handleCheck = () => {
-    startTransition(async () => {
-      const res = await batchUpdatePayrollStatus(month, year, "CHECKED");
-      if (res.success) {
-        setIsOpen(false);
-        router.refresh();
-      } else {
-        alert(res.message);
-      }
-    });
-  };
-
-  return (
-    <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
-      >
-        <CheckCircle className="w-3.5 h-3.5" />
-        Mark Checked (የተመረመረ) ({count})
-      </button>
-
-      {isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
-            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
-              <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600">
-                <CheckCircle className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Step 2: HR Audit & Cross-Checking
-                </h3>
-                <p className="text-xs text-gray-500">
-                  Signatory: Menbere Fikadu (Sr. HR Officer)
-                </p>
-              </div>
-            </div>
-
-            <p className="mt-3 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-              Confirm that all <strong>{count}</strong> staff records for Period{" "}
-              <strong>{month}/{year}</strong> have been reviewed against project timesheets, site allowances, attendance logs, and statutory Ethiopian tax schedules.
-            </p>
-
-            <div className="mt-4 p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900 text-[11px] text-blue-900 dark:text-blue-300">
-              ✓ Moves batch status from <strong>DRAFT</strong> to <strong>CHECKED</strong>.
-              <br />
-              ✓ Enables verification review by Head of HR & Administration.
-            </div>
-
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                onClick={() => setIsOpen(false)}
-                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleCheck}
-                disabled={isPending}
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
-              >
-                {isPending ? "Checking..." : "Confirm HR Checking (አረጋግጥ)"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-export function BatchVerifyModal({
-  month,
-  year,
-  count,
-}: {
-  month: number;
-  year: number;
-  count: number;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const router = useRouter();
-
-  const handleVerify = () => {
-    startTransition(async () => {
-      const res = await batchUpdatePayrollStatus(month, year, "VERIFIED");
-      if (res.success) {
-        setIsOpen(false);
-        router.refresh();
-      } else {
-        alert(res.message);
-      }
-    });
-  };
-
-  return (
-    <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
-      >
-        <CheckCircle className="w-3.5 h-3.5" />
-        Verify Batch (የተረጋገጠ) ({count})
-      </button>
-
-      {isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
-            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
-              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600">
-                <CheckCircle className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Step 3: Departmental Verification & Authorization
-                </h3>
-                <p className="text-xs text-gray-500">
-                  Signatory: Samuel Amare (Head, HR & Admin Dep.)
-                </p>
-              </div>
-            </div>
-
-            <p className="mt-3 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-              Verify that the total payroll budget for <strong>{count}</strong> staff members conforms to departmental allocations, staff employment contracts, and POEPA social security compliance.
-            </p>
-
-            <div className="mt-4 p-3 bg-amber-50/60 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-900 text-[11px] text-amber-900 dark:text-amber-300">
-              ✓ Moves batch status from <strong>CHECKED</strong> to <strong>VERIFIED</strong>.
-              <br />
-              ✓ Escalates to General Manager for executive sign-off and disbursement order.
-            </div>
-
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                onClick={() => setIsOpen(false)}
-                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleVerify}
-                disabled={isPending}
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50"
-              >
-                {isPending ? "Verifying..." : "Confirm Verification (አረጋግጥ)"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-export function BatchApproveModal({
-  month,
-  year,
-  count,
-}: {
-  month: number;
-  year: number;
-  count: number;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const router = useRouter();
-
-  const handleApprove = () => {
-    startTransition(async () => {
-      const res = await batchUpdatePayrollStatus(month, year, "APPROVED");
-      if (res.success) {
-        setIsOpen(false);
-        router.refresh();
-      } else {
-        alert(res.message);
-      }
-    });
-  };
-
-  return (
-    <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
-      >
-        <CheckCircle className="w-3.5 h-3.5" />
-        Approve Batch (የጸደቀ) ({count})
-      </button>
-
-      {isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
-            <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
-              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
-                <CheckCircle className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Step 4: Executive General Manager Approval
-                </h3>
-                <p className="text-xs text-gray-500">
-                  Signatory: Selam H/Michael (General Manager)
-                </p>
-              </div>
-            </div>
-
-            <p className="mt-3 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-              Are you sure you want to approve the payroll batch for Period{" "}
-              <strong>{month}/{year}</strong> covering <strong>{count}</strong> employees? Once approved, the payroll sheet is legally authorized for electronic bank disbursement through the Commercial Bank of Ethiopia.
-            </p>
-
-            <div className="mt-4 p-3 bg-emerald-50/60 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-900 text-[11px] text-emerald-900 dark:text-emerald-300">
-              ✓ Moves batch status to <strong>APPROVED</strong>.
-              <br />
-              ✓ Enables Finance Department to execute bank transfer & post balanced General Ledger journal voucher.
-            </div>
-
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                onClick={() => setIsOpen(false)}
-                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleApprove}
-                disabled={isPending}
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50"
-              >
-                {isPending ? "Approving..." : "Confirm Executive Approval (አጽድቅ)"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-export function BatchDisburseModal({
-  month,
-  year,
-  count,
-  totalNetPay,
-}: {
-  month: number;
-  year: number;
-  count: number;
-  totalNetPay: number;
+  totalNetPay?: number;
+  revertToStatus?: "DRAFT" | "CHECKED" | "VERIFIED" | "APPROVED";
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [postGL, setPostGL] = useState(true);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
-  const handleDisburse = () => {
+  const isRevert = stage === "REVERT";
+  const targetStatus = isRevert ? revertToStatus : stage;
+  const meta = !isRevert ? STAGE_META[stage] : null;
+
+  const handleConfirm = () => {
     startTransition(async () => {
-      const res = await batchUpdatePayrollStatus(month, year, "PAID", postGL);
+      const res = await batchUpdatePayrollStatus(
+        month,
+        year,
+        targetStatus,
+        stage === "PAID" ? postGL : false
+      );
       if (res.success) {
         setIsOpen(false);
         router.refresh();
@@ -1555,48 +1463,59 @@ export function BatchDisburseModal({
   return (
     <>
       <button
+        type="button"
         onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+        className={
+          isRevert
+            ? "inline-flex items-center gap-1 px-2.5 py-1.5 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+            : `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer ${meta!.badgeClass}`
+        }
       >
-        <CreditCard className="w-4 h-4" />
-        Disburse & Post GL (ክፍያ ፈጽም)
+        {!isRevert && (stage === "PAID" ? <CreditCard className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />)}
+        <span>{isRevert ? `Revert to ${revertToStatus}` : `${meta!.buttonLabel} (${count})`}</span>
       </button>
 
       {isOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
             <div className="flex items-center gap-3 pb-3 border-b border-gray-100 dark:border-slate-800">
-              <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600">
-                <CreditCard className="w-5 h-5" />
+              <div
+                className={`p-2.5 rounded-xl ${
+                  isRevert ? "bg-amber-50 dark:bg-amber-950 text-amber-600" : meta!.iconBg
+                }`}
+              >
+                {stage === "PAID" ? <CreditCard className="w-5 h-5" /> : <CheckCircle className="w-5 h-5" />}
               </div>
               <div>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white">
-                  Step 5: Electronic Bank Salary Disbursement & GL Posting
+                  {isRevert ? `Reopen Batch to ${revertToStatus}` : meta!.title}
                 </h3>
                 <p className="text-xs text-gray-500">
-                  Commercial Bank of Ethiopia (CBE) & General Ledger Integration
+                  {isRevert
+                    ? `Allows HR amendments for Period ${month}/${year}`
+                    : meta!.subtitle}
                 </p>
               </div>
             </div>
 
-            <div className="mt-3 space-y-3">
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800 flex justify-between items-center text-xs">
-                <div>
-                  <span className="text-gray-500 block">Beneficiary Staff Count:</span>
-                  <strong className="text-gray-900 dark:text-white font-mono text-sm">
-                    {count} Employees
-                  </strong>
-                </div>
-                <div className="text-right">
-                  <span className="text-gray-500 block">Net Bank Transfer Amount:</span>
-                  <strong className="text-emerald-600 font-mono text-base">
+            <p className="mt-3 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+              {isRevert
+                ? `Revert the payroll records for Period ${month}/${year} back to ${revertToStatus} so HR can revise salaries, allowances, or deductions before re-submitting.`
+                : meta!.description(count, month, year)}
+            </p>
+
+            {stage === "PAID" && (
+              <div className="mt-3 space-y-3">
+                <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800 flex justify-between items-center text-xs">
+                  <span>
+                    Staff: <strong className="font-mono">{count}</strong>
+                  </span>
+                  <strong className="text-emerald-600 font-mono text-sm">
                     {totalNetPay.toLocaleString(undefined, { minimumFractionDigits: 2 })} ETB
                   </strong>
                 </div>
-              </div>
 
-              <div className="p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900">
-                <label className="flex items-start gap-2.5 text-xs text-indigo-900 dark:text-indigo-200 cursor-pointer">
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 text-xs text-indigo-900 dark:text-indigo-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={postGL}
@@ -1605,108 +1524,37 @@ export function BatchDisburseModal({
                   />
                   <div>
                     <span className="font-bold block">
-                      Post Balanced General Ledger Journal Voucher (JV-PR-{year}-{String(month).padStart(2, "0")})
+                      Post Balanced GL Journal Voucher (JV-PR-{year}-{String(month).padStart(2, "0")})
                     </span>
-                    <span className="text-[11px] text-indigo-700 dark:text-indigo-300 block mt-1 leading-relaxed">
-                      Creates balanced double-entry accounting transactions:
-                      <br />
-                      • <strong>DR 5100</strong>: Direct Construction Labor & Site Wages (Gross Pay)
-                      <br />
-                      • <strong>DR 6000</strong>: Admin Expenses (Employer 11% POEPA Pension)
-                      <br />
-                      • <strong>CR 2200</strong>: Statutory Tax & Pension Payable (MoREV + 18% POEPA)
-                      <br />
-                      • <strong>CR 1000</strong>: Cash at Commercial Bank of Ethiopia (Net Salaries)
-                      <br />
-                      <em className="text-emerald-700 dark:text-emerald-400 font-semibold font-mono">
-                        Zero Imbalance Guaranteed: Total Debits == Total Credits
-                      </em>
+                    <span className="text-[11px] opacity-80 block mt-0.5">
+                      DR 5100 Gross Wages + DR 6000 Employer 11% Pension / CR 2200 MoREV &amp; POEPA + CR 1000 Cash at Bank.
                     </span>
                   </div>
                 </label>
               </div>
-            </div>
+            )}
 
             <div className="mt-6 flex justify-end gap-2">
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
-                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
+                className="px-3.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={handleDisburse}
+                type="button"
+                onClick={handleConfirm}
                 disabled={isPending}
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
+                className={`px-4 py-1.5 text-xs font-semibold rounded-lg text-white disabled:opacity-50 cursor-pointer ${
+                  isRevert ? "bg-amber-600 hover:bg-amber-700" : meta!.btnBg
+                }`}
               >
-                {isPending ? "Disbursing..." : "Confirm Electronic Disbursement & GL Post"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-export function BatchRevertModal({
-  month,
-  year,
-  targetStatus = "DRAFT",
-}: {
-  month: number;
-  year: number;
-  targetStatus?: "DRAFT" | "CHECKED" | "VERIFIED" | "APPROVED";
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const router = useRouter();
-
-  const handleRevert = () => {
-    startTransition(async () => {
-      const res = await batchUpdatePayrollStatus(month, year, targetStatus);
-      if (res.success) {
-        setIsOpen(false);
-        router.refresh();
-      } else {
-        alert(res.message);
-      }
-    });
-  };
-
-  return (
-    <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="inline-flex items-center gap-1 px-2.5 py-1 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg text-xs font-medium transition-colors cursor-pointer"
-        title="Revert status to previous stage for revisions"
-      >
-        Reopen / Revert to {targetStatus}
-      </button>
-
-      {isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-slate-800">
-            <h3 className="text-base font-bold text-gray-900 dark:text-white">
-              Revert Batch Status
-            </h3>
-            <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
-              Are you sure you want to reopen and revert the payroll records for Period {month}/{year} back to <strong>{targetStatus}</strong>? This allows HR to make further amendments to salaries, allowances, or attendance before re-submitting for approval.
-            </p>
-
-            <div className="mt-6 flex justify-end gap-2">
-              <button
-                onClick={() => setIsOpen(false)}
-                className="px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleRevert}
-                disabled={isPending}
-                className="px-4 py-1.5 text-xs font-semibold rounded-lg text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50"
-              >
-                {isPending ? "Reverting..." : `Confirm Revert to ${targetStatus}`}
+                {isPending
+                  ? "Processing..."
+                  : isRevert
+                  ? `Confirm Revert to ${revertToStatus}`
+                  : meta!.confirmLabel}
               </button>
             </div>
           </div>

@@ -109,6 +109,9 @@ interface OF014ClientViewProps {
   year: number;
   monthNameEn: string;
   monthNameAm: string;
+  initialLocation?: string;
+  initialDepartment?: string;
+  initialProject?: string;
   companySettings: CompanySettings;
 }
 
@@ -120,22 +123,31 @@ export function OF014ClientView({
   year,
   monthNameEn,
   monthNameAm,
+  initialLocation = "ALL",
+  initialDepartment = "ALL",
+  initialProject = "ALL",
   companySettings,
 }: OF014ClientViewProps) {
   const [activeTab, setActiveTab] = useState<"payroll" | "morev" | "poessa" | "bank">("payroll");
   const [search, setSearch] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("ALL");
-  const [projectFilter, setProjectFilter] = useState("ALL");
+  const [locationFilter, setLocationFilter] = useState(initialLocation);
+  const [departmentFilter, setDepartmentFilter] = useState(initialDepartment);
+  const [projectFilter, setProjectFilter] = useState(initialProject);
   const [selectedRecord, setSelectedRecord] = useState<SerializedOF014PayrollRecord | null>(
     initialRecords[0] || null
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Filter records
+  // Filter records (Location, Department, Optional Project, Search)
   const filteredRecords = useMemo(() => {
     return initialRecords.filter((rec) => {
+      if (locationFilter !== "ALL" && rec.location !== locationFilter) return false;
       if (departmentFilter !== "ALL" && rec.department !== departmentFilter) return false;
-      if (projectFilter !== "ALL" && rec.projectId !== projectFilter) return false;
+      if (projectFilter === "UNASSIGNED") {
+        if (rec.projectId) return false;
+      } else if (projectFilter !== "ALL") {
+        if (rec.projectId !== projectFilter && rec.projectName !== projectFilter) return false;
+      }
 
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -144,14 +156,15 @@ export function OF014ClientView({
           rec.fullName.toLowerCase().includes(q) || rec.fullNameAm.toLowerCase().includes(q);
         const matchesPos = rec.position.toLowerCase().includes(q);
         const matchesDept = rec.department.toLowerCase().includes(q);
+        const matchesLoc = rec.location.toLowerCase().includes(q);
         const matchesBank = rec.bankAccount.toLowerCase().includes(q);
-        if (!matchesCode && !matchesName && !matchesPos && !matchesDept && !matchesBank) {
+        if (!matchesCode && !matchesName && !matchesPos && !matchesDept && !matchesLoc && !matchesBank) {
           return false;
         }
       }
       return true;
     });
-  }, [initialRecords, departmentFilter, projectFilter, search]);
+  }, [initialRecords, locationFilter, departmentFilter, projectFilter, search]);
 
   // Executive Metrics
   const metrics = useMemo(() => {
@@ -200,9 +213,13 @@ export function OF014ClientView({
     };
   }, [filteredRecords]);
 
-  // Distinct departments
+  // Distinct departments & locations
   const departments = useMemo(() => {
-    return Array.from(new Set(initialRecords.map((r) => r.department))).filter(Boolean);
+    return Array.from(new Set(initialRecords.map((r) => r.department))).filter(Boolean).sort();
+  }, [initialRecords]);
+
+  const locations = useMemo(() => {
+    return Array.from(new Set(initialRecords.map((r) => r.location))).filter(Boolean).sort();
   }, [initialRecords]);
 
   // Export to Excel
@@ -471,6 +488,21 @@ export function OF014ClientView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-[175px]">
+                <SearchableSelect
+                  size="sm"
+                  clearable={false}
+                  allowCustom={false}
+                  searchPlaceholder="Search location..."
+                  value={locationFilter}
+                  onChange={setLocationFilter}
+                  options={[
+                    { value: "ALL", label: "All Locations" },
+                    ...locations.map((loc) => ({ value: loc, label: loc })),
+                  ]}
+                />
+              </div>
+
               <div className="min-w-[185px]">
                 <SearchableSelect
                   size="sm"
@@ -486,25 +518,27 @@ export function OF014ClientView({
                 />
               </div>
 
-              <div className="min-w-[195px]">
+              <div className="min-w-[205px]">
                 <SearchableSelect
                   size="sm"
                   clearable={false}
                   allowCustom={false}
-                  searchPlaceholder="Search project site..."
+                  searchPlaceholder="Search project (optional)..."
                   value={projectFilter}
                   onChange={setProjectFilter}
                   options={[
-                    { value: "ALL", label: "All Project Sites" },
+                    { value: "ALL", label: "All Projects (Optional)" },
+                    { value: "UNASSIGNED", label: "Head Office / No Project" },
                     ...projects.map((p) => ({ value: p.id, label: p.name })),
                   ]}
                 />
               </div>
 
-              {(search || departmentFilter !== "ALL" || projectFilter !== "ALL") && (
+              {(search || locationFilter !== "ALL" || departmentFilter !== "ALL" || projectFilter !== "ALL") && (
                 <button
                   onClick={() => {
                     setSearch("");
+                    setLocationFilter("ALL");
                     setDepartmentFilter("ALL");
                     setProjectFilter("ALL");
                   }}
