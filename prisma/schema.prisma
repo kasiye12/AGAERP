@@ -98,7 +98,7 @@ model ApprovalWorkflowDefinition {
   code             String   @unique // e.g. WF_PAYMENT_CERT, WF_MATERIAL_REQ, WF_PURCHASE_ORDER
   module           String   // CONTRACTS, PROCUREMENT, WAREHOUSE, HR, EQUIPMENT, FINANCE, HSE, ICT
   title            String   // e.g. Subcontractor Interim Payment Certificate (IPC) Approval Workflow
-  description      String?  @db.Text
+  description      String?  @db.NVarChar(Max)
   entityType       String   // PaymentCertificate, MaterialRequest, PurchaseRequisition, PurchaseOrder, PaymentVoucher, PersonnelAction, LeaveRequest, JobCard, MedicalClaim, EmployeeLoan, IctTicket
   documentCategory String?  @default("ALL") // Optional sub-category scope
   currentVersion   Int      @default(1) // Increments on every structural/rule change
@@ -120,7 +120,7 @@ model ApprovalWorkflowVersion {
   workflowId    String
   workflow      ApprovalWorkflowDefinition @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   versionNumber Int
-  changeSummary String?  @db.Text
+  changeSummary String?  @db.NVarChar(Max)
   createdById   String?
   createdByName String?
   snapshotJson  String   @db.NVarChar(Max) // Immutable snapshot of workflow metadata, steps, assignments, and conditions
@@ -156,10 +156,10 @@ model ApprovalWorkflowStep {
   conditionType         String   @default("ALWAYS") // ALWAYS | AMOUNT_RANGE | PROJECT | DEPARTMENT | CATEGORY | COMPOSITE
   minAmount             Float?   @default(0) // Applicable threshold in ETB
   maxAmount             Float?   // Upper threshold in ETB (null = unlimited)
-  projectIdsJson        String?  @db.Text // JSON array of project IDs (empty/null = all projects)
-  departmentsJson       String?  @db.Text // JSON array of department names (empty/null = all departments)
-  categoriesJson        String?  @db.Text // JSON array of categories/action types (empty/null = all)
-  conditionExpression   String?  @db.Text // JSON array of { field, operator, value }
+  projectIdsJson        String?  @db.NVarChar(Max) // JSON array of project IDs (empty/null = all projects)
+  departmentsJson       String?  @db.NVarChar(Max) // JSON array of department names (empty/null = all departments)
+  categoriesJson        String?  @db.NVarChar(Max) // JSON array of categories/action types (empty/null = all)
+  conditionExpression   String?  @db.NVarChar(Max) // JSON array of { field, operator, value }
 
   allowRevision         Boolean  @default(true)
   allowDelegation       Boolean  @default(true)
@@ -228,7 +228,7 @@ model ApprovalInstanceStep {
   actedByName           String?
   actedByRole           String?
   actedAt               DateTime?
-  comments              String?   @db.Text
+  comments              String?   @db.NVarChar(Max)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -243,7 +243,7 @@ model ApprovalDelegation {
   delegatorRole  String   // e.g. ROLE_FIN_DIR
   assigneeId     String
   assigneeRole   String   // e.g. ROLE_CON_MGR
-  reason         String   @db.Text // e.g. Annual leave / Site mission / Executive delegation
+  reason         String   @db.NVarChar(Max) // e.g. Annual leave / Site mission / Executive delegation
   startDate      DateTime @default(now())
   endDate        DateTime
   maxAmount      Float?   // Delegated financial ceiling in ETB
@@ -269,7 +269,7 @@ model ApprovalActionLog {
   approvalLevel      Int      @default(1)
   amount             Float?
   thresholdValidated Boolean  @default(true)
-  remarks            String?  @db.Text
+  remarks            String?  @db.NVarChar(Max)
   createdAt          DateTime @default(now())
 
   @@index([entityType, entityId])
@@ -681,7 +681,7 @@ model PriceAdjustmentCertificate {
 
   // Status & Approvals
   status                String    @default("ENGINEER_CERTIFIED") // DRAFT, SUBMITTED, ENGINEER_CERTIFIED, EMPLOYER_APPROVED, PAID, DISPUTED
-  engineerRemarks       String?   @db.Text
+  engineerRemarks       String?   @db.NVarChar(Max)
   contractorQS          String    @default("Eng. Dawit Tadesse (Lead Commercial QS)")
   residentEngineer      String    @default("Eng. Fikru Haile (Resident Engineer)")
   employerRep           String    @default("Ato Getachew Molla (ERA / AACRA Director)")
@@ -748,7 +748,7 @@ model TakingOverCertificate {
 
   // Workflow Status
   status                String    @default("COMMITTEE_INSPECTED") // APPLICATION_SUBMITTED, COMMITTEE_INSPECTED, ENGINEER_CERTIFIED, CLIENT_ACCEPTED, DNP_ACTIVE, FINAL_HANDOVER_COMPLETE
-  handoverNotes         String?   @db.Text
+  handoverNotes         String?   @db.NVarChar(Max)
 
   // Handover Inspection Committee
   contractorRepresentative String @default("Eng. Dawit Tadesse (Project Manager)")
@@ -825,8 +825,8 @@ model PerformanceCertificate {
 
   // Workflow Status
   status                String    @default("ISSUED_BY_ENGINEER") // APPLICATION_SUBMITTED, FINAL_INSPECTION_COMPLETED, ISSUED_BY_ENGINEER, CLIENT_ENDORSED, SECURITIES_RETURNED, FINAL_STATEMENT_PENDING
-  engineerStatement     String?   @db.Text
-  remedialWorksSummary  String?   @db.Text
+  engineerStatement     String?   @db.NVarChar(Max)
+  remedialWorksSummary  String?   @db.NVarChar(Max)
 
   // Quadripartite Final Inspection Committee (የመጨረሻ ርክክብ ኮሚቴ)
   contractorRepresentative String @default("Eng. Dawit Tadesse (Project Manager)")
@@ -905,8 +905,8 @@ model FinalPaymentCertificate {
 
   // Status & Workflow
   status                String    @default("ENGINEER_CERTIFIED") // DRAFT_STATEMENT_SUBMITTED, UNDER_ENGINEER_REVIEW, DISCHARGE_EXECUTED, ENGINEER_CERTIFIED, EMPLOYER_APPROVED, SETTLED_IN_GL
-  engineerRemarks       String?   @db.Text
-  commercialSummary     String?   @db.Text
+  engineerRemarks       String?   @db.NVarChar(Max)
+  commercialSummary     String?   @db.NVarChar(Max)
 
   // Quadripartite Sign-Off Matrix
   contractorRepresentative String @default("Eng. Dawit Tadesse (Senior Commercial Director)")
@@ -1197,7 +1197,7 @@ model FixedAssetTransfer {
   transferDate    DateTime    @default(now())
   transferReason  String?
   authorizedBy    String
-  handoverNotes   String?     @db.Text
+  handoverNotes   String?     @db.NVarChar(Max)
   status          String      @default("COMPLETED") // PENDING, APPROVED, COMPLETED, CANCELLED
 
   createdAt       DateTime    @default(now())
@@ -1221,8 +1221,8 @@ model FixedAssetMaintenance {
   nextServiceDue  DateTime?
   performedBy     String?
   workOrderRef    String?
-  description     String      @db.Text
-  partsReplaced   String?     @db.Text
+  description     String      @db.NVarChar(Max)
+  partsReplaced   String?     @db.NVarChar(Max)
   status          String      @default("COMPLETED") // SCHEDULED, IN_PROGRESS, COMPLETED
 
   createdAt       DateTime    @default(now())
@@ -1605,7 +1605,7 @@ model QualityInspection {
   dateEth                 String?   // Ethiopian date string e.g. 18/01/2017 ዓ.ም
   inspector               String
   result                  String    @default("PASS") // PASS, FAIL, REWORK, CONDITIONAL_PASS
-  remarks                 String?   @db.Text
+  remarks                 String?   @db.NVarChar(Max)
 
   // Engineering & Lab Specifics
   rfiNumber               String?   // Request for Inspection (RFI) No
@@ -1622,7 +1622,7 @@ model QualityInspection {
   consultantApprovalDate  DateTime?
   ncrIssued               Boolean   @default(false)
   ncrNumber               String?   // Non-Conformance Report reference
-  ncrResolution           String?   @db.Text
+  ncrResolution           String?   @db.NVarChar(Max)
 
   qaQcManager             String    @default("Quality Assurance & QC Directorate")
   siteEngineer            String?
@@ -1815,7 +1815,7 @@ model TaxConfig {
   thresholdAmount Decimal? @default(0.00) @db.Decimal(15, 2) // e.g. 10000.00 ETB for 2% WHT
   isStatutory     Boolean  @default(true)
   legalArticle    String?  // e.g., "Proc. No. 285/2002 Art. 7", "Proc. No. 979/2016 Art. 92"
-  description     String?  @db.Text
+  description     String?  @db.NVarChar(Max)
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -1848,11 +1848,11 @@ model PurchaseRequisition {
   approvedBy         User?     @relation("PRApprover", fields: [approvedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   department         String    @default("SITE_OPERATIONS") // SITE_OPERATIONS, WORKSHOP_FLEET, CIVIL_WORKS, HEAD_OFFICE
-  purpose            String?   @db.Text
+  purpose            String?   @db.NVarChar(Max)
   urgency            String    @default("NORMAL") // NORMAL, HIGH, EMERGENCY
   requiredDate       DateTime?
   status             String    @default("PENDING_APPROVAL") // DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, RFQ_GENERATED, COMPLETED
-  approvalRemarks    String?   @db.Text
+  approvalRemarks    String?   @db.NVarChar(Max)
 
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -1873,7 +1873,7 @@ model PurchaseRequisitionItem {
   quantityRequested   Decimal             @db.Decimal(10, 2)
   estimatedUnitPrice  Decimal?            @db.Decimal(15, 2)
   estimatedTotalPrice Decimal?            @db.Decimal(15, 2)
-  specifications      String?             @db.Text
+  specifications      String?             @db.NVarChar(Max)
 
   createdAt           DateTime            @default(now())
 }
@@ -1905,7 +1905,7 @@ model Quotation {
   commercialScore     Decimal?            @default(0.00) @db.Decimal(5, 2) // Max 100
   deliveryScore       Decimal?            @default(0.00) @db.Decimal(5, 2) // Max 100
   totalScore          Decimal?            @default(0.00) @db.Decimal(5, 2) // Weighted overall score
-  evaluationRemarks   String?             @db.Text
+  evaluationRemarks   String?             @db.NVarChar(Max)
   isWinningBid        Boolean             @default(false)
   status              String              @default("PENDING_EVALUATION") // PENDING_EVALUATION, EVALUATED, ACCEPTED_WINNER, REJECTED
 
@@ -2356,13 +2356,13 @@ model PerDiemClaim {
   nonTaxableAmount      Decimal        @db.Decimal(15, 2)
   taxableExcessAmount   Decimal        @default(0) @db.Decimal(15, 2)
   isTaxExempt           Boolean        @default(true)
-  complianceNote        String?        @db.Text
+  complianceNote        String?        @db.NVarChar(Max)
 
   settlementMethod      String         @default("PAYROLL") // PAYROLL | DIRECT_VOUCHER
   status                String         @default("PENDING") // PENDING | APPROVED | SYNCED_TO_PAYROLL | REJECTED | CANCELLED
   approvedBy            String?
   approvedAt            DateTime?
-  remarks               String?        @db.Text
+  remarks               String?        @db.NVarChar(Max)
   syncedToPayroll       Boolean        @default(false)
 
   createdAt             DateTime       @default(now())
@@ -2476,7 +2476,7 @@ model OfficialLetter {
   recipientAddress String?   // e.g. "አዲስ አበባ"
   letterType       String    // CONTRACT_EXTENSION, EXPERIENCE, EMPLOYMENT_CONFIRMATION, PROMOTION, WARNING, CLEARANCE, LEAVE_APPROVAL
   subject          String    // e.g. "ጉዳዩ: የኮንትራት የስራ ቅጥር ማራዘምን ይመለከታል ::"
-  bodyText         String    @db.Text
+  bodyText         String    @db.NVarChar(Max)
   signatoryName    String    @default("አቶ አበበ ከበደ")
   signatoryTitle   String    @default("የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ")
   ccRecipients     String?   // JSON string of CCs e.g. ["ለዋናው ሥራ አስኪያጅ", "ለፋይናንስ መምሪያ", "ለግል ማህደራቸው", "ቲኤንቲ"]
@@ -2670,10 +2670,10 @@ model DisciplinaryRecord {
   
   offenseCategory  String    // e.g. "ABSENTEEISM", "INSUBORDINATION", "SAFETY_VIOLATION", "EQUIPMENT_DAMAGE", "INTOXICATION", "FRAUD_THEFT", "NEGLIGENCE", "WORKPLACE_BRAWL"
   statutoryArticle String    // e.g. "Article 27(1)(b)", "Article 27(1)(h)", "Article 30"
-  offenseDetails   String    @db.Text
-  witnesses        String?   @db.Text
+  offenseDetails   String    @db.NVarChar(Max)
+  witnesses        String?   @db.NVarChar(Max)
 
-  employeeStatement String?  @db.Text
+  employeeStatement String?  @db.NVarChar(Max)
   plea             String    @default("DENIED") // ADMITTED, DENIED, NO_RESPONSE
   
   sanctionType     String    // VERBAL_WARNING, WRITTEN_WARNING, FINAL_WARNING, FINE_DEDUCTION, SUSPENSION, SUMMARY_DISMISSAL
@@ -2706,7 +2706,7 @@ model ClearanceRecord {
   terminationDate       DateTime
   terminationDateEth    String?   // e.g., "ነሐሴ 25 ቀን 2016 ዓ.ም"
   terminationType       String    // RESIGNATION, EXPIRY_OF_CONTRACT, REDUCTION_OF_WORKFORCE, RETIREMENT, DISMISSAL_WITHOUT_NOTICE, TERMINATION_WITH_NOTICE, MEDICAL_INCAPACITY, DEATH
-  reasonDescription     String?   @db.Text
+  reasonDescription     String?   @db.NVarChar(Max)
   
   hireDateSnapshot      DateTime
   tenureYears           Decimal   @default(0.0) @db.Decimal(5, 2)
@@ -2748,9 +2748,9 @@ model ClearanceRecord {
   securityDate          DateTime?
 
   // Art. 45 Certificate of Service fields
-  jobSummary            String?   @db.Text
+  jobSummary            String?   @db.NVarChar(Max)
   conductGrade          String    @default("EXCELLENT") // EXCELLENT, VERY_GOOD, GOOD
-  certificateNotes      String?   @db.Text
+  certificateNotes      String?   @db.NVarChar(Max)
 
   status                String    @default("CLEARANCE_IN_PROGRESS") // CLEARANCE_IN_PROGRESS, DEPARTMENTALLY_CLEARED, TERMINAL_PAY_DISBURSED, CERTIFICATE_ISSUED
   disbursedAt           DateTime?
@@ -2797,11 +2797,11 @@ model SafetyIncident {
   bodyPartAffected      String    // HEAD_EYE, HAND_FINGER, LEG_FOOT, SPINE_BACK, TORSO_INTERNAL, MULTIPLE, NONE
 
   // Investigation & Root Cause Analysis
-  incidentDescription   String    @db.Text
+  incidentDescription   String    @db.NVarChar(Max)
   immediateCauses       String    // UNSAFE_ACT, UNSAFE_CONDITION, PPE_NON_COMPLIANCE, EQUIPMENT_MALFUNCTION
   rootCauses            String    // TRAINING_DEFICIENCY, SUPERVISORY_LAPSE, INADEQUATE_GUARDING, FATIGUE, UNGUARDED_HAZARD
-  correctiveActions     String    @db.Text
-  preventativeMeasures  String    @db.Text
+  correctiveActions     String    @db.NVarChar(Max)
+  preventativeMeasures  String    @db.NVarChar(Max)
 
   // Medical Telemetry & Compensation under Articles 102 & 107-109
   treatingHospital      String?
@@ -2862,12 +2862,12 @@ model AnnualLeaveRoster {
   scheduledDurationDays       Int
   reliefEmployeeId            String?
   reliefEmployeeName          String?
-  handoverPlan                String?   @db.Text
+  handoverPlan                String?   @db.NVarChar(Max)
 
   // Postponement Telemetry under Article 79
   isPostponed                 Boolean   @default(false)
   postponementReason          String?   // OPERATIONAL_REQUIREMENT, EMPLOYEE_REQUEST
-  postponementJustification   String?   @db.Text
+  postponementJustification   String?   @db.NVarChar(Max)
   postponedToDate             DateTime?
   postponementApprovedBy      String?
   consecutivePostponementYears Int      @default(0) // Statutory maximum 2 years limit check
@@ -2876,7 +2876,7 @@ model AnnualLeaveRoster {
   status                      String    @default("DRAFT_PROPOSED") // DRAFT_PROPOSED, SUPERVISOR_ENDORSED, HR_APPROVED, COMPLETED_TAKEN, POSTPONED
   supervisorName              String?
   hrApproverName              String?
-  remarks                     String?   @db.Text
+  remarks                     String?   @db.NVarChar(Max)
 
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -2921,7 +2921,7 @@ model PaymentVoucher {
   invoiceRef            String?   // Commercial Tax Invoice No.
   poNumber              String?   // Linked PO
   ipcNumber             String?   // Linked IPC
-  description           String    @db.Text
+  description           String    @db.NVarChar(Max)
   category              String    @default("MATERIAL_SUPPLY") // MATERIAL_SUPPLY, SUBCONTRACT_WORK, EQUIPMENT_RENTAL, SITE_OPERATIONS, PROFESSIONAL_FEES
 
   // Financial Breakdown
@@ -2950,7 +2950,7 @@ model PaymentVoucher {
   disbursedAt           DateTime?
   glJournalPosted       Boolean   @default(false)
   glJournalRef          String?
-  remarks               String?   @db.Text
+  remarks               String?   @db.NVarChar(Max)
 
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
@@ -3017,7 +3017,7 @@ model NonInventoryPayment {
   // WORK_ADVANCE, TRANSPORTATION, FUEL_LUBRICANT, TRAVEL_ACCOMMODATION, PER_DIEM, OFFICE_ADMIN, UTILITY, MAINTENANCE_REPAIR, OTHER_OPERATIONAL
   category              String
   title                 String
-  description           String    @db.Text
+  description           String    @db.NVarChar(Max)
 
   // Payee / Beneficiary
   payeeType             String    @default("EMPLOYEE") // EMPLOYEE, SERVICE_PROVIDER, UTILITY_CORP, OTHER
@@ -3090,7 +3090,7 @@ model WorkAdvanceSettlement {
   spentAmount           Decimal   @db.Decimal(15, 2)
   returnedAmount        Decimal   @default(0.00) @db.Decimal(15, 2)
   receiptNumbers        String?
-  expenseDetails        String    @db.Text
+  expenseDetails        String    @db.NVarChar(Max)
   verifiedBy            String
   status                String    @default("VERIFIED") // PENDING, VERIFIED, REJECTED
 
@@ -3158,7 +3158,7 @@ model EquipmentRentalAgreement {
   status                     String    @default("ACTIVE") // DRAFT, ACTIVE, SUSPENDED, TERMINATED, COMPLETED
   startDate                  DateTime
   endDate                    DateTime?
-  termsAndConditions         String?   @db.Text
+  termsAndConditions         String?   @db.NVarChar(Max)
   preparedBy                 String
   approvedBy                 String?
 
@@ -3226,7 +3226,7 @@ model EquipmentPaymentCertificate {
   timekeeperName             String?
   residentEngineerName       String?
   approvedByName             String?
-  remarks                    String?   @db.Text
+  remarks                    String?   @db.NVarChar(Max)
 
   // Automatic Link to Accounts Payable Payment Voucher
   paymentVoucherId           String?
@@ -3258,7 +3258,7 @@ model EquipmentBreakdownReport {
   location     String    // CENTRAL, AMBO RIFFERAL, ARBAMINCH, MEGA, PIASSA, SOUTH CAMPUS, BISHOFTU, SUGAR, etc.
   repairStatus String    @default("DOWN") // DOWN, PROFORMA, PURCHASE, UNDER_MAINTENANCE, REPAIRED
   finishedDate DateTime?
-  remarks      String?   @db.Text
+  remarks      String?   @db.NVarChar(Max)
   equipmentId  String?
   equipment    Equipment? @relation(fields: [equipmentId], references: [id])
   createdAt    DateTime  @default(now())
@@ -3306,15 +3306,15 @@ model MaintenanceRequisition {
   equipmentType        String    // የመሣሪያው ዓይነት
   plateOrCode          String    // የመሣሪያው መለያ ቁጥር (ታርጋ ቁጥር)
   meterReading         Decimal?  @default(0.00) @db.Decimal(12, 2) // የመሣሪያው ኪ.ሜ/ሠዓት
-  requiredMaintenance  String    @db.Text // እንዲጠገን የተፈለገው
+  requiredMaintenance  String    @db.NVarChar(Max) // እንዲጠገን የተፈለገው
   driverOrOperatorName String?   // የሾፌር(ኦፕሬተር) ስም
   verifiedByName       String?   // ያረጋገጠው ስም
   approvedByName       String?   // ያጸደቀው ስም
   dateIn               DateTime? // ለጥገና የገባበት ቀንና ሠዓት
   dateOut              DateTime? // ከጥገና የወጣበት ቀንና ሠዓት
-  maintenancePerformed String?   @db.Text // የተከናወነው የጥገና ዓይነት
-  sparePartsReplaced   String?   @db.Text // JSON list of replaced parts
-  additionalRemarks    String?   @db.Text // የሚያስፈልገው ካለ
+  maintenancePerformed String?   @db.NVarChar(Max) // የተከናወነው የጥገና ዓይነት
+  sparePartsReplaced   String?   @db.NVarChar(Max) // JSON list of replaced parts
+  additionalRemarks    String?   @db.NVarChar(Max) // የሚያስፈልገው ካለ
   mechanicName         String?   // የጠጋነው ባለሙያ ስም
   handoverToName       String?   // ጥገናው ከተጠናቀቀ በኋላ...
   status               String    @default("REQUESTED") // REQUESTED, VERIFIED, IN_REPAIR, COMPLETED, CANCELLED
@@ -3341,7 +3341,7 @@ model ExternalRepairOrder {
   engineNo            String?
   chassisNo           String?
   plateNo             String
-  maintenanceScope    String    @db.Text // Type of maintenance to be carried out
+  maintenanceScope    String    @db.NVarChar(Max) // Type of maintenance to be carried out
   outsourceGarageName String?
   requestedBy         String?   // Req. by Equip Main. Div
   approvedBy          String?   // Approved by Equip. Admi. Dept
@@ -3371,7 +3371,7 @@ model WorkshopToolControl {
   recipientEmployee   String    // የወሰደው ሠራተኛ
   borrowedDate        DateTime  @default(now())
   returnedDate        DateTime? // ዕቃው የተመለሰበት ቀን
-  inspectionRemarks   String?   @db.Text // ምርመራ
+  inspectionRemarks   String?   @db.NVarChar(Max) // ምርመራ
   status              String    @default("BORROWED") // BORROWED, RETURNED, DAMAGED, LOST
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -3403,11 +3403,11 @@ model CannibalizationRecord {
   toAssignedSite         String?
   toEquipmentStatus      String?
   // Parts Detail JSON
-  partsListJson          String    @db.Text
-  reasonOfCannibalization String   @db.Text
+  partsListJson          String    @db.NVarChar(Max)
+  reasonOfCannibalization String   @db.NVarChar(Max)
   requestedByName        String?
   approvedByName         String?
-  authorizationComment   String?   @db.Text
+  authorizationComment   String?   @db.NVarChar(Max)
   status                 String    @default("APPROVED") // PENDING, APPROVED, TRANSFERRED, REPLACED_AND_CLOSED
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
@@ -3439,7 +3439,7 @@ model PreventiveMaintenanceSchedule {
   currentReadingDate  DateTime?
   remainingReading    Decimal?  @default(0.00) @db.Decimal(12, 2)
   serviceStatus       String    @default("ON_SCHEDULE") // ON_SCHEDULE, DUE_SOON, OVERDUE, UNDER_SERVICE
-  remarks             String?   @db.Text
+  remarks             String?   @db.NVarChar(Max)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -3465,7 +3465,7 @@ model EquipmentAccident {
   driverOperatorName   String
   location             String
   accidentTime         String?
-  description          String    @db.Text
+  description          String    @db.NVarChar(Max)
   damageSeverity       String    @default("MINOR") // MINOR, MODERATE, SEVERE, TOTAL_LOSS
   policeReportNo       String?
   policeStation        String?
@@ -3477,7 +3477,7 @@ model EquipmentAccident {
   insuranceSettlement  Decimal?  @default(0.00) @db.Decimal(15, 2)
   investigatedBy       String?
   status               String    @default("REPORTED") // REPORTED, REPAIRING, RESOLVED, CLOSED
-  remarks              String?   @db.Text
+  remarks              String?   @db.NVarChar(Max)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -3509,7 +3509,7 @@ model EquipmentTireLog {
   disposition          String    @default("IN_USE") // IN_USE, RETREADABLE, SCRAPPED, STORE_RESERVE
   cost                 Decimal?  @default(0.00) @db.Decimal(15, 2)
   status               String    @default("ACTIVE") // ACTIVE, REMOVED, DISPOSED
-  remarks              String?   @db.Text
+  remarks              String?   @db.NVarChar(Max)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -3537,7 +3537,7 @@ model EquipmentAuxiliaryRental {
   openingHours         Decimal?  @default(0.00) @db.Decimal(10, 2)
   closingHours         Decimal?  @default(0.00) @db.Decimal(10, 2)
   status               String    @default("ACTIVE") // ACTIVE, STANDBY, RETURNED, TERMINATED
-  remarks              String?   @db.Text
+  remarks              String?   @db.NVarChar(Max)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -3563,7 +3563,7 @@ model ServiceVehicleRoster {
   startingKm           Decimal?  @default(0.00) @db.Decimal(10, 2)
   closingKm            Decimal?  @default(0.00) @db.Decimal(10, 2)
   status               String    @default("COMPLETED") // SCHEDULED, IN_TRANSIT, COMPLETED, CANCELLED
-  remarks              String?   @db.Text
+  remarks              String?   @db.NVarChar(Max)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -3666,8 +3666,8 @@ model PersonnelAction {
   newValue          String?
   
   // Universal Action Metadata
-  reason            String?   @db.Text
-  remarks           String?   @db.Text
+  reason            String?   @db.NVarChar(Max)
+  remarks           String?   @db.NVarChar(Max)
   requestedBy       String?   @default("System HR")
   approvedBy        String?
   approvedAt        DateTime?
@@ -3710,7 +3710,7 @@ model PassportRecord {
   workPermitNumber    String?
   workPermitExpiry    DateTime?
   
-  remarks             String?   @db.Text
+  remarks             String?   @db.NVarChar(Max)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -3727,7 +3727,7 @@ model ReimbursementRequest {
   
   category            String    // SITE_EMERGENCY_PURCHASE, TRAVEL_PER_DIEM, MEDICAL_OUT_OF_POCKET, TRANSPORT_FUEL, CELL_COMMUNICATION, CLIENT_ENTERTAINMENT, OTHER
   title               String
-  description         String    @db.Text
+  description         String    @db.NVarChar(Max)
   expenseDate         DateTime  @default(now())
   
   amount              Decimal   @db.Decimal(12, 2)
@@ -3781,7 +3781,7 @@ model AirlineTicket {
   baggageAllowance    String?   @default("2 x 23kg")
   issuedAt            DateTime?
   issuedBy            String?
-  ticketNotes         String?   @db.Text
+  ticketNotes         String?   @db.NVarChar(Max)
   
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -3821,27 +3821,27 @@ model SiteDailyDiary {
   driversCount              Int       @default(0)
   skilledTradesCount        Int       @default(0)
   unskilledLaborCount       Int       @default(0)
-  manpowerLog               String?   @db.Text
+  manpowerLog               String?   @db.NVarChar(Max)
   
   // Heavy Equipment & Machinery Logs
   totalEquipments           Int       @default(0)
   activeEquipments          Int       @default(0)
   standbyEquipments         Int       @default(0)
   breakdownEquipments       Int       @default(0)
-  equipmentLog              String?   @db.Text
+  equipmentLog              String?   @db.NVarChar(Max)
   
   // Materials Consumed Today
-  materialsLog              String?   @db.Text
+  materialsLog              String?   @db.NVarChar(Max)
   
   // Work Activities & BOQ Execution
   chainageLocation          String?
-  activitiesDone            String    @db.Text
-  boqOutputLog              String?   @db.Text
+  activitiesDone            String    @db.NVarChar(Max)
+  boqOutputLog              String?   @db.NVarChar(Max)
   
   // Quality, Safety & Consultant Observations
   safetyIncidents           String?   @default("No accidents or HSE incidents reported")
   qaTestsConducted          String?
-  instructionsReceived      String?   @db.Text
+  instructionsReceived      String?   @db.NVarChar(Max)
   siteVisitors              String?
   
   // Sign-off Matrix & Digital Institutional Verification
@@ -3849,7 +3849,7 @@ model SiteDailyDiary {
   preparedDate              DateTime  @default(now())
   consultantRepresentative  String?   @default("Consultant Resident Engineer")
   consultantApprovalStatus  String    @default("VERIFIED") // PENDING_REVIEW, APPROVED, COMMENTS_NOTED, VERIFIED
-  consultantComments        String?   @db.Text
+  consultantComments        String?   @db.NVarChar(Max)
   consultantSignedDate      DateTime?
   digitalSealHash           String?
   status                    String    @default("APPROVED") // DRAFT, SUBMITTED, APPROVED, ARCHIVED
@@ -3906,7 +3906,7 @@ model PettyCashVoucher {
   voucherDate                 DateTime  @default(now())
   payeeName                   String
   category                    String    // EMERGENCY_PARTS, SITE_RATIONS, LOCAL_TRANSPORT_FUEL, MUNICIPALITY_KEBELE_FEES, CASUAL_LABOR, MEDICAL_FIRST_AID, COMMUNICATIONS_AIRTIME, OTHER
-  description                 String    @db.Text
+  description                 String    @db.NVarChar(Max)
   amount                      Decimal   @db.Decimal(15, 2)
   receiptRef                  String?   // Receipt slip reference
   
@@ -3947,7 +3947,7 @@ model ImprestReplenishment {
   requestedBy                 String
   approvedBy                  String?
   vouchers                    PettyCashVoucher[]
-  remarks                     String?   @db.Text
+  remarks                     String?   @db.NVarChar(Max)
   
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -4020,7 +4020,7 @@ model RetentionReleaseCertificate {
   
   status                      String    @default("APPROVED") // DRAFT, APPROVED, DISBURSED
   disbursedDate               DateTime?
-  remarks                     String?   @db.Text
+  remarks                     String?   @db.NVarChar(Max)
   
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -4048,7 +4048,7 @@ model RetentionBankGuarantee {
   
   status                      String    @default("ACTIVE") // ACTIVE, EXPIRED, RETURNED, INVOKED
   verifiedBy                  String    // Legal / Finance Officer
-  notes                       String?   @db.Text
+  notes                       String?   @db.NVarChar(Max)
   
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -4111,7 +4111,7 @@ model FuelIntakeRecord {
   receivedBy            String      // Site Storekeeper / Bowser Custodian
   verifiedBy            String?     // Resident Engineer / Plant Inspector
   invoiceRef            String?
-  remarks               String?     @db.Text
+  remarks               String?     @db.NVarChar(Max)
   
   createdAt             DateTime    @default(now())
   updatedAt             DateTime    @updatedAt
@@ -4162,7 +4162,7 @@ model FuelDispenseLog {
   approvedBy            String?     // Project Manager / Resident Engineer
   
   status                String      @default("ISSUED") // ISSUED, VERIFIED, FLAGGED_AUDIT, VOIDED
-  remarks               String?     @db.Text
+  remarks               String?     @db.NVarChar(Max)
   
   createdAt             DateTime    @default(now())
   updatedAt             DateTime    @updatedAt
@@ -4192,7 +4192,7 @@ model FuelDipstickReconciliation {
   auditVerdict          String      @default("ACCEPTABLE_TOLERANCE") // ACCEPTABLE_TOLERANCE, INVESTIGATION_REQUIRED, LOSS_CONFIRMED
   inspectorName         String      // Auditor / Equipment Inspector
   bowserOperatorName    String
-  notes                 String?     @db.Text
+  notes                 String?     @db.NVarChar(Max)
   
   createdAt             DateTime    @default(now())
   updatedAt             DateTime    @updatedAt
@@ -4219,11 +4219,11 @@ model ToolboxTalkRecord {
   
   topicCategory         String    // WORKING_AT_HEIGHTS, EXCAVATION_TRENCHING, CRANE_LIFTING_RIGGING, PPE_COMPLIANCE, ELECTRICAL_SAFETY, TRAFFIC_PLANT_SEGREGATION, HEAT_STRESS_HYDRATION, HOT_WORKS_WELDING, HOUSEKEEPING_SLIPS
   topicTitle            String    // e.g. "Safe Rigging, Sling Inspection & Crane Blind Spots"
-  keyHazardsIdentified  String    @db.Text
-  controlMeasuresAgreed String    @db.Text
+  keyHazardsIdentified  String    @db.NVarChar(Max)
+  controlMeasuresAgreed String    @db.NVarChar(Max)
   
   attendeesCount        Int       @default(0)
-  attendeeNames         String?   @db.Text
+  attendeeNames         String?   @db.NVarChar(Max)
   
   leaderName            String    // Site Safety Officer / HSE Inspector
   supervisorName        String    // Trade Foreman
@@ -4257,9 +4257,9 @@ model HazardObservationCard {
   observationType           String             // UNSAFE_ACT, UNSAFE_CONDITION, NEAR_MISS, POSITIVE_PRACTICE
   riskSeverity              String             @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL_STOP_WORK
   
-  description               String             @db.Text
-  immediateActionTaken      String             @db.Text
-  preventiveActionRequired  String?            @db.Text
+  description               String             @db.NVarChar(Max)
+  immediateActionTaken      String             @db.NVarChar(Max)
+  preventiveActionRequired  String?            @db.NVarChar(Max)
   actionAssignedTo          String             // e.g. "Abebe Belay - Civil Foreman"
   targetClosureDate         DateTime?
   
@@ -4302,7 +4302,7 @@ model DailyPpeAudit {
   
   auditorName             String    // HSE Auditor
   foremanName             String    // Site Foreman
-  remarks                 String?   @db.Text
+  remarks                 String?   @db.NVarChar(Max)
   
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
@@ -4337,7 +4337,7 @@ model SubcontractorAdvanceAccount {
   unamortizedBalance    Decimal   @db.Decimal(15, 2) // totalAdvanceDisbursed - cumulativeAmortized
   
   status                String    @default("ACTIVE_DISBURSED") // ACTIVE_DISBURSED, AMORTIZING, FULLY_RECOVERED, SUSPENDED
-  notes                 String?   @db.Text
+  notes                 String?   @db.NVarChar(Max)
   
   recoveries            AdvanceAmortizationRecovery[]
   bankGuarantees        AdvanceBankGuarantee[]
@@ -4372,7 +4372,7 @@ model AdvanceAmortizationRecovery {
   approvedBy              String?   // Finance Director / General Manager
   
   status                  String    @default("CERTIFIED") // DRAFT, CERTIFIED, RECONCILED
-  remarks                 String?   @db.Text
+  remarks                 String?   @db.NVarChar(Max)
   
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
@@ -4403,7 +4403,7 @@ model AdvanceBankGuarantee {
   
   status                  String    @default("ACTIVE") // ACTIVE, REDUCED, DISCHARGED, EXPIRED, INVOKED
   verifiedBy              String    // Legal / Finance Officer
-  notes                   String?   @db.Text
+  notes                   String?   @db.NVarChar(Max)
   
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
@@ -4430,7 +4430,7 @@ model SubcontractorContraCharge {
   
   chargeCategory              String    // MATERIAL_SUPPLY, EQUIPMENT_HIRE, FUEL_DISPENSE, DEFECT_RECTIFICATION, SAFETY_PENALTY, LABOUR_SUPPLY, OTHER
   chargeDate                  DateTime  @default(now())
-  description                 String    @db.Text
+  description                 String    @db.NVarChar(Max)
   supportingDocRef            String?   // Linked SIV #, Daily Dispense #, Equipment SMU Log #
   
   quantity                    Decimal?  @db.Decimal(12, 2)
@@ -4449,8 +4449,8 @@ model SubcontractorContraCharge {
   subcontractorRepresentative String?   // Subcontractor Project Agent who received debit notice
   pmApprovedBy                String?   // TNT Project Manager
   agreedDate                  DateTime?
-  disputeNotes                String?   @db.Text
-  remarks                     String?   @db.Text
+  disputeNotes                String?   @db.NVarChar(Max)
+  remarks                     String?   @db.NVarChar(Max)
   
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
@@ -4497,9 +4497,9 @@ model SubcontractorDelayPenalty {
   deductedIpcRef              String?   // Linked IPC cert (e.g. IPC-004)
   deductionDate               DateTime?
   
-  delayJustification          String    @db.Text // Engineering delay analysis & site log citations
-  waivedReason                String?   @db.Text // Reason if waived or converted to EoT
-  disputeNotes                String?   @db.Text // Subcontractor defense statement
+  delayJustification          String    @db.NVarChar(Max) // Engineering delay analysis & site log citations
+  waivedReason                String?   @db.NVarChar(Max) // Reason if waived or converted to EoT
+  disputeNotes                String?   @db.NVarChar(Max) // Subcontractor defense statement
   
   preparedBy                  String    // Project QS / Claims Specialist
   siteManagerApprovedBy       String?   // Site Resident Engineer / PM
@@ -4534,7 +4534,7 @@ model SubcontractorVariationOrder {
 
   title                 String    // e.g. "Additional Rock Excavation & C-25 Mass Concrete Foundation"
   variationType         String    @default("ADDITION") // ADDITION, OMISSION, SUBSTITUTION, PRICE_ESCALATION, DAYWORK
-  description           String    @db.Text
+  description           String    @db.NVarChar(Max)
   boqItemRef            String?   // e.g. "Item 2.04 / BOQ-ST-03"
   unit                  String    @default("LS") // M3, M2, KG, LM, LS, HRS
   quantity              Decimal   @default(1.0) @db.Decimal(12, 3)
@@ -4546,7 +4546,7 @@ model SubcontractorVariationOrder {
   previousVoSum         Decimal   @default(0.0) @db.Decimal(15, 2)
   revisedSubcontractSum Decimal   @db.Decimal(15, 2)
   
-  justification         String?   @db.Text
+  justification         String?   @db.NVarChar(Max)
   siteInstructionRef    String?   // e.g. SI-AA-042
   consultantApprovalRef String?   // e.g. ENG/TNT/CORR/2026/184
   
@@ -4585,7 +4585,7 @@ model SubcontractorFinalAccount {
   project               Project   @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   title                 String    // e.g. "Final Account & Final Payment Certificate - Structural Earthworks & Substructure Works"
-  scopeSummary          String    @db.Text
+  scopeSummary          String    @db.NVarChar(Max)
   
   // 1. Contract Value Revisions Breakdown
   originalContractSum   Decimal   @db.Decimal(15, 2)
@@ -4671,7 +4671,7 @@ model ClientInvoice {
   billingPeriod         String    // e.g. "Meskerem 2017 / Sep 2026"
   ipcNumber             String?   // e.g. "CLIENT-IPC-004"
   title                 String    // e.g. "Interim Payment Certificate No. 04 - Awash Bridge Superstructure Works"
-  description           String    @db.Text
+  description           String    @db.NVarChar(Max)
 
   // Financial Breakdown
   grossValuation        Decimal   @db.Decimal(15, 2) // Gross executed work measurement
@@ -4698,7 +4698,7 @@ model ClientInvoice {
   clientCertDate        DateTime?
   clientCertRef         String?   // e.g. "ERA/TNT/CERT/2026/089"
 
-  remarks               String?   @db.Text
+  remarks               String?   @db.NVarChar(Max)
   preparedBy            String    @default("Head Office Commercial Billing QS")
   approvedBy            String    @default("Finance & Commercial Director")
 
@@ -4746,7 +4746,7 @@ model CashReceiptVoucher {
   accountNumber         String?   // e.g. "1000012345678"
   transactionRef        String?   // RTGS / ETSWITCH Ref / CPO No / Check No
 
-  description           String    @db.Text
+  description           String    @db.NVarChar(Max)
   status                String    @default("APPROVED") // DRAFT, AUDITED, APPROVED, CANCELLED
 
   glJournalPosted       Boolean   @default(true)
@@ -4847,7 +4847,7 @@ model BankReconciliation {
   discrepancy             Decimal   @default(0.0) @db.Decimal(15, 2) // adjustedBankBalance - adjustedBookBalance (target 0)
 
   status                  String    @default("BALANCED") // DRAFT, IN_REVIEW, BALANCED, DISCREPANT, APPROVED
-  notes                   String?   @db.Text
+  notes                   String?   @db.NVarChar(Max)
 
   // Sign-off Matrix
   preparedBy              String    @default("Senior Treasury Accountant")
@@ -4921,11 +4921,11 @@ model ContractClaim {
   financialAmountApproved     Decimal   @default(0.0) @db.Decimal(15, 2) // Engineer certified amount (ETB)
 
   status                      String    @default("NOTICE_SUBMITTED") // NOTICE_SUBMITTED, DETAILED_CLAIM_FILED, UNDER_ENGINEER_REVIEW, DETERMINED_PARTIAL, DETERMINED_FULL, REJECTED, REFERRED_TO_DAB, SETTLED
-  justification               String    @db.Text
-  contemporaryRecords         String?   @db.Text // Diary references, weather station logs, photos
+  justification               String    @db.NVarChar(Max)
+  contemporaryRecords         String?   @db.NVarChar(Max) // Diary references, weather station logs, photos
   
   engineerDeterminationRef    String?
-  engineerDeterminationNotes  String?   @db.Text
+  engineerDeterminationNotes  String?   @db.NVarChar(Max)
 
   leadClaimEngineer           String    @default("Senior Claims & Contracts Specialist")
   approvedBy                  String    @default("Project Director & Legal Counsel")
@@ -5075,7 +5075,7 @@ model DisputeAdjudication {
   dabDecisionDate             DateTime? // Date DAB issued written decision
   awardedAmount               Decimal   @default(0.0) @db.Decimal(15, 2) // DAB awarded amount (ETB)
   awardedEotDays              Int       @default(0) // DAB awarded EOT days
-  dabDecisionSummary          String?   @db.Text
+  dabDecisionSummary          String?   @db.NVarChar(Max)
   interestRate                Decimal?  @default(0.0) @db.Decimal(5, 2) // Financing interest award rate %
 
   // Post-DAB: Notice of Dissatisfaction (NOD) & Amicable Settlement (FIDIC Cl. 20.5)
@@ -5149,7 +5149,7 @@ model SiteInstruction {
   locationChainage            String    // Station/Location, e.g. "Km 14+250 - Km 14+600 / Pier P2"
   structureElement            String    // Structure, e.g. "Deck Slab Reinforcement", "Box Culvert Outfall"
   drawingReferences           String?   // Referenced drawings / technical specifications
-  instructionDetails          String    @db.Text // Full contractual text of the instruction
+  instructionDetails          String    @db.NVarChar(Max) // Full contractual text of the instruction
 
   // Impact Assessment Matrix
   costImpactType              String    @default("ASSESSMENT_PENDING") // NO_COST_IMPACT, POTENTIAL_ADDITIONAL_COST, POTENTIAL_COST_SAVINGS, ASSESSMENT_PENDING
@@ -5220,7 +5220,7 @@ model SubcontractAgreement {
   contract                  Contract? @relation(fields: [contractId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   tradeCategory             String    // "EARTHWORKS_EXCAVATION", "REINFORCED_CONCRETE", "ASPHALT_SURFACING", "STRUCTURAL_STEEL", "ELECTRICAL_MEP", "FINISHING_MASONRY"
-  scopeOfWork               String    @db.Text
+  scopeOfWork               String    @db.NVarChar(Max)
   locationChainage          String?   // Location or Station on site
   agreementDate             DateTime  @default(now())
   commencedDate             DateTime?
@@ -5250,7 +5250,7 @@ model SubcontractAgreement {
   // Security & Tamper Evidence
   securityHash              String?
   securityLevel             String    @default("RESTRICTED")
-  remarks                   String?   @db.Text
+  remarks                   String?   @db.NVarChar(Max)
 
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
@@ -5335,7 +5335,7 @@ model SubcontractPerformanceEvaluation {
   status            String    @default("APPROVED") // DRAFT, UNDER_REVIEW, APPROVED, REJECTED
   evaluatedBy       String    @default("Eng. Dawit Tadesse (Project Manager)")
   approvedBy        String?   @default("Eng. Fikru Haile (Supervising Engineer)")
-  remarks           String?   @db.Text
+  remarks           String?   @db.NVarChar(Max)
 
   createdAt         DateTime  @default(now())
 
@@ -5380,7 +5380,7 @@ model DisposalRecord {
 
   conditionReason           String    // "DAMAGED_BEYOND_REPAIR", "OBSOLETE_SURPLUS", "UNECONOMICAL_OPERATION", "FAILED_INSPECTION", "STOLEN_LOST", "SCRAP_OFFCUTS"
   disposalMethod            String    // "PUBLIC_AUCTION_SALE", "PROJECT_TRANSFER", "DISCARD_SCRAP_DESTRUCTION", "DONATION"
-  committeeRecommendation   String    @db.Text
+  committeeRecommendation   String    @db.NVarChar(Max)
 
   // Quadripartite Disposal Board
   committeeChairperson      String    @default("Ato Dereje Alemu (Disposal Committee Chair)")
@@ -5404,7 +5404,7 @@ model DisposalRecord {
 
   securityHash              String?
   securityLevel             String    @default("RESTRICTED")
-  remarks                   String?   @db.Text
+  remarks                   String?   @db.NVarChar(Max)
 
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
@@ -5457,7 +5457,7 @@ model SalaryGradeScale {
   communicationAllowance Decimal @default(0) @db.Decimal(10, 2)
   minExperienceYears    Int      @default(0)
   minimumEducation      String   // "PhD / Masters", "BSc Degree", "Diploma", "TVET Level IV", "High School"
-  competencyProfile     String?  @db.Text
+  competencyProfile     String?  @db.NVarChar(Max)
   orderIndex            Int      @default(0)
 
   createdAt             DateTime @default(now())
@@ -6011,17 +6011,17 @@ model DailyManpowerReport {
   totalOvertimePay     Decimal   @default(0.00) @db.Decimal(12, 2)
   
   // Detailed Rosters (Stored as Structured JSON)
-  permanentRoster      String?   @db.Text // JSON: Array of { employeeId, name, code, position, department, status, hoursWorked, otHours, location }
-  contractRoster       String?   @db.Text // JSON: Array of { employeeId, name, code, position, department, status, hoursWorked, otHours, location }
-  dailyLaborRoster     String?   @db.Text // JSON: Array of { id, gangLeader, trade, skillLevel, workerCount, names, dailyRate, regularHours, otHours, totalPay, taskDescription, paymentStatus }
-  gangDistribution     String?   @db.Text // JSON: Array of { trade, count, activity, location }
+  permanentRoster      String?   @db.NVarChar(Max) // JSON: Array of { employeeId, name, code, position, department, status, hoursWorked, otHours, location }
+  contractRoster       String?   @db.NVarChar(Max) // JSON: Array of { employeeId, name, code, position, department, status, hoursWorked, otHours, location }
+  dailyLaborRoster     String?   @db.NVarChar(Max) // JSON: Array of { id, gangLeader, trade, skillLevel, workerCount, names, dailyRate, regularHours, otHours, totalPay, taskDescription, paymentStatus }
+  gangDistribution     String?   @db.NVarChar(Max) // JSON: Array of { trade, count, activity, location }
   
   // Work Execution & Site Observations
-  workActivities       String?   @db.Text
+  workActivities       String?   @db.NVarChar(Max)
   chainageLocation     String?
   safetyIncidents      String?   @default("No HSE incidents recorded")
   adequateManpower     Boolean   @default(true)
-  remarks              String?   @db.Text
+  remarks              String?   @db.NVarChar(Max)
   
   // Multi-tier Sign-off Matrix
   preparedBy           String?   // Site Timekeeper / HR Clerk
@@ -6116,7 +6116,7 @@ model ChequeBook {
   receivedDate          DateTime            @default(now())
   status                String              @default("ACTIVE") // ACTIVE, EXHAUSTED, ARCHIVED
   custodian             String?             // e.g. "Tigist Haile / Finance Treasury"
-  notes                 String?             @db.Text
+  notes                 String?             @db.NVarChar(Max)
 
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
@@ -6215,7 +6215,7 @@ model CheckReprintRequest {
   requestedAt           DateTime        @default(now())
   
   reasonCategory        String          @default("PRINTER_JAM") // PRINTER_JAM, INK_SMUDGE, PAPER_TEAR, ALIGNMENT_ERROR, SPOILED_LEAF, LOST_IN_TRANSIT, OTHER
-  reason                String          @db.Text
+  reason                String          @db.NVarChar(Max)
   spoiledCheckLeafNo    String?         // Physical leaf serial number that was spoiled/damaged
   
   status                String          @default("PENDING") // PENDING, APPROVED, REJECTED, EXPIRED, CONSUMED
@@ -6223,7 +6223,7 @@ model CheckReprintRequest {
   reviewedBy            String?         // Admin User ID
   reviewedByName        String?
   reviewedAt            DateTime?
-  adminNotes            String?         @db.Text
+  adminNotes            String?         @db.NVarChar(Max)
   
   // Single-Use Security Authorization Token
   authToken             String?         @unique
@@ -6264,7 +6264,7 @@ model CheckPrintLog {
   reprintRequest        CheckReprintRequest?  @relation(fields: [reprintRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   
   approvedBy            String?               // Admin who authorized reprint
-  reprintReason         String?               @db.Text
+  reprintReason         String?               @db.NVarChar(Max)
   watermarkText         String?               // Watermark applied if reprint
   
   templateId            String?
@@ -6274,7 +6274,7 @@ model CheckPrintLog {
   userAgent             String?
   
   status                String                @default("SUCCESS") // SUCCESS, FAILED, UNAUTHORIZED_BLOCKED
-  notes                 String?               @db.Text
+  notes                 String?               @db.NVarChar(Max)
 
   createdAt             DateTime              @default(now())
 
@@ -6318,11 +6318,11 @@ model CadWeeklyReport {
 
   // Page 2: Detailed Information of the Claim Event
   claimEvents           String   @db.NVarChar(Max)
-  claimEventsRemark     String?       @db.Text
+  claimEventsRemark     String?       @db.NVarChar(Max)
 
   // Page 3: Site Correspondence - Follow up Form (Yes/No flags per day)
   correspondenceMatrix  String   @db.NVarChar(Max)
-  correspondenceRemark  String?       @db.Text
+  correspondenceRemark  String?       @db.NVarChar(Max)
 
   // Review & Approval Workflow
   status                String        @default("DRAFT") // DRAFT, SUBMITTED, CHECKED, APPROVED

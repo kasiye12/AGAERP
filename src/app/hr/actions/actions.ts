@@ -590,6 +590,12 @@ async function createLinkedOfficialLetter(
   const recipientName = params.emp.nameAmharic || `${params.emp.firstName} ${params.emp.lastName}`;
   const bodyText = tmpl.generateBody(ctx, { dateEt, ...params.options });
 
+  const safeSignatoryName =
+    params.signatoryName &&
+    !["admin", "hr admin", "system"].includes(params.signatoryName.trim().toLowerCase())
+      ? params.signatoryName
+      : "የሰው ኃይል አስተዳደርና ልማት መምሪያ";
+
   const letter = await tx.officialLetter.create({
     data: {
       referenceNo,
@@ -601,7 +607,7 @@ async function createLinkedOfficialLetter(
       letterType: tmpl.id,
       subject: tmpl.subject,
       bodyText,
-      signatoryName: params.signatoryName || "የሰው ኃይል አስተዳደርና ልማት መምሪያ",
+      signatoryName: safeSignatoryName,
       signatoryTitle: "የሰው ኃይል አስተዳደርና ልማት መምሪያ ኃላፊ",
       ccRecipients: JSON.stringify(tmpl.defaultCcs),
       status: "ISSUED",
