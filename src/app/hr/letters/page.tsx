@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getUserAccessibleProjectIds } from "@/lib/projectAccess";
 import { getCompanySettings } from "@/lib/companySettings";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function OfficialLettersPage({
 
   const { employeeId, template, name, position, dept } = await searchParams;
 
-  const [letters, employees, companySetting] = await Promise.all([
+  const [letters, employees, companySetting, departments, jobPositions] = await Promise.all([
     prisma.officialLetter.findMany({
       where: letterWhere,
       include: {
@@ -58,12 +59,45 @@ export default async function OfficialLettersPage({
       where: employeeWhere,
       include: {
         project: { select: { name: true } },
+        clearanceRecords: {
+          orderBy: { terminationDate: "desc" },
+          take: 1,
+          select: {
+            terminationDate: true,
+            terminationDateEth: true,
+            tenureYears: true,
+          },
+        },
+        personnelActions: {
+          where: {
+            actionType: {
+              in: ["CANCEL_EMPLOYEE", "CANCELLATION_REQUEST", "ABSCONDING_EMPLOYEE", "SUSPENSION"],
+            },
+          },
+          orderBy: { effectiveDate: "desc" },
+          take: 1,
+          select: {
+            effectiveDate: true,
+            lastDutyDate: true,
+            previousPosition: true,
+          },
+        },
       },
       orderBy: {
         firstName: "asc",
       },
     }),
     getCompanySettings(),
+    prisma.department.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { name: true },
+    }),
+    prisma.jobPosition.findMany({
+      where: { isActive: true },
+      orderBy: { title: "asc" },
+      select: { title: true },
+    }),
   ]);
 
   const serializedLetters = letters.map((l) => {
@@ -99,26 +133,53 @@ export default async function OfficialLettersPage({
     };
   });
 
-  const serializedEmployees = employees.map((e) => ({
-    id: e.id,
-    employeeCode: e.employeeCode,
-    firstName: e.firstName,
-    lastName: e.lastName,
-    nameAmharic: e.nameAmharic || null,
-    department: e.department,
-    departmentAmharic: e.departmentAmharic || null,
-    position: e.position,
-    positionAmharic: e.positionAmharic || null,
-    basicSalary: Number(e.basicSalary || 0),
-    hireDate: e.hireDate.toISOString(),
-    status: e.status,
-    projectName: e.project?.name || null,
-    location: e.location || null,
-    employmentType: e.employmentType || null,
-    isPensionExempt: e.isPensionExempt,
-    pensionExemptReason: e.pensionExemptReason || null,
-    hasOtherCompanyPension: e.hasOtherCompanyPension,
-  }));
+  const serializedEmployees = employees.map((e) => {
+    const latestClearance = e.clearanceRecords[0];
+    const latestExitAction = e.personnelActions[0];
+    const detectedExitDate: Date | null =
+      latestClearance?.terminationDate ||
+      latestExitAction?.lastDutyDate ||
+      latestExitAction?.effectiveDate ||
+      null;
+
+    const exitDateIso = detectedExitDate ? detectedExitDate.toISOString().split("T")[0] : null;
+    const exitDateEth =
+      latestClearance?.terminationDateEth ||
+      (detectedExitDate ? formatEthiopianDate(detectedExitDate) : null);
+
+    return {
+      id: e.id,
+      employeeCode: e.employeeCode,
+      firstName: e.firstName,
+      lastName: e.lastName,
+      nameAmharic: e.nameAmharic || null,
+      department: e.department,
+      departmentAmharic: e.departmentAmharic || null,
+      position: e.position,
+      positionAmharic: e.positionAmharic || null,
+      basicSalary: Number(e.basicSalary || 0),
+      hireDate: e.hireDate.toISOString(),
+      status: e.status,
+      projectName: e.project?.name || null,
+      location: e.location || null,
+      employmentType: e.employmentType || null,
+      isPensionExempt: e.isPensionExempt,
+      pensionExemptReason: e.pensionExemptReason || null,
+      hasOtherCompanyPension: e.hasOtherCompanyPension,
+      previousExitDate: exitDateIso,
+      previousExitDateEth: exitDateEth,
+      previousPosition: latestExitAction?.previousPosition || e.position,
+      previousServiceYears: latestClearance?.tenureYears ? Number(latestClearance.tenureYears) : null,
+    };
+  });
+
+  const departmentsList = Array.from(
+    new Set([...departments.map((d) => d.name), ...employees.map((e) => e.department).filter(Boolean)])
+  ).sort((a, b) => a.localeCompare(b));
+
+  const positionsList = Array.from(
+    new Set([...jobPositions.map((p) => p.title), ...employees.map((e) => e.position).filter(Boolean)])
+  ).sort((a, b) => a.localeCompare(b));
 
   const letterheadSettings = companySetting;
 
@@ -127,6 +188,8 @@ export default async function OfficialLettersPage({
       initialLetters={serializedLetters}
       employees={serializedEmployees}
       settings={letterheadSettings}
+      departments={departmentsList}
+      positions={positionsList}
       preselectedEmployeeId={employeeId || null}
       preselectedTemplateId={template || null}
       prefilledRecipientName={name || null}

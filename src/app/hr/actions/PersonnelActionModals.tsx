@@ -36,6 +36,8 @@ import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { useCompanySettings } from "@/components/common/useCompanySettings";
 import { formatDeterministicDate } from "@/lib/dateUtils";
 import { calculateUnifiedEthiopianPayroll } from "@/lib/ethiopianPayrollTax";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
+import { TNT_LETTER_TEMPLATES } from "@/lib/hrLetterTemplates";
 import {
   createEmployeeTransfer,
   createBulkTransfer,
@@ -61,12 +63,25 @@ interface EmployeeOption {
   employeeCode: string;
   firstName: string;
   lastName: string;
+  nameAmharic?: string | null;
   position: string;
+  positionAmharic?: string | null;
   department: string;
+  departmentAmharic?: string | null;
   basicSalary: number;
+  hireDate?: string;
   location?: string | null;
   status: string;
+  employmentType?: string | null;
   projectId?: string | null;
+  projectName?: string | null;
+  isPensionExempt?: boolean;
+  pensionExemptReason?: string | null;
+  hasOtherCompanyPension?: boolean;
+  previousExitDate?: string | null;
+  previousExitDateEth?: string | null;
+  previousPosition?: string | null;
+  previousServiceYears?: number | null;
 }
 
 interface ProjectOption {
@@ -945,18 +960,24 @@ export function RehireEmployeeModal({
   onClose,
   employees,
   projects = [],
+  departments = [],
+  positions = [],
   preselectedEmployeeId,
 }: {
   isOpen: boolean;
   onClose: () => void;
   employees: EmployeeOption[];
   projects?: ProjectOption[];
+  departments?: string[];
+  positions?: string[];
   preselectedEmployeeId?: string;
 }) {
   const router = useRouter();
   const [employeeId, setEmployeeId] = useState(preselectedEmployeeId || "");
   const [rehireDesignation, setRehireDesignation] = useState("");
+  const [customPositionMode, setCustomPositionMode] = useState(false);
   const [department, setDepartment] = useState("");
+  const [customDeptMode, setCustomDeptMode] = useState(false);
   const [projectId, setProjectId] = useState("");
   const [rehireSalary, setRehireSalary] = useState("19000");
   const [transportAllowance, setTransportAllowance] = useState("1376");
@@ -971,26 +992,58 @@ export function RehireEmployeeModal({
   const [createdResult, setCreatedResult] = useState<{ actionNumber: string; letterId?: string | null } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const applyEmployeeDefaults = (emp: EmployeeOption) => {
+    setEmployeeId(emp.id);
+    setRehireDesignation(emp.position);
+    setCustomPositionMode(Boolean(positions.length && !positions.includes(emp.position)));
+    setDepartment(emp.department);
+    setCustomDeptMode(Boolean(departments.length && !departments.includes(emp.department)));
+    setRehireSalary(emp.basicSalary.toString());
+    setProjectId(emp.projectId || "");
+    const autoExitDate = emp.previousExitDate || "";
+    setPreviousTerminationDate(autoExitDate);
+    if (emp.previousServiceYears !== null && emp.previousServiceYears !== undefined) {
+      setPreviousServiceYears(emp.previousServiceYears.toString());
+    } else if (emp.hireDate && autoExitDate) {
+      const yrs = Math.max(
+        0,
+        Math.round(
+          ((new Date(autoExitDate).getTime() - new Date(emp.hireDate).getTime()) / (365.25 * 86400000)) *
+            10
+        ) / 10
+      );
+      setPreviousServiceYears(yrs.toString());
+    } else {
+      setPreviousServiceYears("");
+    }
+  };
+
   useEffect(() => {
     if (isOpen && preselectedEmployeeId) {
       const emp = employees.find((x) => x.id === preselectedEmployeeId);
       if (emp) {
-        setEmployeeId(emp.id);
-        setRehireDesignation(emp.position);
-        setDepartment(emp.department);
-        setRehireSalary(emp.basicSalary.toString());
-        setProjectId(emp.projectId || "");
+        applyEmployeeDefaults(emp);
       }
     }
     if (!isOpen) {
       setCreatedResult(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, preselectedEmployeeId, employees]);
 
   if (!isOpen) return null;
 
+  const selectedEmp = employees.find((x) => x.id === employeeId);
   const formerEmployees = employees.filter((e) => e.status !== "ACTIVE");
   const activeEmployees = employees.filter((e) => e.status === "ACTIVE");
+
+  const departmentOptions = Array.from(
+    new Set([...departments, ...employees.map((e) => e.department).filter(Boolean)])
+  ).sort((a, b) => a.localeCompare(b));
+
+  const positionOptions = Array.from(
+    new Set([...positions, ...employees.map((e) => e.position).filter(Boolean)])
+  ).sort((a, b) => a.localeCompare(b));
 
   const payrollPreview = calculateUnifiedEthiopianPayroll({
     basicSalary: Number(rehireSalary) || 0,
@@ -998,7 +1051,74 @@ export function RehireEmployeeModal({
     perDiemAllowance: (Number(perDiemDailyRate) || 0) * (Number(perDiemDays) || 0),
     perDiemDays: Number(perDiemDays) || 1,
     perDiemControlMode: "ETHIOPIAN_FULL_EXEMPT",
+    isPensionExempt: selectedEmp?.isPensionExempt,
+    pensionExemptReason: selectedEmp?.pensionExemptReason,
+    hasOtherCompanyPension: selectedEmp?.hasOtherCompanyPension,
   });
+
+  const effectiveDateEt = (() => {
+    try {
+      return formatEthiopianDate(new Date(effectiveDate || new Date()));
+    } catch {
+      return formatEthiopianDate(new Date());
+    }
+  })();
+
+  const prevExitDateEt = (() => {
+    if (previousTerminationDate) {
+      try {
+        return `ከ${formatEthiopianDate(new Date(previousTerminationDate))}`;
+      } catch {
+        return previousTerminationDate;
+      }
+    }
+    return selectedEmp?.previousExitDateEth ? `ከ${selectedEmp.previousExitDateEth}` : "ቀደም ሲል";
+  })();
+
+  const selectedProjectObj = projects.find((p) => p.id === projectId);
+  const rehireTemplate = TNT_LETTER_TEMPLATES.find((t) => t.id === "REHIRE");
+  const liveLetterBody =
+    selectedEmp && rehireTemplate
+      ? rehireTemplate.generateBody(
+          {
+            id: selectedEmp.id,
+            employeeCode: selectedEmp.employeeCode,
+            firstName: selectedEmp.firstName,
+            lastName: selectedEmp.lastName,
+            nameAmharic: selectedEmp.nameAmharic,
+            department: department || selectedEmp.department,
+            departmentAmharic:
+              department && department !== selectedEmp.department ? null : selectedEmp.departmentAmharic,
+            position: rehireDesignation || selectedEmp.position,
+            positionAmharic:
+              rehireDesignation && rehireDesignation !== selectedEmp.position
+                ? null
+                : selectedEmp.positionAmharic,
+            basicSalary: Number(rehireSalary) || 0,
+            hireDate: selectedEmp.hireDate || new Date().toISOString(),
+            status: selectedEmp.status,
+            projectName: selectedProjectObj?.name || selectedEmp.projectName || selectedEmp.location,
+            location: selectedEmp.location,
+            isPensionExempt: selectedEmp.isPensionExempt,
+            pensionExemptReason: selectedEmp.pensionExemptReason,
+            hasOtherCompanyPension: selectedEmp.hasOtherCompanyPension,
+            previousExitDate: previousTerminationDate || selectedEmp.previousExitDate,
+            previousExitDateEth: prevExitDateEt,
+            previousPosition: selectedEmp.previousPosition || selectedEmp.position,
+          },
+          {
+            dateEt: effectiveDateEt,
+            projectName:
+              selectedProjectObj?.name || selectedEmp.projectName || selectedEmp.location || undefined,
+            departmentName: department || selectedEmp.department,
+            previousPosition: selectedEmp.previousPosition || selectedEmp.positionAmharic || selectedEmp.position,
+            previousTerminationDateEt: prevExitDateEt,
+            transportAllowance: Number(transportAllowance) || 0,
+            perDiemDailyRate: Number(perDiemDailyRate) || 0,
+            perDiemDays: Number(perDiemDays) || 0,
+          }
+        )
+      : "";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1038,7 +1158,7 @@ export function RehireEmployeeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6">
+      <div className="bg-white rounded-2xl max-w-6xl w-full shadow-2xl border border-slate-200 overflow-hidden my-4">
         <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-indigo-600/30 text-indigo-400 rounded-lg">
@@ -1046,7 +1166,9 @@ export function RehireEmployeeModal({
             </div>
             <div>
               <h3 className="font-bold text-lg">Rehire Employee (በድጋሜ የሥራ ቅጥር / መልሶ መቅጠር)</h3>
-              <p className="text-xs text-slate-400">Reactivate Former Personnel, Assign Project & Generate Official TNT Rehire Letter</p>
+              <p className="text-xs text-slate-400">
+                Auto-Detected Exit Date, Selectable Position &amp; Department + Live Official TNT Letter Preview
+              </p>
             </div>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-white transition">
@@ -1085,234 +1207,398 @@ export function RehireEmployeeModal({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                Select Former / Inactive Employee * ({formerEmployees.length} former staff available)
-              </label>
-              <select
-                required
-                value={employeeId}
-                onChange={(e) => {
-                  setEmployeeId(e.target.value);
-                  const emp = employees.find((x) => x.id === e.target.value);
-                  if (emp) {
-                    setRehireDesignation(emp.position);
-                    setDepartment(emp.department);
-                    setRehireSalary(emp.basicSalary.toString());
-                    setProjectId(emp.projectId || "");
-                  }
-                }}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="">-- Choose Employee to Rehire --</option>
-                {formerEmployees.length > 0 && (
-                  <optgroup label="Former / Terminated / Suspended Staff (Recommended)">
-                    {formerEmployees.map((e) => (
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 max-h-[84vh] overflow-y-auto">
+            {/* Left Form Column */}
+            <div className="lg:col-span-7 p-6 space-y-4 border-b lg:border-b-0 lg:border-r border-slate-200">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                  Select Former / Inactive Employee * ({formerEmployees.length} former staff available)
+                </label>
+                <select
+                  required
+                  value={employeeId}
+                  onChange={(e) => {
+                    const emp = employees.find((x) => x.id === e.target.value);
+                    if (emp) applyEmployeeDefaults(emp);
+                    else setEmployeeId("");
+                  }}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="">-- Choose Employee to Rehire --</option>
+                  {formerEmployees.length > 0 && (
+                    <optgroup label="Former / Terminated / Suspended Staff (Recommended)">
+                      {formerEmployees.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.employeeCode} - {e.firstName} {e.lastName} ({e.status} | Former: {e.position}
+                          {e.previousExitDate ? ` | Exited: ${e.previousExitDate}` : ""})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="Active Staff (Contract Re-engagement)">
+                    {activeEmployees.map((e) => (
                       <option key={e.id} value={e.id}>
-                        {e.employeeCode} - {e.firstName} {e.lastName} ({e.status} | Former: {e.position})
+                        {e.employeeCode} - {e.firstName} {e.lastName} (ACTIVE | {e.position})
                       </option>
                     ))}
                   </optgroup>
-                )}
-                <optgroup label="Active Staff (Contract Re-engagement)">
-                  {activeEmployees.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.employeeCode} - {e.firstName} {e.lastName} (ACTIVE | {e.position})
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Rehire Position *</label>
-                <input
-                  type="text"
-                  required
-                  value={rehireDesignation}
-                  onChange={(e) => setRehireDesignation(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Department</label>
-                <input
-                  type="text"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="e.g. Construction Operations"
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Assigned Project</label>
-                <select
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="">Head Office / Keep Existing</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} - {p.name}
-                    </option>
-                  ))}
                 </select>
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Gross Salary (ETB) *</label>
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  step="0.01"
-                  value={rehireSalary}
-                  onChange={(e) => setRehireSalary(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Transport (ETB)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={transportAllowance}
-                  onChange={(e) => setTransportAllowance(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Per Diem / Day</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={perDiemDailyRate}
-                  onChange={(e) => setPerDiemDailyRate(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Per Diem Days</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="31"
-                  value={perDiemDays}
-                  onChange={(e) => setPerDiemDays(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
-                />
-              </div>
-            </div>
+              {selectedEmp && (
+                <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  <div>
+                    <span className="text-slate-500 block">Previous Position</span>
+                    <span className="font-bold text-slate-900">{selectedEmp.previousPosition || selectedEmp.position}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Auto Prev. Exit Date</span>
+                    <span className="font-mono font-bold text-indigo-800">
+                      {previousTerminationDate || "Not recorded"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Exit Date (E.C.)</span>
+                    <span className="font-semibold text-slate-800">
+                      {selectedEmp.previousExitDateEth || prevExitDateEt}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Prior Dept</span>
+                    <span className="font-semibold text-slate-800 truncate block">{selectedEmp.department}</span>
+                  </div>
+                </div>
+              )}
 
-            {/* Live Ethiopian Statutory Tax & Net Pay Summary */}
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div>
-                <span className="text-slate-500 block">Total Gross (ድምር)</span>
-                <span className="font-mono font-bold text-slate-900">ETB {payrollPreview.grossEarnings.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block">Income Tax (ግብር)</span>
-                <span className="font-mono font-bold text-rose-700">-{payrollPreview.incomeTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block">7% Pension (ጡረታ)</span>
-                <span className="font-mono font-bold text-rose-700">-{payrollPreview.employeePension7.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block">Net Pay (የተጣራ)</span>
-                <span className="font-mono font-black text-emerald-700">ETB {payrollPreview.netPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-              </div>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Rehire Position *</label>
+                    <button
+                      type="button"
+                      onClick={() => setCustomPositionMode(!customPositionMode)}
+                      className="text-[10px] font-bold text-indigo-600 hover:underline"
+                    >
+                      {customPositionMode ? "Select List" : "+ Custom"}
+                    </button>
+                  </div>
+                  {customPositionMode ? (
+                    <input
+                      type="text"
+                      required
+                      value={rehireDesignation}
+                      onChange={(e) => setRehireDesignation(e.target.value)}
+                      placeholder="Type custom position"
+                      className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                    />
+                  ) : (
+                    <select
+                      required
+                      value={rehireDesignation}
+                      onChange={(e) => {
+                        if (e.target.value === "__CUSTOM__") {
+                          setCustomPositionMode(true);
+                        } else {
+                          setRehireDesignation(e.target.value);
+                        }
+                      }}
+                      className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">-- Select Position --</option>
+                      {positionOptions.map((pos) => (
+                        <option key={pos} value={pos}>
+                          {pos}
+                        </option>
+                      ))}
+                      <option value="__CUSTOM__">+ Type Custom Position...</option>
+                    </select>
+                  )}
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Department *</label>
+                    <button
+                      type="button"
+                      onClick={() => setCustomDeptMode(!customDeptMode)}
+                      className="text-[10px] font-bold text-indigo-600 hover:underline"
+                    >
+                      {customDeptMode ? "Select List" : "+ Custom"}
+                    </button>
+                  </div>
+                  {customDeptMode ? (
+                    <input
+                      type="text"
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      placeholder="Type custom department"
+                      className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                    />
+                  ) : (
+                    <select
+                      value={department}
+                      onChange={(e) => {
+                        if (e.target.value === "__CUSTOM__") {
+                          setCustomDeptMode(true);
+                        } else {
+                          setDepartment(e.target.value);
+                        }
+                      }}
+                      className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">-- Select Department --</option>
+                      {departmentOptions.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                      <option value="__CUSTOM__">+ Type Custom Department...</option>
+                    </select>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Assigned Project</label>
+                  <select
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">Head Office / Keep Existing</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} - {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Gross Salary (ETB) *</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="0.01"
+                    value={rehireSalary}
+                    onChange={(e) => setRehireSalary(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Transport (ETB)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={transportAllowance}
+                    onChange={(e) => setTransportAllowance(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Per Diem / Day</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={perDiemDailyRate}
+                    onChange={(e) => setPerDiemDailyRate(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Per Diem Days</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="31"
+                    value={perDiemDays}
+                    onChange={(e) => setPerDiemDays(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Live Ethiopian Statutory Tax & Net Pay Summary */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div>
+                  <span className="text-slate-500 block">Total Gross (ድምር)</span>
+                  <span className="font-mono font-bold text-slate-900">ETB {payrollPreview.grossEarnings.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Income Tax (ግብር)</span>
+                  <span className="font-mono font-bold text-rose-700">-{payrollPreview.incomeTax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">7% Pension (ጡረታ)</span>
+                  <span className="font-mono font-bold text-rose-700">-{payrollPreview.employeePension7.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Net Pay (የተጣራ)</span>
+                  <span className="font-mono font-black text-emerald-700">ETB {payrollPreview.netPay.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Contract Type</label>
+                  <select
+                    value={contractType}
+                    onChange={(e) => setContractType(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="PERMANENT">Permanent (ቋሚ)</option>
+                    <option value="CONTRACTUAL">Project Contractual (ኮንትራት)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Re-start Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={effectiveDate}
+                    onChange={(e) => setEffectiveDate(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Prev. Exit Date (Auto)</label>
+                  <input
+                    type="date"
+                    value={previousTerminationDate}
+                    onChange={(e) => setPreviousTerminationDate(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-indigo-50/40 focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Prior Yrs (Auto)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="Auto"
+                    value={previousServiceYears}
+                    onChange={(e) => setPreviousServiceYears(e.target.value)}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-indigo-50/40 focus:ring-2 focus:ring-indigo-500 font-mono"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Contract Type</label>
-                <select
-                  value={contractType}
-                  onChange={(e) => setContractType(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500"
+                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Rehire Justification / Remarks</label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Proven track record on Modjo-Hawassa / Project; re-engaged for vacant Senior Mechanic III role..."
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-semibold text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={issueOfficialLetter}
+                  onChange={(e) => setIssueOfficialLetter(e.target.checked)}
+                  className="rounded text-indigo-600"
+                />
+                Auto-generate Official TNT Re-hiring Letter (በድጋሜ የሥራ ቅጥር ደብዳቤ) in /hr/letters
+              </label>
+
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
                 >
-                  <option value="PERMANENT">Permanent (ቋሚ)</option>
-                  <option value="CONTRACTUAL">Project Contractual (ኮንትራት)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Re-start Date *</label>
-                <input
-                  type="date"
-                  required
-                  value={effectiveDate}
-                  onChange={(e) => setEffectiveDate(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Prev. Exit Date</label>
-                <input
-                  type="date"
-                  value={previousTerminationDate}
-                  onChange={(e) => setPreviousTerminationDate(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Prior Yrs</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  placeholder="e.g. 2.5"
-                  value={previousServiceYears}
-                  onChange={(e) => setPreviousServiceYears(e.target.value)}
-                  className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-mono"
-                />
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg shadow-sm flex items-center gap-2"
+                >
+                  <UserCheck className="w-4 h-4" />
+                  {isSubmitting ? "Reactivating..." : "Reactivate & Rehire Employee"}
+                </button>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Rehire Justification / Remarks</label>
-              <textarea
-                rows={2}
-                placeholder="e.g. Proven track record on Modjo-Hawassa / Project; re-engaged for vacant Senior Mechanic III role..."
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+            {/* Right Live Official Letter Preview Column */}
+            <div className="lg:col-span-5 bg-slate-50 p-5 flex flex-col">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-indigo-600" />
+                  Live Re-hire Letter Preview (የደብዳቤው ቅድመ እይታ)
+                </span>
+                <span className="text-[10px] font-mono bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded font-bold">
+                  {effectiveDateEt}
+                </span>
+              </div>
 
-            <label className="flex items-center gap-2 text-xs font-semibold text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={issueOfficialLetter}
-                onChange={(e) => setIssueOfficialLetter(e.target.checked)}
-                className="rounded text-indigo-600"
-              />
-              Auto-generate Official TNT Re-hiring Letter (በድጋሜ የሥራ ቅጥር ደብዳቤ) in /hr/letters
-            </label>
+              {selectedEmp ? (
+                <div className="bg-white border border-slate-300 rounded-xl shadow-sm p-5 text-xs text-slate-900 font-serif space-y-3 flex-1 overflow-y-auto">
+                  <div className="border-b-2 border-blue-900 pb-2 flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-sm text-blue-950">ቲኤንቲ ኮንስትራክሽንና ንግድ ሥራዎች</div>
+                      <div className="text-[10px] font-sans text-slate-500">TNT Construction &amp; Trading (Grade I-GC)</div>
+                    </div>
+                    <div className="text-right text-[10px] font-sans text-slate-600">
+                      <div>ቀን: <strong>{effectiveDateEt}</strong></div>
+                      <div>Ref: OF/TNT/HR/REH-...</div>
+                    </div>
+                  </div>
 
-            <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg shadow-sm flex items-center gap-2"
-              >
-                <UserCheck className="w-4 h-4" />
-                {isSubmitting ? "Reactivating..." : "Reactivate & Rehire Employee"}
-              </button>
+                  {/* Key Rehire Metadata Badges inside Letter Preview */}
+                  <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200 font-sans text-[11px] space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-slate-600">Previous Position:</span>
+                      <strong className="text-slate-900">{selectedEmp.previousPosition || selectedEmp.position}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600">Rehire Position:</span>
+                      <strong className="text-indigo-800">{rehireDesignation || selectedEmp.position}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600">Department:</span>
+                      <strong className="text-slate-900">{department || selectedEmp.department}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600">Prev. Exit Date:</span>
+                      <strong className="text-rose-800">
+                        {previousTerminationDate ? `${previousTerminationDate} (${prevExitDateEt})` : prevExitDateEt}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="font-bold border-b border-blue-900 inline-block pb-0.5">
+                      ለ{selectedEmp.nameAmharic || `${selectedEmp.firstName} ${selectedEmp.lastName}`}
+                    </div>
+                    <div className="text-[11px] text-slate-700 underline">{selectedEmp.location || "አዲስ አበባ"}</div>
+                  </div>
+
+                  <div className="text-center font-bold underline text-[13px] py-1">
+                    ጉዳዩ፡- በድጋሜ የሥራ ቅጥርን ይመለከታል፡፡
+                  </div>
+
+                  <div className="whitespace-pre-line leading-relaxed text-[12px] text-justify">
+                    {liveLetterBody}
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-200 text-[10px] text-slate-600">
+                    <strong>ግልባጭ፡</strong> ለዋናው ሥራ አስኪያጅ፣ ለፋይናንስ መምሪያ፣ ለግል ማህደራቸው
+                  </div>
+                </div>
+              ) : (
+                <div className="flex-1 bg-white border border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center p-8 text-center text-slate-400 text-xs">
+                  <FileText className="w-8 h-8 mb-2 opacity-40" />
+                  Select an employee on the left to automatically detect their Previous Exit Date, Previous Position, and preview the live Official Re-hiring Letter.
+                </div>
+              )}
             </div>
           </form>
         )}

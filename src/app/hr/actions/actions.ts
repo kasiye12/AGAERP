@@ -552,7 +552,11 @@ async function createLinkedOfficialLetter(
     department: params.overrideDepartment || params.emp.department,
     departmentAmharic: params.emp.departmentAmharic,
     position: params.overridePosition || params.emp.position,
-    positionAmharic: params.emp.positionAmharic,
+    positionAmharic:
+      params.overridePosition && params.overridePosition !== params.emp.position
+        ? null
+        : params.emp.positionAmharic,
+    previousPosition: params.emp.positionAmharic || params.emp.position,
     basicSalary: params.overrideSalary ?? Number(params.emp.basicSalary || 0),
     hireDate: params.emp.hireDate.toISOString(),
     status: params.emp.status,
@@ -645,6 +649,8 @@ export async function rehireEmployee(payload: RehireEmployeePayload) {
           signatoryName: actor.username,
           options: {
             projectName: selectedProject?.name || emp.project?.name || emp.location || undefined,
+            departmentName: payload.department || emp.department,
+            previousPosition: emp.positionAmharic || emp.position,
             transportAllowance: transport,
             perDiemDays: pdDays,
             perDiemDailyRate: pdRate,

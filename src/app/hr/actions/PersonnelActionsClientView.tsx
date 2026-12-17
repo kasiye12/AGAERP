@@ -65,12 +65,25 @@ interface Employee {
   employeeCode: string;
   firstName: string;
   lastName: string;
+  nameAmharic?: string | null;
   position: string;
+  positionAmharic?: string | null;
   department: string;
+  departmentAmharic?: string | null;
   basicSalary: number;
+  hireDate?: string;
   location?: string | null;
   status: string;
+  employmentType?: string | null;
   projectId?: string | null;
+  projectName?: string | null;
+  isPensionExempt?: boolean;
+  pensionExemptReason?: string | null;
+  hasOtherCompanyPension?: boolean;
+  previousExitDate?: string | null;
+  previousExitDateEth?: string | null;
+  previousPosition?: string | null;
+  previousServiceYears?: number | null;
 }
 
 interface Project {
@@ -226,6 +239,8 @@ export default function PersonnelActionsClientView({
   tickets,
   employees,
   projects,
+  departments = [],
+  positions = [],
   initialAction,
   initialEmployeeId,
 }: {
@@ -235,6 +250,8 @@ export default function PersonnelActionsClientView({
   tickets: AirlineTicketItem[];
   employees: Employee[];
   projects: Project[];
+  departments?: string[];
+  positions?: string[];
   initialAction?: string;
   initialEmployeeId?: string;
 }) {
@@ -1600,6 +1617,8 @@ export default function PersonnelActionsClientView({
         onClose={() => setShowRehireModal(false)}
         employees={employees}
         projects={projects}
+        departments={departments}
+        positions={positions}
         preselectedEmployeeId={initialAction === "REHIRE" ? initialEmployeeId : undefined}
       />
       <SalaryAdjustmentModal

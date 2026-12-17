@@ -32,6 +32,7 @@ import {
   getDefaultEthiopianDate,
   type LetterTemplate,
 } from "@/lib/hrLetterTemplates";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
 export interface SerializedEmployee {
   id: string;
@@ -52,6 +53,10 @@ export interface SerializedEmployee {
   isPensionExempt?: boolean;
   pensionExemptReason?: string | null;
   hasOtherCompanyPension?: boolean;
+  previousExitDate?: string | null;
+  previousExitDateEth?: string | null;
+  previousPosition?: string | null;
+  previousServiceYears?: number | null;
 }
 
 export interface SerializedOfficialLetter {
@@ -78,6 +83,8 @@ export interface OfficialLettersClientViewProps {
   initialLetters: SerializedOfficialLetter[];
   employees: SerializedEmployee[];
   settings: LetterheadSettings;
+  departments?: string[];
+  positions?: string[];
   preselectedEmployeeId?: string | null;
   preselectedTemplateId?: string | null;
   prefilledRecipientName?: string | null;
@@ -91,6 +98,8 @@ export function OfficialLettersClientView({
   initialLetters,
   employees,
   settings,
+  departments = [],
+  positions = [],
   preselectedEmployeeId,
   preselectedTemplateId,
   prefilledRecipientName,
@@ -127,6 +136,15 @@ export function OfficialLettersClientView({
   const [dateEt, setDateEt] = useState<string>(() => getDefaultEthiopianDate());
 
   // Compensation & TNT Parameter Helper State
+  const [selectedPosition, setSelectedPosition] = useState<string>(
+    prefilledPosition || defaultEmp?.position || ""
+  );
+  const [selectedDepartment, setSelectedDepartment] = useState<string>(
+    prefilledDepartment || defaultEmp?.department || ""
+  );
+  const [prevExitDateIso, setPrevExitDateIso] = useState<string>(
+    defaultEmp?.previousExitDate || ""
+  );
   const [transportAllowance, setTransportAllowance] = useState<string>("1376");
   const [perDiemDailyRate, setPerDiemDailyRate] = useState<string>("0");
   const [perDiemDays, setPerDiemDays] = useState<string>("0");
@@ -134,6 +152,22 @@ export function OfficialLettersClientView({
   const [unusedLeaveDays, setUnusedLeaveDays] = useState<string>("0");
   const [actingRoleInput, setActingRoleInput] = useState<string>("");
   const [isVoluntaryResignation, setIsVoluntaryResignation] = useState<boolean>(false);
+
+  const departmentOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([...departments, ...employees.map((e) => e.department).filter(Boolean)])
+      ).sort((a, b) => a.localeCompare(b)),
+    [departments, employees]
+  );
+
+  const positionOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([...positions, ...employees.map((e) => e.position).filter(Boolean)])
+      ).sort((a, b) => a.localeCompare(b)),
+    [positions, employees]
+  );
 
   const initialRecipient =
     prefilledRecipientName ||
@@ -160,9 +194,21 @@ export function OfficialLettersClientView({
         hireDate: new Date().toISOString(),
         status: "ACTIVE",
       };
-      return initialTmpl.generateBody(syntheticEmp, "ነሐሴ 1 ቀን 2018 ዓ.ም");
+      return initialTmpl.generateBody(syntheticEmp, {
+        dateEt,
+        departmentName: prefilledDepartment || undefined,
+      });
     }
-    return defaultEmp ? initialTmpl.generateBody(defaultEmp, "ነሐሴ 1 ቀን 2018 ዓ.ም") : "";
+    return defaultEmp
+      ? initialTmpl.generateBody(defaultEmp, {
+          dateEt,
+          departmentName: defaultEmp.department,
+          previousPosition: defaultEmp.previousPosition || defaultEmp.positionAmharic || defaultEmp.position,
+          previousTerminationDateEt: defaultEmp.previousExitDateEth
+            ? `ከ${defaultEmp.previousExitDateEth}`
+            : undefined,
+        })
+      : "";
   };
 
   const [bodyText, setBodyText] = useState<string>(getInitialBody());
@@ -177,22 +223,61 @@ export function OfficialLettersClientView({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Helper for generating body with fallback for non-employee recipient
-  const getTemplateOptions = () => ({
-    dateEt,
-    transportAllowance: Number(transportAllowance) || 0,
-    perDiemDailyRate: Number(perDiemDailyRate) || 0,
-    perDiemDays: Number(perDiemDays) || 0,
-    incrementAmount: Number(incrementAmount) || 0,
-    unusedLeaveDays: Number(unusedLeaveDays) || 0,
-    actingRole: actingRoleInput || undefined,
-    isVoluntaryResignation,
-  });
+  const getTemplateOptions = (overrides?: {
+    position?: string;
+    department?: string;
+    prevExitIso?: string;
+  }) => {
+    const exitIso = overrides?.prevExitIso !== undefined ? overrides.prevExitIso : prevExitDateIso;
+    let prevTermEt: string | undefined;
+    if (exitIso) {
+      try {
+        prevTermEt = `ከ${formatEthiopianDate(new Date(exitIso))}`;
+      } catch {
+        prevTermEt = exitIso;
+      }
+    }
+    const targetDept = overrides?.department !== undefined ? overrides.department : selectedDepartment;
+    return {
+      dateEt,
+      departmentName: targetDept || undefined,
+      previousTerminationDateEt: prevTermEt,
+      transportAllowance: Number(transportAllowance) || 0,
+      perDiemDailyRate: Number(perDiemDailyRate) || 0,
+      perDiemDays: Number(perDiemDays) || 0,
+      incrementAmount: Number(incrementAmount) || 0,
+      unusedLeaveDays: Number(unusedLeaveDays) || 0,
+      actingRole: actingRoleInput || undefined,
+      isVoluntaryResignation,
+    };
+  };
 
-  const generateBodyWithFallback = (tmpl: LetterTemplate, empId: string, customName: string) => {
+  const buildEmployeeContext = (
+    emp: SerializedEmployee,
+    overrides?: { position?: string; department?: string; prevExitIso?: string }
+  ): SerializedEmployee => {
+    const targetPos = overrides?.position !== undefined ? overrides.position : selectedPosition;
+    const targetDept = overrides?.department !== undefined ? overrides.department : selectedDepartment;
+    return {
+      ...emp,
+      position: targetPos || emp.position,
+      positionAmharic: targetPos && targetPos !== emp.position ? null : emp.positionAmharic,
+      department: targetDept || emp.department,
+      departmentAmharic: targetDept && targetDept !== emp.department ? null : emp.departmentAmharic,
+      previousPosition: emp.previousPosition || emp.positionAmharic || emp.position,
+    };
+  };
+
+  const generateBodyWithFallback = (
+    tmpl: LetterTemplate,
+    empId: string,
+    customName: string,
+    overrides?: { position?: string; department?: string; prevExitIso?: string }
+  ) => {
     const emp = employees.find((e) => e.id === empId);
-    const opts = getTemplateOptions();
+    const opts = getTemplateOptions(overrides);
     if (emp) {
-      return tmpl.generateBody(emp, opts);
+      return tmpl.generateBody(buildEmployeeContext(emp, overrides), opts);
     }
     const syntheticEmp: SerializedEmployee = {
       id: "",
@@ -200,10 +285,10 @@ export function OfficialLettersClientView({
       firstName: customName || "ሠራተኛ",
       lastName: "",
       nameAmharic: customName || "ሠራተኛ",
-      department: prefilledDepartment || "የስራ መምሪያ",
-      departmentAmharic: prefilledDepartment || null,
-      position: prefilledPosition || "የስራ መደብ",
-      positionAmharic: prefilledPosition || null,
+      department: (overrides?.department ?? selectedDepartment) || prefilledDepartment || "የስራ መምሪያ",
+      departmentAmharic: null,
+      position: (overrides?.position ?? selectedPosition) || prefilledPosition || "የስራ መደብ",
+      positionAmharic: null,
       basicSalary: 0,
       hireDate: new Date().toISOString(),
       status: "ACTIVE",
@@ -229,7 +314,17 @@ export function OfficialLettersClientView({
 
     const amharicName = emp.nameAmharic || `${emp.firstName} ${emp.lastName}`;
     setRecipientName(amharicName);
-    setBodyText(tmpl.generateBody(emp, getTemplateOptions()));
+    setSelectedPosition(emp.position);
+    setSelectedDepartment(emp.department);
+    const autoExit = emp.previousExitDate || "";
+    setPrevExitDateIso(autoExit);
+    setBodyText(
+      generateBodyWithFallback(tmpl, emp.id, amharicName, {
+        position: emp.position,
+        department: emp.department,
+        prevExitIso: autoExit,
+      })
+    );
   };
 
   // Handle Template Change
@@ -241,9 +336,13 @@ export function OfficialLettersClientView({
     setBodyText(generateBodyWithFallback(tmpl, selectedEmpId, recipientName));
   };
 
-  const handleRegenerateWithCalc = () => {
+  const handleRegenerateWithCalc = (overrides?: {
+    position?: string;
+    department?: string;
+    prevExitIso?: string;
+  }) => {
     const tmpl = TEMPLATES.find((t) => t.id === selectedTemplateId) || TEMPLATES[0];
-    setBodyText(generateBodyWithFallback(tmpl, selectedEmpId, recipientName));
+    setBodyText(generateBodyWithFallback(tmpl, selectedEmpId, recipientName, overrides));
   };
 
   // Add CC
@@ -680,6 +779,64 @@ export function OfficialLettersClientView({
               />
             </div>
 
+            {/* Selectable Target Position, Department & Auto Previous Exit Date */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                  Position (የስራ መደብ)
+                </label>
+                <select
+                  value={selectedPosition}
+                  onChange={(e) => {
+                    setSelectedPosition(e.target.value);
+                    handleRegenerateWithCalc({ position: e.target.value });
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-[11px]"
+                >
+                  <option value="">-- Select Position --</option>
+                  {positionOptions.map((pos) => (
+                    <option key={pos} value={pos}>
+                      {pos}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                  Department (መምሪያ)
+                </label>
+                <select
+                  value={selectedDepartment}
+                  onChange={(e) => {
+                    setSelectedDepartment(e.target.value);
+                    handleRegenerateWithCalc({ department: e.target.value });
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-[11px]"
+                >
+                  <option value="">-- Select Department --</option>
+                  {departmentOptions.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-gray-700 dark:text-gray-300 font-semibold mb-1">
+                  Prev. Exit Date (Auto)
+                </label>
+                <input
+                  type="date"
+                  value={prevExitDateIso}
+                  onChange={(e) => {
+                    setPrevExitDateIso(e.target.value);
+                    handleRegenerateWithCalc({ prevExitIso: e.target.value });
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-indigo-50/40 dark:bg-slate-800 text-gray-900 dark:text-white text-[11px]"
+                />
+              </div>
+            </div>
+
             {/* TNT Compensation & Parameter Helper */}
             {["REHIRE", "PROBATION_EMPLOYMENT", "SALARY_ADJUSTMENT", "PROMOTION", "TRANSFER", "TERMINATION", "DELEGATION", "TO_WHOM_ENGLISH"].includes(selectedTemplateId) && (
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
@@ -689,7 +846,7 @@ export function OfficialLettersClientView({
                   </span>
                   <button
                     type="button"
-                    onClick={handleRegenerateWithCalc}
+                    onClick={() => handleRegenerateWithCalc()}
                     className="px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold"
                   >
                     Recalculate Body
@@ -873,11 +1030,27 @@ export function OfficialLettersClientView({
 
           {/* Right Column: Live Letterhead Preview (7 cols) */}
           <div className="lg:col-span-7 flex flex-col items-center">
-            <div className="w-full flex justify-between items-center mb-2 px-2 text-xs text-gray-500">
+            <div className="w-full flex flex-wrap justify-between items-center gap-2 mb-2 px-2 text-xs text-gray-500">
               <span className="font-semibold text-gray-700 dark:text-gray-300">
                 Live Letterhead Preview (ትክክለኛ የደብዳቤው ገጽታ)
               </span>
-              <span>Official Enterprise Letterhead</span>
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                {selectedPosition && (
+                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-semibold">
+                    Position: {selectedPosition}
+                  </span>
+                )}
+                {selectedDepartment && (
+                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                    Dept: {selectedDepartment}
+                  </span>
+                )}
+                {prevExitDateIso && (
+                  <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 font-mono font-semibold">
+                    Prev. Exit: {prevExitDateIso}
+                  </span>
+                )}
+              </div>
             </div>
 
             <CompanyLetterhead

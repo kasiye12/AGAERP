@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import PersonnelActionsClientView from "./PersonnelActionsClientView";
 import { Metadata } from "next";
+import { formatEthiopianDate } from "@/lib/ethiopianCalendar";
 
 export const metadata: Metadata = {
   title: "Personnel Lifecycle & Mobility Operations | AGA ERP",
@@ -31,6 +32,8 @@ export default async function PersonnelActionsPage({
     tickets,
     employees,
     projects,
+    departments,
+    jobPositions,
   ] = await Promise.all([
     prisma.personnelAction.findMany({
       orderBy: { effectiveDate: "desc" },
@@ -98,12 +101,44 @@ export default async function PersonnelActionsPage({
         employeeCode: true,
         firstName: true,
         lastName: true,
+        nameAmharic: true,
         position: true,
+        positionAmharic: true,
         department: true,
+        departmentAmharic: true,
         basicSalary: true,
+        hireDate: true,
         location: true,
         status: true,
+        employmentType: true,
         projectId: true,
+        isPensionExempt: true,
+        pensionExemptReason: true,
+        hasOtherCompanyPension: true,
+        project: { select: { name: true } },
+        clearanceRecords: {
+          orderBy: { terminationDate: "desc" },
+          take: 1,
+          select: {
+            terminationDate: true,
+            terminationDateEth: true,
+            tenureYears: true,
+          },
+        },
+        personnelActions: {
+          where: {
+            actionType: {
+              in: ["CANCEL_EMPLOYEE", "CANCELLATION_REQUEST", "ABSCONDING_EMPLOYEE", "SUSPENSION"],
+            },
+          },
+          orderBy: { effectiveDate: "desc" },
+          take: 1,
+          select: {
+            effectiveDate: true,
+            lastDutyDate: true,
+            previousPosition: true,
+          },
+        },
       },
     }),
     prisma.project.findMany({
@@ -113,6 +148,21 @@ export default async function PersonnelActionsPage({
         code: true,
         name: true,
         location: true,
+      },
+    }),
+    prisma.department.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, nameAmharic: true },
+    }),
+    prisma.jobPosition.findMany({
+      where: { isActive: true },
+      orderBy: { title: "asc" },
+      select: {
+        id: true,
+        title: true,
+        titleAmharic: true,
+        department: { select: { name: true } },
       },
     }),
   ]);
@@ -257,18 +307,67 @@ export default async function PersonnelActionsPage({
     ticketNotes: t.ticketNotes,
   }));
 
-  const serializedEmployees = employees.map((e) => ({
-    id: e.id,
-    employeeCode: e.employeeCode,
-    firstName: e.firstName,
-    lastName: e.lastName,
-    position: e.position,
-    department: e.department,
-    basicSalary: Number(e.basicSalary),
-    location: e.location,
-    status: e.status,
-    projectId: e.projectId,
-  }));
+  const serializedEmployees = employees.map((e) => {
+    const latestClearance = e.clearanceRecords[0];
+    const latestExitAction = e.personnelActions[0];
+    const detectedExitDate: Date | null =
+      latestClearance?.terminationDate ||
+      latestExitAction?.lastDutyDate ||
+      latestExitAction?.effectiveDate ||
+      null;
+
+    const exitDateIso = detectedExitDate ? detectedExitDate.toISOString().split("T")[0] : null;
+    const exitDateEth =
+      latestClearance?.terminationDateEth ||
+      (detectedExitDate ? formatEthiopianDate(detectedExitDate) : null);
+
+    const computedTenureYears = latestClearance?.tenureYears
+      ? Number(latestClearance.tenureYears)
+      : detectedExitDate
+      ? Math.max(
+          0,
+          Math.round(((detectedExitDate.getTime() - e.hireDate.getTime()) / (365.25 * 86400000)) * 10) / 10
+        )
+      : null;
+
+    return {
+      id: e.id,
+      employeeCode: e.employeeCode,
+      firstName: e.firstName,
+      lastName: e.lastName,
+      nameAmharic: e.nameAmharic,
+      position: e.position,
+      positionAmharic: e.positionAmharic,
+      department: e.department,
+      departmentAmharic: e.departmentAmharic,
+      basicSalary: Number(e.basicSalary),
+      hireDate: e.hireDate.toISOString(),
+      location: e.location,
+      status: e.status,
+      employmentType: e.employmentType,
+      projectId: e.projectId,
+      projectName: e.project?.name || null,
+      isPensionExempt: e.isPensionExempt,
+      pensionExemptReason: e.pensionExemptReason,
+      hasOtherCompanyPension: e.hasOtherCompanyPension,
+      previousExitDate: exitDateIso,
+      previousExitDateEth: exitDateEth,
+      previousPosition: latestExitAction?.previousPosition || e.position,
+      previousServiceYears: computedTenureYears,
+    };
+  });
+
+  const departmentSet = new Set<string>([
+    ...departments.map((d) => d.name),
+    ...employees.map((e) => e.department).filter(Boolean),
+  ]);
+  const departmentsList = Array.from(departmentSet).sort((a, b) => a.localeCompare(b));
+
+  const positionSet = new Set<string>([
+    ...jobPositions.map((p) => p.title),
+    ...employees.map((e) => e.position).filter(Boolean),
+  ]);
+  const positionsList = Array.from(positionSet).sort((a, b) => a.localeCompare(b));
 
   return (
     <div className="flex-1 w-full bg-slate-50 min-h-screen">
@@ -279,6 +378,8 @@ export default async function PersonnelActionsPage({
         tickets={serializedTickets}
         employees={serializedEmployees}
         projects={projects}
+        departments={departmentsList}
+        positions={positionsList}
         initialAction={sp.action}
         initialEmployeeId={sp.employeeId}
       />

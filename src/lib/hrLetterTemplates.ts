@@ -22,6 +22,10 @@ export interface LetterEmployeeContext {
   pensionExemptReason?: string | null;
   hasOtherCompanyPension?: boolean;
   dateOfBirth?: string | null;
+  previousExitDate?: string | null;
+  previousExitDateEth?: string | null;
+  previousPosition?: string | null;
+  previousServiceYears?: number | null;
 }
 
 export interface LetterTemplateOptions {
@@ -33,6 +37,8 @@ export interface LetterTemplateOptions {
   unusedLeaveDays?: number;
   costSharingTotal?: number;
   projectName?: string;
+  departmentName?: string;
+  previousPosition?: string;
   previousTerminationDateEt?: string;
   delegateTargetProject?: string;
   actingRole?: string;
@@ -126,9 +132,11 @@ export const TNT_LETTER_TEMPLATES: LetterTemplate[] = [
     generateBody: (emp, rawOpts) => {
       const opts = normalizeOpts(rawOpts);
       const dateEt = opts.dateEt || getDefaultEthiopianDate();
-      const position = emp.positionAmharic || emp.position;
+      const newPosition = emp.positionAmharic || emp.position;
+      const prevPosition = opts.previousPosition || emp.previousPosition || newPosition;
+      const dept = opts.departmentName || emp.departmentAmharic || emp.department;
       const project = opts.projectName || emp.projectName || emp.location || "ዋናው መ/ቤት / ፕሮጀክት";
-      const prevTermEt = opts.previousTerminationDateEt || "ቀደም ሲል";
+      const prevTermEt = opts.previousTerminationDateEt || emp.previousExitDateEth || "ቀደም ሲል";
       const salary = emp.basicSalary || 0;
       const transport = opts.transportAllowance ?? 1376;
       const { text: breakdownText, calc } = computeAmharicSalaryBreakdownText({
@@ -141,9 +149,9 @@ export const TNT_LETTER_TEMPLATES: LetterTemplate[] = [
         hasOtherCompanyPension: emp.hasOtherCompanyPension,
       });
 
-      return `እርስዎ በድርጅታችን ውስጥ በ${position} የስራ መደብ ሲሰሩ ቆይተው ${prevTermEt} ጀምሮ የስራ ውልዎ የተቋረጠ መሆኑ ይታወቃል፡፡
+      return `እርስዎ በድርጅታችን ውስጥ በ${prevPosition} የስራ መደብ ሲሰሩ ቆይተው ${prevTermEt} ጀምሮ የስራ ውልዎ የተቋረጠ መሆኑ ይታወቃል፡፡
 
-ነገር ግን ባለው ክፍት የስራ መደብ ተመልሰው እንዲሰሩ ስለተወሰነ ከ${dateEt} ጀምሮ በ${project} ውስጥ በ${position} የስራ መደብ ላይ በድጋሚ የተቀጠሩ መሆኑን እየገለጽን፤ የክፍያውም ሁኔታ እንደሚከተለው ይሆናል፡፡
+ነገር ግን ባለው ክፍት የስራ መደብ ተመልሰው እንዲሰሩ ስለተወሰነ ከ${dateEt} ጀምሮ በ${dept} ስር በ${project} ውስጥ በ${newPosition} የስራ መደብ ላይ በድጋሚ የተቀጠሩ መሆኑን እየገለጽን፤ የክፍያውም ሁኔታ እንደሚከተለው ይሆናል፡፡
 
 ${breakdownText}
 
