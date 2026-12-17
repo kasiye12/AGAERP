@@ -241,8 +241,8 @@ body {
 /* Enterprise Print Specific Rules for Construction ISO Forms & Financial Reports */
 @media print {
   @page {
-    size: portrait;
-    margin: 8mm 8mm 8mm 8mm;
+    size: A4 portrait;
+    margin: 7mm 8mm 7mm 8mm;
   }
 
   @page landscape {
@@ -554,7 +554,7 @@ body {
   }
 
   /* ========================================================================= */
-  /* OFFICIAL LETTERHEAD SINGLE-PAGE PRINT FITTING */
+  /* OFFICIAL LETTERHEAD SINGLE-PAGE A4 PRINT FITTING */
   /* ========================================================================= */
   .company-letterhead-sheet {
     min-height: 0 !important;
@@ -573,8 +573,12 @@ body {
   }
 
   .company-letterhead-single {
-    max-height: 258mm !important;
+    height: 277mm !important;
+    min-height: 277mm !important;
+    max-height: 280mm !important;
     overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     page-break-after: avoid !important;
@@ -582,8 +586,28 @@ body {
     transform: none !important;
   }
 
+  .company-letterhead-single > .company-letterhead-inner {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    min-height: 277mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    padding: 3mm 4mm 2mm 4mm !important;
+  }
+
   .company-letterhead-single .company-letterhead-banner {
-    max-height: 92px !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 108px !important;
+    object-fit: contain !important;
+  }
+
+  .company-letterhead-footer {
+    width: 100% !important;
+    margin-top: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
 
