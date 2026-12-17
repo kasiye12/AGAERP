@@ -69,3 +69,4 @@ The database seed script automatically creates an administrator account for you 
 
 ---
 *Built with precision and care to handle the complexities of modern enterprise operations.*
+# AGAERP
